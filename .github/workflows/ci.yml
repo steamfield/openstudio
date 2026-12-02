@@ -73,9 +73,7 @@ jobs:
           tested_dist="$(mktemp -d)"
           mv "$STUDIO_TEST_DIST" "$tested_dist/web"
           STUDIO_CSP_SCRIPT_SRC="$PAGES_URL/" bun run build
-          diff -r --exclude=index.html "$tested_dist/web" apps/web/dist
-          diff <(sed '/Content-Security-Policy/d' "$tested_dist/web/index.html") <(sed '/Content-Security-Policy/d' apps/web/dist/index.html)
-          grep -F "script-src $PAGES_URL/; object-src" apps/web/dist/index.html
+          bash scripts/verify-pages-build.sh "$tested_dist/web" apps/web/dist "$PAGES_URL"
       - name: Upload the Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

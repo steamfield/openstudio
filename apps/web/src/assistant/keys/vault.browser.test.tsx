@@ -225,6 +225,8 @@ test('refuses unknown providers without storing their input', async () => {
 test.each([
   'ciphertext',
   'crypto',
+  'missing IV',
+  'invalid IV',
 ])('deletes an undecryptable record and logs once without its contents (damaged: %s)', async (damaged) => {
   const vault = await reloadVault();
   await vault.keepKey('openrouter', openrouterKey, { remember: true });
@@ -232,7 +234,14 @@ test.each([
     if (damaged === 'crypto') await db.clear('crypto');
     else {
       const record = await db.get('keys', 'openrouter');
-      await db.put('keys', { ...record, ciphertext: new Uint8Array([1, 2, 3]).buffer });
+      await db.put(
+        'keys',
+        damaged === 'missing IV'
+          ? { ...record, iv: undefined }
+          : damaged === 'invalid IV'
+            ? { ...record, iv: 'invalid' }
+            : { ...record, ciphertext: new Uint8Array([1, 2, 3]).buffer },
+      );
     }
   });
   const damagedRecords = await inspectDatabase((db) => db.getAll('keys'));
@@ -244,10 +253,7 @@ test.each([
   expect(await vault.keyLines()).toEqual([]);
   expect(await inspectDatabase((db) => db.getAll('keys'))).toEqual([]);
   expect(log.mock.calls).toEqual([
-    [
-      'A remembered assistant key could not be decrypted and was removed.',
-      expect.any(DOMException),
-    ],
+    ['A remembered assistant key could not be decrypted and was removed.', expect.any(Error)],
   ]);
 });
 

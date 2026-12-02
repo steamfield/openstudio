@@ -38,15 +38,16 @@ export function SetupForms({
     void session.connect({
       provider: endpoint ? 'custom' : provider,
       key: key.trim(),
-      baseUrl: baseUrl.trim(),
-      model: model.trim(),
+      ...(endpoint ? { baseUrl: baseUrl.trim(), model: model.trim() } : {}),
       remember,
     });
   return (
     <form
+      aria-label="Connect assistant provider"
       className="contents"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!canConnect || checking || view.readOnly) return;
         connect();
       }}
     >
@@ -64,7 +65,7 @@ export function SetupForms({
             value={baseUrl}
             onChange={setBaseUrl}
             isMono
-            isDisabled={checking}
+            isDisabled={checking || view.readOnly}
           />
         </Field>
       ) : (
@@ -122,7 +123,7 @@ export function SetupForms({
               value={model}
               onChange={setModel}
               isMono
-              isDisabled={checking}
+              isDisabled={checking || view.readOnly}
             />
           </Field>
           {view.connectError && <Notice tone="danger" title={view.connectError} />}

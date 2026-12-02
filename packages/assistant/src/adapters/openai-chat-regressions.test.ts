@@ -589,3 +589,122 @@ it('maps a mid-body TypeError to network while preserving the transport cause', 
     }),
   );
 });
+
+it('keeps call identity when continuations send empty id, name, type and role', async () => {
+  await expect(
+    collect([
+      frame({
+        role: 'assistant',
+        tool_calls: [
+          {
+            index: 0,
+            id: 'one',
+            type: 'function',
+            function: { name: 'first', arguments: '{"key":' },
+          },
+        ],
+      }),
+      frame(
+        {
+          role: '',
+          tool_calls: [
+            { index: 0, id: '', type: '', function: { name: '', arguments: '"title"}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: 'one', type: 'function', function: { name: 'first', arguments: '{"key":"title"}' } }],
+      [{ id: 'one', name: 'first', input: { key: 'title' } }],
+    ),
+  );
+});
+
+it.each([
+  undefined,
+  '',
+  '   ',
+])('keeps idless parallel calls separate with unique fallback ids (%j)', async (id) => {
+  const first = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'first', arguments: '{}' },
+  };
+  const second = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'second', arguments: '{}' },
+  };
+  await expect(
+    collect([frame({ tool_calls: [first, second] }, 'tool_calls'), terminal]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { ...first, id: 'call_0' },
+        { ...second, id: 'call_1' },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: {} },
+        { id: 'call_1', name: 'second', input: {} },
+      ],
+    ),
+  );
+});
+
+it.each([
+  'x',
+  undefined,
+])('joins repeated-name continuations when the first fragment has id %j', async (id) => {
+  const resolved = id ?? 'call_0';
+  await expect(
+    collect([
+      frame({
+        tool_calls: [
+          {
+            ...(id ? { id } : {}),
+            type: 'function',
+            function: { name: 'first', arguments: '{"a":' },
+          },
+        ],
+      }),
+      frame({ tool_calls: [{ function: { name: 'first', arguments: '1}' } }] }, 'tool_calls'),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: resolved, type: 'function', function: { name: 'first', arguments: '{"a":1}' } }],
+      [{ id: resolved, name: 'first', input: { a: 1 } }],
+    ),
+  );
+});
+
+it('keeps complete idless calls to the same tool separate', async () => {
+  await expect(
+    collect([
+      frame(
+        {
+          tool_calls: [
+            { function: { name: 'first', arguments: '{"a":1}' } },
+            { function: { name: 'first', arguments: '{"a":2}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { id: 'call_0', function: { name: 'first', arguments: '{"a":1}' } },
+        { id: 'call_1', function: { name: 'first', arguments: '{"a":2}' } },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: { a: 1 } },
+        { id: 'call_1', name: 'first', input: { a: 2 } },
+      ],
+    ),
+  );
+});

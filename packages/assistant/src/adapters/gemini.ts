@@ -133,12 +133,10 @@ async function* sdkValues<T>(
   }
 }
 
-function readFinishMessage(frame: string, turn: StreamedTurn): void {
-  const event = frame.trim();
-  if (!event.startsWith('data:')) return;
+function readFinishMessage(payloadText: string, turn: StreamedTurn): void {
   let payload: unknown;
   try {
-    payload = JSON.parse(event.slice('data:'.length).trim());
+    payload = JSON.parse(payloadText);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     // The SDK reports invalid JSON after yielding earlier frames in the same chunk.
@@ -155,6 +153,25 @@ function streamTransport(turn: StreamedTurn): typeof fetch {
     if (!response.ok || !response.body) return response;
     const decoder = new TextDecoder();
     let pending = '';
+    const encoder = new TextEncoder();
+    const emitFrame = (frame: string, controller: TransformStreamDefaultController<Uint8Array>) => {
+      const lines = frame.split(/\r\n|\n|\r/).map((line) => line.trim());
+      const data = lines
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart());
+      if (!data.length) {
+        const metadataOnly = lines.every(
+          (line) => !line || line.startsWith(':') || line === 'event' || line.startsWith('event:'),
+        );
+        if (!metadataOnly) controller.enqueue(encoder.encode(frame));
+        return;
+      }
+      const payload = data.join('\n');
+      readFinishMessage(payload, turn);
+      const normalized = `data: ${payload}\n\n`;
+      // The SDK requires terminated data-only frames; SSE comments and event fields are optional.
+      controller.enqueue(encoder.encode(normalized));
+    };
     // The installed SDK drops finishMessage from its Gemini candidate conversion.
     const body = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
@@ -162,8 +179,11 @@ function streamTransport(turn: StreamedTurn): typeof fetch {
           pending += decoder.decode(bytes, { stream: true });
           const frames = pending.split(/\r\n\r\n|\n\n|\r\r/);
           pending = frames.pop() ?? '';
-          for (const frame of frames) readFinishMessage(frame, turn);
-          controller.enqueue(bytes);
+          for (const frame of frames) emitFrame(frame, controller);
+        },
+        flush(controller) {
+          pending += decoder.decode();
+          emitFrame(pending, controller);
         },
       }),
     );

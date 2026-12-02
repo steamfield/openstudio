@@ -4,7 +4,9 @@ import rateLimit from '@openstudio/assistant/test/recordings/openai/error-429.js
 import credit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openStore } from '../store/open-store';
 import { holdAutosave } from '../test/autosave';
+import { holdChartLock } from '../test/chart-lock';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
@@ -307,3 +309,101 @@ for (const next of ['connect', 'new sign-in']) {
     await expect.element(studio.getByText(refusal, { exact: true })).not.toBeInTheDocument();
   });
 }
+
+it.each(['paste', 'endpoint'] as const)('ignores incomplete %s form submission', async (kind) => {
+  const studio = await setup();
+  await studio
+    .getByRole('button', {
+      name: kind === 'paste' ? 'Paste a key' : 'Use an endpoint',
+      exact: true,
+    })
+    .click();
+  if (kind === 'endpoint')
+    await studio
+      .getByRole('textbox', { name: 'Base URL', exact: true })
+      .fill('http://localhost:11434/v1');
+  const before = await import('./keys/vault').then((vault) => vault.keyLines());
+  const requests: string[] = [];
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (new URL(request.url).origin === location.origin) return original(input, init);
+    requests.push(request.url);
+    return Response.json({ data: [] });
+  });
+  studio
+    .getByRole('form', { name: 'Connect assistant provider' })
+    .element()
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await expect.element(studio.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  expect(requests).toEqual([]);
+  expect(await import('./keys/vault').then((vault) => vault.keyLines())).toEqual(before);
+});
+
+it('disables endpoint fields and ignores a complete form when its chart becomes read only', async () => {
+  const studio = await setup();
+  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  const url = studio.getByRole('textbox', { name: 'Base URL', exact: true });
+  const model = studio.getByRole('textbox', { name: 'Model', exact: true });
+  await url.fill('http://localhost:11434/v1');
+  await model.fill('test-model');
+  const { store } = await openStore();
+  const [meta] = await store.list();
+  await holdChartLock(meta.id, true);
+  await expect.element(studio.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  await expect.element(url).toBeDisabled();
+  await expect.element(model).toBeDisabled();
+  const requests: string[] = [];
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (new URL(request.url).origin === location.origin) return original(input, init);
+    requests.push(request.url);
+    return Response.json({ data: [{ id: 'test-model' }] });
+  });
+  studio
+    .getByRole('form', { name: 'Connect assistant provider' })
+    .element()
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await expect.element(studio.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Use an OpenAI-compatible endpoint' }))
+    .toBeVisible();
+  expect(await import('./keys/vault').then((vault) => vault.keyLines())).toEqual([]);
+  expect(requests).toEqual([]);
+});
+
+it('ignores another complete form submission while the connection is being checked', async () => {
+  const waiting = Promise.withResolvers<Response>();
+  const original = globalThis.fetch;
+  const requests: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (new URL(request.url).origin === location.origin) return original(input, init);
+    requests.push(`${request.method} ${request.url}`);
+    if (requests.length === 1) return waiting.promise;
+    return Response.json({ data: [{ id: 'test-model' }] });
+  });
+  const studio = await setup();
+  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await studio
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11434/v1');
+  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Connecting', exact: true }))
+    .toBeDisabled();
+  await expect.poll(() => requests).toEqual(['GET http://localhost:11434/v1/models']);
+  studio
+    .getByRole('form', { name: 'Connect assistant provider' })
+    .element()
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  waiting.resolve(Response.json({ data: [{ id: 'test-model' }] }));
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  expect(requests).toEqual([
+    'GET http://localhost:11434/v1/models',
+    'GET http://localhost:11434/v1/models',
+  ]);
+});

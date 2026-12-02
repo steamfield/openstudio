@@ -16,7 +16,7 @@ import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
 import { readDocument, type Studio } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
-import { forgetKey } from './keys/vault';
+import { forgetKey, getKey } from './keys/vault';
 
 const HEADING = 'Describe what you want to show';
 const REQUEST = 'Show how revenue compares across companies';
@@ -303,6 +303,10 @@ it('keeps finished candidates pickable after an auth error and explains that new
   await connect(studio, true);
   await suggest(studio);
   const entry = studio.getByRole('region', { name: HEADING });
+  await expect.poll(() => getKey('custom')).toBeNull();
+  await expect
+    .element(entry.getByRole('textbox', { name: HEADING, exact: true }))
+    .not.toBeInTheDocument();
   await expect
     .element(entry.getByText('Connect a provider to suggest charts.', { exact: true }))
     .toBeVisible();

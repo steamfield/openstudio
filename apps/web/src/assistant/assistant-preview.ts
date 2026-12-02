@@ -23,8 +23,8 @@ import {
   renderContext,
 } from '@openstudio/core/assistant/context';
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { type ChartRef, parseRef } from '@openstudio/core/chart-ref';
 import type { StudioProject } from '@openstudio/core/project';
+import { optionalChartRef } from '../shared/optional-chart-ref';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
 
 /** Inputs needed to build the "See what is sent" preview without any API key. */
@@ -37,15 +37,6 @@ export interface PreviewRequest {
   context?: SendContext;
 }
 
-function parseOptionalRef(selected?: string): ChartRef | undefined {
-  if (selected === undefined) return undefined;
-  try {
-    return parseRef(selected);
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Builds the structured chart context and rendered user message sent to `runReply`.
  * @throws Never for a valid project.
@@ -56,7 +47,7 @@ export function buildTurnMessage(
   request: string,
   context?: SendContext,
 ): { built: AssistantContext; text: string } {
-  const selected = parseOptionalRef(context?.selected);
+  const selected = optionalChartRef(context?.selected) ?? undefined;
   const built = buildAssistantContext(project, {
     sendRows,
     ...(selected === undefined ? {} : { selected }),

@@ -1,11 +1,12 @@
 /** Renders the sections declared by the chart's derived type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { formatRef, parseRef } from '@openstudio/core/chart-ref';
+import { formatRef } from '@openstudio/core/chart-ref';
 import type { RefineSection } from '@openstudio/core/chart-types/types';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
+import { optionalChartRef } from '../../../shared/optional-chart-ref';
 import { SectionMarkContext } from '../../../ui';
 import { useChangeMark } from '../useChangeMark';
 import { AreasSection } from './AreasSection';
@@ -26,7 +27,8 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
   const clearPart = useClearPart();
   const sections = refineOf(chart);
   const refTarget = refineTargetOf(
-    state.selectedPart ?? (state.markedChange?.ref ? parseRef(state.markedChange.ref) : null),
+    state.selectedPart ??
+      (state.markedChange?.ref ? optionalChartRef(state.markedChange.ref) : null),
     chart,
     sections.map(({ section }) => section),
     sections,

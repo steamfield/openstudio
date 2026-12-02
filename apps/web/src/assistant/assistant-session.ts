@@ -396,13 +396,21 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (disposed) return;
     stop();
     if (activeReplyId !== null) {
-      // The stopped copy names no provider, so any id gives the same sentence.
-      transcript = endReply(
-        transcript,
-        activeReplyId,
-        'stopped',
-        endingCopy({ kind: 'stopped' }, 'openrouter'),
-      );
+      // A settled reply may still be removing a rejected key. Preserve its final ending.
+      if (
+        transcript.entries.some(
+          (entry) =>
+            entry.role === 'assistant' && entry.id === activeReplyId && entry.status === 'running',
+        )
+      ) {
+        // The stopped copy names no provider, so any id gives the same sentence.
+        transcript = endReply(
+          transcript,
+          activeReplyId,
+          'stopped',
+          endingCopy({ kind: 'stopped' }, 'openrouter'),
+        );
+      }
       running = false;
       persistRecord();
     }
@@ -478,13 +486,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         await announceVaultSessionState();
         return;
       }
+      const baseUrl = kept.provider === 'custom' ? kept.baseUrl : undefined;
       connection = { state: 'checking', provider: kept.provider };
       connectError = undefined;
       notify();
       try {
         const client = await createModelClient(kept.provider, {
           key: kept.key,
-          ...(kept.baseUrl ? { baseUrl: kept.baseUrl } : {}),
+          ...(baseUrl ? { baseUrl } : {}),
         });
         if (epoch !== connectEpoch) return;
         const { models, model } = await resolveRestoreModels(client, kept, signal);
@@ -493,7 +502,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
           provider: kept.provider,
           label: kept.label,
           remembered: kept.remembered,
-          ...(kept.baseUrl === undefined ? {} : { baseUrl: kept.baseUrl }),
+          ...(baseUrl === undefined ? {} : { baseUrl }),
         };
         activeClient = client;
         connection = { state: 'connected', key: keyLine, models, model };
@@ -504,7 +513,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         notify();
       } catch (error) {
         if (epoch !== connectEpoch || signal.aborted) return;
-        failConnection(error, kept.provider, kept.baseUrl);
+        failConnection(error, kept.provider, baseUrl);
         notify();
       }
     } finally {
@@ -520,7 +529,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const previous = connection;
     const previousClient = activeClient;
     const key = (input.key ?? '').trim();
-    const baseUrl = input.baseUrl?.trim() || undefined;
+    const baseUrl = input.provider === 'custom' ? input.baseUrl?.trim() || undefined : undefined;
     connection = { state: 'checking', provider: input.provider };
     connectError = undefined;
     notify();
@@ -580,21 +589,22 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         : connection.state === 'checking'
           ? connection.provider
           : lastChoice?.provider;
+    const remembered = connection.state === 'connected' && connection.key.remembered;
     connectEpoch += 1;
     connectAbort?.abort();
     connectAbort = null;
+    activeClient = null;
+    resetConversation();
+    connectError = undefined;
+    connection = NONE_CONNECTION;
+    lastChoice = null;
+    conversationModel = null;
     try {
       if (provider) await forgetKey(provider);
-      activeClient = null;
-      resetConversation();
-      connectError = undefined;
-      connection = NONE_CONNECTION;
-      lastChoice = null;
-      conversationModel = null;
-      await announceVaultSessionState();
     } catch (error) {
-      if (error instanceof KeyStorageError) connectError = error.message;
-      else {
+      if (error instanceof KeyStorageError) {
+        if (remembered) connectError = error.message;
+      } else {
         console.error('Assistant forget failed unexpectedly.', {
           provider,
           errorClass: error instanceof Error ? error.name : typeof error,
@@ -602,6 +612,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         connectError = 'Could not forget this key. Try again.';
       }
     }
+    await announceVaultSessionState();
     notify();
   }
 
@@ -648,13 +659,26 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
   }
 
-  function settleReply(
+  async function discardRejectedKey(provider: ProviderId): Promise<void> {
+    activeClient = null;
+    connection = NONE_CONNECTION;
+    if (lastChoice?.provider === provider) lastChoice = null;
+    try {
+      await forgetKey(provider);
+    } catch (error) {
+      // The live key is cleared even when persisted storage is unavailable.
+      if (!(error instanceof KeyStorageError)) throw error;
+    }
+    await announceVaultSessionState();
+  }
+
+  async function settleReply(
     reply: AssistantReply,
     provider: ProviderId,
     beforeReplyProject: StudioProject,
     result: ReplyResult,
     replyConversation: number,
-  ): void {
+  ): Promise<void> {
     let ending = result.ending;
     if (ending.kind === 'failed') {
       // A reply that changed nothing has no group to undo, so it keeps its own ending.
@@ -666,11 +690,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     }
     if (conversation === replyConversation) nativeMessages = result.messages;
-    if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
-      activeClient = null;
-      connection = NONE_CONNECTION;
-    }
     transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
+    if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
+      await discardRejectedKey(provider);
+    }
   }
 
   function failReplyUnexpectedly(
@@ -763,7 +786,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       .then(
         (result) => {
           if (!disposed && recordVersion === replyRecordVersion) {
-            settleReply(reply, provider, beforeReplyProject, result, replyConversation);
+            return settleReply(reply, provider, beforeReplyProject, result, replyConversation);
           }
         },
         (cause) => {
@@ -778,8 +801,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         activeAbort = null;
         activeReplyId = null;
         running = false;
-        if (!disposed && recordVersion === replyRecordVersion) persistRecord();
-        if (!disposed) notify();
+        // Key deletion may have yielded to disposal or an external record replacement.
+        if (disposed || recordVersion !== replyRecordVersion) {
+          if (!disposed) notify();
+          return;
+        }
+        persistRecord();
+        notify();
       });
   }
 
@@ -830,12 +858,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
-  function settleSuggestion(
+  async function settleSuggestion(
     result: ReplyResult | { unexpected: unknown },
     builder: CandidateBuilder,
     provider: ProviderId,
     model: string,
-  ): void {
+  ): Promise<void> {
     if ('unexpected' in result) {
       console.error('Assistant suggestion failed unexpectedly.', {
         provider,
@@ -850,8 +878,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // Only a reply that ends done finishes the open candidate; otherwise it may be half built.
     if (ending.kind === 'done') builder.finish();
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
-      activeClient = null;
-      connection = NONE_CONNECTION;
+      await discardRejectedKey(provider);
     }
     const error = candidatesEndingCopy(ending, provider);
     updateCandidates({ running: false, ...(error === undefined ? {} : { error }) });
@@ -908,10 +935,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     })
       .then(
         (result) => {
-          if (current()) settleSuggestion(result, builder, provider, model);
+          if (current()) return settleSuggestion(result, builder, provider, model);
         },
         (cause) => {
-          if (current()) settleSuggestion({ unexpected: cause }, builder, provider, model);
+          if (current()) return settleSuggestion({ unexpected: cause }, builder, provider, model);
         },
       )
       .finally(() => {

@@ -163,10 +163,8 @@ function supports(figure: string, column: FigureColumn): boolean {
         : rounded(value, column.decimals) === rounded(claimed, column.decimals)
     )
       return true;
-    return (
-      figure.endsWith('%') &&
-      rounded(value * 100, column.decimals - 2) === rounded(claimed, column.decimals - 2)
-    );
+    const places = Math.max(0, column.decimals - 2);
+    return figure.endsWith('%') && rounded(value * 100, places) === rounded(claimed, places);
   });
 }
 

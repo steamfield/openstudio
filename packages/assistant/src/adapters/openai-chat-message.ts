@@ -13,6 +13,17 @@ export function fields(value: unknown): Fields {
     : {};
 }
 
+function completeArguments(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    return false;
+  }
+}
+
 function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
   const entries = new Map<number, unknown>();
   if (Array.isArray(previous)) {
@@ -24,7 +35,19 @@ function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
   for (const fragment of fragments) {
     const { index, id } = fields(fragment);
     const lastSlot = [...entries.keys()].at(-1) ?? 0;
-    const newEntry = id != null && id !== fields(entries.get(lastSlot)).id;
+    const previous = fields(entries.get(lastSlot));
+    const hasId = typeof id === 'string' && Boolean(id.trim());
+    const name = fields(fields(fragment).function).name;
+    const previousFunction = fields(previous.function);
+    const previousHasId = typeof previous.id === 'string' && Boolean(previous.id.trim());
+    const newEntry = hasId
+      ? id !== previous.id
+      : !previousHasId &&
+        typeof name === 'string' &&
+        Boolean(name.trim()) &&
+        typeof previousFunction.name === 'string' &&
+        Boolean(previousFunction.name.trim()) &&
+        (name !== previousFunction.name || completeArguments(previousFunction.arguments));
     const slot =
       typeof index === 'number'
         ? index
@@ -37,7 +60,11 @@ function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
 }
 
 function mergeValue(name: string, previous: unknown, fragment: unknown): unknown {
-  if (fragment === null && previous !== undefined) return previous;
+  if (
+    previous !== undefined &&
+    (fragment === null || (fragment === '' && ['id', 'name', 'type', 'role'].includes(name)))
+  )
+    return previous;
   if (Array.isArray(fragment)) return mergeArray(previous, fragment);
   if (fragment !== null && typeof fragment === 'object') {
     return mergeDelta(fields(previous), fields(fragment));
@@ -145,7 +172,7 @@ export function nativeAssistant(assistant: Fields): Fields {
           : fn.arguments;
       return {
         ...call,
-        id: call.id ?? `call_${index ?? position}`,
+        id: typeof call.id === 'string' && call.id.trim() ? call.id : `call_${index ?? position}`,
         function: { ...fn, arguments: argumentsText },
       };
     }),
