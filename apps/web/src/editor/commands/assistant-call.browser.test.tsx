@@ -27,7 +27,7 @@ import {
   initialEditorState,
 } from '../state/state';
 import { createCommands } from './commands';
-import { type AssistantReply, applyAssistantCall, undoAssistantReply } from './run-operation';
+import { type AssistantReply, applyAssistantCall } from './run-operation';
 
 const INITIAL_TITLE = 'Amazon pulls away from its peers';
 
@@ -195,7 +195,7 @@ async function mountEditorWithDraftField(hideOnArea = false) {
   return { screen, editor, seeded, id: meta.id };
 }
 
-describe('applyAssistantCall and undoAssistantReply', () => {
+describe('applyAssistantCall', () => {
   it('keeps the opening call label across add-note, move-note and chart-type change in one undo entry', () => {
     const initial = newProject(structuredClone(revenueSpec));
     const harness = liveDeps(initial);
@@ -281,7 +281,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Add the note “Peak”',
     ]);
-    expect(undoAssistantReply(harness.deps, reply.id)).toBe(true);
+    harness.commands.undo();
     expect(harness.state().history.present).toEqual(initial);
   });
 
@@ -310,7 +310,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Add the note “Peak”',
     ]);
-    expect(undoAssistantReply(harness.deps, reply.id)).toBe(true);
+    harness.commands.undo();
     expect(harness.state().history.present).toEqual(initial);
   });
 
@@ -355,15 +355,12 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       ),
     ).toEqual({ ok: true, label: 'Change chart type to Stacked area' });
 
-    const afterSplit = structuredClone(harness.state().history.present);
     expect(harness.state().history.group).toBe('assistant:reply-split:split');
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Add the note “Peak”',
       'Set the title to “Manual title”',
       'Assistant: Move the note “Peak”',
     ]);
-    expect(undoAssistantReply(harness.deps, reply.id)).toBe(false);
-    expect(harness.state().history.present).toEqual(afterSplit);
   });
 
   it('closes nothing when editGroupClosed names another group, and splits on a matching close', () => {
@@ -396,79 +393,9 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       'Assistant: Set the title to “First”',
       'Assistant: Set the title to “Second”',
     ]);
-    expect(undoAssistantReply(harness.deps, reply.id)).toBe(false);
   });
 
-  it('undoes only the matching open reply group and refuses after a manual edit or close', () => {
-    const initial = newProject(structuredClone(revenueSpec));
-    const harness = liveDeps(initial);
-    const reply = newReply('reply-undo');
-
-    const first = applyAssistantCall(harness.deps, addPeakNoteCall(), reply);
-    expect(first).toEqual({
-      ok: true,
-      label: 'Add the note “Peak”',
-      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
-    });
-
-    const noteId = firstNoteId(harness.state().history.present);
-    const second = applyAssistantCall(
-      harness.deps,
-      { name: 'annotation.update', input: { ref: `annotation:${noteId}`, changes: { y: '450' } } },
-      reply,
-    );
-    expect(second).toEqual({
-      ok: true,
-      label: 'Move the note “Peak”',
-      ref: `annotation:${noteId}`,
-    });
-
-    expect(undoAssistantReply(harness.deps, 'other-reply')).toBe(false);
-    expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
-      'Assistant: Add the note “Peak”',
-    ]);
-
-    expect(undoAssistantReply(harness.deps, 'reply-undo')).toBe(true);
-    expect(harness.state().history.present).toEqual(initial);
-    expect(harness.state().history.group).toBeUndefined();
-    expect(harness.state().history.future.map((entry) => entry.label)).toEqual([
-      'Assistant: Add the note “Peak”',
-    ]);
-
-    const replyTwo = newReply('reply-manual');
-    expect(
-      applyAssistantCall(
-        harness.deps,
-        { name: 'text.set', input: { key: 'title', text: 'Assistant title' } },
-        replyTwo,
-      ),
-    ).toEqual({ ok: true, label: 'Set the title to “Assistant title”', ref: 'chrome:title' });
-    expect(
-      harness.commands.apply({ name: 'text.set', input: { key: 'title', text: 'Manual title' } }),
-    ).toBe(true);
-    const afterManual = structuredClone(harness.state().history.present);
-    expect(undoAssistantReply(harness.deps, 'reply-manual')).toBe(false);
-    expect(harness.state().history.present).toEqual(afterManual);
-    expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
-      'Assistant: Set the title to “Assistant title”',
-      'Set the title to “Manual title”',
-    ]);
-
-    const replyClosed = newReply('reply-already-closed');
-    expect(
-      applyAssistantCall(
-        harness.deps,
-        { name: 'text.set', input: { key: 'title', text: 'Closed reply' } },
-        replyClosed,
-      ),
-    ).toEqual({ ok: true, label: 'Set the title to “Closed reply”', ref: 'chrome:title' });
-    const afterClosed = structuredClone(harness.state().history.present);
-    harness.commands.closeEditGroup('assistant:reply-already-closed');
-    expect(undoAssistantReply(harness.deps, 'reply-already-closed')).toBe(false);
-    expect(harness.state().history.present).toEqual(afterClosed);
-  });
-
-  it('refuses calls and reply undos once another tab takes the chart lock', async () => {
+  it('refuses calls once another tab takes the chart lock', async () => {
     const { screen, editor, id } = await mountEditorWithDraftField();
     const undoButton = screen.getByRole('button', { name: 'Undo', exact: true });
     const reply = newReply('reply-viewer');
@@ -493,7 +420,6 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       ok: false,
       message: 'This chart is open in another tab. Take over to edit here.',
     });
-    expect(editor().undoAssistantReply(reply.id)).toBe(false);
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Add the note “Peak”');
     expect(editor().state.history.present).toEqual(afterAdd);
   });
@@ -573,7 +499,7 @@ describe('DraftTextField during an assistant reply', () => {
     await expect.element(undoButton).toBeDisabled();
   });
 
-  it('splits the reply and refuses whole-reply undo when the author types in Title mid-reply', async () => {
+  it('splits the reply when the author types in Title mid-reply', async () => {
     const { screen, editor, seeded } = await mountEditorWithDraftField();
     const titleField = screen.getByRole('textbox', { name: 'Title', exact: true });
     const undoButton = screen.getByRole('button', { name: 'Undo', exact: true });
@@ -608,9 +534,6 @@ describe('DraftTextField during an assistant reply', () => {
     await expect
       .poll(() => chartOf(editor().state.history.present.spec)?.annotations)
       .toEqual([{ id: noteId, type: 'text', x: '2024', y: 525, text: 'Peak' }]);
-    await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Move the note “Peak”');
-
-    expect(editor().undoAssistantReply(reply.id)).toBe(false);
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Move the note “Peak”');
 
     await undoButton.click();

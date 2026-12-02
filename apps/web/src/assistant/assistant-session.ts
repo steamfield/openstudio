@@ -137,6 +137,8 @@ export interface AssistantSession {
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
   connect(input: ConnectInput): Promise<void>;
+  /** Drops the last connect error, so setup opened again starts without a stale refusal. */
+  clearConnectError(): void;
   forget(): Promise<void>;
   chooseModel(id: string): void;
   setSendRows(on: boolean): void;
@@ -146,10 +148,15 @@ export interface AssistantSession {
   editorChanged(): void;
   /** Adopts an externally replaced chart record and starts a fresh native conversation. */
   replaceRecord(record: AssistantRecord | null): void;
+  /**
+   * Reverts the latest reply's step. When that reply ended early, the history the next request
+   * sends then says its changes were undone instead of kept.
+   */
   undo(replyId: string): boolean;
   /**
    * Sends a finished reply's request again with the context it was sent with. With `undo`,
    * first reverts that reply's changes, and sends nothing when they can no longer be undone.
+   * Does nothing, and undoes nothing, unless a reply could be sent now.
    */
   retry(replyId: string, options?: { undo?: boolean }): void;
   applySuggestion(option: string): void;
@@ -263,12 +270,31 @@ function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
   }
 }
 
+/** What happened to an early-ended reply's changes after it ended. */
+type EarlyChangesOutcome = 'kept' | 'undone';
+
 /** The assistant message that stands in history for a reply that ended early. */
-function earlyEndingNote(reason: string, changes: readonly ReplyChange[]): string {
-  const kept = changes.length
-    ? `These changes were applied and kept: ${changes.map((change) => change.label).join('; ')}.`
-    : 'No changes were applied.';
-  return `[This reply ended before it finished: ${reason}. ${kept}]`;
+function earlyEndingNote(
+  reason: string,
+  changes: readonly ReplyChange[],
+  outcome: EarlyChangesOutcome,
+): string {
+  const labels = changes.map((change) => change.label).join('; ');
+  const fate = !changes.length
+    ? 'No changes were applied.'
+    : outcome === 'kept'
+      ? `These changes were applied and kept: ${labels}.`
+      : `These changes were applied, then the author undid them: ${labels}.`;
+  return `[This reply ended before it finished: ${reason}. ${fate}]`;
+}
+
+/** The latest early-ending note in history, kept so undoing its reply can rewrite it. */
+interface EarlyEndingRecord {
+  replyId: string;
+  message: NativeMessage;
+  client: ModelClient;
+  reason: string;
+  changes: readonly ReplyChange[];
 }
 
 function mergeModels(
@@ -378,6 +404,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let activeClient: ModelClient | null = null;
   let nativeMessages: NativeMessage[] = [];
   let undoTarget: UndoTarget | null = null;
+  let earlyEnding: EarlyEndingRecord | null = null;
   // Each reply's send context, so a retry keeps the publish checks the transcript doesn't store.
   const sentContexts = new Map<string, SendContext | undefined>();
   let activeAbort: AbortController | null = null;
@@ -506,6 +533,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function resetConversation(): void {
     conversation += 1;
     nativeMessages = [];
+    earlyEnding = null;
     costUsd = undefined;
     suggestions = undefined;
     undoTarget = null;
@@ -648,6 +676,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
   }
 
+  function clearConnectError(): void {
+    if (disposed || connectError === undefined) return;
+    connectError = undefined;
+    notify();
+  }
+
   async function forget(): Promise<void> {
     stop();
     const provider =
@@ -744,17 +778,27 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
    * records the request and what happened to it; otherwise the model would not know.
    */
   function recordEarlyEnding(
+    replyId: string,
     exchange: ReplyExchange,
     replyConversation: number,
     reason: string,
     changes: readonly ReplyChange[],
   ): void {
     if (conversation !== replyConversation) return;
-    nativeMessages = [
-      ...nativeMessages,
-      exchange.client.userMessage(exchange.request),
-      exchange.client.assistantMessage(earlyEndingNote(reason, changes)),
-    ];
+    const message = exchange.client.assistantMessage(earlyEndingNote(reason, changes, 'kept'));
+    earlyEnding = { replyId, message, client: exchange.client, reason, changes };
+    nativeMessages = [...nativeMessages, exchange.client.userMessage(exchange.request), message];
+  }
+
+  /** Rewrites an undone reply's early-ending note so the model stops treating its changes as kept. */
+  function recordEarlyEndingUndone(replyId: string): void {
+    const record = earlyEnding;
+    if (record?.replyId !== replyId) return;
+    const message = record.client.assistantMessage(
+      earlyEndingNote(record.reason, record.changes, 'undone'),
+    );
+    nativeMessages = nativeMessages.map((entry) => (entry === record.message ? message : entry));
+    earlyEnding = null;
   }
 
   async function settleReply(
@@ -770,7 +814,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     if (conversation === replyConversation) nativeMessages = result.messages;
     if (ending.kind !== 'done')
-      recordEarlyEnding(exchange, replyConversation, endingReason(ending), result.changes);
+      recordEarlyEnding(
+        reply.id,
+        exchange,
+        replyConversation,
+        endingReason(ending),
+        result.changes,
+      );
     transcript = endReply(
       transcript,
       reply.id,
@@ -802,7 +852,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         (entry): entry is Extract<TranscriptEntry, { role: 'assistant' }> =>
           entry.role === 'assistant' && entry.id === reply.id,
       )?.changes ?? [];
-    recordEarlyEnding(exchange, replyConversation, 'it stopped on an unexpected error', changes);
+    recordEarlyEnding(
+      reply.id,
+      exchange,
+      replyConversation,
+      'it stopped on an unexpected error',
+      changes,
+    );
     transcript = endReply(transcript, reply.id, 'failed', UNEXPECTED_STOP_COPY, {
       retryable: true,
     });
@@ -930,12 +986,21 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     deps.commands.dispatch({ type: 'undone' });
     undoTarget = null;
+    recordEarlyEndingUndone(replyId);
     notify();
     return true;
   }
 
   function retry(replyId: string, options: { undo?: boolean } = {}): void {
-    if (disposed || running) return;
+    // Checked before the undo below, so a retry that could not send never reverts the reply.
+    if (
+      disposed ||
+      running ||
+      connection.state !== 'connected' ||
+      !activeClient ||
+      deps.commands.getState().access === 'viewer'
+    )
+      return;
     const index = transcript.entries.findIndex((entry) => entry.id === replyId);
     const request = transcript.entries[index - 1];
     if (index < 1 || request?.role !== 'you') return;
@@ -1102,6 +1167,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     },
     restore,
     connect,
+    clearConnectError,
     forget,
     chooseModel,
     setSendRows,

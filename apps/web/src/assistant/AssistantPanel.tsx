@@ -76,8 +76,25 @@ export default function AssistantPanel({
   const connecting = view.restoring || signIn.finishing;
   const hasTranscript = view.transcript.entries.length > 0;
   // Change provider shows setup in place of the conversation until a new key connects or Cancel.
+  // It holds while a new key is checked, since a failed check restores the old connection.
   const [changeFrom, setChangeFrom] = useState<KeyLine | undefined>();
-  const changing = connected !== undefined && changeFrom === connected.key;
+  const changing =
+    changeFrom !== undefined &&
+    (connected?.key === changeFrom || view.connection.state === 'checking');
+  const changeEnded =
+    changeFrom !== undefined &&
+    (view.connection.state === 'none' || (connected !== undefined && connected.key !== changeFrom));
+  useEffect(() => {
+    if (changeEnded) setChangeFrom(undefined);
+  }, [changeEnded]);
+  function startChange(from: KeyLine) {
+    session.clearConnectError();
+    setChangeFrom(from);
+  }
+  function cancelChange() {
+    session.clearConnectError();
+    setChangeFrom(undefined);
+  }
   const showingSetup = !connecting && (!connected || changing);
   const showingChat = !connecting && !changing && (connected || hasTranscript);
   useEffect(() => {
@@ -162,7 +179,7 @@ export default function AssistantPanel({
                       {
                         id: 'change-provider',
                         label: 'Change provider',
-                        onAction: () => setChangeFrom(connected.key),
+                        onAction: () => startChange(connected.key),
                       },
                     ],
                   },
@@ -185,7 +202,7 @@ export default function AssistantPanel({
         >
           <SetupCard
             intro={changing ? 'change' : connectedBefore() || hasTranscript ? 'reconnect' : 'first'}
-            onCancel={() => setChangeFrom(undefined)}
+            onCancel={cancelChange}
             onSignInStart={signIn.clearError}
             onRememberError={signIn.setRememberError}
             view={view}
@@ -215,7 +232,7 @@ export default function AssistantPanel({
           undoReplyId={view.readOnly ? undefined : view.undoReplyId}
           onUndo={session.undo}
           onRetry={
-            view.readOnly
+            !connected || view.readOnly
               ? undefined
               : (replyId, undo) => {
                   session.retry(replyId, { undo });

@@ -444,3 +444,66 @@ it('an out-of-credit ending offers no retry and says nothing was changed', async
     .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
     .not.toBeInTheDocument();
 });
+
+it('a failed reply offers no retry once the key is forgotten, and its kept change stays', async () => {
+  const studio = await failedReply();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept.DetailsEnter text for the annotation.',
+    );
+  await expect
+    .element(reply.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(reply.getByRole('button', { name: 'Undo and try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+});
+
+/** The early-ending note for the failed reply once its change is undone. */
+const UNDONE_NOTE =
+  '[This reply ended before it finished: annotation_add failed three times; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
+
+/** The history a body sends ahead of its new request: every message but the last. */
+function historyOf(body: unknown): unknown {
+  return (body as { messages: unknown[] }).messages.slice(0, -1);
+}
+
+/** The history a request after the undone failed reply should send. */
+function undoneHistory(firstBody: unknown): unknown {
+  return [
+    ...(historyOf(firstBody) as unknown[]),
+    { role: 'user', content: lastUserContent(firstBody) },
+    { role: 'assistant', content: UNDONE_NOTE },
+  ];
+}
+
+it('Undo and try again tells the model the failed reply’s changes were undone', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(studio.bodies).toHaveLength(4);
+  expect(historyOf(studio.bodies[3])).toEqual(undoneHistory(studio.bodies[0]));
+});
+
+it('Undo on a failed reply tells the next request its changes were undone', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.request.fill('Anything else?');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(studio.bodies).toHaveLength(4);
+  expect(historyOf(studio.bodies[3])).toEqual(undoneHistory(studio.bodies[0]));
+});
