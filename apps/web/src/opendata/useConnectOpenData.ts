@@ -1,6 +1,8 @@
 /** Owns cancellable connect UI and finishes same-tab callbacks on their original surface. */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OpenDataKeyLine } from '../assistant/keys/vault';
+import { readSessionItem } from '../shared/session-storage';
 import {
   CONNECT_CALLBACK,
   CONNECT_RESUME,
@@ -113,9 +115,7 @@ export function useConnectOpenData(options: ConnectOptions) {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [success, setSuccess] = useState<string>();
-  const [finishing, setFinishing] = useState(
-    () => sessionStorage.getItem(CONNECT_CALLBACK) !== null,
-  );
+  const [finishing, setFinishing] = useState(() => readSessionItem(CONNECT_CALLBACK) !== null);
   const [blocked, setBlocked] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const controller = useRef<AbortController | null>(null);
@@ -168,7 +168,7 @@ export function useConnectOpenData(options: ConnectOptions) {
   );
   useEffect(() => {
     async function finish() {
-      if (sessionStorage.getItem(CONNECT_CALLBACK) === null) {
+      if (readSessionItem(CONNECT_CALLBACK) === null) {
         setLine(metadataFor(await (await import('../assistant/keys/vault')).getOpenDataKey()));
         return;
       }
