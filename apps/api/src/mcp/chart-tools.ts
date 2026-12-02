@@ -43,12 +43,13 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
       .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
     if (!charts.length)
       return textResult(query ? `No charts match "${query}".` : 'No charts in this folder.');
+    const openChart = context.openChart();
     return textResult(
       [
         `${charts.length} ${charts.length === 1 ? 'chart' : 'charts'}`,
         ...charts.map(
           (meta) =>
-            `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}`,
+            `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (open in the editor)' : ''}`,
         ),
       ].join('\n'),
     );
@@ -60,8 +61,6 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
 export async function readChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
-    if (id === undefined)
-      return { ...textResult('No chart is open in the editor. Name one with id.'), isError: true };
     const target = resolveChartId({ id }, context);
     const { project, revision } = await readLiveChart(context, target);
     return textResult(

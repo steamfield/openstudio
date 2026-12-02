@@ -2,14 +2,19 @@ import { parseProject, type StudioProject, serializeProject } from '@openstudio/
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
-import type { ChartMeta, ChartRecord } from '@openstudio/library/types';
+import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
 import type { ToolContext } from './run';
 
-/** Phase 1 requires an explicit chart id; editor presence follows in phase 5. */
-export function resolveChartId(input: { id?: string }, _context: ToolContext): string {
-  if (typeof input.id !== 'string' || !isChartId(input.id))
-    throw new ChartNotFoundError(String(input.id ?? ''));
-  return input.id;
+/** Omitted ids target the chart in the most recently visible editor tab. */
+export function resolveChartId(input: { id?: string }, context: ToolContext): string {
+  const id = input.id === undefined ? context.openChart() : input.id;
+  if (id === null) {
+    const error = new ChartNotFoundError('');
+    error.message = 'No chart is open in the editor. Name one with id.';
+    throw error;
+  }
+  if (typeof id !== 'string' || !isChartId(id)) throw new ChartNotFoundError(String(id));
+  return id;
 }
 
 /** Every tool treats a soft-deleted chart as missing. */
@@ -30,11 +35,11 @@ export async function saveChart(
   context: ToolContext,
   id: string,
   project: StudioProject,
-  options: { expectedRevision: number | null; origin?: unknown },
+  options: { expectedRevision: number | null; origin?: PutOptions['origin'] },
 ): Promise<ChartMeta> {
   resolveChartId({ id }, context);
   const body = serializeProject(project);
-  const putOptions = { expectedRevision: options.expectedRevision };
+  const putOptions = { expectedRevision: options.expectedRevision, origin: options.origin };
   let saved: ChartMeta;
   if (context.store.derivesMeta) {
     saved = await context.store.put({ meta: { id }, body }, putOptions);
