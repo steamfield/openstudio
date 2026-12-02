@@ -2,7 +2,8 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Field, Notice, TextField } from '../ui';
+import type { useConnectOpenData } from '../opendata/useConnectOpenData';
+import { Button, Checkbox, Disclosure, Field, Notice, TextField } from '../ui';
 import {
   FIND_DATA_DONE_COPY,
   FIND_DATA_MODEL_COPY,
@@ -23,10 +24,12 @@ function OpenDataKeyForm({
   view,
   session,
   onConnecting,
+  onConnected,
 }: {
   view: AssistantView;
   session: AssistantSession;
   onConnecting(): void;
+  onConnected(): Promise<void>;
 }) {
   const [key, setKey] = useState('');
   const [remember, setRemember] = useState(true);
@@ -43,6 +46,7 @@ function OpenDataKeyForm({
           .connectOpenData(key.trim(), remember && rememberAllowed(location.hostname))
           .then(() => {
             if (session.view().findData?.needs !== 'opendata') setKey('');
+            return onConnected();
           })
           .finally(() => setConnecting(false));
       }}
@@ -83,11 +87,11 @@ function OpenDataKeyForm({
       )}
       <div>
         <Button
-          variant="primary"
+          variant="secondary"
           type="submit"
           isDisabled={!key.trim() || connecting || view.readOnly}
         >
-          {connecting ? 'Connecting' : 'Connect OpenData'}
+          {connecting ? 'Connecting' : 'Use this key'}
         </Button>
       </div>
     </form>
@@ -95,6 +99,7 @@ function OpenDataKeyForm({
 }
 
 export function FindDataPanel({
+  openData,
   view,
   session,
   changing,
@@ -104,6 +109,7 @@ export function FindDataPanel({
   save,
   onUsed,
 }: {
+  openData: ReturnType<typeof useConnectOpenData>;
   view: AssistantView;
   session: AssistantSession;
   changing: boolean;
@@ -114,6 +120,7 @@ export function FindDataPanel({
   onUsed(): void;
 }) {
   const [importing, setImporting] = useState(false);
+  const [disconnected, setDisconnected] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
   const data = view.findData;
@@ -123,6 +130,12 @@ export function FindDataPanel({
       stepsRef.current?.focus();
     }
   }, [data?.needs]);
+  useEffect(() => {
+    if (disconnected && !view.running && data) {
+      setDisconnected(false);
+      session.findData(data.request);
+    }
+  }, [disconnected, view.running, data, session]);
   const sql = data?.proposal?.proposal.sql;
   const params = data?.proposal?.proposal.params;
   const outline = useMemo(() => outlineQuery(sql ?? '', params), [sql, params]);
@@ -151,16 +164,62 @@ export function FindDataPanel({
               {view.readOnly ? (
                 <p className="type-caption text-muted">This chart is read-only in this tab.</p>
               ) : data.needs === 'opendata' ? (
-                <OpenDataKeyForm
-                  view={view}
-                  session={session}
-                  onConnecting={() => {
-                    focusAfterConnect.current = true;
-                  }}
-                />
+                <>
+                  {openData.waiting ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="type-body text-muted">Waiting for OpenData</p>
+                      <Button onPress={openData.cancel}>Cancel</Button>
+                    </div>
+                  ) : (
+                    <div>
+                      <Button
+                        variant="primary"
+                        onPress={() => {
+                          focusAfterConnect.current = true;
+                          void openData.start();
+                        }}
+                      >
+                        Connect OpenData
+                      </Button>
+                    </div>
+                  )}
+                  {openData.blocked && (
+                    <Button onPress={() => void openData.sameTab()}>Connect in this tab</Button>
+                  )}
+                  {!openData.waiting && (
+                    <Disclosure label="Paste a key instead">
+                      <OpenDataKeyForm
+                        view={view}
+                        session={session}
+                        onConnected={openData.refresh}
+                        onConnecting={() => {
+                          focusAfterConnect.current = true;
+                        }}
+                      />
+                    </Disclosure>
+                  )}
+                </>
               ) : done ? (
-                <p className="type-caption text-muted">{FIND_DATA_DONE_COPY}</p>
+                <>
+                  <p className="type-caption break-words text-muted">
+                    {openData.line?.email
+                      ? `Connected to OpenData as ${openData.line.email}`
+                      : 'Connected to OpenData'}
+                  </p>
+                  <div>
+                    <Button
+                      variant="text"
+                      onPress={() => {
+                        session.stop();
+                        void openData.disconnect().then(() => setDisconnected(true));
+                      }}
+                    >
+                      Disconnect
+                    </Button>
+                  </div>
+                </>
               ) : null}
+              {openData.error && <Notice tone="danger" title={openData.error} />}
             </div>
           </li>
           <li className="flex gap-2">

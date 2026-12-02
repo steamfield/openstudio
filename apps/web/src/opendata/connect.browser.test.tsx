@@ -1,0 +1,133 @@
+/** Public handshake contract with real browser crypto and only the external window/network faked. */
+import { afterEach, expect, test } from 'vitest';
+import { OD_KEY } from '../test/find-data';
+import { stubOpenData } from '../test/opendata';
+import {
+  connectedResponse,
+  fakeOpenDataPopup,
+  savedOpenDataReturn,
+} from '../test/opendata-connect';
+import {
+  CONNECT_CALLBACK,
+  CONNECT_SESSION,
+  ConnectError,
+  connectInPopup,
+  connectInThisTab,
+  finishConnectInThisTab,
+} from './connect';
+
+afterEach(() => sessionStorage.clear());
+
+test('builds the connect URL with S256, a 43-character challenge, callback and random state', async () => {
+  const network = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  const popup = fakeOpenDataPopup();
+  const controller = new AbortController();
+  const result = connectInPopup(controller.signal).catch((cause: unknown) => cause);
+  const url = await popup.address;
+  expect({
+    origin: url.origin,
+    path: url.pathname,
+    parameters: Object.fromEntries(url.searchParams),
+  }).toEqual({
+    origin: 'https://tryopendata.ai',
+    path: '/connect',
+    parameters: {
+      app: 'OpenStudio',
+      callback_url: new URL('opendata-callback.html', new URL('.', location.href)).href,
+      code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+      state: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    },
+  });
+  await popup.reply();
+  expect(await result).toEqual({ key: OD_KEY, email: 'author@example.com' });
+  const body = network.requests[0]?.body;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    !('code_verifier' in body) ||
+    typeof body.code_verifier !== 'string'
+  )
+    throw new Error('Missing exchanged verifier');
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(body.code_verifier),
+  );
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  expect(url.searchParams.get('code_challenge')).toBe(challenge);
+});
+
+test.each([
+  400, 409, 429,
+])('HTTP %s preserves OpenData detail and consumes the callback once', async (status) => {
+  savedOpenDataReturn();
+  stubOpenData({
+    '/v1/auth/app-keys': () => Response.json({ detail: `OpenData refusal ${status}` }, { status }),
+  });
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError(`OpenData refusal ${status}`),
+  );
+  expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
+  expect(sessionStorage.getItem(CONNECT_CALLBACK)).toBeNull();
+  expect(await finishConnectInThisTab()).toBeNull();
+});
+
+test('network failure is typed and consumes the handshake', async () => {
+  savedOpenDataReturn();
+  stubOpenData({
+    '/v1/auth/app-keys': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError('Couldn’t reach OpenData. Connect again.'),
+  );
+  expect(await finishConnectInThisTab()).toBeNull();
+});
+
+test.each([
+  null,
+  {},
+  { code: 5, state: 'saved-state' },
+  { code: 'code', state: 'wrong' },
+])('invalid returned query %j is refused before exchange', async (callback) => {
+  savedOpenDataReturn(undefined, callback);
+  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
+  expect(requests).toEqual([]);
+  expect(await finishConnectInThisTab()).toBeNull();
+});
+
+test.each([
+  '{',
+  'null',
+  '{}',
+  '{"verifier":3,"state":"s","returnTo":"/"}',
+])('invalid saved handshake %s is consumed without exchanging', async (saved) => {
+  savedOpenDataReturn();
+  sessionStorage.setItem(CONNECT_SESSION, saved);
+  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
+  expect(requests).toEqual([]);
+  expect(await finishConnectInThisTab()).toBeNull();
+});
+
+test.each([
+  { key: OD_KEY, email: 1 },
+  { key: 'bad', email: 'author@example.com' },
+  null,
+])('invalid exchange response %j gets a typed refusal', async (body) => {
+  savedOpenDataReturn();
+  stubOpenData({ '/v1/auth/app-keys': () => Response.json(body, { status: 201 }) });
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError('OpenData returned no usable key or account email. Connect again.'),
+  );
+});
+
+test('foreign return URLs are refused before storing a handshake', async () => {
+  await expect(connectInThisTab('https://example.com/')).rejects.toBeInstanceOf(ConnectError);
+  expect(Object.entries(sessionStorage)).toEqual([]);
+});

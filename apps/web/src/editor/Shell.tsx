@@ -4,6 +4,7 @@ import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from 'rea
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
+import { CONNECT_CALLBACK } from '../opendata/connect';
 import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
@@ -124,7 +125,9 @@ function useAssistantDisclosure() {
   const requestKey = state.assistantRequest?.key;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(
-    () => readSessionItem(OPENROUTER_CALLBACK_KEY) !== null,
+    () =>
+      readSessionItem(OPENROUTER_CALLBACK_KEY) !== null ||
+      readSessionItem(CONNECT_CALLBACK) !== null,
   );
   const [assistantLoaded, setAssistantLoaded] = useState(assistantOpen);
   useEffect(() => {

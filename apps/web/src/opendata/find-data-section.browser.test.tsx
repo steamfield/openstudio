@@ -3,6 +3,7 @@
 import { expect, onTestFinished, test } from 'vitest';
 import { forgetOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
+import { FIND_REQUEST, OD_KEY } from '../test/find-data';
 import { expectCell } from '../test/grid';
 import {
   CONSUMER_PRICE_INDEX,
@@ -17,7 +18,13 @@ import {
   stubOpenData,
   untilAborted,
 } from '../test/opendata';
+import {
+  connectedResponse,
+  fakeOpenDataPopup,
+  savedOpenDataReturn,
+} from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
+import { CONNECT_RESUME } from './connect';
 import {
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,
@@ -154,8 +161,8 @@ test('running out of free searches asks for sign-up and keeps the earlier result
   await expect.element(studio.getByText(SIGNUP_REQUIRED_TITLE, { exact: true })).toBeVisible();
   await expect.element(studio.getByText(SIGNUP_REQUIRED_BODY, { exact: true })).toBeVisible();
   await expect
-    .element(studio.getByRole('link', { name: 'Sign up free', exact: true }))
-    .toHaveAttribute('href', signupUrl);
+    .element(studio.getByRole('button', { name: 'Sign up free', exact: true }))
+    .toBeEnabled();
   expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
 });
 
@@ -318,4 +325,130 @@ test('building a chart from a card opens an empty table named for the dataset an
     .element(assistant.getByText('Sign up for OpenData (free) to use this data', { exact: true }))
     .toBeVisible();
   expect(history.state?.findData).toBeUndefined();
+});
+
+test('Sign up free connects at the cap and reruns the last search with its key, keeping earlier cards', async () => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const popup = fakeOpenDataPopup();
+  const exchange = Promise.withResolvers<Response>();
+  const network = stubOpenData({
+    [DISCOVER]: (request) =>
+      request.headers.authorization
+        ? discoverResponse([FAIR_MARKET_RENTS])
+        : searchedQuery(request) === 'inflation'
+          ? discoverResponse([CONSUMER_PRICE_INDEX])
+          : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+    '/v1/auth/app-keys': () => exchange.promise,
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  await search(studio, 'rent by state');
+  await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
+  await expect.element(studio.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await popup.reply();
+  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  exchange.resolve(connectedResponse());
+  await expect
+    .element(results(studio).getByRole('heading', { name: FAIR_MARKET_RENTS.name }))
+    .toBeVisible();
+  expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  await expect
+    .element(studio.getByText(SIGNUP_REQUIRED_TITLE, { exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(studio.getByText(SEARCH_SENT_COPY, { exact: true })).not.toBeInTheDocument();
+  expect(network.requests.filter(({ path }) => path === DISCOVER)).toEqual([
+    {
+      method: 'POST',
+      path: DISCOVER,
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: { queries: ['inflation'], limit_per_query: 3 },
+    },
+    {
+      method: 'POST',
+      path: DISCOVER,
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: { queries: ['rent by state'], limit_per_query: 3 },
+    },
+    {
+      method: 'POST',
+      path: DISCOVER,
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        authorization: `Bearer ${OD_KEY}`,
+      },
+      body: { queries: ['rent by state'], limit_per_query: 3 },
+    },
+  ]);
+});
+
+test.each([
+  true,
+  false,
+])('finishes a same-tab search return once and clears saved state (approved: %s)', async (approved) => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const network = stubOpenData({
+    [DISCOVER]: () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  savedOpenDataReturn(
+    undefined,
+    approved
+      ? { code: 'returned-code', state: 'saved-state' }
+      : { error: 'access_denied', state: 'saved-state' },
+  );
+  const studio = await renderStudio({ hash: '#/new' });
+  await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue('rent by state');
+  if (approved) expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  else
+    await expect
+      .element(studio.getByRole('alert'))
+      .toHaveTextContent("You didn't connect OpenData.");
+  expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
+  expect(network.requests.map(({ path, headers }) => ({ path, headers }))).toEqual(
+    approved
+      ? [
+          { path: '/v1/auth/app-keys', headers: { 'content-type': 'application/json' } },
+          {
+            path: DISCOVER,
+            headers: {
+              accept: 'application/json',
+              'content-type': 'application/json',
+              authorization: `Bearer ${OD_KEY}`,
+            },
+          },
+        ]
+      : [],
+  );
+});
+
+test.each([
+  ['{', 'The saved OpenData request could not be read. Start again.'],
+  [
+    JSON.stringify({
+      surface: 'chart',
+      chartId: 'saved-chart',
+      request: {
+        ...FIND_REQUEST,
+        summary: {
+          ...FIND_REQUEST.summary,
+          columns: [{ name: 'State', type: 'VARCHAR', sampleValues: null }],
+        },
+      },
+    }),
+    'The saved OpenData request could not be read. Start again.',
+  ],
+])('refuses an unreadable saved request %s and clears it before exchange', async (saved, message) => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const network = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  savedOpenDataReturn();
+  sessionStorage.setItem(CONNECT_RESUME, saved);
+  const studio = await renderStudio({ hash: '#/new' });
+  await expect.element(studio.getByRole('alert')).toHaveTextContent(message);
+  expect(network.requests).toEqual([]);
+  expect(Object.entries(sessionStorage)).toEqual([]);
 });

@@ -117,11 +117,13 @@ export function useDatasetSearch(client: OpenDataClient) {
   const [status, setStatus] = useState<SearchStatus>({ kind: 'idle' });
   const [shown, setShown] = useState<ShownResults>({ question: '', datasets: [] });
   const inFlight = useRef<AbortController | null>(null);
+  const lastQuestion = useRef('');
   useEffect(() => () => inFlight.current?.abort(), []);
 
   async function search(text: string) {
     const question = text.trim();
     if (!question) return;
+    lastQuestion.current = question;
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
@@ -151,5 +153,5 @@ export function useDatasetSearch(client: OpenDataClient) {
     }
   }
 
-  return { hasKey, status, shown, search };
+  return { hasKey, status, shown, search, lastQuestion, connected: () => setHasKey(true) };
 }

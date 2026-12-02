@@ -15,6 +15,7 @@ import {
 import { DatasetCard } from './DatasetCard';
 import { type BuildChart, useCardBuild } from './use-card-build';
 import { type SearchStatus, useDatasetSearch } from './use-dataset-search';
+import { useConnectOpenData } from './useConnectOpenData';
 
 /** Props for {@link FindDataSection}. */
 export interface FindDataSectionProps {
@@ -37,7 +38,15 @@ function foundLine(count: number): string {
 }
 
 /** The line or notice the latest search ended with, if any. */
-function SearchOutcome({ status, shownCount }: { status: SearchStatus; shownCount: number }) {
+function SearchOutcome({
+  status,
+  shownCount,
+  connect,
+}: {
+  status: SearchStatus;
+  shownCount: number;
+  connect(): void;
+}) {
   switch (status.kind) {
     case 'searching':
       return <p className="type-body text-muted">Searching</p>;
@@ -69,11 +78,7 @@ function SearchOutcome({ status, shownCount }: { status: SearchStatus; shownCoun
         <Notice
           title={SIGNUP_REQUIRED_TITLE}
           isLive={false}
-          actions={
-            <Button href={status.signupUrl} target="_blank" rel="noopener noreferrer">
-              Sign up free
-            </Button>
-          }
+          actions={<Button onPress={connect}>Sign up free</Button>}
         >
           {SIGNUP_REQUIRED_BODY}
         </Notice>
@@ -89,7 +94,19 @@ function SearchOutcome({ status, shownCount }: { status: SearchStatus; shownCoun
 export function FindDataSection({ client, disabled, onBuild, onTablePaste }: FindDataSectionProps) {
   const headingId = useId();
   const [text, setText] = useState('');
-  const { hasKey, status, shown, search } = useDatasetSearch(client);
+  const { hasKey, status, shown, search, lastQuestion, connected } = useDatasetSearch(client);
+  const connect = useConnectOpenData({
+    resume: { surface: 'search', question: lastQuestion.current },
+    async onConnected(resume) {
+      connected();
+      const question = resume?.surface === 'search' ? resume.question : lastQuestion.current;
+      setText(question);
+      await search(question);
+    },
+    onReturn(resume) {
+      if (resume.surface === 'search') setText(resume.question);
+    },
+  });
   const { building, failure, build, clearFailure } = useCardBuild(onBuild);
   const startSearch = (query: string) => {
     clearFailure();
@@ -148,7 +165,21 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
         aria-busy={status.kind === 'searching'}
         className="grid gap-3"
       >
-        <SearchOutcome status={status} shownCount={shown.datasets.length} />
+        <SearchOutcome
+          status={status}
+          shownCount={shown.datasets.length}
+          connect={() => void connect.start()}
+        />
+        {connect.waiting && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="type-body text-muted">Waiting for OpenData</p>
+            <Button onPress={connect.cancel}>Cancel</Button>
+          </div>
+        )}
+        {connect.blocked && (
+          <Button onPress={() => void connect.sameTab()}>Connect in this tab</Button>
+        )}
+        {connect.error && <Notice tone="danger" title={connect.error} />}
       </output>
       {shown.datasets.length > 0 && (
         <ul aria-label="Search results">
