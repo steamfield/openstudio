@@ -1,5 +1,6 @@
 /** One OpenData search result: what the dataset is, where it's from, and the action that uses it. */
 
+import { MAX_IMPORT_ROWS } from '@openstudio/core/import/limits';
 import { Button } from '../ui';
 import type { DatasetSummary } from './client';
 import { TOO_LARGE_COPY } from './copy';
@@ -8,11 +9,10 @@ import { TOO_LARGE_COPY } from './copy';
 export interface DatasetCardProps {
   dataset: DatasetSummary;
   disabled: boolean;
+  /** Whether this card's chart is being created. */
+  pending: boolean;
   onBuild(): void;
 }
-
-/** The most rows a new chart imports, so a bigger dataset has to be narrowed first. */
-const CHARTABLE_ROWS = 20_000;
 
 /** Who published the dataset: the agency's name, else the provider's short name. */
 function sourceLine(dataset: DatasetSummary): string {
@@ -23,7 +23,7 @@ function sourceLine(dataset: DatasetSummary): string {
 function rowsLine(rows: number | undefined): string | undefined {
   if (rows === undefined) return undefined;
   const count = `${rows.toLocaleString('en-US')} rows`;
-  return rows > CHARTABLE_ROWS ? `${count} · ${TOO_LARGE_COPY}` : count;
+  return rows > MAX_IMPORT_ROWS ? `${count} · ${TOO_LARGE_COPY}` : count;
 }
 
 /** "Updated Oct 1, 2025" from an ISO date, or the text as OpenData gave it when it isn't one. */
@@ -47,7 +47,7 @@ function factsOf(dataset: DatasetSummary): string[] {
 }
 
 /** Renders one search result card as a list item. */
-export function DatasetCard({ dataset, disabled, onBuild }: DatasetCardProps) {
+export function DatasetCard({ dataset, disabled, pending, onBuild }: DatasetCardProps) {
   const description = dataset.descriptionLayman ?? dataset.description;
   const [limitation] = dataset.limitations;
   const facts = factsOf(dataset);
@@ -62,7 +62,7 @@ export function DatasetCard({ dataset, disabled, onBuild }: DatasetCardProps) {
       {limitation && <p className="type-caption text-muted">Limitation: {limitation}</p>}
       <div className="flex flex-wrap items-center gap-4">
         <Button isDisabled={disabled} onPress={onBuild}>
-          Build a chart with the assistant
+          {pending ? 'Creating chart' : 'Build a chart with the assistant'}
         </Button>
         <Button variant="text" href={dataset.pageUrl} target="_blank" rel="noopener noreferrer">
           View on OpenData

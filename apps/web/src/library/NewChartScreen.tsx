@@ -118,12 +118,18 @@ function useStartChart() {
    * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
    * Reads opening options after building the project so file refusals use the same notice.
    * `historyState` is merged into the opened chart's history entry, for the editor to read.
+   * Resolves with the failure sentence when the chart couldn't be created, else undefined; with
+   * `callerShowsFailure` the page's own notice stays empty so the caller can show it instead.
    */
   async function start(
     buildProject: () => StudioProject | Promise<StudioProject | null>,
-    options: { firstSuggestion: boolean; historyState?: Record<string, unknown> },
-  ) {
-    if (saving.current) return;
+    options: {
+      firstSuggestion: boolean;
+      historyState?: Record<string, unknown>;
+      callerShowsFailure?: boolean;
+    },
+  ): Promise<string | undefined> {
+    if (saving.current) return undefined;
     saving.current = true;
     setPending(true);
     setFailure('');
@@ -131,7 +137,7 @@ function useStartChart() {
     const isCurrent = () => active.current && location.hash === startingHash;
     try {
       const project = await buildProject();
-      if (!project || !isCurrent()) return;
+      if (!project || !isCurrent()) return undefined;
       const chart = await createChart(store, project, Date.now(), storeLocation);
       if (isCurrent()) {
         location.hash = chartHash(chart.id, { name: 'data' });
@@ -143,12 +149,14 @@ function useStartChart() {
         if (Object.keys(openingState).length > 0)
           history.replaceState({ ...history.state, ...openingState }, '');
       }
+      return undefined;
     } catch (cause) {
       const refusal = isRefusal(cause);
       // A refused file is the author's to fix; only store and unexpected failures are logged.
       if (!refusal) console.error('Could not create the chart.', cause);
-      if (isCurrent())
-        setFailure(refusal ? cause.message : libraryFailureDetail(cause, storeLocation));
+      const message = refusal ? cause.message : libraryFailureDetail(cause, storeLocation);
+      if (isCurrent() && !options.callerShowsFailure) setFailure(message);
+      return message;
     } finally {
       saving.current = false;
       if (isCurrent()) setPending(false);
@@ -206,10 +214,11 @@ export function NewChartScreen() {
     void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) });
   usePagePaste(startFromPaste);
   const startForAssistant = (request: FindDataRequest, dataset: DatasetSummary) =>
-    void start(
-      async () => pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined),
-      { firstSuggestion: false, historyState: { [FIND_DATA_STATE_KEY]: request } },
-    );
+    start(async () => pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined), {
+      firstSuggestion: false,
+      historyState: { [FIND_DATA_STATE_KEY]: request },
+      callerShowsFailure: true,
+    });
   return (
     <>
       <NewChartTopBar />
