@@ -8,6 +8,7 @@ Runner: `rr gate` for the full gate; plain commands inside lanes.
 Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
+Progress: done 2026-12-02. Phases 1 to 6 tagged (`mcp-phase-1` to `mcp-phase-6`), final review fixed, merged to main locally; not pushed or deployed (nowhere to deploy yet). Open items are under "Next steps" below.
 
 > **Product plan:** [16 API, CLI and MCP](16-api-and-automation.md) (local MCP, the phase 1 part)
 > **Technical RFC:** [technical/16-local-mode.md](technical/16-local-mode.md), phase 3 "MCP endpoint" and Open decisions 7 and 15; this plan revises the transport and tool list and adds the agent feedback design and the editor's handling of agent changes, which the RFC does not cover (see Spec)
@@ -360,16 +361,26 @@ Test cases to write in the briefs, at least: an agent change while saved moves t
 
 ### Phase 6: documented, shipped and tested end to end
 
+Tag: mcp-phase-6
 Demo: `docs/local-mode.md` has an "Agents" section a newcomer can follow to connect Claude Code; the release tests list the MCP tools from the packed binary; the Playwright `local-desktop` project's `mcp.spec.ts` passes.
 Depends on: phase 4, phase 5
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | docs/local-mode.md, apps/api/tests/release/mcp.test.ts, apps/api/tests/docker/mcp.test.ts, e2e/mcp.spec.ts, e2e/support/mcp.ts, playwright.config.ts | contracts, e2e/local-mode.spec.ts | | gpt-6.1-terra | running | foreman/mcp-p6 | docs written; release, Docker and Playwright cases pass |
+| a | S | docs/local-mode.md, apps/api/tests/release/mcp.test.ts, apps/api/tests/docker/mcp.test.ts, e2e/mcp.spec.ts, e2e/support/mcp.ts, playwright.config.ts | contracts, e2e/local-mode.spec.ts | | gpt-6.1-terra | merged | foreman/mcp-p6 | docs written; release, Docker and Playwright cases pass |
 
 Also: a CI job runs `bun run test:mcp-conformance` against both protocol requirement sets with the recorded baseline, and `docs/local-mode.md` points agents and developers at `apps/api/docs/mcp.md`. Owns gains `.github/workflows/ci.yml`.
 
 Intent: the Playwright spec names its boundary (the built app and a real server process, with an SDK client in the test process): a client creates a chart that opens in the page, changes it, and the page shows the new title, the revealed section and the labelled Undo step. The release test calls `tools/list` against the packed binary; the Docker test checks that `/mcp` answers only with `--token` (the root `Dockerfile` keeps its CMD; the rule is `main.ts`'s from phase 1). Docs: connecting Claude Code and other clients, the side-by-side workflow, what the agent sees (report, picture, SVG on request), the token in Docker, and that themes and uploaded fonts stay in the browser.
+
+## Next steps
+
+- OpenChart tryopendata/openchart#167: `static-png` draws Inter hyphens with gaps on both sides. Pictures are readable; bump the catalog when it ships.
+- A wide CSV given to `create_chart` charts only its first value column, because it takes the same first chart-type suggestion as the editor. Decide whether agents should get every value column as a series, and change it in the shared suggestion if the editor should too.
+- Expose a check's fix to agents (a `change_chart` path for `publish.applyFix`), once the logs show how often agents act on the advice.
+- MCP Apps (`ui://` chart resources) for hosts that draw them inline.
+- The conformance baseline in CI records the scenarios this server does not support (prompts, resources, tasks); revisit when the spec's stateless requirements settle.
+- Deploy target: none yet. When RFC 12's server exists, the same endpoint runs there with accounts.
 
 ## Log
 
@@ -398,3 +409,5 @@ Follow-up, not in this plan: expose a check's fix to agents (a tool or a `change
 - 2026-12-02, phase 4 (pictures). `write` results and `render_chart` attach a PNG sized from the compiled chart's own height (grow layout, as the editor's Download image does; a fixed 768 x 480 frame clipped charts), explicit sizes use `chromeLayout: 'subtract'`, and the long edge is capped at 1,568 px. Fonts reach every build through static `with { type: 'file' }` imports in `apps/api/src/fonts.ts`: a runtime `import.meta.resolve` broke every bundle but the release one (all 23 `local-desktop` e2e cases), so the npm bundle now uses `--outdir` and ships `fonts/`, the Dockerfile copies them, and binaries embed them. Inter was missing from `packages/fonts`, so Clarity charts fell back to Roboto; it moved there, and a regression test checks that every built-in theme's fonts are bundled. Upstream: tryopendata/openchart#167 (Inter hyphens drawn with gaps in `static-png`). Gate 7790 / 679 / 85. Tag `mcp-phase-4`.
 - 2026-12-02, phase 6 (docs and end to end). The Agents section in `docs/local-mode.md`, release and Docker MCP tests, `e2e/mcp.spec.ts` in the `local-desktop` project, and an `mcp-conformance` CI job. The e2e client import moved to a root devDependency after the workspace-boundary test refused a path into `apps/api/node_modules`. Gate with release and Docker: 7790 / 683 / 86 / 30 / 6.
 - 2026-12-02, exercised by hand against `bun run dev:mcp`: `create_chart` from CSV, `change_chart` with `columns.set` and `text.set` (two series, picture in Inter), and the refusals for an unknown operation and no open chart all read clearly. Found: a wide CSV charts only its first value column, the same as the editor's first suggestion; left as a follow-up.
+- 2026-12-02, final gate on `b6f723e` with release and Docker: 7796 / 695 / 86 / 30 / 6.
+- 2026-12-02, final review (opus), 18 findings, all held. Fixed in one `gpt-6.1-sol` run (`537b33f`): presence chose whichever visible tab sent the last heartbeat, so two visible tabs flipped the open chart every 20 s (now the tab that became visible or changed chart last); pagehide withdrew presence as visible, and bfcache restores never reported; a full disk gave the fixed sentence (every store refusal now goes through `statusFor`); agent input in refusals, `list_charts` (200 lines), quoted report strings (120 characters) and client names (60) were unbounded; `render_chart` sizes were unbounded (1e8 overflowed the stack; now 16,384, shared with the editor as `MAX_IMAGE_DIMENSION`), never stated a font fallback, and its docs promised more than the 1,568 px cap; SVG and PNG shared one spec copy; the leave guard held every navigation out of a chart until its save settled, so it now applies only to an agent's open request; `rotateOnStart` was a test-only export; `AppOptions.mcp` took fields `createApp` overwrote; the static-png peers were runtime dependencies of a bundled server; the local-mode docs missed the logging flags and the bearer header. The run exposed `createApp`'s MCP deps for its test helper, a test-only export; the helper now injects `presence` instead. The SVG-and-PNG copy fix has no failing-first test, since OpenChart does not mutate these specs; it rests on the real-render tests and the diff. `AGENTS.md` gained the MCP write, draw and refusal paths (finding 1). One `gpt-6.1-sol` fix review found one defect, fixed in `b6f723e` with a regression seen failing: two agent open requests waiting on one save dropped the newer one.
