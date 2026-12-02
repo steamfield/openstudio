@@ -13,6 +13,13 @@ import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
+import { FindDataSection } from '../opendata/FindDataSection';
+import {
+  FIND_DATA_STATE_KEY,
+  type FindDataRequest,
+  pendingChartProject,
+} from '../opendata/pending-chart';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
 import type { ThemeStore } from '../store/theme-types';
@@ -28,6 +35,9 @@ import {
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
+
+/** The client the search section uses; it reads the API address once, when the screen loads. */
+const openData = createOpenDataClient();
 
 function NewChartTopBar() {
   const step = 'type-body-strong inline-flex min-h-topbar items-center border-b-2';
@@ -107,10 +117,11 @@ function useStartChart() {
   /**
    * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
    * Reads opening options after building the project so file refusals use the same notice.
+   * `historyState` is merged into the opened chart's history entry, for the editor to read.
    */
   async function start(
     buildProject: () => StudioProject | Promise<StudioProject | null>,
-    options: { firstSuggestion: boolean },
+    options: { firstSuggestion: boolean; historyState?: Record<string, unknown> },
   ) {
     if (saving.current) return;
     saving.current = true;
@@ -124,8 +135,13 @@ function useStartChart() {
       const chart = await createChart(store, project, Date.now(), storeLocation);
       if (isCurrent()) {
         location.hash = chartHash(chart.id, { name: 'data' });
-        if (options.firstSuggestion)
-          history.replaceState({ ...history.state, firstSuggestion: true }, '');
+        // The hash change starts a new history entry, so its state is set only after it.
+        const openingState = {
+          ...(options.firstSuggestion ? { firstSuggestion: true } : {}),
+          ...options.historyState,
+        };
+        if (Object.keys(openingState).length > 0)
+          history.replaceState({ ...history.state, ...openingState }, '');
       }
     } catch (cause) {
       const refusal = isRefusal(cause);
@@ -186,15 +202,27 @@ export function NewChartScreen() {
       : newChartFromText(pasted, (await defaultTheme(themes)) ?? undefined);
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
-  usePagePaste(
-    (pasted) => void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) }),
-  );
+  const startFromPaste = (pasted: string) =>
+    void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) });
+  usePagePaste(startFromPaste);
+  const startForAssistant = (request: FindDataRequest, dataset: DatasetSummary) =>
+    void start(
+      async () => pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined),
+      { firstSuggestion: false, historyState: { [FIND_DATA_STATE_KEY]: request } },
+    );
   return (
     <>
       <NewChartTopBar />
       <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
-        <h1 className="sr-only">{INTAKE_TITLE}</h1>
+        <h1 className="sr-only">New chart</h1>
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
+        <FindDataSection
+          client={openData}
+          disabled={pending}
+          onBuild={startForAssistant}
+          onTablePaste={startFromPaste}
+        />
+        <h2 className="sr-only">{INTAKE_TITLE}</h2>
         <fieldset disabled={pending} aria-busy={pending}>
           <Dropzone
             title={INTAKE_TITLE}
