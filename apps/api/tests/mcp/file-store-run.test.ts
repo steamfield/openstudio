@@ -43,7 +43,16 @@ test('create and change produce the same project in a folder and memory, with on
     expect(parseProject(body)).toEqual(parseProject(saved.body));
     expect(events).toEqual([
       { id: 'chart-1', revision: 1 },
-      { id: 'chart-1', revision: 2 },
+      {
+        id: 'chart-1',
+        revision: 2,
+        change: {
+          by: 'test',
+          changes: [
+            { operation: 'document.rename', label: 'Rename to “Edited”', ref: 'chrome:title' },
+          ],
+        },
+      },
     ]);
   } finally {
     random.mockRestore();

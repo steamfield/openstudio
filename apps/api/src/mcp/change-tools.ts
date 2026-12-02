@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import type { ChartRef } from '@openstudio/core/chart-ref';
+import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
 import { importDelimited } from '@openstudio/core/document';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
@@ -88,6 +88,14 @@ export async function applyAndSave(
     try {
       const saved = await saveChart(context, id, applied.project, {
         expectedRevision: current.revision,
+        origin: {
+          by: context.clientName,
+          changes: applied.changes.map(({ operation, label, ref }) => ({
+            operation,
+            label,
+            ...(ref ? { ref: formatRef(ref) } : {}),
+          })),
+        },
       });
       return { ...applied, revision: saved.revision };
     } catch (error) {
