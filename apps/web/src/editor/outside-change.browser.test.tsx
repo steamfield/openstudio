@@ -243,6 +243,72 @@ test('an open request for this tab saves the current chart before navigating', a
   expect(await studio.local.readFile(`charts/${id}.studio.json`)).toContain('Saved before leaving');
 });
 
+test('the latest of two open requests during a held save is the chart that opens', async () => {
+  const reports: {
+    body: { tab: string; chart: string | null; visible: boolean };
+    keepalive: boolean;
+  }[] = [];
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  const network = globalThis.fetch.bind(globalThis);
+  let leavingId: string | null = null;
+  let tracing = true;
+  // The HTTP store captures fetch at bootstrap. Install the leave-save gate before mounting,
+  // and arm it only after bootstrap's seed writes have finished.
+  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    const body =
+      tracing && request.url.includes('/_studio/v1/presence') && request.method === 'PUT'
+        ? await request.clone().json()
+        : null;
+    const response = await network(input, init);
+    if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
+    if (
+      leavingId &&
+      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
+      init?.method === 'PUT'
+    ) {
+      started.resolve();
+      await release.promise;
+    }
+    return response;
+  });
+  onTestFinished(() => gate.mockRestore());
+  const studio = await renderStudio({ store: 'local' });
+  if (!studio.local) throw new Error('Expected local server');
+  const id = chartId();
+  await expect
+    .poll(() => reports.find(({ body }) => body.chart === id)?.body.tab)
+    .toEqual(expect.any(String));
+  tracing = false;
+  const before = await studio.local.readFile(`charts/${id}.studio.json`);
+  leavingId = id;
+  holdAutosave();
+  const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+  await field.fill('Saved before leaving');
+  field.element().blur();
+  expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
+  for (const name of ['First agent chart', 'Second agent chart']) {
+    const result = await studio.local.mcp('create_chart', {
+      csv: 'year,value\n2022,10\n2023,20',
+      title: name,
+      image: false,
+    });
+    expect(result).toMatchObject({ result: { resultType: 'complete' } });
+  }
+  vi.useRealTimers();
+  await started.promise;
+  expect(chartId()).toBe(id);
+  release.resolve();
+  await expect.element(title(studio, 'Second agent chart')).toBeVisible();
+  await expect.poll(() => chartId()).not.toBe(id);
+  expect(await studio.local.readFile(`charts/${chartId()}.studio.json`)).toContain(
+    'Second agent chart',
+  );
+  expect(await studio.local.readFile(`charts/${id}.studio.json`)).toContain('Saved before leaving');
+});
+
 test('an open request for another tab leaves this chart open', async () => {
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local server');

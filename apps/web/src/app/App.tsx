@@ -73,6 +73,7 @@ function FolderPresence({ route }: { route: AppRoute }) {
   useEffect(() => {
     if (library.location.kind !== 'folder' || !library.token) return;
     let active = true;
+    let latestOpen = 0;
     const stopFolder = onFolderChanged(() => {
       active = false;
     });
@@ -83,7 +84,13 @@ function FolderPresence({ route }: { route: AppRoute }) {
       open: (id) => {
         const source = latestRoute.current;
         const hash = location.hash;
-        const isCurrent = () => active && latestRoute.current === source && location.hash === hash;
+        // A newer open request replaces this one, even while both wait on the same save.
+        const request = ++latestOpen;
+        const isCurrent = () =>
+          active &&
+          request === latestOpen &&
+          latestRoute.current === source &&
+          location.hash === hash;
         // A grid cell keeps its draft until blur. Commit it before saving pending edits.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         queueMicrotask(() => {
