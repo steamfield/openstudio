@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.11/shared/scripts/plan_graph.py
-Status: done, merged to main 2026-12-01. Started: 2026-12-01. Timebox: none. Landing branch: deliver/assistant, cut from main at efc1054 (OpenChart 9.7.1), in the landing worktree `/Users/riley/Projects/openstudio/.claude/worktrees/assistant`.
+Status: done, merged to main 2026-12-01. Polish pass (searchable model picker with a Suggested section, dockable and resizable panels with a hideable inspector, chat progress and turn styling, recoverable failures with retry, revealing each change in the visible inspector, Change provider) landed on main 2026-12-02 after a final review and a fix review; the design-system artifact still needs Splitter, Disclosure, Model picker and Chat turn drawn. Started: 2026-12-01. Timebox: none. Landing branch: deliver/assistant, cut from main at efc1054 (OpenChart 9.7.1), in the landing worktree `/Users/riley/Projects/openstudio/.claude/worktrees/assistant`.
 Gate: `rr gate` (lint, typecheck, vitest, server tests and Playwright across hosts), or locally `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e`. Before the merge to main also `STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e`. Filtered tests: `bunx vitest run <path or pattern>`; one Playwright spec: `STUDIO_TEST_PORT=<port> bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
 Runner: `rr gate` for the full gate; plain filtered commands inside lanes, never the full suite.
 Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.

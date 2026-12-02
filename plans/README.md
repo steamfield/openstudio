@@ -1,6 +1,6 @@
 # OpenStudio roadmap
 
-> **Status:** ACTIVE. Phase 0 is done. Phase 1 rows 1 to 5 (04, 09, 05, 06, 07, 11) are done; row 4a (the post-sprint review fixes) is done. RFC 11 (refreshed) and the local-mode RFC (16) were signed off 2026-11-30; the sprint [sprint-export-embed.md](sprint-export-embed.md) ran local mode's phase 0 (the workspace migration) and RFC 11 phases 1 to 3, merged to main 2026-12-01 (see "What to work on next"). Rows 6 (10 Themes), 7 (16 Local mode, RFC phases 1a, 1b and 2) and 8 (19 AI assistant) are done and merged to main 2026-12-01. Next: the execution plan for MCP (RFC 16 phase 3), which waited on 19 and now waits only on the RFC 21 items it needs; then phase 2, starting with 12
+> **Status:** ACTIVE. Phase 0 is done. Phase 1 rows 1 to 5 (04, 09, 05, 06, 07, 11) are done; row 4a (the post-sprint review fixes) is done. RFC 11 (refreshed) and the local-mode RFC (16) were signed off 2026-11-30; the sprint [sprint-export-embed.md](sprint-export-embed.md) ran local mode's phase 0 (the workspace migration) and RFC 11 phases 1 to 3, merged to main 2026-12-01 (see "What to work on next"). Rows 6 (10 Themes), 7 (16 Local mode, RFC phases 1a, 1b and 2) and 8 (19 AI assistant) are done and merged to main 2026-12-01. The assistant polish pass landed 2026-12-02. Next: the execution plan for MCP (RFC 16 phase 3), which waited on 19 and now waits only on the RFC 21 items it needs; then phase 2, starting with 12
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 
@@ -62,7 +62,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 16 | [API, CLI and MCP](16-api-and-automation.md) | [local mode RFC](technical/16-local-mode.md) (phase 1 part); the rest not written | [sprint-local-mode.md](sprint-local-mode.md) (local mode) | `LocalMode` | Local mode (RFC phases 1a, 1b, 2) merged to main 2026-12-01; MCP not started |
 | 17 | [Stories and scrollytelling](17-stories-and-scrollytelling.md) | not written | not written | none yet | Product plan only |
 | 18 | [Flow, race and seat charts](18-flow-network-and-animated-templates.md) | not written | not written | none yet | Product plan only |
-| 19 | [AI assistant](19-ai-assistant.md) | [RFC](technical/19-ai-assistant.md) | not written | `Assistant`, `AssistantNewChart` | Done, merged to main 2026-12-01 |
+| 19 | [AI assistant](19-ai-assistant.md) | [RFC](technical/19-ai-assistant.md) | not written | `Assistant`, `AssistantNewChart` | Done, merged to main 2026-12-01; polish pass (model picker, dockable panels, chat progress, recoverable errors, change reveal) landed 2026-12-02 |
 | 20 | [Project format and chart operations](20-project-format-and-operations.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Data`, `Publish`, `PublishHosted`, `DataRecipe`, `PublishVariants` | Done |
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |

@@ -454,16 +454,17 @@ for (const [recording, copy] of [
 ] as const)
   it(`shows the exact ${recording.exchanges[0].status} ending inside the log`, async () => {
     const studio = await endpoint(recording.exchanges[0]);
-    const before = studio
-      .getByRole('region', { name: 'Chart preview', exact: true })
-      .element().textContent;
+    // Nothing changed means no edit reached history. The preview's text is no measure: its tick
+    // labels thin as the canvas settles beside the opened panel.
+    const undo = studio
+      .getByRole('main', { name: 'Canvas' })
+      .getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toBeDisabled();
     await studio.request.fill('Change it');
     await studio.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.element(studio.log).toHaveTextContent(`Change it${copy}`);
     await expect.element(studio.log.getByRole('alert')).not.toBeInTheDocument();
-    expect(
-      studio.getByRole('region', { name: 'Chart preview', exact: true }).element().textContent,
-    ).toEqual(before);
+    await expect.element(undo).toBeDisabled();
   });
 
 it('unexpected sign-in failures show fixed copy and log only their error class', async () => {
