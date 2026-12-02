@@ -12,6 +12,7 @@ import {
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,
   NO_MATCH_COPY,
+  OPENDATA_EXPIRED_COPY,
   REQUEST_DATASET_URL,
   SEARCH_SENT_COPY,
   SIGN_UP_URL,
@@ -55,12 +56,30 @@ interface ShownResults {
 
 /**
  * The stored OpenData key, or undefined when there is none. The vault is imported on demand so
- * it stays out of the new-chart screen's bundle.
- * @throws KeyStorageError When the vault can't read its store.
+ * it stays out of the new-chart screen's bundle, and it reads unavailable storage as no key.
+ * @throws When the vault's chunk fails to load, or on an unexpected vault failure.
  */
 async function readOpenDataKey(): Promise<string | undefined> {
   const { getOpenDataKey } = await import('../assistant/keys/vault');
   return (await getOpenDataKey())?.key;
+}
+
+/**
+ * Forgets the stored OpenData key after OpenData rejected it. A failure is logged and not
+ * rethrown: the author still learns the connection expired, which is what they can act on.
+ */
+async function forgetRejectedKey(): Promise<void> {
+  try {
+    const { forgetOpenDataKey } = await import('../assistant/keys/vault');
+    await forgetOpenDataKey();
+  } catch (cause) {
+    console.error('Could not forget the rejected OpenData key.', cause);
+  }
+}
+
+/** Whether a search failed because OpenData rejected the key it was sent with. */
+function isRejectedKey(cause: unknown, searchedWithKey: boolean): boolean {
+  return searchedWithKey && cause instanceof OpenDataError && cause.kind === 'auth';
 }
 
 /** The status a finished search shows; the last-free note only applies to anonymous searches. */
@@ -103,8 +122,11 @@ function foundLine(count: number): string {
   return `${count} ${count === 1 ? 'dataset' : 'datasets'} found`;
 }
 
-/** Whether an OpenData key is stored, or undefined while the vault is read. */
-function useHasOpenDataKey(): boolean | undefined {
+/**
+ * Whether an OpenData key is stored, or undefined while the vault is read, and a setter for when
+ * the key is forgotten.
+ */
+function useHasOpenDataKey() {
   const [hasKey, setHasKey] = useState<boolean>();
   useEffect(() => {
     let mounted = true;
@@ -115,7 +137,7 @@ function useHasOpenDataKey(): boolean | undefined {
       mounted = false;
     };
   }, []);
-  return hasKey;
+  return [hasKey, setHasKey] as const;
 }
 
 /**
@@ -147,10 +169,13 @@ function useCardBuild(onBuild: FindDataSectionProps['onBuild']) {
 }
 
 /**
- * Runs searches against `client`. A new search aborts the one in flight, so only the latest
- * answer is shown; leaving the page aborts it too. A failed search keeps the earlier cards.
+ * Runs searches against `client` and tracks whether a key is stored. A new search aborts the one
+ * in flight, so only the latest answer is shown; leaving the page aborts it too. A failed search
+ * keeps the earlier cards. A stored key OpenData rejects is forgotten, so the next search goes
+ * out anonymously; the failed search is not retried.
  */
 function useDatasetSearch(client: OpenDataClient) {
+  const [hasKey, setHasKey] = useHasOpenDataKey();
   const [status, setStatus] = useState<SearchStatus>({ kind: 'idle' });
   const [shown, setShown] = useState<ShownResults>({ question: '', datasets: [] });
   const inFlight = useRef<AbortController | null>(null);
@@ -163,8 +188,8 @@ function useDatasetSearch(client: OpenDataClient) {
     const controller = new AbortController();
     inFlight.current = controller;
     setStatus({ kind: 'searching' });
+    const key = await keyForSearch();
     try {
-      const key = await keyForSearch();
       const found = await client.discover([question], {
         ...(key ? { key } : {}),
         limitPerQuery: RESULT_LIMIT,
@@ -176,12 +201,19 @@ function useDatasetSearch(client: OpenDataClient) {
     } catch (cause) {
       // A superseded search ends in its abort error, which is expected and not shown.
       if (controller.signal.aborted) return;
+      if (isRejectedKey(cause, key !== undefined)) {
+        await forgetRejectedKey();
+        setHasKey(false);
+        if (!controller.signal.aborted)
+          setStatus({ kind: 'failed', message: OPENDATA_EXPIRED_COPY });
+        return;
+      }
       if (!(cause instanceof OpenDataError)) console.error('OpenData search failed.', cause);
       setStatus(failureStatus(cause));
     }
   }
 
-  return { status, shown, search };
+  return { hasKey, status, shown, search };
 }
 
 /** The line or notice the latest search ended with, if any. */
@@ -237,8 +269,7 @@ function SearchOutcome({ status, shownCount }: { status: SearchStatus; shownCoun
 export function FindDataSection({ client, disabled, onBuild, onTablePaste }: FindDataSectionProps) {
   const headingId = useId();
   const [text, setText] = useState('');
-  const hasKey = useHasOpenDataKey();
-  const { status, shown, search } = useDatasetSearch(client);
+  const { hasKey, status, shown, search } = useDatasetSearch(client);
   const { building, failure, build, clearFailure } = useCardBuild(onBuild);
   const startSearch = (query: string) => {
     clearFailure();
