@@ -457,6 +457,19 @@ describe('assistant change reveals', () => {
         changeReveal: null,
       });
   });
+  it('clears with the selection it landed beside, and stays when another part is deselected', () => {
+    const state = {
+      ...initialEditorState(),
+      selectedPart: { kind: 'axis', axis: 'y' } as const,
+      changeReveal: reveal,
+    };
+    expect(
+      editorReducer(state, { type: 'partDeselected', part: { kind: 'axis', axis: 'x' } }),
+    ).toBe(state);
+    expect(
+      editorReducer(state, { type: 'partDeselected', part: { kind: 'axis', axis: 'y' } }),
+    ).toEqual({ ...state, selectedPart: null, changeReveal: null });
+  });
   const before = titled('Before');
   const after = titled('After');
   const actions: EditorAction[] = [

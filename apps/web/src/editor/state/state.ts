@@ -492,6 +492,11 @@ const reducers: ActionReducers = {
       ? state
       : { ...next, markedChange: null, changeReveal: null };
   },
+  // A reveal that landed while a part was selected is over once the author clears the selection.
+  partDeselected: (state, action) => {
+    const next = partReducers.partDeselected(state, action);
+    return next === state || state.changeReveal === null ? next : { ...next, changeReveal: null };
+  },
   routeChanged: (state, action) => {
     const next = canvasReducers.routeChanged(state, action);
     const { route } = action;

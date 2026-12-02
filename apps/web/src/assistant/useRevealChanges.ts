@@ -14,17 +14,27 @@ interface FollowedReply {
   count: number;
   /** The tab this reply switched to, or null before its one switch. */
   switchedTo: VisualizeTab | null;
-  /** A reveal waiting for its tab to show, so its section can scroll into view. */
-  pending: { reveal: ChangeReveal; from: VisualizeTab } | null;
+  /**
+   * The switch still in flight: the tab it goes to, the tab it left and the reveal to show once it
+   * lands, null for a change with no section to reveal.
+   */
+  pending: { tab: VisualizeTab; from: VisualizeTab; reveal: ChangeReveal | null } | null;
+}
+
+/** Whether focus is inside the inspector, where a reveal would move what the author is using. */
+function focusInInspector(): boolean {
+  return document.getElementById('inspector')?.contains(document.activeElement) ?? false;
 }
 
 /**
  * While a reply runs and the inspector shows, each new change opens its section on the Visualize
  * tab that holds it, scrolls it into view and flashes it. The tab switches at most once per reply,
- * replacing the history entry, and the reveal waits until that tab shows. A reply is followed once
- * it has been seen running, so a change that lands as it settles still shows; a reply never seen
- * running (a restored transcript) shows nothing. Nothing happens while focus is inside the
- * inspector, or for changes whose control is not on a Visualize tab.
+ * replacing the history entry, and the reveal waits until that tab shows; once that switch has
+ * landed, a change on a tab the author is not on shows nothing. A change with no section (a chart
+ * type or field pick) only switches the tab. A reply is followed once it has been seen running, so
+ * a change that lands as it settles still shows; a reply never seen running (a restored transcript)
+ * shows nothing. Nothing happens while focus is inside the inspector, or for changes whose control
+ * is not on a Visualize tab.
  * @throws Never.
  */
 export function useRevealChanges(entries: readonly TranscriptEntry[], inspectorShown: boolean) {
@@ -42,37 +52,42 @@ export function useRevealChanges(entries: readonly TranscriptEntry[], inspectorS
     if (current?.replyId !== reply.id || count <= current.count) return;
     current.count = count;
     const change = reply.changes[count - 1];
-    if (!inspectorShown || route.name !== 'visualize') return;
-    if (document.getElementById('inspector')?.contains(document.activeElement)) return;
-    const target = changeSection(change.operation, spec)?.route;
+    if (!inspectorShown || route.name !== 'visualize' || focusInInspector()) return;
+    const place = changeSection(change.operation, spec);
+    const target = place?.route;
     if (target?.name !== 'visualize') return;
-    const reveal: ChangeReveal = {
-      operation: change.operation,
-      key: crypto.randomUUID(),
-      tab: target.tab,
-      ...(change.ref ? { ref: change.ref } : {}),
-    };
+    const reveal: ChangeReveal | null = place?.section
+      ? {
+          operation: change.operation,
+          key: crypto.randomUUID(),
+          tab: target.tab,
+          ...(change.ref ? { ref: change.ref } : {}),
+        }
+      : null;
     if (target.tab === route.tab) {
       current.pending = null;
-      dispatch({ type: 'changeRevealed', reveal });
+      if (reveal) dispatch({ type: 'changeRevealed', reveal });
       return;
     }
-    if (current.switchedTo !== null && current.switchedTo !== target.tab) return;
     if (current.switchedTo === null) {
       current.switchedTo = target.tab;
+      current.pending = { tab: target.tab, from: route.tab, reveal };
       navigate(target, { replace: true });
+      return;
     }
-    current.pending = { reveal, from: route.tab };
+    // A later change for the tab the switch is still going to replaces what it will reveal.
+    if (current.pending?.tab === target.tab && reveal) current.pending.reveal = reveal;
   }, [reply, count, inspectorShown, route, spec, navigate, dispatch]);
 
-  // A pending reveal shows once its tab does; going anywhere but there drops it.
+  // A pending reveal shows once its tab does; going anywhere else or hiding the inspector drops it.
   useEffect(() => {
     const current = followed.current;
     const pending = current?.pending;
     if (!current || !pending) return;
     const tab = route.name === 'visualize' ? route.tab : null;
-    if (tab === pending.from) return;
+    if (tab === pending.from && inspectorShown) return;
     current.pending = null;
-    if (tab === pending.reveal.tab) dispatch({ type: 'changeRevealed', reveal: pending.reveal });
-  }, [route, dispatch]);
+    if (tab !== pending.tab || !pending.reveal || !inspectorShown || focusInInspector()) return;
+    dispatch({ type: 'changeRevealed', reveal: pending.reveal });
+  }, [route, inspectorShown, dispatch]);
 }

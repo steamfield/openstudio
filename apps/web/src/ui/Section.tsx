@@ -7,7 +7,8 @@ import { Icon } from './Icon';
 /**
  * What marks this disclosure: a canvas selection or a pressed change, which stays until cleared, or
  * with `flash`, an assistant change that opens it, scrolls it into view and flashes its head once,
- * calling `onFlashEnd` when the flash has played.
+ * calling `onFlashEnd` when the flash has played or was cut short, or under reduced motion, once the
+ * section is in view.
  * @throws Never.
  */
 export type SectionMark =
@@ -51,8 +52,22 @@ function SectionHead({
 }) {
   const held = mark && !mark.flash ? mark : null;
   const flash = mark?.flash ? mark : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const onFlashEnd = flash?.onFlashEnd;
+  // Hiding the inspector mid-flash cancels the animation without an animationend, and React has no
+  // onAnimationCancel, so the flash would otherwise stay and replay when the inspector shows again.
+  useEffect(() => {
+    const element = heading.current;
+    if (!element || !onFlashEnd) return;
+    const cancelled = (event: AnimationEvent) => {
+      if (event.target === element && event.animationName === 'change-flash') onFlashEnd();
+    };
+    element.addEventListener('animationcancel', cancelled);
+    return () => element.removeEventListener('animationcancel', cancelled);
+  }, [onFlashEnd]);
   return (
     <Heading
+      ref={heading}
       className={classes(
         'flex items-center',
         held && 'bg-panel inset-shadow-section-mark',
@@ -98,6 +113,12 @@ export function Section({ title, meta, defaultExpanded = true, children }: Secti
   useEffect(() => {
     if (revealKey !== undefined) section.current?.scrollIntoView({ block: 'nearest' });
   }, [revealKey]);
+  const flash = mark?.flash ? mark : null;
+  // Under reduced motion the flash has no animation to end, so it ends once the section is in view.
+  useEffect(() => {
+    if (flash && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      flash.onFlashEnd?.();
+  }, [flash]);
   return (
     <Disclosure
       ref={section}

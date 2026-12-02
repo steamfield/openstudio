@@ -1,13 +1,14 @@
 /** Renders the sections declared by the chart's derived type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { formatRef } from '@openstudio/core/chart-ref';
+import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
 import type { RefineSection } from '@openstudio/core/chart-types/types';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { optionalChartRef } from '../../../shared/optional-chart-ref';
-import { SectionMarkContext } from '../../../ui';
+import { type SectionMark, SectionMarkContext } from '../../../ui';
+import type { ChangeSection } from '../change-section';
 import { useChangeMark } from '../useChangeMark';
 import { AreasSection } from './AreasSection';
 import { AxisSection } from './AxisSection';
@@ -17,50 +18,77 @@ import { LabelsSection } from './LabelsSection';
 import { LegendSection } from './LegendSection';
 import { LinesSection } from './LinesSection';
 import { RefineRowMarkContext } from './refine-mark';
-import { refineTargetOf } from './refine-target';
+import { type RefineTarget, refineTargetOf } from './refine-target';
 import { SortingSection } from './SortingSection';
 
-/** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
+/** Where one mark lands: its section, the axis or series row inside it, and the mark itself. */
+interface Placement {
+  section: ChangeSection | undefined;
+  target: RefineTarget | null;
+  mark: SectionMark;
+}
+
+/** The axis a placement on the axes section marks; without a named axis, the vertical one. */
+function axisOf({ target }: Placement): 'x' | 'y' {
+  return target?.section === 'axes' ? target.axis : 'y';
+}
+
+/**
+ * Shows only the declared controls, in section order. A change mark wins over the canvas selection
+ * on the section it names: the two only meet when the assistant changes something while a part is
+ * selected, and the selection keeps its mark everywhere else.
+ * @throws Error When color resolution fails.
+ */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
   const { state } = useEditor();
   const { section: declared, ref: changeRef, mark: changeMark } = useChangeMark();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
-  const refTarget = refineTargetOf(
-    state.selectedPart ?? (changeRef ? optionalChartRef(changeRef) : null),
-    chart,
-    sections.map(({ section }) => section),
-    sections,
-  );
-  const target = state.selectedPart || refTarget?.section === declared ? refTarget : null;
-  const targetSection = state.selectedPart ? target?.section : declared;
-  const mark = state.selectedPart
-    ? {
+  const targetOf = (ref: ChartRef | null) =>
+    refineTargetOf(
+      ref,
+      chart,
+      sections.map(({ section }) => section),
+      sections,
+    );
+  const selected = state.selectedPart;
+  const changeTarget = changeMark && changeRef ? targetOf(optionalChartRef(changeRef)) : null;
+  const selectedTarget = selected ? targetOf(selected) : null;
+  const placements: Placement[] = [];
+  if (changeMark)
+    placements.push({
+      section: declared,
+      target: changeTarget?.section === declared ? changeTarget : null,
+      mark: changeMark,
+    });
+  if (selected)
+    placements.push({
+      section: selectedTarget?.section,
+      target: selectedTarget,
+      mark: {
         clearLabel: 'Clear the selection',
         onClear: clearPart,
-        revealKey: formatRef(state.selectedPart),
-      }
-    : changeMark;
+        revealKey: formatRef(selected),
+      },
+    });
+  const markOf = (section: RefineSection, axis?: 'x' | 'y') =>
+    placements.find(
+      (placement) =>
+        placement.section === section && (axis === undefined || axisOf(placement) === axis),
+    )?.mark ?? null;
+  const series = placements.find(({ target }) => target?.section === 'colors')?.target ?? null;
   return sections.map(({ section, operations }) => (
-    <SectionMarkContext.Provider key={section} value={targetSection === section ? mark : null}>
+    <SectionMarkContext.Provider key={section} value={markOf(section)}>
       {section === 'axes' ? (
         <div>
           {(['x', 'y'] as const).map((axis) => (
-            <SectionMarkContext.Provider
-              key={axis}
-              value={
-                targetSection === 'axes' &&
-                (target?.section === 'axes' ? target.axis : 'y') === axis
-                  ? mark
-                  : null
-              }
-            >
+            <SectionMarkContext.Provider key={axis} value={markOf('axes', axis)}>
               <AxisSection chart={chart} operations={operations} axis={axis} />
             </SectionMarkContext.Provider>
           ))}
         </div>
       ) : (
-        <RefineRowMarkContext.Provider value={target?.section === 'colors' ? target.series : null}>
+        <RefineRowMarkContext.Provider value={series?.section === 'colors' ? series.series : null}>
           <SectionBody chart={chart} operations={operations} section={section} />
         </RefineRowMarkContext.Provider>
       )}
