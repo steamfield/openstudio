@@ -17,7 +17,9 @@ jobs:
   verify:
     name: Check and test production demo
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The whole Vitest suite runs here in one job; on this runner it alone passed 19
+    # minutes once the assistant's browser tests landed (2026-12-01).
+    timeout-minutes: 45
     permissions:
       contents: read
       pages: read
