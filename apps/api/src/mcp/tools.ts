@@ -8,6 +8,7 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
+import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
 import type { McpTool } from './run';
 
 const target = {
@@ -95,21 +96,21 @@ export const MCP_TOOLS: readonly McpTool[] = [
     description:
       'List the available chart types in gallery order, with what each is for. Use this before choosing a type for a new chart or changing an existing chart.',
     inputSchema: z.strictObject({}),
-    handler: notImplemented,
+    handler: listChartTypes,
   },
   {
     name: 'list_charts',
     description:
       'List live charts in the folder, optionally matching their titles. Returns chart ids and metadata so you can choose a chart to read or edit.',
     inputSchema: z.strictObject({ query: z.string().optional() }),
-    handler: notImplemented,
+    handler: listCharts,
   },
   {
     name: 'read_chart',
     description:
       'Read a chart’s columns, settings, prepared rows and recipe, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded.',
     inputSchema: z.strictObject(target),
-    handler: notImplemented,
+    handler: readChart,
   },
   {
     name: 'create_chart',
@@ -124,7 +125,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         open: z.boolean().optional().describe('Open the chart in the editor (default true).'),
       })
       .refine(oneDataSource, dataMessage),
-    handler: notImplemented,
+    handler: createChart,
   },
   {
     name: 'change_chart',

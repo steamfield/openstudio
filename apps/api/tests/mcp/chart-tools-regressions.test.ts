@@ -1,0 +1,253 @@
+import { expect, test } from 'bun:test';
+import { buildAssistantContext } from '@openstudio/core/assistant/context';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { MAX_PROJECT_BYTES, parseProject, serializeProject } from '@openstudio/core/project';
+import { deriveMeta } from '@openstudio/library/derive-meta';
+import { saveChart } from '../../src/mcp/chart-target';
+import { createChart } from '../../src/mcp/chart-tools';
+import { textResult, writeResult } from '../../src/mcp/results';
+import { mcpClient } from '../helpers/mcp-client';
+
+function clean(result: { content: unknown; isError?: boolean }) {
+  return {
+    content: result.content,
+    ...(result.isError === undefined ? {} : { isError: result.isError }),
+  };
+}
+
+test('empty folders and newer charts have complete list results', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult('No charts in this folder.'),
+    );
+    const body = JSON.stringify({ format: 'openchart-studio', version: 3 });
+    const meta = deriveMeta('future', body, null, context.now());
+    await store.put({ meta, body });
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult(
+        `1 chart\nfuture  ${meta.title}  ${meta.typeLabel}  revision 1 (newer version: ${meta.statusReason})`,
+      ),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('creating with an existing id refuses without replacing or reviving it', async () => {
+  const { client, context, store } = await mcpClient({
+    era: 'modern',
+    newId: () => 'existing',
+  });
+  try {
+    await saveChart(context, 'existing', newChartFromText('name\nOriginal'), {
+      expectedRevision: null,
+    });
+    for (const trashed of [false, true]) {
+      if (trashed) await store.delete('existing', 100);
+      const before = await store.get('existing');
+      expect(
+        clean(await client.callTool({ name: 'create_chart', arguments: { csv: 'name\nNew' } })),
+      ).toEqual({ ...textResult('This chart was changed in another tab.'), isError: true });
+      expect(await store.get('existing')).toEqual(before);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test('new charts request an editor open only when enabled and report the result', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  const requested: string[] = [];
+  context.requestOpen = (id) => {
+    requested.push(id);
+    return id === 'chart-2';
+  };
+  try {
+    for (const [index, open] of [true, true, false].entries()) {
+      const id = `chart-${index + 1}`;
+      const result = await createChart({ csv: 'name\nAlice', open, image: false }, context);
+      const saved = await store.get(id);
+      if (!saved) throw new Error('Missing created chart');
+      const notes = [
+        'Theme: Clarity, as new charts start. Change it with the theme operations.',
+        'No chart type fits these columns, so it stays a table.',
+      ];
+      if (index === 0) notes.push('Open it in the editor: http://127.0.0.1/#/chart/chart-1');
+      expect(result).toEqual(
+        writeResult(context, {
+          id,
+          revision: 1,
+          labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
+          notes,
+          project: parseProject(saved.body),
+        }),
+      );
+    }
+    expect(requested).toEqual(['chart-1', 'chart-2']);
+  } finally {
+    await client.close();
+  }
+});
+
+test('oversized CSV and non-plain rows are refused before import or saving', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    for (const [input, message] of [
+      [{ csv: 'é'.repeat(MAX_PROJECT_BYTES / 2 + 1) }, 'Choose a document smaller than 20 MB.'],
+      [{ rows: [new Date()] }, 'Supply rows as an array of plain objects keyed by column name.'],
+    ] as const) {
+      expect(await createChart(input, context)).toEqual({ ...textResult(message), isError: true });
+      expect(await store.list({ includeDeleted: true })).toEqual([]);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test('row column names and sparse cells survive CSV serialization', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const rows = [{ '{group};\t': 'North, "A"' }, { later: 'South\nEast' }];
+    const result = await client.callTool({
+      name: 'create_chart',
+      arguments: { rows, type: 'table', image: false },
+    });
+    expect(result.isError).not.toBe(true);
+    const saved = await store.get('chart-1');
+    if (!saved) throw new Error('Missing created chart');
+    const project = parseProject(saved.body);
+    expect(project.source.map(({ _rowId, ...row }) => row)).toEqual([
+      { '{group};': 'North, "A"', later: null },
+      { '{group};': null, later: 'South\nEast' },
+    ]);
+    const expected = newChartFromText('"{group};\t",later\n"North, ""A""",\n,"South\nEast"');
+    expect(buildAssistantContext(project, { sendRows: true })).toEqual(
+      buildAssistantContext(expected, { sendRows: true }),
+    );
+    expect(clean(result)).toEqual(
+      writeResult(context, {
+        id: 'chart-1',
+        revision: 1,
+        labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
+        notes: [
+          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+        ],
+        project: expected,
+      }),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('a row heading with whitespace before a brace remains tabular data', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const expected = newChartFromText('" {group}"\nNorth');
+    expect(
+      clean(
+        await client.callTool({
+          name: 'create_chart',
+          arguments: { rows: [{ ' {group}': 'North' }], image: false },
+        }),
+      ),
+    ).toEqual(
+      writeResult(context, {
+        id: 'chart-1',
+        revision: 1,
+        labels: ['Created Table "What does your data show?"'],
+        notes: [
+          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'No chart type fits these columns, so it stays a table.',
+          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+        ],
+        project: expected,
+      }),
+    );
+    const saved = await store.get('chart-1');
+    if (!saved) throw new Error('Missing created chart');
+    expect(buildAssistantContext(parseProject(saved.body), { sendRows: true })).toEqual(
+      buildAssistantContext(expected, { sendRows: true }),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('sparse rows that expand beyond the CSV budget are refused without saving', async () => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  try {
+    const rows = Array.from({ length: 4500 }, (_, index) => ({ [`column-${index}`]: index }));
+    expect(clean(await client.callTool({ name: 'create_chart', arguments: { rows } }))).toEqual({
+      ...textResult('These rows expand beyond 20 MB as CSV. Reduce the rows or columns.'),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('row serialization stops when UTF-8 values exceed its byte budget', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const value = 'é'.repeat(2500);
+    const rows = Array.from({ length: 4000 }, () => ({ value }));
+    expect(await createChart({ rows }, context)).toEqual({
+      ...textResult('These rows expand beyond 20 MB as CSV. Reduce the rows or columns.'),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  { type: undefined },
+  { type: 'bar' },
+])('JSON projects keep their theme and apply only an explicit type: $type', async ({ type }) => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const project = newChartFromText('name,value\nAlice,10\nBob,20');
+    const csv = serializeProject({
+      ...project,
+      spec: {
+        ...project.spec,
+        theme: { colors: { background: { light: '#fafafa', dark: '#111111' } } },
+      },
+    });
+    let expected = parseProject(csv);
+    if (type !== undefined) {
+      const chosen = applyOperation(
+        expected,
+        { name: 'chartType.choose', input: { type } },
+        context,
+      );
+      if (!chosen.ok) throw new Error(chosen.message);
+      expected = chosen.project;
+    }
+    const meta = deriveMeta('chart-1', serializeProject(expected), null, context.now());
+    expect(
+      clean(
+        await client.callTool({ name: 'create_chart', arguments: { csv, type, image: false } }),
+      ),
+    ).toEqual(
+      writeResult(context, {
+        id: 'chart-1',
+        revision: 1,
+        labels: [`Created ${meta.typeLabel} "${meta.title}"`],
+        notes: ['Open it in the editor: http://127.0.0.1/#/chart/chart-1'],
+        project: expected,
+      }),
+    );
+    const saved = await store.get('chart-1');
+    if (!saved) throw new Error('Missing created chart');
+    expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(expected)));
+  } finally {
+    await client.close();
+  }
+});
