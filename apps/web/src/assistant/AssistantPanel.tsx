@@ -3,18 +3,32 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
+import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
 import { changeSection } from '../steps/visualize/change-section';
-import { Button, Field, Menu, Notice, TextField } from '../ui';
+import { Button, Checkbox, Field, Menu, Notice, TextField } from '../ui';
+import {
+  FIND_DATA_DONE_COPY,
+  FIND_DATA_MODEL_COPY,
+  findDataPrivacyCopy,
+  OPENDATA_GET_KEY_COPY,
+  OPENDATA_KEY_COPY,
+  OPENDATA_PASTE_COPY,
+  OPENDATA_SETUP_COPY,
+  REMEMBER_DEVICE_COPY,
+} from './assistant-copy';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { connectedBefore, markConnected } from './connected-before';
+import { DataPlanCard } from './DataPlanCard';
+import { FindDataSteps } from './FindDataSteps';
 import { useKeyPresent } from './key-present';
 import type { KeyLine } from './keys/vault';
+import { rememberAllowed } from './keys/vault';
 import { ModelPicker } from './ModelPicker';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
@@ -43,6 +57,10 @@ export default function AssistantPanel({
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const keyPresent = useKeyPresent();
   const editor = useEditor();
+  const [openDataKey, setOpenDataKey] = useState('');
+  const [rememberOpenData, setRememberOpenData] = useState(true);
+  const [connectingOpenData, setConnectingOpenData] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState('');
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
@@ -95,17 +113,17 @@ export default function AssistantPanel({
     session.clearConnectError();
     setChangeFrom(undefined);
   }
-  const showingSetup = !connecting && (!connected || changing);
+  const showingSetup = !connecting && !view.findData && (!connected || changing);
   const showingChat = !connecting && !changing && (connected || hasTranscript);
   useEffect(() => {
     if (connected) markConnected();
   }, [connected]);
   const dispatch = editor.dispatch;
   useEffect(() => {
-    const visible = isOpen && showingSetup;
+    const visible = isOpen && (showingSetup || Boolean(view.findData));
     if (editor.state.assistantSetupVisible !== visible)
       dispatch({ type: 'assistantSetupVisibilityChanged', visible });
-  }, [dispatch, isOpen, showingSetup, editor.state.assistantSetupVisible]);
+  }, [dispatch, isOpen, showingSetup, view.findData, editor.state.assistantSetupVisible]);
   useEffect(
     () => () => dispatch({ type: 'assistantSetupVisibilityChanged', visible: false }),
     [dispatch],
@@ -208,6 +226,136 @@ export default function AssistantPanel({
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
+      {!connecting && view.findData && (
+        <div className="min-h-0 overflow-auto border-b border-line">
+          <ol className="flex flex-col gap-3 p-3">
+            <li className="flex gap-2">
+              <span className="type-body-strong">1</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <h3 className="type-body-strong">
+                  <Button
+                    variant="text"
+                    href="https://tryopendata.ai/sign-up"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {OPENDATA_SETUP_COPY}
+                  </Button>
+                </h3>
+                {view.findData.needs === 'opendata' ? (
+                  <form
+                    className="flex flex-col gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!openDataKey.trim() || connectingOpenData) return;
+                      setConnectingOpenData(true);
+                      void session
+                        .connectOpenData(
+                          openDataKey.trim(),
+                          rememberOpenData && rememberAllowed(location.hostname),
+                        )
+                        .finally(() => {
+                          setConnectingOpenData(false);
+                          setOpenDataKey('');
+                        });
+                    }}
+                  >
+                    <p className="type-body">{OPENDATA_PASTE_COPY}</p>
+                    <Field label={OPENDATA_KEY_COPY} layout="stack">
+                      <TextField
+                        label={OPENDATA_KEY_COPY}
+                        type="password"
+                        value={openDataKey}
+                        onChange={setOpenDataKey}
+                        isDisabled={connectingOpenData || view.readOnly}
+                      />
+                    </Field>
+                    <div>
+                      <Button
+                        variant="text"
+                        href="https://tryopendata.ai/settings/api-keys?name=OpenStudio"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {OPENDATA_GET_KEY_COPY}
+                      </Button>
+                    </div>
+                    {rememberAllowed(location.hostname) && (
+                      <Checkbox
+                        label={REMEMBER_DEVICE_COPY}
+                        value={rememberOpenData}
+                        onChange={setRememberOpenData}
+                        isDisabled={connectingOpenData || view.readOnly}
+                      />
+                    )}
+                    <div>
+                      <Button
+                        type="submit"
+                        isDisabled={!openDataKey.trim() || connectingOpenData || view.readOnly}
+                      >
+                        Connect OpenData
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="type-caption text-muted">{FIND_DATA_DONE_COPY}</p>
+                )}
+              </div>
+            </li>
+            <li className="flex gap-2">
+              <span className="type-body-strong">2</span>
+              <div className="min-w-0 flex-1">
+                <h3 className="type-body-strong">{FIND_DATA_MODEL_COPY}</h3>
+                {connected && <p className="type-caption text-muted">{FIND_DATA_DONE_COPY}</p>}
+                {view.findData.needs === 'model' && (
+                  <SetupCard
+                    intro="reconnect"
+                    onCancel={cancelChange}
+                    onSignInStart={signIn.clearError}
+                    onRememberError={signIn.setRememberError}
+                    view={view}
+                    session={session}
+                    save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
+                  />
+                )}
+              </div>
+            </li>
+          </ol>
+          <p className="type-caption px-3 pb-3 text-muted">
+            {findDataPrivacyCopy(
+              connected ? PROVIDERS[connected.key.provider].label : 'your model provider',
+            )}
+          </p>
+          {view.findData.steps.length > 0 && <FindDataSteps steps={view.findData.steps} />}
+          {view.findData.error && (
+            <Notice
+              tone="danger"
+              title={view.findData.error}
+              actions={
+                <Button
+                  onPress={() => {
+                    if (view.findData) session.findData(view.findData.request);
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          )}
+          {view.findData.proposal && (
+            <DataPlanCard
+              proposed={view.findData.proposal}
+              outline={outlineQuery(view.findData.proposal.proposal.sql)}
+              busy={importing || view.findData.running || view.readOnly}
+              onUse={() => {
+                setImporting(true);
+                void session.useProposal().finally(() => setImporting(false));
+              }}
+              onRevise={session.reviseProposal}
+            />
+          )}
+        </div>
+      )}
       {showingSetup && (
         // Above a kept conversation, setup takes only the room it needs and the conversation the rest.
         <div
