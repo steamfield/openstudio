@@ -1,5 +1,6 @@
 /** Exposes key presence to contextual entry points without loading or decrypting keys. */
 
+import { PROVIDER_IDS } from '@openstudio/assistant/provider-id';
 import { useSyncExternalStore } from 'react';
 import { KEYS_DATABASE, KEYS_STORE } from './keys/vault-names';
 
@@ -8,7 +9,10 @@ let sessionKeyHeld = false;
 let rememberedKeyHeld = false;
 let readGeneration = 0;
 
-/** Reads record names only; aborting a new database leaves schema creation to the vault. */
+/**
+ * Whether a model-provider key is remembered. Reads record names only, so the OpenData key's record
+ * doesn't count; aborting a new database leaves schema creation to the vault.
+ */
 function rememberedKeyPresent(): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(KEYS_DATABASE);
@@ -32,7 +36,7 @@ function rememberedKeyPresent(): Promise<boolean> {
       const names = transaction.objectStore(KEYS_STORE).getAllKeys();
       transaction.oncomplete = () => {
         database.close();
-        resolve(names.result.length > 0);
+        resolve(names.result.some((name) => PROVIDER_IDS.some((provider) => provider === name)));
       };
       transaction.onabort = () => {
         database.close();

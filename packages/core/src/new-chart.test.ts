@@ -1,8 +1,9 @@
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it, vi } from 'vitest';
 import { revenueSpec } from '../samples/patterns';
 import { importDelimited } from './document';
-import { newChartFromText, tableProject } from './new-chart';
-import { newProject, serializeProject } from './project';
+import { newChartFromText, pendingTableProject, tableProject } from './new-chart';
+import { newProject, parseProject, serializeProject } from './project';
 import { builtInTheme, CLARITY_SNAPSHOT } from './theme/built-in';
 import { chartTheme, withTheme } from './theme/chart-theme';
 
@@ -47,5 +48,22 @@ describe('themes at chart creation', () => {
     };
     expect(newChartFromText(JSON.stringify(spec), broadsheet)).toEqual(newProject(spec));
     expect(newChartFromText(serializeProject(project), broadsheet)).toEqual(project);
+  });
+});
+
+describe('the placeholder chart a find-data search starts', () => {
+  it('is a titled table with one identity-only row that saves, reopens and validates', () => {
+    const project = pendingTableProject('HUD Fair Market Rents', broadsheet);
+
+    expect(validateSpec(project.spec).errors).toEqual([]);
+    expect(parseProject(serializeProject(project))).toEqual(project);
+    expect(project.spec).toMatchObject({
+      type: 'table',
+      chrome: { title: 'HUD Fair Market Rents' },
+      data: [{ _rowId: expect.any(String) }],
+      columns: [],
+    });
+    expect(project.spec.data).toEqual([{ _rowId: expect.any(String) }]);
+    expect(chartTheme(project)).toEqual({ ref: { id: 'broadsheet', name: 'Broadsheet' } });
   });
 });

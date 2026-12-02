@@ -47,7 +47,7 @@ When I know what I want the chart to say, I want to ask for it in my own words, 
 
 #### Entry point
 
-A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. On a server, an admin can hide the assistant entirely.
+A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. A dataset card on `#/new` also creates a chart and opens the panel with a find-data request. Its setup shows OpenData first, then the model; already connected steps are skipped. The assistant uses `find-data` mode alongside `edit` and `candidates` for this request. See [OpenData discovery](24-opendata-data-discovery.md). On a server, an admin can hide the assistant entirely.
 
 #### Setup
 

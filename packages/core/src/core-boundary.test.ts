@@ -36,7 +36,8 @@ const TEST_ALLOWED_OUTSIDE = [path.join(PACKAGE, 'test'), path.join(PACKAGE, 'sa
 /** Packages only test files use: the static renderer that migration tests draw with and Ajv for tool schema checks. */
 const TEST_ALLOWED_PACKAGES = new Set(['vitest', '@opendata-ai/openchart-vanilla/static', 'ajv']);
 
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
+// The lookbehind skips a quoted word such as the SQL keyword in `isWord(token, 'from')`.
+const SPECIFIER = /(?:(?<!['"])\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
 function filesUnder(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -118,6 +119,20 @@ describe('core boundary', () => {
 
   it('has core test files import only core, the test runner, Node built-ins, and test fixtures and samples', () => {
     expect(testFiles(CORE).flatMap(violations)).toEqual([]);
+  });
+
+  it('reads import specifiers and not a quoted "from" in code', () => {
+    const text = [
+      "import { a } from './a';",
+      "import b from 'react';",
+      "if (isWord(token, 'from') || isWord(token, 'join')) return true;",
+      "const lazy = import('../outside');",
+    ].join('\n');
+    expect([...text.matchAll(SPECIFIER)].map(([, specifier]) => specifier)).toEqual([
+      './a',
+      'react',
+      '../outside',
+    ]);
   });
 
   it('catches each kind of violation', () => {

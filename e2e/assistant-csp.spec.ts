@@ -84,7 +84,7 @@ test('Built HTML declares exactly the script policy for its deployment path', as
   await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
 });
 
-for (const entry of ['./', './openrouter-callback.html']) {
+for (const entry of ['./', './openrouter-callback.html', './opendata-callback.html']) {
   test(`The policy blocks inline and outside scripts in ${entry}`, async ({ page, baseURL }) => {
     // Boundary: native CSP enforcement, including a sibling repository on a shared origin.
     const allowed = new URL('csp-allowed.js', baseURL).href;

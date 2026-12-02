@@ -128,6 +128,8 @@ test('Inspector hides and shows the inspector and the desk takes its room', asyn
 test('the splitters resize each panel by keyboard within the desk’s minimum, and double-click resets', async () => {
   const studio = await renderStudio();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  // The panel's region arrives with its lazy chunk, after the dock's separator.
+  await expect.element(regions(studio).assistant).toBeInTheDocument();
   const assistantEdge = studio.getByRole('separator', { name: 'Resize assistant' });
   const inspectorEdge = studio.getByRole('separator', { name: 'Resize inspector' });
   await expect.element(assistantEdge).toHaveAttribute('aria-valuenow', '320');
@@ -194,6 +196,7 @@ test('selecting a chart part below the fit width keeps the assistant open and un
 test('double-click reset stops at the width the other panel leaves, so the inspector stays', async () => {
   const studio = await renderStudio();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(regions(studio).assistant).toBeInTheDocument();
   const assistantEdge = studio.getByRole('separator', { name: 'Resize assistant' });
   const inspectorEdge = studio.getByRole('separator', { name: 'Resize inspector' });
   await assistantEdge.element().focus();

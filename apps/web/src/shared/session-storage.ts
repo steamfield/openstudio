@@ -7,3 +7,12 @@ export function readSessionItem(key: string): string | null {
     return null;
   }
 }
+
+/** Best-effort cleanup of optional tab state when the browser denies storage access. */
+export function removeSessionItem(key: string): void {
+  try {
+    sessionStorage.removeItem(key);
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+  }
+}

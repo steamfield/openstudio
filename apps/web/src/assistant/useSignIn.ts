@@ -1,6 +1,8 @@
 /** Owns cancellable OpenRouter sign-in and completes callbacks at panel level. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readSessionItem } from '../shared/session-storage';
+import { useEditor } from '../editor/EditorProvider';
+import { FIND_DATA_RESUME_KEY, isFindDataRequest } from '../opendata/request';
+import { readSessionItem, removeSessionItem } from '../shared/session-storage';
 import type { AssistantSession } from './assistant-session';
 import { announceKeyChange } from './key-present';
 import { OPENROUTER_CALLBACK_KEY } from './keys/openrouter-names';
@@ -57,6 +59,14 @@ async function acceptKey(session: AssistantSession, key: string, remember: boole
 
 /** Finishes same-tab sign-in once per panel mount, retaining every exchanged key. */
 export function useFinishSignIn(session: AssistantSession, connected: boolean) {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const { chartId } = useEditor();
   const { error, setError, showError } = useSignInError();
   const [rememberError, setRememberError] = useState<string>();
   const [finishing, setFinishing] = useState(
@@ -72,16 +82,59 @@ export function useFinishSignIn(session: AssistantSession, connected: boolean) {
   };
   useEffect(() => {
     async function finish() {
-      if (readSessionItem(OPENROUTER_CALLBACK_KEY) === null) return;
+      if (readSessionItem(OPENROUTER_CALLBACK_KEY) === null) {
+        removeSessionItem(FIND_DATA_RESUME_KEY);
+        return;
+      }
+      const savedRequest = readSessionItem(FIND_DATA_RESUME_KEY);
+      removeSessionItem(FIND_DATA_RESUME_KEY);
       const remember = readSessionItem(REMEMBER_SIGN_IN) === 'true';
-      sessionStorage.removeItem(REMEMBER_SIGN_IN);
+      removeSessionItem(REMEMBER_SIGN_IN);
+      let requestError: unknown;
+      try {
+        if (savedRequest) {
+          let saved: unknown;
+          try {
+            saved = JSON.parse(savedRequest);
+          } catch (cause) {
+            throw new SignInError(
+              'The saved data request could not be read. Choose the dataset again.',
+              { cause },
+            );
+          }
+          if (
+            !saved ||
+            typeof saved !== 'object' ||
+            !('chartId' in saved) ||
+            typeof saved.chartId !== 'string' ||
+            !('request' in saved) ||
+            !isFindDataRequest(saved.request)
+          )
+            throw new SignInError(
+              'The saved data request could not be read. Choose the dataset again.',
+            );
+          if (saved.chartId === chartId && mounted.current) session.findData(saved.request);
+        }
+      } catch (cause) {
+        requestError = cause;
+      }
+      // Exchange even an unrestorable request's code so its single-use key is retained.
       const key = await finishSignInInThisTab();
-      if (key) setRememberError(await acceptKey(session, key, remember));
+      if (key) {
+        const refusal = await acceptKey(session, key, remember);
+        if (!mounted.current) return;
+        setRememberError(refusal);
+      }
+      if (requestError) throw requestError;
     }
     completion.current ??= finish()
-      .catch(showError)
-      .finally(() => setFinishing(false));
-  }, [session, showError]);
+      .catch((cause) => {
+        if (mounted.current) showError(cause);
+      })
+      .finally(() => {
+        if (mounted.current) setFinishing(false);
+      });
+  }, [session, showError, chartId]);
   return { finishing, error: rememberError ?? error, clearError, setRememberError };
 }
 
@@ -94,6 +147,7 @@ export function useSignIn(
   onStart: () => void,
   onRememberError: (message: string | undefined) => void,
 ) {
+  const { chartId } = useEditor();
   const { error, setError, showError } = useSignInError();
   const [waiting, setWaiting] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -134,10 +188,15 @@ export function useSignIn(
         );
         return;
       }
+      const request = session.view().findData?.request;
+      if (request)
+        sessionStorage.setItem(FIND_DATA_RESUME_KEY, JSON.stringify({ chartId, request }));
+      else removeSessionItem(FIND_DATA_RESUME_KEY);
       sessionStorage.setItem(REMEMBER_SIGN_IN, String(remember));
       await signInInThisTab(limits, location.href);
     } catch (cause) {
-      sessionStorage.removeItem(REMEMBER_SIGN_IN);
+      removeSessionItem(REMEMBER_SIGN_IN);
+      removeSessionItem(FIND_DATA_RESUME_KEY);
       showError(cause);
     }
   }

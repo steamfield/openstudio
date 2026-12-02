@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 
-Twenty-two product specs, one per gap. Each follows the same template: the problem and its evidence, the experience, competitive research, scope, success criteria, risks, and a handoff with a technical place to start.
+Product specs, one per gap. Each follows the same template: the problem and its evidence, the experience, competitive research, scope, success criteria, risks, and a handoff with a technical place to start.
 
 ## What we are building
 
@@ -34,6 +34,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | 6 | 10 Themes and branding | Done: phase 1 landed 2026-12-01 and merged to main; phase 2 released as OpenChart 9.7.0 and 9.7.1, main on 9.7.1; phase 3 (Theme section, default theme, theme notices) and phase 4 (theme editor, theme files, backups, fonts in exports; OpenChart 9.8.0) landed and merged to main locally; phase 5 (locale, logo, Brand, title font, alignment, sequential dark ramps, in-place dark mode; OpenChart 9.8.1) and phase 7 (dark mode and theme fonts in the embed) landed and merged to main locally | Done 2026-12-01: phase 6 (contrast and colorblind flags, apply to all charts) landed and the final review's 16 findings fixed; merged to main locally | 06, 11 |
 | 7 | 16 Local mode (the phase 1 part of 16) | [Technical RFC](technical/16-local-mode.md) reviewed 2026-11-30 (devil's-advocate, 22 findings folded); signed off 2026-11-30 with its recommended defaults. Size L. Its phase 0 (the workspace migration to `apps/web` and `packages/core`) is done and merged to main through the export-embed sprint (tag `export-embed-phase-1`) | Plan written 2026-11-30: [sprint-local-mode.md](sprint-local-mode.md) (phases 1a, 1b and 2, critiqued against the code; its questions decided the same day as RFC 16 Open decisions 11 to 15) and the `LocalMode` board drawn; running on `deliver/local-mode` since 2026-12-01: phase 1 (`packages/library` and the local server skeleton) done, tag `local-mode-phase-1`; phase 2 (file store and HTTP surface) done, tag `local-mode-phase-2`; phase 3 (the editor on the HTTP store, RFC phase 1a complete) done, tag `local-mode-phase-3`; phase 4 (live outside changes, RFC phase 1b) done, tag `local-mode-phase-4`; phase 5 (distribution: npm package, binaries, Docker image, RFC phase 2) done, tag `local-mode-phase-5`; final review fixes landed; merged to main 2026-12-01 (RFC phases 1a, 1b and 2 done). MCP (RFC 16 phase 3) planned 2026-12-02 in [sprint-mcp.md](sprint-mcp.md): five phases (the endpoint and the text render report; browser-free PNG and font measurement in OpenChart; pictures for the agent; the editor following the agent with labelled Undo steps, the change reveal and the open chart; docs, Docker token and the end-to-end spec); starts after `deliver/opendata-discovery` merges. It owns the workspace split and the Bun server skeleton (router choice included) that RFC 12 later adds accounts to, since RFC 16 calls local mode "the same server binary with accounts off". It holds no assistant key (decision 2026-11-30) | 03, 20 (done); alongside 11 |
 | 8 | 19 AI assistant | [Technical RFC](technical/19-ai-assistant.md) reviewed 2026-11-30 (devil's-advocate, findings folded) and signed off 2026-11-30 with its recommended defaults: no `connect-src` in the static build, Remember disabled on `*.github.io` until the demo has its own origin. Four providers: OpenRouter (sign-in or key), OpenAI, Anthropic, Gemini (keys). `Assistant` board redrawn for browser-held keys | Done: executed as [sprint-assistant.md](sprint-assistant.md) on `deliver/assistant`, phases 0 to 5 tagged `assistant-phase-0` to `assistant-phase-5`, final review fixes landed, merged to main 2026-12-01. Still open on the user's own key: the live Gemini checks (idless parallel calls, the `compute_rows` boolean enum) and the default-model 100-case eval | 06, 07 (done); 10 for lane 1b; no longer waits on 16 |
+| 8a | 24 OpenData discovery | Done, merged to main 2026-12-02 through [the delivery plan](deliver-opendata-discovery.md): phases 1 to 3 tagged `opendata-discovery-phase-1` to `-phase-3` (search, data plan and import, connect handoff); OpenData side (CORS, capped anonymous discover, `/connect` and app keys) deployed as OpenData 2.190.0; manual QA fixes and the final review's findings (agy gemini-4-neon, 19, plus 6 from the fix review) landed | Live run of the connect handoff and a model-driven data plan with a signed-in OpenData account | 19 |
 | ongoing | 21 OpenChart engine work | Items land ahead of each consumer | Land the items the next row needs, in tryopendata/openchart | none |
 
 After phase 1, phase 2 starts with 12 then 13, strictly in that order (see "The specs, in order").
@@ -67,6 +68,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
 | 23 | [Animated chart changes](23-animated-chart-changes.md) | in the plan (OpenChart work) | lands in tryopendata/openchart | none | Plan only (2026-12-01) |
+| 24 | [OpenData discovery](24-opendata-data-discovery.md) | in the product plan | [delivery plan](deliver-opendata-discovery.md) | none | Done |
 
 History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
 
@@ -249,10 +251,11 @@ Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), w
 | [08 Maps](08-maps.md) | Choropleth and symbol maps with a geography picker and matcher | L | 02, 04, 05 |
 | [14 Live data](14-live-data.md) | Charts that follow a sheet or CSV link | M | 04, 12, 13 |
 | [22 Import from Datawrapper](22-import-from-datawrapper.md) | A desk's existing charts come with it | M | 05, 06, 07, 10, 12 |
+| [24 OpenData discovery](24-opendata-data-discovery.md) (done) | Search public data and shape it for a chart with the assistant | M | 03, 04, 19, 20; OpenData API |
 | [15 Teams and collaboration](15-teams-and-collaboration.md) | Private and shared folders, roles, locking, history | L | 10, 12, 13 |
 | [16 API, CLI and MCP](16-api-and-automation.md) | Scripts and remote agents can make, change and publish charts | L | 12, 13, 19, 20 |
 
-12 then 13 are strictly ordered and come first. After them, the order above is the order a news desk will ask for things, and the five are independent of each other.
+12 then 13 are strictly ordered and come first. After them, the order above is the order a news desk will ask for things, and the remaining items are independent unless their dependencies say otherwise.
 
 ### Phase 3: beyond Datawrapper
 
