@@ -12,6 +12,7 @@ import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
+import { type McpDeps, mcpRoutes } from './mcp/server';
 import { createRouter } from './router';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
@@ -30,6 +31,7 @@ export interface AppOptions {
   now?: () => number;
   logger?: Logger;
   maxBodyBytes?: number;
+  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token'>;
 }
 
 export function createApp(options: AppOptions) {
@@ -74,6 +76,16 @@ export function createApp(options: AppOptions) {
           heartbeatMs: 20_000,
         },
       ),
+    );
+  if (options.mcp)
+    app.route(
+      '/mcp',
+      mcpRoutes({
+        ...options.mcp,
+        store: options.store,
+        logger,
+        token: options.requireEditorToken ? options.token : null,
+      }),
     );
   const assets = assetRoutes(options.assets, {
     token: options.token,

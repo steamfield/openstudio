@@ -1,0 +1,114 @@
+# MCP development
+
+`createApp({ mcp, ... })` mounts a stateless MCP endpoint at `/mcp` before editor assets.
+Each request gets a new server and tool context. The modern leg serves revision
+`2026-07-28` without initialize; the legacy leg serves the 2025 handshake with JSON
+responses and no session id. GET, DELETE, PUT and PATCH return 405. POST bodies are
+limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error at 400.
+
+This scaffold lists ten tools. Their handlers throw `not implemented`, which
+`runTool` converts to the fixed tool-error sentence. Reports contain only the
+estimated-width line. The CLI scripts below currently print `not implemented`
+and exit 1; the transport and tooling lane implements the documented commands,
+guard branches, client names and log files. `main.ts` does not enable MCP yet.
+
+## Modules and adding a tool
+
+| File | Responsibility |
+| --- | --- |
+| `src/mcp/server.ts` | HTTP classification, per-request server and registration |
+| `src/mcp/tools.ts` | `MCP_TOOLS`, zod schemas, model-facing descriptions and `runTool` |
+| `src/mcp/results.ts` | Text, failures, editor links and write feedback |
+| `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
+| `src/mcp/client-name.ts` | Calling client's display name; scaffold returns `An agent` |
+| `packages/core/src/render-report/` | Pure report types, report stub, formatting and sizes |
+
+Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
+object schema. In one to three sentences, tell the model what the tool does,
+what it returns and when to use it. Keep behavior in the chart, change or inspect
+tool module when those modules are added. Registration must call `runTool`.
+
+Read charts with `readLiveChart`: trashed charts count as missing. Save with
+`saveChart`, which matches the HTTP route's `deriveMeta` branch and requires an
+expected revision. Changes use core operations, with all calls applied or none.
+Use `operationFailure` for an unsuccessful operation and `thrownFailure` for a
+thrown failure. Typed store/import refusals retain their messages; unexpected
+failures log their cause once and return:
+
+```text
+OpenStudio could not finish that. The server log has the details.
+```
+
+`runTool` writes one `event: mcp.tool` record with request id, tool, client, era,
+chart id, outcome, optional error, duration, result characters and image bytes.
+Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
+to 4 KiB; the CLI will expose it as `--log-mcp-args`.
+
+## Dev loop
+
+Run from the worktree root once the tooling lane is implemented:
+
+```sh
+bun run dev:mcp
+claude mcp add --transport http openstudio-dev http://127.0.0.1:6171/mcp
+claude mcp get openstudio-dev
+bun run mcp tools
+bun run mcp call list_charts '{}'
+bun run mcp check <id>
+bun run mcp render <id> --size phone
+```
+
+The dev instance watches source, seeds `.openstudio-dev/` with samples and uses
+port 6171, leaving port 6170 for an author's local server. The client accepts
+`--json`, `--era modern|legacy` (default auto), and `--folder` to read the token
+from `.openstudio/token`. Text prints to stdout; images go to
+`<folder>/.openstudio/logs/renders/<time>-<tool>.png`. Exit codes are 0 for a
+result, 1 for a tool error and 2 for a connection or protocol error.
+
+Inspect either era without a browser:
+
+```sh
+export PATH="$PWD/apps/api/node_modules/.bin:$PATH"
+bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp --protocol-era modern --method tools/list --format json
+bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp --protocol-era legacy --method tools/list --format json
+bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp --protocol-era modern --method tools/call --tool-name list_charts --tool-args-json '{}'
+```
+
+The Inspector CLI defaults to legacy. For client-side connection details, run
+`claude --debug=mcp`; its log is `~/.claude/debug/<session>.txt`.
+
+The tooling lane writes JSON lines to `<folder>/.openstudio/logs/server.log`
+(info and above), `errors.log` (warn and above, with stacks), and `mcp.log`
+(one tool-call record). Logs also go to stderr, at warn by default. `--log-level`
+sets the file level. Files rotate on start and over 20 MB, retaining five
+generations such as `server.1.log`. Request records include the MCP version,
+method and name headers. Inspect `mcp.log` to find a tool call, then correlate
+its request id with `errors.log` and `server.log`.
+
+## Tests and budgets
+
+Use `tests/helpers/mcp-client.ts`: an SDK `Client` over
+`StreamableHTTPClientTransport` with fetch routed to `app.request`. Pin either
+era. This exercises the modern HTTP envelope; `InMemoryTransport` covers only
+the legacy era. Use the raw `post` helper for malformed wire requests.
+
+```sh
+bun test apps/api/tests/mcp
+bunx vitest run packages/core/src/render-report packages/library apps/web/src/app
+bun run lint
+bun run typecheck
+bun run test:server
+bun run test:mcp-conformance
+```
+
+Conformance is outside the gate. Once implemented, the script starts a temporary
+server on a free port, runs `conformance server --url <url> --requirements 2026-07-28`
+and then `--requirements 2025-11-25`, and checks failures against
+`tests/mcp/conformance-baseline.yml` (initially empty).
+
+Keep formatted reports under 6,000 characters, writes under 8,000 characters
+plus at most one image, and errors under 2,000 characters on the fixture set.
+Default pictures have a long edge of at most 1,568 px; `render_chart` may request
+more. Report sizes are authored chart dimensions or 768 by 480, then Phone
+at 320 by 400. Fixes are advice with operation paths and values;
+`publish.applyFix` remains unexposed.

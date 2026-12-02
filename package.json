@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "mcp": "bun apps/api/scripts/mcp.ts",
+    "dev:mcp": "bun apps/api/scripts/dev-mcp.ts",
+    "test:mcp-conformance": "bun apps/api/scripts/mcp-conformance.ts",
     "eval:assistant": "bun packages/assistant/eval/cli.ts",
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
@@ -53,6 +56,10 @@
     "packages/*"
   ],
   "catalog": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/inspector": "2.17.0",
+    "@modelcontextprotocol/conformance": "0.1.16",
     "@opendata-ai/openchart-core": "9.9.0",
     "@opendata-ai/openchart-engine": "9.9.0",
     "@opendata-ai/openchart-vanilla": "9.9.0",

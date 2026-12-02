@@ -16,6 +16,10 @@
     "build": "bun scripts/build.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server": "catalog:",
+    "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/inspector": "catalog:",
+    "@modelcontextprotocol/conformance": "catalog:",
     "@types/bun": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:",
     "hono": "catalog:",

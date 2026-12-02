@@ -1,0 +1,93 @@
+import { resolve } from 'node:path';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { createApp } from '../../src/app';
+import { createLogger } from '../../src/logging';
+import type { ToolContext } from '../../src/mcp/tools';
+import type { RouteStore } from '../../src/routes/charts';
+import type { LogRecord } from './app';
+
+export const ENVELOPE = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientCapabilities': {},
+  'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1.0' },
+};
+export const MCP_HEADERS = {
+  'Content-Type': 'application/json',
+  Accept: 'application/json, text/event-stream',
+  host: '127.0.0.1',
+};
+export const TOOL_NAMES = [
+  'list_chart_types',
+  'list_charts',
+  'read_chart',
+  'create_chart',
+  'change_chart',
+  'replace_data',
+  'list_operations',
+  'compute_rows',
+  'check_chart',
+  'render_chart',
+];
+
+/** A fresh createApp and real memory store; no sockets or network stubs. */
+export function mcpTestApp(options: { store?: RouteStore; logArgs?: boolean } = {}) {
+  const records: LogRecord[] = [];
+  const logger = createLogger('debug', {
+    write: (line: string) => {
+      records.push(JSON.parse(line));
+    },
+  });
+  const context: ToolContext = {
+    store: options.store ?? createMemoryStore(),
+    clientName: 'An agent',
+    origin: 'http://127.0.0.1',
+    now: () => 100,
+    newId: () => 'new-chart',
+    logger,
+    openChart: () => null,
+    requestOpen: () => false,
+    render: null,
+    logArgs: options.logArgs,
+  };
+  const app = createApp({
+    mode: 'local',
+    folder: '/tmp/example',
+    token: 'test-token',
+    version: 'test-version',
+    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
+    store: context.store,
+    logger,
+    mcp: context,
+  });
+  const post = (body: unknown, headers: HeadersInit = {}) => {
+    const merged = new Headers(MCP_HEADERS);
+    new Headers(headers).forEach((value, name) => {
+      merged.set(name, value);
+    });
+    return app.request('/mcp', { method: 'POST', headers: merged, body: JSON.stringify(body) });
+  };
+  return { app, store: context.store, context, records, post };
+}
+
+/** SDK client on Streamable HTTP, pinned to either protocol era. */
+export async function mcpClient(options: { era: 'modern' | 'legacy'; logArgs?: boolean }) {
+  const fixture = mcpTestApp(options);
+  const fetchApp = (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const headers = new Headers(request.headers);
+    headers.set('host', '127.0.0.1');
+    return Promise.resolve(fixture.app.request(new Request(request, { headers })));
+  };
+  const client = new Client(
+    { name: 'test', version: '1.0' },
+    {
+      versionNegotiation: { mode: options.era === 'modern' ? { pin: '2026-07-28' } : 'legacy' },
+    },
+  );
+  const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
+    fetch: fetchApp,
+  });
+  await client.connect(transport);
+  return { ...fixture, client, transport };
+}

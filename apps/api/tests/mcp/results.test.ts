@@ -1,0 +1,139 @@
+import { expect, test } from 'bun:test';
+import { CellReadError, ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { NewerProjectError } from '@openstudio/core/project-format/version';
+import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import {
+  chartLinkLine,
+  operationFailure,
+  textResult,
+  thrownFailure,
+  writeResult,
+} from '../../src/mcp/results';
+import { mcpTestApp } from '../helpers/mcp-client';
+
+test.each([
+  new ChartNotFoundError('gone'),
+  new StaleWriteError('Read again.', null),
+  new NewerProjectError('9.0.0'),
+  new ProjectFormatError('Invalid chart.'),
+  new CellReadError('Not a number.'),
+  new ImportRefusedError('Too many rows.'),
+  new SyntaxError('Invalid JSON.'),
+])('passes through a typed refusal: %s', (error) => {
+  const { context, records } = mcpTestApp();
+  expect(thrownFailure(error, context.logger)).toEqual({
+    content: [{ type: 'text', text: error.message }],
+    isError: true,
+  });
+  expect(records).toEqual([]);
+});
+
+test.each([
+  new Error('private rows'),
+  'private rows',
+  null,
+])('unknown failure has fixed text and one error record: %s', (error) => {
+  const { context, records } = mcpTestApp();
+  expect(thrownFailure(error, context.logger)).toEqual({
+    content: [
+      { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
+    ],
+    isError: true,
+  });
+  expect(records).toEqual([
+    {
+      level: 'error',
+      time: expect.any(String),
+      msg: 'MCP tool failed',
+      cause:
+        error instanceof Error
+          ? { type: 'Error', message: 'private rows', stack: error.stack }
+          : error,
+    },
+  ]);
+});
+
+test.each([
+  'unknown',
+  'input',
+  'refused',
+  'invalid',
+] as const)('operation %s refusal keeps its message and batch position', (reason) => {
+  const { context, records } = mcpTestApp();
+  expect(
+    operationFailure({ ok: false, reason, message: 'Choose a column.' }, context.logger, {
+      index: 1,
+      name: 'axis.setTitle',
+    }),
+  ).toEqual({
+    content: [{ type: 'text', text: 'Call 2 (axis.setTitle): Choose a column.' }],
+    isError: true,
+  });
+  expect(records).toEqual([]);
+});
+
+test('unexpected operation failure logs its cause once and hides the message', () => {
+  const { context, records } = mcpTestApp();
+  expect(
+    operationFailure(
+      { ok: false, reason: 'unexpected', message: 'private', cause: 'compiler crashed' },
+      context.logger,
+    ),
+  ).toEqual({
+    content: [
+      { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
+    ],
+    isError: true,
+  });
+  expect(records).toEqual([
+    {
+      level: 'error',
+      time: expect.any(String),
+      msg: 'MCP operation failed',
+      cause: 'compiler crashed',
+    },
+  ]);
+});
+
+test('write result preserves labels, notice, revision, encoded editor link and report', () => {
+  const { context } = mcpTestApp();
+  expect(textResult('First', '', 'Second')).toEqual({
+    content: [{ type: 'text', text: 'First\n\nSecond' }],
+  });
+  expect(chartLinkLine('http://127.0.0.1:6170/', 'a/b #')).toBe(
+    'Editor: http://127.0.0.1:6170/#/chart/a%2Fb%20%23',
+  );
+  expect(
+    writeResult(context, {
+      id: 'chart-1',
+      revision: 3,
+      labels: ['Title changed', 'Legend hidden'],
+      notice: 'Clarity theme',
+      project: titledChart('Revenue'),
+    }),
+  ).toEqual({
+    content: [
+      {
+        type: 'text',
+        text: 'Title changed\n\nLegend hidden\n\nClarity theme\n\nRevision: 3\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nText widths are estimated.',
+      },
+    ],
+  });
+  expect(
+    writeResult(context, {
+      id: 'chart-1',
+      revision: 1,
+      labels: [],
+      project: titledChart('Revenue'),
+      image: false,
+    }),
+  ).toEqual({
+    content: [
+      {
+        type: 'text',
+        text: 'Revision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nText widths are estimated.',
+      },
+    ],
+  });
+});
