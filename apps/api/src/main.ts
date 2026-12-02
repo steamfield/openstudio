@@ -1,5 +1,7 @@
 /** Local-mode command, filesystem setup and process lifecycle. */
+
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
@@ -10,12 +12,14 @@ import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
+import { type DestinationStream, multistream } from 'pino';
 import { type AppOptions, createApp } from './app';
 import type { AssetSource } from './assets';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
-import { createLogger, type Logger } from './logging';
+import { openLogFiles } from './log-files';
+import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
@@ -26,6 +30,8 @@ export interface LocalArgs {
   token: boolean;
   host: string;
   devProxy?: string;
+  logLevel?: LogLevel;
+  logMcpArgs?: boolean;
 }
 
 export class UsageError extends Error {
@@ -57,6 +63,7 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
     open: !values['no-open'],
     token: values.token ?? false,
     host,
+    ...logOptions(values),
     ...(devProxy === undefined ? {} : { devProxy }),
   };
 }
@@ -67,7 +74,7 @@ function argumentError(error: Error): UsageError {
     return new UsageError(`Unknown option ${option}. ${USAGE_HINT}`);
   if ('code' in error && error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE')
     return new UsageError(
-      `Option ${option} ${['--no-open', '--token'].includes(option) ? 'does not take' : 'needs'} a value. ${USAGE_HINT}`,
+      `Option ${option} ${['--no-open', '--token', '--log-mcp-args'].includes(option) ? 'does not take' : 'needs'} a value. ${USAGE_HINT}`,
     );
   return new UsageError(`Invalid arguments. ${USAGE_HINT}`);
 }
@@ -95,8 +102,24 @@ function localOptions(args: string[]) {
       token: { type: 'boolean' },
       host: { type: 'string' },
       'dev-proxy': { type: 'string' },
+      'log-level': { type: 'string' },
+      'log-mcp-args': { type: 'boolean' },
     },
   });
+}
+
+function logOptions(values: { 'log-level'?: string; 'log-mcp-args'?: boolean }) {
+  const level = values['log-level'];
+  if (level !== undefined && !isLogLevel(level))
+    throw new UsageError(`Choose --log-level ${LOG_LEVELS.join('|')}. ${USAGE_HINT}`);
+  return {
+    ...(isLogLevel(level) ? { logLevel: level } : {}),
+    ...(values['log-mcp-args'] ? { logMcpArgs: true } : {}),
+  };
+}
+
+function isLogLevel(value: string | undefined): value is LogLevel {
+  return LOG_LEVELS.some((level) => level === value);
 }
 
 function validateProxy(value: string): void {
@@ -123,6 +146,13 @@ export function startLines(args: {
     `OpenStudio ${args.version}, local mode`,
     `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
     `Editor   ${editorUrl(args.port, args.token)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    ...(args.docker && !args.token
+      ? ['MCP needs --token in Docker.']
+      : [
+          `MCP      http://127.0.0.1:${args.port}/mcp`,
+          `claude mcp add --transport http openstudio http://127.0.0.1:${args.port}/mcp${args.token ? ` --header "Authorization: Bearer ${args.token}"` : ''}`,
+        ]),
+    `Logs     ${join(args.docker ? (args.folderLabel ?? args.folder) : args.folder, '.openstudio/logs')}`,
     args.docker
       ? `The container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${args.port} mapping keeps it on this computer. Press Ctrl+C to stop.`
       : 'Only this computer can connect. Press Ctrl+C to stop.',
@@ -191,22 +221,41 @@ function openEditor(url: string): void {
 
 async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
-  const logger = createLogger('warn', {
-    write: (line: string) => {
-      process.stderr.write(line);
-    },
-  });
 
   const lock = await takeFolderLock(args.folder, {
     pid: process.pid,
     hostname: hostname(),
     isRunning,
   }).catch((error: unknown) => folderFailure(args.folder, error));
+  let logs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
   let store: FileStore | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
   const events = new AbortController();
   try {
     const folder = await realpath(args.folder);
+    logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
+    let secret: string | undefined;
+    const redact = (stream: DestinationStream): DestinationStream => ({
+      write(line) {
+        stream.write(secret ? line.replaceAll(secret, '[redacted]') : line);
+      },
+    });
+    const destination = multistream([
+      ...logs.streams.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
+      {
+        level: 'warn',
+        stream: redact({
+          write: (line: string) => {
+            process.stderr.write(line);
+          },
+        }),
+      },
+    ]);
+    // Keep every sink eligible: each multistream entry owns its own level threshold.
+    const logger = createLogger('trace', destination);
+    failureLogs = logs;
+    failureLogger = logger;
+
     store = await openLocalStore(folder, logger).catch((error: unknown) =>
       folderFailure(args.folder, error),
     );
@@ -217,6 +266,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         { cause: error },
       );
     });
+    secret = token;
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
@@ -231,8 +281,22 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       store,
       logger,
       events: { signal: events.signal },
+      ...(process.env.OPENSTUDIO_DOCKER === '1' && !args.token
+        ? {}
+        : {
+            mcp: {
+              now: Date.now,
+              newId: randomUUID,
+              origin: `http://127.0.0.1:${args.port}`,
+              openChart: () => null,
+              requestOpen: () => false,
+              render: null,
+              logArgs: args.logMcpArgs,
+            },
+          }),
     });
     const activeStore = store;
+    const activeLogs = logs;
     const folderGone = () => {
       process.stderr.write(`The served folder ${folder} is gone. Restore it and start again.\n`);
       process.exit(1);
@@ -284,11 +348,20 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
           .close()
           .then(() => activeStore.close())
           .finally(() => lock.release())
+          .then(() => closeLogFiles(activeLogs))
           .then(
             () => process.exit(0),
             (error: unknown) => {
               logFailure(error, 'close failed');
-              process.exit(1);
+              closeLogFiles(activeLogs).then(
+                () => process.exit(1),
+                (failure: unknown) => {
+                  process.stderr.write(
+                    `Could not close log files: ${failure instanceof Error ? failure.name : typeof failure}\n`,
+                  );
+                  process.exit(1);
+                },
+              );
             },
           );
       });
@@ -320,12 +393,24 @@ async function checkAssets(path: string): Promise<void> {
   }
 }
 
+let failureLogger: Logger | undefined;
+let failureLogs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
+
+async function closeLogFiles(logs: Awaited<ReturnType<typeof openLogFiles>>): Promise<void> {
+  // Once closing starts, report failures through stderr rather than the closing streams.
+  failureLogger = undefined;
+  failureLogs = undefined;
+  await logs.close();
+}
+
 function logFailure(error: unknown, message: string): void {
-  const logger = createLogger('error', {
-    write: (line: string) => {
-      process.stderr.write(line);
-    },
-  });
+  const logger =
+    failureLogger ??
+    createLogger('error', {
+      write: (line: string) => {
+        process.stderr.write(line);
+      },
+    });
   logger.error(
     {
       errorClass: error instanceof Error ? error.constructor.name : typeof error,
@@ -357,12 +442,24 @@ export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>
     process.stdout.write(`${APP_VERSION}\n`);
     return;
   }
-  await main(embedded).catch((error: unknown) => {
-    if (error instanceof UsageError || error instanceof FolderLockedError)
-      process.stderr.write(`${error.message}\n`);
-    else logFailure(error, 'local server failed');
-    process.exitCode = 1;
-  });
+  await main(embedded)
+    .catch((error: unknown) => {
+      if (error instanceof UsageError || error instanceof FolderLockedError)
+        process.stderr.write(`${error.message}\n`);
+      else logFailure(error, 'local server failed');
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      if (process.exitCode === 1) {
+        if (failureLogs) {
+          try {
+            await closeLogFiles(failureLogs);
+          } catch (error) {
+            logFailure(error, 'log close failed');
+          }
+        }
+      }
+    });
 }
 
 if (import.meta.main) await run();

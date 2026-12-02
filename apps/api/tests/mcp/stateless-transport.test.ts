@@ -150,7 +150,7 @@ test.each([
         event: 'mcp.tool',
         requestId: expect.any(String),
         tool: 'list_charts',
-        client: 'An agent',
+        client: era === 'modern' ? 'test' : 'An agent',
         era,
         chartId: null,
         outcome: 'error',

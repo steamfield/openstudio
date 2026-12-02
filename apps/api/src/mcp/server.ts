@@ -29,13 +29,13 @@ export interface McpDeps {
 function createMcpServer(
   deps: McpDeps,
   request: Request,
-  era: 'modern' | 'legacy',
-  requestId: string,
+  call: { era: 'modern' | 'legacy'; requestId: string; body?: unknown },
 ) {
+  const { era, requestId, body } = call;
   const server = new McpServer({ name: 'openstudio', version: '0.1.0' });
   const context: ToolContext = {
     ...deps,
-    clientName: clientName(request),
+    clientName: clientName(request, era === 'modern' ? body : undefined),
     era,
     signal: request.signal,
     requestId,
@@ -103,7 +103,11 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
       const modernHandler = createMcpHandler(
         (ctx) => {
           if (!ctx.requestInfo) throw new Error('MCP request context is missing.');
-          return createMcpServer(deps, ctx.requestInfo, 'modern', c.get('requestId'));
+          return createMcpServer(deps, ctx.requestInfo, {
+            era: 'modern',
+            requestId: c.get('requestId'),
+            body,
+          });
         },
         {
           legacy: 'reject',
@@ -114,7 +118,10 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
       return modernHandler.fetch(c.req.raw, { parsedBody: body });
     }
 
-    const server = createMcpServer(deps, c.req.raw, 'legacy', c.get('requestId'));
+    const server = createMcpServer(deps, c.req.raw, {
+      era: 'legacy',
+      requestId: c.get('requestId'),
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
