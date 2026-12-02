@@ -8,6 +8,18 @@ import type { renderStudio } from './studio';
 /** The endpoint used by recorded assistant tests. */
 export const ASSISTANT_HOST = 'http://localhost:11434';
 
+/**
+ * Loads the lazily imported assistant panel and what it imports, for a file's `beforeAll`. On a cold
+ * dev server the first load is transformed module by module, which on CI's small runners took most
+ * of the first test's 15 s; loading it in a hook keeps that out of every test's own time.
+ */
+export async function warmAssistantPanel(): Promise<void> {
+  await import('../assistant/AssistantPanel');
+}
+
+/** How long {@link warmAssistantPanel} may take: a cold transform, not a wait on the app. */
+export const WARM_ASSISTANT_TIMEOUT = 60_000;
+
 /** Connects the visible assistant to the recorded endpoint, remembering an optional key. */
 export async function connectEndpoint(
   studio: Awaited<ReturnType<typeof renderStudio>>,

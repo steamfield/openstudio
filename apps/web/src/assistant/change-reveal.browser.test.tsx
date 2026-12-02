@@ -1,11 +1,19 @@
 /** A running reply's changes show in the visible inspector without taking focus or history. */
 
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
-import { connectEndpoint, recordedCalls, recordedReply } from '../test/assistant';
+import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
+import {
+  connectEndpoint,
+  recordedCalls,
+  recordedReply,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';
+
+beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
 afterEach(async () => {
   await forgetKey('custom');
