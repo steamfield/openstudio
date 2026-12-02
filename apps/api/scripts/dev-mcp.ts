@@ -52,6 +52,10 @@ try {
   );
   process.exit(1);
 }
+process.stdout.write(
+  'Dev instance: register it as openstudio-dev so it does not replace your own local server:\n' +
+    '  claude mcp add --transport http openstudio-dev http://127.0.0.1:6171/mcp\n',
+);
 const child = spawn(
   process.execPath,
   [

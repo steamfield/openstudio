@@ -115,7 +115,12 @@ test('successful tool calls log outcome and text/image sizes without arguments',
     await runTool(
       tool,
       { id: 'chart-1', data: 'private rows' },
-      { ...context, era: 'modern', requestId: 'request-1' },
+      {
+        ...context,
+        era: 'modern',
+        requestId: 'request-1',
+        logger: context.logger.child({ requestId: 'request-1' }),
+      },
     ),
   ).toEqual(result);
   expect(records).toEqual([

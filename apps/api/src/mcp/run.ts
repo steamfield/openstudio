@@ -72,7 +72,6 @@ export function recordToolCall(
   context.logger.info(
     {
       event: MCP_TOOL_EVENT,
-      requestId: context.requestId,
       tool: call.tool,
       client: context.clientName,
       era: context.era,

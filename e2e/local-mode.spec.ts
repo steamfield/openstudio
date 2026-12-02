@@ -236,9 +236,11 @@ function pretty(project: unknown) {
 
 async function snapshot(folder: string): Promise<Record<string, string>> {
   const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  // The server's own log files record the refused requests; only library files count.
+  const logs = join(folder, '.openstudio', 'logs');
   const files = await Promise.all(
     entries
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && entry.parentPath !== logs)
       .map(async (entry) => {
         const path = join(entry.parentPath, entry.name);
         return [path.slice(folder.length + 1), (await readFile(path)).toString('base64')];
