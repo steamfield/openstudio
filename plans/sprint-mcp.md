@@ -344,6 +344,8 @@ Depends on: phase 2
 
 Scaffold (committed with phase 4's): `PutOptions.origin?: { by: string; changes: ReplyChange[] }` (stores that do not emit ignore it); `ChartEvent` gains `change?` and the `{ type: 'open', id, tab }` kind, both parsed by `readChartEvents`; `routes/events.ts` subscribes to a merged source (store events and presence's open events) wired in `app.ts`; `McpDeps.openChart` and `requestOpen` wired to `presence.ts` stubs; the `LibraryMessage` kinds for `change` and `open` declared.
 
+Scaffold: fe844f4 (contracts, fonts package) and 08006cb (22 server and 7 editor acceptance cases, red against the stubs).
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/file-store/file-store.ts, apps/api/src/routes/presence.ts, apps/api/src/presence.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-tools.ts, apps/api/tests/presence.test.ts, apps/api/tests/file-store/origin.test.ts, apps/api/tests/mcp/open-chart.test.ts | contracts, packages/library/src/events.ts | | gpt-6.1-sol | pending | | events carry the change; presence, open chart and open requests pass under bun test |
