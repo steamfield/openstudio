@@ -10,6 +10,7 @@ import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { FONT_FILES } from '@openstudio/fonts';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
@@ -394,9 +395,8 @@ test('a rasterizer font failure keeps the successful write and logs its cause on
         cause: {
           type: 'StaticFontError',
           name: 'StaticFontError',
-          family: 'IBM Plex Mono',
-          message:
-            'Font "IBM Plex Mono": cannot load supplied font; check its bytes and descriptors.: supply nonempty WOFF2, WOFF, TTF or OTF bytes.',
+          family: damagedFonts[0].family,
+          message: `Font "${damagedFonts[0].family}": cannot load supplied font; check its bytes and descriptors.: supply nonempty WOFF2, WOFF, TTF or OTF bytes.`,
           stack: expect.any(String),
         },
       },
@@ -404,4 +404,11 @@ test('a rasterizer font failure keeps the successful write and logs its cause on
   } finally {
     await fixture.client.close();
   }
+});
+
+test.each(
+  BUILT_IN_THEMES.map((theme) => [theme.id, theme] as const),
+)('every font the built-in %s theme names is bundled, so nothing falls back', (_id, theme) => {
+  const spec = { ...structuredClone(revenueSpec), theme: structuredClone(theme.config) };
+  expect(render.fallbackFonts(spec)).toEqual([]);
 });

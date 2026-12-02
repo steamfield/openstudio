@@ -8,6 +8,7 @@ import plexMonoSemiBold from '@openstudio/fonts/files/IBMPlexMono-SemiBold.woff2
   type: 'file',
 };
 import plexSans from '@openstudio/fonts/files/IBMPlexSans-Variable.woff2' with { type: 'file' };
+import inter from '@openstudio/fonts/files/InterVariable.woff2' with { type: 'file' };
 import libreFranklin from '@openstudio/fonts/files/LibreFranklin-Variable.woff2' with {
   type: 'file',
 };
@@ -35,6 +36,7 @@ import sourceSerif4 from '@openstudio/fonts/files/SourceSerif4-Variable.woff2' w
 
 // Bundles rename the files, so each face is matched by its source file name.
 const paths: Record<string, string> = {
+  'InterVariable.woff2': inter,
   'IBMPlexMono-Regular.woff2': plexMonoRegular,
   'IBMPlexMono-Medium.woff2': plexMonoMedium,
   'IBMPlexMono-SemiBold.woff2': plexMonoSemiBold,

@@ -7,7 +7,7 @@ See LICENSE for the full license and copyright notice.
 
 Inter font
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
-The bundled src/assets/InterVariable.woff2 is distributed under the SIL Open
+The bundled packages/fonts/files/InterVariable.woff2 is distributed under the SIL Open
 Font License, Version 1.1. See public/Inter-LICENSE.txt. Vite copies that license
 to Inter-LICENSE.txt in the deployed static artifact.
 

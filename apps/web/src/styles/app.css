@@ -284,7 +284,7 @@
 /* Inter, the default chart theme's font (`font-chart`). The chrome never uses it. */
 @font-face {
   font-family: "Inter Variable";
-  src: url("../assets/InterVariable.woff2") format("woff2");
+  src: url("@openstudio/fonts/files/InterVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }

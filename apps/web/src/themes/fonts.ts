@@ -1,5 +1,6 @@
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import ibmPlexSansURL from '@openstudio/fonts/files/IBMPlexSans-Variable.woff2?url';
+import interURL from '@openstudio/fonts/files/InterVariable.woff2?url';
 import libreFranklinURL from '@openstudio/fonts/files/LibreFranklin-Variable.woff2?url';
 import loraURL from '@openstudio/fonts/files/Lora-Variable.woff2?url';
 import merriweatherURL from '@openstudio/fonts/files/Merriweather-Variable.woff2?url';
@@ -10,7 +11,6 @@ import robotoURL from '@openstudio/fonts/files/Roboto-Variable.woff2?url';
 import robotoCondensedURL from '@openstudio/fonts/files/RobotoCondensed-Variable.woff2?url';
 import sourceSansURL from '@openstudio/fonts/files/SourceSans3-Variable.woff2?url';
 import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
-import interURL from '../assets/InterVariable.woff2?url';
 import type { ThemeAssetFont } from './theme-library';
 
 interface BundledChartFont {

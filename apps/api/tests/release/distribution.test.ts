@@ -109,7 +109,7 @@ test('the packed tarball has only the standalone package and runs through bunx',
   const [pack] = JSON.parse(packed.stdout);
   const fontFiles = await files(join(api, 'dist/fonts'));
   expect(fontFiles.map((path) => basename(path).replace(/-[^-]+(?=\.woff2$)/u, '')).sort()).toEqual(
-    FONT_FILES.map((face) => face.file).sort(),
+    [...new Set(FONT_FILES.map((face) => face.file))].sort(),
   );
   const expected = [
     'package.json',

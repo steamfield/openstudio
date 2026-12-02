@@ -5,6 +5,9 @@ export const FONT_FILES: readonly {
   style: 'normal';
   file: string;
 }[] = [
+  // Inter is the Clarity theme's font; its stack names it "Inter Variable".
+  { family: 'Inter', weight: [100, 900], style: 'normal', file: 'InterVariable.woff2' },
+  { family: 'Inter Variable', weight: [100, 900], style: 'normal', file: 'InterVariable.woff2' },
   { family: 'IBM Plex Mono', weight: 400, style: 'normal', file: 'IBMPlexMono-Regular.woff2' },
   { family: 'IBM Plex Mono', weight: 500, style: 'normal', file: 'IBMPlexMono-Medium.woff2' },
   { family: 'IBM Plex Mono', weight: 600, style: 'normal', file: 'IBMPlexMono-SemiBold.woff2' },
