@@ -3,7 +3,12 @@ import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { readChartEvents } from '@openstudio/library/events';
 import type { StoreToken } from '@openstudio/library/http-store';
 import type { StoreLocation } from '@openstudio/library/location';
-import { announceLibraryChange, announceStoreReconnect, onFolderChanged } from './library-events';
+import {
+  announceChartOpen,
+  announceLibraryChange,
+  announceStoreReconnect,
+  onFolderChanged,
+} from './library-events';
 
 interface EventsStreamOptions {
   location: StoreLocation;
@@ -49,10 +54,11 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
         let delivered = false;
         try {
           await readChartEvents(response.body, (event) => {
-            if (signal.aborted || event.type === 'open') return;
+            if (signal.aborted) return;
             delivered = true;
             warned = false;
-            announceLibraryChange(event.id, event.revision);
+            if (event.type === 'open') announceChartOpen(event.id, event.tab);
+            else announceLibraryChange(event.id, event.revision, event.change);
           });
         } finally {
           if (delivered || Date.now() - connectedAt >= 20_000) {

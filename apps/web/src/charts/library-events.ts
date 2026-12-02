@@ -1,6 +1,7 @@
 /** Broadcasts library updates between tabs over the shared BroadcastChannel. */
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import type { StoreLocation } from '@openstudio/library/location';
 
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
@@ -17,6 +18,7 @@ type LibraryMessage =
   | { type: 'reconnected' }
   | { type: 'folder-changed' };
 const sender = crypto.randomUUID();
+export type AgentChange = { by: string; changes: ReplyChange[] };
 const localListeners = new Set<(message: LibraryMessage) => void>();
 
 function announce(message: LibraryMessage, broadcast = true): void {
@@ -41,8 +43,39 @@ function announce(message: LibraryMessage, broadcast = true): void {
 }
 
 /** Announces a landed write, including in this tab. Unknown revisions use null. */
-export function announceLibraryChange(id: string, revision: number | null = null): void {
-  announce({ type: 'changed', id, revision });
+export function announceLibraryChange(
+  id: string,
+  revision: number | null = null,
+  change?: AgentChange,
+): void {
+  announce({ type: 'changed', id, revision, ...(change ? { change } : {}) });
+}
+
+/** Relays a server open request to its intended tab, including the stream's tab. */
+export function announceChartOpen(id: string, tab: string): void {
+  announce({ type: 'open', id, tab });
+}
+
+export function onChartOpen(listener: (id: string, tab: string) => void): () => void {
+  return subscribe((message) => {
+    if (message.type === 'open') listener(message.id, message.tab);
+  });
+}
+
+function isAgentChange(value: unknown): value is AgentChange {
+  return (
+    isPlainObject(value) &&
+    typeof value.by === 'string' &&
+    Array.isArray(value.changes) &&
+    value.changes.every(
+      (change: unknown) =>
+        isPlainObject(change) &&
+        typeof change.label === 'string' &&
+        typeof change.operation === 'string' &&
+        /^[^.\s]+\.[^.\s]+$/.test(change.operation) &&
+        (change.ref === undefined || typeof change.ref === 'string'),
+    )
+  );
 }
 
 /** Delivers an editor write locally; folder writes reach other tabs through the stream. */
@@ -70,6 +103,14 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
     const revision = 'revision' in data ? data.revision : null;
     if (data.type === 'reconnected') listener({ type: 'reconnected' });
     else if (
+      data.type === 'open' &&
+      'id' in data &&
+      typeof data.id === 'string' &&
+      'tab' in data &&
+      typeof data.tab === 'string'
+    )
+      listener({ type: 'open', id: data.id, tab: data.tab });
+    else if (
       data.type === 'changed' &&
       'id' in data &&
       typeof data.id === 'string' &&
@@ -80,6 +121,7 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
         type: 'changed',
         id: data.id,
         revision,
+        ...('change' in data && isAgentChange(data.change) ? { change: data.change } : {}),
       });
     }
   };
@@ -93,10 +135,10 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
 
 /** Subscribes to changes, ignoring the chart-lock flush messages on this channel. */
 export function onLibraryChange(
-  listener: (id: string, revision: number | null) => void,
+  listener: (id: string, revision: number | null, change?: AgentChange) => void,
 ): () => void {
   return subscribe((message) => {
-    if (message.type === 'changed') listener(message.id, message.revision);
+    if (message.type === 'changed') listener(message.id, message.revision, message.change);
   });
 }
 

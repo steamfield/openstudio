@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
 import { Shell } from '../editor/Shell';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
+import { openLibraryChart } from '../library/useLibraryActions';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
 import { requestLeave } from './leave-guard';
@@ -60,6 +62,37 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
   return <p className="type-body">Opening your charts</p>;
 }
 
+function FolderPresence({ route }: { route: AppRoute }) {
+  const library = useChartStore();
+  const latestRoute = useRef(route);
+  latestRoute.current = route;
+  const presence = useRef<ReturnType<typeof startPresence> | null>(null);
+  useEffect(() => {
+    if (library.location.kind !== 'folder' || !library.token) return;
+    const handle = startPresence({
+      token: library.token,
+      fetch: globalThis.fetch.bind(globalThis),
+      chart: () => (latestRoute.current.name === 'chart' ? latestRoute.current.id : null),
+      open: (id) => {
+        // A grid cell keeps its draft until blur. Commit it before the leave guard checks
+        // for unsaved work, just as clicking a library link would do.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        queueMicrotask(() => openLibraryChart(id));
+      },
+    });
+    presence.current = handle;
+    return () => {
+      presence.current = null;
+      handle.stop();
+    };
+  }, [library]);
+  useEffect(() => {
+    latestRoute.current = route;
+    presence.current?.report();
+  }, [route]);
+  return null;
+}
+
 function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }> }) {
   switch (route.name) {
     case 'library':
@@ -93,6 +126,7 @@ export function App() {
   }
   return (
     <StoreProvider>
+      <FolderPresence route={route} />
       <RouteBoundary key={route.name}>
         <LibraryRoute route={route} />
       </RouteBoundary>

@@ -172,28 +172,46 @@ test('the tab reports its chart and clears it on pagehide', async () => {
 });
 
 test('an open request for this tab saves the current chart before navigating', async () => {
-  const { requests: reports, stop } = tracePresence();
-  const studio = await renderStudio({ store: 'local' });
-  if (!studio.local) throw new Error('Expected local server');
-  const id = chartId();
-  await expect
-    .poll(() => reports.find(({ body }) => body.chart === id)?.body.tab)
-    .toEqual(expect.any(String));
-  stop();
-  const before = await studio.local.readFile(`charts/${id}.studio.json`);
+  const reports: {
+    body: { tab: string; chart: string | null; visible: boolean };
+    keepalive: boolean;
+  }[] = [];
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
   const network = globalThis.fetch.bind(globalThis);
+  let leavingId: string | null = null;
+  let tracing = true;
+  // The HTTP store captures fetch at bootstrap. Install the leave-save gate before mounting,
+  // and arm it only after bootstrap's seed writes have finished.
   const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    const body =
+      tracing && request.url.includes('/_studio/v1/presence') && request.method === 'PUT'
+        ? await request.clone().json()
+        : null;
     const response = await network(input, init);
-    if (String(input).includes(`/_studio/v1/charts/${id}`) && init?.method === 'PUT') {
+    if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
+    if (
+      leavingId &&
+      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
+      init?.method === 'PUT'
+    ) {
       started.resolve();
       await release.promise;
     }
     return response;
   });
   onTestFinished(() => gate.mockRestore());
+  const studio = await renderStudio({ store: 'local' });
+  if (!studio.local) throw new Error('Expected local server');
+  const id = chartId();
+  await expect
+    .poll(() => reports.find(({ body }) => body.chart === id)?.body.tab)
+    .toEqual(expect.any(String));
+  tracing = false;
+  const before = await studio.local.readFile(`charts/${id}.studio.json`);
+  leavingId = id;
   holdAutosave();
   const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
   await field.fill('Saved before leaving');
