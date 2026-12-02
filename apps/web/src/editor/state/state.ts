@@ -353,7 +353,8 @@ function openedProject(
     ...state,
     history: { past: [], present: project, future: [] },
     assistant,
-    findDataRequest: null,
+    // Taking ownership reloads this chart before granting access; keep its pending search.
+    findDataRequest: state.access === 'viewer' ? state.findDataRequest : null,
     assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
@@ -400,7 +401,6 @@ const documentReducers = {
               present: project,
             },
       patch: null,
-      findDataRequest: null,
       assistantRequest: null,
       markedChange: null,
       changeReveal: null,

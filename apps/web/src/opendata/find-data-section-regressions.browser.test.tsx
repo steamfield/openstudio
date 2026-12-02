@@ -166,26 +166,12 @@ test('a card carries the question that found it, not text typed into the field a
 
   await card(studio, 0).getByRole('button', BUILD).click();
   await expect.poll(() => location.hash).toMatch(/\/data$/);
+  const assistant = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(assistant).toBeVisible();
   await expect
-    .poll(() => history.state?.findData)
-    .toEqual({
-      question: 'inflation since 2000',
-      dataset: 'bls/cpi-u',
-      summary: {
-        ref: 'bls/cpi-u',
-        provider: 'bls',
-        slug: 'cpi-u',
-        name: 'BLS Consumer Price Index',
-        descriptionLayman:
-          'How much more or less things cost each month than they did in 1982 to 1984.',
-        rows: 3_000,
-        agency: 'Bureau of Labor Statistics',
-        limitations: [],
-        columns: [],
-        views: [],
-        pageUrl: 'https://tryopendata.ai/datasets/bls/cpi-u',
-      },
-    });
+    .element(assistant.getByText('Sign up for OpenData (free) to use this data', { exact: true }))
+    .toBeVisible();
+  expect(history.state?.findData).toBeUndefined();
 });
 
 test('leaving the page during a search cancels the request', async () => {

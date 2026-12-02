@@ -64,17 +64,25 @@ export function defineImportOpenData(
   });
 }
 
-/** A pending table takes every imported column, keeping its title and theme snapshot. */
+/** A pending table takes the imported data while keeping the author's content and layout. */
 function importedTable(project: StudioProject, imported: ImportedData): StudioProject {
   const table = tableProject(imported);
   return {
-    ...table,
-    ...(project.theme && { theme: project.theme }),
+    ...project,
+    source: table.source,
+    sourceKey: table.sourceKey,
+    sourceFields: table.sourceFields,
+    sourceColumns: table.sourceColumns,
+    columns: table.columns,
+    recipe: table.recipe,
+    sourceReading: table.sourceReading,
     spec: {
-      ...table.spec,
-      theme: project.spec.theme,
-      watermark: project.spec.watermark,
-      chrome: { ...table.spec.chrome, title: project.spec.chrome?.title },
+      ...project.spec,
+      type: 'table',
+      data: table.spec.data,
+      fields: table.spec.fields,
+      columns: table.sourceColumns ?? [],
+      rowKey: imported.key,
     },
   };
 }

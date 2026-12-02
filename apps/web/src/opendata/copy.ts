@@ -40,3 +40,9 @@ export const UNREACHABLE_COPY =
 
 /** When OpenData rejects the stored key, which is then forgotten. */
 export const OPENDATA_EXPIRED_COPY = 'Your OpenData connection expired.';
+
+/** App-written steps while find-data tools work; query steps use the model's description. */
+export function searchingOpenDataCopy(queries: readonly string[]): string {
+  return `Searching OpenData for “${queries.join(', ')}”`;
+}
+export const READING_DATASET_COPY = 'Reading the dataset details';

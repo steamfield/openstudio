@@ -1,7 +1,9 @@
 /** Import resets and candidate handoff against the real editor and assistant session. */
 import { importDelimited } from '@openstudio/core/document';
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { replaceSource } from '@openstudio/core/project';
 import { expect, it } from 'vitest';
+import { paste } from '../test/clipboard';
 import {
   findDataKeys,
   modelText,
@@ -13,7 +15,8 @@ import {
   renderFindDataSession,
   stubFindDataModel,
 } from '../test/find-data';
-import { stubOpenData } from '../test/opendata';
+import { renderFindDataImportSession } from '../test/find-data-import';
+import { stubOpenData, untilAborted } from '../test/opendata';
 
 async function readyPlan() {
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
@@ -27,21 +30,38 @@ async function readyPlan() {
 
 it('a regular data import retires the earlier public-data plan', async () => {
   await findDataKeys();
-  stubFindDataModel(proposalAnswers());
-  const studio = await readyPlan();
+  const model = stubFindDataModel(proposalAnswers());
+  stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
+  const studio = await renderFindDataImportSession(pendingTableProject('Rent'));
+  await expect
+    .poll(() => studio.read().view.findData?.proposal?.proposal)
+    .toEqual(proposedData().proposal);
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   const imported = importDelimited('City,Population\nChicago,2700000\nDes Moines,210000');
-  await expect(
-    studio.read().editor.importTable(imported, { mode: 'replace', mapping: {} }),
-  ).resolves.toEqual({ ok: true, value: undefined });
+  await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Preview your data' })
+    .click();
   await expect.poll(() => studio.read().view.findData).toBeUndefined();
-  expect(studio.read().editor.commandDeps.getState().findDataRequest).toBeNull();
   expect(studio.read().editor.commandDeps.getState().history).toEqual({
     past: [{ project: studio.project, label: 'Replace data' }],
-    present: replaceSource(studio.project, imported, {}),
+    present: replaceSource(
+      studio.project,
+      {
+        ...imported,
+        rows: imported.rows.map((row) => ({ ...row, [imported.key]: expect.any(String) })),
+      },
+      {},
+    ),
     future: [],
   });
   expect(await studio.read().session.useProposal()).toBe(false);
   expect(studio.read().view.candidates).toBeUndefined();
+  const requests = structuredClone(model.bodies);
+  await studio.reopen();
+  expect(studio.read().view.findData).toBeUndefined();
+  expect(model.bodies).toEqual(requests);
 });
 
 it('acceptance builds three complete candidates without adding edits to the imported chart', async () => {
@@ -80,4 +100,40 @@ it('acceptance builds three complete candidates without adding edits to the impo
     });
   expect(studio.read().editor.commandDeps.getState().history).toEqual(history);
   expect(studio.read().view.transcript.entries).toEqual([]);
+});
+
+it('importing other data aborts a held public-data query and leaves only the replacement edit', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  let signal: AbortSignal | undefined;
+  stubOpenData({
+    '/v1/query': (_request, next) => {
+      signal = next;
+      return untilAborted(next);
+    },
+  });
+  const studio = await renderFindDataImportSession(pendingTableProject('Rent'));
+  await expect.poll(() => signal !== undefined).toBe(true);
+  await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Preview your data' })
+    .click();
+  await expect.poll(() => signal?.aborted).toBe(true);
+  await expect.poll(() => studio.read().view.running).toBe(false);
+  expect(studio.read().view.findData).toBeUndefined();
+  const imported = importDelimited('City,Population\nChicago,2700000\nDes Moines,210000');
+  expect(studio.read().editor.commandDeps.getState().history).toEqual({
+    past: [{ project: studio.project, label: 'Replace data' }],
+    present: replaceSource(
+      studio.project,
+      {
+        ...imported,
+        rows: imported.rows.map((row) => ({ ...row, [imported.key]: expect.any(String) })),
+      },
+      {},
+    ),
+    future: [],
+  });
+  expect(await studio.read().session.useProposal()).toBe(false);
 });
