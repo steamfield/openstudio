@@ -55,12 +55,13 @@ export function useAssistant(): { view: AssistantView; session: AssistantSession
   useEffect(() => {
     void history;
     void access;
+    void editor.state.findDataRequest;
     session.editorChanged();
     if (assistant !== lastSavedRecord.current) {
       lastSavedRecord.current = assistant;
       session.replaceRecord(assistant);
     }
-  }, [session, history, access, assistant]);
+  }, [session, history, access, assistant, editor.state.findDataRequest]);
 
   const view = useSyncExternalStore(session.subscribe, session.view);
   return { view, session };

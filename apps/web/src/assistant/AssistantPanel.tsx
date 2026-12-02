@@ -8,11 +8,13 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
+import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Menu, Notice, TextField } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { connectedBefore, markConnected } from './connected-before';
+import { FindDataPanel } from './FindDataPanel';
 import { useKeyPresent } from './key-present';
 import type { KeyLine } from './keys/vault';
 import { ModelPicker } from './ModelPicker';
@@ -43,6 +45,27 @@ export default function AssistantPanel({
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const keyPresent = useKeyPresent();
   const editor = useEditor();
+  const openData = useConnectOpenData({
+    resume: view.findData
+      ? { surface: 'chart', chartId: editor.chartId, request: view.findData.request }
+      : undefined,
+    save: () => editor.commandDeps.chart?.flush() ?? Promise.resolve(true),
+    onReturn(resume) {
+      if (resume.surface === 'chart' && resume.chartId === editor.chartId)
+        session.findData(resume.request);
+    },
+    onConnected(resume) {
+      if (resume?.surface === 'chart' && resume.chartId === editor.chartId)
+        session.findData(resume.request);
+    },
+  });
+  const findingData = Boolean(view.findData);
+  const wasFindingData = useRef(findingData);
+  const clearOpenDataStatus = openData.clearStatus;
+  useEffect(() => {
+    if (wasFindingData.current && !findingData) clearOpenDataStatus();
+    wasFindingData.current = findingData;
+  }, [findingData, clearOpenDataStatus]);
   const [draft, setDraft] = useState('');
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
@@ -61,14 +84,38 @@ export default function AssistantPanel({
   const [showSent, setShowSent] = useState(false);
   // The kind of the run going or last ended, fixed when it starts (a suggestion's own flag
   // clears a render before `running` does). Read while rendering the end of a run.
-  const lastRun = useRef<{ running: boolean; kind: 'reply' | 'suggestion' | null }>({
+  const lastRun = useRef<{
+    running: boolean;
+    kind: 'reply' | 'suggestion' | 'findData' | null;
+  }>({
     running: false,
     kind: null,
   });
   if (view.running && !lastRun.current.running)
-    lastRun.current.kind = view.candidates?.running ? 'suggestion' : 'reply';
+    lastRun.current.kind = view.candidates?.running
+      ? 'suggestion'
+      : view.findData?.running
+        ? 'findData'
+        : 'reply';
   lastRun.current.running = view.running;
   const panelRef = useRef<HTMLElement>(null);
+  const focusCandidates = useRef(false);
+  useEffect(() => {
+    if (!focusCandidates.current || !view.candidates) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focus = () => {
+      const group = panel.querySelector<HTMLElement>('[aria-label="Suggested charts"]');
+      if (!group) return;
+      group.tabIndex = -1;
+      group.focus();
+      focusCandidates.current = false;
+    };
+    const observer = new MutationObserver(focus);
+    observer.observe(panel, { childList: true, subtree: true });
+    focus();
+    return () => observer.disconnect();
+  }, [view.candidates]);
   const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
@@ -95,17 +142,20 @@ export default function AssistantPanel({
     session.clearConnectError();
     setChangeFrom(undefined);
   }
-  const showingSetup = !connecting && (!connected || changing);
-  const showingChat = !connecting && !changing && (connected || hasTranscript);
+  const showingSetup = !connecting && !view.findData && (!connected || changing);
+  const showingChat = !connecting && !changing && !view.findData && (connected || hasTranscript);
   useEffect(() => {
     if (connected) markConnected();
   }, [connected]);
   const dispatch = editor.dispatch;
   useEffect(() => {
-    const visible = isOpen && showingSetup;
+    const visible =
+      isOpen &&
+      (showingSetup ||
+        Boolean(view.findData && (view.findData.needs || view.findData.proposal || changing)));
     if (editor.state.assistantSetupVisible !== visible)
       dispatch({ type: 'assistantSetupVisibilityChanged', visible });
-  }, [dispatch, isOpen, showingSetup, editor.state.assistantSetupVisible]);
+  }, [dispatch, isOpen, showingSetup, view.findData, changing, editor.state.assistantSetupVisible]);
   useEffect(
     () => () => dispatch({ type: 'assistantSetupVisibilityChanged', visible: false }),
     [dispatch],
@@ -208,6 +258,32 @@ export default function AssistantPanel({
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
+      {(connecting || !view.findData) && (
+        <>
+          {openData.error && <Notice tone="danger" title={openData.error} />}
+          {openData.notice && <p className="type-body p-3 text-muted">{openData.notice}</p>}
+          {openData.finishing ? (
+            <p className="type-body p-3 text-muted">Finishing OpenData connection</p>
+          ) : (
+            openData.success && <p className="type-body p-3 text-muted">{openData.success}</p>
+          )}
+        </>
+      )}
+      {!connecting && view.findData && (
+        <FindDataPanel
+          openData={openData}
+          view={view}
+          session={session}
+          changing={changing}
+          onCancel={cancelChange}
+          onSignInStart={signIn.clearError}
+          onRememberError={signIn.setRememberError}
+          save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
+          onUsed={() => {
+            focusCandidates.current = true;
+          }}
+        />
+      )}
       {showingSetup && (
         // Above a kept conversation, setup takes only the room it needs and the conversation the rest.
         <div
@@ -230,6 +306,7 @@ export default function AssistantPanel({
       )}
       {!connecting &&
         !changing &&
+        !view.findData &&
         (keyPresent || Boolean(view.candidates)) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
@@ -261,7 +338,7 @@ export default function AssistantPanel({
           progress={view.progress}
         />
       )}
-      {!connecting && !changing && view.suggestions && (
+      {!connecting && !changing && !view.findData && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">
@@ -289,7 +366,7 @@ export default function AssistantPanel({
           onChange={setDraft}
           disabled={!connected || view.readOnly}
           running={view.running}
-          refocusAfterRun={lastRun.current.kind !== 'suggestion'}
+          refocusAfterRun={lastRun.current.kind === 'reply'}
           sendRows={view.sendRows}
           onSend={send}
           onStop={session.stop}

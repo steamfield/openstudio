@@ -35,6 +35,19 @@ function SourceGrid(): JSX.Element {
   );
 }
 
+/** Stands in for the empty source grid while the assistant looks for this chart's data. */
+function FindingData(): JSX.Element {
+  return (
+    <div className="flex flex-col gap-2 p-8">
+      <h2 className="type-headline-small text-ink">The assistant is finding this data</h2>
+      <p className="type-body-large max-w-measure text-ink-2">
+        Its rows appear here when you use its data plan. To use your own data instead, paste a table
+        or choose Import data.
+      </p>
+    </div>
+  );
+}
+
 /** The Data step's toolbar, table bar, column notices and grid beside its recipe, samples and step footer; a paste outside a cell opens the import. */
 export function DataStep(): JSX.Element {
   const { state, spec } = useEditor();
@@ -46,7 +59,9 @@ export function DataStep(): JSX.Element {
       <div className="flex min-h-0 min-w-0 flex-col">
         <DataToolbar />
         <TableBar />
-        {state.dataView === 'source' ? (
+        {state.findDataRequest && sourceGridColumns(project).length === 0 ? (
+          <FindingData />
+        ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />
             <SourceGrid />

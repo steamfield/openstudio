@@ -58,6 +58,7 @@ export const AssistantRecordSchema = z
               'failed',
               'limit',
               'providerError',
+              'hostEnded',
             ]),
             changes: z.array(
               z.object({

@@ -1,0 +1,273 @@
+/** The accepted plan is one replacement edit, with its provenance and agency credit. */
+import { expect, it } from 'vitest';
+import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
+import { importDelimited } from '../document';
+import { pendingTableProject, tableProject } from '../new-chart';
+import { newProject, replacedSource, type StudioProject } from '../project';
+import { checkDataOrigin } from '../project-format/data-origin';
+import type { DataOrigin } from '../project-format/types';
+import { tableOf } from '../spec-kind';
+import { builtInTheme } from '../theme/built-in';
+import { replacedData } from './import-open-data';
+import { operations } from './registry';
+
+const imported = importDelimited(
+  'State,Rent\nIllinois,1200\nIowa,900',
+  (() => {
+    let next = 0;
+    return () => `rent-${++next}`;
+  })(),
+);
+const mapping = {};
+const origin: DataOrigin = {
+  kind: 'opendata',
+  title: 'Rent by state',
+  datasets: ['hud/fair-market-rents'],
+  sql: 'SELECT State, Rent FROM "hud/fair-market-rents"',
+  params: [],
+  retrievedAt: '2026-12-02T09:30:00Z',
+  url: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
+};
+const credit = { text: 'U.S. Department of Housing and Urban Development', href: origin.url };
+const input = { imported, mapping, origin, credit };
+
+it('replaces the complete pending table and sets provenance and linked credit in one result', () => {
+  const theme = builtInTheme('broadsheet');
+  if (!theme) throw new Error('Expected the built-in Broadsheet theme.');
+  const before = pendingTableProject('HUD Fair Market Rents', theme);
+  const snapshot = structuredClone(before);
+  const replaced = tableProject(imported, theme);
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input },
+    {
+      ...replaced,
+      dataOrigin: origin,
+      spec: {
+        ...replaced.spec,
+        chrome: { ...replaced.spec.chrome, title: before.spec.chrome?.title, source: credit },
+      },
+    },
+    'Use OpenData data',
+  );
+  expect(before).toEqual(snapshot);
+});
+
+it('matches data.replaceData on an existing table with the same mapping and input', () => {
+  const before = tableProject(importDelimited('Place,Amount\nOld,1'));
+  const mapped = { Place: 'State', Amount: 'Rent' };
+  const replaced = run(before, 'data.replaceData', { imported, mapping: mapped });
+  if (!replaced.ok) throw new Error(replaced.message);
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input: { ...input, mapping: mapped } },
+    {
+      ...replaced.project,
+      dataOrigin: origin,
+      spec: {
+        ...replaced.project.spec,
+        chrome: { ...replaced.project.spec.chrome, source: credit },
+      },
+    },
+    'Use OpenData data',
+  );
+});
+
+it('refuses an invalid origin with the exact checkDataOrigin message', () => {
+  const badOrigin = { ...origin, retrievedAt: 'yesterday' };
+  const message =
+    'The project\'s "dataOrigin.retrievedAt" field must be a date and time such as 2026-12-02T09:30:00Z.';
+  expect(() => checkDataOrigin(badOrigin)).toThrow(message);
+  expect(
+    run(pendingTableProject('Rent'), 'data.importOpenData', { ...input, origin: badOrigin }),
+  ).toEqual({ ok: false, reason: 'refused', message });
+});
+
+it.each([
+  [
+    'an unknown origin kind',
+    { ...input, origin: { ...origin, kind: 'upload' } },
+    `The project's "dataOrigin.kind" field must be 'opendata'.`,
+  ],
+  [
+    'a missing origin',
+    { imported, mapping, credit },
+    `The project's "dataOrigin" field must be an object.`,
+  ],
+])('refuses %s with the provenance checker message', (_name, invalid, message) => {
+  expect(run(pendingTableProject('Rent'), 'data.importOpenData', invalid)).toEqual({
+    ok: false,
+    reason: 'refused',
+    message,
+  });
+});
+
+it.each([
+  ['a non-object input', null, '“imported” must be an object.'],
+  ['a missing credit', { imported, mapping, origin }, '“credit.text” must be text.'],
+  [
+    'a non-text credit',
+    { ...input, credit: { text: 42, href: credit.href } },
+    '“credit.text” must be text.',
+  ],
+  [
+    'an empty credit text',
+    { ...input, credit: { ...credit, text: '' } },
+    '“credit.text” must be non-empty text.',
+  ],
+  [
+    'a whitespace credit link',
+    { ...input, credit: { ...credit, href: ' ' } },
+    '“credit.href” must be non-empty text.',
+  ],
+  ['a missing mapping', { imported, origin, credit }, '“mapping” must be an object.'],
+  [
+    'malformed imported rows',
+    { ...input, imported: { ...imported, rows: false } },
+    '“imported.rows” must be a list of row objects.',
+  ],
+  [
+    'an unknown imported field type',
+    { ...input, imported: { ...imported, fields: { Rent: 'currency' } } },
+    '“imported.fields.Rent” must be one of text, number, date.',
+  ],
+])('refuses %s before running', (_name, invalid, message) => {
+  expect(run(pendingTableProject('Rent'), 'data.importOpenData', invalid)).toEqual({
+    ok: false,
+    reason: 'input',
+    message,
+  });
+});
+
+it('data.replaceData clears earlier provenance while preserving the rest of the replacement', () => {
+  const before = pendingTableProject('Rent');
+  expectEdit(
+    { ...before, dataOrigin: origin },
+    { name: 'data.replaceData', input: { imported, mapping } },
+    replacedData(before, imported, mapping).project,
+    'Replace data',
+  );
+});
+
+it('registers the import for editor commands and deliberately excludes it from model tools', () => {
+  expect(operations['data.importOpenData'].name).toBe('data.importOpenData');
+  expect(WONT_EXPOSE).toContain('data.importOpenData');
+  expect(assistantTools().map((tool) => tool.operation)).not.toContain('data.importOpenData');
+});
+
+it('keeps authored content, publishing and layout when filling a pending table', () => {
+  const pending = pendingTableProject('An authored title');
+  const spec = tableOf(pending.spec);
+  if (!spec) throw new Error('Expected a pending table.');
+  const before = {
+    ...pending,
+    published: { columns: 'chart', getTheData: [] },
+    spec: {
+      ...spec,
+      chrome: {
+        ...pending.spec.chrome,
+        subtitle: 'An authored subtitle',
+        footer: 'An authored note',
+        byline: 'An author',
+        logo: false,
+      },
+      type: 'table',
+      pagination: { pageSize: 25 },
+      mobileLayout: 'scroll',
+    },
+  } satisfies StudioProject;
+  const snapshot = structuredClone(before);
+  const data = tableProject(imported);
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input },
+    {
+      ...before,
+      source: data.source,
+      sourceKey: data.sourceKey,
+      sourceFields: data.sourceFields,
+      sourceColumns: data.sourceColumns,
+      columns: data.columns,
+      dataOrigin: origin,
+      spec: {
+        ...before.spec,
+        type: 'table',
+        data: data.spec.data,
+        fields: data.spec.fields,
+        ...('columns' in data.spec && { columns: data.spec.columns }),
+        rowKey: imported.key,
+        chrome: { ...before.spec.chrome, source: credit },
+      },
+    },
+    'Use OpenData data',
+  );
+  expect(before).toEqual(snapshot);
+});
+
+it.each([
+  [
+    'a chart',
+    newProject({
+      mark: 'point',
+      data: [{ id: 'old' }],
+      fields: { id: { type: 'text', role: 'identity' } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        x: { field: 'id', type: 'nominal' },
+        y: { field: 'id', type: 'nominal' },
+      },
+    }),
+  ],
+  [
+    'a map',
+    newProject({
+      type: 'map',
+      data: [{ id: 'old' }],
+      fields: { id: { type: 'text', role: 'identity' } },
+      geo: { features: { type: 'FeatureCollection', features: [] } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        color: { field: 'id', type: 'nominal' },
+      },
+    }),
+  ],
+] as const)('keeps %s with only an identity column in both replacement operations', (_name, before) => {
+  const snapshot = structuredClone(before);
+  const replaced = replacedSource(before, imported, mapping).project;
+  expectEdit(
+    before,
+    { name: 'data.replaceData', input: { imported, mapping } },
+    replaced,
+    'Replace data',
+  );
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input },
+    {
+      ...replaced,
+      dataOrigin: origin,
+      spec: { ...replaced.spec, chrome: { ...replaced.spec.chrome, source: credit } },
+    },
+    'Use OpenData data',
+  );
+  expect(before).toEqual(snapshot);
+});
+
+it.each([
+  'javascript:alert(1)',
+  'ftp://example.com/data',
+  'mailto:author@example.com',
+  'not a URL',
+])('refuses the unsafe credit link %s before importing', (href) => {
+  expect(
+    run(pendingTableProject('Rent'), 'data.importOpenData', {
+      ...input,
+      credit: { ...credit, href },
+    }),
+  ).toEqual({
+    ok: false,
+    reason: 'input',
+    message: '“credit.href” must be a link that starts with http:// or https://.',
+  });
+});

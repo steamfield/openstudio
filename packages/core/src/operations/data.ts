@@ -4,7 +4,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { FieldType, ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
-import { type Preparation, prepareProject, replacedSource, type StudioProject } from '../project';
+import { type Preparation, prepareProject, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
 import type { ColumnMeta } from '../project-format/types';
 import type { ColumnFormat } from '../reading/types';
@@ -35,6 +35,7 @@ import {
   readRows,
   readString,
 } from './define';
+import { defineImportOpenData, replacedData } from './import-open-data';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
@@ -177,6 +178,7 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
 
 /** Every operation in this area, in the order the registry lists them. */
 export const dataOperations = [
+  defineImportOpenData(readReplacement),
   defineOperation({
     name: 'data.editSource',
     callInput: callInput<{ source: DataRow[]; sourceFields?: StudioProject['sourceFields'] }>(),
@@ -237,7 +239,8 @@ export const dataOperations = [
     parse: readReplacement,
     label: () => 'Replace data',
     run: (project, { imported, mapping }) => {
-      const { project: replaced, notice } = replacedSource(project, imported, mapping);
+      const { dataOrigin: _origin, ...withoutOrigin } = project;
+      const { project: replaced, notice } = replacedData(withoutOrigin, imported, mapping);
       return notice === undefined ? replaced : { project: replaced, notice };
     },
   }),

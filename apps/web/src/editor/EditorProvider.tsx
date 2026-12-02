@@ -21,6 +21,7 @@ import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
+import { useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
 import { useUndoKeys } from './shortcuts';
@@ -301,6 +302,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   );
   const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);
   useFirstSuggestion(session, commands, state.history.present.spec);
+  useFindDataRequest(session, dispatch);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
     ...commands,

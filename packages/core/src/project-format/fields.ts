@@ -1,6 +1,7 @@
 /** Shape checks for project envelope fields: plain objects, lists, and the reserved and publishing fields. */
 
 import { ProjectFormatError } from '../errors';
+import { checkDataOrigin } from './data-origin';
 
 const RESERVED_OBJECTS = ['columns', 'geography', 'linkedSource', 'tables'];
 
@@ -57,6 +58,9 @@ export function checkProjectExtensions(project: Record<string, unknown>): void {
   }
   if (project.story !== undefined && !isPlainObjectList(project.story))
     throw new ProjectFormatError(`The project's "story" field must be a list of objects.`);
+
+  // An explicit null is a malformed origin, so only undefined counts as absent.
+  if (project.dataOrigin !== undefined) checkDataOrigin(project.dataOrigin);
 
   const { published } = project;
   if (

@@ -28,6 +28,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import { OUTSIDE_EDIT_UNDO } from '../../charts/store-words';
+import type { FindDataRequest } from '../../opendata/request';
 import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
@@ -99,6 +100,8 @@ export interface EditorState {
   history: NamedHistory;
   /** The chart's rows permission and assistant transcript, saved beside the project body. */
   assistant: AssistantRecord | null;
+  /** One opening public-data request, consumed by the lazily mounted assistant. */
+  findDataRequest: FindDataRequest | null;
   /** A contextual request for the composer; each press gets a fresh key. Never saved. */
   assistantRequest: { text: string; checks: string[]; key: string } | null;
   /** Set by an edit, so the next new present is saved. */
@@ -197,6 +200,7 @@ export function initialEditorState(): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     assistant: null,
+    findDataRequest: null,
     assistantRequest: null,
     autosaveArmed: false,
     saveStatus: 'idle',
@@ -245,6 +249,7 @@ export type EditorAction =
     }
   | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
+  | { type: 'findDataRequested'; request: FindDataRequest }
   | { type: 'assistantRequested'; text: string; checks: string[] }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
@@ -348,6 +353,8 @@ function openedProject(
     ...state,
     history: { past: [], present: project, future: [] },
     assistant,
+    // Taking ownership reloads this chart before granting access; keep its pending search.
+    findDataRequest: state.access === 'viewer' ? state.findDataRequest : null,
     assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
@@ -426,6 +433,7 @@ const documentReducers = {
   imported: (state) => ({
     ...state,
     assistant: null,
+    findDataRequest: null,
     assistantRequest: null,
     assistantSetupVisible: false,
     roles: {},
@@ -458,6 +466,7 @@ function withChangedColumn(
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
   assistantRequested: (state, { text, checks }) => ({
     ...state,
     assistantRequest: { text, checks, key: crypto.randomUUID() },

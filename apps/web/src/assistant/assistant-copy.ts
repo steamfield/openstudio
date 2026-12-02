@@ -1,6 +1,6 @@
 /** The assistant's error and ending copy, mapped from RFC 19's Errors table. */
 
-import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
+import { FIND_DATA_LIMITS, REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { EndingDetail } from '@openstudio/core/assistant/transcript';
@@ -99,6 +99,8 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
       return limitCopy(ending.which);
     case 'providerError':
       return providerErrorCopy(ending.error, label);
+    case 'hostEnded':
+      return ending.message;
   }
 }
 
@@ -148,4 +150,50 @@ export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: stri
     return providerErrorCopy(error, label);
   }
   return `Could not connect to ${label}. Try again.`;
+}
+
+/** Public-data setup and plan labels, shared by the panel and its acceptance tests. */
+export const OPENDATA_SETUP_COPY = 'Sign up for OpenData (free) to use this data';
+export const OPENDATA_PASTE_COPY = 'Paste an OpenData key';
+export const OPENDATA_KEY_COPY = 'OpenData key';
+export const REMEMBER_DEVICE_COPY = 'Remember on this device';
+export const OPENDATA_GET_KEY_COPY = 'Get a key';
+export const FIND_DATA_MODEL_COPY = 'Connect a model';
+export const FIND_DATA_DONE_COPY = 'Done';
+export const USE_DATA_COPY = 'Use this data';
+export const REVISE_DATA_COPY = 'Change something';
+export const DATA_SHAPING_COPY = 'How it was shaped';
+export const DATA_LIMITATION_COPY = 'Known limitation';
+export const VIEW_OPENDATA_COPY = 'View on OpenData';
+export const SHOW_QUERY_COPY = 'Show query';
+
+/** Names the services that receive a find-data request and what each receives. */
+export function findDataPrivacyCopy(provider: string): string {
+  return `Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
+}
+
+/** Find-data endings describe the search and never imply chart edits or row sharing. */
+export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined {
+  switch (ending.kind) {
+    case 'done':
+      return undefined;
+    case 'stopped':
+      return 'Stopped searching for data.';
+    case 'refused':
+      return 'The model declined this data request. Try rephrasing your question.';
+    case 'failed':
+      return 'The data search kept failing. Try a different question or dataset.';
+    case 'limit':
+      if (ending.which === 'toolCalls')
+        return `Stopped after ${FIND_DATA_LIMITS.toolCalls} searches and data checks, the most one request can make. Try a narrower question.`;
+      if (ending.which === 'turns')
+        return `Stopped after ${FIND_DATA_LIMITS.turns} rounds with the model, the most one data request can take. Try a narrower question.`;
+      return `Stopped because the model’s answer reached the ${FIND_DATA_LIMITS.maxTokens}-token limit. Try a narrower question.`;
+    case 'providerError':
+      return ending.error.kind === 'contextLength'
+        ? 'This data request is too large for the model. Try a narrower question or a larger model.'
+        : providerErrorCopy(ending.error, PROVIDERS[provider].label);
+    case 'hostEnded':
+      return ending.message;
+  }
 }

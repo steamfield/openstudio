@@ -7,6 +7,7 @@ A browser-based visualization editor and interactive demo of [OpenChart](https:/
 ## What you can do
 
 - Explore eight sample documents or import CSV, TSV, OpenChart JSON and Studio project backups.
+- Search public datasets on the new-chart screen and have the assistant shape one into a chart, using an OpenData account and your own model key.
 - Edit values and field types, filter rows, calculate explicit grouped summaries, and replace a dataset while retaining its design.
 - Compose bars, lines, areas, scatterplots, lollipops, intervals, histograms and tables; edit axes, colors, labels, facets and annotations.
 - Configure table columns, inline visuals, search and phone layouts; inspect map joins, palettes and zoom.

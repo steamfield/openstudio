@@ -76,7 +76,8 @@ function entry(value: unknown, index: number): TranscriptEntry {
     status !== 'refused' &&
     status !== 'failed' &&
     status !== 'limit' &&
-    status !== 'providerError'
+    status !== 'providerError' &&
+    status !== 'hostEnded'
   )
     throw new AssistantRecordError(`The assistant "${field}.status" field is not a reply status.`);
   if (!Array.isArray(item.changes))
