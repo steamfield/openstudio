@@ -13,19 +13,31 @@ const EXPIRY_OPTIONS = [1, 7, 30, 90, 180, 365].map((days) => ({
   label: `In ${days} days`,
 }));
 
+/**
+ * Which setup this is: `first` explains the assistant before anything is connected in this
+ * browser, `reconnect` asks again once it has been connected before, and `change` picks a new
+ * provider while the current one stays connected.
+ */
+export type SetupIntro = 'first' | 'reconnect' | 'change';
+
 /** Renders first-run, waiting, pasted-key and endpoint setup states. */
 export function SetupCard({
   session,
   view,
+  intro,
   save,
   onSignInStart,
   onRememberError,
+  onCancel,
 }: {
   session: AssistantSession;
   view: AssistantView;
+  intro: SetupIntro;
   save(): Promise<boolean>;
   onSignInStart(): void;
   onRememberError(message: string | undefined): void;
+  /** Leaves `change` setup with the current provider still connected. */
+  onCancel?(): void;
 }) {
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);
@@ -78,22 +90,41 @@ export function SetupCard({
         </>
       ) : page === 'first' ? (
         <>
-          <h3 className="type-headline-small text-ink">Ask for a change in plain words</h3>
-          <p className="type-body-large text-ink-2">
-            The assistant changes this chart with the same controls you see on the right, lists each
-            change under its reply, and Undo takes it back.
-          </p>
-          <p className="type-body-large text-ink-2">
-            Each request goes from this browser straight to the provider you connect, with the
-            chart’s settings, column names and types, number ranges and category values.
-          </p>
-          <p className="type-body-large text-ink-2">
-            No rows are sent unless you turn that on for a chart, and OpenStudio never sees your key
-            or your requests.
-          </p>
-          <h4 className="type-label-strong border-t border-line-strong pt-3 text-ink">
-            Connect a provider
-          </h4>
+          {intro === 'first' ? (
+            <>
+              <h3 className="type-headline-small text-ink">Ask for a change in plain words</h3>
+              <p className="type-body-large text-ink-2">
+                The assistant changes this chart with the same controls you see on the right, lists
+                each change under its reply, and Undo takes it back.
+              </p>
+              <p className="type-body-large text-ink-2">
+                Each request goes from this browser straight to the provider you connect, with the
+                chart’s settings, column names and types, number ranges and category values.
+              </p>
+              <p className="type-body-large text-ink-2">
+                No rows are sent unless you turn that on for a chart, and OpenStudio never sees your
+                key or your requests.
+              </p>
+              <h4 className="type-label-strong border-t border-line-strong pt-3 text-ink">
+                Connect a provider
+              </h4>
+            </>
+          ) : intro === 'change' ? (
+            <div className="flex items-center gap-2">
+              <h3 className="type-label-strong flex-1 text-ink">Change provider</h3>
+              <Button variant="text" onPress={onCancel}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <h3 className="type-label-strong text-ink">Connect again</h3>
+              <p className="type-caption text-muted">
+                A key kept for this tab only is gone once the tab closes. Everything else works
+                without one.
+              </p>
+            </div>
+          )}
           <div className="flex gap-3">
             <div className="w-24">
               <Field label="Spend limit" layout="stack">

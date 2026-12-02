@@ -239,16 +239,9 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
   await expect
-    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
   await expect.element(studio.request).toBeDisabled();
-  await expect
-    .element(
-      studio.getByText('The assistant needs a connection. Everything else works offline.', {
-        exact: true,
-      }),
-    )
-    .toBeVisible();
   await expect
     .element(studio.log)
     .toHaveTextContent('Suggest a titleHere are two options.Explain the data');
@@ -316,7 +309,7 @@ it.each([
   onTestFinished(() => denied.mockRestore());
   await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
   await expect
-    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))

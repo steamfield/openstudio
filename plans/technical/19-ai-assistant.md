@@ -195,6 +195,8 @@ As the `Assistant` board draws it, with copy from the board. The panel docks lef
 | --- | --- |
 | Top bar | One "Assistant" button. Contextual entry points appear only once a key exists |
 | First run | Three sentences, spend limit (default $10) and expiry (default 30 days), "Sign in with OpenRouter" as the one primary, "Remember on this device" off, then "Paste a key" and "Use an endpoint" |
+| Connect again | Once this browser has connected (`openstudio.assistant.connectedBefore` in localStorage) or the chart has a conversation: a "Connect again" label and one muted line instead of the three sentences, then the same controls. Above a kept conversation it takes only the room it needs |
+| Change provider | "Change provider" in the Assistant options menu while connected: setup replaces the conversation, composer and footer, the current key stays connected, Cancel returns, and a new key that connects ends it |
 | Paste a key | Provider select (OpenRouter, OpenAI, Anthropic, Google Gemini), key field, a link to the provider's page for a limited key, Remember, Connect |
 | Endpoint | Base URL, optional key, model name, Connect |
 | Conversation | You and Assistant turns, the change list per reply, Undo on the latest reply only, Stop while a reply runs, the request field with "No rows are sent" and "See what is sent", the rows switch, the model select, cost, and the key line with "Forget key" |
@@ -218,7 +220,7 @@ Each error appears on one surface, in the error brief's three kinds. Copy is pro
 | Model refusal (`refusal` stop reason, safety block) | Expected refusal | Under the reply's text | "The model declined this request. Rephrase it, or make the change by hand." |
 | A tool fails three times | Expected refusal | Under the reply's text | "It couldn’t finish: its data query kept failing." (or "its suggestions", "a chart change"), what was kept, the exact refusal under Details, and Try again; Undo and try again when the reply kept changes |
 | Stopped (Stop, a manual edit, another chart, lock lost) | Expected refusal | The reply's text | "Stopped. The changes made before that are kept as one step you can undo." |
-| Not connected | Standing condition | Request field disabled, banner | "The assistant needs a connection. Everything else works offline." |
+| Not connected | Standing condition | Request field disabled, the Connect again setup above the conversation | "Connect again" and "A key kept for this tab only is gone once the tab closes. Everything else works without one." |
 | Popup blocked | Expected refusal | Setup card help | "No window? Your browser may have blocked it." with the same-tab link |
 | Unexpected adapter or loop failure | Unexpected | Under the reply's text | "The assistant stopped on an unexpected error." Its changes are kept like any early ending, with Try again; the cause is logged once with provider and model, never the key or the payload |
 

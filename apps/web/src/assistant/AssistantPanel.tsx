@@ -12,7 +12,9 @@ import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Menu, Notice, TextField } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
+import { connectedBefore, markConnected } from './connected-before';
 import { useKeyPresent } from './key-present';
+import type { KeyLine } from './keys/vault';
 import { ModelPicker } from './ModelPicker';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
@@ -65,7 +67,14 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
   const signIn = useFinishSignIn(session, Boolean(connected));
   const connecting = view.restoring || signIn.finishing;
   const hasTranscript = view.transcript.entries.length > 0;
-  const showingSetup = !connecting && !connected;
+  // Change provider shows setup in place of the conversation until a new key connects or Cancel.
+  const [changeFrom, setChangeFrom] = useState<KeyLine | undefined>();
+  const changing = connected !== undefined && changeFrom === connected.key;
+  const showingSetup = !connecting && (!connected || changing);
+  const showingChat = !connecting && !changing && (connected || hasTranscript);
+  useEffect(() => {
+    if (connected) markConnected();
+  }, [connected]);
   const dispatch = editor.dispatch;
   useEffect(() => {
     const visible = isOpen && showingSetup;
@@ -137,6 +146,20 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
                 },
               ],
             },
+            ...(connected && !changing && !view.readOnly && !view.running
+              ? [
+                  {
+                    id: 'connection',
+                    items: [
+                      {
+                        id: 'change-provider',
+                        label: 'Change provider',
+                        onAction: () => setChangeFrom(connected.key),
+                      },
+                    ],
+                  },
+                ]
+              : []),
           ]}
         />
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
@@ -144,8 +167,17 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {showingSetup && (
-        <div className="min-h-0 flex-1 overflow-auto">
+        // Above a kept conversation, setup takes only the room it needs and the conversation the rest.
+        <div
+          className={
+            showingChat
+              ? 'max-h-[60%] shrink-0 overflow-auto border-b border-line'
+              : 'min-h-0 flex-1 overflow-auto'
+          }
+        >
           <SetupCard
+            intro={changing ? 'change' : connectedBefore() || hasTranscript ? 'reconnect' : 'first'}
+            onCancel={() => setChangeFrom(undefined)}
             onSignInStart={signIn.clearError}
             onRememberError={signIn.setRememberError}
             view={view}
@@ -155,6 +187,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
         </div>
       )}
       {!connecting &&
+        !changing &&
         (keyPresent || Boolean(view.candidates)) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
@@ -165,7 +198,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
             fallback={<p className="type-caption p-3 text-muted">Loading</p>}
           />
         )}
-      {!connecting && (connected || hasTranscript) && (
+      {showingChat && (
         <Conversation
           // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
           key={view.recordVersion}
@@ -186,7 +219,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           progress={view.progress}
         />
       )}
-      {!connecting && view.suggestions && (
+      {!connecting && !changing && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">
@@ -201,12 +234,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           ))}
         </div>
       )}
-      {!connecting && !connected && hasTranscript && (
-        <div className="px-3">
-          <Notice title="The assistant needs a connection. Everything else works offline." />
-        </div>
-      )}
-      {!connecting && (connected || hasTranscript) && (
+      {showingChat && (
         <Composer
           panelRef={panelRef}
           requestKey={isOpen ? requestFocusKey : undefined}
@@ -227,7 +255,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           onPreview={() => setShowSent(true)}
         />
       )}
-      {!connecting && connected && (
+      {!connecting && connected && !changing && (
         <footer className="flex flex-col gap-1 border-t border-line px-3 py-2">
           {connected.key.provider === 'custom' ? (
             <CustomModel

@@ -117,7 +117,7 @@ A footer shows the model in use and the running cost of the conversation, where 
 | The request is for something the editor cannot do (a treemap, a custom font size per label) | A direct answer that it is not available, with the nearest thing that is | Accept the alternative |
 | The request is ambiguous ("fix the colors") | One clarifying question, or a best guess with the change list making the guess obvious | Answer, or undo |
 | The chosen model does not support tool use | The model is not offered in the picker | Choose a listed model |
-| The author is offline | The input is disabled with "The assistant needs a connection. Everything else works offline." | Reconnect |
+| The author is offline | The input is disabled and a short "Connect again" setup sits above the conversation, without the first-run introduction | Reconnect |
 
 ### What this is not
 

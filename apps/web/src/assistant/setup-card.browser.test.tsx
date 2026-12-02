@@ -5,6 +5,7 @@ import credit from '@openstudio/assistant/test/recordings/openrouter/error-402.j
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
+import { connectEndpoint } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { failChartWrites } from '../test/storage';
@@ -32,12 +33,8 @@ it('first run shows only setup, prefills limits and keeps every connection path 
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
     .not.toBeInTheDocument();
   await expect
-    .element(
-      studio.getByText('The assistant needs a connection. Everything else works offline.', {
-        exact: true,
-      }),
-    )
-    .not.toBeInTheDocument();
+    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByRole('textbox', { name: 'Spend limit in US dollars', exact: true }))
     .toHaveValue('10');
@@ -56,6 +53,85 @@ it('first run shows only setup, prefills limits and keeps every connection path 
   await expect
     .element(studio.getByRole('button', { name: 'Use an endpoint', exact: true }))
     .toBeVisible();
+});
+
+/** Answers model lists from the two local endpoints these cases connect to. */
+function localEndpoints() {
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    const host = /^http:\/\/localhost:1143[45]\//.exec(request.url);
+    if (!host || request.method !== 'GET') return original(input, init);
+    return Response.json({ data: [{ id: 'test-model' }, { id: 'other-model' }] });
+  });
+}
+
+it('once connected in this browser, setup asks to connect again without the introduction', async () => {
+  localEndpoints();
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect
+    .element(panel.getByRole('heading', { name: 'Connect again', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('heading', { name: 'Connect a provider', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Paste a key', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Use an endpoint', exact: true }))
+    .toBeVisible();
+});
+
+it('Change provider swaps the conversation for setup until a new key connects, and Cancel keeps the old one', async () => {
+  localEndpoints();
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  const model = panel.getByRole('textbox', { name: 'Model', exact: true });
+  await expect.element(model).toHaveValue('test-model');
+  const changeProvider = async () => {
+    await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
+    await studio.getByRole('menuitem', { name: 'Change provider', exact: true }).click();
+  };
+
+  await changeProvider();
+  await expect
+    .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
+    .toBeVisible();
+  await expect.element(request).not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('button', { name: 'Forget key', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .not.toBeInTheDocument();
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(request).toBeEnabled();
+  await expect.element(model).toHaveValue('test-model');
+
+  await changeProvider();
+  await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await panel
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11435/v1');
+  await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('other-model');
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect.element(request).toBeEnabled();
+  await expect.element(model).toHaveValue('other-model');
+  await expect
+    .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it('a blocked popup offers same-tab sign-in with its refusal', async () => {
