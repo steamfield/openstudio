@@ -3,7 +3,12 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { computeRows, parseComputeInput } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { DEFAULT_IMAGE_OPTIONS, imageSpec, SIZE_PRESETS } from '@openstudio/core/export-options';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  imageSpec,
+  MAX_IMAGE_DIMENSION,
+  SIZE_PRESETS,
+} from '@openstudio/core/export-options';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { formatReport } from '@openstudio/core/render-report/format';
@@ -11,7 +16,7 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { readLiveChart, resolveChartId } from './chart-target';
 import { measuredReport, pngResult } from './render';
-import { operationFailure, textResult } from './results';
+import { agentInput, operationFailure, textResult } from './results';
 import type { ToolContext } from './run';
 
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
@@ -47,7 +52,11 @@ export async function listOperations(
   if (!listed.length) {
     const areas = [...new Set(tools.map((tool) => tool.operation.split('.')[0]))].join(', ');
     return operationFailure(
-      { ok: false, reason: 'input', message: `No operations in area “${area}”. Areas: ${areas}.` },
+      {
+        ok: false,
+        reason: 'input',
+        message: `No operations in area “${agentInput(area ?? '')}”. Areas: ${areas}.`,
+      },
       context.logger,
     );
   }
@@ -88,19 +97,32 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
   const source = typeof size === 'object' ? fixedSizeSpec(project.spec, size) : project.spec;
   const spec = imageSpec(source, options);
   try {
-    if (format === 'svg') return textResult(context.render.svg(spec, dimensions, dark));
-    return { content: [await pngResult(context.render, spec, dimensions, dark)] };
+    const content: CallToolResult['content'] = context.render
+      .fallbackFonts(spec)
+      .map(({ wanted, drawn }) => ({
+        type: 'text',
+        text: `Drawn with ${drawn} in place of ${wanted}.`,
+      }));
+    content.push(
+      format === 'svg'
+        ? { type: 'text', text: context.render.svg(spec, dimensions, dark) }
+        : await pngResult(context.render, spec, dimensions, dark),
+    );
+    return { content };
   } catch (error) {
     return renderFailure(error, project, context);
   }
 }
 
-const renderInput = z.object({
-  id: z.string().optional(),
+export const renderInput = z.strictObject({
+  id: z.string().optional().describe('Chart id; omit to use the open editor chart.'),
   size: z
     .union([
       z.enum(SIZE_PRESETS.map(({ id }) => id)),
-      z.strictObject({ width: z.number().positive(), height: z.number().positive() }),
+      z.strictObject({
+        width: z.number().positive().max(MAX_IMAGE_DIMENSION),
+        height: z.number().positive().max(MAX_IMAGE_DIMENSION),
+      }),
     ])
     .optional(),
   format: z.enum(['png', 'svg']).optional(),

@@ -5,6 +5,7 @@ import {
   imageFileName,
   imageSize,
   largestScale,
+  MAX_IMAGE_DIMENSION,
   SIZE_PRESETS,
   type SizePreset,
 } from '@openstudio/core/export-options';
@@ -117,7 +118,7 @@ export function ImageSection(): JSX.Element {
             label="Width"
             value={options.size.width}
             minValue={1}
-            maxValue={16_384}
+            maxValue={MAX_IMAGE_DIMENSION}
             step={1}
             isRequired
             unit="px"

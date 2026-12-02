@@ -9,7 +9,10 @@ export interface Presence {
 
 /** Visible tabs are eligible until 60 seconds after their last report. */
 export function createPresence(now: () => number): Presence {
-  const tabs = new Map<string, { chart: string | null; visible: boolean; reportedAt: number }>();
+  const tabs = new Map<
+    string,
+    { chart: string | null; visible: boolean; reportedAt: number; activeAt: number }
+  >();
   const listeners = new Set<(event: Extract<ChartEvent, { type: 'open' }>) => void>();
 
   function visibleTab(): string | null {
@@ -21,9 +24,9 @@ export function createPresence(now: () => number): Presence {
         tabs.delete(tab);
         continue;
       }
-      if (report.visible && report.reportedAt >= latest) {
+      if (report.visible && report.activeAt >= latest) {
         selected = tab;
-        latest = report.reportedAt;
+        latest = report.activeAt;
       }
     }
     return selected;
@@ -32,9 +35,17 @@ export function createPresence(now: () => number): Presence {
   return {
     report(tab, chart, visible) {
       visibleTab();
-      // Reinsert so equal clock readings still prefer the latest report.
-      tabs.delete(tab);
-      tabs.set(tab, { chart, visible, reportedAt: now() });
+      const previous = tabs.get(tab);
+      const reportedAt = now();
+      const activated = !previous || (visible && !previous.visible) || previous.chart !== chart;
+      // Reinsert only on activity so tied clocks prefer the latest activation, not heartbeat.
+      if (activated) tabs.delete(tab);
+      tabs.set(tab, {
+        chart,
+        visible,
+        reportedAt,
+        activeAt: activated ? reportedAt : previous.activeAt,
+      });
     },
     openChart() {
       const tab = visibleTab();

@@ -1,13 +1,12 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { chartPath } from '@openstudio/library/chart-link';
-import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { measuredReport, pngResult } from './render';
@@ -21,6 +20,11 @@ const loggedCause = (cause: unknown) =>
 /** One text block, preserving the order of the supplied paragraphs. */
 export function textResult(...parts: string[]): CallToolResult {
   return { content: [{ type: 'text', text: parts.filter(Boolean).join('\n\n') }] };
+}
+
+/** Bound agent-supplied text included in a refusal. */
+export function agentInput(value: string): string {
+  return value.length > 80 ? `${value.slice(0, 80)}…` : value;
 }
 
 function failure(message: string): CallToolResult {
@@ -43,14 +47,9 @@ export function operationFailure(
 
 /** Log unexpected failures once; never expose their messages to the client. */
 export function thrownFailure(error: unknown, logger: Logger): CallToolResult {
-  if (
-    error instanceof ChartNotFoundError ||
-    error instanceof StaleWriteError ||
-    error instanceof ProjectFormatError ||
-    error instanceof ImportRefusedError ||
-    error instanceof SyntaxError
-  )
-    return failure(error.message);
+  const refusal = statusFor(error, { conditional: false });
+  if (refusal) return failure(refusal.message);
+  if (error instanceof SyntaxError) return failure(error.message);
   logger.error({ cause: loggedCause(error) }, 'MCP tool failed');
   return failure(UNEXPECTED);
 }

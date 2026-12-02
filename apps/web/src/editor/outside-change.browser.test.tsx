@@ -1,8 +1,12 @@
-import { newProject } from '@openstudio/core/project';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { newProject, parseProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartTitle } from '@openstudio/library/chart-record';
+import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { claimChart } from '../charts/chart-lock';
+import { announceFolderChanged } from '../charts/library-events';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { renderStudio } from '../test/studio';
 
@@ -155,7 +159,7 @@ test('focus in the inspector is retained and prevents a reveal', async () => {
   );
 });
 
-test('the tab reports its chart and clears it on pagehide', async () => {
+test('the tab withdraws on pagehide and reports again on pageshow', async () => {
   const { requests } = tracePresence();
   const studio = await renderStudio({ store: 'local' });
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
@@ -171,7 +175,12 @@ test('the tab reports its chart and clears it on pagehide', async () => {
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   await expect
     .poll(() => requests.slice(previous))
-    .toContainEqual({ body: { tab, chart: null, visible: expect.any(Boolean) }, keepalive: true });
+    .toContainEqual({ body: { tab, chart: null, visible: false }, keepalive: true });
+  const withdrawn = requests.length;
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  await expect
+    .poll(() => requests.slice(withdrawn))
+    .toEqual([{ body: { tab, chart: id, visible: true }, keepalive: false }]);
 });
 
 test('an open request for this tab saves the current chart before navigating', async () => {
@@ -257,4 +266,176 @@ test('an open request for another tab leaves this chart open', async () => {
   await change(studio, [titleChange('Still in this tab')]);
   await expect.element(title(studio, 'Still in this tab')).toBeVisible();
   expect(chartId()).toBe(id);
+});
+
+test('Back leaves during a held save and the unmount save still lands', async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  const network = globalThis.fetch.bind(globalThis);
+  let leavingId: string | null = null;
+  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (
+      leavingId &&
+      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
+      init?.method === 'PUT'
+    ) {
+      started.resolve();
+      await release.promise;
+    }
+    return network(input, init);
+  });
+  onTestFinished(() => gate.mockRestore());
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    chrome: { title: 'Back save chart' },
+  });
+  const studio = await renderStudio({ store: 'local', hash: '#/', project });
+  if (!studio.local) throw new Error('Expected local server');
+  await studio.getByRole('link', { name: 'Back save chart', exact: true }).click();
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const id = chartId();
+  const before = await studio.local.readFile(`charts/${id}.studio.json`);
+  leavingId = id;
+  holdAutosave();
+  const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+  await field.fill('Saved after Back');
+  field.element().blur();
+  expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
+  history.back();
+  vi.useRealTimers();
+  await started.promise;
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
+  expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
+  const expected = applyOperation(
+    parseProject(before),
+    {
+      name: 'axis.setTitle',
+      input: { axis: 'x', title: 'Saved after Back' },
+    },
+    { now: Date.now, newId: () => crypto.randomUUID() },
+  );
+  if (!expected.ok) throw new Error(expected.message);
+  release.resolve();
+  const local = studio.local;
+  await expect
+    .poll(async () => parseProject(await local.readFile(`charts/${id}.studio.json`)))
+    .toEqual(expected.project);
+});
+
+test.each([
+  'manual navigation',
+  'a folder change',
+])('%s cancels an agent open waiting on a save', async (cause) => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  const network = globalThis.fetch.bind(globalThis);
+  let leavingId: string | null = null;
+  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const response = await network(input, init);
+    if (
+      leavingId &&
+      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
+      init?.method === 'PUT'
+    ) {
+      started.resolve();
+      await release.promise;
+    }
+    return response;
+  });
+  onTestFinished(() => gate.mockRestore());
+  const studio = await renderStudio({ store: 'local' });
+  if (!studio.local) throw new Error('Expected local server');
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const id = chartId();
+  leavingId = id;
+  holdAutosave();
+  const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+  await field.fill('Saved after manual navigation');
+  field.element().blur();
+  expect(
+    await studio.local.mcp('create_chart', {
+      csv: 'year,value\n2022,10\n2023,20',
+      title: 'Cancelled agent open',
+      image: false,
+    }),
+  ).toMatchObject({ result: { resultType: 'complete' } });
+  await started.promise;
+  if (cause === 'a folder change') {
+    announceFolderChanged();
+    await expect.element(studio.getByText(FOLDER_CHANGED_MESSAGE, { exact: true })).toBeVisible();
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saving');
+    release.resolve();
+    vi.useRealTimers();
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    await expect
+      .element(title(studio, chartTitle(newProject(structuredClone(revenueSpec)).spec)))
+      .toBeVisible();
+    expect(chartId()).toBe(id);
+    return;
+  }
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  // Lock handoff follows the pending save's completion, so it bounds the delayed callback.
+  const claim = await claimChart(id);
+  onTestFinished(() => claim.release());
+  expect(claim.role).toBe('viewer');
+  const gained = Promise.withResolvers<void>();
+  claim.onGained(() => gained.resolve());
+  release.resolve();
+  await gained.promise;
+  vi.useRealTimers();
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
+});
+
+test('pageshow waits for the pagehide withdrawal before restoring the selected chart', async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  const network = globalThis.fetch.bind(globalThis);
+  const attempted: { tab: string; chart: string | null; visible: boolean }[] = [];
+  const landed: { tab: string; chart: string | null; visible: boolean }[] = [];
+  let hold = false;
+  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const body =
+      String(input).endsWith('/_studio/v1/presence') && typeof init?.body === 'string'
+        ? JSON.parse(init.body)
+        : null;
+    if (body) attempted.push(body);
+    if (hold && body?.chart === null && body.visible === false) {
+      started.resolve();
+      await release.promise;
+    }
+    const response = await network(input, init);
+    if (body && response.ok) landed.push(body);
+    return response;
+  });
+  onTestFinished(() => gate.mockRestore());
+  const studio = await renderStudio({ store: 'local' });
+  if (!studio.local) throw new Error('Expected local server');
+  const id = chartId();
+  await expect
+    .poll(() => landed.at(-1))
+    .toEqual({ tab: expect.any(String), chart: id, visible: true });
+  const tab = landed.at(-1)?.tab;
+  const before = attempted.length;
+  const completed = landed.length;
+  hold = true;
+  window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+  await started.promise;
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  expect(attempted.slice(before)).toEqual([{ tab, chart: null, visible: false }]);
+  release.resolve();
+  await expect
+    .poll(() => landed.slice(completed))
+    .toEqual([
+      { tab, chart: null, visible: false },
+      { tab, chart: id, visible: true },
+    ]);
+  expect(await studio.local.mcp('read_chart', {})).toEqual(
+    await studio.local.mcp('read_chart', { id }),
+  );
 });

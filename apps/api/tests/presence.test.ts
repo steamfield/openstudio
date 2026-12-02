@@ -23,6 +23,7 @@ test('the presence route selects the most recently visible chart, clears and exp
     expect([response.status, await response.text()]).toEqual([204, '']);
   }
   async function selected(id: string | null) {
+    expect(context.openChart()).toBe(id);
     const actual = await client.callTool({ name: 'read_chart', arguments: {} });
     if (id === null)
       expect({ content: actual.content, isError: actual.isError }).toEqual({
@@ -39,6 +40,9 @@ test('the presence route selects the most recently visible chart, clears and exp
     await selected('chart-1');
     now++;
     await report('two', 'chart-2', true);
+    await selected('chart-2');
+    now += 20_000;
+    await report('one', 'chart-1', true);
     await selected('chart-2');
     now++;
     await report('two', 'chart-2', false);

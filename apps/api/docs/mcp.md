@@ -122,7 +122,8 @@ change from the recorded failures. It does not mean full protocol conformance.
 
 Keep formatted reports under 6,000 characters, writes under 8,000 characters
 plus at most one image, and errors under 2,000 characters on the fixture set.
-Default pictures have a long edge of at most 1,568 px; `render_chart` may request
-more. Report sizes are authored chart dimensions or 768 by 480, then Phone
-at 320 by 400. Fixes are advice with operation paths and values;
+PNG pictures always have a long edge of at most 1,568 px, including when
+`render_chart` receives explicit dimensions. SVG is not downscaled; a table's
+height follows its content. Report sizes are authored chart dimensions or
+768 by 480, then Phone at 320 by 400. Fixes are advice with operation paths and values;
 `publish.applyFix` remains unexposed.

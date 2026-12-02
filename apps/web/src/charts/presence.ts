@@ -24,6 +24,7 @@ export function startPresence(options: {
   let queued: PresenceReport | null = null;
   let sending = false;
   let requestController: AbortController | null = null;
+  let withdrawal: Promise<void> | null = null;
 
   async function send(report: PresenceReport, signal?: AbortSignal): Promise<void> {
     try {
@@ -60,6 +61,13 @@ export function startPresence(options: {
     sending = true;
     try {
       while (active && queued) {
+        // A restored page must not overtake an outstanding keepalive withdrawal.
+        const pending = withdrawal;
+        if (pending) {
+          await pending;
+          if (withdrawal === pending) withdrawal = null;
+          continue;
+        }
         const next = queued;
         queued = null;
         const controller = new AbortController();
@@ -82,15 +90,16 @@ export function startPresence(options: {
     };
     void drain();
   };
-  function withdraw(visible: boolean) {
+  function withdraw() {
     queued = null;
     requestController?.abort();
     // Unload cannot wait for the normal queue. Abort its request and send the withdrawal
     // immediately with keepalive; the sequence also prevents an old refusal from retrying.
-    void send({ chart: null, visible, keepalive: true, sequence: ++sequence });
+    const report = { chart: null, visible: false, keepalive: true, sequence: ++sequence };
+    withdrawal = withdrawal ? withdrawal.then(() => send(report)) : send(report);
   }
   const pagehide = () => {
-    if (active) withdraw(document.visibilityState === 'visible');
+    if (active) withdraw();
   };
   const interval = setInterval(() => {
     if (document.visibilityState === 'visible') report();
@@ -101,15 +110,17 @@ export function startPresence(options: {
   const stopFolder = onFolderChanged(stop);
   document.addEventListener('visibilitychange', report);
   window.addEventListener('pagehide', pagehide);
+  window.addEventListener('pageshow', report);
   function stop() {
     if (!active) return;
     active = false;
-    withdraw(false);
+    withdraw();
     clearInterval(interval);
     stopOpen();
     stopFolder();
     document.removeEventListener('visibilitychange', report);
     window.removeEventListener('pagehide', pagehide);
+    window.removeEventListener('pageshow', report);
   }
   report();
   return { report, stop };

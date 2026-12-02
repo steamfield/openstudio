@@ -243,17 +243,11 @@ function useLeaveSave(
   useEffect(() => {
     if (!session) return;
     return installLeaveGuard((proceed) => {
-      const next = parseAppRoute(location.hash);
-      if (
-        (next.name === 'chart' && next.id === session.id) ||
-        latestState.current.access !== 'owner' ||
-        !hasUnsavedEdits()
-      ) {
+      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) {
         proceed();
         return;
       }
-      // Keep the editor mounted until the leave write settles. A failed leave still gets
-      // the existing recovery notice from the unmount path below.
+      // Agent open requests wait for pending edits. Ordinary navigation saves on unmount.
       void write().then(proceed);
     });
   }, [session, latestState, write, hasUnsavedEdits]);

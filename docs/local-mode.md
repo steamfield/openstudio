@@ -109,7 +109,9 @@ For development and troubleshooting, see [MCP development](../apps/api/docs/mcp.
 | --- | --- |
 | `--port <number>` | Choose a port instead of `6170` outside Docker. |
 | `--no-open` | Print the editor URL without opening the browser. |
-| `--token` | Require the terminal's token link for the first editor visit. |
+| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |
+| `--log-level <level>` | Set the server file log level (default `info`); stderr stays at `warn`. |
+| `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |
 | `--version` or `-v` | Print the installed version; use without `local`. |
 
 ## Files and themes
@@ -119,8 +121,10 @@ these files with other tools; the editor notices outside changes. Back up the
 folder to keep the charts.
 
 `.openstudio/` holds the library index, thumbnails, temporary writes, deleted
-charts (kept for 30 days), the server lock and the persistent access token. Its
-`.gitignore` excludes this working state from git. Keep the token private.
+charts (kept for 30 days), the server lock and the persistent access token.
+`logs/` contains server activity and tool errors; with `--log-mcp-args`, it also
+records up to 4 KB of arguments per call. `.openstudio/.gitignore` excludes this
+working state from git. Keep the token private.
 
 Themes stay in this browser's storage. A different `--port` or browser starts
 with an empty theme library. An agent or another machine reading the folder sees

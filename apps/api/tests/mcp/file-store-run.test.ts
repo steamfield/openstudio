@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
+import * as fs from 'node:fs/promises';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +59,40 @@ test('create and change produce the same project in a folder and memory, with on
     random.mockRestore();
     await file.client.close();
     await memory.client.close();
+    await store.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('a full disk keeps its actionable refusal through create_chart', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-full-'));
+  let full = false;
+  const store = await createFileStore(folder, {
+    now: () => 100,
+    fs: {
+      ...fs,
+      async rename(from, to) {
+        if (full) throw Object.assign(new Error('No space'), { code: 'ENOSPC' });
+        return fs.rename(from, to);
+      },
+    },
+  });
+  const { client, records } = await mcpClient({ era: 'modern', store });
+  const before = await store.list();
+  full = true;
+  try {
+    const result = await client.callTool({
+      name: 'create_chart',
+      arguments: { csv: 'name,value\nA,1', image: false },
+    });
+    expect({ content: result.content, isError: result.isError }).toEqual({
+      content: [{ type: 'text', text: 'The chart folder is full. Free some space and try again.' }],
+      isError: true,
+    });
+    expect(await store.list()).toEqual(before);
+    expect(records.filter(({ level }) => level === 'error')).toEqual([]);
+  } finally {
+    await client.close();
     await store.close();
     await rm(folder, { recursive: true, force: true });
   }

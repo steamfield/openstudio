@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
 import { Shell } from '../editor/Shell';
@@ -23,13 +24,15 @@ function useRoute(): AppRoute {
       if (next === acceptedHash.current) return;
       const nextState: unknown = history.state;
       let proceeded = false;
-      requestLeave(() => {
+      const proceed = () => {
         proceeded = true;
         acceptedHash.current = next;
         acceptedState.current = nextState;
         history.replaceState(nextState, '', next);
         setRoute(parseAppRoute(next));
-      });
+      };
+      if (parseAppRoute(acceptedHash.current).name === 'chart') proceed();
+      else requestLeave(proceed);
       // A held Back/Forward must not replace the entry the browser just reached.
       if (!proceeded) history.pushState(acceptedState.current, '', acceptedHash.current || '#/');
     };
@@ -69,19 +72,32 @@ function FolderPresence({ route }: { route: AppRoute }) {
   const presence = useRef<ReturnType<typeof startPresence> | null>(null);
   useEffect(() => {
     if (library.location.kind !== 'folder' || !library.token) return;
+    let active = true;
+    const stopFolder = onFolderChanged(() => {
+      active = false;
+    });
     const handle = startPresence({
       token: library.token,
       fetch: globalThis.fetch.bind(globalThis),
       chart: () => (latestRoute.current.name === 'chart' ? latestRoute.current.id : null),
       open: (id) => {
-        // A grid cell keeps its draft until blur. Commit it before the leave guard checks
-        // for unsaved work, just as clicking a library link would do.
+        const source = latestRoute.current;
+        const hash = location.hash;
+        const isCurrent = () => active && latestRoute.current === source && location.hash === hash;
+        // A grid cell keeps its draft until blur. Commit it before saving pending edits.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        queueMicrotask(() => openLibraryChart(id));
+        queueMicrotask(() => {
+          if (!isCurrent()) return;
+          requestLeave(() => {
+            if (isCurrent()) openLibraryChart(id);
+          });
+        });
       },
     });
     presence.current = handle;
     return () => {
+      active = false;
+      stopFolder();
       presence.current = null;
       handle.stop();
     };

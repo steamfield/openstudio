@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMemoryStore } from '@openstudio/library/memory-store';
-import { createApp } from '../../src/app';
+import { type AppOptions, createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import type { RenderDeps, ToolContext } from '../../src/mcp/run';
-import type { McpDeps } from '../../src/mcp/server';
+import { createPresence } from '../../src/presence';
 import type { RouteStore } from '../../src/routes/charts';
 import type { LogRecord } from './app';
 
@@ -49,27 +49,35 @@ export function mcpTestApp(options: McpTestOptions = {}) {
   });
   let nextId = 0;
   const store = options.store ?? createMemoryStore();
-  const mcp: Omit<McpDeps, 'store' | 'logger' | 'token'> = {
+  const mcp: AppOptions['mcp'] = {
     origin: 'http://127.0.0.1',
     now: options.now ?? (() => 100),
     newId: options.newId ?? (() => `chart-${++nextId}`),
-    openChart: () => null,
-    requestOpen: () => false,
     render: options.render ?? null,
     logArgs: options.logArgs,
   };
-  const context: ToolContext = { ...mcp, store, logger, clientName: 'An agent', call: {} };
+  const presence = createPresence(mcp.now);
   const app = createApp({
     mode: 'local',
     folder: '/tmp/example',
     token: 'test-token',
     version: 'test-version',
     assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
-    store: context.store,
+    store,
     logger,
     now: mcp.now,
+    presence,
     mcp,
   });
+  const context: ToolContext = {
+    ...mcp,
+    store,
+    logger,
+    openChart: presence.openChart,
+    requestOpen: presence.requestOpen,
+    clientName: 'An agent',
+    call: {},
+  };
   const post = (body: unknown, headers: HeadersInit = {}) => {
     const merged = new Headers(MCP_HEADERS);
     new Headers(headers).forEach((value, name) => {

@@ -89,8 +89,6 @@ async function main(): Promise<void> {
       now: Date.now,
       newId: randomUUID,
       origin: 'http://127.0.0.1',
-      openChart: () => null,
-      requestOpen: () => false,
       render: null,
     },
   });
