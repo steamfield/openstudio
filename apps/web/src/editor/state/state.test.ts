@@ -2,7 +2,7 @@
 
 import { newProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
@@ -382,6 +382,9 @@ describe('assistant change marks', () => {
   ];
   for (const action of actions)
     it(`${action.type} clears the change mark`, () => {
+      // Undo and redo stamp unsavedSince with the clock; both reducer calls must see one time.
+      vi.useFakeTimers({ now: 1_000 });
+      onTestFinished(() => vi.useRealTimers());
       const state = { ...withHistory(before, after), unsavedSince: null };
       if (action.type === 'outsideChartChanged')
         state.history = { past: [], present: before, future: [] };
@@ -484,6 +487,9 @@ describe('assistant change reveals', () => {
   ];
   for (const action of actions)
     it(`${action.type} clears the reveal`, () => {
+      // Undo and redo stamp unsavedSince with the clock; both reducer calls must see one time.
+      vi.useFakeTimers({ now: 1_000 });
+      onTestFinished(() => vi.useRealTimers());
       const state = { ...withHistory(before, after), unsavedSince: null };
       if (action.type === 'outsideChartChanged')
         state.history = { past: [], present: before, future: [] };
