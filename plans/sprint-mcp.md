@@ -327,6 +327,7 @@ Intent, briefed while phase 1 runs; runs alongside phase 2, in another repo: `re
 
 ### Phase 4: Claude sees the picture
 
+Tag: mcp-phase-4
 Demo: `render_chart` returns a PNG that matches Download image for the same chart and size; `change_chart` and `create_chart` results carry the PNG at the chart size after the report; the report no longer says "Text widths are estimated."
 Depends on: phase 2, phase 3
 
@@ -334,7 +335,7 @@ Scaffold (committed to the landing branch together with phase 5's, before either
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/render.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/render-regressions.test.ts, apps/api/tests/release/fonts.test.ts | contracts, packages/core/src/export-options.ts | | gpt-6.1-sol | running | foreman/mcp-p4 | render cases pass; report uses font metrics; the packed binary renders with fonts |
+| a | M | apps/api/src/mcp/render.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/render-regressions.test.ts, apps/api/tests/release/fonts.test.ts | contracts, packages/core/src/export-options.ts | | gpt-6.1-sol | merged | foreman/mcp-p4 | render cases pass; report uses font metrics; the packed binary renders with fonts |
 
 Intent: `render.ts` builds `RenderDeps` from the font bytes; `render_chart` takes a size preset or width and height, `format` (`png` default, `svg`) and `dark`; `writeResult` attaches one PNG at the chart size unless `image: false`, so `create_chart` (phase 5's file) gets it without an edit; pictures derive from `imageSpec` (the published-output invariant); a font fallback is stated once.
 
@@ -364,7 +365,7 @@ Depends on: phase 4, phase 5
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | docs/local-mode.md, apps/api/tests/release/mcp.test.ts, apps/api/tests/docker/mcp.test.ts, e2e/mcp.spec.ts, e2e/support/mcp.ts, playwright.config.ts | contracts, e2e/local-mode.spec.ts | | gpt-6.1-terra | pending | | docs written; release, Docker and Playwright cases pass |
+| a | S | docs/local-mode.md, apps/api/tests/release/mcp.test.ts, apps/api/tests/docker/mcp.test.ts, e2e/mcp.spec.ts, e2e/support/mcp.ts, playwright.config.ts | contracts, e2e/local-mode.spec.ts | | gpt-6.1-terra | running | foreman/mcp-p6 | docs written; release, Docker and Playwright cases pass |
 
 Also: a CI job runs `bun run test:mcp-conformance` against both protocol requirement sets with the recorded baseline, and `docs/local-mode.md` points agents and developers at `apps/api/docs/mcp.md`. Owns gains `.github/workflows/ci.yml`.
 
