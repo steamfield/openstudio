@@ -34,6 +34,7 @@ import {
   type Transcript,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
+import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
@@ -41,10 +42,13 @@ import type { CommandDeps } from '../editor/commands/commands';
 import {
   type AssistantReply,
   applyAssistantCall,
+  applyOperationResult,
   applyWithNotice,
   runOperations,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
+import { OpenDataError } from '../opendata/client';
+import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 import {
@@ -60,14 +64,18 @@ import {
   type ChartCandidate,
   createCandidateBuilder,
 } from './candidate-builder';
+import { createFindDataRun } from './find-data-run';
 import { announceKeyChange } from './key-present';
 import {
   forgetKey,
+  forgetOpenDataKey,
   getKey,
+  getOpenDataKey,
   type KeptKey,
   type KeyLine,
   KeyStorageError,
   keepKey,
+  keepOpenDataKey,
   keyLines,
 } from './keys/vault';
 
@@ -445,6 +453,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let restoring = false;
   let suggestions: AssistantView['suggestions'];
   let candidates: AssistantView['candidates'];
+  let findDataView: FindDataView | undefined;
+  let findDataRun: ReturnType<typeof createFindDataRun> | undefined;
+  let openingRequest: FindDataRequest | null = null;
+  let findingEpoch = 0;
   let costUsd: number | undefined;
   let activeClient: ModelClient | null = null;
   let nativeMessages: NativeMessage[] = [];
@@ -485,11 +497,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.suggestions === suggestions &&
       cachedView.costUsd === costUsd &&
       cachedView.readOnly === readOnly &&
+      cachedView.findData === findDataView &&
       cachedView.candidates === candidates
     ) {
       return cachedView;
     }
     cachedView = {
+      ...(findDataView === undefined ? {} : { findData: findDataView }),
       restoring,
       connection,
       ...(connectError === undefined ? {} : { connectError }),
@@ -603,6 +617,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     activeReplyId = null;
     resetConversation();
     candidates = undefined;
+    findDataView = undefined;
+    findDataRun = undefined;
+    findingEpoch += 1;
     const replacement = readInitialRecord(record);
     sendRows = replacement.sendRows;
     transcript = replacement.transcript;
@@ -621,6 +638,18 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function editorChanged(): void {
     if (disposed) return;
+    const requested = deps.commands.getState().findDataRequest;
+    if (openingRequest && requested === null) {
+      openingRequest = null;
+      stop();
+      findingEpoch += 1;
+      findDataView = undefined;
+      findDataRun = undefined;
+    }
+    if (requested && requested !== openingRequest) {
+      openingRequest = requested;
+      findData(requested);
+    }
     checkInterruption?.();
     if (!running) followEarlyEndingStep(deps.commands.getState());
     notify();
@@ -686,6 +715,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     } finally {
       restoring = false;
       notify();
+      resumeFindData();
     }
   }
 
@@ -737,6 +767,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       conversationModel = { provider: input.provider, model };
       await announceVaultSessionState();
       notify();
+      resumeFindData();
     } catch (error) {
       if (epoch !== connectEpoch || signal.aborted) return;
       failConnection(error, input.provider, baseUrl);
@@ -1151,7 +1182,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     updateCandidates({ running: false, ...(error === undefined ? {} : { error }) });
   }
 
-  function suggestCharts(request: string): void {
+  function suggestCharts(request: string, withRows = sendRows): void {
     const trimmed = request.trim();
     if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
       return;
@@ -1185,11 +1216,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       model,
       system: SYSTEM_PROMPT,
       messages: [],
-      request: buildTurnMessage(requestProject, sendRows, trimmed).text,
+      request: buildTurnMessage(requestProject, withRows, trimmed).text,
       tools: assistantTools(),
       project: builder.project,
       apply: builder.apply,
-      sendRows,
+      sendRows: withRows,
       signal: controller.signal,
       onEvent(event) {
         if (event.type === 'candidate') builder.open(event.title, event.caption);
@@ -1242,19 +1273,188 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
+  function updateFindData(next: Partial<FindDataView>): void {
+    if (!findDataView) return;
+    findDataView = { ...findDataView, ...next };
+    notify();
+  }
+
+  function findData(request: FindDataRequest): void {
+    if (disposed || running) return;
+    findDataRun = undefined;
+    findDataView = { request, steps: [], running: false };
+    notify();
+    void runFindData();
+  }
+
+  function resumeFindData(): void {
+    if (findDataView?.needs && !findDataView.running) void runFindData();
+  }
+
+  async function runFindData(revision?: string): Promise<void> {
+    if (disposed || running || !findDataView) return;
+    const pending = findDataView;
+    const epoch = ++findingEpoch;
+    const current = () => !disposed && findingEpoch === epoch;
+    try {
+      const kept = await getOpenDataKey();
+      if (!current()) return;
+      if (!kept) {
+        updateFindData({ needs: 'opendata', running: false });
+        return;
+      }
+      if (connection.state !== 'connected' || !activeClient) {
+        updateFindData({ needs: 'model', running: false });
+        return;
+      }
+      if (deps.commands.getState().access === 'viewer') return;
+      const client = activeClient;
+      const provider = connection.key.provider;
+      const model = connection.model;
+      const controller = new AbortController();
+      const live = () => current() && !controller.signal.aborted;
+      activeAbort = controller;
+      checkInterruption = () => {
+        if (deps.commands.getState().access === 'viewer') controller.abort();
+        return controller.signal.aborted;
+      };
+      findDataRun ??= createFindDataRun(pending.request, kept.key, {
+        onStep(step) {
+          if (activeAbort?.signal.aborted || disposed) return;
+          updateFindData({ steps: [...(findDataView?.steps ?? []), step] });
+        },
+        onProposal(proposal) {
+          if (activeAbort?.signal.aborted || disposed) return;
+          updateFindData({ proposal });
+        },
+      });
+      running = true;
+      findDataView = {
+        request: pending.request,
+        steps: pending.steps,
+        running: true,
+      };
+      notify();
+      try {
+        const result = await findDataRun.reply(
+          {
+            client,
+            model,
+            project: () => deps.commands.getState().history.present,
+            signal: controller.signal,
+          },
+          revision,
+        );
+        if (!current()) return;
+        const { ending } = result;
+        if (ending.kind === 'hostEnded' && ending.cause instanceof OpenDataError) {
+          if (ending.cause.kind === 'auth') await forgetOpenDataKey();
+          if (!current()) return;
+          updateFindData({
+            needs: 'opendata',
+            error: ending.cause.kind === 'auth' ? OPENDATA_EXPIRED_COPY : ending.cause.message,
+          });
+          findDataRun = undefined;
+        } else if (live()) {
+          if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
+            await discardRejectedKey(provider);
+            if (!current()) return;
+            updateFindData({ needs: 'model' });
+          }
+          const error = ending.kind === 'failed' ? ending.message : endingCopy(ending, provider);
+          if (error !== undefined) updateFindData({ error });
+        }
+      } finally {
+        if (activeAbort === controller) {
+          activeAbort = null;
+          checkInterruption = null;
+          running = false;
+        }
+        if (current()) updateFindData({ running: false });
+        else notify();
+      }
+    } catch (error) {
+      if (!current()) return;
+      if (!(error instanceof KeyStorageError))
+        console.error('Finding OpenData failed unexpectedly.', error);
+      updateFindData({
+        running: false,
+        error: error instanceof KeyStorageError ? error.message : UNEXPECTED_REPLY_COPY,
+      });
+    }
+  }
+
+  async function connectOpenData(key: string, remember: boolean): Promise<void> {
+    if (disposed) return;
+    try {
+      await keepOpenDataKey(key, { remember, hostname: deps.hostname });
+      if (disposed) return;
+      resumeFindData();
+    } catch (error) {
+      if (!(error instanceof KeyStorageError))
+        console.error('OpenData connect failed unexpectedly.', error);
+      updateFindData({
+        error: error instanceof KeyStorageError ? error.message : UNEXPECTED_REPLY_COPY,
+      });
+    }
+  }
+
+  function reviseProposal(text: string): void {
+    const trimmed = text.trim();
+    if (!trimmed || !findDataView || running || disposed) return;
+    void runFindData(trimmed);
+  }
+
+  async function useProposal(): Promise<boolean> {
+    const pending = findDataView;
+    if (disposed || running || !pending?.proposal) return false;
+    const { proposal, imported, dataset } = pending.proposal;
+    const url = dataset?.pageUrl ?? `https://tryopendata.ai/datasets/${proposal.dataset}`;
+    const sources = outlineQuery(proposal.sql).sources;
+    const result = applyOperationResult(deps.commands, {
+      name: 'data.importOpenData',
+      input: {
+        imported,
+        mapping: {},
+        origin: {
+          kind: 'opendata',
+          title: proposal.title,
+          datasets: sources.length ? sources : [proposal.dataset],
+          sql: proposal.sql,
+          params: proposal.params,
+          retrievedAt: new Date().toISOString(),
+          url,
+        },
+        credit: {
+          text:
+            dataset?.agency || (dataset?.provider ?? proposal.dataset.split('/')[0]).toUpperCase(),
+          href: url,
+        },
+      },
+    });
+    if (!result.ok) {
+      updateFindData({ error: result.message });
+      return false;
+    }
+    findDataView = undefined;
+    findDataRun = undefined;
+    openingRequest = null;
+    findingEpoch += 1;
+    resetConversation();
+    deps.commands.dispatch({ type: 'imported' });
+    transcript = emptyTranscript();
+    persistRecord();
+    deps.commands.navigate({ name: 'data' });
+    suggestCharts(pending.request.question, false);
+    notify();
+    return true;
+  }
+
   const session: AssistantSession = {
-    findData(_request) {
-      throw new Error('Not implemented: findData');
-    },
-    async useProposal() {
-      throw new Error('Not implemented: useProposal');
-    },
-    reviseProposal(_text) {
-      throw new Error('Not implemented: reviseProposal');
-    },
-    async connectOpenData(_key, _remember) {
-      throw new Error('Not implemented: connectOpenData');
-    },
+    findData,
+    useProposal,
+    reviseProposal,
+    connectOpenData,
     view,
     subscribe(listener) {
       listeners.add(listener);
