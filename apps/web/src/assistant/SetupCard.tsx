@@ -112,7 +112,8 @@ export function SetupCard({
           ) : intro === 'change' ? (
             <div className="flex items-center gap-2">
               <h3 className="type-label-strong flex-1 text-ink">Change provider</h3>
-              <Button variant="text" onPress={onCancel}>
+              {/* Leaving change mode mid-check would let the pending connect swap providers unseen. */}
+              <Button variant="text" onPress={onCancel} isDisabled={checking}>
                 Cancel
               </Button>
             </div>
