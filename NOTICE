@@ -13,24 +13,24 @@ to Inter-LICENSE.txt in the deployed static artifact.
 
 Schibsted Grotesk font
 Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
-The bundled src/assets/fonts/SchibstedGrotesk-Variable.woff2 is distributed under
+The bundled packages/fonts/files/SchibstedGrotesk-Variable.woff2 is distributed under
 the SIL Open Font License, Version 1.1. See public/SchibstedGrotesk-LICENSE.txt.
 
 Newsreader font
 Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
-The bundled src/assets/fonts/Newsreader-Variable.woff2 is distributed under the
+The bundled packages/fonts/files/Newsreader-Variable.woff2 is distributed under the
 SIL Open Font License, Version 1.1. See public/Newsreader-LICENSE.txt.
 
 IBM Plex Mono font
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
-The bundled src/assets/fonts/IBMPlexMono-Regular.woff2 and
+The bundled packages/fonts/files/IBMPlexMono-Regular.woff2 and
 IBMPlexMono-Medium.woff2 are distributed under the SIL Open Font License,
 Version 1.1. See public/IBMPlexMono-LICENSE.txt.
 
 Chart fonts
 Source Serif 4, Roboto, Open Sans, Source Sans 3, Libre Franklin, IBM Plex Sans,
 Montserrat, Roboto Condensed, Merriweather, Lora and Playfair Display are bundled
-in apps/web/src/assets/fonts/ as Latin subsets from @fontsource-variable 5.3. Each
+in packages/fonts/files/ as Latin subsets from @fontsource-variable 5.3. Each
 is distributed under the SIL Open Font License, Version 1.1, with its copyright
 notice in apps/web/public/<Name>-LICENSE.txt (for example Roboto-LICENSE.txt).
 

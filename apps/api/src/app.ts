@@ -13,10 +13,12 @@ import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
+import { createPresence } from './presence';
 import { createRouter } from './router';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
+import { presenceRoutes } from './routes/presence';
 
 export interface AppOptions {
   mode: 'local';
@@ -37,6 +39,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
+  const presence = createPresence(options.now ?? Date.now);
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
@@ -66,11 +69,22 @@ export function createApp(options: AppOptions) {
 
   app.route('/', healthRoutes(options.version));
   app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
-  if (options.store.subscribe)
+  app.route('/_studio/v1', presenceRoutes(presence));
+  const subscribeStore = options.store.subscribe?.bind(options.store);
+  if (subscribeStore)
     app.route(
       '/_studio/v1',
       eventRoutes(
-        { subscribe: options.store.subscribe.bind(options.store) },
+        {
+          subscribe(listener) {
+            const unsubscribeStore = subscribeStore(listener);
+            const unsubscribePresence = presence.events(listener);
+            return () => {
+              unsubscribeStore();
+              unsubscribePresence();
+            };
+          },
+        },
         {
           ...options.events,
           heartbeatMs: 20_000,
@@ -82,6 +96,8 @@ export function createApp(options: AppOptions) {
       '/mcp',
       mcpRoutes({
         ...options.mcp,
+        openChart: presence.openChart,
+        requestOpen: presence.requestOpen,
         store: options.store,
         logger,
         token: options.requireEditorToken ? options.token : null,

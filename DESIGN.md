@@ -13,7 +13,7 @@ It covers the editor's chrome. It does not cover chart themes, which style the p
 | Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
 | Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the shared `@utility` recipes, the layer order and the chart boundary |
 | Components in the app | `src/ui/` | The primitives on React Aria Components, shown in every state at `#/specimen` |
-| Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
+| Fonts in the app | `packages/fonts/files/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
 
 The design system artifact is the source. When a token changes there, `src/styles/tokens.css` changes in the same piece of work.
 

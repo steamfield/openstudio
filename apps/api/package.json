@@ -27,6 +27,7 @@
     "zod": "catalog:",
     "pino": "catalog:",
     "@openstudio/library": "workspace:*",
+    "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*"
   },
   "bin": {

@@ -1,15 +1,15 @@
 import { builtInTheme } from '@openstudio/core/theme/built-in';
-import ibmPlexSansURL from '../assets/fonts/IBMPlexSans-Variable.woff2?url';
-import libreFranklinURL from '../assets/fonts/LibreFranklin-Variable.woff2?url';
-import loraURL from '../assets/fonts/Lora-Variable.woff2?url';
-import merriweatherURL from '../assets/fonts/Merriweather-Variable.woff2?url';
-import montserratURL from '../assets/fonts/Montserrat-Variable.woff2?url';
-import openSansURL from '../assets/fonts/OpenSans-Variable.woff2?url';
-import playfairDisplayURL from '../assets/fonts/PlayfairDisplay-Variable.woff2?url';
-import robotoURL from '../assets/fonts/Roboto-Variable.woff2?url';
-import robotoCondensedURL from '../assets/fonts/RobotoCondensed-Variable.woff2?url';
-import sourceSansURL from '../assets/fonts/SourceSans3-Variable.woff2?url';
-import serifURL from '../assets/fonts/SourceSerif4-Variable.woff2?url';
+import ibmPlexSansURL from '@openstudio/fonts/files/IBMPlexSans-Variable.woff2?url';
+import libreFranklinURL from '@openstudio/fonts/files/LibreFranklin-Variable.woff2?url';
+import loraURL from '@openstudio/fonts/files/Lora-Variable.woff2?url';
+import merriweatherURL from '@openstudio/fonts/files/Merriweather-Variable.woff2?url';
+import montserratURL from '@openstudio/fonts/files/Montserrat-Variable.woff2?url';
+import openSansURL from '@openstudio/fonts/files/OpenSans-Variable.woff2?url';
+import playfairDisplayURL from '@openstudio/fonts/files/PlayfairDisplay-Variable.woff2?url';
+import robotoURL from '@openstudio/fonts/files/Roboto-Variable.woff2?url';
+import robotoCondensedURL from '@openstudio/fonts/files/RobotoCondensed-Variable.woff2?url';
+import sourceSansURL from '@openstudio/fonts/files/SourceSans3-Variable.woff2?url';
+import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
 import interURL from '../assets/InterVariable.woff2?url';
 import type { ThemeAssetFont } from './theme-library';
 

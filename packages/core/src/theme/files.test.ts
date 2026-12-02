@@ -11,9 +11,7 @@ import {
 import { ThemeFormatError } from './parse';
 
 const real = new Uint8Array(
-  readFileSync(
-    new URL('../../../../apps/web/src/assets/fonts/IBMPlexMono-Regular.woff2', import.meta.url),
-  ),
+  readFileSync(new URL('../../../fonts/files/IBMPlexMono-Regular.woff2', import.meta.url)),
 );
 const notWoff = 'This file is not a WOFF2 font. Convert it to WOFF2 and upload it again.';
 function patched(size: number, tables = 1) {
