@@ -204,6 +204,74 @@ it('Change provider keeps the conversation hidden while the new endpoint is chec
     .toHaveTextContent('Say helloHello.Custom endpoint · other-model');
 });
 
+/**
+ * Stands in for the OpenRouter popup window, resolving with the authorization address the
+ * page sends it to, so the test can answer on the page's sign-in channel.
+ */
+function fakeOpenRouterPopup(): Promise<URL> {
+  const opened = Promise.withResolvers<URL>();
+  const popup = {
+    location: {
+      set href(address: string) {
+        opened.resolve(new URL(address));
+      },
+    },
+    close() {},
+  };
+  vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+  return opened.promise;
+}
+
+it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is checked', async () => {
+  const release = Promise.withResolvers<void>();
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (request.url.startsWith('http://localhost:11434/')) return MODEL_LIST();
+    if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
+      return Response.json({ key: 'sk-or-v1-test' });
+    if (request.url.startsWith('https://openrouter.ai/'))
+      return release.promise.then(() =>
+        request.url.endsWith('/key') ? Response.json({ data: { label: 'test' } }) : MODEL_LIST(),
+      );
+    return original(input, init);
+  });
+  const popupAddress = fakeOpenRouterPopup();
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+
+  await changeProvider(studio);
+  const cancel = panel.getByRole('button', { name: 'Cancel', exact: true });
+  await expect.element(cancel).toBeEnabled();
+  await panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  const state = (await popupAddress).searchParams.get('state') ?? '';
+  const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+  channel.postMessage({ state, code: 'returned-code' });
+  channel.close();
+
+  await expect
+    .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
+    .toBeDisabled();
+  await expect.element(cancel).toBeDisabled();
+
+  release.resolve();
+  await expect.element(request).toBeEnabled();
+  // The endpoint's Model field gives way to OpenRouter's model picker once the key connects.
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(panel.getByRole('button', { name: /Model/ })).toBeVisible();
+  await expect
+    .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
+    .not.toBeInTheDocument();
+});
+
 it('a failed Change provider connect shows its error, which is gone after Cancel and reopening', async () => {
   localEndpoints({ second: () => Promise.reject(new TypeError('Failed to fetch')) });
   const studio = await renderStudio();

@@ -288,13 +288,18 @@ function earlyEndingNote(
   return `[This reply ended before it finished: ${reason}. ${fate}]`;
 }
 
-/** The latest early-ending note in history, kept so undoing its reply can rewrite it. */
+/**
+ * The latest early-ending note in history, kept so undoing or redoing its reply's step, from
+ * the chat or the editor, can rewrite it. `step` is null when the reply recorded no step.
+ */
 interface EarlyEndingRecord {
   replyId: string;
   message: NativeMessage;
   client: ModelClient;
   reason: string;
   changes: readonly ReplyChange[];
+  outcome: EarlyChangesOutcome;
+  step: UndoTarget | null;
 }
 
 function mergeModels(
@@ -382,6 +387,16 @@ function isUndoTargetCurrent(target: UndoTarget | null, state: EditorState): tar
     history.past.length > 0 &&
     history.past.length === target.pastLength &&
     history.past.at(-1)?.project === target.beforeProject
+  );
+}
+
+/** Whether the editor's history sits one Undo before `target`'s step, with that step next to redo. */
+function isUndoTargetUndone(target: UndoTarget, state: EditorState): boolean {
+  const { history } = state;
+  return (
+    history.present === target.beforeProject &&
+    history.past.length === target.pastLength - 1 &&
+    history.future[0]?.project === target.present
   );
 }
 
@@ -567,7 +582,24 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function editorChanged(): void {
     if (disposed) return;
     checkInterruption?.();
+    if (!running) followEarlyEndingStep(deps.commands.getState());
     notify();
+  }
+
+  /**
+   * Keeps the early-ending note in step with the editor's own Undo and Redo: undoing the
+   * reply's step marks its changes undone and retires the chat's Undo; redoing it marks them
+   * kept again. Any other history leaves the note as it last was.
+   */
+  function followEarlyEndingStep(state: EditorState): void {
+    const step = earlyEnding?.step;
+    if (!step) return;
+    if (isUndoTargetUndone(step, state)) {
+      if (undoTarget?.replyId === step.replyId) undoTarget = null;
+      setEarlyEndingOutcome(step.replyId, 'undone');
+    } else if (isUndoTargetCurrent(step, state)) {
+      setEarlyEndingOutcome(step.replyId, 'kept');
+    }
   }
 
   async function restore(): Promise<void> {
@@ -786,19 +818,30 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   ): void {
     if (conversation !== replyConversation) return;
     const message = exchange.client.assistantMessage(earlyEndingNote(reason, changes, 'kept'));
-    earlyEnding = { replyId, message, client: exchange.client, reason, changes };
+    earlyEnding = {
+      replyId,
+      message,
+      client: exchange.client,
+      reason,
+      changes,
+      outcome: 'kept',
+      step: undoTarget?.replyId === replyId ? undoTarget : null,
+    };
     nativeMessages = [...nativeMessages, exchange.client.userMessage(exchange.request), message];
   }
 
-  /** Rewrites an undone reply's early-ending note so the model stops treating its changes as kept. */
-  function recordEarlyEndingUndone(replyId: string): void {
+  /**
+   * Rewrites a reply's early-ending note for what happened to its changes, so the model never
+   * treats undone changes as kept or redone ones as undone.
+   */
+  function setEarlyEndingOutcome(replyId: string, outcome: EarlyChangesOutcome): void {
     const record = earlyEnding;
-    if (record?.replyId !== replyId) return;
+    if (record?.replyId !== replyId || record.outcome === outcome) return;
     const message = record.client.assistantMessage(
-      earlyEndingNote(record.reason, record.changes, 'undone'),
+      earlyEndingNote(record.reason, record.changes, outcome),
     );
     nativeMessages = nativeMessages.map((entry) => (entry === record.message ? message : entry));
-    earlyEnding = null;
+    earlyEnding = { ...record, message, outcome };
   }
 
   async function settleReply(
@@ -813,6 +856,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // Every ending keeps the changes that applied, as one step the reply's Undo reverts.
     undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     if (conversation === replyConversation) nativeMessages = result.messages;
+    // A finished reply's history carries no note of its own, so no older note follows the editor.
+    if (ending.kind === 'done' && conversation === replyConversation) earlyEnding = null;
     if (ending.kind !== 'done')
       recordEarlyEnding(
         reply.id,
@@ -986,7 +1031,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     deps.commands.dispatch({ type: 'undone' });
     undoTarget = null;
-    recordEarlyEndingUndone(replyId);
+    setEarlyEndingOutcome(replyId, 'undone');
     notify();
     return true;
   }
