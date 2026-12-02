@@ -89,7 +89,11 @@ export function Conversation({
         ref={bottom.scrollRef}
         onScroll={(event) => {
           const log = event.currentTarget;
-          const movedUp = log.scrollTop < previousScrollTop.current;
+          // The hook's last write may share this event with the reader's move, so compare
+          // against it as well as the last event's position.
+          const movedUp =
+            log.scrollTop <
+            Math.max(previousScrollTop.current, bottom.state.ignoreScrollToTop ?? 0);
           previousScrollTop.current = log.scrollTop;
           // The hook can ignore scroll events during a resize. A move away from the bottom
           // still expresses reader intent; a layout clamp at the bottom does not.

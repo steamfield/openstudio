@@ -50,7 +50,7 @@ test('creates the complete layout and writes pretty projects, an index and uncha
   const parent = await temp();
   const folder = join(parent, 'nested/library');
   const store = await open(folder);
-  expect(await fs.readdir(folder)).toEqual(['.openstudio', 'charts']);
+  expect((await fs.readdir(folder)).sort()).toEqual(['.openstudio', 'charts']);
   expect((await fs.readdir(join(folder, '.openstudio'))).sort()).toEqual([
     '.gitignore',
     'library.json',
@@ -223,7 +223,7 @@ test('ignores unrelated and temporary files, reports misnamed projects and resol
   expect(await store.get('../escape')).toBeNull();
   await expect(store.delete('', 1000)).rejects.toBeInstanceOf(ChartNotFoundError);
   await expect(store.restore('missing')).rejects.toBeInstanceOf(ChartNotFoundError);
-  expect(await fs.readdir(folder)).toEqual(['.openstudio', 'charts']);
+  expect((await fs.readdir(folder)).sort()).toEqual(['.openstudio', 'charts']);
 });
 
 test('delete and restore move bytes between charts and trash, and purge honors keep and the cutoff', async () => {
