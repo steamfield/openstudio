@@ -4,15 +4,15 @@ import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import mediumURL from '@openstudio/fonts/files/IBMPlexMono-Medium.woff2?url';
+import regularURL from '@openstudio/fonts/files/IBMPlexMono-Regular.woff2?url';
+// IBM Plex Mono SemiBold: IBM/plex packages/plex-mono/fonts/complete/woff2 (SIL OFL; public/IBMPlexMono-LICENSE.txt).
+import semiboldURL from '@openstudio/fonts/files/IBMPlexMono-SemiBold.woff2?url';
+import interURL from '@openstudio/fonts/files/InterVariable.woff2?url';
+import playfairURL from '@openstudio/fonts/files/PlayfairDisplay-Variable.woff2?url';
+import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import mediumURL from '../../assets/fonts/IBMPlexMono-Medium.woff2?url';
-import regularURL from '../../assets/fonts/IBMPlexMono-Regular.woff2?url';
-// IBM Plex Mono SemiBold: IBM/plex packages/plex-mono/fonts/complete/woff2 (SIL OFL; public/IBMPlexMono-LICENSE.txt).
-import semiboldURL from '../../assets/fonts/IBMPlexMono-SemiBold.woff2?url';
-import playfairURL from '../../assets/fonts/PlayfairDisplay-Variable.woff2?url';
-import serifURL from '../../assets/fonts/SourceSerif4-Variable.woff2?url';
-import interURL from '../../assets/InterVariable.woff2?url';
 import { openThemeStore } from '../../store/open-theme-store';
 import {
   captureProjectDownload,

@@ -4,6 +4,7 @@
  * server implement. The store knows nothing about projects. Types only.
  */
 
+import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { AssistantRecord } from './assistant-record';
 
 /** What the library lists about a chart; never the project body. */
@@ -49,6 +50,8 @@ export interface ListOptions {
 export interface PutOptions {
   /** The revision last read; null means "must not exist yet"; omitted means unconditional. */
   expectedRevision?: number | null;
+  /** Agent changes accompanying a write; stores may ignore this metadata. */
+  origin?: { by: string; changes: ReplyChange[] };
 }
 
 /** Options for {@link ChartStore.purge}. */

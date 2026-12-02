@@ -12,10 +12,13 @@ import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
+import { type McpDeps, mcpRoutes } from './mcp/server';
+import { createPresence, type Presence } from './presence';
 import { createRouter } from './router';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
+import { presenceRoutes } from './routes/presence';
 
 export interface AppOptions {
   mode: 'local';
@@ -30,11 +33,15 @@ export interface AppOptions {
   now?: () => number;
   logger?: Logger;
   maxBodyBytes?: number;
+  /** Which editor tab has which chart open; one per server. */
+  presence?: Presence;
+  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen'>;
 }
 
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
+  const presence = options.presence ?? createPresence(options.now ?? Date.now);
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
@@ -64,16 +71,39 @@ export function createApp(options: AppOptions) {
 
   app.route('/', healthRoutes(options.version));
   app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
-  if (options.store.subscribe)
+  app.route('/_studio/v1', presenceRoutes(presence));
+  const subscribeStore = options.store.subscribe?.bind(options.store);
+  if (subscribeStore)
     app.route(
       '/_studio/v1',
       eventRoutes(
-        { subscribe: options.store.subscribe.bind(options.store) },
+        {
+          subscribe(listener) {
+            const unsubscribeStore = subscribeStore(listener);
+            const unsubscribePresence = presence.events(listener);
+            return () => {
+              unsubscribeStore();
+              unsubscribePresence();
+            };
+          },
+        },
         {
           ...options.events,
           heartbeatMs: 20_000,
         },
       ),
+    );
+  if (options.mcp)
+    app.route(
+      '/mcp',
+      mcpRoutes({
+        ...options.mcp,
+        openChart: presence.openChart,
+        requestOpen: presence.requestOpen,
+        store: options.store,
+        logger,
+        token: options.requireEditorToken ? options.token : null,
+      }),
     );
   const assets = assetRoutes(options.assets, {
     token: options.token,

@@ -1,5 +1,5 @@
+import mediumUrl from '@openstudio/fonts/files/IBMPlexMono-Medium.woff2?url';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import mediumUrl from '../assets/fonts/IBMPlexMono-Medium.woff2?url';
 import appCSS from '../styles/app.css?raw';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
 import { ttfBytes, woff2Bytes } from '../test/fonts';

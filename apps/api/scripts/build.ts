@@ -40,12 +40,16 @@ async function files(dir: string): Promise<string[]> {
 
 if (!args.includes('--reuse-web')) await command(['run', 'build'], root);
 await mkdir(dist, { recursive: true });
+await rm(join(dist, 'fonts'), { recursive: true, force: true });
 await command([
   'build',
   join(api, 'src/bin.ts'),
+  '--conditions=browser',
   '--target=bun',
   '--minify',
-  `--outfile=${join(dist, 'main.js')}`,
+  `--outdir=${dist}`,
+  '--entry-naming=main.js',
+  '--asset-naming=fonts/[name]-[hash].[ext]',
 ]);
 await chmod(join(dist, 'main.js'), 0o755);
 await rm(join(dist, 'web'), { recursive: true, force: true });
@@ -67,7 +71,7 @@ await writeFile(
       repository: metadata.repository,
       engines: metadata.engines,
       bin: { openstudio: 'main.js' },
-      files: ['main.js', 'web', 'README.md'],
+      files: ['main.js', 'fonts', 'web', 'README.md'],
     },
     null,
     2,
@@ -75,6 +79,7 @@ await writeFile(
 );
 await cp(join(api, 'README.md'), join(staging, 'README.md'));
 await cp(join(dist, 'main.js'), join(staging, 'main.js'));
+await cp(join(dist, 'fonts'), join(staging, 'fonts'), { recursive: true });
 await cp(join(dist, 'web'), join(staging, 'web'), { recursive: true });
 
 if (args.includes('--compile') || args.includes('--all')) {
@@ -107,6 +112,7 @@ if (args.includes('--compile') || args.includes('--all')) {
         'build',
         entry,
         '--compile',
+        '--conditions=browser',
         `--target=bun-${target}`,
         '--minify',
         '--no-compile-autoload-dotenv',

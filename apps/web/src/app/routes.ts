@@ -1,4 +1,5 @@
 import { isChartId } from '@openstudio/library/chart-id';
+import { chartPath } from '@openstudio/library/chart-link';
 
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;
@@ -78,7 +79,7 @@ export function formatRoute(route: EditorRoute): string {
 
 /** Writes a chart id and an editor step as a chart hash. */
 export function chartHash(id: string, route: EditorRoute): string {
-  return `#/chart/${encodeURIComponent(id)}${formatRoute(route).slice(1)}`;
+  return `${chartPath(id)}${formatRoute(route).slice(1)}`;
 }
 
 /** Writes a theme editor link and optional return chart. */

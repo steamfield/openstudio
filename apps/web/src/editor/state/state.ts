@@ -27,7 +27,8 @@ import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import { OUTSIDE_EDIT_UNDO } from '../../charts/store-words';
+import type { AgentChange } from '../../charts/library-events';
+import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
 import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
@@ -247,7 +248,12 @@ export type EditorAction =
       unavailableReason?: string | null;
       assistant?: AssistantRecord | null;
     }
-  | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
+  | {
+      type: 'outsideChartChanged';
+      project: StudioProject;
+      base: StudioProject;
+      change?: AgentChange;
+    }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'findDataRequested'; request: FindDataRequest }
   | { type: 'assistantRequested'; text: string; checks: string[] }
@@ -387,7 +393,7 @@ function openedProject(
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null, assistant = null }) =>
     openedProject(state, project, unavailableReason, assistant),
-  outsideChartChanged: (state, { project, base }) => {
+  outsideChartChanged: (state, { project, base, change }) => {
     if (state.history.present !== base || state.unsavedSince !== null) return state;
     // An outside change replaces only the chart file; the chart's assistant record stays intact.
     return {
@@ -396,7 +402,7 @@ const documentReducers = {
         state.access === 'viewer'
           ? { past: [], present: project, future: [] }
           : {
-              ...recordOperation(state.history, project, OUTSIDE_EDIT_UNDO),
+              ...recordOperation(state.history, project, outsideEditLabel(change)),
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },

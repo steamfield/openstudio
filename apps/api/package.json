@@ -16,14 +16,25 @@
     "build": "bun scripts/build.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server": "catalog:",
+    "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/inspector": "catalog:",
+    "@modelcontextprotocol/conformance": "catalog:",
     "@types/bun": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:",
+    "@opendata-ai/openchart-core": "catalog:",
     "hono": "catalog:",
     "@hono/zod-openapi": "catalog:",
     "zod": "catalog:",
     "pino": "catalog:",
     "@openstudio/library": "workspace:*",
-    "@openstudio/core": "workspace:*"
+    "@openstudio/fonts": "workspace:*",
+    "@openstudio/core": "workspace:*",
+    "@cf-wasm/resvg": "catalog:",
+    "fontkit": "catalog:",
+    "bidi-js": "catalog:",
+    "unicode-properties": "catalog:",
+    "buffer": "catalog:"
   },
   "bin": {
     "openstudio": "dist/main.js"
