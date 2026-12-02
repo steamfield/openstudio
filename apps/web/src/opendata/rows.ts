@@ -8,11 +8,17 @@ import { ImportRefusedError } from '@openstudio/core/errors';
 import { tableFromCells } from '@openstudio/core/import/table';
 import type { QueryResult } from './client';
 
-/** DuckDB type names whose values are calendar dates or instants (DATE, TIMESTAMP, TIMESTAMPTZ...). */
-const DATE_TYPE = /^(DATE|TIMESTAMP)/i;
+/**
+ * Type names whose values are calendar dates or instants, in any case: OpenData sends `date` and
+ * `timestamp`, and DuckDB's own names (DATE, TIMESTAMP WITH TIME ZONE...) match too.
+ */
+const DATE_TYPE = /^(date|timestamp)/i;
 
-/** DuckDB writes timestamps as `2024-01-05 10:30:00`; the space is not ISO, the `T` is. */
-const TIMESTAMP_SEPARATOR = /^(\d{4}-\d{2}-\d{2}) /;
+/** A space between date and time, which DuckDB's own text form uses and `Date` may not parse. */
+const SPACE_SEPARATOR = /^(\d{4}-\d{2}-\d{2}) /;
+
+/** A time with no zone at the end of an ISO value, such as OpenData's `2024-01-05T10:30:00`. */
+const ZONELESS_TIME = /T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
 
 /**
  * Reads `result` through the cell importer: DATE and TIMESTAMP columns become dates, numbers,
@@ -51,13 +57,19 @@ function valueCell(value: unknown): Cell {
  */
 function dateCell(column: string, value: unknown): Cell {
   if (value === null || value === undefined) return null;
-  const date =
-    typeof value === 'string'
-      ? new Date(value.replace(TIMESTAMP_SEPARATOR, '$1T'))
-      : new Date(Number.NaN);
+  const date = typeof value === 'string' ? new Date(utcText(value)) : new Date(Number.NaN);
   if (Number.isNaN(date.getTime()))
     throw new ImportRefusedError(
       `Column “${column}” is a date column, but OpenData sent “${String(value).slice(0, 40)}”.`,
     );
   return date;
+}
+
+/**
+ * `text` with a `T` between date and time and, when it names no zone, a `Z`. The importer treats
+ * every date as UTC, and `Date` would otherwise read a zoneless time in the browser's zone.
+ */
+function utcText(text: string): string {
+  const separated = text.replace(SPACE_SEPARATOR, '$1T');
+  return ZONELESS_TIME.test(separated) ? `${separated}Z` : separated;
 }

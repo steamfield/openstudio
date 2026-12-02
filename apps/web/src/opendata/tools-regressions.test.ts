@@ -1,13 +1,14 @@
 /**
  * Regressions for the find-data host tools and the result importer that the contract tests leave
  * open: OpenData failures the model can work around, the metadata cap's edge, rows the importer
- * refuses, and value types beyond numbers and text. OpenData's network is faked; the client and
+ * refuses, the preview row cap, value types beyond numbers and text, and zoneless timestamps read
+ * as UTC. OpenData's network is faked; the client and
  * importer are real.
  */
 
 import type { HostTool } from '@openstudio/assistant/loop';
 import { ImportRefusedError } from '@openstudio/core/errors';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOpenDataClient, type QueryResult } from './client';
 import { importedFromResult } from './rows';
 import { openDataTools, type ProposedData } from './tools';
@@ -154,5 +155,69 @@ describe('importedFromResult value types', () => {
     ).toThrow(
       new ImportRefusedError('Column “day” is a date column, but OpenData sent “someday”.'),
     );
+  });
+});
+
+describe('preview_query row cap', () => {
+  it('shows the model at most 50 rows and marks the preview cut when OpenData sends more', async () => {
+    const rows = Array.from({ length: 51 }, (_, index) => [`State ${index}`, index]);
+    const { tools } = setup(async () =>
+      json({
+        columns: ['state', 'rent'],
+        types: ['VARCHAR', 'DOUBLE'],
+        rows,
+        row_count: 51,
+        truncated: false,
+        warnings: [],
+      }),
+    );
+
+    const outcome = await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+
+    expect(outcome.ok && JSON.parse(outcome.content)).toEqual({
+      columns: ['state', 'rent'],
+      types: ['VARCHAR', 'DOUBLE'],
+      rows: rows.slice(0, 50),
+      truncated: true,
+      warnings: [],
+    });
+  });
+});
+
+describe('zoneless timestamps west of UTC', () => {
+  const zone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'America/Los_Angeles';
+  });
+  afterAll(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it('reads OpenData’s zoneless timestamps as UTC, so midnight collapses to the day', () => {
+    const imported = importedFromResult(
+      result(
+        ['logged_at', 'day'],
+        ['timestamp', 'timestamp'],
+        [
+          ['2024-01-05T20:00:00', '2024-01-01T00:00:00'],
+          ['2024-01-06T08:15:30.5', '2024-01-02T00:00:00'],
+        ],
+      ),
+    );
+
+    expect(imported.fields).toEqual({ logged_at: 'date', day: 'date' });
+    expect(imported.rows).toEqual([
+      { _rowId: ROW_ID, logged_at: '2024-01-05T20:00:00.000Z', day: '2024-01-01' },
+      { _rowId: ROW_ID, logged_at: '2024-01-06T08:15:30.500Z', day: '2024-01-02' },
+    ]);
+  });
+
+  it('keeps a timestamp that carries its own offset at that instant', () => {
+    const imported = importedFromResult(
+      result(['logged_at'], ['timestamp with time zone'], [['2024-01-05T20:00:00+02:00']]),
+    );
+
+    expect(imported.rows).toEqual([{ _rowId: ROW_ID, logged_at: '2024-01-05T18:00:00.000Z' }]);
   });
 });

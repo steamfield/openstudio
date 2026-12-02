@@ -202,7 +202,8 @@ async function readRememberedKey(
     key = await decryptKey(record, storedKey);
   } catch (error) {
     if (await deleteFailedRecord(db, record)) {
-      console.error('A remembered assistant key could not be decrypted and was removed.', error);
+      const kind = record.provider === OPENDATA_RECORD ? 'OpenData' : 'assistant';
+      console.error(`A remembered ${kind} key could not be decrypted and was removed.`, error);
     }
     return null;
   }

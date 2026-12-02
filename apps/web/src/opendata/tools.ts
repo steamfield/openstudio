@@ -104,8 +104,14 @@ export function openDataTools(
           rowLimit: PREVIEW_ROW_LIMIT,
           signal,
         });
-        const { columns, types, rows, truncated, warnings } = preview;
-        return { ok: true, content: JSON.stringify({ columns, types, rows, truncated, warnings }) };
+        const { columns, types, rows, warnings } = preview;
+        // The 50-row rule holds here even if OpenData ignores row_limit.
+        const shown = rows.slice(0, PREVIEW_ROW_LIMIT);
+        const truncated = preview.truncated || rows.length > PREVIEW_ROW_LIMIT;
+        return {
+          ok: true,
+          content: JSON.stringify({ columns, types, rows: shown, truncated, warnings }),
+        };
       }),
     },
     {
