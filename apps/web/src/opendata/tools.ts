@@ -4,15 +4,48 @@
  * goes to the caller through `onProposal`, never back to the model.
  */
 
-import type { HostTool } from '@openstudio/assistant/loop';
-import type { DataProposal } from '@openstudio/core/assistant/find-data';
-import type { OpenDataClient, QueryResult } from './client';
+import type { HostTool, HostToolOutcome } from '@openstudio/assistant/loop';
+import {
+  type DataProposal,
+  DESCRIBE_DATASET_TOOL,
+  FIND_DATASETS_TOOL,
+  PREVIEW_QUERY_TOOL,
+  PROPOSE_DATA_TOOL,
+  parseDescribeDatasetInput,
+  parseFindDatasetsInput,
+  parsePreviewQueryInput,
+  parseProposeDataInput,
+} from '@openstudio/core/assistant/find-data';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { OperationInputError } from '@openstudio/core/operations/types';
+import {
+  type DiscoverResult,
+  type OpenDataClient,
+  OpenDataError,
+  type QueryResult,
+} from './client';
+import { importedFromResult } from './rows';
 
 /** Rows `preview_query` returns to the model. */
 export const PREVIEW_ROW_LIMIT = 50;
 
 /** Rows `propose_data` fetches; a larger result is refused so the model aggregates further. */
 export const IMPORT_ROW_LIMIT = 10_000;
+
+/** Datasets `find_datasets` asks for per search phrase. */
+const DATASETS_PER_QUERY = 5;
+/** Sample values per column the model sees in search results. */
+const SAMPLE_VALUE_LIMIT = 5;
+/** Characters of dataset metadata the model sees. */
+const METADATA_CHARACTER_LIMIT = 8_000;
+const TRUNCATED_MARKER = '…(truncated)';
+
+const TOO_MANY_ROWS =
+  'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.';
+const NO_ROWS = 'This query returns no rows. Check the filters against the data and propose again.';
+
+/** OpenData failures only the author can fix, so the reply ends instead of the model retrying. */
+const ENDING_KINDS: ReadonlySet<OpenDataError['kind']> = new Set(['auth', 'signupRequired']);
 
 /** A proposal the author can accept, with the full result it fetched. */
 export interface ProposedData {
@@ -29,16 +62,147 @@ export interface OpenDataToolHooks {
 }
 
 /**
- * The four find-data host tools against `client`, authenticated with `key`.
- * Their `run` turns an `OpenDataError` of kind `auth` or `signupRequired` into an ending outcome
- * (`end: true`, the error as `cause`), and rethrows aborts.
+ * The four find-data host tools against `client`, authenticated with `key`, in the order of the
+ * core descriptors. Their `run` turns an `OpenDataError` of kind `auth` or `signupRequired` into
+ * an ending outcome (`end: true`, the error as `cause`), other OpenData errors and invalid input
+ * into failures the model can act on, and rethrows aborts and anything unexpected.
  */
 export function openDataTools(
   client: OpenDataClient,
   key: string,
   hooks: OpenDataToolHooks,
 ): HostTool[] {
-  throw new Error(
-    `not implemented: openDataTools(${typeof client}, ${key.length}, ${typeof hooks})`,
-  );
+  return [
+    {
+      definition: FIND_DATASETS_TOOL,
+      run: guarded(async (input, signal) => {
+        const { queries } = parseFindDatasetsInput(input);
+        hooks.onStep?.(`Searching OpenData for “${queries.join(', ')}”`);
+        const found = await client.discover(queries, {
+          key,
+          limitPerQuery: DATASETS_PER_QUERY,
+          signal,
+        });
+        return { ok: true, content: JSON.stringify(searchForModel(found)) };
+      }),
+    },
+    {
+      definition: DESCRIBE_DATASET_TOOL,
+      run: guarded(async (input, signal) => {
+        const { dataset } = parseDescribeDatasetInput(input);
+        const meta = await client.datasetMeta(dataset, { key, signal });
+        return { ok: true, content: cappedText(JSON.stringify(meta), METADATA_CHARACTER_LIMIT) };
+      }),
+    },
+    {
+      definition: PREVIEW_QUERY_TOOL,
+      run: guarded(async (input, signal) => {
+        const { sql, params, description } = parsePreviewQueryInput(input);
+        hooks.onStep?.(description);
+        const preview = await client.query(sql, params, {
+          key,
+          rowLimit: PREVIEW_ROW_LIMIT,
+          signal,
+        });
+        const { columns, types, rows, truncated, warnings } = preview;
+        return { ok: true, content: JSON.stringify({ columns, types, rows, truncated, warnings }) };
+      }),
+    },
+    {
+      definition: PROPOSE_DATA_TOOL,
+      run: guarded(async (input, signal) => {
+        const proposal = parseProposeDataInput(input);
+        hooks.onStep?.(proposal.description);
+        const result = await client.query(proposal.sql, proposal.params, {
+          key,
+          rowLimit: IMPORT_ROW_LIMIT,
+          signal,
+        });
+        const refusal = proposalRefusal(result);
+        if (refusal) return { ok: false, message: refusal };
+        hooks.onProposal({ proposal, result });
+        return {
+          ok: true,
+          content: `Shown to the author as a data plan with ${result.rows.length} rows and ${result.columns.length} columns. Reply with one short sentence.`,
+        };
+      }),
+    },
+  ];
+}
+
+/**
+ * Wraps a tool's run so expected failures become outcomes for the loop: invalid input and
+ * OpenData errors the model can work around come back as failures, author-only OpenData errors
+ * as ending outcomes. Aborts and unexpected errors propagate.
+ */
+function guarded(run: HostTool['run']): HostTool['run'] {
+  return async (input, signal) => {
+    try {
+      return await run(input, signal);
+    } catch (error) {
+      return failureOutcome(error);
+    }
+  };
+}
+
+/**
+ * The outcome the model or the session gets for an expected failure.
+ * @throws The error itself when it isn't an expected failure (aborts included).
+ */
+function failureOutcome(error: unknown): HostToolOutcome {
+  if (error instanceof OperationInputError) return { ok: false, message: error.message };
+  if (!(error instanceof OpenDataError)) throw error;
+  if (ENDING_KINDS.has(error.kind))
+    return { ok: false, message: error.message, end: true, cause: error };
+  return { ok: false, message: error.message };
+}
+
+/**
+ * Why a proposal's result can't be shown to the author, or null when it can: it was cut at the
+ * row limit, it's empty, or the importer refuses it.
+ * @throws Errors from the importer other than its expected refusals.
+ */
+function proposalRefusal(result: QueryResult): string | null {
+  if (result.truncated) return TOO_MANY_ROWS;
+  if (result.rows.length === 0) return NO_ROWS;
+  try {
+    importedFromResult(result);
+    return null;
+  } catch (error) {
+    if (error instanceof ImportRefusedError || error instanceof ProjectFormatError)
+      return error.message;
+    throw error;
+  }
+}
+
+/** Search results reduced to what the model needs to pick and query a dataset. */
+function searchForModel(found: DiscoverResult) {
+  return {
+    datasets: found.datasets.map((dataset) => ({
+      ref: dataset.ref,
+      name: dataset.name,
+      description: dataset.descriptionLayman ?? dataset.description,
+      rows: dataset.rows,
+      limitations: dataset.limitations,
+      granularity: dataset.temporalGranularity,
+      geography: dataset.geographicScope,
+      columns: dataset.columns.map((column) => ({
+        name: column.name,
+        type: column.type,
+        description: column.description,
+        sample_values: column.sampleValues.slice(0, SAMPLE_VALUE_LIMIT),
+      })),
+      views: dataset.views,
+    })),
+    join_hints: found.joinHints.map((hint) => ({
+      datasets: hint.datasets,
+      join_key: hint.joinKey,
+      join_sql: hint.joinSql,
+    })),
+  };
+}
+
+/** `text` cut to `limit` characters, marked when cut. */
+function cappedText(text: string, limit: number): string {
+  return text.length > limit ? `${text.slice(0, limit)}${TRUNCATED_MARKER}` : text;
 }
