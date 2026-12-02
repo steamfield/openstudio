@@ -3,7 +3,6 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { FONT_FILES } from '@openstudio/fonts';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, '../..');
@@ -41,38 +40,17 @@ async function files(dir: string): Promise<string[]> {
 
 if (!args.includes('--reuse-web')) await command(['run', 'build'], root);
 await mkdir(dist, { recursive: true });
-const fontSource = `const fonts = [${(
-  await Promise.all(
-    FONT_FILES.map(async (face) => {
-      const data = await readFile(
-        new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`)),
-      );
-      return `Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), char => char.charCodeAt(0))`;
-    }),
-  )
-).join(',')}];`;
-const npmEntry = join(dist, '.npm-entry.ts');
-await writeFile(
-  npmEntry,
-  [
-    '#!/usr/bin/env bun',
-    `import { run } from ${JSON.stringify(join(api, 'src/main.ts'))};`,
-    fontSource,
-    'await run(undefined, fonts);',
-  ].join('\n'),
-);
-try {
-  await command([
-    'build',
-    npmEntry,
-    '--conditions=browser',
-    '--target=bun',
-    '--minify',
-    `--outfile=${join(dist, 'main.js')}`,
-  ]);
-} finally {
-  await rm(npmEntry, { force: true });
-}
+await rm(join(dist, 'fonts'), { recursive: true, force: true });
+await command([
+  'build',
+  join(api, 'src/bin.ts'),
+  '--conditions=browser',
+  '--target=bun',
+  '--minify',
+  `--outdir=${dist}`,
+  '--entry-naming=main.js',
+  '--asset-naming=fonts/[name]-[hash].[ext]',
+]);
 await chmod(join(dist, 'main.js'), 0o755);
 await rm(join(dist, 'web'), { recursive: true, force: true });
 await cp(web, join(dist, 'web'), { recursive: true });
@@ -93,7 +71,7 @@ await writeFile(
       repository: metadata.repository,
       engines: metadata.engines,
       bin: { openstudio: 'main.js' },
-      files: ['main.js', 'web', 'README.md'],
+      files: ['main.js', 'fonts', 'web', 'README.md'],
     },
     null,
     2,
@@ -101,6 +79,7 @@ await writeFile(
 );
 await cp(join(api, 'README.md'), join(staging, 'README.md'));
 await cp(join(dist, 'main.js'), join(staging, 'main.js'));
+await cp(join(dist, 'fonts'), join(staging, 'fonts'), { recursive: true });
 await cp(join(dist, 'web'), join(staging, 'web'), { recursive: true });
 
 if (args.includes('--compile') || args.includes('--all')) {
@@ -121,8 +100,7 @@ if (args.includes('--compile') || args.includes('--all')) {
         "import { readFileSync } from 'node:fs';",
         `import { run } from ${JSON.stringify(join(api, 'src/main.ts'))};`,
         ...imports,
-        fontSource,
-        `await run(new Map([${entries.join(',\n')}]), fonts);`,
+        `await run(new Map([${entries.join(',\n')}]));`,
       ].join('\n'),
     );
     const builds = args.includes('--all') ? targets : [`${process.platform}-${process.arch}`];

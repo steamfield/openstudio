@@ -1,6 +1,6 @@
 /** Fonts and PNG peers must survive both standalone distribution paths. */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
-import { chmod, copyFile, cp, readFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, readdir, readFile, symlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { resolveTheme } from '@opendata-ai/openchart-core';
@@ -43,13 +43,33 @@ const project = newProject({
   theme: { ...revenueSpec.theme, fonts: { family: 'Roboto' } },
 });
 
+async function sourceEntry(folder: string): Promise<string> {
+  const source = join(folder, 'source # %20');
+  await cp(join(api, 'src'), join(source, 'src'), { recursive: true });
+  const dependencies = join(source, 'node_modules');
+  await mkdir(join(dependencies, '@openstudio'), { recursive: true });
+  for (const name of await readdir(join(api, 'node_modules'))) {
+    if (name !== '@openstudio')
+      await symlink(join(api, 'node_modules', name), join(dependencies, name));
+  }
+  for (const name of await readdir(join(api, 'node_modules/@openstudio'))) {
+    const target = join(dependencies, '@openstudio', name);
+    if (name === 'fonts') await cp(join(root, 'packages/fonts'), target, { recursive: true });
+    else await symlink(join(api, 'node_modules/@openstudio', name), target);
+  }
+  return join(source, 'src/bin.ts');
+}
+
 test.each([
+  'source',
   'binary',
   'npm',
 ] as const)('%s renders with embedded fonts and PNG peers outside the checkout', async (kind) => {
   const folder = await harness.temp();
   const command: string[] = [];
-  if (kind === 'binary') {
+  if (kind === 'source') {
+    command.push(process.execPath, await sourceEntry(folder));
+  } else if (kind === 'binary') {
     const binary = join(folder, 'openstudio');
     await copyFile(
       process.env.OPENSTUDIO_BINARY ??
@@ -65,6 +85,7 @@ test.each([
   const env = { ...process.env };
   delete env.OPENSTUDIO_ASSETS;
   delete env.OPENSTUDIO_DOCKER;
+  if (kind === 'source') env.OPENSTUDIO_ASSETS = join(api, 'dist/web');
   const server = await harness.startLocal(
     (port) => [...command, 'local', join(folder, 'charts'), '--port', String(port), '--no-open'],
     folder,
