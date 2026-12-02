@@ -6,10 +6,10 @@ Each request gets a new server and tool context. The modern leg serves revision
 responses and no session id. GET, DELETE, PUT and PATCH return 405. POST bodies are
 limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error at 400.
 
-This scaffold lists ten tools. Their handlers throw `not implemented`, which
-`runTool` converts to the fixed tool-error sentence. Reports contain only the
-estimated-width line. The commands below enable the endpoint and its guards,
-client names and log files.
+Ten tools are listed. Nine work; `render_chart` still returns the fixed tool-error
+sentence until pictures land. Reports estimate text widths until the server has
+font metrics. The commands below enable the endpoint and its guards, client names
+and log files.
 
 ## Modules and adding a tool
 
@@ -21,12 +21,16 @@ client names and log files.
 | `src/mcp/results.ts` | Text, failures, editor links and write feedback |
 | `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
 | `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
-| `packages/core/src/render-report/` | Pure report types, report stub, formatting and sizes |
+| `src/mcp/chart-tools.ts` | `list_chart_types`, `list_charts`, `read_chart`, `create_chart` |
+| `src/mcp/change-tools.ts` | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry) |
+| `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart` |
+| `src/mcp/rows-csv.ts` | Rows input to bounded CSV for the importer |
+| `packages/core/src/render-report/` | Pure report types, the report, formatting and sizes |
 
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
 object schema. In one to three sentences, tell the model what the tool does,
 what it returns and when to use it. Keep behavior in the chart, change or inspect
-tool module when those modules are added. Registration must call `runTool`.
+tool module. Registration must call `runTool`.
 
 Read charts with `readLiveChart`: trashed charts count as missing. Save with
 `saveChart`, which matches the HTTP route's `deriveMeta` branch and requires an
