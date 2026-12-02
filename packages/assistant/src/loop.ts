@@ -1,6 +1,7 @@
 /**
  * Assistant reply loop contract: drives streamed turns, executes tool calls and
- * enforces reply limits, honest-figure checks and abort handling, in edit or candidates mode.
+ * enforces reply limits, honest-figure checks and abort handling, in edit, candidates or
+ * find-data mode.
  */
 
 import {
@@ -206,6 +207,13 @@ type StreamTurnOutcome =
 
 type ToolExecution = { ok: true; content: string } | { ok: false; message: string };
 
+/** What one tool call produced, or that the reply was aborted while a host tool ran. */
+type CallOutcome = HostToolOutcome | { stopped: true };
+
+const STOPPED: CallOutcome = { stopped: true };
+
+const UNKNOWN_TOOL_MESSAGE = 'Unknown tool. Call one of the tools in this request.';
+
 type TurnToolsOutcome =
   | { status: 'continue'; results: ToolResult[] }
   | { status: 'ended'; ending: ReplyEnding };
@@ -233,11 +241,24 @@ function isCandidates(options: Pick<ReplyOptions, 'mode'>): boolean {
   return options.mode === 'candidates';
 }
 
+function isFindData(options: Pick<ReplyOptions, 'mode'>): boolean {
+  return options.mode === 'find-data';
+}
+
 function replyLimits(options: Pick<ReplyOptions, 'mode'>): ReplyLimits {
+  if (isFindData(options)) return FIND_DATA_LIMITS;
   return isCandidates(options) ? CANDIDATE_LIMITS : REPLY_LIMITS;
 }
 
-function buildToolDefinitions(options: Pick<ReplyOptions, 'tools' | 'mode'>): ToolDefinition[] {
+function systemPrompt(options: Pick<ReplyOptions, 'system' | 'mode'>): string {
+  if (isFindData(options)) return FIND_DATA_PROMPT;
+  return isCandidates(options) ? `${options.system}\n\n${CANDIDATES_PROMPT}` : options.system;
+}
+
+function buildToolDefinitions(
+  options: Pick<ReplyOptions, 'tools' | 'mode' | 'hostTools'>,
+): ToolDefinition[] {
+  if (isFindData(options)) return (options.hostTools ?? []).map((tool) => tool.definition);
   return [
     ...options.tools.map(({ name, description, input }) => ({ name, description, input })),
     COMPUTE_TOOL,
@@ -245,14 +266,17 @@ function buildToolDefinitions(options: Pick<ReplyOptions, 'tools' | 'mode'>): To
   ];
 }
 
-/** Builds a provider turn with the mode's operation and auxiliary tools, system prompt and token limit. */
+/**
+ * Builds a provider turn with the mode's tools, system prompt and token limit: operation and
+ * auxiliary tools in edit and candidates mode, only `hostTools` in find-data mode.
+ */
 export function buildTurnRequest(
-  options: Pick<ReplyOptions, 'model' | 'system' | 'tools' | 'mode'>,
+  options: Pick<ReplyOptions, 'model' | 'system' | 'tools' | 'mode' | 'hostTools'>,
   messages: readonly NativeMessage[],
 ): TurnRequest {
   return {
     model: options.model,
-    system: isCandidates(options) ? `${options.system}\n\n${CANDIDATES_PROMPT}` : options.system,
+    system: systemPrompt(options),
     messages,
     tools: buildToolDefinitions(options),
     maxTokens: replyLimits(options).maxTokens,
@@ -410,7 +434,7 @@ function runOperationTool(
   return { ok: true, content };
 }
 
-function executeToolCall(
+function executeChartToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
@@ -429,9 +453,7 @@ function executeToolCall(
     return runCandidateTool(toolCall.input, options, state);
   }
   const operation = toolOperation(toolCall.name, options.tools);
-  if (operation === undefined) {
-    return { ok: false, message: 'Unknown tool. Call one of the tools in this request.' };
-  }
+  if (operation === undefined) return { ok: false, message: UNKNOWN_TOOL_MESSAGE };
   if (candidates && state.candidates === 0) return { ok: false, message: CANDIDATE_FIRST_MESSAGE };
   // Adapters pass the raw argument string when streamed JSON fails to parse.
   if (typeof toolCall.input === 'string') return invalidJsonFailure();
@@ -443,11 +465,67 @@ function executeToolCall(
   );
 }
 
-function runTurnToolCalls(
+/**
+ * Awaits the named host tool's run. An abort while it ran wins over its outcome, so a late
+ * result never reaches the model; any other rejection is unexpected and propagates.
+ */
+async function runHostToolCall(
+  toolCall: ToolCallEvent,
+  options: ReplyOptions,
+): Promise<CallOutcome> {
+  const tool = options.hostTools?.find(({ definition }) => definition.name === toolCall.name);
+  if (tool === undefined) return { ok: false, message: UNKNOWN_TOOL_MESSAGE };
+  if (typeof toolCall.input === 'string') return invalidJsonFailure();
+  try {
+    const outcome = await tool.run(toolCall.input, options.signal);
+    return options.signal.aborted ? STOPPED : outcome;
+  } catch (error) {
+    if (isAbortError(error, options.signal)) return STOPPED;
+    throw error;
+  }
+}
+
+function executeToolCall(
+  toolCall: ToolCallEvent,
+  options: ReplyOptions,
+  state: LoopState,
+): Promise<CallOutcome> {
+  if (isFindData(options)) return runHostToolCall(toolCall, options);
+  return Promise.resolve(executeChartToolCall(toolCall, options, state));
+}
+
+/**
+ * Turns one call's outcome into the tool result sent back to the model, or the ending it causes:
+ * `hostEnded` for a host tool's ending outcome, `failed` once a tool's refusals in a row pass
+ * `MAX_FAILURES_PER_TOOL`.
+ */
+function settleToolCall(
+  toolCall: ToolCallEvent,
+  outcome: HostToolOutcome,
+  state: LoopState,
+): ToolResult | ReplyEnding {
+  const { id, name } = toolCall;
+  if (outcome.ok) {
+    state.failuresByTool.delete(name);
+    return { id, name, content: outcome.content, isError: false };
+  }
+  if ('end' in outcome) {
+    return { kind: 'hostEnded', tool: name, message: outcome.message, cause: outcome.cause };
+  }
+  const failures = (state.failuresByTool.get(name) ?? 0) + 1;
+  state.failuresByTool.set(name, failures);
+  if (failures > MAX_FAILURES_PER_TOOL) {
+    return { kind: 'failed', operation: name, message: outcome.message };
+  }
+  return { id, name, content: formatToolError(name, outcome.message), isError: true };
+}
+
+/** Runs a turn's tool calls one at a time, in call order, until one ends the reply. */
+async function runTurnToolCalls(
   toolCalls: readonly ToolCallEvent[],
   options: ReplyOptions,
   state: LoopState,
-): TurnToolsOutcome {
+): Promise<TurnToolsOutcome> {
   const results: ToolResult[] = [];
   for (const toolCall of toolCalls) {
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
@@ -455,32 +533,12 @@ function runTurnToolCalls(
       return { status: 'ended', ending: { kind: 'limit', which: 'toolCalls' } };
     }
     state.toolCallsExecuted += 1;
-    const execution = executeToolCall(toolCall, options, state);
-    options.onToolSettled?.(toolCall.name, execution.ok);
-    if (execution.ok) {
-      state.failuresByTool.delete(toolCall.name);
-      results.push({
-        id: toolCall.id,
-        name: toolCall.name,
-        content: execution.content,
-        isError: false,
-      });
-      continue;
-    }
-    const failures = (state.failuresByTool.get(toolCall.name) ?? 0) + 1;
-    state.failuresByTool.set(toolCall.name, failures);
-    if (failures > MAX_FAILURES_PER_TOOL) {
-      return {
-        status: 'ended',
-        ending: { kind: 'failed', operation: toolCall.name, message: execution.message },
-      };
-    }
-    results.push({
-      id: toolCall.id,
-      name: toolCall.name,
-      content: formatToolError(toolCall.name, execution.message),
-      isError: true,
-    });
+    const outcome = await executeToolCall(toolCall, options, state);
+    if ('stopped' in outcome) return { status: 'ended', ending: { kind: 'stopped' } };
+    options.onToolSettled?.(toolCall.name, outcome.ok);
+    const settled = settleToolCall(toolCall, outcome, state);
+    if ('kind' in settled) return { status: 'ended', ending: settled };
+    results.push(settled);
   }
   return { status: 'continue', results };
 }
@@ -498,9 +556,10 @@ function createLoopState(options: ReplyOptions, changes: ReplyChange[]): LoopSta
 
 /**
  * Streams turns from `options.client`, executes tool calls, and resolves with the reply ending.
- * Expected endings (`done`, `stopped`, `refused`, `failed`, `limit`, `providerError`) resolve in `ReplyResult`.
+ * Expected endings (`done`, `stopped`, `refused`, `failed`, `limit`, `providerError`, `hostEnded`) resolve in `ReplyResult`.
  * Only `done` keeps the reply's new messages in `ReplyResult.messages`; every other ending returns the input history unchanged.
- * @throws {Error} Only on unexpected failures outside `ProviderError` and aborts while `options.signal.aborted` is true.
+ * @throws {Error} Only on unexpected failures outside `ProviderError` and aborts while `options.signal.aborted` is true,
+ * including whatever a host tool's `run` rejects with other than the reply's abort.
  */
 export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
   const initialMessages = [...options.messages];
@@ -533,7 +592,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
       return { ending: { kind: 'done' }, messages: conversation, changes };
     }
 
-    const executed = runTurnToolCalls(toolCalls, options, state);
+    const executed = await runTurnToolCalls(toolCalls, options, state);
     if (executed.status === 'ended') return halt(executed.ending);
     if (options.signal.aborted) return halt({ kind: 'stopped' });
     if (turn === limits.turns) return halt({ kind: 'limit', which: 'turns' });
