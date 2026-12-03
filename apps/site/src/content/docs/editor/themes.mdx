@@ -1,0 +1,38 @@
+---
+title: Themes
+description: Pick a built-in theme or make your desk's own, with its fonts, colors, logo and footer, and set it as the default for new charts.
+section: editor
+order: 8
+---
+
+A theme sets a chart's fonts, colors, spacing, logo and footer. OpenStudio comes with four, Clarity, Broadsheet, Wire and High contrast, and you can make your own from any of them.
+
+## Choose a theme for a chart
+
+Open Visualize, then the Layout tab. The Theme list shows every theme in this browser, with In use beside the chart's current one. Select a theme to apply it; Undo takes it back.
+
+Each theme's menu has Use for new charts, which makes it the default for every chart you create from then on, and Edit theme.
+
+A chart keeps a copy of its theme. When you later save changes to that theme, the chart shows "Theme updated" in Layout, and nothing changes until you press Apply theme update. A chart whose theme isn't in this browser, such as one imported from a colleague, keeps its look and offers Import theme.
+
+## Make your own
+
+Press Edit themes in Layout. The themes page lists your themes and the built-in ones, with a preview of the selected theme in Light or Dark.
+
+Built-in themes open read-only. Press Duplicate to edit to make a copy, rename it, and change its sections:
+
+| Section | What it sets |
+| --- | --- |
+| Typography | The fonts and sizes for title, description, notes, source and axis labels. Upload your own as WOFF2 files, up to 2 MB each and four per theme |
+| Brand | A PNG or SVG logo up to 200 KB, its position, height and description, and a Source prefix |
+| Colors | Background, grid lines, the categorical palette in order, the default ramp, and dark variants. Paste hex values to fill a palette. Colors with low contrast are flagged |
+| Footer | Whether the footer credits [OpenChart](https://openchart.steamfield.io), the engine that draws the charts |
+| Layout | Header and footer alignment, and the space between header, chart and footer |
+
+Uploading fonts needs I may embed this font in published charts ticked, because fonts ship inside every export and embed.
+
+Press Save theme to keep the changes, or Discard changes. The usage line counts the charts using the theme, and Apply to all charts updates them in one go. Charts open in another tab are skipped, and this can't be undone from the chart.
+
+## Share a theme
+
+Export theme, in the theme's menu, downloads a `.theme.json` file with its fonts inside. A colleague brings it in with Import on the themes page. Back up all in the library includes your themes too.

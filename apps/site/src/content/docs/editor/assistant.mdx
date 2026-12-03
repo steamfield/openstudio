@@ -1,0 +1,45 @@
+---
+title: The assistant
+description: Ask for chart changes in plain words with a model you connect, from OpenRouter, OpenAI, Anthropic, Google Gemini or your own server.
+section: editor
+order: 9
+---
+
+The assistant changes the open chart from a request in plain words, such as "sort the bars by value and highlight Utah". It uses a model from a provider you connect with your own key, and it makes its changes with the same controls the inspector shows. Press Assistant in the editor's top bar to open it.
+
+## What it can do
+
+- Change the chart: type, columns, axes, colors, labels, text, notes, theme. Each change is listed under its reply, and pressing one opens the control it changed. Undo under the reply, or the editor's Undo, takes the whole reply back as one step.
+- Answer questions about the data. It computes any figure it cites, such as a percentage change, from the chart's rows.
+- Offer up to three options for a title, description, note or alt text. Use this applies one.
+- Suggest charts. On the Data step, Suggest charts in the request box builds a few charts from your data to pick from.
+- Fix a check. On the Publish step, Fix with assistant beside a check puts it in the request box.
+- Find public data for a new chart. See [Public data](/docs/editor/public-data/).
+
+A reply stops after 12 edits and data checks or 10 rounds with the model, so one request can't run on indefinitely. Send "Continue" to finish the rest. Stop ends a reply early and keeps what it changed.
+
+## Connect a provider
+
+| Way | What you do |
+| --- | --- |
+| Sign in with OpenRouter | Set a Spend limit in US dollars and when the key expires (Key expires), then approve the key in the window OpenRouter opens. Nothing to copy |
+| Paste a key | Choose the Provider (OpenRouter, OpenAI, Anthropic or Google Gemini) and paste a key you made there |
+| Use an endpoint | Give the Base URL and Model of any server that speaks the OpenAI chat API, such as Ollama, LM Studio or a company gateway, and a key if it needs one |
+
+The model must support tool calls. Choose one from the Model menu in the request box; untested models may make poor changes. A model on your own computer has to accept requests from web pages: for Ollama, add this site to `OLLAMA_ORIGINS`, and in LM Studio turn on CORS in the server settings.
+
+Remember on this device keeps the key in this browser, encrypted, until you press Forget key. Off, the key is gone when the tab closes. Provider, key and cost, at the top of the panel, shows the connected key, what the conversation has cost when the provider reports it, and the Change provider and Forget key buttons.
+
+## What is sent where
+
+Each request goes from your browser straight to the provider you connected. OpenStudio has no server in between and never sees your key or your requests.
+
+| Part | Sent |
+| --- | --- |
+| Your words | This conversation so far, and the request you are writing |
+| The chart | Its settings: type, title, colors, axes, labels and notes |
+| Columns | Each column's name and type, with number ranges and category values |
+| Rows | Not sent, unless you turn on Send rows for this chart. Then all rows, or the first 200 of a chart with more than 5,000 |
+| Tools | Every edit it can make, described so the model can call it |
+
+What is sent, beside the request box, holds the Send rows for this chart switch. See exactly what is sent opens the next request in full, as the provider will receive it, without the key.
