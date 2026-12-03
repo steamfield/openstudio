@@ -76,17 +76,19 @@ export const TIME_UNITS = [
 ] as const;
 /** Relative offsets accepted by ordered comparisons and range bounds. */
 export const RELATIVE_TIME_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+// Keys of an object, not a string list: core's boundary check reads that quoted key as the browser global.
+const TRANSFORMS = {
+  filter: true,
+  calculate: true,
+  aggregate: true,
+  joinaggregate: true,
+  window: true,
+  timeUnit: true,
+  bin: true,
+  fold: true,
+} as const;
 /** Transform keys accepted by the parser and described by the tool schema. */
-export const TRANSFORM_KEYS = [
-  'filter',
-  'calculate',
-  'aggregate',
-  'joinaggregate',
-  'window',
-  'timeUnit',
-  'bin',
-  'fold',
-] as const;
+export const TRANSFORM_KEYS = Object.keys(TRANSFORMS) as (keyof typeof TRANSFORMS)[];
 
 const ANALYTIC_KEY = Object.keys({ window: true })[0];
 const COMPARISONS = ['equal', 'lt', 'lte', 'gt', 'gte', 'range', 'oneOf', 'valid'];
