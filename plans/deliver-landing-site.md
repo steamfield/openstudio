@@ -85,17 +85,49 @@ The OpenChart landing page is a sequence of full-width sections, each a one-sent
 
 | Id | Heading (proposed copy) | Demo | Built from |
 | --- | --- | --- | --- |
-| `desk` (hero) | h1: "Newsroom charts, made in the browser and kept where you choose." Lede: import a spreadsheet, refine by clicking the chart, publish PNG, SVG or a self-contained embed; hosted, static on your own host, or as files with local mode; no accounts, no seats. Primary "Open the editor", secondary "Run it yourself" | A small working desk: the real chart on its paper, a Theme list (Clarity, Broadsheet, Wire), and the Undo button whose description names the last step ("Apply theme “Broadsheet”", the operation's real label) | `studio-demo.ts` over `@openstudio/core` operations and `@openstudio/mount` |
+| `desk` (hero) | h1: "A chart and table editor for newsroom graphics desks". Lede: import a spreadsheet, click any part of the chart to change it, export a PNG, an SVG or an embed that runs without a server; use it without an account or run your own copy. Primary "Open the editor", secondary "Run it yourself" | A small working desk: the real chart on its paper, a Theme list (Clarity, Broadsheet, Wire), and the Undo button whose description names the last step ("Apply theme “Broadsheet”", the operation's real label) | `studio-demo.ts` over `@openstudio/core` operations and `@openstudio/mount` |
 | `data` | "Paste a table, or search public data" | A paste box with a sample CSV and the suggested charts for it; a second tab shows the public-data search with a deep link to `#/new/find?q=` | core's import reader and chart-type suggestions; the find screen's link |
 | `refine` | "Click any part of the chart to change it" | Clicking the title, an axis or a line selects it on the chart and shows its fields | mount's selection; the fields drawn from the editor's own labels |
-| `annotate` | "Point out what matters" | A highlight and a text note on the revenue chart, with the Annotate fields beside it | mount, annotation operations |
-| `tables` | "Publish a table when a chart is the wrong answer" | A searchable table with an inline bar column, drawn by OpenChart | mount (table spec) |
+| `annotate` | "Highlight a series and add notes" | A highlight and a text note on the revenue chart, with the Annotate fields beside it | mount, annotation operations |
+| `tables` | "Make a table instead of a chart" | A searchable table with an inline bar column, drawn by OpenChart | mount (table spec) |
 | `agents` | "Ask the assistant in the editor, or connect your own agent" | Two panes: the in-browser assistant (your own key, held in the browser) and a scripted Claude Code session over MCP in local mode, with the editor's Undo list filling with "2 changes (Claude Code)"-style steps. No network | OpenChart site's `AgentSession` pattern; labels from `docs/agents.md` |
 | `themes` | "Set your house style in a theme" | The same chart in Clarity, Broadsheet and Wire, redrawn by OpenChart on a click; copy says a theme is a file you share, since the theme library is per browser today | `BUILT_IN_THEMES` through mount |
 | `publish` | "Check it at phone width, then export" | Phone and Desktop widths, then PNG, SVG, CSV and Embed folder buttons that download real files | mount, core's export functions, `@openstudio/embed`'s built runtime for the embed folder |
-| `run` | "Run it in the browser, from your own host, or as files on your laptop" | Tabs: hosted link; host the static build; local mode (per Decision 2). Then one "Not yet" line: a shared server with accounts, hosted publish, maps and Datawrapper import | Static, from `docs/local-mode.md` and README Deployment |
+| `run` | "Use it here or run your own copy" | Tabs: hosted link; host the static build; local mode (per Decision 2). Then one "Not yet" line: a shared server with accounts, hosted publish, maps and Datawrapper import | Static, from `docs/local-mode.md` and README Deployment |
 
-The editor can't be iframed into the site (`apps/web/public/_headers` sets `X-Frame-Options: SAMEORIGIN`), which is why the demos are built from the packages; each section ends with a link into the editor at the matching screen.
+The editor can't be iframed into the site (`apps/web/public/_headers` sets `X-Frame-Options: SAMEORIGIN`), which is why the demos are built from the packages; each section ends with a link into the editor at the matching screen. Copy on the canvas was checked against `ce:writer`'s forbidden patterns on 2026-12-03; new copy gets the same pass before it lands.
+
+### Motion: demos that play themselves
+
+Riley wants the page to move, the way the OpenChart site's does: a pointer that clicks controls and types values, and charts that animate in response. The canvas boards stay still; the motion is specified here and built in phase 2.
+
+What the OpenChart site already does, and what this plan reuses: GSAP loaded lazily through a `withMotion` gate that returns nothing under `prefers-reduced-motion` (`src/components/shared/use-motion-tools.ts`); `@steamfield/ui`'s sequencer and `useAgentDemo` for the scripted agent transcript with Play, Pause and Replay (`components/landing/agents/AgentSession.tsx`); a one-time self-demonstration of a draggable callout (`components/landing/edit/callout-demo.ts`); a frame that narrows as its section scrolls past, snapped to 8 px steps so the chart re-lays out in steps (`components/landing/responsive/frame-scroll.ts`); and a scroll-driven house-style scrub (`components/landing/styles/PresetScrub.tsx`). It has no simulated pointer, so that part is new.
+
+The new piece is a pointer player, `src/components/shared/demo-pointer/`, written in the phase 2 scaffold so every lane uses the same one:
+
+- A section's script is data in `src/landing/<id>.ts`: a list of steps, `move(target)`, `click(target)`, `type(target, text)`, `wait(ms)` and `settle()` (wait for the chart's redraw). A target is a role and accessible name inside the island, the same way the tests find elements, so a renamed control breaks the script's test instead of silently missing.
+- The player draws an `aria-hidden` arrow cursor and moves it with GSAP. A click calls the control's real handler, so every change goes through `studio-demo.ts`'s `runOperation` and the chart redraws through `mountVisualization`. The chart's own transition comes from OpenChart and the spec's `animation` settings; the site never tweens, overlays or crossfades a chart (`DESIGN.md` rule 6). Typing sets the field one character at a time through the island's state.
+- It starts when the island is half in view, pauses when it leaves the viewport or the tab is hidden, and plays once per page view. It never loops.
+- The moment the reader presses, clicks or types inside the demo, the script stops where it is and the controls are theirs. A small Replay button restarts it.
+- Under reduced motion, or before GSAP loads, or if it fails to load, there is no cursor: the island shows the script's end state, which is also what the server renders, so readers without JavaScript see the same thing.
+- A script never causes a side effect a reader didn't ask for. During playback, PNG, SVG, CSV and embed buttons show their pressed state and a "Saved revenue.png" status but download nothing, and editor links are never followed. A real click downloads.
+- The player never moves focus and never scrolls the page.
+
+Beats per section, each a few seconds long:
+
+| Id | What plays |
+| --- | --- |
+| `desk` | The pointer clicks Broadsheet in the Theme list, the chart restyles and the Undo button's description becomes "Apply theme “Broadsheet”"; it clicks Wire, then Undo, and the chart returns to Broadsheet |
+| `data` | The sample CSV fills the paste box a row at a time, the column types appear ("party is text, seats is a number"), the three suggestions arrive with their reasons, and the pointer picks Bars so the chart draws with OpenChart's entrance |
+| `refine` | The pointer clicks the chart's title, the selection outline appears and the Title field opens; it selects the text, types a new title, and the chart updates when the field commits, then clicks size L |
+| `annotate` | The pointer clicks Amazon's line and greys the others, clicks the 2024 point and types the note; the note appears with its connector |
+| `tables` | The pointer types "a" into the table's search and the rows filter, then clicks the 2024 header and the rows re-sort |
+| `agents` | The OpenChart pattern unchanged: the assistant pane types its request and streams the reply while the chart gains the highlight and note; the Claude Code pane types its command; the Undo list fills with "(Claude Code)" steps. Play, Pause and Replay as on the OpenChart site |
+| `themes` | Scroll-driven, from `PresetScrub`: as the section scrolls past, the chart steps from Clarity to Broadsheet to Wire, each a full redraw by OpenChart |
+| `publish` | Scroll-driven, from `ResizeFrame`: the frame narrows from Desktop to Phone width and the chart re-lays out; then the pointer presses PNG and the status shows, without a download |
+| `run` | No pointer. The selected tab's command types itself out once when the section comes into view |
+
+Test cases for the player, in the phase 2 scaffold: every step's target resolves in its island; the state after a full play equals the server-rendered state; a real pointer press mid-script stops it and leaves the controls working; under reduced motion no cursor renders and the end state shows at once; an island off-screen does not start; no download and no navigation happen during playback; focus and scroll position are unchanged after a play. Timing is pure (`compileScript(steps) -> timeline`) and unit-tested; the rest are browser tests.
 
 ## Docs
 
@@ -187,7 +219,7 @@ Depends on: phase 1
 | c | M | apps/site/src/components/landing/agents/, apps/site/src/landing/agents.ts | contracts, openchart/site agents section | apps/site/src/components/landing/agents/agents.test.tsx | sonnet | pending | | agents tests pass |
 | d | M | apps/site/src/components/landing/themes/, apps/site/src/components/landing/publish/, apps/site/src/landing/themes.ts, apps/site/src/landing/publish.ts | contracts, openchart/site responsive and publish sections | apps/site/src/components/landing/themes/themes.test.tsx, apps/site/src/components/landing/publish/publish.test.tsx | opus | pending | | themes and publish tests pass |
 
-(Scaffold: `src/lib/studio-demo.ts` implemented, `copy.ts` with every heading, `index.astro` wiring every section, `site.islands` updated, and the section tests. Lanes pair sections that share one demo mechanism: theme redraw and width redraw both go through `specFor`. Full briefs are written during phase 1.)
+(Scaffold: `src/lib/studio-demo.ts` implemented, `copy.ts` with every heading, `index.astro` wiring every section, `site.islands` updated, the pointer player in `src/components/shared/demo-pointer/` with its test cases (see "Motion"), and the section tests. Each lane writes its sections' scripts and beats from the Motion table, and its tests include "the script's targets resolve" and "the end state equals the server render" for each section. Lanes pair sections that share one demo mechanism: theme redraw and width redraw both go through `specFor`. Full briefs are written during phase 1.)
 
 ### Phase 3: docs pages and the launch post
 
@@ -227,3 +259,4 @@ Pending user actions after merge (only Riley can do these): change the existing 
   9. Test-case gaps filled (gate order, page-text scoping, the `../apps/api` link, a 360px overflow case, the editor link's browser test).
   10. Lane 1/a resized to L and ordered spikes-first; phase 2 lanes regrouped by shared mechanism with tests and done-when filled; phase 4 now depends on phase 1 only.
 - 2026-12-03: Riley: the editor is served from `/` today and must move to its own route. Decision 1 rewritten to the site at `/` and the editor at `/app/` on the same origin (keeps saved charts), with a host-wide `script-src 'self'`, bundled PostHog without external loading, the legacy hash forwarder, callback 301s and one assembled deploy directory. The separate-host option A is dropped; `app.studio.steamfield.io` stays as the alternative. Phase 4 lanes a and b rewritten to match.
+- 2026-12-03: Riley asked for animated demos with a simulated pointer that clicks, types and makes charts animate, as on the OpenChart site; not in the mocks. Added the Motion section (shared pointer player in the phase 2 scaffold, beats per section, reduced-motion and no-side-effect rules, test cases), reusing the OpenChart site's GSAP gate, sequencer, scroll-driven resize frame and style scrub. Landing table headings updated to the deslopped canvas copy.
