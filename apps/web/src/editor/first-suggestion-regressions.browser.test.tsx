@@ -14,7 +14,7 @@ test('an unsupported dropped file shows a refusal and the next paste still start
     .element(studio.getByRole('alert'))
     .toHaveTextContent('Could not create the chartChoose a CSV, TSV, XLSX or JSON file.');
   expect(location.hash).toBe('#/new');
-  await studio.getByRole('textbox', { name: 'Or paste data' }).fill('region,sales\nWest,2\nEast,3');
+  await studio.getByRole('textbox', { name: 'Your data' }).fill('region,sales\nWest,2\nEast,3');
   await studio.getByRole('button', { name: 'Create chart' }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))

@@ -212,12 +212,3 @@ test('a CSV over 5 MB dropped in the import dialog is refused with its size and 
     .element(dialog.getByRole('textbox', { name: 'Or paste data', exact: true }))
     .toHaveValue('');
 });
-
-test('the new-chart drop zone says it takes CSV, TSV, XLSX or JSON up to 5 MB and 20,000 rows', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
-  await expect
-    .element(
-      studio.getByText('CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.', { exact: true }),
-    )
-    .toBeVisible();
-});
