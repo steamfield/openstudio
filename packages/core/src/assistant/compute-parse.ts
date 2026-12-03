@@ -86,6 +86,34 @@ function comparison(value: unknown, path: string): number | RelativeTimeRef {
   };
 }
 
+function predicateExample(input: Record<string, unknown>): string {
+  const field = typeof input.field === 'string' ? input.field : 'year';
+  const operators = ['comparison', 'operator', 'op'].filter((key) => key in input);
+  const aliases: Record<string, string> = {
+    equal: 'equal',
+    eq: 'equal',
+    '=': 'equal',
+    '==': 'equal',
+    '===': 'equal',
+    lt: 'lt',
+    '<': 'lt',
+    lte: 'lte',
+    '<=': 'lte',
+    gt: 'gt',
+    '>': 'gt',
+    gte: 'gte',
+    '>=': 'gte',
+    range: 'range',
+    oneOf: 'oneOf',
+    in: 'oneOf',
+    valid: 'valid',
+  };
+  const operator = operators.length === 1 ? input[operators[0]] : undefined;
+  if (typeof operator === 'string' && Object.hasOwn(aliases, operator) && 'value' in input)
+    return JSON.stringify({ field, [aliases[operator]]: input.value });
+  return JSON.stringify({ field, gte: 1990 });
+}
+
 function predicate(value: unknown, path: string): FilterPredicate {
   const input = at(value, path, readObject);
   const logical = ['and', 'or', 'not'].filter((key) => key in input);
@@ -96,7 +124,7 @@ function predicate(value: unknown, path: string): FilterPredicate {
   );
   if (tests.length === 0)
     throw new OperationInputError(
-      `“${path}” has no test. Give one of ${spoken(COMPARISONS, 'or')} with "field", or combine filters with and, or, not.`,
+      `“${path}” has no test: it has ${Object.keys(input).join(', ') || 'no keys'}. Put the comparison in the key, as in ${predicateExample(input)}, using one of ${spoken(COMPARISONS, 'or')}, or combine filters with and, or, not.`,
     );
   if (tests.length > 1) {
     const field = typeof input.field === 'string' ? input.field : 'column';
