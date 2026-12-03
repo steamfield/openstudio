@@ -360,6 +360,54 @@
    "w": 4640,
    "h": 2484,
    "title": "Local mode: library and editor with charts as files in a folder"
+  },
+  "NewChartEmpty.dc.html": {
+   "x": 0,
+   "y": 38324,
+   "w": 1440,
+   "h": 900,
+   "title": "New chart, one import box and the public-data card",
+   "expand": "fill"
+  },
+  "NewChartImport.dc.html": {
+   "x": 1520,
+   "y": 38324,
+   "w": 1440,
+   "h": 900,
+   "title": "New chart, a table pasted",
+   "expand": "fill"
+  },
+  "NewChartDrop.dc.html": {
+   "x": 3040,
+   "y": 38324,
+   "w": 1440,
+   "h": 900,
+   "title": "New chart, a file held over the box",
+   "expand": "fill"
+  },
+  "FindData.dc.html": {
+   "x": 4560,
+   "y": 38324,
+   "w": 1440,
+   "h": 1060,
+   "title": "Public data, results and a selected dataset",
+   "expand": "fill"
+  },
+  "AssistantReady.dc.html": {
+   "x": 6080,
+   "y": 38324,
+   "w": 1440,
+   "h": 900,
+   "title": "Assistant, connected and waiting for Send",
+   "expand": "fill"
+  },
+  "AssistantComposer.dc.html": {
+   "x": 7600,
+   "y": 38324,
+   "w": 1440,
+   "h": 900,
+   "title": "Data step, suggestions above the one composer",
+   "expand": "fill"
   }
  },
  "order": [
@@ -408,7 +456,13 @@
   "PhoneSheets.dc.html",
   "Assistant.dc.html",
   "AssistantNewChart.dc.html",
-  "LocalMode.dc.html"
+  "LocalMode.dc.html",
+  "NewChartEmpty.dc.html",
+  "NewChartImport.dc.html",
+  "NewChartDrop.dc.html",
+  "FindData.dc.html",
+  "AssistantReady.dc.html",
+  "AssistantComposer.dc.html"
  ],
  "notes": {
   "row1": {
@@ -830,6 +884,27 @@
    "w": 900,
    "size": "s",
    "text": "New. Spec: RFC 16 local mode (technical/16-local-mode.md), reviewed and signed off 2026-11-30; phase 0 on main, phases 1a and 1b not built. Follows its Interface table (store-words.ts copy per location), Errors table, 'The file-backed store' (misnamed and linked files) and CLI.\nDrawn: library strip with the folder path (Back up all and Import projects kept: they run over any ChartStore), the misnamed-files notice with its file names, a linked file as a damaged row, the folder conflict, the stopped notice, a failed write, disk full, the 1b in-place reload whose Undo tooltip reads 'Undo: change made outside the editor' (HistoryButtons' format), and the command's start lines and two refusals.\nProposed (not in the RFC): splitting the stopped and misnamed sentences into a notice title and body; no action buttons on the stopped notice (saving resumes on reconnect), and a save that fails while stopped does not move the one primary button off Proceed; a linked file is listed with status damaged and the reason 'Linked files are not opened.', so it counts as damaged, with no Download raw file (the server never opens links); no visible notice for the 1b reload, only the undo label.\nNotice actions sit under the text, as ui/Notice.tsx renders them; the older StorageFull board puts them beside it.\nLeft out: the MCP lines and paste command (phase 3, after RFC 19); --token's first-visit cookie (Open decision 7); the Import dialog's 'Your data stays on this computer.' and the other copy-only sites, which follow the RFC table as written. No Assistant button: RFC 19 is not built.\nCopy: the RFC's Interface table, itself marked proposed copy for this board."
+  },
+  "row15": {
+   "x": 0,
+   "y": 38024,
+   "text": "New chart and find data (sprint-new-chart)",
+   "kind": "title1",
+   "maxW": 9040
+  },
+  "note-NewChartEmpty": {
+   "x": 0,
+   "y": 39264,
+   "text": "Spec: proposed, plans/sprint-new-chart.md phases 2 to 4. Replaces \"New chart, no data yet\" and \"New chart, describe what you want to show\".\nBrand colors appear only as data ink: sample thumbnails, coverage bars, the strip on the public-data card.\nCopy: proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-FindData": {
+   "x": 4560,
+   "y": 39424,
+   "text": "Route #/new/find. The selected row and its detail share one panel surface; no leading rule.\nNothing is sent to a model from this screen.",
+   "w": 900,
+   "size": "s"
   }
  },
  "designSystems": [

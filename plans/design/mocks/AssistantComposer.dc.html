@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, and the model picker in the footer.">
+<title>Assistant, one composer with suggested charts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+:root{--brand-bar:#3d6fe0;--brand-point:#e8a23a;--brand-arc:#d1458f;--brand-area:#0a9cb5}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px; grid-template-columns: 336px minmax(0, 1fr) var(--inspector-w)">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" style="color: var(--ink); font-weight: 600; padding: 0 6px"><span class="os-topbar-title">State Median Household Income (ACS)</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none">Publish</a>
+    </nav>
+    <button class="os-btn" type="button" aria-pressed="true" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <aside id="assistant" aria-label="Assistant" style="display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></header>
+      <div role="log" aria-label="Conversation" style="display: flex; flex: 1; flex-direction: column; gap: var(--space-3); min-height: 0; padding: var(--space-3); overflow: auto">
+        <div role="group" aria-label="Suggested charts" style="display: flex; flex-direction: column; gap: var(--space-2)">
+          <div style="display: flex; align-items: baseline; justify-content: space-between"><h3 style="margin: 0; font: 600 12px/16px var(--font-sans)">Suggested charts</h3><button class="os-btn-text" type="button">Clear suggestions</button></div>
+          <button type="button" style="display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer"><span style="display: block; padding: 6px; background: var(--panel)"><svg viewBox="0 0 200 72" width="100%" height="48" preserveAspectRatio="none" aria-hidden="true"><rect x="8" y="10" width="172" height="10" fill="var(--brand-point)"/><rect x="8" y="26" width="128" height="10" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><rect x="8" y="42" width="96" height="10" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><rect x="8" y="58" width="60" height="10" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">DC and Massachusetts lead on household income</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Bars, sorted, top two highlighted</span></span></button><button type="button" style="display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer"><span style="display: block; padding: 6px; background: var(--panel)"><svg viewBox="0 0 200 72" width="100%" height="48" aria-hidden="true"><circle cx="30" cy="40" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="44" cy="34" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="52" cy="44" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="60" cy="38" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="68" cy="30" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="74" cy="42" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="82" cy="36" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="90" cy="46" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="96" cy="32" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="104" cy="40" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="112" cy="36" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="120" cy="44" r="3.5" fill="color-mix(in srgb, var(--line-control) 42%, var(--panel))"/><circle cx="168" cy="22" r="4" fill="var(--brand-arc)"/><circle cx="184" cy="34" r="4" fill="var(--brand-arc)"/></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Most states sit between $70,000 and $95,000</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Dot plot, one dot per state</span></span></button><button type="button" style="display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer"><span style="display: block; padding: 6px; background: var(--panel)"><svg viewBox="0 0 200 72" width="100%" height="48" preserveAspectRatio="none" aria-hidden="true"><polyline points="8,52 40,48 72,50 104,40 136,44 168,36 192,38" fill="none" stroke="color-mix(in srgb, var(--line-control) 55%, var(--panel))" stroke-width="1.5"/><polyline points="8,58 40,56 72,52 104,54 136,50 168,52 192,48" fill="none" stroke="color-mix(in srgb, var(--line-control) 55%, var(--panel))" stroke-width="1.5"/><polyline points="8,46 40,40 72,42 104,28 136,30 168,16 192,12" fill="none" stroke="var(--brand-bar)" stroke-width="2"/><rect x="189" y="9" width="6" height="6" fill="var(--brand-bar)"/></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Incomes rose in every state from 2023 to 2024</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Slope lines, 2023 to 2024</span></span></button>
+          <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Pick a chart to open it in the editor.</p>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line-strong); ">
+        
+        <label style="display: block"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Request</span><textarea class="os-textarea" rows="3" placeholder="Ask for a change, or ask about the data" style="">Which states gained the most since 2023?</textarea></label>
+        <p class="os-field-help" style="margin: 0">Enter sends. Shift+Enter starts a new line.</p>
+        <div style="display: flex; align-items: center; gap: var(--space-2)"><button class="os-btn-text" type="button" style="margin-right: auto">See what is sent</button><button class="os-btn" type="button">Suggest charts</button><button class="os-btn" type="button">Send</button></div>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">No rows are sent. A suggestion sends the column names and types.</p>
+        
+        <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
+      </div>
+      <footer style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Model"><span style="color: var(--ink)">DeepSeek: DeepSeek V4.1 Flash</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">This conversation: $0.005</p>
+        <div style="display: flex; align-items: center; gap: var(--space-2)"><p style="flex: 1; margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">OpenRouter key ••••c9cb, remembered on this device</p><button class="os-btn-text" type="button">Forget key</button></div>
+      </footer>
+  </aside>
+
+  <main style="display: flex; flex-direction: column; min-width: 0; min-height: 0">
+    <div class="os-deskbar"><span style="color: var(--muted); font-size: 12px; line-height: 16px">51 rows, 3 columns</span><div class="os-deskbar-end"><button class="os-btn" type="button">Import data</button></div></div>
+    <div style="overflow: auto; padding: var(--space-4)"><table class="os-grid" role="grid" aria-label="Data editor"><thead><tr><th class="os-grid-row" scope="col"></th><th scope="col" style="text-align: left">State</th><th scope="col" style="text-align: right">2023</th><th scope="col" style="text-align: right">2024</th></tr></thead><tbody><tr><th class="os-grid-row" scope="row">1</th><td>District of Columbia</td><td class="is-number">101,027</td><td class="is-number">106,287</td></tr><tr><th class="os-grid-row" scope="row">2</th><td>Massachusetts</td><td class="is-number">99,858</td><td class="is-number">104,828</td></tr><tr><th class="os-grid-row" scope="row">3</th><td>New Jersey</td><td class="is-number">99,781</td><td class="is-number">103,556</td></tr><tr><th class="os-grid-row" scope="row">4</th><td>Maryland</td><td class="is-number">98,461</td><td class="is-number">101,652</td></tr><tr><th class="os-grid-row" scope="row">5</th><td>Hawaii</td><td class="is-number">95,322</td><td class="is-number">98,317</td></tr><tr><th class="os-grid-row" scope="row">6</th><td>California</td><td class="is-number">95,521</td><td class="is-number">96,334</td></tr><tr><th class="os-grid-row" scope="row">7</th><td>New Hampshire</td><td class="is-number">96,838</td><td class="is-number">99,782</td></tr><tr><th class="os-grid-row" scope="row">8</th><td>Washington</td><td class="is-number">94,605</td><td class="is-number">97,970</td></tr><tr><th class="os-grid-row" scope="row">9</th><td>Colorado</td><td class="is-number">92,911</td><td class="is-number">95,470</td></tr><tr><th class="os-grid-row" scope="row">10</th><td>Utah</td><td class="is-number">91,750</td><td class="is-number">93,421</td></tr><tr><th class="os-grid-row" scope="row">11</th><td>Connecticut</td><td class="is-number">91,665</td><td class="is-number">93,760</td></tr><tr><th class="os-grid-row" scope="row">12</th><td>Alaska</td><td class="is-number">86,631</td><td class="is-number">89,740</td></tr></tbody></table></div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe" style="display: block">
+    <div class="os-inspector"><section class="os-section"><button class="os-section-head" type="button" aria-expanded="true"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg><span>Recipe</span><span class="os-section-meta">No steps</span></button><div class="os-section-body"><p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p></div></section></div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

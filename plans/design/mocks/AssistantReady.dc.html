@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="A chart opened from a public dataset after OpenData and a model are connected: the request sits in the one composer, no model is chosen and nothing has been sent.">
+<title>Assistant, set up and waiting for the author</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+:root{--brand-bar:#3d6fe0;--brand-point:#e8a23a;--brand-arc:#d1458f;--brand-area:#0a9cb5}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px; grid-template-columns: 336px minmax(0, 1fr) var(--inspector-w)">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" style="color: var(--ink); font-weight: 600; padding: 0 6px"><span class="os-topbar-title">State Median Household Income (ACS)</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none">Publish</a>
+    </nav>
+    <button class="os-btn" type="button" aria-pressed="true" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <aside id="assistant" aria-label="Assistant" style="display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></header>
+      <ol aria-label="Find data steps" style="display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: var(--space-3); list-style: none; border-bottom: 1px solid var(--line)"><li style="display: flex; gap: var(--space-2)"><span style="width: 12px; color: var(--muted); font-weight: 600">1</span><div style="display: flex; flex: 1; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 6px; font-weight: 600">OpenData<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--ink-2)"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Connected to OpenData</span></div><button class="os-btn-text" type="button" style="align-self: flex-start">Disconnect</button></li><li style="display: flex; gap: var(--space-2)"><span style="width: 12px; color: var(--muted); font-weight: 600">2</span><div style="display: flex; flex: 1; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 6px; font-weight: 600">Model<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--ink-2)"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Connected to OpenRouter</span></div><button class="os-btn-text" type="button" style="align-self: flex-start">Change</button></li></ol>
+      <p style="margin: 0; padding: var(--space-3); color: var(--muted); font: 500 11px/14px var(--font-sans)">Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to your model provider.</p>
+      <div style="flex: 1"></div>
+      <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line-strong); background: var(--accent-wash)">
+        <p style="margin: 0; color: var(--ink)">Ready when you are. This request uses <strong style="font-weight: 600">State Median Household Income (ACS)</strong>. Edit it, choose a model below, then send.</p>
+        <label style="display: block"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Request</span><textarea class="os-textarea" rows="3" placeholder="Describe the data you want" style="outline: 2px solid var(--accent); outline-offset: 2px">Median household income by state</textarea></label>
+        <p class="os-field-help" style="margin: 0">Enter sends. Shift+Enter starts a new line.</p>
+        <div style="display: flex; align-items: center; gap: var(--space-2)"><button class="os-btn-text" type="button" style="margin-right: auto">See what is sent</button><button class="os-btn" type="button" disabled>Send</button></div>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">No rows are sent.</p>
+        <p style="margin: 0; color: var(--ink); font-size: 12px; line-height: 16px">Choose a model to send.</p>
+        <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
+      </div>
+      <footer style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Model"><span style="color: var(--muted)">Choose a model</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        
+        <div style="display: flex; align-items: center; gap: var(--space-2)"><p style="flex: 1; margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">OpenRouter key ••••c9cb, remembered on this device</p><button class="os-btn-text" type="button">Forget key</button></div>
+      </footer>
+  </aside>
+
+  <main style="display: flex; flex-direction: column; min-width: 0; min-height: 0">
+    <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-8)">
+      <h2 style="margin: 0; font: 500 20px/26px var(--font-display); letter-spacing: -0.01em">This chart is waiting for its data</h2>
+      <p style="margin: 0; max-width: 44ch; color: var(--ink-2); font-size: 14px; line-height: 20px">Its rows appear here when you use the assistant's data plan. To use your own data instead, paste a table or choose Import data.</p>
+      <div style="padding-top: var(--space-2)"><button class="os-btn" type="button">Import data</button></div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe" style="display: block">
+    <div class="os-inspector"><section class="os-section"><button class="os-section-head" type="button" aria-expanded="true"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg><span>Recipe</span><span class="os-section-meta">No steps</span></button><div class="os-section-body"><p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p></div></section></div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

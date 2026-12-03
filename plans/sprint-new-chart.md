@@ -6,7 +6,7 @@ Started: 2026-12-02 23:20 (epoch 1796276068). Timebox: none. Landing branch: spr
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (not timed). Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4`. Typecheck: `bun run typecheck`.
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
-Progress: scaffold committed; phase 1 lane a running on Codex (foreman run nc-1a).
+Progress: phase 1 merged (6cf9587), full gate running; phase 2 lane a next on Codex. Boards for phases 2 to 4 are on the mock canvas.
 
 Lanes run on Codex through foreman (gpt-6.1-sol or gpt-6.1-terra, never 6.2), one contract per lane written from the brief here. Codex's in-run review is dropped; lanes touching state get an opus `ce:code-reviewer` lane review, and one final review covers the whole diff. Lanes run only their filtered tests, once. The orchestrator draws the mock boards.
 
@@ -73,7 +73,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/web/src/assistant/ReplyText.tsx`, `apps/web/src/assistant/reply-text.browser.test.tsx`, `apps/web/src/assistant/Conversation.tsx`, `apps/web/src/assistant/ReplyChanges.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/conversation.browser.test.tsx`, `apps/web/src/styles/`, `DESIGN.md` | `DESIGN.md`, `.claude/rules/testing.md`, `apps/web/src/ui/CodeBlock.tsx`, `apps/web/src/ui/ColorChips.tsx` | | gpt-6.1-sol | running | foreman/nc-1a | reply-text and conversation tests pass |
+| a | M | `apps/web/src/assistant/ReplyText.tsx`, `apps/web/src/assistant/reply-text.browser.test.tsx`, `apps/web/src/assistant/Conversation.tsx`, `apps/web/src/assistant/ReplyChanges.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/conversation.browser.test.tsx`, `apps/web/src/styles/`, `DESIGN.md` | `DESIGN.md`, `.claude/rules/testing.md`, `apps/web/src/ui/CodeBlock.tsx`, `apps/web/src/ui/ColorChips.tsx` | | gpt-6.1-sol | merged | foreman/nc-1a | reply-text and conversation tests pass |
 
 #### Lane a brief
 

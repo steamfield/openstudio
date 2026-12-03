@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The public-data search on its own route: result rows with the years each covers, and the selected dataset with its facts, limitations and columns beside them.">
+<title>Public data, results and a selected dataset</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+:root{--brand-bar:#3d6fe0;--brand-point:#e8a23a;--brand-arc:#d1458f;--brand-area:#0a9cb5}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="min-height: 100vh; height: auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <span class="os-topbar-title">Untitled chart</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="NewChartImport.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <span class="os-step" style="color: var(--muted)">Visualize</span>
+      <span class="os-step" style="color: var(--muted)">Publish</span>
+    </nav>
+  </header>
+
+  <main>
+    <div style="box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--space-8) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6)">
+      <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+        <nav aria-label="Breadcrumb" style="display: flex; gap: var(--space-2); color: var(--muted); font-size: 12px; line-height: 16px"><a class="os-link" href="NewChartImport.dc.html" style="color: var(--ink-2)">New chart</a><span aria-hidden="true">/</span><span>Public data</span></nav>
+        <h1 style="margin: 0; color: var(--ink); font: 500 28px/34px var(--font-display); letter-spacing: -0.01em">Public data</h1>
+        <form style="display: flex; gap: var(--space-2); max-width: 720px">
+          <span class="os-input-wrap" style="flex: 1; min-width: 0; width: auto"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" aria-label="Search public data" value="Median household income by state"></span>
+          <button class="os-btn" type="button">Search</button>
+        </form>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: -10px"><button class="os-btn os-btn-ghost" type="button">Unemployment rate since 2000</button><button class="os-btn os-btn-ghost" type="button">Median household income by state</button><button class="os-btn os-btn-ghost" type="button">US electricity generation by source</button></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) 456px; gap: 0; align-items: stretch; border-top: 1px solid var(--line-strong)">
+        <section aria-label="Results" style="display: flex; flex-direction: column; min-width: 0">
+          <p role="status" style="margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong); color: var(--muted); font: 500 11px/14px var(--font-sans)">6 datasets found. The bar shows the years each one covers, from 1980 to today.</p>
+          <ul role="listbox" aria-label="Search results" style="margin: 0; padding: 0; list-style: none">
+          <li role="option" aria-selected="true" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--panel)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">State Median Household Income (ACS)</span><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">2010–2024</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 2010 to 2024"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="86.1" y="1" width="40.2" height="6" fill="var(--brand-bar)"/></svg></span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">United States Census Bureau · 728 rows · Yearly · States</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">Median household income for every state and DC, one row per state and year. Values are in the dollars of each year.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">state</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">year</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">median_household_income</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">margin_of_error</span></span>
+          </li>
+          <li role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">Real Median Household Income by State</span><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">1984–2024</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 1984 to 2024"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="11.5" y="1" width="114.8" height="6" fill="var(--brand-bar)"/></svg></span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Federal Reserve Economic Data · 2,091 rows · Yearly · States</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">The same measure adjusted for inflation, so years can be compared directly. Built from the Current Population Survey.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">state</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">date</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">value</span></span>
+          </li>
+          <li role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">Nominal Median Household Income</span><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">1984–2025</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 1984 to 2025"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="11.5" y="1" width="117.7" height="6" fill="var(--brand-bar)"/></svg></span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Federal Reserve Economic Data · 42 rows · Yearly · National</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">One national figure per year, in the dollars of that year. In 1984 it was about $25,000; by 2023 it had passed $74,000.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">date</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">value</span></span>
+          </li>
+          <li role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">American Community Survey 5-Year Estimates</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">No period</span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">United States Census Bureau · 52 rows · States</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">Five-year rolling estimates of who lives where and what they earn, released every year for each state.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">state</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">population</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">median_income</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">poverty_rate</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">+6 more</span></span>
+          </li>
+          <li role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">Household Income by County (SAIPE)</span><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">1989–2023</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 1989 to 2023"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="25.8" y="1" width="97.6" height="6" fill="var(--brand-bar)"/></svg></span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">United States Census Bureau · 203,795 rows, too large to chart directly · Yearly · Counties</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">Model-based income and poverty estimates for every county. The assistant can narrow it to one state or one year.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">county</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">state</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">year</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">median_income</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">+3 more</span></span>
+          </li>
+          <li role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong)">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">Personal Income per Capita by State</span><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">1929–2025</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 1929 to 2025"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="0.0" y="1" width="129.1" height="6" fill="var(--brand-bar)"/></svg></span></div>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Bureau of Economic Analysis · 4,896 rows · Yearly · States</span>
+            <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">Total personal income divided by population. A different measure from household income: it counts every source of income.</p>
+            <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)"><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">state</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">year</span><span style="padding: 1px 6px; border: 1px solid var(--line); color: var(--ink-2); font: 400 11px/14px var(--font-mono)">per_capita_income</span></span>
+          </li>
+          </ul>
+        </section>
+
+        <aside aria-label="Selected dataset" style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); background: var(--panel)">
+          <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <h2 style="margin: 0; color: var(--ink); font: 500 20px/26px var(--font-display); letter-spacing: -0.01em">State Median Household Income (ACS)</h2>
+            <span style="display: flex; align-items: baseline; justify-content: space-between; color: var(--ink-2)">United States Census Bureau <a class="os-link" href="#" style="font-size: 12px; line-height: 16px">View on OpenData</a></span>
+          </div>
+          <dl style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px var(--space-3); margin: 0; padding: var(--space-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); align-items: center"><div style="display: contents"><dt style="color: var(--muted); font-size: 12px; line-height: 16px">Rows</dt><dd style="margin: 0; color: var(--ink)"><span style="font: 400 12px/18px var(--font-mono)">728</span></dd></div><div style="display: contents"><dt style="color: var(--muted); font-size: 12px; line-height: 16px">Period</dt><dd style="margin: 0; color: var(--ink)"><span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); font: 400 11px/14px var(--font-mono)">2010–2024</span><svg width="132" height="8" viewBox="0 0 132 8" role="img" aria-label="Covers 2010 to 2024"><rect x="0" y="3" width="132" height="2" fill="var(--line)"/><rect x="86.1" y="1" width="40.2" height="6" fill="var(--brand-bar)"/></svg></span></dd></div><div style="display: contents"><dt style="color: var(--muted); font-size: 12px; line-height: 16px">Every</dt><dd style="margin: 0; color: var(--ink)">Year</dd></div><div style="display: contents"><dt style="color: var(--muted); font-size: 12px; line-height: 16px">Geography</dt><dd style="margin: 0; color: var(--ink)">States and DC</dd></div><div style="display: contents"><dt style="color: var(--muted); font-size: 12px; line-height: 16px">Updated</dt><dd style="margin: 0; color: var(--ink)">Mar 24, 2026</dd></div></dl>
+          <p style="margin: 0; color: var(--ink-2)">What a typical household brings in per year in each state. This is the middle point, where half earn more and half earn less, for every state going back 15 years.</p>
+          <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <h3 style="margin: 0; font: 600 12px/16px var(--font-sans)">Limitations</h3>
+            <ul style="margin: 0; padding-left: 16px; color: var(--ink-2)"><li>Values are in the dollars of each year and are not adjusted for inflation.</li><li>The 2020 release is experimental because of low survey response.</li></ul>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+            <h3 style="margin: 0; font: 600 12px/16px var(--font-sans)">Columns</h3>
+            <table style="width: 100%; border-collapse: collapse"><thead><tr><th scope="col" style="padding: 0 var(--space-3) 5px 0; border-bottom: 1px solid var(--line-strong); text-align: left; color: var(--ink-2); font: 600 12px/16px var(--font-sans)">Name</th><th scope="col" style="padding: 0 var(--space-3) 5px 0; border-bottom: 1px solid var(--line-strong); text-align: left; color: var(--ink-2); font: 600 12px/16px var(--font-sans)">Type</th><th scope="col" style="padding: 0 var(--space-3) 5px 0; border-bottom: 1px solid var(--line-strong); text-align: left; color: var(--ink-2); font: 600 12px/16px var(--font-sans); padding-right: 0">Sample values</th></tr></thead><tbody><tr><th scope="row" style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); font: 400 12px/16px var(--font-mono)">state</th><td style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 12px; line-height: 16px">Text</td><td style="padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: 400 11px/14px var(--font-mono)">Alabama, Alaska, Arizona</td></tr><tr><th scope="row" style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); font: 400 12px/16px var(--font-mono)">year</th><td style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 12px; line-height: 16px">Date</td><td style="padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: 400 11px/14px var(--font-mono)">2010, 2011, 2012</td></tr><tr><th scope="row" style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); font: 400 12px/16px var(--font-mono)">median_household_income</th><td style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 12px; line-height: 16px">Number</td><td style="padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: 400 11px/14px var(--font-mono)">42081, 64635, 50448</td></tr><tr><th scope="row" style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); font: 400 12px/16px var(--font-mono)">margin_of_error</th><td style="padding: 5px var(--space-3) 5px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 12px; line-height: 16px">Number</td><td style="padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: 400 11px/14px var(--font-mono)">312, 1104, 287</td></tr></tbody></table>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2)">
+            <div><button class="os-btn os-btn-primary" type="button">Use this dataset</button></div>
+            <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Opens a new chart with the assistant. Nothing is sent to a model until you send it.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
