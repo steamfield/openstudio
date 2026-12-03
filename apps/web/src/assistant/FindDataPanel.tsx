@@ -18,6 +18,7 @@ import type { AssistantSession, AssistantView } from './assistant-session';
 import { DataPlanCard } from './DataPlanCard';
 import { FindDataSteps } from './FindDataSteps';
 import { rememberAllowed } from './keys/vault';
+import { ReplyText } from './ReplyText';
 import { SetupCard } from './SetupCard';
 
 function OpenDataKeyForm({
@@ -100,6 +101,7 @@ function OpenDataKeyForm({
   );
 }
 
+/** Guides setup and renders progress, model prose and the proposed public-data plan. */
 export function FindDataPanel({
   openData,
   view,
@@ -285,7 +287,9 @@ export function FindDataPanel({
         </div>
       )}
       {data.reply && (
-        <p className="type-body whitespace-pre-wrap px-3 pb-3 text-ink">{data.reply}</p>
+        <article aria-label="Assistant reply" className="px-3 pb-3">
+          <ReplyText text={data.reply} />
+        </article>
       )}
       {data.completed && !data.running && !data.proposal && !data.error && !data.needs && (
         <form
