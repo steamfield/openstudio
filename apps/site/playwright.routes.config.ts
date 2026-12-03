@@ -2,6 +2,7 @@
  * Runs e2e/routes.spec.ts against the deploy folder `bun run build:deploy` assembles, served
  * by `wrangler dev` from the repository's own wrangler.jsonc, so the Workers rules under test
  * (`_headers`, `_redirects`, the 404 page, trailing slashes) are the ones production runs.
+ * Build it as production does, with a PostHog key: the spec checks where analytics stays off.
  *
  * The editor's script policy names `https://studio.steamfield.io/app/`, so the browser loads
  * that exact origin: wrangler serves HTTPS on a local port with its own certificate, and
@@ -24,10 +25,13 @@ if (!existsSync(assembled)) {
 }
 
 /**
- * wrangler's local state, kept out of the checkout and removed when the server exits. A fixed
- * name per port, since every Playwright process loads this file and only the server removes it.
+ * wrangler's working folder, outside the checkout, removed when the server exits. It writes
+ * scratch files (.wrangler/tmp) where it starts and local state (.wrangler/state) beside the
+ * config unless told otherwise, so it starts here and --persist-to puts the state here too.
+ * A fixed name per port, since every Playwright process loads this file and only the server
+ * removes it.
  */
-const stateDir = join(tmpdir(), `openstudio-routes-wrangler-${port}`);
+const wranglerDir = join(tmpdir(), `openstudio-routes-wrangler-${port}`);
 
 export default defineConfig({
   testDir: './e2e',
@@ -52,8 +56,11 @@ export default defineConfig({
   },
   webServer: {
     // The version the OpenChart site deploys with; wrangler is not a workspace dependency.
-    command: `trap 'rm -rf "${stateDir}"' EXIT
-bunx wrangler@4.166.0 dev --local-protocol https --ip 127.0.0.1 --port ${port} --persist-to "${stateDir}" --show-interactive-dev-session=false`,
+    // -c names the real config, whose assets directory resolves from the config's folder.
+    command: `trap 'rm -rf "${wranglerDir}"' EXIT
+mkdir -p "${wranglerDir}"
+cd "${wranglerDir}"
+bunx wrangler@4.166.0 dev -c "${join(repoRoot, 'wrangler.jsonc')}" --persist-to "${wranglerDir}/state" --local-protocol https --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`,
     cwd: repoRoot,
     url: `https://127.0.0.1:${port}/`,
     ignoreHTTPSErrors: true,

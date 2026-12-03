@@ -51,9 +51,13 @@ const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.n
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* Before anything loads: old editor links (/#/chart/...) move to /app/ (scripts/legacy-hash.ts). */}
+    {/*
+      The build moves Astro's CSP meta tag here, between the charset and everything else
+      (integrations/csp-first.ts), so the policy covers every script below it. Then, before
+      anything loads, old editor links (/#/chart/...) move to /app/ (scripts/legacy-hash.ts).
+    */}
     {path === '/' && <script is:inline set:html={legacyHashScript} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* Fixes the cascade layer order before any stylesheet loads (scripts/inline/layer-order.ts). */}
     <style is:inline set:html={layerOrderStyle} />
     <title>{pageTitle}</title>
@@ -105,7 +109,10 @@ const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.n
       // A build without a key ships no analytics and asks for no consent: this
       // branch is dropped while PUBLIC_POSTHOG_KEY is empty (dev, tests and CI).
       const key = import.meta.env.PUBLIC_POSTHOG_KEY;
-      if (key) {
+      // The landing page is forwarding an old editor link to /app/ (scripts/legacy-hash.ts):
+      // a page that is leaving sends no pageview and shows no banner.
+      const leaving = location.pathname === "/" && location.hash.startsWith("#/");
+      if (key && !leaving) {
         const consent = createSiteConsent();
         initAnalytics({
           key,

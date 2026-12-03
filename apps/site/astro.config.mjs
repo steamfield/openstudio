@@ -6,6 +6,7 @@ import tailwind from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
 import { site } from './src/config.ts';
+import { cspFirstIntegration } from './src/integrations/csp-first.ts';
 import { pagefindIntegration } from './src/integrations/pagefind.ts';
 import { shikiThemes } from './src/lib/code-themes.ts';
 import { docsHastPlugins, docsShikiTransformers } from './src/lib/markdown.ts';
@@ -29,9 +30,19 @@ if (productionBranch && !env.PUBLIC_POSTHOG_KEY) {
   );
 }
 
-/** Where analytics events go: the one host outside the site the CSP allows, and only when a key turns analytics on. */
-const analyticsHosts = env.PUBLIC_POSTHOG_KEY
-  ? [env.PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com']
+/** Where analytics events go, and only when a key turns analytics on. */
+const analyticsHost = env.PUBLIC_POSTHOG_KEY
+  ? env.PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
+  : undefined;
+/**
+ * The hosts outside the site the CSP lets analytics reach. On PostHog's US or EU cloud,
+ * posthog-js fetches the project's remote config from the region's assets host
+ * (https://us-assets.i.posthog.com/array/<key>/config); a self-hosted or proxied host
+ * serves both itself.
+ */
+const cloudRegion = analyticsHost?.match(/^https:\/\/(us|eu)\.i\.posthog\.com$/)?.[1];
+const analyticsHosts = analyticsHost
+  ? [analyticsHost, ...(cloudRegion ? [`https://${cloudRegion}-assets.i.posthog.com`] : [])]
   : [];
 
 export default defineConfig({
@@ -83,6 +94,9 @@ export default defineConfig({
       filter: (page) =>
         page.endsWith('/') && !page.includes('/404') && !page.includes('/blog/tags/'),
     }),
+    // Astro writes the CSP meta tag at the end of <head>; this moves it before the head's
+    // inline scripts, which a meta policy only covers when it comes first.
+    cspFirstIntegration(),
     // Last, so it indexes the finished output.
     pagefindIntegration(),
   ],
