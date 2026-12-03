@@ -11,6 +11,7 @@ import { Button } from '../ui';
  * the Data aside, the Visualize inspector and the Publish aside, and nothing
  * else renders a "Back" or "Proceed". Proceed is primary when `primaryAction`
  * is `proceed`, and secondary while another button or a render error leads.
+ * Renders nothing when neither destination exists, as on the waiting Data step.
  */
 
 /** Back and Proceed for the current route. */
