@@ -20,7 +20,7 @@ import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
 import {
   findDataTurn,
@@ -33,8 +33,13 @@ import { landingCopy } from '../src/landing/copy';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
 const absolute = (path: string) => new URL(path, site.url).href;
-const window = new Window();
-afterAll(() => window.happyDOM.close());
+// One window per test, closed after it: parsed documents stay referenced by their window,
+// so a single shared one grows past the 2 GB heap Cloudflare's build image gives Node.
+let window = new Window();
+afterEach(async () => {
+  await window.happyDOM.close();
+  window = new Window();
+});
 
 function page(root: string, path: string): Document {
   return new window.DOMParser().parseFromString(
