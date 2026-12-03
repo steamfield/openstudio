@@ -7,7 +7,7 @@ import { renderStudio } from '../test/studio';
 
 /** Pastes `text` into the new-chart screen and creates the chart, which opens on Data. */
 async function createFromPaste(studio: Studio, text: string) {
-  await studio.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(text);
+  await studio.getByRole('textbox', { name: 'Your data', exact: true }).fill(text);
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expect.element(studio.getByRole('region', { name: 'Data editor' })).toBeVisible();
 }

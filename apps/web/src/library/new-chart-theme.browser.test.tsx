@@ -95,7 +95,7 @@ test.each([
   if (source === 'sample')
     await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
   else if (source === 'paste field') {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   } else if (source === 'page paste') await paste(document.body, csv);
   else if (source === 'CSV file')
@@ -133,7 +133,7 @@ test.each([
   'paste field',
 ])('a default changed after opening New chart applies to the %s at birth', async (source) => {
   const studio = await renderStudio({ hash: '#/new' });
-  const field = studio.getByRole('textbox', { name: 'Or paste data' });
+  const field = studio.getByRole('textbox', { name: 'Your data' });
   await expect.element(field).toBeVisible();
   const { themes } = await openThemeStore();
   await themes.setDefaultId('broadsheet');
@@ -187,7 +187,7 @@ test.each([
     );
   else if (source === 'page paste') await paste(document.body, JSON.stringify(project.spec));
   else {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(JSON.stringify(project.spec));
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(project.spec));
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);
@@ -228,7 +228,7 @@ test.each([
   const text = JSON.stringify(revenueSpec);
   if (source === 'page paste') await paste(document.body, text);
   else {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);

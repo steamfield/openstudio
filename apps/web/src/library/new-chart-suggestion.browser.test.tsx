@@ -11,7 +11,7 @@ const rows =
   'year,company,revenue\n2021,Apple,10\n2021,Microsoft,20\n2022,Apple,12\n2022,Microsoft,22\n2023,Apple,14\n2023,Microsoft,24';
 
 async function pasteNew(studio: Studio, text: string) {
-  await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
+  await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
   await studio.getByRole('button', { name: 'Create chart' }).click();
 }
 
