@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
-// The acceptance tests read dist/ after `astro build`; `bun run build` runs them.
+// The acceptance tests (tests/*.test.ts) read dist/ after `astro build`; `bun run build` runs them.
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/build.test.ts'],
+    include: ['tests/*.test.ts'],
     testTimeout: 180_000,
   },
 });
