@@ -1,0 +1,16 @@
+# Workers static-asset response headers. The deploy assembly (phase 4) puts this file
+# at the root of the deployed folder, where Workers reads it.
+# HTML, feeds, text exports, the sitemaps and /pagefind/* keep the default
+# revalidating cache: pagefind.js and pagefind-entry.json are not content-hashed,
+# so they must revalidate.
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/blog/rss.xml
+  Content-Type: application/rss+xml; charset=utf-8
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY

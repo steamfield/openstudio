@@ -1,0 +1,48 @@
+---
+/**
+ * The OpenStudio mark for the header, animated: on page load the four OpenChart
+ * shapes drop in, bounce and settle on the front page of the stack, then the page
+ * behind fades in. The shapes are the small cut from brand/source/build.mjs (the same
+ * one the editor's top bar draws), each wrapped in the two groups that
+ * src/styles/brand-mark-motion.css animates; build.mjs writes that stylesheet, so
+ * there is no script and readers who prefer reduced motion get the still mark.
+ * Decorative: the wordmark beside it carries the name. Use it once per page.
+ */
+import '../styles/brand-mark-motion.css';
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 16 16"
+  aria-hidden="true"
+  class:list={["osb", className]}
+>
+  <g class="osb-page">
+    <path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path>
+  </g>
+  <g class="osb-bar-o">
+    <g class="osb-bar-i">
+      <path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path>
+    </g>
+  </g>
+  <g class="osb-point-o">
+    <g class="osb-point-i">
+      <circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle>
+    </g>
+  </g>
+  <g class="osb-arc-o">
+    <g class="osb-arc-i">
+      <path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path>
+    </g>
+  </g>
+  <g class="osb-area-o">
+    <g class="osb-area-i">
+      <path fill="var(--brand-area)" d="M7 16l5-5v5z"></path>
+    </g>
+  </g>
+</svg>

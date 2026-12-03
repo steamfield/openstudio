@@ -1,0 +1,180 @@
+/*
+ * The landing page's shared rhythm: how a section is spaced, how wide its
+ * container and text column run, the heading scale and the section head. Each section opens on the
+ * ticked `.rule-axis` from global.css. Spacing is padding inside each section,
+ * never margin between them, so the page's height is the sum of its sections.
+ * Section-specific styles live in their own files (landing-hero.css and one per
+ * section), except the closing `start` band, which is here.
+ */
+@reference "./global.css";
+
+@layer components {
+  /* The closing band: the panel surface after the run section, so it reads as the
+     page's end. It sits flush against the footer. */
+  .landing-start {
+    @apply bg-panel mt-24 py-20 lg:mt-32 lg:py-28;
+  }
+
+  .landing-start-grid {
+    @apply grid items-center gap-12 lg:grid-cols-12 lg:gap-8;
+  }
+
+  .landing-start-text {
+    @apply lg:col-span-5;
+  }
+
+  .landing-start-heading {
+    @apply text-ink font-display text-[2.5rem] leading-[1.05] font-medium tracking-[-0.02em] text-balance sm:text-[3.5rem];
+  }
+
+  .landing-start-lede {
+    @apply text-ink-2 mt-6 max-w-[30rem] text-lg leading-relaxed;
+  }
+
+  .landing-start-actions {
+    @apply mt-8 flex flex-wrap items-center gap-6;
+  }
+
+  .landing-start-docs {
+    @apply text-ink-2 hover:text-ink text-[15px] underline;
+  }
+
+  /* One landing section: the same space above every section's rule, and room
+     below the header when a link jumps to it. A section has no bottom padding:
+     the next one's top padding (or the footer's margin) is the whole gap, so no
+     boundary doubles into an empty band. */
+  .landing-section {
+    @apply scroll-mt-16 pt-16 sm:pt-20 lg:pt-28;
+  }
+
+  /* A PublishedFigure under a section head draws its own rule as a plain
+     hairline: the ticked rule belongs to the head. Compound selector: .pub-figure
+     resets margins at the same specificity. */
+  .pub-figure.figure-hairline {
+    @apply mt-10 lg:mt-14;
+  }
+
+  .figure-hairline > .rule-axis {
+    @apply border-line h-0 bg-none;
+  }
+
+  /* The 12-column page container, aligned with the header's edges. */
+  .landing-container {
+    @apply mx-auto w-full max-w-[90rem] px-5 sm:px-6 lg:px-8;
+  }
+
+  /* With scroll-driven motion, the section rule draws as it enters the viewport.
+     It is clipped, not scaled, so the ticks stay on the 12 columns while it draws. */
+  .landing-rule {
+    @apply mb-10 lg:mb-14;
+  }
+
+  @supports (animation-timeline: view()) {
+    /* Screen only: a printed page has no scroll position, so its rules would stay clipped. */
+    @media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+      .landing-rule {
+        /* Longhands keep Lightning CSS from folding the timeline into the shorthand. */
+        animation-name: landing-rule-draw;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        /* Done within the bottom seventh of the screen, so a rule in view at load is whole. */
+        animation-range: entry 0% cover 15%;
+      }
+    }
+  }
+
+  /* The page's one h1, in the hero. */
+  .landing-display {
+    @apply text-ink font-display text-[2.75rem] leading-[1.04] font-medium tracking-[-0.02em] text-balance sm:text-6xl lg:text-[4.25rem] lg:leading-[4.375rem];
+  }
+
+  .landing-lede {
+    @apply text-ink-2 mt-6 max-w-[36rem] text-lg leading-7;
+  }
+
+  /* A section's h2. */
+  .landing-heading {
+    @apply text-ink font-display max-w-[24ch] text-3xl leading-[1.12] font-medium tracking-[-0.015em] text-balance sm:text-[2.5rem] sm:leading-[2.75rem];
+  }
+
+  /* A section's head (SectionHead.astro): the h2 in seven of the twelve columns,
+     the lede beside it on the same row from 1024px. */
+  .section-head {
+    @apply grid gap-6 lg:grid-cols-12 lg:gap-8;
+  }
+
+  .section-head > .landing-heading {
+    @apply lg:col-span-7;
+  }
+
+  .section-head-lede {
+    @apply text-ink-2 max-w-[36rem] text-base leading-relaxed lg:col-span-5;
+  }
+
+  .section-head[data-layout="aside"] > .section-head-lede {
+    @apply max-w-[34rem] lg:col-span-4 lg:col-start-9 lg:self-end;
+  }
+
+  .section-head[data-layout="beside"] {
+    @apply lg:items-end;
+  }
+
+  .section-head[data-layout="beside"] > .section-head-lede {
+    @apply lg:pb-1;
+  }
+
+  .section-head[data-layout="feature"] {
+    @apply gap-y-8;
+  }
+
+  .section-head[data-layout="feature"] > .section-head-lede {
+    @apply text-[17px] lg:self-end;
+  }
+
+  /* A published figure (PublishedFigure.astro): rule, headline, deck, chart, source. */
+  .pub-figure {
+    @apply m-0 min-w-0;
+  }
+
+  .pub-figure-title {
+    @apply text-ink font-display mt-5 text-2xl leading-tight font-medium tracking-[-0.01em] text-balance sm:text-[1.75rem];
+  }
+
+  .pub-figure-deck {
+    @apply text-ink-2 mt-2 max-w-[60ch] text-[15px] leading-snug;
+  }
+
+  .pub-figure-body {
+    @apply mt-5;
+  }
+
+  .pub-figure-caption {
+    @apply border-line border-t pt-3;
+  }
+
+  .pub-figure-caption a {
+    @apply text-muted hover:text-ink underline decoration-1 underline-offset-2 transition-colors duration-150;
+  }
+}
+
+@keyframes landing-rule-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+:root {
+  /* The sections' shared transition curve. Soft and decisive: fast out of the
+     gate, a long settle, no overshoot (close to GSAP's expo.out). */
+  --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The start band meets the footer directly. Unlayered, so it outranks the footer's
+   `mt-24` utility. */
+main:has(> .landing-start:last-child) + footer {
+  margin-top: 0;
+}

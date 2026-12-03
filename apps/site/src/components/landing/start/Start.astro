@@ -1,0 +1,24 @@
+---
+/**
+ * The page's close: its own band on the panel surface, with the heading, one line,
+ * the "Open the editor" primary and a link to the first docs page. Phase 2 adds the
+ * picture of the editor's empty Data step beside it, linked to the editor.
+ */
+import { DOCS_HOME, site } from '../../../config';
+import { landingCopy } from '../../../landing/copy';
+---
+
+<section id="start" class="landing-start" aria-labelledby="start-title">
+  <div class="landing-container landing-start-grid" data-reveal>
+    <div class="landing-start-text">
+      <h2 id="start-title" class="landing-start-heading" data-motion="lift-md">
+        {landingCopy.headings.start}
+      </h2>
+      <p class="landing-start-lede" data-motion="lift-sm">{landingCopy.startLede}</p>
+      <p class="landing-start-actions" data-motion="lift-sm">
+        <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
+        <a class="landing-start-docs" href={DOCS_HOME}>Make your first chart</a>
+      </p>
+    </div>
+  </div>
+</section>

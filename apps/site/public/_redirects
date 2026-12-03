@@ -1,0 +1,5 @@
+# Workers static-asset redirects. The deploy assembly (phase 4, scripts/assemble-deploy.ts)
+# puts this file at the root of the deployed folder, where Workers reads it.
+
+/rss.xml /blog/rss.xml 301
+/feed.xml /blog/rss.xml 301

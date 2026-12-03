@@ -1,0 +1,15 @@
+/** MDX bodies as Markdown: the leading import block goes and everything else is kept as written. */
+import { describe, expect, it } from 'vitest';
+import { mdxToMarkdown } from './mdx-markdown';
+
+describe('mdxToMarkdown', () => {
+  it('drops the leading import block and keeps later lines that start with import', () => {
+    const body = 'import Callout from "../Callout.astro";\n\nText.\n\nimport is a keyword.';
+    expect(mdxToMarkdown(body)).toBe('Text.\n\nimport is a keyword.');
+  });
+
+  it('keeps a Demo-looking line as written, since nothing inlines demos', () => {
+    const body = 'Intro.\n\n<Demo id="tables/basic" />\n\nOutro.';
+    expect(mdxToMarkdown(body)).toBe(body);
+  });
+});

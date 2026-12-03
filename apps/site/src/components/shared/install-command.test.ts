@@ -1,0 +1,145 @@
+// @vitest-environment node
+/**
+ * Two RunOptions on one page, rendered from the real component and wired by
+ * install-command.ts: each switches on its own, Copy copies the command on
+ * show, and switching clears a failed copy's message. The clipboard is the one thing
+ * faked, since the browser owns it. Astro renders the component only in the
+ * node environment, so the DOM is a happy-dom Window installed as the globals.
+ */
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { Window } from 'happy-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { RunOption } from '../../landing/copy';
+import RunOptions from '../landing/run/RunOptions.astro';
+import { wireInstallCommands } from './install-command';
+
+const COMMANDS = [
+  'bun install --frozen-lockfile && bun run build',
+  'docker run --rm -p 8080:8080 openstudio',
+  'npx openstudio',
+];
+
+/** One link option then three command options, ids prefixed so two instances never share an id. */
+const optionsFor = (prefix: string): RunOption[] => [
+  {
+    id: `${prefix}-browser`,
+    label: 'In the browser',
+    action: { kind: 'link', href: '/app/', text: 'studio.steamfield.io/app' },
+    note: 'Your charts are saved in this browser.',
+  },
+  ...COMMANDS.map(
+    (command, index): RunOption => ({
+      id: `${prefix}-command-${index}`,
+      label: `Command ${index + 1}`,
+      action: { kind: 'command', command },
+      note: `Note ${index + 1}.`,
+    }),
+  ),
+];
+
+let markup = '';
+
+beforeAll(async () => {
+  const container = await AstroContainer.create();
+  const render = (prefix: string) =>
+    container.renderToString(RunOptions, { props: { options: optionsFor(prefix) } });
+  markup = (await render('first')) + (await render('second'));
+});
+
+let unwire = () => {};
+
+/** Installs a fresh happy-dom window as the browser globals the scripts read. */
+function installDom() {
+  const window = new Window({ url: 'https://studio.test/' });
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', window.document);
+  vi.stubGlobal('navigator', window.navigator);
+  vi.stubGlobal('location', window.location);
+  vi.stubGlobal('history', window.history);
+  const globals = [
+    'HTMLElement',
+    'HTMLDetailsElement',
+    'Element',
+    'Node',
+    'Range',
+    'CustomEvent',
+    'Event',
+    'KeyboardEvent',
+    'MutationObserver',
+  ] as const;
+  for (const name of globals) vi.stubGlobal(name, window[name]);
+  vi.stubGlobal('getSelection', () => window.getSelection());
+  return window;
+}
+
+function mount() {
+  installDom();
+  document.body.innerHTML = markup;
+  unwire = wireInstallCommands(document);
+  const [first, second] = [...document.querySelectorAll<HTMLElement>('[data-install-command]')];
+  if (!first || !second) throw new Error('Expected two install commands in the rendered markup.');
+  return { first, second };
+}
+
+const tab = (root: HTMLElement, label: string) =>
+  [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+    (node) => node.textContent?.trim() === label,
+  );
+
+/** The text of the panel on show: its command, or its link text. */
+const shown = (root: HTMLElement) =>
+  root.querySelector('[role="tabpanel"]:not([hidden]) .install-command-text')?.textContent?.trim();
+
+const copyButton = (root: HTMLElement) =>
+  root.querySelector<HTMLButtonElement>('[role="tabpanel"]:not([hidden]) [data-copy-command]');
+
+function stubClipboard(writeText: (text: string) => Promise<void>) {
+  const fake = vi.fn(writeText);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: fake }, configurable: true });
+  return fake;
+}
+
+afterEach(() => {
+  unwire();
+  vi.unstubAllGlobals();
+});
+
+describe('RunOptions', () => {
+  it('switches each set of options on its own', () => {
+    const { first, second } = mount();
+    expect([shown(first), shown(second)]).toEqual([
+      'studio.steamfield.io/app',
+      'studio.steamfield.io/app',
+    ]);
+    tab(first, 'Command 3')?.click();
+    expect(tab(first, 'Command 3')?.getAttribute('aria-selected')).toBe('true');
+    expect([shown(first), shown(second)]).toEqual([COMMANDS[2], 'studio.steamfield.io/app']);
+  });
+
+  it('copies the command on show', async () => {
+    const { first } = mount();
+    const writeText = stubClipboard(async () => {});
+    tab(first, 'Command 2')?.click();
+    copyButton(first)?.click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith(COMMANDS[1]);
+  });
+
+  it("clears a failed copy's message when the reader switches managers", async () => {
+    const { first } = mount();
+    stubClipboard(async () => {
+      throw new Error('Clipboard blocked');
+    });
+    // The library falls back to execCommand, which happy-dom lacks; make it fail too.
+    document.execCommand = () => false;
+    tab(first, 'Command 1')?.click();
+    copyButton(first)?.click();
+    const result = () =>
+      first.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) [data-copy-result]');
+    await vi.waitFor(() => expect(result()?.dataset.state).toBe('failed'));
+    const failedPanel = result();
+    tab(first, 'Command 2')?.click();
+    expect(failedPanel?.dataset.state).toBeUndefined();
+    expect(failedPanel?.textContent).toBe('');
+  });
+});

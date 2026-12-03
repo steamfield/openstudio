@@ -1,0 +1,16 @@
+---
+/**
+ * The post's lead picture as a wide hero above the fold, between the byline's
+ * ticked rule and the prose, never waiting on a reveal. Layout is in blog-hero.css.
+ */
+import '../../styles/blog-hero.css';
+
+interface Props {
+  lead: { src: string; alt: string };
+}
+const { lead } = Astro.props;
+---
+
+<figure data-blog-hero class="blog-hero">
+  <img src={lead.src} alt={lead.alt} decoding="async" />
+</figure>

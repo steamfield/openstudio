@@ -1,0 +1,20 @@
+---
+/**
+ * The landing page: the sections in the order of `LANDING_SECTION_IDS` in
+ * src/landing/copy.ts, each its own component. Sections sit directly in `<main>`
+ * with no wrapper or spacer, so the page is exactly as tall as its sections. The
+ * shared rhythm is in landing.css; each section imports its own styles.
+ */
+import Hero from '../components/landing/hero/Hero.astro';
+import Run from '../components/landing/run/Run.astro';
+import Start from '../components/landing/start/Start.astro';
+import { site } from '../config';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/landing.css';
+---
+
+<BaseLayout title={site.tagline} path="/">
+  <Hero />
+  <Run />
+  <Start />
+</BaseLayout>

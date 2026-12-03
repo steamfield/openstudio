@@ -1,0 +1,29 @@
+---
+/**
+ * The hero: the page's one h1, the lede, the "Open the editor" primary and "Run it
+ * yourself" (a link to the run section), and the license line. The headline's
+ * words lift in one after another and the rest follows as `lift-sm`
+ * (`@steamfield/ui/reveal`); without JavaScript everything shows as finished.
+ * Phase 2 adds the working desk beside the text.
+ */
+import { site } from '../../../config';
+import { landingCopy } from '../../../landing/copy';
+import '../../../styles/landing-hero.css';
+---
+
+<section id="top" class="landing-hero" aria-labelledby="hero-title">
+  <div class="landing-container landing-hero-grid">
+    <div class="landing-hero-text" data-reveal data-revealed>
+      <h1 id="hero-title" class="landing-display" data-motion="lift-md">{landingCopy.headline}</h1>
+      <p class="landing-lede" data-motion="lift-sm">{landingCopy.lede}</p>
+      <p class="landing-hero-actions" data-motion="lift-sm">
+        <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
+        <a class="btn" href="#run">Run it yourself</a>
+      </p>
+      <p class="landing-hero-license" data-motion="lift-sm">
+        {site.license} licensed, built on <a href={site.openchartUrl}>OpenChart</a>.
+        {" "}{landingCopy.license}
+      </p>
+    </div>
+  </div>
+</section>
