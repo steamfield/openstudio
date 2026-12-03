@@ -223,7 +223,7 @@ function SessionProbe({ ready }: { ready(value: SessionScreen): void }) {
         running={view.running}
         sendRows={view.sendRows}
         blocked={
-          view.connection.state !== 'connected' || !view.connection.model
+          !view.readOnly && (view.connection.state !== 'connected' || !view.connection.model)
             ? 'Choose a model to send'
             : undefined
         }

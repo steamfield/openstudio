@@ -348,7 +348,7 @@ export default function AssistantPanel({
           }
           onChange={setDraft}
           placeholder={
-            view.findData
+            view.findData && !waiting
               ? view.findData.proposal
                 ? 'Change something'
                 : 'Ask differently'
@@ -363,7 +363,9 @@ export default function AssistantPanel({
                 }
               : undefined
           }
-          blocked={connected && !connected.model ? 'Choose a model to send' : undefined}
+          blocked={
+            !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined
+          }
           context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
           disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}

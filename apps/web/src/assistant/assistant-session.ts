@@ -780,7 +780,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         conversationModel !== null &&
         (conversationModel.provider !== input.provider || conversationModel.model !== model)
       ) {
-        resetConversationForSwitch(input.provider, model, transcript.entries.length > 0);
+        resetConversationForSwitch(
+          input.provider,
+          model,
+          Boolean(model) && transcript.entries.length > 0,
+        );
       }
       activeClient = client;
       connection = { state: 'connected', key: keyLine, models, model };
@@ -1411,7 +1415,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       }
       if (!pressed || !connection.model || deps.commands.getState().access === 'viewer') {
         findDataWaitingForOwner = deps.commands.getState().access === 'viewer';
-        updateFindData({ needs: 'send', error: undefined, running: false });
+        updateFindData({
+          needs: findDataRun || pending.proposal ? undefined : 'send',
+          error: undefined,
+          running: false,
+        });
         return;
       }
       findDataWaitingForOwner = false;

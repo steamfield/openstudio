@@ -6,15 +6,15 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import {
   Button as AriaButton,
   TextField as AriaTextField,
-  Tooltip as AriaTooltip,
+  ButtonContext,
   TextArea,
-  TooltipTrigger,
 } from 'react-aria-components';
 import { Field, Icon, Popover, type TextAreaProps, TextField } from '../ui';
 import type { Connection } from './assistant-session';
@@ -51,6 +51,12 @@ export interface ComposerProps {
 /** Keeps focus in the request after sending or stopping, without taking it from the inspector. */
 export function Composer(props: ComposerProps) {
   const region = useRef<HTMLDivElement>(null);
+  const contextId = useId();
+  const blockedId = useId();
+  const description =
+    [props.context ? contextId : undefined, props.blocked ? blockedId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const lastFocusInPanel = useRef(false);
   useEffect(() => {
     const rememberFocus = (event: FocusEvent) => {
@@ -112,7 +118,16 @@ export function Composer(props: ComposerProps) {
       ref={region}
       className="mx-3 mb-3 flex shrink-0 flex-col gap-2 rounded-xs border border-line-control bg-canvas p-1 focus-within:focus-ring"
     >
-      {props.context && <p className="type-caption px-1 pt-1 text-muted">{props.context}</p>}
+      {props.context && (
+        <p id={contextId} className="type-caption px-1 pt-1 text-muted">
+          {props.context}
+        </p>
+      )}
+      {props.blocked && (
+        <span id={blockedId} className="sr-only">
+          {props.blocked}
+        </span>
+      )}
       {props.selected && (
         <p className="type-body text-ink">
           <span className="type-caption text-muted">Selected </span>
@@ -128,6 +143,7 @@ export function Composer(props: ComposerProps) {
         className="w-full min-w-0"
       >
         <TextArea
+          aria-describedby={description}
           rows={2}
           placeholder={props.placeholder ?? 'Ask for a change, or ask about the data'}
           className="type-body block min-h-12 w-full resize-y bg-transparent px-1 py-1 text-ink outline-none placeholder:text-muted placeholder:opacity-100 disabled:text-muted"
@@ -162,7 +178,7 @@ export function Composer(props: ComposerProps) {
         />
         {props.onSuggest && (
           <ComposerAction
-            blocked={props.blocked}
+            descriptionId={props.blocked ? blockedId : undefined}
             name={props.suggestLabel ?? 'Suggest charts'}
             tooltip={props.blocked ?? props.suggestLabel ?? 'Suggest charts'}
             icon="suggest"
@@ -177,7 +193,7 @@ export function Composer(props: ComposerProps) {
         )}
         {props.running && <AssistantAction name="Stop" icon="stop" onPress={props.onStop} />}
         <ComposerAction
-          blocked={props.blocked}
+          descriptionId={props.blocked ? blockedId : undefined}
           name="Send"
           tooltip={props.blocked ?? 'Send'}
           icon="send"
@@ -190,32 +206,15 @@ export function Composer(props: ComposerProps) {
   );
 }
 
-/** Shows the reason when the author hovers a disabled composer action. */
+/** Connects a composer action to its accessible explanation. */
 function ComposerAction({
-  blocked,
+  descriptionId,
   ...props
-}: ComponentProps<typeof AssistantAction> & { blocked?: string }) {
-  const triggerRef = useRef<HTMLSpanElement>(null);
-  const [hovered, setHovered] = useState(false);
-  if (!blocked) return <AssistantAction {...props} />;
+}: ComponentProps<typeof AssistantAction> & { descriptionId?: string }) {
   return (
-    <TooltipTrigger isOpen={hovered} onOpenChange={setHovered}>
-      <span
-        ref={triggerRef}
-        className="inline-flex"
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-      >
-        <AssistantAction {...props} disabled />
-      </span>
-      <AriaTooltip
-        triggerRef={triggerRef}
-        offset={4}
-        className="type-caption rounded-none bg-ink px-2 py-1 text-canvas"
-      >
-        {blocked}
-      </AriaTooltip>
-    </TooltipTrigger>
+    <ButtonContext.Provider value={{ 'aria-describedby': descriptionId }}>
+      <AssistantAction {...props} />
+    </ButtonContext.Provider>
   );
 }
 
@@ -230,6 +229,7 @@ function CustomModel({
   disabled: boolean;
 }) {
   const [draft, setDraft] = useState(model);
+  const label = model || 'Choose a model';
   const commit = () => {
     if (draft.trim()) onChoose(draft.trim());
     else setDraft(model);
@@ -242,11 +242,11 @@ function CustomModel({
       }}
       trigger={
         <AriaButton
-          aria-label={`Model: ${model}`}
+          aria-label={`Model: ${label}`}
           isDisabled={disabled}
-          className="type-caption flex h-control min-w-0 max-w-40 cursor-pointer items-center gap-1 px-1 text-ink-2 data-focus-visible:focus-ring data-disabled:text-muted"
+          className={`type-caption flex h-control min-w-0 max-w-40 cursor-pointer items-center gap-1 px-1 ${model ? 'text-ink-2' : 'text-accent'} data-focus-visible:focus-ring data-disabled:text-muted`}
         >
-          <span className="truncate">{model}</span>
+          <span className="truncate">{label}</span>
           <Icon name="caret-down" />
         </AriaButton>
       }

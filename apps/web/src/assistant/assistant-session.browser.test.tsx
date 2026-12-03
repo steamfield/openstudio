@@ -976,6 +976,40 @@ describe('createAssistantSession', () => {
     });
   });
 
+  it('changing provider waits for a model before adding exactly one transcript divider', async () => {
+    await deleteDB(KEYS_DATABASE);
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    stubProviderFetch((request, signal) => {
+      if (request.url.includes('openrouter.ai'))
+        return Response.json({
+          data: [{ id: 'review/model', name: 'Review model', supported_parameters: ['tools'] }],
+        });
+      return replayExchange(
+        request.url.endsWith('/models')
+          ? modelsRecording.exchanges[0]
+          : twoParallelCallsRecording.exchanges[1],
+        signal,
+      );
+    });
+    const session = await connectedSession(harness);
+    session.send('First question');
+    await expect.poll(() => session.view().running).toBe(false);
+    const earlier: EntryWithoutId[] = [
+      { role: 'you', text: 'First question' },
+      {
+        role: 'assistant',
+        text: 'Updated the title and y-axis title.',
+        changes: [],
+        status: 'done',
+      },
+    ];
+    expectTranscript(session, earlier);
+    await session.connect({ provider: 'openrouter', key: TEST_KEY, remember: false });
+    expectTranscript(session, earlier);
+    session.chooseModel('review/model');
+    expectTranscript(session, [...earlier, { role: 'divider', text: 'OpenRouter · review/model' }]);
+  });
+
   it('builds preview matching the exact request body sent to fetch without the key', async () => {
     await deleteDB(KEYS_DATABASE);
     const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
