@@ -1,15 +1,25 @@
 import { expect, type Page } from '@playwright/test';
 import { site } from '../src/config';
-import { landingCopy } from '../src/landing/copy';
+import { LANDING_SECTION_IDS, landingCopy } from '../src/landing/copy';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
+import { samplePostPages } from './posts';
 import { test } from './test';
 
 const INTRO = '/docs/get-started/introduction/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
-const POST = '/blog/introducing-openstudio/';
-const TAG = '/blog/tags/releases/';
-const PAGES = ['/', INTRO, LOCAL_MODE, '/blog/', POST, TAG, '/404.html'];
+// The first published post and its first tag, from src/content/blog; undefined while every
+// post is still a draft, which a production build leaves out.
+const { post: POST, tag: TAG } = samplePostPages();
+const PAGES = [
+  '/',
+  INTRO,
+  LOCAL_MODE,
+  '/blog/',
+  '/404.html',
+  ...(POST ? [POST] : []),
+  ...(TAG ? [TAG] : []),
+];
 
 function collectErrors(page: Page) {
   const errors: string[] = [];
@@ -18,6 +28,17 @@ function collectErrors(page: Page) {
   });
   page.on('pageerror', (error) => errors.push(error.message));
   return errors;
+}
+
+/**
+ * The landing page's sections in page order: the hero (`#top`) and one per id in
+ * `LANDING_SECTION_IDS`. Each is waited for, so a section the page lost fails here
+ * instead of passing an empty loop.
+ */
+async function landingSections(page: Page) {
+  const sections = ['top', ...LANDING_SECTION_IDS].map((id) => page.locator(`section#${id}`));
+  for (const section of sections) await expect(section).toHaveCount(1);
+  return sections;
 }
 
 /** CSP violations the page reports, collected from the moment it starts loading. */
@@ -63,7 +84,7 @@ test('a docs page with the phone menu passes axe with no console errors', async 
 
 test('no page breaks its content security policy, including with search open', async ({ page }) => {
   const violations = await collectViolations(page);
-  for (const path of ['/', POST]) {
+  for (const path of POST ? ['/', POST] : ['/', '/blog/']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     expect(await violations(), path).toEqual([]);
@@ -87,12 +108,17 @@ test('the theme choice persists from the landing page to the docs', async ({ pag
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 });
 
-for (const [path, current] of [
-  [INTRO, 'Docs'],
-  [POST, 'Blog'],
-  [TAG, 'Blog'],
+for (const [label, path, current] of [
+  [INTRO, INTRO, 'Docs'],
+  ['/blog/', '/blog/', 'Blog'],
+  ['a post', POST, 'Blog'],
+  ['a tag page', TAG, 'Blog'],
 ] as const) {
-  test(`${path} marks ${current} as the current section in the header`, async ({ page }) => {
+  test(`${label} marks ${current} as the current section in the header`, async ({ page }) => {
+    if (!path) {
+      test.skip(true, 'no post is published yet');
+      return;
+    }
     await page.goto(path);
     const nav = page.locator('body > header').getByRole('navigation', { name: 'Main' });
     await expect(nav.getByRole('link', { name: current, exact: true })).toHaveAttribute(
@@ -102,6 +128,21 @@ for (const [path, current] of [
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   });
 }
+
+test('the blog index says so when no post is published', async ({ page }) => {
+  test.skip(POST !== undefined, 'a post is published');
+  await page.goto('/blog/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+  await expect(page.getByText('No posts yet.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+});
+
+test('the blog index links the published post', async ({ page }) => {
+  test.skip(POST === undefined, 'no post is published yet');
+  await page.goto('/blog/');
+  await expect(page.getByText('No posts yet.', { exact: true })).toBeHidden();
+  await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
+});
 
 test("the hero's two buttons lead to the editor and the run section", async ({ page }) => {
   await page.goto('/');
@@ -123,8 +164,13 @@ test('the docs page outline marks the heading being read', async ({ page, isMobi
     'aria-current',
     'page',
   );
-  const docker = rail.getByRole('link', { name: 'Docker', exact: true });
-  const flags = rail.getByRole('link', { name: 'Flags', exact: true });
+  // The outline is the current page's own sub-list. The rail also lists the Docker page
+  // (Self-hosting), so the headings are looked up inside this page's entry.
+  const outline = rail.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: 'Local mode', exact: true }),
+  });
+  const docker = outline.getByRole('link', { name: 'Docker', exact: true });
+  const flags = outline.getByRole('link', { name: 'Flags', exact: true });
   await page
     .getByRole('heading', { name: /^Docker/ })
     .evaluate((heading) => heading.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -195,9 +241,7 @@ test.describe('with reduced motion', () => {
 
   test('every landing section is visible without scrolling it into view', async ({ page }) => {
     await page.goto('/');
-    // The hero, run and start, so an empty list can't pass.
-    await expect(page.locator('main section')).toHaveCount(3);
-    for (const section of await page.locator('main section').all()) {
+    for (const section of await landingSections(page)) {
       await expect(section).toHaveCSS('opacity', '1');
       for (const moving of await section.locator('[data-motion]').all()) {
         await expect(moving).toHaveCSS('opacity', '1');
@@ -215,8 +259,7 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('h1')).toBeVisible();
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('link', { name: 'Open the editor' })).toBeVisible();
-    await expect(page.locator('main section')).toHaveCount(3);
-    for (const section of await page.locator('main section').all()) {
+    for (const section of await landingSections(page)) {
       await section.scrollIntoViewIfNeeded();
       await expect(section).toHaveCSS('opacity', '1');
       for (const moving of await section.locator('[data-motion]').all()) {
@@ -225,7 +268,7 @@ test.describe('without JavaScript', () => {
     }
   });
 
-  test('the docs menu opens and a post shows all of its text', async ({ page, isMobile }) => {
+  test('the docs menu opens', async ({ page, isMobile }) => {
     await page.goto(INTRO);
     if (isMobile) {
       await page.getByText('Docs menu').click();
@@ -233,7 +276,11 @@ test.describe('without JavaScript', () => {
     } else {
       await expect(page.getByRole('navigation', { name: 'Docs', exact: true })).toBeVisible();
     }
-    await page.goto(POST);
+  });
+
+  test('a post shows all of its text', async ({ page }) => {
+    test.skip(POST === undefined, 'no post is published yet');
+    await page.goto(POST as string);
     const article = page.locator('article');
     await expect(article.locator('h1')).toBeVisible();
     for (const block of await article.locator('.docs-prose > p, .docs-prose > h2').all()) {
