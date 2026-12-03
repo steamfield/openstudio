@@ -11,7 +11,7 @@ Design boards: the `OpenStudio site: landing page look and feel` canvas, https:/
 
 Status: APPROVED to build 2026-12-03. The design artifact is signed off (Riley: "the design artifact is complete") and Decision 1 is taken (the editor moves to `/app/`, Riley's request). Decision 2 is still open, so the `run` section ships without the local-mode and Docker tabs until Riley answers it. A second plan critique runs before the scaffold (see Log). Riley pre-approved the end of the run (2026-12-03): after a ce:code-reviewer final review finds it production ready, merge to main, remove the worktree and push main to deploy.
 
-Progress (updated at every landing, here and in the plans/README.md row): phase 1 done and tagged `landing-phase-1` (the copied and pruned site, rebrand, repository docs, blog, CSP, analytics, e2e, CI job, `DESIGN.md` Site section, boundary and lane review fixes). Phase 2 next.
+Progress (updated at every landing, here and in the plans/README.md row): phase 1 done and tagged `landing-phase-1` (the copied and pruned site, rebrand, repository docs, blog, CSP, analytics, e2e, CI job, `DESIGN.md` Site section, boundary and lane review fixes). Phase 2 in progress: scaffold committed (`studio-demo.ts`, section stubs wired in `index.astro`, `ASSISTANT_LABEL_PREFIX` in core, stored OpenData rows in `src/landing/opendata.ts`); the pointer player and lanes c and d running, lanes a and b wait on the player.
 
 ## Spec
 
