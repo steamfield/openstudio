@@ -1,61 +1,16 @@
 /** Describes the read-only computation tool and its accepted transform operations. */
+import {
+  AGGREGATES,
+  ANALYTICS,
+  RELATIVE_TIME_UNITS,
+  TIME_UNITS,
+  type TRANSFORM_KEYS,
+} from './compute-parse';
 import type { JsonSchema } from './json-schema';
 
-/** Accepted computation arithmetic. */
-export const ARITHMETIC = [
-  '+',
-  '-',
-  '*',
-  '/',
-  'abs',
-  'round',
-  'floor',
-  'ceil',
-  'log',
-  'sqrt',
-] as const;
-/** Accepted computation aggregates. */
-export const AGGREGATES = [
-  'count',
-  'sum',
-  'mean',
-  'median',
-  'min',
-  'max',
-  'variance',
-  'stdev',
-  'distinct',
-  'q1',
-  'q3',
-] as const;
-/** Accepted computation analytics. */
-export const ANALYTICS = [
-  'lag',
-  'lead',
-  'diff',
-  'pct_change',
-  'cumsum',
-  'rank',
-  'first_value',
-] as const;
-/** Accepted computation time units. */
-export const TIME_UNITS = [
-  'year',
-  'quarter',
-  'month',
-  'week',
-  'day',
-  'dayofyear',
-  'date',
-  'hours',
-  'minutes',
-  'seconds',
-  'milliseconds',
-  'yearmonth',
-  'yearmonthdate',
-  'monthdate',
-  'hoursminutes',
-] as const;
+/** Parser vocabulary retained for callers of the schema module. */
+export { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS } from './compute-parse';
+
 const TEXT: JsonSchema = { type: 'string' };
 const NAMES: JsonSchema = { type: 'array', items: TEXT };
 const PAIR: JsonSchema = { ...NAMES, minItems: 2, maxItems: 2 };
@@ -68,7 +23,7 @@ const BOUND: JsonSchema = {
       properties: {
         anchor: { type: 'string', enum: ['min', 'max'] },
         offset: { type: 'number' },
-        unit: { type: 'string', enum: ['day', 'week', 'month', 'quarter', 'year'] },
+        unit: { type: 'string', enum: RELATIVE_TIME_UNITS },
       },
       required: ['anchor', 'offset', 'unit'],
     },
@@ -78,8 +33,7 @@ const BOUND: JsonSchema = {
 function predicateShape(child: JsonSchema): JsonSchema {
   return {
     type: 'object',
-    description:
-      '{"field":"year","gte":1990} or {"and":[{"field":"year","gte":1990},{"field":"state","equal":"Texas"}]}. Put exactly one comparison in the key with field, or combine predicates with and, or, not. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: day|week|month|quarter|year }.',
+    description: `{"field":"year","gte":1990} or {"and":[{"field":"year","gte":1990},{"field":"state","equal":"Texas"}]}. Put exactly one comparison in the key with field, or combine predicates with and, or, not. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: ${RELATIVE_TIME_UNITS.join('|')} }.`,
     properties: {
       field: TEXT,
       equal: { description: 'Value to match, including text, numbers, booleans or null.' },
@@ -116,7 +70,7 @@ const SUMMARY: JsonSchema = {
   },
 };
 /** Accepted computation transform shapes. */
-export const TRANSFORM_SHAPES: Record<string, JsonSchema> = {
+export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchema> = {
   filter: {
     type: 'object',
     properties: {

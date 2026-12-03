@@ -14,10 +14,11 @@ lowlight.register(grammars);
 
 /** Unknown and unlabelled languages remain the exact original text; never auto-detect. */
 export function highlight(code: string, language?: string) {
-  if (!language || !Object.hasOwn(grammars, language)) return code;
+  const normalized = language?.toLowerCase();
+  if (!normalized || !lowlight.registered(normalized)) return code;
   return (
     <span className="syntax-highlight">
-      {toJsxRuntime(lowlight.highlight(language, code), { Fragment, jsx, jsxs })}
+      {toJsxRuntime(lowlight.highlight(normalized, code), { Fragment, jsx, jsxs })}
     </span>
   );
 }

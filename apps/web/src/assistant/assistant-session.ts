@@ -20,6 +20,7 @@ import {
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
+import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import {
@@ -101,6 +102,7 @@ export interface SentPreview {
 export interface FindDataStep {
   sentence: string;
   sql?: string;
+  params?: QueryParam[];
 }
 
 /** A pending public-data request, its progress and the plan the author can accept. */
@@ -1342,10 +1344,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function findData(request: FindDataRequest): void {
     if (disposed || running) return;
-    findDataWaitingForOwner = false;
-    openingRequest = request;
     if (deps.commands.getState().findDataRequest !== request)
       deps.commands.dispatch({ type: 'findDataRequested', request });
+    if (deps.commands.getState().findDataRequest !== request) return;
+    findDataWaitingForOwner = false;
+    openingRequest = request;
     findDataRun = undefined;
     findDataView = { request, steps: [], running: false };
     notify();
@@ -1614,7 +1617,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord();
     deps.commands.dispatch({
       type: 'assistantRequested',
-      text: pending.request.question,
+      text: '',
       checks: [],
     });
     notify();

@@ -5,6 +5,8 @@ import { importDelimited } from '@openstudio/core/document';
 import { pendingTableProject } from '@openstudio/core/new-chart';
 import { replacedData } from '@openstudio/core/operations/import-open-data';
 import { expect, it } from 'vitest';
+import { StoreProvider } from '../app/StoreProvider';
+import { EditorProvider } from '../editor/EditorProvider';
 import { paste } from '../test/clipboard';
 import {
   FIND_REQUEST,
@@ -22,6 +24,7 @@ import {
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { stubOpenData, untilAborted } from '../test/opendata';
+import AssistantPanel from './AssistantPanel';
 import { keepOpenDataKey } from './keys/vault';
 
 async function readyPlan() {
@@ -115,6 +118,18 @@ it('acceptance builds three complete candidates without adding edits to the impo
     });
   expect(studio.read().editor.commandDeps.getState().history).toEqual(history);
   expect(studio.read().view.transcript.entries).toEqual([]);
+  // Replace the session probe with the real panel while retaining the open editor.
+  await studio.rerender(
+    <StoreProvider>
+      <EditorProvider key={studio.id} chartId={studio.id} route={{ name: 'data' }}>
+        <AssistantPanel onClose={() => {}} />
+      </EditorProvider>
+    </StoreProvider>,
+  );
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await expect.element(request).toHaveValue('');
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
 });
 
 it('importing other data aborts a held public-data query and leaves only the replacement edit', async () => {
@@ -262,4 +277,26 @@ it('shows an explanatory revision reply while preserving the earlier usable plan
     .toBe('City-level data is unavailable. Try another state.');
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   expect(studio.read().view.findData?.proposal).toEqual(earlier);
+});
+
+it('refuses a resumed data request after a paste populated the chart', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([]);
+  const studio = await renderFindDataImportSession(pendingTableProject('Rent'));
+  await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Preview your data' })
+    .click();
+  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  const history = structuredClone(studio.read().editor.commandDeps.getState().history);
+  // A connection callback can carry the request from before the paste.
+  studio.read().session.findData(FIND_REQUEST);
+  expect(studio.read().session.view().findData).toBeUndefined();
+  expect(studio.read().editor.commandDeps.getState().history).toEqual(history);
+  expect(history.present.source.map(({ City, Population }) => ({ City, Population }))).toEqual([
+    { City: 'Chicago', Population: 2700000 },
+    { City: 'Des Moines', Population: 210000 },
+  ]);
+  expect(model.bodies).toEqual([]);
 });

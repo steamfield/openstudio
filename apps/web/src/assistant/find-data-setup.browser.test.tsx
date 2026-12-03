@@ -1,20 +1,25 @@
 /** Setup, compact readiness and author-controlled data requests through the real app. */
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
-import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
 import { forgetProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { paste } from '../test/clipboard';
 import {
   buildFindDataChart,
   FIND_REQUEST,
   findDataKeys,
   MODEL_BASE,
   modelText,
+  modelTools,
   OD_KEY,
+  proposalAnswers,
   QUESTION,
+  RESULT,
+  sendFindData,
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
+import { connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
 import { DESCRIBE_DATA_COPY, findDataPrivacyCopy } from './assistant-copy';
 import { keepKey, keepOpenDataKey } from './keys/vault';
@@ -85,9 +90,12 @@ it('replaces setup with a control-height ready line and disconnects from the hea
   network();
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  const ready = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
+  const ready = panel.getByRole('region', {
+    name: 'OpenData and Custom endpoint connected',
+    exact: true,
+  });
   await expect.element(ready).toHaveTextContent('OpenData and Custom endpoint connected');
-  expect(ready.element().parentElement?.getBoundingClientRect().height).toBeLessThanOrEqual(28);
+  expect(ready.element().getBoundingClientRect().height).toBe(28);
   await expect
     .element(
       panel.getByRole('status').filter({ hasText: 'OpenData and Custom endpoint connected' }),
@@ -213,7 +221,7 @@ it('offers a different question or dataset after a text-only reply and retains t
   await studio.getByRole('button', { name: 'Ask differently', exact: true }).click();
   await expect.element(request).toHaveValue(revision);
 });
-it('renders sparse metadata without empty separators or examples and keeps an empty question disabled', async () => {
+it('renders sparse metadata without empty separators or examples and disables a cleared composer', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);
   stubOpenData({
@@ -223,34 +231,14 @@ it('renders sparse metadata without empty separators or examples and keeps an em
       ]),
   });
   const studio = await buildFindDataChart();
-  const state = history.state;
-  await studio.rerender(<p>Reopening the pending chart</p>);
-  history.replaceState(
-    {
-      ...state,
-      findData: {
-        ...FIND_REQUEST,
-        summary: {
-          ...FIND_REQUEST.summary,
-          provider: 'hud',
-          agency: undefined,
-          rows: undefined,
-          period: undefined,
-          periodYears: undefined,
-        },
-        question: '',
-      },
-    },
-    '',
-    location.href,
-  );
-  await studio.rerender(<App />);
   const describe = studio.getByRole('region', { name: 'Data request' });
   await expect.element(describe.getByText('HUD', { exact: true })).toBeVisible();
   await expect
     .element(describe.getByText('Try one of these', { exact: true }))
     .not.toBeInTheDocument();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveValue(QUESTION);
+  await request.fill('');
   await expect.element(request).toHaveValue('');
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   expect(model.bodies).toEqual([]);
@@ -299,22 +287,24 @@ it('keeps long dataset names and account emails within the minimum panel width',
   expect(title.element().scrollWidth).toBeGreaterThan(title.element().clientWidth);
   expect(panel.element().scrollWidth).toBe(panel.element().clientWidth);
 });
-it('offers real-column examples with an empty question', async () => {
+it('fills a cleared composer with real-column examples without sending', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);
-  network();
+  stubOpenData({
+    '/v1/discover/batch': () =>
+      discoverResponse([
+        {
+          ...FAIR_MARKET_RENTS,
+          temporal_coverage_start: undefined,
+          temporal_coverage_end: undefined,
+          columns,
+        },
+      ]),
+  });
   const studio = await buildFindDataChart();
-  await studio.rerender(<p>Reopening the pending chart</p>);
-  const summary = {
-    ...FIND_REQUEST.summary,
-    columns: columns.map((column) => ({ ...column, sampleValues: [] })),
-    periodYears: undefined,
-    geographicScope: undefined,
-    temporalGranularity: undefined,
-  };
-  history.replaceState({ findData: { ...FIND_REQUEST, summary, question: '' } }, '', location.href);
-  await studio.rerender(<App />);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveValue(QUESTION);
+  await request.fill('');
   await expect.element(request).toHaveValue('');
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await studio.getByRole('button', { name: 'Rent by State', exact: true }).click();
@@ -490,4 +480,124 @@ it('example buttons wrap long requests and become unavailable in a viewer', asyn
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
     .toHaveValue(QUESTION);
+});
+
+it('shows the read-only explanation once when OpenData asks a connected account to sign up', async () => {
+  await findDataKeys();
+  stubFindDataModel([proposalAnswers()[0]]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () =>
+      Response.json(
+        { reason: 'signup_required', detail: 'Sign up to keep searching.' },
+        { status: 429 },
+      ),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('alert')).toHaveTextContent('Sign up to keep searching.');
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected chart route');
+  await holdChartLock(route.id, true);
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeDisabled();
+  expect(
+    panel
+      .getByText('This chart is read-only in this tab.', { exact: true })
+      .elements()
+      .map((line) => line.textContent),
+  ).toEqual(['This chart is read-only in this tab.']);
+});
+
+it('keeps pasted rows after connecting a pending OpenData popup', async () => {
+  await findDataKeys({ openData: false });
+  const model = stubFindDataModel([]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  const popup = fakeOpenDataPopup();
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+  await expect.element(panel.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Preview your data', exact: true })
+    .click();
+  await expect
+    .element(panel.getByRole('region', { name: 'Find data steps' }))
+    .not.toBeInTheDocument();
+  await popup.reply();
+  await expect
+    .element(panel.getByText('Connected to OpenData as author@example.com', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('region', { name: 'Find data steps' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('region', { name: 'Data request', exact: true }))
+    .not.toBeInTheDocument();
+  const grid = studio.getByRole('grid', { name: 'Data editor' });
+  expect(
+    grid
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['RowCityPopulation', '1Chicago2700000', '2Des Moines210000']);
+  expect(model.bodies).toEqual([]);
+});
+
+it('shows bound SQL and opens the same parameters for preview and proposal steps', async () => {
+  await findDataKeys();
+  const sql = 'SELECT State, Rent FROM "hud/fair-market-rents" WHERE State = ?';
+  stubFindDataModel([
+    () =>
+      modelTools([
+        {
+          name: 'preview_query',
+          input: { sql, params: ['Texas'], description: 'Checking Texas rent.' },
+        },
+      ]),
+    () =>
+      modelTools([
+        {
+          name: 'propose_data',
+          input: {
+            sql,
+            params: ['Texas'],
+            description: 'Texas rents.',
+            title: 'Texas rent',
+            dataset: 'hud/fair-market-rents',
+          },
+        },
+      ]),
+    () => modelText(),
+  ]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () => Response.json({ ...RESULT, rows: [['Texas', 1100]], row_count: 1 }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await expect
+    .element(studio.getByRole('button', { name: 'Use this data', exact: true }))
+    .toBeEnabled();
+  const progress = studio.getByRole('log', { name: 'Find data progress' });
+  for (const step of [
+    progress.getByRole('listitem').nth(0),
+    progress.getByRole('listitem').nth(1),
+  ]) {
+    await step.getByRole('button', { name: 'Show query', exact: true }).click();
+    await expect
+      .element(step.getByRole('region', { name: 'Query', exact: true }))
+      .toHaveTextContent(`SELECT State, Rent FROM "hud/fair-market-rents" WHERE State = 'Texas'`);
+    await expect
+      .element(step.getByRole('link', { name: 'Open in OpenData', exact: true }))
+      .toHaveAttribute(
+        'href',
+        'https://tryopendata.ai/sandbox?dataset=hud%2Ffair-market-rents&sql=SELECT+State%2C+Rent+FROM+%22hud%2Ffair-market-rents%22+WHERE+State+%3D+%27Texas%27',
+      );
+  }
 });

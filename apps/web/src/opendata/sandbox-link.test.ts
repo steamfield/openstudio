@@ -56,3 +56,30 @@ it.each([
 ])('$name', ({ sql, url }) => {
   expect(sandboxUrl(sql)).toBe(url);
 });
+
+it.each([
+  {
+    name: 'keeps EXTRACT aliases out of dataset references',
+    sql: 'SELECT EXTRACT(year FROM r.date) AS y FROM "hud/fmr" r',
+    url: 'https://tryopendata.ai/sandbox?dataset=hud%2Ffmr&sql=SELECT+EXTRACT%28year+FROM+r.date%29+AS+y+FROM+%22hud%2Ffmr%22+r',
+  },
+  {
+    name: 'rewrites a subquery dataset without rewriting its function arguments',
+    sql: 'SELECT * FROM (SELECT EXTRACT(year FROM r.date) AS y FROM provider.dataset r) q',
+    url: 'https://tryopendata.ai/sandbox?dataset=provider%2Fdataset&sql=SELECT+*+FROM+%28SELECT+EXTRACT%28year+FROM+r.date%29+AS+y+FROM+%22provider%2Fdataset%22+r%29+q',
+  },
+])('$name', ({ sql, url }) => {
+  expect(sandboxUrl(sql)).toBe(url);
+});
+
+it('inlines parameters in statement order while preserving quoted and commented question marks', () => {
+  expect(
+    sandboxUrl(
+      `SELECT ?, '?', "?" FROM hud.fmr -- ?
+WHERE state = ? AND name = ? AND rent > ? AND missing IS ? AND enabled = ? AND extra = ?; SELECT ?`,
+      [2025, 'Texas', "O'Brien", 1000.5, null, true],
+    ),
+  ).toBe(
+    'https://tryopendata.ai/sandbox?dataset=hud%2Ffmr&sql=SELECT+2025%2C+%27%3F%27%2C+%22%3F%22+FROM+%22hud%2Ffmr%22+--+%3F%0AWHERE+state+%3D+%27Texas%27+AND+name+%3D+%27O%27%27Brien%27+AND+rent+%3E+1000.5+AND+missing+IS+NULL+AND+enabled+%3D+TRUE+AND+extra+%3D+%3F%3B+SELECT+%3F',
+  );
+});
