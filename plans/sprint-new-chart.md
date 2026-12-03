@@ -131,7 +131,44 @@ Depends on: phase 2
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | `apps/web/src/assistant/assistant-session.ts`, `apps/web/src/assistant/model-choice.ts`, `apps/web/src/assistant/useAssistant.ts`, `apps/web/src/assistant/useSignIn.ts`, `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/ModelPicker.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/assistant-copy.ts`, `apps/web/src/steps/data/DataStep.tsx`, `apps/web/src/assistant/no-auto-run.browser.test.tsx`, `apps/web/src/assistant/find-data-session.browser.test.tsx`, `apps/web/src/assistant/find-data-panel.browser.test.tsx`, `apps/web/src/assistant/find-data-final-review.browser.test.tsx`, `apps/web/src/assistant/find-data-regressions.browser.test.tsx`, `apps/web/src/assistant/model-picker.browser.test.tsx`, `apps/web/src/assistant/assistant-session.browser.test.tsx`, `apps/web/src/opendata/find-data-section.browser.test.tsx`, `apps/web/src/test/`, `e2e/opendata-connect.spec.ts` | | | gpt-6.1-sol | pending | | |
 
-(Test cases and brief written during phase 2. This lane touches session state and gets a lane review.)
+This lane touches session state and gets a lane review.
+
+Test cases:
+- From a dataset card with nothing connected: the panel asks for OpenData, then a model. After both connect, no request has gone to the model (the stub's request list is empty), the composer holds the original question, has focus and is enabled, a caption above it names the dataset, and the steps list shows both steps done.
+- With both already connected when the card is pressed: the same waiting state, with no model request.
+- Pressing Send with a model chosen starts the find-data run; the model's first request carries `FIND_DATA_PROMPT`, the text as sent, the dataset ref and name. Editing the question first sends the edited text.
+- Each path that used to resume the run now lands in the waiting state with zero model requests: model connect, restore of a kept key, a pasted OpenData key, the OpenData popup connect, the same-tab OpenData return, the same-tab OpenRouter return, taking chart ownership back in a viewer tab, and reconnecting after Disconnect.
+- A run the author sent that ends on an auth error returns to its setup step; after reconnecting, the panel waits again with the question back in the composer.
+- Retry after an error or a no-plan reply is a press and runs at once.
+- "Use this data" imports as one undo step labelled as before, navigates to Data, sends nothing to the model, shows no candidates, and puts the original question in the composer with focus; "Suggest charts" then runs with that text and rows off.
+- A first connection (OpenRouter sign-in, pasted key for OpenRouter, Anthropic, Gemini) selects no model: the picker reads "Choose a model", Send and "Suggest charts" are disabled, and a caption says to choose a model. Enter sends nothing.
+- Choosing a model enables Send, keeps the composer's text and the find-data waiting state, and is stored; a later connect to the same provider, and a restore after reload, select it again. A stored model the provider no longer lists is ignored (no selection). A choice for one provider is not applied to another.
+- A custom endpoint keeps using the model the author typed in setup.
+- `localStorage` that throws on read or write behaves as no stored choice, with nothing logged as an error and no crash.
+- Changing model mid-conversation still starts a new conversation with its divider; choosing the first model on an empty conversation adds no divider.
+- The Data step's placeholder for a dataset chart with no rows reads "This chart is waiting for its data" in every find-data state.
+
+#### Lane a brief
+
+- Goal: the assistant starts two runs the author never asked for (the find-data run the moment OpenData and a model are both connected, and chart suggestions right after "Use this data") and it does so on a model it picked itself, whichever tested model the provider listed first. Stop all three. The author always picks the model and always presses the button that spends their key.
+- Interface:
+  - `FindDataView.needs` becomes `'opendata' | 'model' | 'send'`. `'send'` means setup is complete and the author has not sent this request yet. `runFindData`'s setup checks set it instead of starting; nothing but an author's press starts a run.
+  - New `session.sendFindData(question: string): void`: only when `needs === 'send'`, the text is non-blank, a model is selected and the tab owns the chart; it replaces the request's `question` with the text and starts the run.
+  - `session.findData(request)` opens a request and lands on its `needs` state; it never starts a run. New `session.retryFindData(): void` reruns the current request (the Retry buttons).
+  - `useProposal` no longer calls `suggestCharts`; it dispatches `{ type: 'assistantRequested', text: <the original question>, checks: [] }` after navigating, which fills and focuses the composer.
+  - New `apps/web/src/assistant/model-choice.ts`: `readModelChoice(provider: ProviderId): string | undefined` and `writeModelChoice(provider: ProviderId, model: string): void`, one `localStorage` key holding a provider-to-model map, written like `connected-before.ts` (unreadable or refused storage counts as no choice).
+  - `mergeModels` selects the preferred model when there is one and otherwise `''`. Preferred is, in order: the model the caller passed (custom endpoints), this page's `lastChoice` for the provider, the stored choice if the provider lists it. `chooseModel` stores the choice.
+  - `send`, `suggestCharts`, `sendFindData`, `retry`, `retryFindData`, `applySuggestion` and `reviseProposal` do nothing while `connection.model === ''`.
+  - `ModelPicker` shows "Choose a model" when its value is `''`. `Composer` takes a `blocked?: string` caption that disables both actions.
+  - `AssistantPanel`: when the find-data view enters `needs === 'send'` for a request it has not filled yet, set the draft to `request.question` and focus the composer; Send calls `sendFindData(draft)`. Above the composer in that state, one caption: "Dataset: <name>. Edit the request, choose a model, then send."
+  - `DataStep.tsx` `FindingData`: heading "This chart is waiting for its data"; body unchanged apart from "the assistant's data plan" in place of "its data plan".
+- Behavior: the test cases above.
+- Entry points (each must end in a waiting state, never a run): `editorChanged` and `startRequestedFindData` (a new request, and after any run ends); `findData`; `resumeFindData` and its callers `restore`, `connect`, `connectOpenData`, `editorChanged` (owner handback); `AssistantPanel.tsx` `useConnectOpenData` `onReturn` and `onConnected`; `useSignIn.ts` same-tab return; `FindDataPanel.tsx` after Disconnect and both Retry buttons; `useProposal`; `chooseModel`, `connect`, `restore`, `resolveRestoreModels`, `forget` for the model. `useAssistant.ts` if it forwards any of these.
+- Invalid inputs: blank or whitespace question to `sendFindData` (ignored); `sendFindData` when `needs` is not `'send'` or the tab is a viewer (ignored); a stored map that is not JSON, not an object, or holds a non-string (treated as no choice); a stored model id that is not in the list (no selection).
+- Mutations: start the run from `resumeFindData` when both are connected; leave `suggestCharts` in `useProposal`; fall back to `models[0]` when there is no stored choice; let Send work with `model === ''`; apply provider A's stored model to provider B.
+- Decisions already made: no default model, ever, for listed providers; the choice is remembered per provider in `localStorage` and is not cleared by "Forget key"; the waiting state uses the single composer from phase 2; Retry is a press and may run; a viewer tab never sends.
+- Out of scope: the setup card's layout, the OpenData search page, the model list's grouping or order, evaluation-based defaults, any change to `packages/assistant`.
+- Done when: `bun run test -- --project web-browser apps/web/src/assistant/no-auto-run.browser.test.tsx apps/web/src/assistant/find-data-session.browser.test.tsx apps/web/src/assistant/find-data-panel.browser.test.tsx apps/web/src/assistant/find-data-final-review.browser.test.tsx apps/web/src/assistant/find-data-regressions.browser.test.tsx apps/web/src/assistant/model-picker.browser.test.tsx apps/web/src/assistant/assistant-session.browser.test.tsx apps/web/src/opendata/find-data-section.browser.test.tsx --maxWorkers=4`, `bun run lint` and `bun run typecheck` pass. `e2e/opendata-connect.spec.ts` is updated to the waiting state but not run by the lane.
 
 ### Phase 4: `#/new` import box and the find-data route
 
