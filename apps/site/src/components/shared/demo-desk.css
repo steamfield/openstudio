@@ -3,14 +3,14 @@
  * left, the fields beside it behind a strong rule from 1024px, stacked below
  * that. Controls are the editor's: 28px, square, `line-control` edges, the
  * pressed option filled with ink; 44px where the pointer is a finger. Nothing
- * here styles what OpenChart draws except the no-JS still's size.
+ * here styles what OpenChart draws. The stage and its stills are demo-still.css.
  *
  * Layout the islands depend on (the chart host's fixed height, which keeps
  * OpenChart from sizing the chart to a host it is itself growing, and the
  * positioned root) is written as plain declarations, so it holds wherever the
  * file loads, Tailwind or not.
  */
-@reference "../../../styles/global.css";
+@reference "../../styles/global.css";
 
 @layer components {
   .demo-desk {
@@ -18,45 +18,38 @@
     @apply grid gap-8 lg:grid-cols-12 lg:gap-0;
   }
 
-  .demo-stage {
-    @apply relative min-w-0 lg:col-span-8 lg:pr-8;
+  /*
+   * OpenChart draws a highlighted area's end label past the right edge of its
+   * own SVG, as wide as "Renewables 13.9"; the stage's right padding gives it
+   * that room before the panel's rule.
+   */
+  .demo-desk > .demo-stage {
+    @apply lg:col-span-8 lg:pr-28;
   }
 
-  /* Tall enough on a phone for a two-line title and legend above a readable plot. */
+  /*
+   * The section sets the heights on the desk (`chartHeightStyle`): the host's,
+   * tall enough for its chart's chrome above a readable plot, and the height
+   * the live chart draws at. The still's box is the drawn height, so the
+   * stage keeps its height when the chart replaces it; the stills are drawn
+   * at it too (`demoStills`).
+   */
   .demo-chart {
     width: 100%;
-    height: 400px;
+    height: var(--demo-host-narrow);
+  }
+
+  .demo-desk .demo-fallback {
+    height: var(--demo-drawn-narrow);
   }
 
   @media (min-width: 40rem) {
     .demo-chart {
-      height: 440px;
+      height: var(--demo-host-wide);
     }
-  }
 
-  /* Until the live chart has drawn, it lays out out of sight behind the still. */
-  .demo-chart:not([data-drawn]) {
-    position: absolute;
-    top: 0;
-    left: 0;
-    visibility: hidden;
-  }
-
-  .demo-fallback svg {
-    @apply block h-auto! w-full;
-  }
-
-  .demo-stage .still-note {
-    @apply text-muted mt-3 hidden text-[13px];
-  }
-
-  .demo-stage .still-note[data-still-note="failed"] {
-    @apply block;
-  }
-
-  @media (scripting: none) {
-    .demo-stage .still-note {
-      @apply block;
+    .demo-desk .demo-fallback {
+      height: var(--demo-drawn-wide);
     }
   }
 
@@ -128,15 +121,16 @@
     @apply border-line mt-auto flex flex-wrap items-center gap-3 border-t pt-4;
   }
 
+  /* At least 32px; a long label wraps inside it rather than out of it. */
   .demo-undo {
-    @apply border-line-strong text-ink hover:bg-panel inline-flex h-8 items-center rounded-xs border px-3 text-[13px] font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center rounded-xs border px-3 py-1 text-left text-[13px] font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
   }
 
   @media (pointer: coarse) {
     .demo-input,
     .demo-option,
     .demo-undo {
-      @apply h-11;
+      @apply min-h-11;
     }
   }
 }

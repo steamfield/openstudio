@@ -10,7 +10,7 @@ import {
   type OperationCall,
   runOperation,
   type StudioProject,
-} from '../../../lib/studio-demo';
+} from '../../lib/studio-demo';
 
 /** The ids and clock a demo's operations run with, as `demoContext` makes them. */
 export type OperationContext = ReturnType<typeof demoContext>;

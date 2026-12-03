@@ -20,15 +20,10 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import {
-  DESK_SCRIPT,
-  DESK_STILLS,
-  DESK_TITLE,
-  type DeskChartType,
-  NOTHING_TO_UNDO,
-} from '../../../landing/desk';
+import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
 import { staticSvg } from '../../../lib/studio-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
+import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
 import { endDesk } from './desk-state';
 import { HeroDesk } from './HeroDesk';
 

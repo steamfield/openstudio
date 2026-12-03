@@ -11,10 +11,11 @@
  * SVG (children), scaled to the column, with no toggle. If the live chart fails
  * to draw, the still stays and the toggle goes, since it could change nothing.
  */
-import { type ReactNode, useId, useRef, useState } from 'react';
-import type { StudioProject } from '../../../lib/studio-demo';
+import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
+import { useLiveChart } from '../../shared/use-live-chart';
 import {
   fitZoom,
   reservedHeight,
@@ -22,7 +23,6 @@ import {
   useStageWidth,
   widestFitting,
 } from './stage-width';
-import { useMountedChart } from './use-mounted-chart';
 import { useScrollStep } from './use-scroll-step';
 
 /** One width the toggle offers, from core's `SIZE_PRESETS`, with the chart's height there. */
@@ -65,7 +65,9 @@ export function PublishFrame({
   const available = useStageWidth(stage);
   const resting = available === null ? widest : widestFitting(widths, available);
   const current = chosen ?? (scrollStep === null ? resting : widestFirst[scrollStep]) ?? resting;
-  const chart = useMountedChart(host, project, current.width);
+  // OpenChart lays the chart out again at each width; nothing here scales its marks.
+  const spec = useMemo(() => specFor(project, { width: current.width }), [project, current.width]);
+  const chart = useLiveChart(host, spec, { label: 'publish' }).state;
   const showFallback = !hydrated || chart !== 'drawn';
   const controls = hydrated && chart !== 'failed';
 

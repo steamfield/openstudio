@@ -4,7 +4,7 @@
  * chart. The island owns every value.
  */
 import { annotateCopy } from '../../../landing/annotate';
-import { DraftField } from '../refine/DraftField';
+import { DraftField } from '../../shared/DraftField';
 import type { Note } from './annotate-states';
 
 export type AnnotateFieldsProps = {

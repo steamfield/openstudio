@@ -9,11 +9,6 @@
 /** How long to wait for OpenChart's filter before carrying on regardless. */
 const FILTER_DEADLINE_MS = 1500;
 
-/** The table's search input in `host`, or null before the table draws. */
-export function searchInputOf(host: HTMLElement | null): HTMLInputElement | null {
-  return host?.querySelector<HTMLInputElement>('input[type="search"]') ?? null;
-}
-
 /** Sets the search to `text` and tells OpenChart, as a reader's keystroke would. */
 export function enterSearch(input: HTMLInputElement, text: string): void {
   input.value = text;

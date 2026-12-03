@@ -9,19 +9,29 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { ANNOTATE_SCRIPT, NOTE_FIRST_TEXT, NOTE_TEXT } from '../../../landing/annotate';
-import { staticSvg } from '../../../lib/studio-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import {
-  browserMatches,
-  preferReducedMotion,
-  targetsOf,
-  walkScript,
-} from '../refine/landing-demo.test-support';
+  ANNOTATE_SCRIPT,
+  annotateTargetName,
+  NOTE_FIRST_TEXT,
+  NOTE_TEXT,
+} from '../../../landing/annotate';
+import { staticSvg } from '../../../lib/studio-demo';
+import { pointAlongLine } from '../../../test/chart-points';
+import { browserMatches, preferReducedMotion, walkScript } from '../../../test/landing-demo';
+import { scriptTargets } from '../../../test/script-targets';
+import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
 
 const MOVE_LABEL = `Undo: Move the note “${NOTE_TEXT}”`;
+
+/** Every step of the script's end state, as Undo names them, last first. */
+const END_STEPS = [
+  MOVE_LABEL,
+  `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
+  `Undo: Add the note “${NOTE_FIRST_TEXT}”`,
+  'Undo: Highlight Amazon',
+];
 
 /** The island with a stand-in for its still, inside a named region, as the page places it. */
 function Island({ label }: { label: string }) {
@@ -44,32 +54,34 @@ function undoButton(island: Locator): Locator {
 
 /** What the Annotate panel shows: pressed companies, the note's Text field and the Undo line. */
 function panelOf(island: Locator) {
-  const panel = island.getByRole('region', { name: 'Annotate' }).element();
+  const panel = island.getByRole('region', { name: 'Annotate' });
   return {
-    pressed: [...panel.querySelectorAll('[aria-pressed="true"]')].map(
-      (button) => button.textContent,
-    ),
-    fields: [...panel.querySelectorAll('input')].map(
-      (input) => `${input.labels?.[0]?.textContent}: ${input.value}`,
-    ),
+    pressed: panel
+      .getByRole('button', { pressed: true })
+      .elements()
+      .map((button) => button.textContent),
+    fields: panel
+      .getByRole('textbox')
+      .elements()
+      .map((input) => {
+        const field = input as HTMLInputElement;
+        return `${field.labels?.[0]?.textContent}: ${field.value}`;
+      }),
     undo: undoButton(island).element().textContent,
   };
 }
 
-/** The drawn chart's svg in `island`, once the live chart has replaced the still. */
-async function liveSvg(island: Locator): Promise<SVGSVGElement> {
-  const drawn = () => island.element().querySelector<SVGSVGElement>('.demo-chart[data-drawn] svg');
-  await expect.poll(drawn).toBeTruthy();
-  return drawn() as SVGSVGElement;
+/** The live chart in `island`, named by OpenChart (the still stand-in is named otherwise). */
+function liveChart(island: Locator): Locator {
+  return island.getByRole('img', { name: /^Line chart showing/ });
 }
 
 /** The note's text box relative to its chart's top left, rounded to whole pixels. */
-function notePlace(svg: SVGSVGElement): { left: number; top: number } {
-  const note = svg.querySelector('.oc-annotation-text');
-  if (!note) throw new Error('The chart has no note');
-  const chart = svg.getBoundingClientRect();
+function notePlace(chart: Element, text: string): { left: number; top: number } {
+  const note = page.elementLocator(chart).getByText(text, { exact: true }).element();
+  const origin = chart.getBoundingClientRect();
   const box = note.getBoundingClientRect();
-  return { left: Math.round(box.left - chart.left), top: Math.round(box.top - chart.top) };
+  return { left: Math.round(box.left - origin.left), top: Math.round(box.top - origin.top) };
 }
 
 /** Takes every step back with Undo, returning each label read before pressing it. */
@@ -93,12 +105,12 @@ describe('the annotate demo', () => {
     await render(<Island label="Annotate demo" />);
     const island = region('Annotate demo');
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
-    await liveSvg(island);
+    await expect.element(liveChart(island)).toBeVisible();
     await undoAll(island);
     await expect.element(undoButton(island)).toHaveTextContent('Nothing to undo yet');
 
     const walked = await walkScript(island.element() as HTMLElement, ANNOTATE_SCRIPT);
-    expect(walked).toHaveLength(targetsOf(ANNOTATE_SCRIPT).length);
+    expect(walked).toHaveLength(scriptTargets(ANNOTATE_SCRIPT).length);
     expect(walked.map((element) => element.localName)).toEqual([
       'button',
       'button',
@@ -133,7 +145,9 @@ describe('the annotate demo', () => {
     // The note sits where the server's end state draws it, at the same size. The
     // static renderer measures text by estimate, so the two agree to a few pixels;
     // a note left where it was added, or dropped part way, is tens of pixels off.
-    const svg = await liveSvg(played);
+    const chart = liveChart(played);
+    await expect.element(chart).toBeVisible();
+    const svg = chart.element();
     const { width, height } = svg.getBoundingClientRect();
     const still = document.createElement('div');
     still.style.width = `${width}px`;
@@ -143,9 +157,8 @@ describe('the annotate demo', () => {
       idPrefix: 'annotate-check',
     });
     document.body.append(still);
-    const stillSvg = still.querySelector('svg') as SVGSVGElement;
-    const live = notePlace(svg);
-    const server = notePlace(stillSvg);
+    const live = notePlace(svg, NOTE_TEXT);
+    const server = notePlace(page.elementLocator(still).getByRole('img').element(), NOTE_TEXT);
     expect({
       dx: Math.abs(live.left - server.left) <= 4,
       dy: Math.abs(live.top - server.top) <= 4,
@@ -156,12 +169,7 @@ describe('the annotate demo', () => {
     still.remove();
 
     // Every step is one Undo: the drag's frames left no steps of their own.
-    expect(await undoAll(played)).toEqual([
-      MOVE_LABEL,
-      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
-      `Undo: Add the note “${NOTE_FIRST_TEXT}”`,
-      'Undo: Highlight Amazon',
-    ]);
+    expect(await undoAll(played)).toEqual(END_STEPS);
     await expect.element(undoButton(played)).toHaveTextContent('Nothing to undo yet');
     serverIsland.remove();
   });
@@ -171,9 +179,11 @@ describe('the annotate demo', () => {
     await render(<Island label="Drag" />);
     const island = region('Drag');
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
-    const svg = await liveSvg(island);
-    const before = notePlace(svg);
-    const note = svg.querySelector('.oc-annotation-text') as SVGGraphicsElement;
+    const chart = liveChart(island);
+    await expect.element(chart).toBeVisible();
+    const svg = chart.element();
+    const before = notePlace(svg, NOTE_TEXT);
+    const note = chart.getByText(NOTE_TEXT, { exact: true }).element();
     const noteBox = note.getBoundingClientRect();
     const chartBox = svg.getBoundingClientRect();
     const grip = { x: noteBox.width / 2, y: noteBox.height / 2 };
@@ -191,16 +201,61 @@ describe('the annotate demo', () => {
     // drag too, so the whole history below is what shows the drop was recorded, once.
     await expect
       .poll(() => {
-        const after = notePlace(svg);
+        const after = notePlace(svg, NOTE_TEXT);
         return { right: after.left > before.left + 20, down: after.top > before.top };
       })
       .toEqual({ right: true, down: true });
-    expect(await undoAll(island)).toEqual([
-      MOVE_LABEL,
-      MOVE_LABEL,
-      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
-      `Undo: Add the note “${NOTE_FIRST_TEXT}”`,
-      'Undo: Highlight Amazon',
-    ]);
+    expect(await undoAll(island)).toEqual([MOVE_LABEL, ...END_STEPS]);
+  });
+
+  it('pressing the note target where the note already sits records no step', async () => {
+    preferReducedMotion();
+    await render(<Island label="Again" />);
+    const island = region('Again');
+    await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
+    const chart = liveChart(island);
+    await expect.element(chart).toBeVisible();
+    const before = notePlace(chart.element(), NOTE_TEXT);
+
+    // A keyboard reader's press: the target lets the mouse through to the chart.
+    const target = island.getByRole('button', { name: annotateTargetName.note });
+    (target.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(notePlace(chart.element(), NOTE_TEXT)).toEqual(before);
+    expect(await undoAll(island)).toEqual(END_STEPS);
+  });
+
+  it("clicking another company's line on the chart highlights it", async () => {
+    preferReducedMotion();
+    await render(<Island label="Line" />);
+    const island = region('Line');
+    await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
+    const chart = liveChart(island);
+    await expect.element(chart).toBeVisible();
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
+
+    const apple = chart.getByLabelText('Apple: line with 6 data points', { exact: true });
+    await expect.element(apple).toBeInTheDocument();
+    // Apple's 2024 point, its line's last. OpenChart takes clicks once its entrance has
+    // ended, so the reader clicks until it does; a click on a highlighted line adds no step.
+    await expect
+      .poll(async () => {
+        await userEvent.click(chart, {
+          position: pointAlongLine(chart.element(), apple.element(), 1),
+        });
+        return undoButton(island).element().textContent;
+      })
+      .toBe('Undo: Highlight Apple');
+    expect(panelOf(island)).toEqual({
+      pressed: ['Apple'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: 'Undo: Highlight Apple',
+    });
+    expect(await undoAll(island)).toEqual(['Undo: Highlight Apple', ...END_STEPS]);
   });
 });

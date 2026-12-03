@@ -2,13 +2,8 @@
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { unplacedAnnotationIds } from '@openstudio/core/annotation-placement';
 import { drawnTicksOf } from '@openstudio/core/axis-ticks';
-import {
-  type ChartRef,
-  elementFromRef,
-  formatRef,
-  refFromElement,
-} from '@openstudio/core/chart-ref';
-import { ANNOTATION_APPEND_PATH } from '@openstudio/core/edit';
+import { canvasEditCall } from '@openstudio/core/canvas-edit';
+import { elementFromRef, refFromElement } from '@openstudio/core/chart-ref';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
 import type { PreviewProps } from './preview-contract';
@@ -20,19 +15,12 @@ export function useCanvasEdit(
 ): (element: ElementRef, transaction: EditTransaction) => void {
   const { apply, dispatch } = useEditor();
   return (element, transaction) => {
-    const appending = element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH;
-    const target: ChartRef | null = appending
-      ? { kind: 'annotation', id: crypto.randomUUID() }
-      : refFromElement(element, spec);
-    if (!target) {
+    const edit = canvasEditCall(spec, element, transaction, () => crypto.randomUUID());
+    if (!edit) {
       dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
       return;
     }
-    if (
-      apply({ name: 'canvas.edit', input: { target: formatRef(target), transaction } }) &&
-      appending
-    )
-      dispatch({ type: 'partSelected', part: target });
+    if (apply(edit.call) && edit.appended) dispatch({ type: 'partSelected', part: edit.target });
   };
 }
 

@@ -2,14 +2,15 @@
 /**
  * The `refine` section: its ticked rule and heading, then the energy-mix chart
  * beside the fields for the part selected on it (the RefineDemo island). The
- * server renders the script's end state: the chart as build-time SVG and the
- * fields for the highlighted Renewables area, so readers without JavaScript
- * see what the demo ends on.
+ * server renders the script's end state: the retitled chart as build-time SVG,
+ * at a phone's width and the desktop's (`demoStills`), and the fields for the
+ * vertical axis, so readers without JavaScript see what the demo ends on.
  */
-import { REFINE_SOURCE, refineCopy } from '../../../landing/refine';
+import { REFINE_CHART_SIZES, REFINE_SOURCE, refineCopy } from '../../../landing/refine';
 import { staticSvg } from '../../../lib/studio-demo';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
+import { demoStills } from '../../shared/demo-stills';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
 import '@fontsource/inter/latin-400.css';
@@ -17,7 +18,11 @@ import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 
-const still = staticSvg(refineEnd().history.project, { width: 880, height: 440, idPrefix: 'refine' });
+const { project } = refineEnd().history;
+const stills = demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
+  id,
+  svg: staticSvg(project, { width, height, idPrefix: `refine-${id}` }),
+}));
 ---
 
 <section id="refine" class="landing-section" aria-labelledby="refine-title">
@@ -26,7 +31,7 @@ const still = staticSvg(refineEnd().history.project, { width: 880, height: 440, 
     <PublishedFigure class="figure-hairline" source={REFINE_SOURCE}>
       <div data-motion="scale-in-media">
         <RefineDemo client:visible>
-          <Fragment set:html={still} />
+          {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
         </RefineDemo>
       </div>
     </PublishedFigure>

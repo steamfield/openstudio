@@ -4,7 +4,7 @@
  * history alone and passes the operation's message on as is.
  */
 import { describe, expect, it } from 'vitest';
-import { demoContext, type OperationCall, sampleProject } from '../../../lib/studio-demo';
+import { demoContext, type OperationCall, sampleProject } from '../../lib/studio-demo';
 import {
   DemoScriptError,
   playCalls,

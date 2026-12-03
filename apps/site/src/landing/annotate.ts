@@ -5,10 +5,24 @@
  * state from these, so they can't drift apart.
  */
 import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
+import type { ChartSizes } from '../components/shared/demo-stills';
 import type { NoteOffset } from '../lib/studio-annotate';
 
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
 export const ANNOTATE_SAMPLE = 'line';
+
+/**
+ * The chart host's height on a phone and from 40rem, and the height OpenChart
+ * draws the chart at in it. A live draw of this chart adds the room its
+ * title, subtitle, source and footer take below and above a plot as tall as
+ * the host, so it runs past the host by that much (measured at the stills'
+ * widths; a static render keeps to the height it is given). The still's box
+ * reserves the drawn height, so the stage keeps it when the chart replaces it.
+ */
+export const ANNOTATE_CHART_SIZES: ChartSizes = {
+  host: { narrow: 400, wide: 440 },
+  drawn: { narrow: 557, wide: 582 },
+};
 
 /** The series the pointer highlights. */
 export const ANNOTATE_SERIES = 'Amazon';
@@ -42,17 +56,17 @@ export const ANNOTATE_SOURCE = {
 
 /** The section's words: the lede and the Annotate fields, in the editor's labels. */
 export const annotateCopy = {
-  lede: 'Highlight one series and the rest turn gray. Click a point to pin a note to it, then drag the note anywhere: its line follows.',
+  lede: 'Highlight one series and the rest turn gray. Click Amazon’s 2024 point to pin a note to it, then drag the note anywhere: its connector follows.',
   panelLabel: 'Annotate',
   highlightLabel: 'Highlight',
   notesHeading: 'Notes',
-  noNote: 'Click a point on a line to add a note there.',
+  noNote: 'Click Amazon’s 2024 point to add a note there.',
   textField: 'Text',
 };
 
 /** The accessible names of the press targets over the chart. */
 export const annotateTargetName = {
-  series: (series: string) => `Select ${series}`,
+  highlight: (series: string) => `Highlight ${series}`,
   point: (series: string) => `Add a note at ${series}’s 2024 value`,
   note: 'Move the note to open space',
 };
@@ -64,7 +78,7 @@ export const annotateTargetName = {
  */
 export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: annotateTargetName.series(ANNOTATE_SERIES) }),
+  click({ role: 'button', name: annotateTargetName.highlight(ANNOTATE_SERIES) }),
   settle(),
   click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES) }),
   settle(),

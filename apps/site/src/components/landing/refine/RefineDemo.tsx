@@ -18,26 +18,35 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { partTargetName, REFINE_SAMPLE, REFINE_SCRIPT, refineCopy } from '../../../landing/refine';
+import {
+  partTargetName,
+  REFINE_CHART_SIZES,
+  REFINE_SAMPLE,
+  REFINE_SCRIPT,
+  refineCopy,
+} from '../../../landing/refine';
 import { sampleProject, specFor } from '../../../lib/studio-demo';
+import { seriesOf } from '../../shared/chart-series';
+import { undoLabel } from '../../shared/demo-history';
 import {
   DemoControl,
   type DemoHandlers,
   DemoPointer,
   useDemoPointer,
 } from '../../shared/demo-pointer';
+import { chartHeightStyle } from '../../shared/demo-stills';
+import { type PartTarget, PartTargets, type TargetBox } from '../../shared/part-targets';
 import { StillNote } from '../../shared/StillNote';
+import { UndoButton } from '../../shared/UndoButton';
 import { useHydrated } from '../../shared/use-hydrated';
-import { undoLabel } from './demo-history';
+import { useLiveChart } from '../../shared/use-live-chart';
 import { withoutFocusMove } from './keep-focus';
-import { type PartTarget, PartTargets, type TargetBox } from './part-targets';
 import { RefineFields } from './RefineFields';
-import { elementFor, type Part, partFrom, partKey, seriesOf } from './refine-states';
+import { elementFor, type Part, partFrom, partKey } from './refine-states';
 import { measureParts } from './refine-targets';
-import { UndoButton } from './UndoButton';
-import { useDemoChart } from './use-demo-chart';
 import { useRefineState } from './use-refine-state';
-import './demo-desk.css';
+import '../../shared/demo-still.css';
+import '../../shared/demo-desk.css';
 
 /** Every part the demo has fields for: the title, both axes and each area. */
 const PARTS: readonly Part[] = [
@@ -53,9 +62,10 @@ function targetName(part: Part): string {
   return part.kind === 'axis' ? partTargetName.axis(part.axis) : partTargetName.series(part.name);
 }
 
-/** The island. `children` is the build-time SVG of the end state. */
+/** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const refine = useRefineState();
@@ -64,9 +74,9 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(null);
 
-  const demoChart = useDemoChart(hostRef, spec, {
+  const live = useLiveChart(hostRef, spec, {
     interaction: 'select',
-    label: 'The refine chart',
+    label: 'refine',
     selectedElement: selected ? elementFor(selected) : null,
     onSelect: (element) => {
       const part = partFrom(element);
@@ -78,10 +88,10 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       refine.select(null);
     },
   });
-  const { chart, draws } = demoChart;
+  const { chart, draws } = live;
 
   // Tells the chart about a selection made in the fields, once it has drawn.
-  const chartState = demoChart.state;
+  const chartState = live.state;
   useEffect(() => {
     const mounted = chart.current;
     const key = selected ? partKey(selected) : null;
@@ -91,9 +101,14 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   }, [chart, selected, chartState]);
 
   const [boxes, setBoxes] = useState<Record<string, TargetBox>>({});
+  // OpenChart can draw taller than its host (on a phone it adds room for wrapped chrome).
+  const [drawnHeight, setDrawnHeight] = useState(0);
   const measure = useCallback(() => {
-    const root = rootRef.current;
-    if (root) setBoxes(measureParts(root, hostRef.current?.querySelector('svg') ?? null, PARTS));
+    const stage = stageRef.current;
+    const svg = hostRef.current?.querySelector('svg') ?? null;
+    if (!stage) return;
+    setBoxes(measureParts(stage, svg, PARTS));
+    setDrawnHeight(svg?.getBoundingClientRect().height ?? 0);
   }, []);
   useLayoutEffect(() => {
     if (draws > 0) measure();
@@ -109,7 +124,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       else refine.draft(field, text);
     },
     settle: async () => {
-      await demoChart.whenDrawn();
+      await live.settle();
       flushSync(measure);
     },
   };
@@ -121,17 +136,19 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       ? [{ id: partKey(part), name: targetName(part), box, onPress: () => refine.select(part) }]
       : [];
   });
-  const live = hydrated && demoChart.state === 'drawn';
+  const drawn = hydrated && live.state === 'drawn';
 
   return (
-    <div ref={rootRef} className="demo-desk">
+    <div ref={rootRef} className="demo-desk" style={chartHeightStyle(REFINE_CHART_SIZES)}>
       <div
+        ref={stageRef}
         className="demo-stage"
-        style={live && demoChart.drawnHeight > 0 ? { minHeight: demoChart.drawnHeight } : undefined}
+        style={drawn && drawnHeight > 0 ? { minHeight: drawnHeight } : undefined}
       >
-        {live ? null : <div className="demo-fallback">{children}</div>}
-        <div ref={hostRef} className="demo-chart" data-drawn={live ? '' : undefined} />
-        <StillNote failed={demoChart.state === 'failed'} />
+        {drawn ? null : <div className="demo-fallback">{children}</div>}
+        <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
+        <StillNote failed={live.state === 'failed'} />
       </div>
       <section className="demo-panel" aria-label={refineCopy.panelLabel}>
         <RefineFields
@@ -145,11 +162,14 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
           onHighlight={refine.toggleHighlight}
         />
         <div className="demo-actions">
-          <UndoButton label={undoLabel(history)} disabled={!hydrated} onUndo={refine.undo} />
+          <UndoButton
+            label={undoLabel(history)}
+            disabled={!hydrated || undoLabel(history) === null}
+            onUndo={refine.undo}
+          />
           <DemoControl player={player} />
         </div>
       </section>
-      {live ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
       <DemoPointer player={player} />
     </div>
   );

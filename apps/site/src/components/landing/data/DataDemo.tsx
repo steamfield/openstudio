@@ -78,7 +78,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     [reading, picked, state.title],
   );
   const spec = useMemo(() => (chart?.ok ? specFor(chart.project) : null), [chart]);
-  const live = useLiveChart(host, spec, 'data demo');
+  const live = useLiveChart(host, spec, { label: 'data demo' });
 
   const update = (change: Partial<DataState>) => setState((before) => ({ ...before, ...change }));
   // New text is a new table, so the chart it makes starts without the old title.

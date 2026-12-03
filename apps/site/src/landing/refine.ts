@@ -5,21 +5,35 @@
  * state from `REFINE_END_CALLS`, so they can't drift apart.
  */
 import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
+import type { ChartSizes } from '../components/shared/demo-stills';
 import type { OperationCall } from '../lib/studio-demo';
 
 /** Core's sample the section draws: the energy-mix stacked area. */
 export const REFINE_SAMPLE = 'composition';
 
+/**
+ * The chart host's height on a phone and from 40rem: room for a two-line
+ * title and the legend above the plot. OpenChart draws this chart exactly as
+ * tall as its host.
+ */
+export const REFINE_CHART_SIZES: ChartSizes = {
+  host: { narrow: 400, wide: 440 },
+  drawn: { narrow: 400, wide: 440 },
+};
+
 /** The title the pointer types, true to the sample: renewables were 13.9% of the mix in 2022. */
 export const REFINE_TITLE = 'Renewables reached 14% of the mix in 2022';
 
-/** The area the script selects and highlights after the title. */
-export const REFINE_SERIES = 'Renewables';
+/** The axis the script retitles after the title: the vertical one. */
+export const REFINE_AXIS = 'y';
+
+/** The vertical axis title the pointer types, naming the world as the title doesn't. */
+export const REFINE_AXIS_TITLE = 'Share of world primary energy · %';
 
 /** The edits the script makes, in order, as the editor records them. */
 export const REFINE_END_CALLS: readonly OperationCall[] = [
   { name: 'text.set', input: { key: 'title', text: REFINE_TITLE } },
-  { name: 'colors.setHighlight', input: { values: [REFINE_SERIES] } },
+  { name: 'axis.setTitle', input: { axis: REFINE_AXIS, title: REFINE_AXIS_TITLE } },
 ];
 
 /** The chart's source line. */
@@ -30,12 +44,12 @@ export const REFINE_SOURCE = {
 
 /** The section's words: the lede and the panel beside the chart, in the editor's own labels. */
 export const refineCopy = {
-  lede: 'Click the title, an axis or an area, and the fields for that part open beside the chart. Each change is one step you can undo.',
+  lede: 'Click the title, an axis or an area, and the fields for that part appear. Each change is one step you can undo.',
   panelLabel: 'Fields for the selected part',
   nothingSelected: 'Click the title, an axis or an area on the chart.',
   titleField: 'Title',
+  axisTitleField: (axis: 'x' | 'y') => `${axis.toUpperCase()} axis title`,
   highlight: (series: string) => `Highlight ${series}`,
-  gridField: 'Grid',
 };
 
 /** The accessible name of the target over a chart part, which the pointer and keyboard readers press. */
@@ -47,7 +61,7 @@ export const partTargetName = {
 
 /**
  * The beat, once the chart has drawn: click the title, type the new title (it commits with the last
- * character, as Enter would), then click the Renewables area and highlight it.
+ * character, as Enter would), then click the vertical axis and type its new title the same way.
  */
 export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
@@ -55,8 +69,8 @@ export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
   type({ role: 'textbox', name: refineCopy.titleField }, REFINE_TITLE),
   settle(),
-  click({ role: 'button', name: partTargetName.series(REFINE_SERIES) }),
+  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS) }),
   settle(),
-  click({ role: 'button', name: refineCopy.highlight(REFINE_SERIES) }),
+  type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE),
   settle(),
 ];

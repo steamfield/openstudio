@@ -26,13 +26,13 @@ import {
   playCalls,
   recordStep,
   startHistory,
-} from '../refine/demo-history';
+} from '../../shared/demo-history';
 
 /** Everything the island shows. */
 export type AnnotateState = { history: DemoHistory; draft: string | null; refusal: string | null };
 
-/** A text note on the chart: its id and its text. */
-export type Note = { id: string; text: string };
+/** A text note on the chart: its id, its text, and its offset from its anchor (zero when it has none). */
+export type Note = { id: string; text: string; offset: NoteOffset };
 
 /** A fresh operation context for one play, so the script's note gets the same id each time. */
 export function annotateContext(): OperationContext {
@@ -71,16 +71,12 @@ export function noteOf(project: StudioProject): Note | null {
   const spec = project.spec;
   const notes = 'annotations' in spec ? (spec.annotations ?? []) : [];
   const note = notes.find((annotation) => annotation.type === 'text');
-  return note?.type === 'text' && note.id ? { id: note.id, text: note.text } : null;
-}
-
-/** The series the chart highlights now. */
-export function highlightOf(project: StudioProject): string[] {
-  const spec = project.spec;
-  if (!('encoding' in spec)) return [];
-  const color = spec.encoding.color;
-  const highlight = color && 'highlight' in color ? color.highlight : undefined;
-  return typeof highlight === 'string' ? [highlight] : (highlight ?? []);
+  if (note?.type !== 'text' || !note.id) return null;
+  return {
+    id: note.id,
+    text: note.text,
+    offset: { dx: note.offset?.dx ?? 0, dy: note.offset?.dy ?? 0 },
+  };
 }
 
 /** Before the script: the sample as core ships it. */

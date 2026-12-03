@@ -5,13 +5,7 @@
  * studio-demo's `runOperation`, so each step carries the label the editor's
  * Undo button would name.
  */
-import {
-  DESK_SAMPLE,
-  DESK_SCRIPT_CALLS,
-  type DeskTabId,
-  NOTHING_TO_UNDO,
-  undoText,
-} from '../../../landing/desk';
+import { DESK_SAMPLE, DESK_SCRIPT_CALLS, type DeskTabId } from '../../../landing/desk';
 import {
   demoContext,
   type OperationCall,
@@ -117,16 +111,15 @@ export function undoPress(state: DeskState): DeskState {
 }
 
 /**
- * The Undo button's words: the label of the title being typed, as the editor
- * names it, or the last step's label, or that there is none yet.
+ * The step the Undo button names: the title being typed, as the editor
+ * labels it, or the last change, or null when there is none yet.
  */
-export function undoButtonText(state: DeskState): string {
+export function undoLabel(state: DeskState): string | null {
   if (hasTitleDraft(state)) {
     const typing = runOperation(state.project, titleCall(state.draft), state.context);
-    if (typing.ok) return undoText(typing.label);
+    if (typing.ok) return typing.label;
   }
-  const last = state.history.at(-1);
-  return last ? undoText(last.label) : NOTHING_TO_UNDO;
+  return state.history.at(-1)?.label ?? null;
 }
 
 let end: DeskState | null = null;

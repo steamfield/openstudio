@@ -7,8 +7,8 @@
  * editor names an author's: "Move" and the note's name.
  */
 import type { EditTransaction } from '@opendata-ai/openchart-core';
-import { type ChartRef, formatRef, refFromElement } from '@openstudio/core/chart-ref';
-import { ANNOTATION_APPEND_PATH, elementFromEdit } from '@openstudio/core/edit';
+import { canvasEditCall as coreCanvasEditCall } from '@openstudio/core/canvas-edit';
+import { elementFromEdit } from '@openstudio/core/edit';
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { OperationCall, StudioProject } from './studio-demo';
 
@@ -35,12 +35,7 @@ export function canvasEditCall(
   if (!chart || !first) return null;
   const element = elementFromEdit(chart, first);
   if (!element) return null;
-  const appending = element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH;
-  const target: ChartRef | null = appending
-    ? { kind: 'annotation', id: newId() }
-    : refFromElement(element, project.spec);
-  if (!target) return null;
-  return { name: 'canvas.edit', input: { target: formatRef(target), transaction } };
+  return coreCanvasEditCall(project.spec, element, transaction, newId)?.call ?? null;
 }
 
 /**

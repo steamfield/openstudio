@@ -2,20 +2,26 @@
 /**
  * The `tables` section: its ticked rule and heading, then the world energy
  * table (the TablesDemo island), searchable and sortable, with an inline bar
- * column, drawn by OpenChart. The server renders the script's end state, the
- * rows searched for "a" and sorted by 2024, as build-time SVG.
+ * column, drawn by OpenChart. The server renders the state the island loads
+ * in, every row by 2024 high to low, as build-time SVG at a phone's width and
+ * the desktop's (`demoStills`).
  */
 import { TABLES_SOURCE, tablesCopy } from '../../../landing/tables';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
+import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
+import { demoStills } from '../../shared/demo-stills';
 import { TablesDemo } from './TablesDemo';
-import { tableStill } from './table-still';
+import { END_PROJECT } from './table-states';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 
-const still = tableStill(880, 'tables');
+const stills = demoStills().map(({ id, width }) => ({
+  id,
+  svg: staticSvg(END_PROJECT, { width, idPrefix: `tables-${id}` }),
+}));
 ---
 
 <section id="tables" class="landing-section" aria-labelledby="tables-title">
@@ -24,7 +30,7 @@ const still = tableStill(880, 'tables');
     <PublishedFigure class="figure-hairline" source={TABLES_SOURCE}>
       <div data-motion="scale-in-media">
         <TablesDemo client:visible>
-          <Fragment set:html={still} />
+          {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
         </TablesDemo>
       </div>
     </PublishedFigure>

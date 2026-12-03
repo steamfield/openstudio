@@ -46,14 +46,6 @@ export const DESK_TABS = [
 /** One inspector tab. */
 export type DeskTabId = (typeof DESK_TABS)[number]['id'];
 
-/** The Undo button's words before the first change. */
-export const NOTHING_TO_UNDO = 'Nothing to undo yet';
-
-/** The Undo button's words once a change has been made: the operation's own label. */
-export function undoText(label: string): string {
-  return `Undo: ${label}`;
-}
-
 /** The accessible name of the Highlight list's checkbox for `series`, as the editor names it. */
 export function highlightName(series: string): string {
   return `Highlight ${series}`;

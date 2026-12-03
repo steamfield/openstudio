@@ -1,12 +1,11 @@
 /*
  * The tables demo: OpenChart's table across the figure, the demo's Play
  * control under it. The table sizes its own height from its rows, so the
- * host has none. Nothing here styles what OpenChart draws except the no-JS
- * still's size.
+ * host has none. Nothing here styles what OpenChart draws; the stage and its
+ * stills are shared/demo-still.css.
  *
- * Layout the island depends on (the positioned root, and the live table laid
- * out out of sight until it draws) is written as plain declarations, so it
- * holds wherever the file loads, Tailwind or not.
+ * Layout the island depends on (the positioned root) is written as plain
+ * declarations, so it holds wherever the file loads, Tailwind or not.
  */
 @reference "../../../styles/global.css";
 
@@ -16,38 +15,18 @@
     @apply flex flex-col gap-4;
   }
 
-  .tables-stage {
-    position: relative;
-    min-width: 0;
-  }
-
   .tables-host {
     width: 100%;
   }
 
-  /* Until the live table has drawn, it lays out out of sight behind the still. */
-  .tables-host:not([data-drawn]) {
-    position: absolute;
-    top: 0;
-    left: 0;
-    visibility: hidden;
+  /* As tall as the live table that replaces the still (TABLE_SIZES), so the stage keeps its height. */
+  .tables-desk .demo-fallback {
+    min-height: var(--demo-drawn-narrow);
   }
 
-  .tables-fallback svg {
-    @apply block h-auto! w-full;
-  }
-
-  .tables-stage .still-note {
-    @apply text-muted mt-3 hidden text-[13px];
-  }
-
-  .tables-stage .still-note[data-still-note="failed"] {
-    @apply block;
-  }
-
-  @media (scripting: none) {
-    .tables-stage .still-note {
-      @apply block;
+  @media (min-width: 40rem) {
+    .tables-desk .demo-fallback {
+      min-height: var(--demo-drawn-wide);
     }
   }
 
