@@ -15,7 +15,7 @@ import {
 } from './model-client';
 
 const REFUSAL_WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
@@ -374,63 +374,60 @@ describe('assistant reply loop', () => {
     );
   });
 
-  it('refuses identical edits across rounds and ends failed on the second repeat refusal', async () => {
-    const input = { key: 'title', text: 'Annual revenue' };
+  it('refuses identical suggestions across rounds on unchanged state and ends on the second refusal', async () => {
+    const input = { field: 'title', options: ['Annual revenue'] };
     const s = setup([
-      [call('a', 'text_set', input), done(1, 'toolCalls')],
-      [call('b', 'text_set', { text: 'Annual revenue', key: 'title' }), done(2, 'toolCalls')],
-      [call('c', 'text_set', input), done(3, 'toolCalls')],
+      [call('a', 'suggest_text', input), done(1, 'toolCalls')],
       [
-        call('d', 'text_set', input),
-        call('e', 'text_set', { key: 'title', text: 'Too late' }),
-        done(4, 'toolCalls'),
+        call('b', 'suggest_text', { options: ['Annual revenue'], field: 'title' }),
+        done(2, 'toolCalls'),
       ],
+      [call('c', 'suggest_text', input), done(3, 'toolCalls')],
+      [done(4)],
     ]);
     const before = structuredClone(s.options.project());
-    const applied: unknown[] = [];
-    const apply = s.options.apply;
-    s.options.apply = (operation) => {
-      applied.push(operation);
-      return apply(operation);
-    };
     const message =
       'You already made that exact call in this reply. Make a different change or finish.';
-    const change = { operation: 'text.set', label: 'Set the title to “Annual revenue”' };
     expect(await runReply(s.options)).toEqual({
-      ending: { kind: 'failed', operation: 'text_set', message },
+      ending: { kind: 'failed', operation: 'suggest_text', message },
       messages: history,
-      changes: [change],
+      changes: [],
     });
-    expect(applied).toEqual([{ name: 'text.set', input }]);
-    expect(s.options.project()).toEqual({
-      ...before,
-      spec: { ...before.spec, chrome: { ...before.spec.chrome, title: 'Annual revenue' } },
-    });
-    const results = [
+    expect(s.options.project()).toEqual(before);
+    expect(s.client.requests.map((sent) => sent.messages.at(-1))).toEqual([
+      user,
       {
-        provider: 'openai',
-        message: {
-          role: 'tool',
-          results: [{ id: 'a', name: 'text_set', content: change.label, isError: false }],
-        },
-      },
-      ...['b'].map((id) => ({
         provider: 'openai',
         message: {
           role: 'tool',
           results: [
             {
-              id,
-              name: 'text_set',
-              content: `text_set failed: ${message}${REFUSAL_WARNING}`,
+              id: 'a',
+              name: 'suggest_text',
+              content: 'Suggestions shown to the author.',
+              isError: false,
+            },
+          ],
+        },
+      },
+      {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: 'b',
+              name: 'suggest_text',
+              content: `suggest_text failed: ${message}${REFUSAL_WARNING}`,
               isError: true,
             },
           ],
         },
-      })),
-    ];
-    expect(s.client.requests.map((sent) => sent.messages.at(-1))).toEqual([user, ...results]);
-    expect(s.events).toEqual([{ type: 'change', change }]);
+      },
+    ]);
+    expect(s.events).toEqual([
+      { type: 'suggestions', field: 'title', options: ['Annual revenue'] },
+    ]);
   });
 
   it('executes different inputs and tool names, and forgets repeats between replies', async () => {
@@ -477,7 +474,7 @@ describe('assistant reply loop', () => {
     });
   });
 
-  it('allows identical compute_rows reads and refreshes them after an edit', async () => {
+  it('repeated compute_rows executes again and reads changed data', async () => {
     const input = {
       transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],
     };

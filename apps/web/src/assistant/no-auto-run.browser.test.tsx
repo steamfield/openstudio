@@ -554,7 +554,7 @@ it('Use this data clears and focuses the composer without running suggestions un
           content: buildTurnMessage(
             project,
             false,
-            'Suggest charts that show what this data says, each with a title and subtitle.',
+            'Suggest charts that show what this data says, each with a title and description.',
           ).text,
         },
       ],

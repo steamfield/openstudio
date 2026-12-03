@@ -34,7 +34,9 @@ export function inlineQueryParams(sql: string, params?: readonly QueryParam[]): 
             ? value
               ? 'TRUE'
               : 'FALSE'
-            : String(value);
+            : value < 0
+              ? `(${value})`
+              : String(value);
     result += sql.slice(copied, token.start) + literal;
     copied = token.end;
   }

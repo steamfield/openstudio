@@ -11,8 +11,9 @@ import { ReplyText } from './ReplyText';
 export interface ConversationProps {
   entries: TranscriptEntry[];
   undoReplyId?: string;
+  continueReplyId?: string;
   onUndo(id: string): void;
-  /** Sends Continue through the composer path; absent when sending is unavailable. */
+  /** Sends Continue with the current selection; absent when sending is unavailable. */
   onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
   onRetry?(id: string, undo: boolean): void;
@@ -144,6 +145,7 @@ const Entry = memo(function Entry({
 export function Conversation({
   entries,
   undoReplyId,
+  continueReplyId,
   onUndo,
   onContinue,
   onRetry,
@@ -196,7 +198,7 @@ export function Conversation({
                 markedChange={markedChange}
                 undoable={undoable}
                 onUndo={undoable ? () => onUndo(entry.id) : undefined}
-                onContinue={settledLatest && entry.status === 'limit' ? onContinue : undefined}
+                onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}
                 onRetry={
                   settledLatest && entry.retryable && onRetry
                     ? (undo) => onRetry(entry.id, undo)

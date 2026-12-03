@@ -8,7 +8,7 @@ import { type ReplyEvent, type ReplyOptions, runReply } from './loop';
 import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
 
 const REFUSAL_WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
@@ -100,7 +100,7 @@ describe('assistant reply loop regressions', () => {
             id: 'bad',
             name: 'compute_rows',
             content:
-              'compute_rows failed: “transforms[0].filter” has no test: it has field, comparison, value. Put the comparison in the key, as in {"field":"revenue","gte":600}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not. Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.',
+              'compute_rows failed: “transforms[0].filter” has no test: it has field, comparison, value. Put the comparison in the key, as in {"field":"revenue","gte":600}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not. A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.',
             isError: true,
           },
         ],

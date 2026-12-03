@@ -135,6 +135,8 @@ export interface AssistantView {
   progress?: ReplyProgress;
   sendRows: boolean;
   undoReplyId?: string;
+  /** Latest limit reply whose early-ending context is still held in this conversation. */
+  continueReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
   costUsd?: number;
   readOnly: boolean;
@@ -500,6 +502,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function view(): AssistantView {
     const editorState = deps.commands.getState();
     const readOnly = editorState.access === 'viewer';
+    const latestReply = transcript.entries.findLast((entry) => entry.role === 'assistant');
+    const continueReplyId =
+      !running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
+        ? latestReply.id
+        : undefined;
     const undoReplyId =
       !running && isUndoTargetCurrent(undoTarget, editorState) ? undoTarget.replyId : undefined;
     if (
@@ -513,6 +520,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.progress === (running ? progress : undefined) &&
       cachedView.sendRows === sendRows &&
       cachedView.undoReplyId === undoReplyId &&
+      cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
       cachedView.costUsd === costUsd &&
       cachedView.readOnly === readOnly &&
@@ -532,6 +540,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(running ? { progress } : {}),
       sendRows,
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
+      ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
       ...(costUsd === undefined ? {} : { costUsd }),
       readOnly,

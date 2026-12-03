@@ -9,7 +9,7 @@ it.each([
     rows: [{ year: 2025, Rent: 1200, State: 'Illinois' }],
     expected: [
       'Show Rent by year as a line chart',
-      'Write a title and subtitle that say what the data shows',
+      'Write a title and description that say what the data shows',
       'Point out the highest Rent',
     ],
   },
@@ -18,26 +18,26 @@ it.each([
     rows: [{ State: 'Illinois', Rent: 1200 }],
     expected: [
       'Show Rent by State as a bar chart',
-      'Write a title and subtitle that say what the data shows',
+      'Write a title and description that say what the data shows',
       'Point out the highest Rent',
     ],
   },
   {
     name: 'no numeric column',
     rows: [{ State: 'Illinois' }],
-    expected: ['Write a title and subtitle that say what the data shows'],
+    expected: ['Write a title and description that say what the data shows'],
   },
   {
     name: 'identifier-only numbers',
     rows: [{ campus_id: 123, school_year: 2025, county_fips: 17, State: 'Illinois' }],
-    expected: ['Write a title and subtitle that say what the data shows'],
+    expected: ['Write a title and description that say what the data shows'],
   },
   {
     name: 'date values and numeric strings',
     rows: [{ recorded: '2025-01-01', Rent: '1200' }],
     expected: [
       'Show Rent by recorded as a line chart',
-      'Write a title and subtitle that say what the data shows',
+      'Write a title and description that say what the data shows',
       'Point out the highest Rent',
     ],
   },
@@ -45,7 +45,7 @@ it.each([
     name: 'measure without a dimension',
     rows: [{ Rent: 1200 }],
     expected: [
-      'Write a title and subtitle that say what the data shows',
+      'Write a title and description that say what the data shows',
       'Point out the highest Rent',
     ],
   },
@@ -67,5 +67,5 @@ it('uses source types and omits hidden columns and authored identities', () => {
       sourceFields: { Date: { type: 'text' }, Rent: { type: 'text' } },
       columns: { Private: { hidden: true } },
     }),
-  ).toEqual(['Write a title and subtitle that say what the data shows']);
+  ).toEqual(['Write a title and description that say what the data shows']);
 });

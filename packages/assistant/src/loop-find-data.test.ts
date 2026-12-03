@@ -17,7 +17,7 @@ import {
 import type { NativeMessage, ToolResult, TurnEvent } from './model-client';
 
 const REFUSAL_WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
 const native = (turn: number): NativeMessage => ({
   provider: 'openai',

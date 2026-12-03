@@ -10,7 +10,7 @@ import { patchSpec } from './patch-spec';
 import { runModelCase } from './run-model-case';
 
 const REFUSAL_WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
 const fixture = readFileSync(
   new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
