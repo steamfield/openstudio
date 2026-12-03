@@ -185,7 +185,18 @@ function detailOf(body: unknown): string | undefined {
     const messages = detail.map((item) => text(objectOf(item).msg)).filter(Boolean);
     return messages.length ? messages.join(' ') : undefined;
   }
-  return undefined;
+  const fields = objectOf(detail);
+  const parts = [
+    fields.message,
+    ...(Array.isArray(fields.errors) ? fields.errors : []),
+    fields.hint,
+  ];
+  const sentences = parts.flatMap((part) => {
+    if (typeof part !== 'string' || !part.trim()) return [];
+    const sentence = part.trim().replace(/[.:;]+$/, '');
+    return [/[!?]$/.test(sentence) ? sentence : `${sentence}.`];
+  });
+  return sentences.length ? sentences.join(' ') : undefined;
 }
 
 async function readJson(response: Response): Promise<unknown> {
