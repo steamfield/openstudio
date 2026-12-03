@@ -378,7 +378,7 @@ def assistant_composer():
     head = ''.join(f'<th scope="col" style="text-align: {a}">{t}</th>' for t, a in [('State', 'left'), ('2023', 'right'), ('2024', 'right')])
     rows = ''.join(f'<tr><th class="os-grid-row" scope="row">{i + 1}</th><td>{s}</td><td class="is-number">{a}</td><td class="is-number">{b}</td></tr>' for i, (s, a, b) in enumerate(GRID))
     desk = f'''    <div class="os-deskbar"><span style="color: var(--muted); font-size: 12px; line-height: 16px">51 rows, 3 columns</span><div class="os-deskbar-end"><button class="os-btn" type="button">Import data</button></div></div>
-    <div style="overflow: auto; padding: var(--space-4)"><table class="os-grid" role="grid" aria-label="Data editor"><thead><tr><th class="os-grid-row" scope="col"></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'''
+    <div style="overflow: auto; padding: var(--space-4)"><table class="os-grid" role="grid" aria-label="Data editor" style="width: 100%"><thead><tr><th class="os-grid-row" scope="col"></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'''
     return editor('State Median Household Income (ACS)', panel(body), desk)
 
 page('AssistantComposer', 'Assistant, one composer with suggested charts', 'The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, with the model and what is sent in the same row.', assistant_composer())
