@@ -39,8 +39,32 @@ export const CANDIDATE_FIRST_MESSAGE =
   'No candidate is open. Call start_candidate before any chart operation.';
 const CANDIDATE_LIMIT_MESSAGE = `This request already has ${MAX_CANDIDATES} candidates, the most it can show. Finish without starting another.`;
 
-/** Failed calls a tool may have in a row before the reply ends; a success starts the count again. */
-const MAX_FAILURES_PER_TOOL = 2;
+/** Different refusals a tool may have in a row; a success starts the count again. */
+const MAX_REFUSALS_IN_A_ROW = 5;
+const REFUSAL_WARNING =
+  'Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+
+const REPEATED_CALL_MESSAGE =
+  'You already made that exact call in this reply. Make a different change or finish.';
+
+// These reads may need refreshing after edits, or retrying after a transient data-service failure.
+const REPEATABLE_READS = new Set([
+  COMPUTE_TOOL.name,
+  'find_datasets',
+  'describe_dataset',
+  'preview_query',
+]);
+
+/** A stable JSON key, including nested object keys; array order remains significant. */
+function callKey(toolCall: ToolCallEvent, candidate: number | null): string {
+  return JSON.stringify(
+    [candidate, toolCall.name, toolCall.input],
+    (_key: string, value: unknown) =>
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : value,
+  );
+}
 
 /** One tool call the model made in a turn. */
 export type ToolCallEvent = Extract<TurnEvent, { type: 'toolCall' }>;
@@ -57,7 +81,8 @@ const UNKNOWN_TOOL_MESSAGE = 'Unknown tool. Call one of the tools in this reques
 /** What a reply's tool calls have done so far: counts, failures, computed tables and changes. */
 export interface LoopState {
   toolCallsExecuted: number;
-  readonly failuresByTool: Map<string, number>;
+  readonly refusalsByTool: Map<string, { count: number; message: string }>;
+  readonly successfulCalls: Set<string>;
   readonly computed: ComputeResult[];
   readonly changes: ReplyChange[];
   /** Candidates opened so far; always 0 in edit mode. */
@@ -151,8 +176,6 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   state.candidates += 1;
-  // Each candidate gets its own failure budget, so one refusal per candidate never ends the run.
-  state.failuresByTool.clear();
   options.onEvent({ type: 'candidate', title: parsed.title, caption: parsed.caption });
   return {
     ok: true,
@@ -237,19 +260,34 @@ async function runHostToolCall(
  * Runs one tool call: a host tool in find-data mode, otherwise a chart or auxiliary tool.
  * @throws Whatever a host tool rejects with other than the reply's abort.
  */
-export function executeToolCall(
+export async function executeToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
 ): Promise<CallOutcome> {
-  if (isFindData(options)) return runHostToolCall(toolCall, options);
-  return Promise.resolve(executeChartToolCall(toolCall, options, state));
+  // Raw strings are the adapters' unparsed JSON arguments; preserve their invalid-JSON refusal.
+  const candidate =
+    isCandidates(options) && toolCall.name !== CANDIDATE_TOOL.name ? state.candidates : null;
+  const key =
+    typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
+      ? undefined
+      : callKey(toolCall, candidate);
+  if (key !== undefined && state.successfulCalls.has(key)) {
+    return { ok: false, message: REPEATED_CALL_MESSAGE };
+  }
+  const outcome = isFindData(options)
+    ? await runHostToolCall(toolCall, options)
+    : executeChartToolCall(toolCall, options, state);
+  if (key !== undefined && !('stopped' in outcome) && outcome.ok) {
+    state.successfulCalls.add(key);
+  }
+  return outcome;
 }
 
 /**
  * Turns one call's outcome into the tool result sent back to the model, or the ending it causes:
- * `hostEnded` for a host tool's ending outcome, `failed` once a tool's refusals in a row pass
- * `MAX_FAILURES_PER_TOOL`.
+ * `hostEnded` for a host tool's ending outcome, `failed` when its refusal repeats the previous
+ * message or its consecutive refusals pass `MAX_REFUSALS_IN_A_ROW`.
  */
 export function settleToolCall(
   toolCall: ToolCallEvent,
@@ -258,25 +296,32 @@ export function settleToolCall(
 ): ToolResult | ReplyEnding {
   const { id, name } = toolCall;
   if (outcome.ok) {
-    state.failuresByTool.delete(name);
+    state.refusalsByTool.delete(name);
     return { id, name, content: outcome.content, isError: false };
   }
   if ('end' in outcome) {
     return { kind: 'hostEnded', tool: name, message: outcome.message, cause: outcome.cause };
   }
-  const failures = (state.failuresByTool.get(name) ?? 0) + 1;
-  state.failuresByTool.set(name, failures);
-  if (failures > MAX_FAILURES_PER_TOOL) {
+  const previous = state.refusalsByTool.get(name);
+  const count = (previous?.count ?? 0) + 1;
+  state.refusalsByTool.set(name, { count, message: outcome.message });
+  if (previous?.message === outcome.message || count > MAX_REFUSALS_IN_A_ROW) {
     return { kind: 'failed', operation: name, message: outcome.message };
   }
-  return { id, name, content: formatToolError(name, outcome.message), isError: true };
+  return {
+    id,
+    name,
+    content: `${formatToolError(name, outcome.message)} ${REFUSAL_WARNING}`,
+    isError: true,
+  };
 }
 
 /** A fresh state for one reply; candidates mode also keeps the project as the request saw it. */
 export function createLoopState(options: ReplyOptions, changes: ReplyChange[]): LoopState {
   return {
     toolCallsExecuted: 0,
-    failuresByTool: new Map(),
+    refusalsByTool: new Map(),
+    successfulCalls: new Set(),
     computed: [],
     changes,
     candidates: 0,

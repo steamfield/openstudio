@@ -375,12 +375,8 @@ it('renders duplicate text suggestions as separate usable rows without React key
 const STOP_FRAME =
   'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
 
-/** A reply that sets the title, then fails to add an empty note three times. */
-const FAILING_REPLY = [
-  replay(twiceFailed.exchanges[0]),
-  replay(twiceFailed.exchanges[1]),
-  replay(twiceFailed.exchanges[1]),
-];
+/** A reply that sets the title, then gets the same empty-note refusal twice. */
+const FAILING_REPLY = [replay(twiceFailed.exchanges[0]), replay(twiceFailed.exchanges[1])];
 
 function lastUserContent(body: unknown): unknown {
   return (body as { messages: { role: string; content: unknown }[] }).messages.at(-1)?.content;
@@ -428,10 +424,10 @@ it('Try again sends the same request on top of the kept change', async () => {
   await expect
     .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
     .toBeVisible();
-  expect(studio.bodies).toHaveLength(4);
+  expect(studio.bodies).toHaveLength(3);
   // The project it describes now has the kept title, so the request differs from the first.
-  expect(lastUserContent(studio.bodies[3])).not.toEqual(lastUserContent(studio.bodies[0]));
-  expect(lastUserContent(studio.bodies[3])).toContain('Temporary change');
+  expect(lastUserContent(studio.bodies[2])).not.toEqual(lastUserContent(studio.bodies[0]));
+  expect(lastUserContent(studio.bodies[2])).toContain('Temporary change');
   // The settled retry has no error, so the failed reply's buttons are gone.
   await expect
     .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
@@ -445,9 +441,9 @@ it('Undo and try again reverts the kept change before sending the same request',
   await expect
     .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
     .not.toBeInTheDocument();
-  expect(studio.bodies).toHaveLength(4);
+  expect(studio.bodies).toHaveLength(3);
   // The same text on the same starting project builds the same request as the first send.
-  expect(lastUserContent(studio.bodies[3])).toEqual(lastUserContent(studio.bodies[0]));
+  expect(lastUserContent(studio.bodies[2])).toEqual(lastUserContent(studio.bodies[0]));
 });
 
 it('an out-of-credit ending offers no retry and says nothing was changed', async () => {
@@ -491,7 +487,7 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
 
 /** The early-ending note for the failed reply once its change is undone. */
 const UNDONE_NOTE =
-  '[This reply ended before it finished: annotation_add failed three times; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
+  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
 
 /** The history a body sends ahead of its new request: every message but the last. */
 function historyOf(body: unknown): unknown {
@@ -511,8 +507,8 @@ it('Undo and try again tells the model the failed reply’s changes were undone'
   const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
   await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(4);
-  expect(historyOf(studio.bodies[3])).toEqual(undoneHistory(studio.bodies[0]));
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 it('Undo on a failed reply tells the next request its changes were undone', async () => {
@@ -524,8 +520,8 @@ it('Undo on a failed reply tells the next request its changes were undone', asyn
   await studio.request.fill('Anything else?');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(4);
-  expect(historyOf(studio.bodies[3])).toEqual(undoneHistory(studio.bodies[0]));
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 /** The canvas toolbar's Undo or Redo, which steps the editor's history directly. */
@@ -547,13 +543,13 @@ it('the editor’s Undo on a failed reply tells the next request its changes wer
   await studio.request.fill('Anything else?');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(4);
-  expect(historyOf(studio.bodies[3])).toEqual(undoneHistory(studio.bodies[0]));
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 /** The early-ending note for the failed reply while its change stands. */
 const KEPT_NOTE =
-  '[This reply ended before it finished: annotation_add failed three times; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]';
+  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]';
 
 it('redoing an undone failed reply tells the next request its changes were kept', async () => {
   const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
@@ -568,8 +564,8 @@ it('redoing an undone failed reply tells the next request its changes were kept'
   await studio.request.fill('Anything else?');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(4);
-  expect(historyOf(studio.bodies[3])).toEqual([
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual([
     ...(historyOf(studio.bodies[0]) as unknown[]),
     { role: 'user', content: lastUserContent(studio.bodies[0]) },
     { role: 'assistant', content: KEPT_NOTE },
@@ -621,4 +617,183 @@ it('New conversation clears the transcript and the model history but keeps the c
     .element(studio.log)
     .toHaveTextContent('SecondUpdated again.Set the title to “Second title”Undo');
   expect(historyOf(studio.bodies[firstReplyRequests])).toEqual(historyOf(studio.bodies[0]));
+});
+
+/** Streams a batch of edit calls in one model round. */
+function editRound(inputs: { key: string; text: string }[]) {
+  return () =>
+    sseResponse([
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: inputs.map((input, index) => ({
+                index,
+                id: `edit-${index}`,
+                type: 'function',
+                function: { name: 'text_set', arguments: JSON.stringify(input) },
+              })),
+            },
+            finish_reason: null,
+          },
+        ],
+      })}\n\n`,
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
+    ]);
+}
+
+const SETUP_TITLES = Array.from(
+  { length: 39 },
+  (_, i) =>
+    `Setup ${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`,
+);
+const SETUP_LABELS = [
+  ...SETUP_TITLES.map((text) => `Set the title to “${text}”`),
+  'Set the description to “Setup description”',
+];
+const TOOL_LIMIT_COPY =
+  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Continue picks up where it stopped.';
+
+async function limitedReply(after: (() => Response)[] = []) {
+  const studio = await panel([
+    editRound([
+      ...SETUP_TITLES.map((text) => ({ key: 'title', text })),
+      { key: 'subtitle', text: 'Setup description' },
+      { key: 'title', text: 'Over the limit' },
+    ]),
+    ...after,
+  ]);
+  await studio.request.fill('Set up this chart');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}UndoContinue`);
+  await expect.element(reply.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect.element(reply.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue(SETUP_TITLES[38]);
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
+    .toHaveValue('Setup description');
+  return studio;
+}
+
+it('Continue after the tool-call limit sends the typed request and exact early-ending note, keeping both replies’ edits', async () => {
+  const live = held();
+  const studio = await limitedReply([
+    editRound([{ key: 'source', text: 'Agency data' }]),
+    live.response,
+  ]);
+  const replies = studio.log.getByRole('article', { name: 'Assistant reply' });
+  const first = replies.nth(0);
+  // The preview of a typed Continue must match the button's entire request, including context.
+  await studio.request.fill('Continue');
+  await seeSentPreview(studio);
+  const bodyRegion = studio.getByRole('region', { name: 'Request body', exact: true });
+  await expect.element(bodyRegion).toBeVisible();
+  const expectedBody: unknown = JSON.parse(bodyRegion.element().textContent ?? '');
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
+  await studio.request.fill('Draft for later');
+  await first.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect
+    .element(replies.nth(1).getByRole('list', { name: 'What changed' }))
+    .toHaveTextContent('Set the source to “Agency data”');
+  expect(studio.bodies[1]).toEqual(expectedBody);
+  expect(historyOf(studio.bodies[1])).toEqual([
+    ...(historyOf(studio.bodies[0]) as unknown[]),
+    { role: 'user', content: lastUserContent(studio.bodies[0]) },
+    {
+      role: 'assistant',
+      content: `[This reply ended before it finished: it reached the toolCalls limit. These changes were applied and kept: ${SETUP_LABELS.join('; ')}.]`,
+    },
+  ]);
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
+    .toHaveTextContent('Continue');
+  await expect.element(studio.request).toHaveValue('Draft for later');
+  await expect
+    .element(first.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(replies.nth(1).getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+  live.end();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  const second = replies.nth(1);
+  await expect.element(second).toHaveTextContent('Set the source to “Agency data”Undo');
+  await expect
+    .element(second.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(first.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue(SETUP_TITLES[38]);
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
+    .toHaveValue('Setup description');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
+    .toHaveValue('Agency data');
+  await second.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
+    .toHaveValue('Source: Company annual reports (SEC 10-K filings)');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue(SETUP_TITLES[38]);
+  await editorHistoryButton(studio, 'Undo').click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue('Amazon pulls away from its peers');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
+    .toHaveValue('Annual revenue, 2019–2024 · $ billions');
+});
+
+it('Continue on a limit reply is absent for a viewer', async () => {
+  const studio = await limitedReply();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  await holdChartLock(chart.id);
+  await studio.getByRole('link', { name: SETUP_TITLES[38], exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toBeDisabled();
+  const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply.getByText(TOOL_LIMIT_COPY, { exact: true })).toBeVisible();
+  await expect
+    .element(reply.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Continue on a token limit needs no edits and disappears when disconnected', async () => {
+  const studio = await panel([
+    () =>
+      sseResponse([
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+      ]),
+  ]);
+  await studio.request.fill('Explain this chart');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo. Continue picks up where it stopped.Continue',
+    );
+  await expect.element(reply.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
+  await expect
+    .element(reply.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+  await forgetProvider(studio);
+  await expect
+    .element(reply.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
 });

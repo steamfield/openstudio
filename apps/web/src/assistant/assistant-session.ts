@@ -306,7 +306,7 @@ interface ReplyExchange {
 function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
   switch (ending.kind) {
     case 'failed':
-      return `${ending.operation} failed three times; its last error was: ${ending.message}`;
+      return `${ending.operation} kept failing; its last error was: ${ending.message}`;
     case 'limit':
       return `it reached the ${ending.which} limit`;
     case 'stopped':

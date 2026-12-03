@@ -67,7 +67,7 @@ function providerErrorCopy(error: ProviderError, label: string): string {
 }
 
 const LIMIT_NEXT_STEP =
-  'The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.';
+  'The changes so far are kept as one step you can undo. Continue picks up where it stopped.';
 
 /** Says which per-reply limit stopped it and why the limit exists, then the way forward. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {

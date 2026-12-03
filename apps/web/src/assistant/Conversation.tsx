@@ -12,6 +12,8 @@ export interface ConversationProps {
   entries: TranscriptEntry[];
   undoReplyId?: string;
   onUndo(id: string): void;
+  /** Sends Continue through the composer path; absent when sending is unavailable. */
+  onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
   onRetry?(id: string, undo: boolean): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
@@ -74,6 +76,7 @@ const Entry = memo(function Entry({
   fresh,
   progress,
   onUndo,
+  onContinue,
   undoable,
   onRetry,
   onChange,
@@ -84,6 +87,7 @@ const Entry = memo(function Entry({
   fresh: boolean;
   progress?: string;
   onUndo?: () => void;
+  onContinue?: () => void;
   undoable: boolean;
   onRetry?: (undo: boolean) => void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
@@ -126,9 +130,10 @@ const Entry = memo(function Entry({
         <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
       )}
       {entry.status === 'running' && <Working label={progress ?? 'Thinking'} />}
-      {onUndo && (
-        <div>
-          <Button onPress={onUndo}>Undo</Button>
+      {(onUndo || onContinue) && (
+        <div className="flex gap-2">
+          {onUndo && <Button onPress={onUndo}>Undo</Button>}
+          {onContinue && <Button onPress={onContinue}>Continue</Button>}
         </div>
       )}
     </article>
@@ -140,6 +145,7 @@ export function Conversation({
   entries,
   undoReplyId,
   onUndo,
+  onContinue,
   onRetry,
   onChange,
   markedChange,
@@ -190,6 +196,7 @@ export function Conversation({
                 markedChange={markedChange}
                 undoable={undoable}
                 onUndo={undoable ? () => onUndo(entry.id) : undefined}
+                onContinue={settledLatest && entry.status === 'limit' ? onContinue : undefined}
                 onRetry={
                   settledLatest && entry.retryable && onRetry
                     ? (undo) => onRetry(entry.id, undo)
