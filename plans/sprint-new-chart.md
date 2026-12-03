@@ -55,6 +55,7 @@ Layout of new modules:
 
 ### Phase 1: replies render markdown (MVP)
 
+Scaffold: 25992a5
 Demo: `bun run dev`, open a chart, ask the assistant for a change; the reply shows bold, lists and code formatted, `#0f766e` with a swatch, and long change rows wrapped with no sideways scroll.
 Test cases:
 - A reply with a paragraph, bold text, a bulleted list, inline code and a fenced code block renders those as strong, list, code and code-block elements, with no literal `**`, backticks or list dashes left in the text.
