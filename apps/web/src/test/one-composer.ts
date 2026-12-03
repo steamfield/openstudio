@@ -8,6 +8,7 @@ import {
   modelTools,
   proposalAnswers,
   RESULT,
+  sendFindData,
   stubFindDataModel,
 } from './find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from './opendata';
@@ -104,6 +105,8 @@ export async function listedModel() {
   await studio.getByLabelText('OpenRouter key', { exact: true }).fill('sk-or-v1-test0000');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const trigger = studio.getByRole('button', { name: `Model: ${name}`, exact: true });
+  await studio.getByRole('button', { name: 'Model: Choose a model', exact: true }).click();
+  await studio.getByRole('listbox').getByRole('option', { name, exact: true }).click();
   await expect.element(trigger).toBeVisible();
   return { studio, trigger, name };
 }
@@ -190,5 +193,6 @@ export async function findDataScenario(
   );
   openData();
   const studio = await buildFindDataChart();
+  if (!state.endsWith('setup')) await sendFindData(studio);
   return { studio, model };
 }

@@ -6,7 +6,7 @@ const email = 'author@example.com';
 const dataset = { provider: 'hud', slug: 'fair-market-rents', name: 'HUD Fair Market Rents' };
 
 test.describe('Same-tab redirect boundary: external connect page, built callback and chart reload', () => {
-  test('resumes the pending request after a blocked popup and one code exchange', async ({
+  test('waits for Send after a blocked popup and one code exchange', async ({
     page,
   }) => {
     const exchanges: unknown[] = [];
@@ -107,6 +107,12 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
       .fill('http://localhost:11434/v1');
     await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
     await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+    const composer = panel.getByRole('textbox', { name: 'Request', exact: true });
+    await expect(composer).toHaveValue('rent by state');
+    await expect(composer).toBeFocused();
+    expect(modelTurn).toBe(0);
+    expect(queries).toEqual([]);
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(panel.getByRole('heading', { name: 'Rent by state', exact: true })).toBeVisible();
     expect(exchanges).toEqual([
       { code: 'single-use-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) },

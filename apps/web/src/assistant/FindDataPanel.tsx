@@ -112,7 +112,6 @@ export function FindDataPanel({
   onSignInStart,
   onRememberError,
   save,
-  onUsed,
 }: {
   openData: ReturnType<typeof useConnectOpenData>;
   view: AssistantView;
@@ -122,7 +121,6 @@ export function FindDataPanel({
   onSignInStart(): void;
   onRememberError(message: string | undefined): void;
   save(): Promise<boolean>;
-  onUsed(): void;
 }) {
   const [importing, setImporting] = useState(false);
   const [pasting, setPasting] = useState(false);
@@ -131,7 +129,8 @@ export function FindDataPanel({
   const focusAfterConnect = useRef(false);
   const data = view.findData;
   useEffect(() => {
-    if (focusAfterConnect.current && data?.needs !== 'opendata') {
+    if (data?.needs === 'send') focusAfterConnect.current = false;
+    if (focusAfterConnect.current && data?.needs !== 'opendata' && data?.needs !== 'send') {
       const frame = requestAnimationFrame(() => {
         focusAfterConnect.current = false;
         stepsRef.current?.focus();
@@ -156,7 +155,7 @@ export function FindDataPanel({
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
   const done = Boolean(openData.line);
   const modelSetup = data.needs === 'model' || changing;
-  const setup = Boolean(data.needs) || changing;
+  const setup = Boolean(data.needs && data.needs !== 'send') || changing;
   const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
@@ -288,10 +287,7 @@ export function FindDataPanel({
       )}
       {data.completed && !data.running && !data.proposal && !data.error && !data.needs && (
         <div className="px-3 pb-3">
-          <Button
-            isDisabled={view.readOnly || setup}
-            onPress={() => session.findData(data.request)}
-          >
+          <Button isDisabled={view.readOnly || setup} onPress={session.retryFindData}>
             Retry
           </Button>
         </div>
@@ -303,10 +299,7 @@ export function FindDataPanel({
             title={data.error}
             actions={
               !data.needs ? (
-                <Button
-                  isDisabled={view.readOnly || data.running}
-                  onPress={() => session.findData(data.request)}
-                >
+                <Button isDisabled={view.readOnly || data.running} onPress={session.retryFindData}>
                   Retry
                 </Button>
               ) : undefined
@@ -322,7 +315,6 @@ export function FindDataPanel({
           primary={!setup}
           onUse={() => {
             setImporting(true);
-            onUsed();
             void session.useProposal().finally(() => setImporting(false));
           }}
         />

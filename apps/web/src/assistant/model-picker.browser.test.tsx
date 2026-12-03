@@ -1,6 +1,7 @@
 /** The model picker over a long OpenRouter list, through the real setup card and session. */
 
 import { afterEach, expect, it, vi } from 'vitest';
+import { forgetProvider } from '../test/assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 
@@ -97,8 +98,8 @@ async function connectOpenRouter() {
   const trigger = studio
     .getByRole('region', { name: 'Assistant request' })
     .getByRole('button', { name: /^Model:/ });
-  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
-  await expect.element(trigger).toHaveAccessibleName('Model: MoonshotAI: Kimi K3.1 Pro');
+  await expect.element(trigger).toHaveTextContent('Choose a model');
+  await expect.element(trigger).toHaveAccessibleName('Model: Choose a model');
   return { studio, trigger };
 }
 
@@ -177,7 +178,7 @@ it('lists suggested models first in the suggested order and hides unfit entries'
     .toEqual(['OpenAI: GPT Sol Latest', 'Anthropic: Claude Opus Latest']);
   await search.fill('');
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
+  await expect.element(trigger).toHaveTextContent('Choose a model');
 });
 
 it('searches by every typed word in any order and filters to free models', async () => {
@@ -196,7 +197,7 @@ it('searches by every typed word in any order and filters to free models', async
   await expect.poll(() => optionNames(listbox)).toEqual(['Meta: Llama 5 Scout (free)']);
 });
 
-it('picks a model far down the list and starts a new conversation with it', async () => {
+it('picks a first model far down the list without adding a conversation divider', async () => {
   const { studio, trigger } = await connectOpenRouter();
   await trigger.click();
   const listbox = studio.getByRole('listbox');
@@ -208,7 +209,8 @@ it('picks a model far down the list and starts a new conversation with it', asyn
   await expect.element(trigger).toHaveAccessibleName('Model: Qwen: Model 294');
   await expect
     .element(studio.getByRole('log').getByText('OpenRouter · qwen/model-294', { exact: true }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
+  await forgetProvider(studio);
 });
 
 it('a click that opens the picker and Escape both keep the current model', async () => {
@@ -218,7 +220,7 @@ it('a click that opens the picker and Escape both keep the current model', async
   await expect.element(listbox).toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(listbox).not.toBeInTheDocument();
-  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
+  await expect.element(trigger).toHaveTextContent('Choose a model');
   await expect
     .poll(() =>
       studio

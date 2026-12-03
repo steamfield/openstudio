@@ -101,6 +101,7 @@ export function ModelPicker({
   );
   const sections = useMemo(() => sectionModels(visible, suggestedOrder), [visible, suggestedOrder]);
   const current = models.find((model) => model.id === value);
+  const label = current?.label ?? (value || 'Choose a model');
   const choose = (key: Key | null) => {
     if (typeof key === 'string') onChange(key);
   };
@@ -117,15 +118,15 @@ export function ModelPicker({
       className={compact ? 'min-w-0 max-w-40' : 'w-full'}
     >
       <AriaButton
-        aria-label={compact ? `Model: ${current?.label ?? value}` : undefined}
+        aria-label={compact ? `Model: ${label}` : undefined}
         className={
           compact
-            ? 'type-caption flex h-control w-full cursor-pointer items-center gap-1 px-1 text-ink-2 data-focus-visible:focus-ring data-disabled:text-muted'
+            ? `type-caption flex h-control w-full cursor-pointer items-center gap-1 px-1 ${value ? 'text-ink-2' : 'text-accent'} data-focus-visible:focus-ring data-disabled:text-muted`
             : TRIGGER_CLASSES
         }
       >
         {/* The picker filters its own collection, so the trigger names the model from props. */}
-        <span className="min-w-0 truncate">{current?.label ?? value}</span>
+        <span className="min-w-0 truncate">{label}</span>
         <span className="flex text-muted">
           <Icon name="caret-down" />
         </span>

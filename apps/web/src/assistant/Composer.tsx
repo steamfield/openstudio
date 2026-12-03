@@ -1,8 +1,21 @@
 /** Renders the request field and the controls for sending, stopping and sharing rows. */
 
 import { PROVIDERS } from '@openstudio/assistant/providers';
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { Button as AriaButton, TextField as AriaTextField, TextArea } from 'react-aria-components';
+import {
+  type ComponentProps,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Button as AriaButton,
+  TextField as AriaTextField,
+  Tooltip as AriaTooltip,
+  TextArea,
+  TooltipTrigger,
+} from 'react-aria-components';
 import { Field, Icon, Popover, type TextAreaProps, TextField } from '../ui';
 import type { Connection } from './assistant-session';
 import { ModelPicker } from './ModelPicker';
@@ -19,6 +32,8 @@ export interface ComposerProps {
   /** Focuses a contextual request once it is visible and editable. */
   requestKey?: string;
   placeholder?: string;
+  blocked?: string;
+  context?: string;
   onSuggest?: () => void;
   suggestLabel?: string;
   value: string;
@@ -72,7 +87,8 @@ export function Composer(props: ComposerProps) {
     }
     wasRunning.current = props.running;
   }, [props.running, props.refocusAfterRun, props.panelRef, focusRequest]);
-  const canSend = Boolean(props.value.trim()) && !props.disabled && !props.running;
+  const canSend =
+    Boolean(props.value.trim()) && !props.disabled && !props.running && !props.blocked;
   const send = () => {
     if (!canSend) return;
     startedHere.current = true;
@@ -96,6 +112,7 @@ export function Composer(props: ComposerProps) {
       ref={region}
       className="mx-3 mb-3 flex shrink-0 flex-col gap-2 rounded-xs border border-line-control bg-canvas p-1 focus-within:focus-ring"
     >
+      {props.context && <p className="type-caption px-1 pt-1 text-muted">{props.context}</p>}
       {props.selected && (
         <p className="type-body text-ink">
           <span className="type-caption text-muted">Selected </span>
@@ -144,8 +161,10 @@ export function Composer(props: ComposerProps) {
           onPreview={props.onPreview}
         />
         {props.onSuggest && (
-          <AssistantAction
+          <ComposerAction
+            blocked={props.blocked}
             name={props.suggestLabel ?? 'Suggest charts'}
+            tooltip={props.blocked ?? props.suggestLabel ?? 'Suggest charts'}
             icon="suggest"
             disabled={!canSend}
             onPress={() => {
@@ -157,13 +176,50 @@ export function Composer(props: ComposerProps) {
           />
         )}
         {props.running && <AssistantAction name="Stop" icon="stop" onPress={props.onStop} />}
-        <AssistantAction name="Send" icon="send" primary disabled={!canSend} onPress={send} />
+        <ComposerAction
+          blocked={props.blocked}
+          name="Send"
+          tooltip={props.blocked ?? 'Send'}
+          icon="send"
+          primary
+          disabled={!canSend}
+          onPress={send}
+        />
       </div>
     </section>
   );
 }
 
-/** Commits an endpoint model on blur so typing does not start a conversation per keystroke. */
+/** Shows the reason when the author hovers a disabled composer action. */
+function ComposerAction({
+  blocked,
+  ...props
+}: ComponentProps<typeof AssistantAction> & { blocked?: string }) {
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const [hovered, setHovered] = useState(false);
+  if (!blocked) return <AssistantAction {...props} />;
+  return (
+    <TooltipTrigger isOpen={hovered} onOpenChange={setHovered}>
+      <span
+        ref={triggerRef}
+        className="inline-flex"
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+      >
+        <AssistantAction {...props} disabled />
+      </span>
+      <AriaTooltip
+        triggerRef={triggerRef}
+        offset={4}
+        className="type-caption rounded-none bg-ink px-2 py-1 text-canvas"
+      >
+        {blocked}
+      </AriaTooltip>
+    </TooltipTrigger>
+  );
+}
+
+/** Commits an endpoint model on blur or closing the picker. */
 function CustomModel({
   model,
   onChoose,
@@ -174,9 +230,16 @@ function CustomModel({
   disabled: boolean;
 }) {
   const [draft, setDraft] = useState(model);
+  const commit = () => {
+    if (draft.trim()) onChoose(draft.trim());
+    else setDraft(model);
+  };
   return (
     <Popover
       label="Model"
+      onOpenChange={(open) => {
+        if (!open) commit();
+      }}
       trigger={
         <AriaButton
           aria-label={`Model: ${model}`}
@@ -194,10 +257,7 @@ function CustomModel({
           value={draft}
           onChange={setDraft}
           isDisabled={disabled}
-          onBlur={() => {
-            if (draft.trim()) onChoose(draft.trim());
-            else setDraft(model);
-          }}
+          onBlur={commit}
         />
       </Field>
     </Popover>
