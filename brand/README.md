@@ -52,7 +52,7 @@ edge lands on a whole pixel at 16px.
 | `png/openstudio-social-1280x640.png` | GitHub repository social preview.                                                            |
 | `png/`, `webp/`                      | Raster mark and lockups for tools that don't take SVG. WebP copies are lossless.             |
 
-`apps/web/index.html` links them (icons relative, since the GitHub Pages demo is served under `/openstudio/`; the social image at the `studio.steamfield.io` host):
+`apps/web/index.html` links them (icons relative, so the build also works beneath a path; the social image absolute, at the `studio.steamfield.io` host):
 
 ```html
 <link rel="icon" href="./favicon.ico" sizes="48x48" />
