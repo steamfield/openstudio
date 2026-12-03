@@ -30,7 +30,11 @@ export interface DatasetJson {
   name: string;
   provider_name?: string;
   rows?: number;
+  description?: string;
   description_layman?: string;
+  temporal_granularity?: string;
+  geographic_scope?: string;
+  columns?: { name: string; type: string; sample_values?: unknown[] }[];
   known_limitations?: string[];
   temporal_coverage_start?: string;
   temporal_coverage_end?: string;
