@@ -84,7 +84,7 @@ Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and depl
 | Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24`, `PUBLIC_POSTHOG_KEY=<the PostHog project key>` (a build variable, not a Worker variable: the site reads it at build time). Workers Builds sets `WORKERS_CI_BRANCH` itself, and a `main` build without the key fails. CI builds the same way with a probe key. |
 | Custom domain | `studio.steamfield.io` |
 
-Outside Cloudflare, the OpenData app's allowed callback list must include `https://studio.steamfield.io/app/opendata-callback.html`, the address the editor sends sign-ins back to from `/app/`. Add it before the first deploy of the editor at `/app/`; keep the old `/opendata-callback.html` entry while the redirect below serves sign-ins started before the move. OpenRouter's PKCE sign-in takes the callback with each request, and its docs ask for no registration.
+Neither sign-in needs registering. OpenData's connect flow accepts any https callback and binds the key to the callback's origin, which is still `https://studio.steamfield.io`, so keys connected before the move keep working. OpenRouter's PKCE sign-in takes the callback with each request.
 
 Preview and version URLs (`*.workers.dev`) serve the site, but the editor there loads no script: its policy allows scripts from `https://studio.steamfield.io/app/` only. Check the editor on `studio.steamfield.io` itself, or locally with the routes spec below.
 
