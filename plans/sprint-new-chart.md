@@ -29,7 +29,7 @@ Out of scope:
 
 Assumptions:
 - Phases land on a new branch, `sprint/new-chart-find-data`.
-- Phases 2 and 3 reuse existing panel components and go ahead on the approved plan text; phase 4 is new visual design and waits for the mock boards to be approved.
+- Phases 2 and 3 (one composer, then no automatic runs; ordered that way so the waiting state has the single composer to fill) reuse existing panel components and go ahead on the approved plan text; phase 4 is new visual design and waits for the mock boards to be approved.
 - The blank-email cause of the connect failure is inferred from both codebases and not yet seen on a live response.
 
 Error model: unchanged. Expected refusals are typed and shown as written (`ConnectError`, `KeyStorageError`, `ImportRefusedError`, `ProjectFormatError`); anything else shows a fixed sentence and logs. Markdown rendering has no failure state: text that isn't valid markdown shows as its literal characters, and raw HTML in a reply is shown as text.
@@ -87,32 +87,56 @@ Test cases:
 - Out of scope: syntax highlighting, a copy button per code block beyond what `CodeBlock` already has, markdown in the author's bubble, changing `Button`'s shared classes for other callers, any change to transcript data.
 - Done when: `bun run test -- --project web-browser apps/web/src/assistant/reply-text.browser.test.tsx apps/web/src/assistant/conversation.browser.test.tsx --maxWorkers=4`, `bun run lint` and `bun run typecheck` pass, and `bun run test -- --project web-node apps/web/src/styles/design-rules.test.ts` passes.
 
-### Phase 2: nothing runs without a press
+### Phase 2: one composer
 
-Demo: from a dataset, connect OpenData and a model; the panel waits with the request in the composer and no model request is made until a model is picked and Send is pressed.
+Demo: in any panel state there is one request field, at the foot. On the Data step "Suggest charts" sits beside Send and the suggested charts appear above it; during find data the same field takes "ask differently" and plan changes; the model picker is visible throughout.
 Depends on: phase 1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/web/src/assistant/assistant-session.ts`, `apps/web/src/assistant/model-choice.ts`, `apps/web/src/assistant/useAssistant.ts`, `apps/web/src/assistant/useSignIn.ts`, `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/ModelPicker.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/assistant-copy.ts`, `apps/web/src/steps/data/DataStep.tsx`, `apps/web/src/assistant/no-auto-run.browser.test.tsx`, `apps/web/src/assistant/find-data-session.browser.test.tsx`, `apps/web/src/assistant/find-data-panel.browser.test.tsx`, `apps/web/src/assistant/find-data-final-review.browser.test.tsx`, `apps/web/src/assistant/find-data-regressions.browser.test.tsx`, `apps/web/src/assistant/model-picker.browser.test.tsx`, `apps/web/src/opendata/find-data-section.browser.test.tsx`, `apps/web/src/test/`, `e2e/opendata-connect.spec.ts` | | | gpt-6.1-sol | pending | | |
+| a | M | `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/NewChartSuggest.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/DataPlanCard.tsx`, `apps/web/src/assistant/assistant-copy.ts`, `apps/web/src/assistant/one-composer.browser.test.tsx`, `apps/web/src/assistant/new-chart-suggest.browser.test.tsx`, `apps/web/src/assistant/assistant-panel.browser.test.tsx`, `apps/web/src/assistant/find-data-panel.browser.test.tsx`, `apps/web/src/assistant/find-data-final-review.browser.test.tsx`, `apps/web/src/assistant/find-data-regressions.browser.test.tsx`, `apps/web/src/test/`, `DESIGN.md` | `DESIGN.md`, `.claude/rules/testing.md` | | gpt-6.1-sol | pending | | one-composer and the edited panel tests pass |
 
-(Test cases and brief written during phase 1.)
+Test cases:
+- In each panel state (setup, connected and idle on Visualize, on the Data step with data, suggestions shown, find data waiting for setup, find data running, a data plan shown, a find-data reply with no plan, a find-data error, read-only viewer tab), the Assistant region holds at most one multi-line request textbox, and it is the last form control group before the model footer.
+- On the Data step with data and a connected model, the composer shows "Suggest charts" beside Send. It is absent on Visualize and Publish, with no data, in a viewer tab, and during find data.
+- "Suggest charts" sends the composer's text to `session.suggestCharts`, clears the field, and the three candidates appear above the composer in a group named "Suggested charts"; the transcript gains no entry. Send with the same text adds a transcript entry and no candidates.
+- "Clear suggestions" removes the candidates and returns focus to the composer.
+- A suggestion's limit and auth errors show beside the candidates, as before.
+- While suggestions run, Stop in the composer stops them.
+- With a find-data reply and no plan, the composer's placeholder reads "Ask differently" and Send calls `reviseProposal` with the text; Retry stays in the panel body. With a plan shown, Send revises the plan with the text ("Change something" has no field of its own).
+- While find data waits for OpenData or a model, the composer is disabled; Enter does nothing.
+- The model picker and key line show in the footer during find data once a model is connected.
+- The "Send rows for this chart" switch and "See what is sent" stay with the composer and keep working for both Send and "Suggest charts" (the caption under the field names what a suggestion sends).
+- Enter, Shift+Enter and IME composition behave as before in every mode.
+- "Fix with assistant" from Publish still fills and focuses the composer.
 
-### Phase 3: one composer
+#### Lane a brief
 
-Demo: on the Data step the panel has one request field; "Suggest charts" sits beside Send and candidates appear above it.
+- Goal: the panel shows two request forms at once on the Data step ("Describe what you want to show" on top, the conversation's composer at the foot), and find data adds a third and fourth ("Ask differently", the plan's "Change something"). Make the foot composer the only place the author writes to the assistant, in every state.
+- Interface: no session changes. `Composer` gains an optional secondary action (`onSuggest?: () => void` and a label) and a `placeholder` prop; `AssistantPanel` decides the mode and what Send does: `session.send` in a conversation, `session.reviseProposal` during find data once a run has completed, nothing while setup is pending. `NewChartSuggest` keeps its heading-less candidates group, status line, error notice and "Clear suggestions", and loses `SuggestionRequest`, `SuggestionControls`' field and the "Describe what you want to show" heading. `FindDataPanel` loses the rephrase form's field and Send, keeps Retry. `DataPlanCard` loses its revise field if it has one and keeps "Use this data".
+- Behavior: the test cases above. The composer renders whenever the panel is not connecting or changing provider and there is a connection, a transcript or a find-data view. The footer (model picker, cost, key line) renders whenever a model is connected, including during find data.
+- Entry points: `AssistantPanel.tsx` render conditions (`showingChat`, the `NewChartSuggest` mount, the footer), `send()`, the `assistantRequest` prefill effect and `requestFocusKey`; `Composer.tsx` `send`, `keyDown`, the refocus effects (`refocusAfterRun` must still skip refocus after a suggestion or find-data run unless the composer started it); `NewChartSuggest.tsx` `pick`, `clear`; `FindDataPanel.tsx` the rephrase form, `focusSteps`, `DataPlanCard` `onRevise`; the candidates focus effect in `AssistantPanel` (`focusCandidates`).
+- Invalid inputs: whitespace-only text disables Send and "Suggest charts"; Enter while disabled or running does nothing; a press on "Suggest charts" with no connection is impossible because the button is absent.
+- Mutations: leave the old suggest form mounted beside the composer; route find-data Send to `session.send`; show "Suggest charts" on Visualize; hide the footer during find data; drop the refocus after "Clear suggestions".
+- Decisions already made: one field, two actions on the Data step (Send and "Suggest charts"); candidates render above the composer, not in the transcript; this phase changes no automatic behavior (the find-data run and the suggestions after "Use this data" still start by themselves; phase 3 removes that).
+- Out of scope: any change to `assistant-session.ts`, model selection, when runs start, the setup card, copy outside the panel.
+- Done when: `bun run test -- --project web-browser apps/web/src/assistant/one-composer.browser.test.tsx apps/web/src/assistant/new-chart-suggest.browser.test.tsx apps/web/src/assistant/assistant-panel.browser.test.tsx apps/web/src/assistant/find-data-panel.browser.test.tsx apps/web/src/assistant/find-data-final-review.browser.test.tsx apps/web/src/assistant/find-data-regressions.browser.test.tsx --maxWorkers=4`, `bun run lint` and `bun run typecheck` pass.
+
+### Phase 3: nothing runs without a press
+
+Demo: from a dataset, connect OpenData and a model; the panel waits with the question in the composer, and no model request is made until a model is picked and Send is pressed. After "Use this data" the question is back in the composer and nothing is sent.
 Depends on: phase 2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/web/src/assistant/assistant-session.ts`, `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/NewChartSuggest.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/new-chart-suggest.browser.test.tsx`, `apps/web/src/assistant/assistant-panel.browser.test.tsx`, `apps/web/src/assistant/one-composer.browser.test.tsx` | | | gpt-6.1-terra | pending | | |
+| a | M | `apps/web/src/assistant/assistant-session.ts`, `apps/web/src/assistant/model-choice.ts`, `apps/web/src/assistant/useAssistant.ts`, `apps/web/src/assistant/useSignIn.ts`, `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/ModelPicker.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/assistant-copy.ts`, `apps/web/src/steps/data/DataStep.tsx`, `apps/web/src/assistant/no-auto-run.browser.test.tsx`, `apps/web/src/assistant/find-data-session.browser.test.tsx`, `apps/web/src/assistant/find-data-panel.browser.test.tsx`, `apps/web/src/assistant/find-data-final-review.browser.test.tsx`, `apps/web/src/assistant/find-data-regressions.browser.test.tsx`, `apps/web/src/assistant/model-picker.browser.test.tsx`, `apps/web/src/assistant/assistant-session.browser.test.tsx`, `apps/web/src/opendata/find-data-section.browser.test.tsx`, `apps/web/src/test/`, `e2e/opendata-connect.spec.ts` | | | gpt-6.1-sol | pending | | |
 
-(Test cases and brief written during phase 2.)
+(Test cases and brief written during phase 2. This lane touches session state and gets a lane review.)
 
 ### Phase 4: `#/new` import box and the find-data route
 
 Demo: `#/new` shows one import box and a "Search public data" link; `#/new/find` searches, lists rows, opens a dataset's detail and builds a chart from it.
-Depends on: phase 2
+Depends on: phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
