@@ -7,14 +7,16 @@
  * row and column.
  */
 import { Window } from 'happy-dom';
+import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PUBLISH_SAMPLE } from '../landing/publish';
+import { EMBED_FILES, PUBLISH_SAMPLE } from '../landing/publish';
 import { GET, getStaticPaths } from '../pages/downloads/[file]';
 import { sampleProject } from './studio-demo';
 import {
   builtInThemeInput,
   DOWNLOAD_WIDTH,
   type DownloadFile,
+  embedFolderEntries,
   PNG_SCALE,
   previewWidths,
   publishDownloads,
@@ -99,6 +101,39 @@ describe('the publish downloads', () => {
     });
   });
 
+  it('draws the title into the PNG, in ink on the white page', async () => {
+    const svg = new TextDecoder().decode(file('svg').bytes);
+    const { document } = new Window();
+    document.body.innerHTML = svg;
+    const title = [...document.querySelectorAll('text')].find(
+      (node) => node.textContent === 'Longer lives, persistent gaps',
+    );
+    const x = Number(title?.getAttribute('x'));
+    const baseline = Number(title?.getAttribute('y'));
+    const size = Number.parseFloat(title?.getAttribute('font-size') ?? '');
+    expect([x, baseline, size].every(Number.isFinite)).toBe(true);
+    const { data, info } = await sharp(file('png').bytes)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    // Count dark pixels in the title's line box, scaled to the PNG.
+    const box = {
+      left: Math.round(x * PNG_SCALE),
+      right: Math.round((x + 200) * PNG_SCALE),
+      top: Math.round((baseline - size) * PNG_SCALE),
+      bottom: Math.round(baseline * PNG_SCALE),
+    };
+    let ink = 0;
+    for (let row = box.top; row < box.bottom; row++) {
+      for (let col = box.left; col < box.right; col++) {
+        const at = (row * info.width + col) * info.channels;
+        if ((data[at] ?? 255) + (data[at + 1] ?? 255) + (data[at + 2] ?? 255) < 3 * 128) ink++;
+      }
+    }
+    const area = (box.right - box.left) * (box.bottom - box.top);
+    expect(ink / area).toBeGreaterThan(0.05);
+  });
+
   it('makes a CSV of every row and column the chart ships', () => {
     expect(new TextDecoder().decode(file('csv').bytes)).toBe(
       [
@@ -125,9 +160,17 @@ describe('core data for the sections', () => {
     ]);
   });
 
+  it('lists the files core puts at the top of an embed folder', () => {
+    expect(EMBED_FILES.map((entry) => entry.path)).toEqual(
+      embedFolderEntries(sampleProject(PUBLISH_SAMPLE)),
+    );
+  });
+
   it('refuses a built-in theme core does not have, naming it', () => {
     expect(() => builtInThemeInput('newsprint')).toThrow(
-      new UnknownThemeError('OpenStudio has no built-in theme named "newsprint".'),
+      new UnknownThemeError(
+        'src/landing/themes.ts names the built-in theme "newsprint", which OpenStudio does not have.',
+      ),
     );
   });
 });

@@ -47,6 +47,41 @@ function crossings(file: string, text: string): string[] {
   });
 }
 
+/** Modules that run only at build time (they read files and render with Node-only code), so no island may reach them. */
+const BUILD_ONLY = ['src/lib/studio-export.ts', 'src/components/landing/themes/theme-renders.ts'];
+
+/** The site files `file` imports by relative path, resolved against `sources` (site-relative path to text). */
+function localImports(file: string, sources: ReadonlyMap<string, string>): string[] {
+  return [...(sources.get(file) ?? '').matchAll(SPECIFIER)].flatMap(([, specifier = '']) => {
+    if (!specifier.startsWith('.')) return [];
+    const target = path.posix.join(path.posix.dirname(file), specifier);
+    const found = [target, `${target}.ts`, `${target}.tsx`, `${target}/index.ts`].find(
+      (candidate) => sources.has(candidate),
+    );
+    return found ? [found] : [];
+  });
+}
+
+/** Each build-only module an island (`.tsx`) reaches, directly or through other site modules, as `file: why`. */
+function islandReaches(sources: ReadonlyMap<string, string>): string[] {
+  return [...sources.keys()]
+    .filter((file) => file.endsWith('.tsx') && !/\.test\.tsx$/.test(file))
+    .flatMap((island) => {
+      const seen = new Set([island]);
+      const queue = [island];
+      const reached: string[] = [];
+      for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+        for (const next of localImports(file, sources)) {
+          if (seen.has(next)) continue;
+          seen.add(next);
+          if (BUILD_ONLY.includes(next)) reached.push(`${island}: reaches build-only ${next}`);
+          else queue.push(next);
+        }
+      }
+      return reached;
+    });
+}
+
 describe('site boundary', () => {
   it('flags an @openstudio import outside the seam and an import of the editor app', () => {
     expect(
@@ -80,6 +115,27 @@ describe('site boundary', () => {
     ]);
   });
 
+  it('flags an island that reaches a build-only module, directly or through another module', () => {
+    const sources = new Map([
+      [
+        'src/components/landing/publish/Frame.tsx',
+        "import { publishDownloads } from '../../../lib/studio-export';",
+      ],
+      ['src/components/landing/themes/Grid.tsx', "import { names } from './names';"],
+      ['src/components/landing/themes/names.ts', "import { themeRenders } from './theme-renders';"],
+      ['src/components/landing/themes/theme-renders.ts', ''],
+      ['src/lib/studio-export.ts', ''],
+      [
+        'src/components/landing/themes/Themes.astro',
+        "import { themeRenders } from './theme-renders';",
+      ],
+    ]);
+    expect(islandReaches(sources)).toEqual([
+      'src/components/landing/publish/Frame.tsx: reaches build-only src/lib/studio-export.ts',
+      'src/components/landing/themes/Grid.tsx: reaches build-only src/components/landing/themes/theme-renders.ts',
+    ]);
+  });
+
   it('pins the runtime dependencies', () => {
     const manifest = JSON.parse(readFileSync(path.join(SITE, 'package.json'), 'utf8'));
     expect(Object.keys(manifest.dependencies).sort()).toEqual([
@@ -91,6 +147,8 @@ describe('site boundary', () => {
       '@cf-wasm/resvg',
       '@fontsource-variable/newsreader',
       '@fontsource-variable/schibsted-grotesk',
+      // The Broadsheet theme's face, as the editor ships it, loaded in the themes section and the build-time measure.
+      '@fontsource-variable/source-serif-4',
       '@fontsource/ibm-plex-mono',
       '@fontsource/inter',
       // The Loud theme's rounded face, loaded in the themes section and in the build-time font measure.
@@ -103,6 +161,10 @@ describe('site boundary', () => {
       '@tailwindcss/typography',
       '@tailwindcss/vite',
       'astro',
+      // bidi-js, buffer, fontkit and unicode-properties are the optional peers OpenChart's static PNG renderer and font measure import.
+      'bidi-js',
+      'buffer',
+      'fontkit',
       'gsap',
       'posthog-js',
       'react',
@@ -111,6 +173,7 @@ describe('site boundary', () => {
       'sharp',
       'shiki',
       'tailwindcss',
+      'unicode-properties',
       'yaml',
     ]);
   });
@@ -126,5 +189,12 @@ describe('site boundary', () => {
         crossings(path.relative(SITE, file).split(path.sep).join('/'), readFileSync(file, 'utf8')),
       ),
     ).toEqual([]);
+    const sources = new Map(
+      files.map((file) => [
+        path.relative(SITE, file).split(path.sep).join('/'),
+        readFileSync(file, 'utf8'),
+      ]),
+    );
+    expect(islandReaches(sources)).toEqual([]);
   });
 });

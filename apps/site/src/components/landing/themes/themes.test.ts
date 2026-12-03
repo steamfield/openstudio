@@ -7,13 +7,17 @@
  * The SVG is parsed in a happy-dom Window and read through its ARIA roles and
  * labels. Whether a render was laid out in its own face shows in where the
  * longest country name ends: the y labels are right-aligned at the edge of a
- * column as wide as that name measured.
+ * column as wide as that name measured. Each theme file must also pass core's
+ * `parseTheme`, the check the editor's theme import runs.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createFontMeasure } from '@opendata-ai/openchart-vanilla/static-png';
 import { Window } from 'happy-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { THEME_DEMOS } from '../../../landing/themes';
+import { parseTheme } from '../../../lib/studio-export';
+import { THEME_FACES } from './theme-fonts';
 import { type ThemeRender, themeRenders } from './theme-renders';
 
 const TITLE = 'France runs on nuclear, India on coal';
@@ -28,9 +32,17 @@ function drawn(render: ThemeRender) {
     name: render.name,
     font: chart?.getAttribute('font-family'),
     background: chart?.querySelector(':scope > rect')?.getAttribute('fill'),
-    hasTitle: [...(chart?.querySelectorAll('text') ?? [])].some(
-      (text) => text.textContent === TITLE,
-    ),
+    // A narrow render wraps the title over lines, one tspan each.
+    hasTitle: [...(chart?.querySelectorAll('text') ?? [])]
+      .map((text) => {
+        const lines = [...text.querySelectorAll('tspan')].map((line) => line.textContent);
+        return lines.length ? lines.join(' ') : text.textContent;
+      })
+      .includes(TITLE),
+    // The figure's caption carries the one Source line.
+    sourceLines: [...(chart?.querySelectorAll('text') ?? [])]
+      .map((text) => text.textContent)
+      .filter((text) => text.startsWith('Source')),
     legend: [...(legend?.querySelectorAll('[aria-label$=": visible"]') ?? [])].map((entry) => [
       entry.getAttribute('aria-label')?.replace(/: visible$/, ''),
       entry.querySelector('[fill]:not([fill="transparent"])')?.getAttribute('fill'),
@@ -45,10 +57,23 @@ const AXIS_WEIGHT = 400;
 
 const require = createRequire(import.meta.url);
 
-/** The width of LONGEST_LABEL in one regular face from the site's fontsource packages. */
-function labelWidth(family: string, file: string): number {
-  const data = new Uint8Array(readFileSync(require.resolve(file)));
-  const measure = createFontMeasure([{ family, weight: AXIS_WEIGHT, data }]);
+/** The face file the build measures each theme's text in, by theme id, and its weights. */
+const FACE_FILES: Record<string, { file: string; weight: number | [number, number] }> = {
+  broadsheet: {
+    file: '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2',
+    weight: [200, 900],
+  },
+  quarterly: { file: '@fontsource/inter/files/inter-latin-400-normal.woff2', weight: AXIS_WEIGHT },
+  loud: { file: '@fontsource/nunito/files/nunito-latin-400-normal.woff2', weight: AXIS_WEIGHT },
+};
+
+/** The width of LONGEST_LABEL in theme `id`'s face, read from the site's fontsource packages. */
+function labelWidth(id: string): number {
+  const face = FACE_FILES[id];
+  const family = THEME_FACES[id];
+  if (!face || !family) throw new Error(`No face is listed for the ${id} theme.`);
+  const data = new Uint8Array(readFileSync(require.resolve(face.file)));
+  const measure = createFontMeasure([{ family, weight: face.weight, data }]);
   return measure(LONGEST_LABEL, AXIS_SIZE, AXIS_WEIGHT).width;
 }
 
@@ -76,6 +101,7 @@ describe('the themes section', () => {
         font: '"Source Serif 4", Georgia, serif',
         background: '#fffdf9',
         hasTitle: true,
+        sourceLines: [],
         legend: [
           ['Coal', '#3b7097'],
           ['Gas', '#ee493a'],
@@ -89,6 +115,7 @@ describe('the themes section', () => {
         font: 'Inter, "Helvetica Neue", Arial, sans-serif',
         background: '#ffffff',
         hasTitle: true,
+        sourceLines: [],
         legend: [
           ['Coal', '#0b2e59'],
           ['Gas', '#2f6db5'],
@@ -102,6 +129,7 @@ describe('the themes section', () => {
         font: 'Nunito, "Varela Round", "Arial Rounded MT Bold", ui-rounded, sans-serif',
         background: '#1e0b3a',
         hasTitle: true,
+        sourceLines: [],
         legend: [
           ['Coal', '#ff3ec8'],
           ['Gas', '#ffe14d'],
@@ -113,14 +141,27 @@ describe('the themes section', () => {
     ]);
   });
 
-  it('lays Loud out in Nunito, the face it names, the way Quarterly is laid out in Inter', () => {
-    const [, quarterly, loud] = renders;
-    if (!quarterly || !loud) throw new Error('Expected three renders.');
-    const inter = labelWidth('Inter', '@fontsource/inter/files/inter-latin-400-normal.woff2');
-    const nunito = labelWidth('Nunito', '@fontsource/nunito/files/nunito-latin-400-normal.woff2');
-    expect(nunito).not.toBeCloseTo(inter, 0);
-    expect(loud.svg).toContain('font-family="Nunito,');
-    expect(labelInset(loud, nunito)).toBeCloseTo(labelInset(quarterly, inter), 3);
+  it('names each theme’s face first in its render, the face the page loads for it', () => {
+    expect(
+      renders.map((render) => [
+        render.id,
+        /font-family="(?:&quot;)?([^,&"]+)/.exec(render.svg)?.[1],
+      ]),
+    ).toEqual(renders.map((render) => [render.id, THEME_FACES[render.id]]));
+  });
+
+  it('lays each render out in its own face: Source Serif 4, Inter and Nunito', () => {
+    const widths = renders.map((render) => labelWidth(render.id));
+    // The three faces set the label at different widths, so a render measured in the wrong one shows.
+    expect(new Set(widths.map((width) => width.toFixed(0))).size).toBe(3);
+    const insets = renders.map((render, index) => labelInset(render, widths[index] ?? 0));
+    expect(insets[0]).toBeCloseTo(insets[1] ?? Number.NaN, 3);
+    expect(insets[2]).toBeCloseTo(insets[1] ?? Number.NaN, 3);
+  });
+
+  it('ships theme files the editor’s import accepts as they are', () => {
+    const files = THEME_DEMOS.flatMap((demo) => (demo.kind === 'file' ? [demo.file] : []));
+    expect(files.map((file) => parseTheme(structuredClone(file)))).toEqual(files);
   });
 
   it('gives every render its own XML ids, so three charts can share the page', () => {

@@ -16,16 +16,25 @@
     @apply border-line-strong flex gap-6 border-b text-[15px];
   }
 
+  /* A label around a visually hidden radio, as the editor's Segmented control works. */
   .publish-width {
-    @apply text-muted hover:text-ink -mb-px h-8 border-b-2 border-transparent pb-2 transition-colors duration-150;
+    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-colors duration-150;
   }
 
-  .publish-width[aria-pressed="true"] {
+  .publish-width:has(input:checked) {
     @apply text-ink border-accent;
   }
 
+  .publish-width:has(input:focus-visible) {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+
   .publish-readout {
-    @apply text-muted font-mono text-[13px] tabular-nums;
+    @apply text-muted flex flex-wrap gap-x-4 font-mono text-[13px] tabular-nums;
+  }
+
+  .publish-hint {
+    @apply font-sans;
   }
 
   .publish-stage {
@@ -118,6 +127,10 @@
   @media (pointer: coarse) {
     .publish-width {
       @apply h-11;
+    }
+
+    .publish-docs {
+      @apply inline-flex min-h-11 items-center;
     }
   }
 }

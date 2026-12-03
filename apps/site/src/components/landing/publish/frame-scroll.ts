@@ -4,7 +4,9 @@
  * ScrollTrigger reports how far the frame has travelled up the viewport, and
  * that progress picks one of the preview widths. The widths are the steps, so
  * the chart redraws twice on the way down (Desktop to Tablet, Tablet to Phone)
- * instead of on every frame. No pin and no spacer, so the page keeps its height.
+ * instead of on every frame. No pin and no spacer: the stage reserves the
+ * tallest step's height (stage-width.ts), so the page keeps its height as the
+ * frame steps.
  */
 import type { MotionTools } from '../../../scripts/motion';
 
