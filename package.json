@@ -100,7 +100,7 @@
     "@anthropic-ai/sdk": "1.15.0",
     "@google/genai": "3.6.1",
     "fontkitten": "1.0.3",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "@cf-wasm/resvg": "0.4.0",
     "fontkit": "3.0.0",
     "bidi-js": "1.1.0",
