@@ -1,8 +1,9 @@
 // Acceptance tests over dist/ for the Guides pages written for the site
 // (plans/deliver-landing-site.md, Docs table): each page builds with its title as
-// its heading, is searchable under Guides, has a Markdown export, and links only
-// to pages the build contains. `bun run build` runs them after `astro build`.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// its heading under its section, and is searchable under Guides. The Markdown
+// exports and links of every docs page are checked in build.test.ts over DOC_PAGES.
+// `bun run build` runs them after `astro build`.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Window } from 'happy-dom';
@@ -23,9 +24,6 @@ const GUIDE_PAGES: Record<string, string> = {
   'editor/themes': 'Themes',
   'editor/assistant': 'The assistant',
 };
-
-/** The editor, served beside the site from phase 4 on; it is not part of the site's dist/. */
-const EDITOR_PATH = '/app/';
 
 const guides = docsAreas.find((area) => area.id === 'guides');
 const window = new Window();
@@ -52,13 +50,6 @@ function searchIndex(): Map<string, { area: string[]; title: string }> {
   );
 }
 
-/** The built file a root-relative link serves, or null when the target is outside the site. */
-function builtFile(href: string): string | null {
-  const path = href.replace(/[?#].*$/, '');
-  if (path === EDITOR_PATH || path.startsWith(EDITOR_PATH)) return null;
-  return path.endsWith('/') ? `${path}index.html` : path;
-}
-
 describe('Guides pages', () => {
   const ids = Object.keys(GUIDE_PAGES);
 
@@ -79,28 +70,5 @@ describe('Guides pages', () => {
     expect(indexed).toEqual(
       ids.map((id) => [id, { area: [guides?.label], title: GUIDE_PAGES[id] }]),
     );
-  });
-
-  it.each(ids)('%s has a Markdown export that opens with its title', (id) => {
-    const markdown = `docs/${id}.md`;
-    expect(existsSync(join('dist', markdown)), markdown).toBe(true);
-    expect(read(markdown).split('\n')[0]).toBe(`# ${GUIDE_PAGES[id]}`);
-  });
-
-  it('links only to files the build contains', () => {
-    const links = ids.flatMap((id) =>
-      [...page(id).querySelectorAll('article .docs-prose a[href]')].map(
-        (link) => [id, link.getAttribute('href') ?? ''] as const,
-      ),
-    );
-    expect(links.filter(([, href]) => href.startsWith('/docs/')).length).toBeGreaterThan(0);
-    const broken = links
-      .filter(([, href]) => href.startsWith('/'))
-      .filter(([, href]) => {
-        const file = builtFile(href);
-        return file !== null && !existsSync(join('dist', file));
-      })
-      .map(([id, href]) => `${id}: ${href}`);
-    expect(broken).toEqual([]);
   });
 });

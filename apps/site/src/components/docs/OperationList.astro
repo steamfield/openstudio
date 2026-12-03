@@ -3,28 +3,23 @@
  * The generated part of the Operations reference page: every registered
  * operation in registry order, read at build time through studio-operations.ts.
  * For an operation agents can call it shows what `list_operations` gives a
- * model: the description, the input fields and the full input schema. The
- * leading underscore keeps Astro from routing this file; the page is
- * src/content/docs/operations/list.mdx, which renders it, so the page keeps the
- * docs navigation, search and llms.txt entry every collection page gets.
+ * model: the description, the input fields and the full input schema.
+ * src/content/docs/operations/list.mdx renders it, so the page keeps the docs
+ * navigation, search and llms.txt entry every collection page gets, and
+ * `operationReferenceMarkdown` writes the same list into the page's .md export.
  */
-import { site } from '../../../config';
-import { operationReference } from '../../../lib/studio-operations';
+import {
+  NOT_OPEN_TO_AGENTS,
+  operationCountSentence,
+  operationReference,
+} from '../../lib/studio-operations';
+import ReferenceText from './ReferenceText.astro';
 
 const entries = operationReference();
 const openToAgents = entries.filter((entry) => entry.agent).length;
-
-/**
- * `text` split around each "OpenChart". Core's descriptions name the engine
- * (layout.setWatermark's does), and the site shows that name only as a link to
- * the engine's site, so the template links each one.
- */
-const aroundEngineName = (text: string) => text.split(/(OpenChart)/);
 ---
 
-<p>
-  {entries.length} operations, {openToAgents} of them open to agents.
-</p>
+<p>{operationCountSentence(entries.length, openToAgents)}</p>
 
 {
   entries.map(({ name, agent }) => (
@@ -35,9 +30,7 @@ const aroundEngineName = (text: string) => text.split(/(OpenChart)/);
       {agent ? (
         <>
           <p>
-            {aroundEngineName(agent.description).map((part) =>
-              part === 'OpenChart' ? <a href={site.openchartUrl}>{part}</a> : part,
-            )}
+            <ReferenceText text={agent.description} />
           </p>
           {agent.fields.length === 0 ? (
             <p>Takes no input fields.</p>
@@ -63,9 +56,7 @@ const aroundEngineName = (text: string) => text.split(/(OpenChart)/);
                       </td>
                       <td>{field.required ? 'Yes' : 'No'}</td>
                       <td>
-                        {aroundEngineName(field.description ?? '').map((part) =>
-                          part === 'OpenChart' ? <a href={site.openchartUrl}>{part}</a> : part,
-                        )}
+                        <ReferenceText text={field.description ?? ''} />
                       </td>
                     </tr>
                   ))}
@@ -80,8 +71,7 @@ const aroundEngineName = (text: string) => text.split(/(OpenChart)/);
         </>
       ) : (
         <p>
-          Not open to agents: <code>list_operations</code> doesn't list it, and{' '}
-          <code>change_chart</code> refuses it.
+          <ReferenceText text={NOT_OPEN_TO_AGENTS} />
         </p>
       )}
     </>

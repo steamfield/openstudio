@@ -1,0 +1,26 @@
+---
+/**
+ * One run of generated reference text, split by `textParts`: code spans render
+ * as code and the engine's name links to its site, as the Markdown export does.
+ */
+import { site } from '../../config';
+import { textParts } from '../../lib/studio-operations';
+
+interface Props {
+  text: string;
+}
+
+const parts = textParts(Astro.props.text);
+---
+
+{
+  parts.map((part) =>
+    part.kind === 'code' ? (
+      <code>{part.text}</code>
+    ) : part.kind === 'engine' ? (
+      <a href={site.openchartUrl}>{part.text}</a>
+    ) : (
+      part.text
+    ),
+  )
+}

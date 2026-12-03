@@ -1,68 +1,20 @@
 ---
 title: Chart types
-description: The 19 chart types in the editor's gallery, the columns each one asks for, and the id a project file records.
+description: The chart types in the editor's gallery, the columns each one asks for, and the id a project file records.
 section: chart-types
 order: 1
 ---
 
-The editor's gallery has 19 chart types in seven groups, listed here in gallery order. Each row gives the type's id and the columns you pick for it under Columns. A project file stores the id as `chartType`, and the `chartType.choose` operation takes it as `type`. Every chart is drawn by [OpenChart](https://openchart.steamfield.io), whose [docs](https://openchart.steamfield.io/docs/) cover how each mark, axis and label behaves.
+import ChartTypeList from '../../../components/docs/ChartTypeList.astro';
+
+Each row below gives a gallery type's id and the columns you pick for it under Columns. A project file stores the id as `chartType`, and the `chartType.choose` operation takes it as `type`. Every chart is drawn by [OpenChart](https://openchart.steamfield.io), whose [docs](https://openchart.steamfield.io/docs/) cover how each mark, axis and label behaves.
 
 Where Values takes "one or more", picking two or more number columns makes each column a series. Group by then stays empty.
 
-## Bars
+## The gallery
 
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Bar | `bar` | One horizontal bar per label | Labels (text or date), Values (number) |
-| Stacked bar | `stacked-bar` | Horizontal bars split into colored segments | Labels (text or date), Values (number, one or more), Group by (text) |
-| Grouped bar | `grouped-bar` | Horizontal bars side by side for each label, colored by group | Labels (text or date), Values (number, one or more), Group by (text) |
-| Split bars | `split-bars` | One panel of horizontal bars per group, side by side | Labels (text or date), Values (number, one or more), Group by (text) |
-| Lollipop | `lollipop` | A dot at the end of a thin line for each label | Labels (text), Values (number, one or more), Group by (text, optional) |
-| Dot plot | `dot` | Dots along a value axis, one row per label | Labels (text), Values (number, one or more), Group by (text, optional) |
-| Range plot | `range` | A bar from a start value to an end value for each label | Labels (text), Start (number), End (number) |
-
-## Columns
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Column | `column` | One vertical bar per label | Labels (text or date), Values (number) |
-| Stacked column | `stacked-column` | Vertical bars split into colored segments | Labels (date or text), Values (number, one or more), Group by (text) |
-| Grouped column | `grouped-column` | Vertical bars side by side for each label, colored by group | Labels (date or text), Values (number, one or more), Group by (text) |
-
-## Lines and areas
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Line | `line` | A line per series across the labels | Labels (date, text or number), Values (number, one or more), Group by (text, optional) |
-| Area | `area` | A filled area under each series | Labels (date, text or number), Values (number, one or more), Group by (text, optional) |
-| Stacked area | `stacked-area` | Filled areas stacked on top of each other | Labels (date, text or number), Values (number, one or more), Group by (text) |
-
-## Parts of a whole
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Pie | `pie` | A full circle of slices | Labels (text), Values (number, one or more) |
-| Donut | `donut` | A ring of slices | Labels (text), Values (number, one or more) |
-| Election donut | `election-donut` | A half ring of slices | Labels (text), Values (number, one or more) |
-
-## Distribution
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Histogram | `histogram` | Counts of values in bins | Values (number) |
-
-## Correlation
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Scatter | `point` | A point per row at its x and y values | X (number), Y (number), Size (number, optional), Group by (text, optional) |
-
-## Tables and maps
-
-| Type | Id | Draws | Columns |
-| --- | --- | --- | --- |
-| Table | `table` | The rows as a table | None. The table settings choose which columns show and how |
+<ChartTypeList />
 
 ## Ids outside the gallery
 
-A project's `chartType` can also be `map`, for a map, or `custom`, for a chart whose settings match none of the types above. Neither is in the gallery. The editor works out `chartType` from the chart's settings every time it opens a file, so editing the stored value by hand changes nothing.
+A project's `chartType` can also be `map`, for a map, or `custom`, for a chart whose settings match none of the gallery types. Neither is in the gallery. The editor works out `chartType` from the chart's settings every time it opens a file, so editing the stored value by hand changes nothing.

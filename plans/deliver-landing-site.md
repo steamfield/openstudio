@@ -261,7 +261,7 @@ Depends on: phase 1
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/site/src/content/docs/get-started/, apps/site/src/content/docs/editor/ | README.md, docs/authoring.md | apps/site/tests/docs-pages.ts | opus | pending | | every Guides page builds, links resolve |
-| b | M | apps/site/src/content/docs/running/, apps/site/src/content/docs/reference/, apps/site/src/pages/docs/reference/, apps/site/src/lib/studio-operations.ts | docs/local-mode.md, packages/core/src/operations/ | apps/site/tests/docs-pages.ts | opus | pending | | Running and Reference pages build; the operation list matches the registry |
+| b | M | apps/site/src/content/docs/self-hosting/, apps/site/src/content/docs/chart-types/, apps/site/src/content/docs/operations/, apps/site/src/content/docs/project-format/, apps/site/src/components/docs/OperationList.astro, apps/site/src/components/docs/ChartTypeList.astro, apps/site/src/components/docs/ReferenceText.astro, apps/site/src/lib/studio-operations.ts, apps/site/src/lib/studio-chart-types.ts | docs/local-mode.md, packages/core/src/operations/ | apps/site/tests/docs-reference.test.ts | opus | pending | | Running and Reference pages build; the operation list matches the registry |
 | c | S | apps/site/src/content/blog/ | plans/README.md | apps/site/src/content/blog-schema.test.ts | opus | pending | | the launch post passes the blog schema and Riley has read it |
 
 ### Phase 4: the editor moves to `/app/`, deploy, and the editor's link to the site

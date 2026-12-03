@@ -5,7 +5,7 @@ section: operations
 order: 1
 ---
 
-import OperationList from '../../../pages/docs/reference/_OperationList.astro';
+import OperationList from '../../../components/docs/OperationList.astro';
 
 Every edit to a chart is an operation: a named, validated change with its own Undo label. The editor's controls, the in-browser assistant and agents connected to local mode all change charts by calling operations. This page lists every operation in the registry, generated from `packages/core/src/operations/registry.ts` when the site builds.
 

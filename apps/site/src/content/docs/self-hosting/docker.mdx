@@ -9,7 +9,7 @@ The repository's `Dockerfile` builds an image of [local mode](/docs/local-mode/o
 
 ## Build the image
 
-The Dockerfile requires `BUN_VERSION`, and the version to pass is the one in the root `package.json`'s `packageManager` field (`bun@1.4.2` today). With `jq` installed:
+The Dockerfile requires `BUN_VERSION`, and the version to pass is the one in the root `package.json`'s `packageManager` field. With `jq` installed:
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -28,7 +28,7 @@ mkdir -p "$HOME/OpenStudio"
 docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local
 ```
 
-Open `http://127.0.0.1:6170/`. Charts are written to `charts/` inside the folder, owned by your user because of `--user`, and the folder outlives the container. `OPENSTUDIO_FOLDER_LABEL` only changes how the editor and the server's start-up lines name the folder, so they show your host path instead of `/data`.
+Open `http://127.0.0.1:6170/`. Charts are written to `charts/` inside the folder, owned by your user because of `--user`, and the folder outlives the container. The container needs no writable home directory or account for that user. `OPENSTUDIO_FOLDER_LABEL` only changes how the editor and the server's start-up lines name the folder, so they show your host path instead of `/data`.
 
 The image's default command is `local /data --host 0.0.0.0 --no-open`. The server listens on port `6170` inside the container, and the image's health check calls `/_studio/v1/health` on that port every 10 seconds.
 
@@ -46,7 +46,7 @@ On a shared machine, start the container with `--token`. Arguments after the ima
 docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local local /data --host 0.0.0.0 --no-open --token
 ```
 
-Open the token link from the container's output; with `-d --name studio`, read it with `docker logs studio`. The first visit sets a session cookie and drops the token from the address.
+Open the token link from the container's output; with `-d --name studio`, read it with `docker logs studio`. The first visit sets an HttpOnly, SameSite=Strict session cookie for `127.0.0.1` and drops the token from the address. After restarting the browser, open the token link again. The cookie is named `openstudio_token_<port>` after the host port in the address, so two containers on different ports keep separate sessions. Anyone who can read the folder's token file can use it.
 
 The MCP endpoint at `/mcp`, which agents connect to, is on in Docker only when the container starts with `--token`. [Working with an agent](/docs/agents/working-with-an-agent/) covers connecting one.
 

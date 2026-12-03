@@ -168,7 +168,7 @@ export const SHOW_QUERY_COPY = 'Show query';
 
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
-  return `Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
+  return `Your question, the dataset names and the queries the assistant writes go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
 }
 
 /** Find-data endings describe the search and never imply chart edits or row sharing. */

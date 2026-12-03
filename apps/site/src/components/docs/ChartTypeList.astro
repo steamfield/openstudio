@@ -1,0 +1,46 @@
+---
+/**
+ * The generated part of the Chart types reference page: each gallery group in
+ * order with a table of its types, read at build time through
+ * studio-chart-types.ts. src/content/docs/chart-types/list.mdx renders it, and
+ * `chartTypeListMarkdown` writes the same list into the page's .md export.
+ */
+import { chartTypeCountSentence, chartTypeGroups } from '../../lib/studio-chart-types';
+
+const groups = chartTypeGroups();
+const slug = (name: string) => name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-');
+---
+
+<p>{chartTypeCountSentence(groups)}</p>
+
+{
+  groups.map(({ name, types }) => (
+    <>
+      <h3 id={`group-${slug(name)}`}>{name}</h3>
+      <div class="table-scroll" tabindex="0" role="region" aria-label={`${name} chart types`}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Type</th>
+              <th scope="col">Id</th>
+              <th scope="col">Draws</th>
+              <th scope="col">Columns</th>
+            </tr>
+          </thead>
+          <tbody>
+            {types.map((type) => (
+              <tr>
+                <td>{type.name}</td>
+                <td>
+                  <code>{type.id}</code>
+                </td>
+                <td>{type.draws}</td>
+                <td>{type.columns}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  ))
+}
