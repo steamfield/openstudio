@@ -35,15 +35,13 @@ export function useStartChart() {
    * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
    * Reads opening options after building the project so file refusals use the same notice.
    * `historyState` is merged into the opened chart's history entry, for the editor to read.
-   * Resolves with the failure sentence when the chart couldn't be created, else undefined; with
-   * `callerShowsFailure` the page's own notice stays empty so the caller can show it instead.
+   * Resolves with the failure sentence when the chart couldn't be created, else undefined.
    */
   async function start(
     buildProject: () => StudioProject | Promise<StudioProject | null>,
     options: {
       firstSuggestion: boolean;
       historyState?: Record<string, unknown>;
-      callerShowsFailure?: boolean;
     },
   ): Promise<string | undefined> {
     if (saving.current) return undefined;
@@ -72,13 +70,13 @@ export function useStartChart() {
       // A refused file is the author's to fix; only store and unexpected failures are logged.
       if (!refusal) console.error('Could not create the chart.', cause);
       const message = refusal ? cause.message : libraryFailureDetail(cause, storeLocation);
-      if (isCurrent() && !options.callerShowsFailure) setFailure(message);
+      if (isCurrent()) setFailure(message);
       return message;
     } finally {
       saving.current = false;
-      if (isCurrent()) setPending(false);
+      if (active.current) setPending(false);
     }
   }
 
-  return { unavailableReason, start, pending, failure };
+  return { unavailableReason, start, pending, failure, clearFailure: () => setFailure('') };
 }

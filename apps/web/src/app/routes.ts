@@ -40,14 +40,26 @@ function isVisualizeTab(value: string): value is VisualizeTab {
 export const FIND_QUERY_LIMIT = 500;
 
 function findQuery(query: string | undefined): string | undefined {
-  const q = new URLSearchParams(query ?? '').get('q')?.trim();
+  const raw = (query ?? '')
+    .split('&')
+    .find((part) => part.split('=', 1)[0] === 'q')
+    ?.slice(2);
+  let q = raw;
+  try {
+    if (raw !== undefined) q = decodeURIComponent(raw);
+  } catch {
+    // A hand-typed malformed escape stays readable as the original text.
+  }
+  q = q?.trim();
   return q && q.length <= FIND_QUERY_LIMIT ? q : undefined;
 }
 
 /** Parses a chart, app screen or legacy link. Unknown and malformed hashes open the library. */
 export function parseAppRoute(hash: string): AppRoute {
   if (!hash.startsWith('#/')) return { name: 'library' };
-  const [path, query] = hash.split('?');
+  const separator = hash.indexOf('?');
+  const path = separator < 0 ? hash : hash.slice(0, separator);
+  const query = separator < 0 ? undefined : hash.slice(separator + 1);
   if (path === '#/new/find') {
     const q = findQuery(query);
     return { name: 'new', view: 'find', ...(q ? { q } : {}) };

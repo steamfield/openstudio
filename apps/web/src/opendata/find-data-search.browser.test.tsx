@@ -1,4 +1,4 @@
-/** The "Find public data" section on the new-chart screen, driven through the real app with only OpenData's network faked. */
+/** The "Find public data" page, driven through the real app with only OpenData's network faked. */
 
 import { expect, onTestFinished, test } from 'vitest';
 import { forgetOpenDataKey, getOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
@@ -65,8 +65,8 @@ function results(studio: Studio) {
   return studio.getByRole('listbox', { name: 'Search results', exact: true });
 }
 
-/** The names of the cards shown, in order. */
-async function cardNames(studio: Studio): Promise<string[]> {
+/** The names of the rows shown, in order. */
+async function datasetNames(studio: Studio): Promise<string[]> {
   await expect.element(results(studio).getByRole('option').first()).toBeVisible();
   return results(studio)
     .getByRole('option')
@@ -99,7 +99,7 @@ test('a search shows each dataset and its details', async () => {
   );
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
-  expect(await cardNames(studio)).toEqual([
+  expect(await datasetNames(studio)).toEqual([
     FAIR_MARKET_RENTS.name,
     CONSUMER_PRICE_INDEX.name,
     MEDIAN_HOUSEHOLD_INCOME.name,
@@ -157,7 +157,7 @@ test('two free searches left is not announced', async () => {
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX], { remaining: 2 }));
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   await expect.element(studio.getByText(LAST_FREE_SEARCH_COPY)).not.toBeInTheDocument();
 });
 
@@ -171,7 +171,7 @@ test('running out of free searches asks for sign-up and keeps the earlier result
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
 
   await search(studio, 'rent by state');
   await expect.element(studio.getByText(SIGNUP_REQUIRED_TITLE, { exact: true })).toBeVisible();
@@ -179,7 +179,7 @@ test('running out of free searches asks for sign-up and keeps the earlier result
   await expect
     .element(studio.getByRole('button', { name: 'Sign up free', exact: true }))
     .toBeEnabled();
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
 });
 
 test('a search with no matches says so and links to the dataset request page', async () => {
@@ -217,7 +217,7 @@ test('an example search fills the field with its text and searches for it', asyn
   const example = EXAMPLE_SEARCHES[1];
   await studio.getByRole('button', { name: example, exact: true }).click();
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue(example);
-  expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
+  expect(await datasetNames(studio)).toEqual(['Census Median Household Income']);
   expect(requests.map(searchedQuery)).toEqual([example]);
 });
 
@@ -230,7 +230,7 @@ test('a stored OpenData key is sent as a bearer token and the free-search captio
   await expect.element(studio.getByText(SEARCH_SENT_COPY)).not.toBeInTheDocument();
 
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   expect(requests.map((request: OpenDataRequest) => request.headers.authorization)).toEqual([
     `Bearer ${key}`,
   ]);
@@ -256,7 +256,7 @@ test('a stored key OpenData rejects is forgotten, said to have expired, and not 
   expect(requests.length).toBe(1);
 
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   expect(requests.map((request: OpenDataRequest) => request.headers.authorization)).toEqual([
     `Bearer ${key}`,
     undefined,
@@ -314,14 +314,14 @@ test('a second search replaces a slower first one, whose late answer is ignored'
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
   await search(studio, 'household income');
-  expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
+  expect(await datasetNames(studio)).toEqual(['Census Median Household Income']);
   await expect.poll(() => firstSignal?.aborted).toBe(true);
 
   slowFirst.resolve();
-  expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
+  expect(await datasetNames(studio)).toEqual(['Census Median Household Income']);
 });
 
-test('building a chart from a card opens an empty table named for the dataset and carries the question to the editor', async () => {
+test('building a chart from a dataset opens an empty table named for the dataset and carries the question to the editor', async () => {
   await findDataKeys();
   const model = stubFindDataModel([() => modelText()]);
   answerSearches(() => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]));
@@ -360,7 +360,7 @@ test('building a chart from a card opens an empty table named for the dataset an
   expect(history.state?.findData).toBeUndefined();
 });
 
-test('Sign up free connects at the cap and reruns the last search with its key, keeping earlier cards', async () => {
+test('Sign up free connects at the cap and reruns the last search with its key, keeping earlier rows', async () => {
   await forgetOpenDataKey();
   onTestFinished(forgetOpenDataKey);
   const popup = fakeOpenDataPopup();
@@ -376,17 +376,17 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   await search(studio, 'rent by state');
   await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
   await expect.element(studio.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
   await popup.reply();
-  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   exchange.resolve(connectedResponse());
   await expect
     .element(results(studio).getByRole('option', { name: new RegExp(FAIR_MARKET_RENTS.name) }))
     .toBeVisible();
-  expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
   await expect
     .element(studio.getByText(SIGNUP_REQUIRED_TITLE, { exact: true }))
     .not.toBeInTheDocument();
@@ -435,7 +435,7 @@ test.each([
   );
   const studio = await renderStudio({ hash: '#/new/find?q=rent%20by%20state' });
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue('rent by state');
-  if (approved) expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  if (approved) expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
   else {
     await expect
       .element(studio.getByText('OpenData wasn’t connected.', { exact: true }))
@@ -499,7 +499,7 @@ test.each([
   expect(Object.entries(sessionStorage)).toEqual([]);
 });
 
-test('denial from Sign up free is a muted outcome and keeps the cards', async () => {
+test('denial from Sign up free is a muted outcome and keeps the rows', async () => {
   await forgetOpenDataKey();
   onTestFinished(forgetOpenDataKey);
   const popup = fakeOpenDataPopup();
@@ -511,7 +511,7 @@ test('denial from Sign up free is a muted outcome and keeps the cards', async ()
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  expect(await cardNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
+  expect(await datasetNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
   await search(studio, 'rent');
   await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
   await popup.reply({ error: 'access_denied' });
@@ -519,7 +519,7 @@ test('denial from Sign up free is a muted outcome and keeps the cards', async ()
   await expect.element(outcome).toBeVisible();
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
   expect(getComputedStyle(outcome.element()).color).toBe(hexMuted());
-  expect(await cardNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
+  expect(await datasetNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
 });
 function hexMuted() {
   const probe = document.createElement('span');

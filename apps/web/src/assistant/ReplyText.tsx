@@ -1,5 +1,6 @@
 /** Renders assistant markdown in the panel's type, with inline color previews. */
 import { createContext, useContext } from 'react';
+import { Group } from 'react-aria-components';
 import ReactMarkdown, { type Components } from 'react-markdown';
 
 const CodeBlockContext = createContext(false);
@@ -43,14 +44,14 @@ const components: Components = {
   em: ({ children }) => <em className="italic">{children}</em>,
   code: ReplyCode,
   pre: ({ children }) => (
-    <section
+    <Group
       aria-label="Code block"
       className="min-w-0 max-w-full overflow-x-auto border border-line"
     >
       <pre className="type-code whitespace-pre p-3 text-ink">
         <CodeBlockContext.Provider value={true}>{children}</CodeBlockContext.Provider>
       </pre>
-    </section>
+    </Group>
   ),
   h1: ReplyHeading,
   h2: ReplyHeading,

@@ -1,6 +1,6 @@
 /**
- * Regressions for the "Find public data" section on `#/new`: what a card shows field by field,
- * the failure kinds, the pending state, which question a card carries, a card whose chart can't be
+ * Regressions for the "Find public data" page at `#/new/find`: what a dataset shows field by field,
+ * the failure kinds, the pending state, which question a dataset carries, a dataset whose chart can't be
  * saved, and leaving mid-search. Only OpenData's network (and, for one case, IndexedDB's quota)
  * is faked.
  */
@@ -48,7 +48,7 @@ function searchStatus(studio: Studio) {
   return studio.getByRole('status', { name: 'Search status', exact: true });
 }
 
-function card(studio: Studio, index: number) {
+function datasetRow(studio: Studio, index: number) {
   return studio
     .getByRole('listbox', { name: 'Search results', exact: true })
     .getByRole('option')
@@ -59,7 +59,7 @@ test('a dataset shows its facts and all limitations', async () => {
   answerSearches(() => discoverResponse([FAIR_MARKET_RENTS]));
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
-  const row = card(studio, 0);
+  const row = datasetRow(studio, 0);
   await expect
     .element(row)
     .toHaveTextContent(
@@ -87,7 +87,7 @@ test('a dataset with few details names the provider and leaves out what is unkno
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'gdp');
   await expect
-    .element(card(studio, 0))
+    .element(datasetRow(studio, 0))
     .toHaveTextContent('Gross Domestic ProductNo periodFREDQuarterly output of the US economy.');
   const detail = studio.getByRole('region', { name: 'Dataset detail' });
   await expect
@@ -112,7 +112,11 @@ test('a refused search shows OpenData’s reason, and a server failure the unrea
   await expect.element(reason).toBeVisible();
 
   await search(studio, 'inflation again');
-  await expect.element(studio.getByText(UNREACHABLE_COPY, { exact: true })).toBeVisible();
+  await expect
+    .element(searchStatus(studio))
+    .toHaveTextContent(
+      'Couldn’t reach OpenData. Try again, or go back to New chart to use your own data.',
+    );
   await expect.element(reason).not.toBeInTheDocument();
 });
 
@@ -130,7 +134,7 @@ test('a pending search says it is searching until the answer arrives', async () 
 
   answer.resolve();
   await expect
-    .element(card(studio, 0))
+    .element(datasetRow(studio, 0))
     .toHaveTextContent(
       'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
     );
@@ -138,11 +142,11 @@ test('a pending search says it is searching until the answer arrives', async () 
   await expect.element(searchStatus(studio)).toHaveAttribute('aria-busy', 'false');
 });
 
-test('the live status announces how many datasets were found, not the cards themselves', async () => {
+test('the live status announces how many datasets were found, not the rows themselves', async () => {
   answerSearches(() => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]));
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
-  await expect.element(card(studio, 1)).toBeVisible();
+  await expect.element(datasetRow(studio, 1)).toBeVisible();
   await expect
     .element(searchStatus(studio))
     .toHaveTextContent(
@@ -150,7 +154,7 @@ test('the live status announces how many datasets were found, not the cards them
     );
 });
 
-test('a card whose chart cannot be saved says why beside the results and can be pressed again', async () => {
+test('a dataset whose chart cannot be saved says why beside the results and can be pressed again', async () => {
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
@@ -159,9 +163,9 @@ test('a card whose chart cannot be saved says why beside the results and can be 
   failChartWrites();
 
   await studio.getByRole('region', { name: 'Dataset detail' }).getByRole('button', BUILD).click();
-  const section = studio.getByRole('main');
+  const page = studio.getByRole('main');
   await expect
-    .element(section.getByRole('alert'))
+    .element(page.getByRole('alert'))
     .toHaveTextContent(
       'Could not create the chartThis browser is out of space; download a project or delete charts.',
     );
@@ -172,13 +176,13 @@ test('a card whose chart cannot be saved says why beside the results and can be 
   expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
 });
 
-test('a card carries the question that found it, not text typed into the field afterwards', async () => {
+test('a dataset carries the question that found it, not text typed into the field afterwards', async () => {
   await findDataKeys();
   const model = stubFindDataModel([() => modelText()]);
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation since 2000');
-  await expect.element(card(studio, 0)).toBeVisible();
+  await expect.element(datasetRow(studio, 0)).toBeVisible();
   await studio.getByRole('textbox', SEARCH_BOX).fill('something else');
 
   await studio.getByRole('region', { name: 'Dataset detail' }).getByRole('button', BUILD).click();
@@ -249,7 +253,7 @@ test.each([
       '1 dataset found. The bar shows the years each one covers, from 1980 to today.',
     );
   await expect
-    .element(card(studio, 0))
+    .element(datasetRow(studio, 0))
     .toHaveTextContent(
       'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
     );

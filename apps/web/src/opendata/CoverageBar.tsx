@@ -9,14 +9,14 @@ export interface CoverageBarProps {
 
 /** Draws a clamped coverage interval. */
 export function CoverageBar({ years, from, to }: CoverageBarProps) {
-  const span = Math.max(1, to - from);
+  const span = Math.max(1, to + 1 - from);
   const clamp = (year: number) => Math.max(from, Math.min(to, year));
   const start = clamp(Math.min(...years));
   const end = clamp(Math.max(...years));
   return (
     <svg
       role="img"
-      aria-label={`Covers ${years[0]} to ${years[1]}`}
+      aria-label={`Covers ${start} to ${end}`}
       viewBox="0 0 100 6"
       className="h-2 w-32"
     >
@@ -24,7 +24,7 @@ export function CoverageBar({ years, from, to }: CoverageBarProps) {
       <rect
         x={((start - from) / span) * 100}
         y="0"
-        width={((end - start) / span) * 100}
+        width={((end + 1 - start) / span) * 100}
         height="6"
         className="fill-brand-bar"
       />

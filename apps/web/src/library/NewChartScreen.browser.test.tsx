@@ -10,6 +10,7 @@ import { EXAMPLE_SEARCHES } from '../opendata/copy';
 import { openStore } from '../store/open-store';
 import { paste } from '../test/clipboard';
 import { downloadProject } from '../test/data-step';
+import { drag, fileTransfer } from '../test/drag';
 import { expectCell } from '../test/grid';
 import { stubOpenData } from '../test/opendata';
 import { failChartWrites } from '../test/storage';
@@ -19,13 +20,10 @@ type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 /** Drops a real browser file on the box's chooser. */
 async function dropImport(studio: Studio, file: File) {
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  const chooser = await studio
-    .getByRole('button', { name: 'Choose a file', exact: true })
-    .findElement();
-  chooser.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file', exact: true }),
+    'drop',
+    fileTransfer(file),
   );
 }
 

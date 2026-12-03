@@ -12,6 +12,7 @@ import { openThemeStore } from '../store/open-theme-store';
 import { paste } from '../test/clipboard';
 import { goToStep, type Studio } from '../test/data-step';
 import { RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../test/document-menu';
+import { drag, fileTransfer } from '../test/drag';
 import { renderStudio } from '../test/studio';
 import { workbookFile } from '../test/xlsx-fixture';
 
@@ -74,13 +75,10 @@ async function expectTheme(
 }
 
 async function drop(studio: Studio, file: File) {
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  const chooser = await studio
-    .getByRole('button', { name: 'Choose a file', exact: true })
-    .findElement();
-  chooser.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file', exact: true }),
+    'drop',
+    fileTransfer(file),
   );
 }
 
