@@ -81,7 +81,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-dsv": "3.0.7",
     "@types/node": "26.6.11",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "fake-indexeddb": "6.2.8",
