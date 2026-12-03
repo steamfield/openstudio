@@ -2,7 +2,11 @@
 import { SEQUENTIAL_PALETTES, SUPPORTED_SCHEME_NAMES } from '@opendata-ai/openchart-core';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
-const hexColor: JsonSchema = { type: 'string', pattern: '^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$' };
+/** A three- or six-digit hex color. */
+export const hexColor: JsonSchema = {
+  type: 'string',
+  pattern: '^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$',
+};
 /** String reference to a named series or the blank category. */
 export const seriesRef: JsonSchema = {
   type: 'string',

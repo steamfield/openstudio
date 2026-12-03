@@ -39,7 +39,7 @@ export function SampleList(): JSX.Element {
           key={id}
           name={title}
           hint={description}
-          thumbnail={<ChartThumbnail kind={SAMPLE_THUMBNAILS[id]} />}
+          thumbnail={<ChartThumbnail kind={SAMPLE_THUMBNAILS[id]} colored />}
           onPress={() => openSample(id)}
         />
       ))}

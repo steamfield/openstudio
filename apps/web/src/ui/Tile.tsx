@@ -1,6 +1,5 @@
 /**
- * Tile: a chart-type tile with a `line` edge, a monochrome thumbnail and a
- * name. With `isSelected` set it is React Aria's ToggleButton, and the selected
+ * Tile: a chart-type tile with a `line` edge, a thumbnail and a name. With `isSelected` set it is React Aria's ToggleButton, and the selected
  * tile has an `accent` edge and `aria-pressed="true"`. Without it the tile is a
  * one-shot action, a plain Button with no `aria-pressed`, such as a suggestion.
  */
@@ -17,7 +16,7 @@ export interface TileProps {
   name: string;
   /** A short muted line under the name, such as "Suggested". Ignored while disabled. */
   hint?: string;
-  /** The monochrome thumbnail, an SVG drawn in `currentColor` and the line tokens. */
+  /** The thumbnail: an SVG in `currentColor`, the line tokens and, for marks, the brand tokens. */
   thumbnail: ReactNode;
   /**
    * Whether this is the current chart type. Omit it for a tile that acts once

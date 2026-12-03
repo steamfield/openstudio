@@ -45,6 +45,7 @@ const rules: Rule[] = [
       'packages/core/src/theme/built-in.ts',
       // The assistant's color tool specs give chart colors as example inputs.
       'packages/core/src/assistant/tool-specs/colors.ts',
+      'packages/core/src/assistant/tool-specs/annotation.ts',
       'apps/web/src/ui/ColorField.tsx',
       // The palette paste refusal gives a hex example in copy, not a chrome color.
       'apps/web/src/theme-editor/sections/ColorsSection.tsx',

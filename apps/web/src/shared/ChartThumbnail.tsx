@@ -129,30 +129,23 @@ const FAMILY: Record<ThumbnailKind, Family> = {
   table: 'none',
 };
 
-// Whole class names, so Tailwind finds them; each family's second series takes another brand hue.
-const PAINT: Record<Exclude<Family, 'none'>, Record<'fill' | 'stroke', [string, string]>> = {
-  bar: {
-    fill: ['fill-brand-bar', 'fill-brand-area'],
-    stroke: ['stroke-brand-bar', 'stroke-brand-area'],
-  },
-  point: {
-    fill: ['fill-brand-point', 'fill-brand-arc'],
-    stroke: ['stroke-brand-point', 'stroke-brand-arc'],
-  },
-  arc: {
-    fill: ['fill-brand-arc', 'fill-brand-point'],
-    stroke: ['stroke-brand-arc', 'stroke-brand-point'],
-  },
-  area: {
-    fill: ['fill-brand-area', 'fill-brand-bar'],
-    stroke: ['stroke-brand-area', 'stroke-brand-bar'],
-  },
+// Whole class names, so Tailwind finds them. A second series takes the paired hue: bar with area,
+// point with arc. Only lines and arcs stroke their marks; other strokes are guides.
+const FILL: Record<Exclude<Family, 'none'>, readonly [string, string]> = {
+  bar: ['fill-brand-bar', 'fill-brand-area'],
+  point: ['fill-brand-point', 'fill-brand-arc'],
+  arc: ['fill-brand-arc', 'fill-brand-point'],
+  area: ['fill-brand-area', 'fill-brand-bar'],
+};
+const STROKE: Partial<Record<Family, string>> = {
+  bar: 'stroke-brand-bar',
+  arc: 'stroke-brand-arc',
 };
 
 function paintClass(kind: ThumbnailKind, shape: Shape): string | undefined {
   const family = FAMILY[kind];
   if (family === 'none' || shape.guide) return undefined;
-  return PAINT[family][shape.paint][shape.series === 2 ? 1 : 0];
+  return shape.paint === 'stroke' ? STROKE[family] : FILL[family][shape.series === 2 ? 1 : 0];
 }
 
 /** Ring strokes are thick so the arc reads as a donut; other strokes are 2px rules. */

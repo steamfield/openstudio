@@ -13,6 +13,7 @@ import {
   callInput,
   defineOperation,
   type FieldPath,
+  nameOf,
   type RefInput,
   readBoolean,
   readNumber,
@@ -21,6 +22,7 @@ import {
   readOptional,
   readString,
 } from './define';
+import { normalizedHex } from './refine-color-input';
 import { type AnyOperationDef, OperationInputError } from './types';
 
 const STRING_CHANGES = ['text', 'label', 'x', 'y', 'x1', 'x2', 'y1', 'y2'] as const;
@@ -46,21 +48,21 @@ interface AnnotationChanges {
 function readNoteColor(value: unknown, field: FieldPath): string {
   const color = readString(value, field);
   if (color === '') return color;
-  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color))
+  const hex = normalizedHex(color);
+  if (hex === undefined)
     throw new OperationInputError(
-      '“changes.color” must be a hex color (# and three or six hex digits), or empty for the theme’s color.',
+      `“${nameOf(field)}” must be a hex color (# and three or six hex digits) or empty for the theme’s color, not “${color}”.`,
     );
-  return (
-    color.length === 4 ? `#${[...color.slice(1)].map((digit) => digit + digit).join('')}` : color
-  ).toLowerCase();
+  return hex;
 }
 
 function readOpacity(value: unknown, field: FieldPath): number {
   const opacity = readNumber(value, field);
   if (opacity < 0 || opacity > 1)
-    throw new OperationInputError('“changes.opacity” must be from 0 to 1.');
+    throw new OperationInputError(`“${nameOf(field)}” must be from 0 to 1, not ${opacity}.`);
   return opacity;
 }
+
 function readChanges(input: unknown): AnnotationChanges {
   readObject(input, 'changes');
   const changes: AnnotationChanges = {};
@@ -102,6 +104,8 @@ function checkFields(note: Annotation, changes: AnnotationChanges): void {
     ['y1', note.type === 'range', 'ranges'],
     ['y2', note.type === 'range', 'ranges'],
     ['connector', note.type === 'text', 'text notes'],
+    // OpenChart draws opacity only on a range's band.
+    ['opacity', note.type === 'range', 'ranges'],
   ] as const;
   for (const [field, allowed, types] of rules) {
     if (changes[field] !== undefined && !allowed)
@@ -154,7 +158,7 @@ function updateLabel(changes: AnnotationChanges, before: StudioProject, id: stri
   if (changes.connector === true) return `Draw a connector for ${name}`;
   if (changes.connector === false) return `Remove the connector from ${name}`;
   if (changes.color === '') return `Use the theme color for ${name}`;
-  if (changes.color !== undefined) return `Color ${name} ${changes.color}`;
+  if (changes.color !== undefined) return `Set the color of ${name} to ${changes.color}`;
   if (changes.opacity !== undefined)
     return `Set the opacity of ${name} to ${Math.round(changes.opacity * 100)}%`;
   return `Edit ${name}`;
