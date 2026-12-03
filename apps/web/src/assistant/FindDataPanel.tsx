@@ -113,6 +113,7 @@ export function FindDataPanel({
   onRememberError,
   save,
   onDisconnect,
+  onModelChosen,
   onRequest,
 }: {
   openData: ReturnType<typeof useConnectOpenData>;
@@ -124,6 +125,7 @@ export function FindDataPanel({
   onRememberError(message: string | undefined): void;
   save(): Promise<boolean>;
   onDisconnect(): void;
+  onModelChosen(): void;
   onRequest(text?: string): void;
 }) {
   const [importing, setImporting] = useState(false);
@@ -164,15 +166,15 @@ export function FindDataPanel({
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
       {ready ? (
-        <output className="flex h-control min-w-0 items-center gap-2 border-b border-line px-3 text-ink">
+        <div className="flex h-control min-w-0 items-center gap-2 border-b border-line px-3 text-ink">
           <Icon name="check-circle" />
-          <p
-            className="type-caption truncate text-ink-2"
+          <span
+            className="type-caption min-w-0 truncate text-ink-2"
             title={`OpenData and ${provider} connected`}
           >
             OpenData and {provider} connected
-          </p>
-        </output>
+          </span>
+        </div>
       ) : (
         <section ref={stepsRef} tabIndex={-1} aria-label="Find data steps">
           <ol className="flex flex-col gap-4 p-3">
@@ -267,7 +269,10 @@ export function FindDataPanel({
                   </p>
                   <ConnectionModelPicker
                     connected={connected}
-                    onChoose={session.chooseModel}
+                    onChoose={(model) => {
+                      session.chooseModel(model);
+                      onModelChosen();
+                    }}
                     disabled={view.readOnly || view.running}
                   />
                 </>

@@ -99,7 +99,7 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     await panel.getByRole('button', { name: 'Connect in this tab', exact: true }).click();
     await expect(page).toHaveURL(chartUrl);
     await expect(
-      panel.getByText(`Connected to OpenData as ${email}`, { exact: true }),
+      panel.getByText(`Connected as ${email}`, { exact: true }),
     ).toBeVisible();
     await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
     await panel

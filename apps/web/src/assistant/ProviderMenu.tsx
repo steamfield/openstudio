@@ -13,14 +13,15 @@ export function ProviderMenu({
   session,
   onChange,
   openData,
-  onDisconnectOpenData,
 }: {
   view: AssistantView;
   connected: Extract<Connection, { state: 'connected' }>;
   session: AssistantSession;
   onChange(): void;
-  openData?: ReturnType<typeof useConnectOpenData>['line'];
-  onDisconnectOpenData?(): void;
+  openData?: {
+    line: NonNullable<ReturnType<typeof useConnectOpenData>['line']>;
+    disconnect(): void;
+  };
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -36,15 +37,15 @@ export function ProviderMenu({
             <p className="type-body-strong">OpenData</p>
             <p
               className="type-caption truncate text-muted"
-              title={openData.email ? `Connected as ${openData.email}` : 'Connected'}
+              title={openData.line.email ? `Connected as ${openData.line.email}` : 'Connected'}
             >
-              {openData.email ? `Connected as ${openData.email}` : 'Connected'}
+              {openData.line.email ? `Connected as ${openData.line.email}` : 'Connected'}
             </p>
             <Button
               isDisabled={view.readOnly}
               onPress={() => {
                 setOpen(false);
-                onDisconnectOpenData?.();
+                openData.disconnect();
               }}
             >
               Disconnect OpenData
