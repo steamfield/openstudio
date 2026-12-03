@@ -1,13 +1,74 @@
 ---
 /**
- * The `publish` section: its ticked rule and heading, then its demo. The chart at Phone, Tablet and Desktop widths, then the PNG, SVG and CSV downloads.
- * Phase 2 lane d builds the demo (plans/deliver-landing-site.md, "Motion").
+ * The `publish` section: its ticked rule and heading, the life-expectancy chart
+ * in a preview frame that narrows from Desktop to Phone as the section scrolls
+ * past (the PublishFrame island), then the PNG, SVG and CSV the editor exports
+ * for it, made at build time and served from /downloads/, and the Embed folder
+ * written out as its file list. The downloads are plain links, so they work
+ * without JavaScript; so does the chart, as the static Desktop SVG.
  */
+import { publishCopy, EMBED_FILES, PUBLISH_DOCS_URL, PUBLISH_SAMPLE, PUBLISH_SOURCE } from '../../../landing/publish';
+import { sampleProject } from '../../../lib/studio-demo';
+import { embedFolderName, measuredSvg, previewWidths, publishDownloads } from '../../../lib/studio-export';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
+import { PublishFrame } from './PublishFrame';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+import './publish.css';
+
+const project = sampleProject(PUBLISH_SAMPLE);
+const widths = previewWidths();
+const desktop = widths.at(-1);
+if (!desktop) throw new Error('core has no Desktop size preset.');
+const fallback = await measuredSvg(project, { width: desktop.width, idPrefix: 'publish' });
+const downloads = await publishDownloads(project);
+const folder = embedFolderName(project);
 ---
 
 <section id="publish" class="landing-section" aria-labelledby="publish-title">
   <div class="landing-container">
-    <SectionHead id="publish" />
+    <SectionHead id="publish">{publishCopy.lede}</SectionHead>
+    <PublishedFigure class="figure-hairline" source={PUBLISH_SOURCE}>
+      <div data-motion="scale-in-media">
+        <PublishFrame client:visible project={project} widths={widths} groupLabel={publishCopy.widthGroup}>
+          <Fragment set:html={fallback} />
+        </PublishFrame>
+      </div>
+    </PublishedFigure>
+    <div class="publish-after" data-reveal>
+      <div class="publish-exports" data-motion="lift-sm">
+        <h3 class="publish-subhead">{publishCopy.downloadsHeading}</h3>
+        <ul class="publish-downloads">
+          {downloads.map((file) => (
+            <li>
+              <a class="btn" href={`/downloads/${file.fileName}`} download={file.fileName}>
+                {publishCopy.downloadLabel(file.format)}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="publish-note">{publishCopy.downloadsNote}</p>
+      </div>
+      <div class="publish-embed" data-motion="lift-sm">
+        <h3 class="publish-subhead">{publishCopy.embedHeading}</h3>
+        <p class="publish-text">{publishCopy.embedText}</p>
+        <p class="publish-folder">{folder}/</p>
+        <dl class="publish-files">
+          {EMBED_FILES.map((file) => (
+            <>
+              <dt class="publish-file">{file.path}</dt>
+              <dd class="publish-purpose">{file.purpose}</dd>
+            </>
+          ))}
+        </dl>
+        <p class="publish-text">
+          <a class="publish-docs" href={PUBLISH_DOCS_URL}>{publishCopy.docsLink}</a>
+        </p>
+        <p class="publish-not-yet">{publishCopy.notYet}</p>
+      </div>
+    </div>
   </div>
 </section>
