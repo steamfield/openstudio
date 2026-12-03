@@ -3,21 +3,25 @@
  * as static SVG with text measured in real font files (as the MCP server's
  * render.ts does), the publish section's PNG, SVG and CSV downloads, and the bits
  * of core the themes and publish sections need as plain data (a built-in theme,
- * the preview widths, the embed folder's name). It reads files and runs sharp, so
- * only `.astro` frontmatter and endpoints import it, never an island.
+ * the preview widths, the embed folder's name). It reads font files and runs
+ * OpenChart's static PNG renderer, so only `.astro` frontmatter and endpoints
+ * import it, never an island.
  */
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
-import { createFontMeasure, type StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
+import {
+  createFontMeasure,
+  renderStaticPNG,
+  type StaticFont,
+} from '@opendata-ai/openchart-vanilla/static-png';
 import { embedSlug } from '@openstudio/core/embed-folder';
 import { imageFileName, SIZE_PRESETS } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import type { ThemeInput } from '@openstudio/core/theme/types';
-import sharp from 'sharp';
-import { type StudioProject, staticSvg } from './studio-demo';
+import { type StudioProject, specFor, staticSvg } from './studio-demo';
 
 export type { ThemeInput };
 
@@ -44,7 +48,10 @@ export const DOWNLOAD_WIDTH = 640;
 /** Pixels per CSS pixel in the PNG, the editor's default image scale. */
 export const PNG_SCALE = 2;
 
-/** The faces the build measures chart text with: Inter (the default chart font) and Newsreader. */
+/**
+ * The faces the build lays chart text out with and the PNG draws it in: Inter
+ * (the default chart font), Newsreader, and Nunito (the Loud theme's rounded face).
+ */
 const FONT_FILES: readonly { family: string; weight: StaticFont['weight']; file: string }[] = [
   { family: 'Inter', weight: 400, file: '@fontsource/inter/files/inter-latin-400-normal.woff2' },
   { family: 'Inter', weight: 500, file: '@fontsource/inter/files/inter-latin-500-normal.woff2' },
@@ -55,21 +62,31 @@ const FONT_FILES: readonly { family: string; weight: StaticFont['weight']; file:
     weight: [200, 800],
     file: '@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2',
   },
+  ...[400, 500, 600, 700, 800].map((weight) => ({
+    family: 'Nunito',
+    weight,
+    file: `@fontsource/nunito/files/nunito-latin-${weight}-normal.woff2`,
+  })),
 ];
 
 const require = createRequire(import.meta.url);
-let measuring: Promise<ReturnType<typeof createFontMeasure>> | undefined;
+let loading:
+  | Promise<{ fonts: StaticFont[]; measure: ReturnType<typeof createFontMeasure> }>
+  | undefined;
 
-/** One text measurer over FONT_FILES, shared by every render in the build. */
-function fontMeasure(): Promise<ReturnType<typeof createFontMeasure>> {
-  measuring ??= Promise.all(
+/** FONT_FILES read once, and one text measurer over them, shared by every render in the build. */
+function chartFonts(): Promise<{
+  fonts: StaticFont[];
+  measure: ReturnType<typeof createFontMeasure>;
+}> {
+  loading ??= Promise.all(
     FONT_FILES.map(async ({ family, weight, file }) => ({
       family,
       weight,
       data: new Uint8Array(await readFile(require.resolve(file))),
     })),
-  ).then(createFontMeasure);
-  return measuring;
+  ).then((fonts) => ({ fonts, measure: createFontMeasure(fonts) }));
+  return loading;
 }
 
 /**
@@ -82,7 +99,7 @@ export async function measuredSvg(
   project: StudioProject,
   options: { width: number; idPrefix?: string },
 ): Promise<string> {
-  const measure = await fontMeasure();
+  const { measure } = await chartFonts();
   const family = resolveTheme(project.spec.theme).fonts.family;
   return staticSvg(project, {
     ...options,
@@ -125,17 +142,21 @@ function svgHeight(svg: string): number {
 
 /**
  * The PNG, SVG and CSV the editor would export for `project`: the SVG drawn at
- * DOWNLOAD_WIDTH with measured text, the PNG that SVG rasterized by sharp at
- * PNG_SCALE, and the CSV of exactly the rows and columns `shippedData` ships.
+ * DOWNLOAD_WIDTH with measured text, the PNG drawn by OpenChart's static PNG
+ * renderer at the SVG's size and PNG_SCALE, with its text outlined in the same
+ * faces it was measured in (as render.ts does), and the CSV of exactly the rows and columns `shippedData` ships.
  * @throws {Error} When the chart cannot be drawn or rasterized.
  */
 export async function publishDownloads(project: StudioProject): Promise<DownloadFile[]> {
   const svg = await measuredSvg(project, { width: DOWNLOAD_WIDTH, idPrefix: 'download' });
-  const height = Math.ceil(svgHeight(svg) * PNG_SCALE);
-  const png = await sharp(Buffer.from(svg), { density: 72 * PNG_SCALE })
-    .resize(DOWNLOAD_WIDTH * PNG_SCALE, height, { fit: 'fill' })
-    .png()
-    .toBuffer();
+  const { fonts } = await chartFonts();
+  const png = await renderStaticPNG(specFor(project, { width: DOWNLOAD_WIDTH }), {
+    width: DOWNLOAD_WIDTH,
+    height: svgHeight(svg),
+    scale: PNG_SCALE,
+    darkMode: 'off',
+    fonts,
+  });
   const encoder = new TextEncoder();
   return [
     {
