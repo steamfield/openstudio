@@ -23,7 +23,7 @@ import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opend
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
 const WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 const MISSING = ['missing_rent', 'missing_state', 'missing_year'];
 const BAD_QUERIES = MISSING.map((column) => PREVIEW_SQL.replace('AVG(Rent)', `AVG(${column})`));
 const HINT = 'Use the Rent column from the dataset schema.';
@@ -65,7 +65,7 @@ const SETUP_LABELS = [
   `Set the description to “${SETUP_DESCRIPTION}”`,
 ];
 const LIMIT_COPY =
-  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Continue picks up where it stopped.';
+  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.';
 
 it('carries corrected OpenData into a chart, then continues a limited setup without losing its edits', async () => {
   await findDataKeys();
@@ -199,7 +199,7 @@ it('carries corrected OpenData into a chart, then continues a limited setup with
   await expect
     .poll(() => next.element().textContent)
     .toBe(
-      'Next stepThe assistant can suggest charts with a title and subtitle, or you can choose a chart type in Visualize.Suggest chartsChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and subtitle that say what the data showsPoint out the highest Rent',
+      'Next stepThe assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.Suggest chartsChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and description that say what the data showsPoint out the highest Rent',
     );
   await next.getByRole('button', { name: EXAMPLE, exact: true }).click();
   await expect.element(request).toHaveValue(EXAMPLE);
