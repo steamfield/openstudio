@@ -218,4 +218,31 @@ describe('routes', () => {
     });
     expect(stepFooter({ name: 'visualize', tab: 'refine' }, false).proceed).toBeNull();
   });
+  it('suppresses Proceed only on the waiting Data step', () => {
+    expect(stepFooter({ name: 'data' }, false, true)).toEqual({ back: null, proceed: null });
+    expect(stepFooter({ name: 'data' }, true, false)).toEqual({
+      back: null,
+      proceed: { name: 'visualize', tab: 'chart-type' },
+    });
+    expect(stepFooter({ name: 'data' }, false, false)).toEqual({
+      back: null,
+      proceed: { name: 'visualize', tab: 'chart-type' },
+    });
+    expect(stepFooter({ name: 'visualize', tab: 'refine' }, false, true)).toEqual({
+      back: { name: 'visualize', tab: 'chart-type' },
+      proceed: null,
+    });
+    expect(stepFooter({ name: 'visualize', tab: 'refine' }, true, true)).toEqual({
+      back: { name: 'visualize', tab: 'chart-type' },
+      proceed: { name: 'visualize', tab: 'annotate' },
+    });
+    expect(stepFooter({ name: 'publish' }, false, true)).toEqual({
+      back: { name: 'visualize', tab: 'layout' },
+      proceed: null,
+    });
+    expect(stepFooter({ name: 'publish' }, true, false)).toEqual({
+      back: { name: 'visualize', tab: 'layout' },
+      proceed: null,
+    });
+  });
 });

@@ -245,12 +245,7 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText('Checking rent by state.', { exact: true })).toBeVisible();
-  await expect
-    .poll(
-      () =>
-        getComputedStyle(studio.getByRole('button', { name: 'Proceed' }).element()).backgroundColor,
-    )
-    .toBe(tokenColor('--accent'));
+  await expect.element(studio.getByRole('button', { name: 'Proceed' })).not.toBeInTheDocument();
   await expect
     .element(
       panel
@@ -292,6 +287,13 @@ it('Use this data keeps the panel open and waits before suggesting three candida
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: USE_DATA_COPY, exact: true }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('grid', { name: 'Data editor', exact: true })
+        .getByText('Illinois', { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(panel).toBeVisible();
   const choices = panel.getByRole('group', { name: 'Suggested charts', exact: true });
   await expect
@@ -966,7 +968,7 @@ it('the Data step waits for the data until the author pastes their own', async (
   openDataNetwork();
   const studio = await buildFindDataChart();
   const finding = studio.getByRole('heading', {
-    name: 'This chart is waiting for its data',
+    name: `Waiting for data from ${DATASET.name}`,
     exact: true,
   });
   await expect.element(finding).toBeVisible();

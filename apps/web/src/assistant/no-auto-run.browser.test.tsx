@@ -546,7 +546,7 @@ it.each([
     .getByRole('region', { name: 'Data', exact: true })
     .getByRole('heading', { level: 2 });
   await expect.element(heading).toBeVisible();
-  expect(heading.element().textContent).toBe('This chart is waiting for its data');
+  expect(heading.element().textContent).toBe(`Waiting for data from ${DATASET.name}`);
   if (state === 'waiting') {
     await expect
       .element(studio.getByRole('textbox', { name: 'Request', exact: true }))

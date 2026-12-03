@@ -14,9 +14,10 @@ import { Button } from '../ui';
  */
 
 /** Back and Proceed for the current route. */
-export function StepFooter(): JSX.Element {
+export function StepFooter({ waiting = false }: { waiting?: boolean }): JSX.Element | null {
   const { route, navigate, hasData, primaryAction } = useEditor();
-  const { back, proceed } = stepFooter(route, hasData);
+  const { back, proceed } = stepFooter(route, hasData, waiting);
+  if (!back && !proceed) return null;
   return (
     <div className="sticky bottom-0 flex gap-2 border-t border-line bg-canvas p-3">
       {back && <Button onPress={() => navigate(back)}>Back</Button>}

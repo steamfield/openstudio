@@ -36,13 +36,15 @@ function SourceGrid(): JSX.Element {
 }
 
 /** Stands in for the empty source grid while the assistant looks for this chart's data. */
-function FindingData(): JSX.Element {
+function FindingData({ name }: { name: string }): JSX.Element {
   return (
     <div className="flex flex-col gap-2 p-8">
-      <h2 className="type-headline-small text-ink">This chart is waiting for its data</h2>
+      <h2 className="type-headline-small truncate text-ink" title={`Waiting for data from ${name}`}>
+        Waiting for data from {name}
+      </h2>
       <p className="type-body-large max-w-measure text-ink-2">
-        Its rows appear here when you use the assistant's data plan. To use your own data instead,
-        paste a table or choose Import data.
+        Describe the data you need in the assistant panel. When you use its data plan, the rows
+        appear here. To use your own data instead, paste a table or choose Import data.
       </p>
     </div>
   );
@@ -52,15 +54,16 @@ function FindingData(): JSX.Element {
 export function DataStep(): JSX.Element {
   const { state, spec } = useEditor();
   const project = state.history.present;
+  const waiting = !!state.findDataRequest && sourceGridColumns(project).length === 0;
   usePasteData();
 
   return (
     <div className="grid h-full min-w-0 grid-cols-desk grid-rows-1">
       <div className="flex min-h-0 min-w-0 flex-col">
-        <DataToolbar />
-        <TableBar />
-        {state.findDataRequest && sourceGridColumns(project).length === 0 ? (
-          <FindingData />
+        <DataToolbar waiting={waiting} />
+        {!waiting && <TableBar />}
+        {waiting && state.findDataRequest ? (
+          <FindingData name={state.findDataRequest.summary.name} />
         ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />
@@ -75,14 +78,16 @@ export function DataStep(): JSX.Element {
         className="flex min-w-0 flex-col overflow-auto border-line-strong border-l"
       >
         <div className="grow">
-          <Section title="Recipe" meta={recipeMeta(project.recipe)}>
-            <Recipe />
-          </Section>
+          {!waiting && (
+            <Section title="Recipe" meta={recipeMeta(project.recipe)}>
+              <Recipe />
+            </Section>
+          )}
           <Section title="Samples">
             <SampleList />
           </Section>
         </div>
-        <StepFooter />
+        <StepFooter waiting={waiting} />
       </aside>
     </div>
   );
