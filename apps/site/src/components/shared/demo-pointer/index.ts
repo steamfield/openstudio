@@ -1,14 +1,15 @@
 /**
  * The landing demos' shared pointer player. A section writes its script with
  * the step builders, hands it to `useDemoPointer` with its handlers, and
- * renders `<DemoPointer>` and `<DemoControl>`. `resolveTarget` and
- * `scriptTargets` are there for a section's test that its targets resolve.
+ * renders `<DemoPointer>` and `<DemoControl>`. `resolveTarget` is there for a
+ * section's test that its targets resolve (with `scriptTargets` from
+ * `src/test/script-targets.ts`).
  */
 export type { DemoHandlers, DemoStatus } from './controller';
 export { DemoControl } from './DemoControl';
 export { DemoPointer } from './DemoPointer';
-export { DemoTargetError, queryAllTargets, resolveTarget } from './resolve-target';
-export { type DemoTyping, INERT_SELECTOR, PRESSED_ATTRIBUTE } from './run-script';
+export { DemoTargetError, resolveTarget } from './resolve-target';
+export { DemoSettleError, type DemoTyping, INERT_SELECTOR, PRESSED_ATTRIBUTE } from './run-script';
 export {
   click,
   compileScript,
@@ -19,7 +20,6 @@ export {
   type DemoTiming,
   describeTarget,
   move,
-  scriptTargets,
   settle,
   type TimedStep,
   type,

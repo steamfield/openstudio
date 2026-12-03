@@ -35,7 +35,7 @@ export function DemoControl({ player, className }: { player: DemoPlayer; classNa
   return (
     <button
       type="button"
-      className={className ? `demo-control ${className}` : 'demo-control'}
+      className={className ? `btn btn-sm demo-control ${className}` : 'btn btn-sm demo-control'}
       aria-label={face.name}
       onClick={() => face.act(player)}
       {...{ [CONTROL_ATTRIBUTE]: '' }}

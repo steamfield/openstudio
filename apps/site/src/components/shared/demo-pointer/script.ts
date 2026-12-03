@@ -28,10 +28,17 @@ export type DemoTiming = {
   pressMs: number;
   /** Each character typed; 55 ms reads as a quick, steady typist. */
   perCharacterMs: number;
+  /** The longest a settle waits for the island's redraw before the script fails. Not part of a step's duration. */
+  settleTimeoutMs: number;
 };
 
 /** The pace the landing page plays at. */
-export const DEFAULT_TIMING: DemoTiming = { moveMs: 700, pressMs: 180, perCharacterMs: 55 };
+export const DEFAULT_TIMING: DemoTiming = {
+  moveMs: 700,
+  pressMs: 180,
+  perCharacterMs: 55,
+  settleTimeoutMs: 5000,
+};
 
 /** A step with its place in the timeline. */
 export type TimedStep = { step: DemoStep; startMs: number; durationMs: number };
@@ -68,11 +75,6 @@ export function settle(): DemoStep {
 export function describeTarget(target: DemoTarget): string {
   const name = typeof target.name === 'string' ? `"${target.name}"` : String(target.name);
   return `${target.role} ${name}`;
-}
-
-/** Every target the script points at, in order, so a test can check each one resolves. */
-export function scriptTargets(steps: readonly DemoStep[]): DemoTarget[] {
-  return steps.flatMap((step) => ('target' in step ? [step.target] : []));
 }
 
 /**

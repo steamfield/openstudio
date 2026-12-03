@@ -93,7 +93,11 @@ function roleOf(element: Element): string | null {
     const select = element as HTMLSelectElement;
     return select.multiple || select.size > 1 ? 'listbox' : 'combobox';
   }
-  if (tag === 'th') return element.closest('thead') ? 'columnheader' : 'rowheader';
+  // Testing Library's rule (aria-query): a header cell heads a row only when its scope says so.
+  if (tag === 'th') {
+    const scope = element.getAttribute('scope');
+    return scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader';
+  }
   return TAG_ROLES[tag] ?? null;
 }
 
@@ -106,7 +110,10 @@ function normalize(text: string): string {
 function isHidden(element: Element, root: Element): boolean {
   const hiddenAncestor = element.closest('[aria-hidden="true"], [hidden], [inert]');
   if (hiddenAncestor && (hiddenAncestor === root || root.contains(hiddenAncestor))) return true;
-  return typeof element.checkVisibility === 'function' && !element.checkVisibility();
+  return (
+    typeof element.checkVisibility === 'function' &&
+    !element.checkVisibility({ visibilityProperty: true })
+  );
 }
 
 /** The text a subtree contributes to a name: its text, with `aria-label` and `alt` standing in for an element's own. */
@@ -154,7 +161,7 @@ function nameMatches(name: string, wanted: string | RegExp): boolean {
 }
 
 /** Every element in `root` (root included) with the target's role and name that a reader can perceive. */
-export function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
+function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
   const candidates = [root, ...root.querySelectorAll('*')];
   return candidates.filter((element): element is HTMLElement => {
     if (!(element instanceof HTMLElement)) return false;
