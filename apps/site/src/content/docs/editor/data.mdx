@@ -1,0 +1,58 @@
+---
+title: Data
+description: Paste from a spreadsheet, open a CSV or Excel file, fix column types, and filter, stack or summarize rows before you chart them.
+section: editor
+order: 1
+---
+
+The Data step, first in the editor's top bar, shows the chart's rows in an editable grid, with the Recipe beside it. The rows you paste or import are the source. Filters, sorts and summaries go in the Recipe as steps, so the source rows are never changed.
+
+## Bring data in
+
+| From | How |
+| --- | --- |
+| A spreadsheet | Copy the cells and paste. On New chart, paste into Your data or anywhere on the page. On the Data step, a paste outside the grid opens Start with your data with the text filled in, set to replace the chart's data. |
+| A CSV or TSV file | Choose a file, or drop it on the box |
+| An Excel workbook (`.xlsx`) | Choose or drop it. A workbook with several sheets asks Which sheet? first. Numbers and dates keep the types Excel gave them. |
+| [OpenChart](https://openchart.steamfield.io) JSON or a project file (`.studio.json`) | Choose or drop it. JSON always opens as a new chart. |
+| Public data | Search on the New chart page. See [Public data](/docs/editor/public-data/). |
+
+Tables can be up to 5 MB and 20,000 rows, and project files up to 20 MB. Every column needs a heading, and no two headings can match. Files are read in your browser and never uploaded.
+
+To swap the data under a finished chart, press Import data on the Data step and set Import action to Replace data · keep this design. Each current column gets a menu to pick its replacement from the new table, starting on the column with the same name. The headline, design and Recipe stay, and Undo restores the old rows.
+
+## Shape the table
+
+The bar above the grid changes how the table is read:
+
+| Control | What it does |
+| --- | --- |
+| First row is header | Off reads the first row as data |
+| Swap rows and columns | Turns rows into columns, for a table typed sideways |
+| Filter rows | Keeps rows that match conditions such as "is greater than" or "is one of", joined by All conditions or Any condition |
+| Stack columns into series | Turns columns such as 2023, 2024 and 2025 into two columns, a Name column and a Value column, for a chart with one series per year |
+| Add column | Adds an empty column at the end |
+
+## Edit cells and columns
+
+Double-click a cell, press Enter or F2, or start typing to edit it. Copy and paste work across cells, as in a spreadsheet. Each row's menu has Insert row above, Insert row below and Delete row.
+
+Each column heading opens a menu:
+
+- Read as: Text, Number or Date.
+- Format: how numbers or dates display.
+- Sort: Smallest first or Largest first.
+- Rename, Hide and Delete.
+
+Two notices appear above the grid when a column needs a decision. A column of numbers with one stray value, such as "n/a", stays text and shows "has mixed values", with Go to row and a button that reads the column as numbers and leaves that cell empty. A date column that could be day first or month first, such as 03/04/2025, asks which reading to use.
+
+## Recipe: filter and summarize
+
+The Recipe lists every step applied to the source rows, in order, with Move up, Move down and Remove. Under it:
+
+- Filter field and Keep value keep the rows with one value in one column.
+- Summary sets Sum, Mean, Minimum, Maximum or Count of rows, with Summarize field and Group by. Keep individual observations leaves the rows as they are.
+
+Press Apply preparation to add the steps. Restore all source rows removes them.
+
+Data view switches the grid between Source data and Prepared data, the rows the chart draws after the Recipe. Download saves either as CSV or JSON.
