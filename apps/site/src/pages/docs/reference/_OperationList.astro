@@ -1,0 +1,89 @@
+---
+/**
+ * The generated part of the Operations reference page: every registered
+ * operation in registry order, read at build time through studio-operations.ts.
+ * For an operation agents can call it shows what `list_operations` gives a
+ * model: the description, the input fields and the full input schema. The
+ * leading underscore keeps Astro from routing this file; the page is
+ * src/content/docs/operations/list.mdx, which renders it, so the page keeps the
+ * docs navigation, search and llms.txt entry every collection page gets.
+ */
+import { site } from '../../../config';
+import { operationReference } from '../../../lib/studio-operations';
+
+const entries = operationReference();
+const openToAgents = entries.filter((entry) => entry.agent).length;
+
+/**
+ * `text` split around each "OpenChart". Core's descriptions name the engine
+ * (layout.setWatermark's does), and the site shows that name only as a link to
+ * the engine's site, so the template links each one.
+ */
+const aroundEngineName = (text: string) => text.split(/(OpenChart)/);
+---
+
+<p>
+  {entries.length} operations, {openToAgents} of them open to agents.
+</p>
+
+{
+  entries.map(({ name, agent }) => (
+    <>
+      <h3 id={`op-${name}`}>
+        <code>{name}</code>
+      </h3>
+      {agent ? (
+        <>
+          <p>
+            {aroundEngineName(agent.description).map((part) =>
+              part === 'OpenChart' ? <a href={site.openchartUrl}>{part}</a> : part,
+            )}
+          </p>
+          {agent.fields.length === 0 ? (
+            <p>Takes no input fields.</p>
+          ) : (
+            <div class="table-scroll" tabindex="0" role="region" aria-label={`Input of ${name}`}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Field</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Required</th>
+                    <th scope="col">Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {agent.fields.map((field) => (
+                    <tr>
+                      <td>
+                        <code>{field.name}</code>
+                      </td>
+                      <td>
+                        <code>{field.type}</code>
+                      </td>
+                      <td>{field.required ? 'Yes' : 'No'}</td>
+                      <td>
+                        {aroundEngineName(field.description ?? '').map((part) =>
+                          part === 'OpenChart' ? <a href={site.openchartUrl}>{part}</a> : part,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <details>
+            <summary>Input schema</summary>
+            <pre><code>{JSON.stringify(agent.inputSchema, null, 2)}</code></pre>
+          </details>
+        </>
+      ) : (
+        <p>
+          Not open to agents: <code>list_operations</code> doesn't list it, and{' '}
+          <code>change_chart</code> refuses it.
+        </p>
+      )}
+    </>
+  ))
+}
