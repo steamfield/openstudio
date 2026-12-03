@@ -11,6 +11,8 @@ const projects: Project[] = [
 
 export default defineConfig({
   testDir,
+  // Runs on the assembled deploy folder under wrangler dev (playwright.routes.config.ts).
+  testIgnore: 'routes.spec.ts',
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL, trace: 'retain-on-failure' },

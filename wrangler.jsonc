@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "openstudio",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./apps/web/dist" },
+  // Built by `bun run build:deploy`: the site at the root and the editor in app/
+  // (scripts/assemble-deploy.ts). An unknown path gets the site's 404.html with a 404 status.
+  "assets": { "directory": "./apps/site/dist", "not_found_handling": "404-page" },
   "routes": [{ "pattern": "studio.steamfield.io", "custom_domain": true }]
 }

@@ -1,12 +1,14 @@
 /**
- * The CSP hash of everything the site writes inline itself: the theme script and
- * the reveal gate, and the cascade layer order style. astro.config.mjs passes these
+ * The CSP hash of everything the site writes inline itself: the theme script, the
+ * reveal gate and the landing page's legacy-hash forwarder, and the cascade layer
+ * order style. astro.config.mjs passes these
  * to Astro's CSP, which hashes only the scripts and styles it bundles itself;
  * tests/build.test.ts fails on an inline script or style whose hash is missing from
  * a page's policy.
  */
 import { createHash } from 'node:crypto';
 import { revealGateHash } from '@steamfield/ui/reveal';
+import { legacyHashScript } from '../legacy-hash';
 import { layerOrderStyle } from './layer-order';
 import { themeScript } from './theme';
 
@@ -17,6 +19,7 @@ export function inlineHash(body: string): `sha256-${string}` {
 
 export const inlineScriptHashes: `sha256-${string}`[] = [
   inlineHash(themeScript),
+  inlineHash(legacyHashScript),
   revealGateHash.replace(/^'|'$/g, '') as `sha256-${string}`,
 ];
 
