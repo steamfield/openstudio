@@ -1,0 +1,240 @@
+/**
+ * The player's state machine, apart from React. One controller lives while
+ * motion is on for an island and plays its script at most once on its own:
+ *
+ * - `auto` (a fine pointer): it puts the island in its start state at once,
+ *   waits until the stage is ready (half in view, entrance over), then plays.
+ * - `manual` (a coarse pointer): the island keeps its end state until the
+ *   reader presses Play; the beats then run without a cursor.
+ *
+ * Playback holds while the reader has paused it, the island is off screen or
+ * the tab is hidden, and continues when all three clear. The reader's first
+ * trusted mouse press, click or key inside the island (outside the demo
+ * control) stops it for good where it is; the island is theirs from then on.
+ * A finger or pen touching down doesn't count, since it may be a scroll; the
+ * click a tap ends in does. Replay resets the island and plays again.
+ * Disposing a controller mid-script (motion or the pointer changed) puts the
+ * island back in its end state, and a controller made after the script's one
+ * play starts `done`.
+ */
+import type { CursorMover } from './cursor';
+import { abortError, createPausableClock, isAbort, type PausableClock } from './pausable-clock';
+import { type RunIsland, runScript } from './run-script';
+import type { DemoTimeline } from './script';
+import { type Stage, watchStage } from './stage';
+
+/**
+ * Where the demo is:
+ * - `still`: no motion (reduced motion, GSAP loading or failed); the island shows its end state.
+ * - `ready`: a coarse pointer; the end state shows until the reader presses Play.
+ * - `waiting`: in its start state, waiting to be in view.
+ * - `playing`, `paused`: the script is running, or held by the reader.
+ * - `done`: played to the end, or stopped by the reader.
+ */
+export type DemoStatus = 'still' | 'ready' | 'waiting' | 'playing' | 'paused' | 'done';
+
+/** What the island gives the player. Every handler is the island's own state change. */
+export type DemoHandlers = RunIsland & {
+  /** Puts the island in the state the script starts from. */
+  reset: () => void;
+  /** Puts the island in the script's end state, the same state the server renders. */
+  showEnd: () => void;
+};
+
+/** Marks the demo's own control, whose presses don't count as the reader taking over. */
+export const CONTROL_ATTRIBUTE = 'data-demo-control';
+
+/** Events by which the reader takes over a demo. */
+const TAKEOVER_EVENTS = ['pointerdown', 'click', 'keydown'] as const;
+
+/** Pointers whose press may begin a scroll rather than a press of the island. */
+const TOUCHLIKE = new Set(['touch', 'pen']);
+
+/** What a controller is built from. */
+export type ControllerOptions = {
+  root: HTMLElement;
+  timeline: DemoTimeline;
+  /** The island's current handlers, read each time one is needed. */
+  handlers: () => DemoHandlers;
+  mode: 'auto' | 'manual';
+  /** The cursor for one run, on that run's clock. */
+  makeCursor: (clock: PausableClock) => CursorMover;
+  /** Called with each new status; `sync` asks for it to be applied before the current event goes on. */
+  onStatus: (status: DemoStatus, sync: boolean) => void;
+  /** Names the island in a logged error, such as "the hero desk". */
+  label: string;
+  /**
+   * True when this island's script already had its one play this page view
+   * (a controller made again after motion or the pointer changed): it starts
+   * `done`, leaves the island as it is, and plays again only on Replay.
+   */
+  played: boolean;
+  /** Called when a run starts or the reader takes over, so the caller can remember it across controllers. */
+  onPlayed: () => void;
+};
+
+/** The reader's controls over a demo. */
+export type DemoController = {
+  /** Starts a coarse-pointer demo, or continues a paused one. */
+  play(): void;
+  pause(): void;
+  /** Resets the island and plays the script again. */
+  replay(): void;
+  /** Stops everything; an island left mid-script goes to its end state. */
+  dispose(): void;
+};
+
+/** Starts a controller for one island. */
+export function createDemoController(options: ControllerOptions): DemoController {
+  const { root, timeline, handlers, mode, makeCursor, onStatus, label, played, onPlayed } = options;
+  let status: DemoStatus = played ? 'done' : mode === 'auto' ? 'waiting' : 'ready';
+  let stage: Stage = { ready: false, offscreen: true, hidden: false };
+  let readerPaused = false;
+  // True while the island shows a state the script put it in and the reader hasn't taken over.
+  let scripted = false;
+  let run: { abort: AbortController; clock: PausableClock; cursor: CursorMover } | null = null;
+
+  const setStatus = (next: DemoStatus, sync = false) => {
+    if (next === status) return;
+    status = next;
+    onStatus(next, sync);
+  };
+
+  /** Holds or continues the running script to match the reader's pause and the stage. */
+  const applyHolds = () => {
+    if (!run) return;
+    if (readerPaused || stage.offscreen || stage.hidden) {
+      run.clock.pause();
+      run.cursor.pause();
+    } else {
+      run.clock.resume();
+      run.cursor.resume();
+    }
+  };
+
+  /** Ends the current run, if any, and hides its cursor. */
+  const endRun = () => {
+    if (!run) return;
+    run.abort.abort(abortError());
+    run.cursor.hide();
+    run = null;
+  };
+
+  const startRun = () => {
+    endRun();
+    const clock = createPausableClock();
+    const current = { abort: new AbortController(), clock, cursor: makeCursor(clock) };
+    run = current;
+    onPlayed();
+    setStatus(readerPaused ? 'paused' : 'playing');
+    applyHolds();
+    // Forwarded, not snapshotted: each call reaches the island's latest handlers, whose
+    // closures see the state the script's earlier steps produced.
+    const island: RunIsland = {
+      type: (typing) => handlers().type?.(typing),
+      settle: () => handlers().settle?.() ?? Promise.resolve(),
+    };
+    const context = {
+      root,
+      island,
+      cursor: current.cursor,
+      clock,
+      signal: current.abort.signal,
+    };
+    runScript(timeline, context).then(
+      () => {
+        if (run !== current) return;
+        endRun();
+        scripted = false;
+        setStatus('done');
+      },
+      (error: unknown) => {
+        if (isAbort(error) || run !== current) return;
+        // A broken script (a renamed control, a failed redraw) still leaves the island whole.
+        console.error(
+          `The ${label} demo stopped before its end, so it shows its end state.`,
+          error,
+        );
+        endRun();
+        scripted = false;
+        handlers().showEnd();
+        setStatus('done');
+      },
+    );
+  };
+
+  /** Starts the auto demo once the stage allows and the reader hasn't paused it. */
+  const startWhenReady = () => {
+    if (mode === 'auto' && status === 'waiting' && stage.ready && !readerPaused) startRun();
+  };
+
+  const onStage = (next: Stage) => {
+    stage = next;
+    applyHolds();
+    startWhenReady();
+  };
+
+  const onReaderInput = (event: Event) => {
+    if (!event.isTrusted) return;
+    // A finger or pen going down may be the start of a scroll; the click a tap ends in takes over.
+    if (
+      event instanceof PointerEvent &&
+      event.type === 'pointerdown' &&
+      TOUCHLIKE.has(event.pointerType)
+    ) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
+    if (status !== 'waiting' && status !== 'playing' && status !== 'paused') return;
+    endRun();
+    scripted = false;
+    onPlayed();
+    // Applied before the event reaches the island, so its handler already sees the script stopped.
+    setStatus('done', true);
+  };
+
+  if (mode === 'auto' && !played) {
+    handlers().reset();
+    scripted = true;
+  }
+  const stopWatching = watchStage(root, onStage);
+  for (const type of TAKEOVER_EVENTS) root.addEventListener(type, onReaderInput, { capture: true });
+
+  return {
+    play() {
+      if (status === 'ready') {
+        handlers().reset();
+        scripted = true;
+        startRun();
+        return;
+      }
+      if (!readerPaused) return;
+      readerPaused = false;
+      if (status === 'paused') setStatus(run ? 'playing' : 'waiting');
+      applyHolds();
+      startWhenReady();
+    },
+    pause() {
+      if (status !== 'waiting' && status !== 'playing') return;
+      readerPaused = true;
+      setStatus('paused');
+      applyHolds();
+    },
+    replay() {
+      endRun();
+      readerPaused = false;
+      handlers().reset();
+      scripted = true;
+      startRun();
+    },
+    dispose() {
+      stopWatching();
+      for (const type of TAKEOVER_EVENTS) {
+        root.removeEventListener(type, onReaderInput, { capture: true });
+      }
+      endRun();
+      if (scripted) handlers().showEnd();
+      scripted = false;
+    },
+  };
+}

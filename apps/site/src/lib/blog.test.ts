@@ -1,0 +1,253 @@
+/** The blog's derived values: reading time, JSON-LD, the RSS feed, tags and related docs links. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  articleJsonLd,
+  breadcrumbJsonLd,
+  postsByTag,
+  readingTime,
+  relatedLinks,
+  rssXml,
+  tagsInUse,
+  wordCount,
+} from './blog';
+import type { BlogPost } from './blog-types';
+
+const words = (count: number) => Array.from({ length: count }, (_, i) => `word${i}`).join(' ');
+
+const post = (overrides: Partial<BlogPost> = {}): BlogPost => ({
+  slug: 'running-openstudio-on-a-newsroom-server',
+  title: 'Running OpenStudio on a newsroom server',
+  description: 'How a graphics desk hosts the editor and keeps its charts in one folder.',
+  published: new Date('2026-11-20'),
+  author: 'OpenStudio',
+  tags: ['self-hosting', 'newsrooms'],
+  related: ['running/self-hosting'],
+  ...overrides,
+});
+
+const channel = {
+  title: 'OpenStudio blog',
+  description: 'Articles on making charts with OpenStudio.',
+  link: 'https://studio.example/blog/',
+  feedUrl: 'https://studio.example/blog/rss.xml',
+};
+
+const links = {
+  canonical: 'https://studio.example/blog/running-openstudio-on-a-newsroom-server/',
+  image: 'https://studio.example/og/blog/running-openstudio-on-a-newsroom-server.png',
+  publisher: { name: 'OpenStudio', url: 'https://studio.example' },
+};
+
+function parseXml(xml: string): Document {
+  return new DOMParser().parseFromString(xml, 'application/xml');
+}
+
+describe('readingTime', () => {
+  it.each([
+    ['an empty body', '', 1],
+    ['230 words', words(230), 1],
+    ['231 words', words(231), 2],
+    ['690 words', words(690), 3],
+  ])('reads %s in %i min', (_label, body, minutes) => {
+    expect(readingTime(body)).toBe(minutes);
+  });
+
+  it('counts neither code fences, import lines, MDX comments nor JSX tags', () => {
+    const body = [
+      'import Callout from "../../components/Callout.astro";',
+      '{/* a note for editors with several words in it */}',
+      words(230),
+      '<Callout />',
+      '```json',
+      words(400),
+      '```',
+      '## A heading',
+    ].join('\n');
+    // 230 words plus "A heading": the fence, import, comment, tag and "##" add nothing.
+    expect(readingTime(body)).toBe(2);
+    expect(readingTime(body.replace('## A heading', ''))).toBe(1);
+  });
+});
+
+describe('wordCount', () => {
+  it('counts prose words only, the same text readingTime reads', () => {
+    const body = ['```json', words(50), '```', '## Two words', words(12)].join('\n');
+    expect(wordCount(body)).toBe(14);
+  });
+});
+
+describe('articleJsonLd', () => {
+  it('describes the post as a BlogPosting by its canonical URL and social card', () => {
+    const ld = JSON.parse(articleJsonLd(post({ updated: new Date('2026-12-01') }), links, 1240));
+    expect(ld).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: 'Running OpenStudio on a newsroom server',
+      description: 'How a graphics desk hosts the editor and keeps its charts in one folder.',
+      datePublished: '2026-11-20',
+      dateModified: '2026-12-01',
+      author: { '@type': 'Organization', name: 'OpenStudio', url: 'https://studio.example' },
+      publisher: { '@type': 'Organization', name: 'OpenStudio', url: 'https://studio.example' },
+      image: { '@type': 'ImageObject', url: links.image, width: 1200, height: 630 },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': links.canonical },
+      keywords: ['Self-hosting', 'Newsrooms'],
+      articleSection: 'Self-hosting',
+      wordCount: 1240,
+      inLanguage: 'en',
+    });
+  });
+
+  it('dates a post never updated as modified when published, and makes a named author a Person', () => {
+    const ld = JSON.parse(articleJsonLd(post({ author: 'Ada Byline' }), links, 10));
+    expect(ld.dateModified).toBe(ld.datePublished);
+    expect(ld.author).toEqual({ '@type': 'Person', name: 'Ada Byline' });
+  });
+
+  it("escapes </script> so a title can't close the script tag it sits in", () => {
+    const json = articleJsonLd(post({ title: 'Charts </script><script>alert(1)' }), links, 10);
+    expect(json).not.toContain('</script>');
+    expect(JSON.parse(json).headline).toBe('Charts </script><script>alert(1)');
+  });
+});
+
+describe('breadcrumbJsonLd', () => {
+  const crumbLinks = { blog: 'https://studio.example/blog/', canonical: links.canonical };
+
+  it('runs from the blog index to the post', () => {
+    expect(JSON.parse(breadcrumbJsonLd(post(), crumbLinks))).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Blog', item: crumbLinks.blog },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Running OpenStudio on a newsroom server',
+          item: links.canonical,
+        },
+      ],
+    });
+  });
+
+  it("escapes </script> in the post's title", () => {
+    const json = breadcrumbJsonLd(post({ title: 'a </script> b' }), crumbLinks);
+    expect(json).not.toContain('</script>');
+  });
+});
+
+describe('rssXml', () => {
+  const older = post({ slug: 'older', title: 'Older', published: new Date('2026-01-05') });
+  const newer = post({
+    slug: 'newer',
+    title: 'Bars & lines: "when" <to> use each',
+    description: 'Fish & chips < 5',
+    published: new Date('2026-11-20'),
+  });
+  const feed = parseXml(rssXml([older, newer], channel));
+
+  it('parses as XML and links itself with atom:link rel=self', () => {
+    expect(feed.querySelector('parsererror')).toBeNull();
+    const self = feed.getElementsByTagName('atom:link')[0];
+    expect(self?.getAttribute('rel')).toBe('self');
+    expect(self?.getAttribute('href')).toBe(channel.feedUrl);
+  });
+
+  it('lists the posts newest first, with canonical links and guids', () => {
+    const items = [...feed.querySelectorAll('item')];
+    expect(items.map((item) => item.querySelector('link')?.textContent)).toEqual([
+      'https://studio.example/blog/newer/',
+      'https://studio.example/blog/older/',
+    ]);
+    expect(items.map((item) => item.querySelector('guid')?.textContent)).toEqual([
+      'https://studio.example/blog/newer/',
+      'https://studio.example/blog/older/',
+    ]);
+  });
+
+  it('escapes titles and descriptions, so they read back exactly', () => {
+    const item = feed.querySelector('item');
+    expect(item?.querySelector('title')?.textContent).toBe('Bars & lines: "when" <to> use each');
+    expect(item?.querySelector('description')?.textContent).toBe('Fish & chips < 5');
+  });
+
+  it('writes RFC 822 dates and one category per tag', () => {
+    const item = feed.querySelector('item');
+    expect(item?.querySelector('pubDate')?.textContent).toBe('Fri, 20 Nov 2026 12:00:00 GMT');
+    expect([...(item?.querySelectorAll('category') ?? [])].map((c) => c.textContent)).toEqual([
+      'Self-hosting',
+      'Newsrooms',
+    ]);
+  });
+
+  it('dates the feed by the latest day any post was published or updated, at noon GMT', () => {
+    const revised = post({
+      slug: 'revised',
+      published: new Date('2026-01-05'),
+      updated: new Date('2026-12-02'),
+    });
+    const lastBuild = (posts: BlogPost[]) =>
+      parseXml(rssXml(posts, channel)).querySelector('lastBuildDate')?.textContent;
+    expect(lastBuild([older, newer, revised])).toBe('Wed, 02 Dec 2026 12:00:00 GMT');
+    expect(lastBuild([older, newer])).toBe('Fri, 20 Nov 2026 12:00:00 GMT');
+  });
+
+  it('is a valid empty channel with no posts', () => {
+    const empty = parseXml(rssXml([], channel));
+    expect(empty.querySelector('parsererror')).toBeNull();
+    expect(empty.querySelectorAll('item')).toHaveLength(0);
+    expect(empty.querySelector('channel > title')?.textContent).toBe('OpenStudio blog');
+  });
+});
+
+describe('tags', () => {
+  const agents = post({ slug: 'a', tags: ['agents'] });
+  const releases = post({ slug: 'b', tags: ['releases', 'self-hosting'] });
+  const both = post({ slug: 'c', tags: ['self-hosting', 'agents'] });
+
+  it('postsByTag keeps exactly the posts carrying the tag, in order', () => {
+    expect(postsByTag([agents, releases, both], 'agents').map((p) => p.slug)).toEqual(['a', 'c']);
+    expect(postsByTag([agents, releases, both], 'newsrooms')).toEqual([]);
+  });
+
+  it('tagsInUse lists each tag some post carries once, in blogTags order', () => {
+    expect(tagsInUse([agents, releases, both]).map((tag) => tag.id)).toEqual([
+      'releases',
+      'agents',
+      'self-hosting',
+    ]);
+  });
+});
+
+describe('relatedLinks', () => {
+  const pages = [
+    { id: 'editor/tables', title: 'Tables' },
+    { id: 'agents/mcp', title: 'MCP' },
+  ];
+
+  it("resolves docs ids to titles and docs routes, in the post's order", () => {
+    expect(relatedLinks(['agents/mcp', 'editor/tables'], pages)).toEqual([
+      { title: 'MCP', href: '/docs/agents/mcp/' },
+      { title: 'Tables', href: '/docs/editor/tables/' },
+    ]);
+  });
+
+  it('throws naming an id no page has', () => {
+    expect(() => relatedLinks(['editor/colour'], pages)).toThrow('"editor/colour"');
+  });
+});
+
+describe('displayDate', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("prints the day a post's date names in a time zone west of UTC", async () => {
+    // Post dates are UTC midnights, which are the evening before in Los Angeles.
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    vi.resetModules();
+    const { displayDate: inLosAngeles } = await import('./blog');
+    expect(new Date('2026-11-20').getDate()).toBe(19);
+    expect(inLosAngeles(new Date('2026-11-20'))).toBe('November 20, 2026');
+  });
+});

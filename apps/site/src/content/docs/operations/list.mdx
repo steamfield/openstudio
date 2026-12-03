@@ -1,0 +1,26 @@
+---
+title: Operations
+description: Every operation that can change an OpenStudio chart, in registry order, with the input each one takes from an agent.
+section: operations
+order: 1
+---
+
+import OperationList from '../../../components/docs/OperationList.astro';
+
+Every edit to a chart is an operation: a named, validated change with its own Undo label. The editor's controls, the in-browser assistant and agents connected to local mode all change charts by calling operations. This page lists every operation in the registry, generated from `packages/core/src/operations/registry.ts` when the site builds.
+
+## Calling an operation
+
+A call is a name and an input object:
+
+```json
+{ "name": "text.set", "input": { "key": "title", "text": "Rent rose fastest in Austin" } }
+```
+
+Agents connected to local mode's MCP endpoint send calls through the `change_chart` tool, which applies a list of calls as one change and refuses the whole list if any call fails. The `list_operations` tool returns the operations agents may call, each with its name, description and input schema. This page shows the same information under each operation.
+
+An input that doesn't parse is refused with a message naming the field, such as `“axis” must be one of x, y.` An operation can also refuse an input that parses, with a sentence saying why.
+
+## Every operation
+
+<OperationList />

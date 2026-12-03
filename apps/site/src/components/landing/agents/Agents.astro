@@ -1,0 +1,38 @@
+---
+/**
+ * The `agents` section: its ticked rule, heading and lede, then one chat beside
+ * one live chart. The session is built here at build time by running core's
+ * operations on the stored OpenData rows, and its last chart is drawn as static
+ * SVG for the server render; the AgentsDemo island (client:visible) plays the
+ * same session in the browser. The demo frame enters as `scale-in-media`, and
+ * the island mounts its live chart only once that entrance has finished.
+ */
+import { agentsLede } from '../../../landing/agents';
+import { staticSvg } from '../../../lib/studio-demo';
+import SectionHead from '../../shared/SectionHead.astro';
+import { AgentSessionError, buildAgentSession } from './agent-session';
+import { AgentsDemo } from './AgentsDemo';
+
+/** Where a reader learns to connect their own agent. */
+const AGENT_DOCS = '/docs/agents/working-with-an-agent/';
+
+const last = buildAgentSession().turns.at(-1);
+if (!last) throw new AgentSessionError('The agents demo session has no turns.');
+const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: 'agents-chart' });
+---
+
+<section id="agents" class="landing-section" aria-labelledby="agents-title">
+  <div class="landing-container">
+    <SectionHead id="agents">{agentsLede}</SectionHead>
+    <div data-reveal>
+      <div data-motion="scale-in-media">
+        <AgentsDemo client:visible>
+          <Fragment set:html={still} />
+        </AgentsDemo>
+      </div>
+    </div>
+    <p class="agents-link" data-reveal="quiet">
+      <a href={AGENT_DOCS}>Connect your own agent to local mode</a>
+    </p>
+  </div>
+</section>

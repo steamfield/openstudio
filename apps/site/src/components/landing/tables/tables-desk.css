@@ -1,0 +1,36 @@
+/*
+ * The tables demo: OpenChart's table across the figure, the demo's Play
+ * control under it. The table sizes its own height from its rows, so the
+ * host has none. Nothing here styles what OpenChart draws; the stage and its
+ * stills are shared/demo-still.css.
+ *
+ * Layout the island depends on (the positioned root) is written as plain
+ * declarations, so it holds wherever the file loads, Tailwind or not.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  .tables-desk {
+    position: relative;
+    @apply flex flex-col gap-4;
+  }
+
+  .tables-host {
+    width: 100%;
+  }
+
+  /* As tall as the live table that replaces the still (TABLE_SIZES), so the stage keeps its height. */
+  .tables-desk .demo-fallback {
+    min-height: var(--demo-drawn-narrow);
+  }
+
+  @media (min-width: 40rem) {
+    .tables-desk .demo-fallback {
+      min-height: var(--demo-drawn-wide);
+    }
+  }
+
+  .tables-actions {
+    @apply border-line flex flex-wrap items-center gap-3 border-t pt-4 empty:hidden;
+  }
+}

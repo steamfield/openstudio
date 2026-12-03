@@ -1,0 +1,44 @@
+---
+/**
+ * The `data` section: its ticked rule and heading, then the DataDemo island:
+ * a paste box holding a sample table (election seats by party, made up for the
+ * demo), the column types and suggested charts core gives it, and the picked
+ * chart; and a tab with the editor's public-data search. The server render is
+ * the script's end state, with the titled Bar chart drawn here at build time
+ * by `staticSvg` at both of the paper's widths (DATA_STILLS), so readers
+ * without JavaScript see what the script ends on. The demo frame enters as
+ * `scale-in-media`.
+ */
+import { DATA_STILLS, dataCopy } from '../../../landing/data';
+import { staticSvg } from '../../../lib/studio-demo';
+import SectionHead from '../../shared/SectionHead.astro';
+import { endData, pickedChart, readPaste } from './data-state';
+import { DataDemo } from './DataDemo';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+const end = endData();
+const chart = pickedChart(readPaste(end.text), end.picked, end.title);
+if (!chart?.ok) throw new Error(`The data demo's sample does not make its chart: ${chart?.message ?? 'nothing was picked'}`);
+const { project } = chart;
+const stills = DATA_STILLS.map(({ id, width, height }) => ({
+  id,
+  svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
+}));
+---
+
+<section id="data" class="landing-section" aria-labelledby="data-title">
+  <div class="landing-container">
+    <SectionHead id="data">{dataCopy.lede}</SectionHead>
+    <div class="landing-data-frame" data-reveal>
+      <div data-motion="scale-in-media">
+        <DataDemo client:visible>
+          {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
+        </DataDemo>
+      </div>
+    </div>
+  </div>
+</section>
+

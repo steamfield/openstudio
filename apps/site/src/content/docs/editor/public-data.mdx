@@ -1,0 +1,29 @@
+---
+title: Public data
+description: Search tables from the Census Bureau, BLS, the Fed and other agencies through OpenData, and have the assistant shape one into a chart.
+section: editor
+order: 2
+---
+
+Public data searches [OpenData](https://tryopendata.ai), a catalog of tables from the Census Bureau, BLS, the Fed and other agencies, and turns one into a chart. Searching is free. Using a dataset in a chart needs a free OpenData account and a model connected to [the assistant](/docs/editor/assistant/), which picks the rows and columns your question needs.
+
+## Search
+
+On the New chart page, type a question into Search public data in the "No data yet?" box, or press one of the example searches under it. The Public data page opens with the results.
+
+Each result shows a bar of the years it covers. Select one to see its details beside the list: Rows, Period, Every, Geography, Updated, and each column's Type and Sample values. When OpenData has nothing that matches, the page says so and offers Request this dataset.
+
+Without an OpenData account you get a few searches an hour. When they run out, Sign up free creates an account, and searching goes on without the limit.
+
+## Use a dataset
+
+1. Press Use this dataset. OpenStudio creates the chart, opens it on the Data step and opens the assistant beside it.
+2. Connect OpenData if you haven't: Sign up for OpenData (free) to use this data, or Paste an OpenData key. Turn on Remember on this device to keep the connection.
+3. Connect a model, as in [The assistant](/docs/editor/assistant/). Your search is then in the request box; press Send.
+4. The assistant searches, reads the dataset and runs queries, listing each step as it goes. Show query opens each query it ran.
+5. It proposes a table: the first 8 rows, the row and column count, the source, How it was shaped and any Known limitation. View on OpenData opens the dataset's page. To change it, type what you want into the request box, such as "only since 2010".
+6. Press Use this data. The rows go into the chart's Data step.
+
+## What is sent where
+
+Your search goes to OpenData. When the assistant prepares the data, your question, the dataset names and the queries the assistant writes go to OpenData, and your question, the dataset's columns and up to 50 preview rows go to the model provider you connected. Nothing goes to OpenStudio.

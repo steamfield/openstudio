@@ -1,0 +1,87 @@
+/**
+ * A script's timeline: where each step starts and how long it takes at a
+ * given pace, how a target is named, and the durations refused.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  click,
+  compileScript,
+  DEFAULT_TIMING,
+  describeTarget,
+  move,
+  settle,
+  type,
+  wait,
+} from './script';
+
+const title = { role: 'textbox', name: 'Title' };
+const grouped = { role: 'button', name: 'Grouped column' };
+const pace = { moveMs: 100, pressMs: 20, perCharacterMs: 10 };
+
+describe('compileScript', () => {
+  it('lays every kind of step back to back, clicks and typing including their travel', () => {
+    const steps = [
+      move(grouped),
+      click(grouped),
+      wait(250),
+      type(title, 'Abc'),
+      settle(),
+      click(grouped),
+    ];
+    expect(compileScript(steps, pace)).toEqual({
+      steps: [
+        { step: steps[0], startMs: 0, durationMs: 100 },
+        { step: steps[1], startMs: 100, durationMs: 120 },
+        { step: steps[2], startMs: 220, durationMs: 250 },
+        { step: steps[3], startMs: 470, durationMs: 130 },
+        { step: steps[4], startMs: 600, durationMs: 0 },
+        { step: steps[5], startMs: 600, durationMs: 120 },
+      ],
+      durationMs: 720,
+      timing: { ...DEFAULT_TIMING, ...pace },
+    });
+  });
+
+  it('types at the per-character pace, counting characters rather than UTF-16 units', () => {
+    const timeline = compileScript([type(title, 'Amazon “now”')], pace);
+    expect(timeline.durationMs).toBe(100 + 12 * 10);
+  });
+
+  it("keeps the landing page's pace for every field the caller leaves out", () => {
+    const timeline = compileScript([click(grouped)], { pressMs: 0 });
+    expect(timeline.timing).toEqual({ ...DEFAULT_TIMING, pressMs: 0 });
+    expect(timeline.durationMs).toBe(DEFAULT_TIMING.moveMs);
+  });
+
+  it('gives an empty script an empty timeline', () => {
+    expect(compileScript([])).toEqual({ steps: [], durationMs: 0, timing: DEFAULT_TIMING });
+  });
+
+  it('refuses a negative or endless wait, naming the step', () => {
+    expect(() => compileScript([move(grouped), wait(-1)])).toThrow(
+      new RangeError(
+        "Step 2's wait is -1 ms; a demo duration must be a finite number of 0 or more.",
+      ),
+    );
+    expect(() => compileScript([wait(Number.POSITIVE_INFINITY)])).toThrow(
+      /Step 1's wait is Infinity ms/,
+    );
+  });
+
+  it('refuses a timing value that is not a duration, naming the field', () => {
+    expect(() => compileScript([], { perCharacterMs: Number.NaN })).toThrow(
+      new RangeError(
+        "The timing's perCharacterMs is NaN ms; a demo duration must be a finite number of 0 or more.",
+      ),
+    );
+  });
+});
+
+describe('describeTarget', () => {
+  it('names a target by role and its exact name or pattern', () => {
+    expect(describeTarget(grouped)).toBe('button "Grouped column"');
+    expect(describeTarget({ role: 'link', name: /open the editor/i })).toBe(
+      'link /open the editor/i',
+    );
+  });
+});

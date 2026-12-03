@@ -58,6 +58,62 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The marketing site in apps/site and the one Workers deploy it ships in: its .astro type
+  # check, the deploy built once as Workers Builds builds it (the site's acceptance tests run
+  # inside it), the site's Playwright suite over that folder, and the deploy's routes under
+  # wrangler dev with the production headers, redirects and CSPs. Its unit tests run in the
+  # Vitest shards.
+  site:
+    name: Check, build and test the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install browser dependencies
+        run: bunx playwright install --with-deps chromium
+      - name: Check the site
+        working-directory: apps/site
+        run: bun run check
+      - name: Test the deploy assembly
+        run: bun test scripts/assemble-deploy.test.ts
+      # As production: Workers Builds sets the branch and the key (README, Deployment). The
+      # key is a probe; every test stubs PostHog's hosts.
+      - name: Build the deploy
+        env:
+          WORKERS_CI_BRANCH: main
+          PUBLIC_POSTHOG_KEY: phc_ci_probe
+        run: bun run build:deploy
+      - name: Test the site and the deploy's routes
+        working-directory: apps/site
+        run: |
+          bun run e2e
+          bunx playwright test -c playwright.routes.config.ts --trace off
+      - name: Upload browser evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-browser-evidence
+          path: |
+            apps/site/playwright-report/
+            apps/site/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Vitest in six parallel shards, two test files at a time on each. In one job the suite
   # (mostly browser tests, each mounting the app in Chromium) passed 19 minutes on this runner
   # (2026-12-01). With the default three files at a time on these four-core runners, long

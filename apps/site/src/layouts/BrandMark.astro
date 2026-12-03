@@ -1,0 +1,20 @@
+---
+/**
+ * The OpenStudio mark: OpenChart's bar, point, arc and area on the front page of a
+ * stack whose page shows as an ink L. This is the 16-unit small cut from
+ * brand/source/build.mjs, colored through the --brand-* tokens so it follows the site
+ * theme. Decorative; the wordmark beside it carries the name.
+ */
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true" class={className}>
+  <path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path>
+  <path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path>
+  <circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle>
+  <path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path>
+  <path fill="var(--brand-area)" d="M7 16l5-5v5z"></path>
+</svg>

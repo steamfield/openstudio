@@ -1,0 +1,21 @@
+---
+/**
+ * Where to run OpenStudio: the hosted editor as a plain link and the static build
+ * as a command, each with where it keeps charts. Local mode and Docker join once
+ * their package and image are published (plans/deliver-landing-site.md, Decision 2).
+ */
+import { landingCopy } from '../../../landing/copy';
+import SectionHead from '../../shared/SectionHead.astro';
+import RunOptions from './RunOptions.astro';
+---
+
+<section id="run" class="landing-section" aria-labelledby="run-title">
+  <div class="landing-container">
+    <SectionHead id="run">{landingCopy.runLede}</SectionHead>
+    <div class="mt-10 lg:mt-14" data-reveal>
+      <div data-motion="lift-sm">
+        <RunOptions options={landingCopy.run} />
+      </div>
+    </div>
+  </div>
+</section>

@@ -10,6 +10,7 @@
     "eval:assistant": "bun packages/assistant/eval/cli.ts",
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
+    "build:deploy": "STUDIO_CSP_SCRIPT_SRC=https://studio.steamfield.io/app/ VITE_STUDIO_SITE_URL=/ bun run --cwd apps/web build && bun run --cwd apps/site build && bun scripts/assemble-deploy.ts",
     "preview": "bun run --cwd apps/web preview",
     "typecheck": "tsc --noEmit && tsc -p apps/api --noEmit",
     "lint": "biome check apps packages",

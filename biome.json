@@ -8,7 +8,15 @@
       "!**/dist",
       "!**/.vite",
       "!**/.vitest",
-      "!apps/web/src/styles/brand-mark-motion.css"
+      "!**/.astro",
+      "!**/.astro-cache",
+      "!**/.vite-cache",
+      "!**/coverage",
+      "!**/*.astro",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!apps/web/src/styles/brand-mark-motion.css",
+      "!apps/site/src/styles/brand-mark-motion.css"
     ]
   },
   "formatter": {

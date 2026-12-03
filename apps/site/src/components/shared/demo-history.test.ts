@@ -1,0 +1,73 @@
+/**
+ * The demos' undo history: each change is one step labelled by its
+ * operation, Undo walks them back in order, and a refused change leaves the
+ * history alone and passes the operation's message on as is.
+ */
+import { describe, expect, it } from 'vitest';
+import { demoContext, type OperationCall, sampleProject } from '../../lib/studio-demo';
+import {
+  DemoScriptError,
+  playCalls,
+  record,
+  recordStep,
+  startHistory,
+  undo,
+  undoLabel,
+} from './demo-history';
+
+const retitle = (text: string): OperationCall => ({
+  name: 'text.set',
+  input: { key: 'title', text },
+});
+const titleOf = (history: { project: { spec: unknown } }) =>
+  (history.project.spec as { chrome?: { title?: string } }).chrome?.title;
+
+describe('a demo history', () => {
+  it('names each step by its operation and undoes them newest first', () => {
+    const start = startHistory(sampleProject('composition'));
+    const sampleTitle = titleOf(start);
+    const played = playCalls(
+      start.project,
+      [retitle('First'), retitle('Second')],
+      demoContext('test'),
+    );
+
+    expect([undoLabel(played), undoLabel(undo(played)), undoLabel(undo(undo(played)))]).toEqual([
+      'Set the title to “Second”',
+      'Set the title to “First”',
+      null,
+    ]);
+    expect([titleOf(played), titleOf(undo(played)), titleOf(undo(undo(played)))]).toEqual([
+      'Second',
+      'First',
+      sampleTitle,
+    ]);
+    expect(undo(undo(undo(played)))).toEqual(undo(undo(played)));
+  });
+
+  it("keeps the history and returns the operation's message when a change is refused", () => {
+    const start = startHistory(sampleProject('composition'));
+    const result = record(
+      start,
+      { name: 'colors.setHighlight', input: { values: 'Renewables' } },
+      demoContext('test'),
+    );
+    expect(result).toEqual({ ok: false, message: '“values” must be a list of text.' });
+    expect(undoLabel(start)).toBeNull();
+  });
+
+  it('stops a script whose step is refused, naming the operation', () => {
+    const start = startHistory(sampleProject('composition'));
+    expect(() =>
+      recordStep(
+        start,
+        { name: 'colors.setHighlight', input: { values: 'Renewables' } },
+        demoContext('test'),
+      ),
+    ).toThrow(
+      new DemoScriptError(
+        "The demo's colors.setHighlight step was refused: “values” must be a list of text. Update the section's script to match the operation.",
+      ),
+    );
+  });
+});

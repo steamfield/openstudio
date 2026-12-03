@@ -1,0 +1,35 @@
+/*
+ * Press targets over a chart's parts (part-targets.tsx): invisible and
+ * click-through, so the chart stays OpenChart's; a keyboard reader's focus
+ * shows the accent ring around the part, as the editor's on-canvas handles do.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .part-targets {
+    position: absolute;
+    inset: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    pointer-events: none;
+  }
+
+  .part-target {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .part-target[data-pressable] {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .part-target:focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+}

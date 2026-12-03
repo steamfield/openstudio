@@ -2,6 +2,7 @@
 
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
+import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
@@ -33,7 +34,6 @@ const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edi
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
-const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 
 /** The browser's clock and id source that every editor operation runs with. */
 export const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
@@ -126,7 +126,7 @@ export function applyAssistantCall(
   const split = reply.recorded && history.group !== baseGroup;
   const group = split ? `${baseGroup}${ASSISTANT_SPLIT_SUFFIX}` : baseGroup;
   const existingLabel = history.group === group ? history.past.at(-1)?.label : undefined;
-  const recordedLabel = existingLabel ?? `${ASSISTANT_LABEL_PREFIX}${applied.label}`;
+  const recordedLabel = existingLabel ?? assistantReplyLabel(applied.label);
   const nextHistory = recordOperation(history, applied.project, recordedLabel, group);
   if (nextHistory !== history) {
     commit(deps, applied, project, group, recordedLabel);

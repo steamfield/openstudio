@@ -6,11 +6,16 @@ import type {
   Encoding,
   EncodingChannel,
 } from '@opendata-ai/openchart-core';
+import { deriveChartType } from '../chart-type';
 import { encodingFields, encodingRows } from '../composition';
+import type { OperationName } from '../operations/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
+import { chartTypeMetadata } from './metadata';
+import { seriesField } from './shape';
 
 /**
- * Keeps accessibility, tooltip fields, annotations that fit the new axes, and colors for remaining values.
+ * Keeps accessibility, tooltip fields, annotations that fit the new axes, colors for remaining values,
+ * the chrome layout and responsive rules, and the line styles and end labels the new type offers.
  * @throws {Error} When encodingRows cannot run the destination's authored transforms.
  */
 export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec {
@@ -34,7 +39,50 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   if (keptTooltip.length) carried.encoding.tooltip = keptTooltip;
   else delete carried.encoding.tooltip;
   carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
+  return carryDocumentSettings(before, carried, rows);
+}
+
+/**
+ * Chart builds start from compose's defaults, so the authored layout settings come back here.
+ * Line styles and end labels return only when the new type's Refine panel offers them, since
+ * that list is what the editor treats as the settings a type supports.
+ */
+function carryDocumentSettings(
+  before: ChartSpec | null,
+  next: ChartSpec,
+  rows: readonly DataRow[],
+): ChartSpec {
+  if (!before) return next;
+  const carried = { ...next };
+  if (before.chromeLayout !== undefined) carried.chromeLayout = before.chromeLayout;
+  if (before.responsive !== undefined) carried.responsive = before.responsive;
+  const seriesStyles = offers(next, 'lines.setSeriesStyle')
+    ? keptSeriesStyles(before.seriesStyles, next, rows)
+    : undefined;
+  if (seriesStyles) carried.seriesStyles = seriesStyles;
+  else delete carried.seriesStyles;
+  if (before.endpointLabels !== undefined && offers(next, 'labels.setEndpointLabels'))
+    carried.endpointLabels = before.endpointLabels;
+  else delete carried.endpointLabels;
   return carried;
+}
+
+function offers(chart: ChartSpec, operation: OperationName): boolean {
+  const refine = chartTypeMetadata(deriveChartType(chart))?.refine ?? [];
+  return refine.some(({ operations }) => operations.includes(operation));
+}
+
+/** Styles stay only for series the new chart still draws. */
+function keptSeriesStyles(
+  styles: ChartSpec['seriesStyles'],
+  next: ChartSpec,
+  rows: readonly DataRow[],
+): ChartSpec['seriesStyles'] {
+  const field = seriesField(next);
+  if (!styles || !field) return undefined;
+  const names = new Set(rows.map((row) => categoryValue(row[field])));
+  const kept = Object.entries(styles).filter(([name]) => names.has(name));
+  return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
 /** Checks every anchor against its destination axis, including both range endpoints. */

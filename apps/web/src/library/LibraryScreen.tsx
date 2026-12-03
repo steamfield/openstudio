@@ -7,6 +7,7 @@ import { useChartStore } from '../app/StoreProvider';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadBlob } from '../shared/download';
 import { Button, Notice, TextField } from '../ui';
+import { AboutLink } from './AboutLink';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
@@ -29,7 +30,8 @@ export function LibraryScreen() {
   return (
     <>
       <LibraryTopBar>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-4">
+          <AboutLink />
           <Button variant="primary" href="#/new">
             New chart
           </Button>

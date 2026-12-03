@@ -6,6 +6,7 @@
     "*.config.ts"
   ],
   "exclude": [
-    "apps/api"
+    "apps/api",
+    "apps/site"
   ]
 }

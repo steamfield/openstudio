@@ -1,0 +1,48 @@
+---
+title: Where your charts are saved
+description: The hosted editor keeps charts in your browser. Back them up, restore them, and move them to another browser or address.
+section: get-started
+order: 3
+---
+
+The hosted editor saves every chart in your browser's storage for the editor's address, on this computer and in this browser profile. Nothing is uploaded, and there is no account to sign in to. The library says so above the list: "Stored in this browser. Back up to keep them safe."
+
+You lose those charts if you clear the site's data or close a private window, and you won't see them from another browser or computer. On the first save, OpenStudio asks the browser to keep it from clearing the storage on its own when the disk runs low, but the browser decides. If the browser refuses storage altogether, the editor shows "This browser is not keeping charts" and charts last only until you close or reload the tab.
+
+Your themes and any assistant key you chose to remember are kept in the same storage.
+
+## Back up
+
+Back up all, above the library's list, downloads every chart as `openstudio-backup-<date>.zip`. Each chart is a `.studio.json` project file inside it (a damaged chart, or one saved by a newer OpenStudio, goes in as its original text in a `.raw.json` file), and your own themes go in a `themes/` folder. A library over 500 charts or 100 MB downloads as several zips, named `-part-2.zip` and on.
+
+To keep a single chart, choose Download project from its row's menu in the library, or from the document menu, which opens from the chart's name in the editor's top bar.
+
+## Restore
+
+Import projects, beside Back up all, takes backup zips and `.studio.json` or `.json` files, several at a time. Each one becomes a new chart, so nothing in the library is overwritten.
+
+| Limit | Value |
+| --- | --- |
+| Files in one import, or in one zip | 500 |
+| One file | 20 MB |
+| One zip, or the loose files together | 100 MB |
+
+A file that can't be imported is listed under the notice with its reason, and the rest still go in.
+
+## Deleted and damaged charts
+
+Delete chart removes a chart from the list and shows Undo. Deleted charts are cleared for good after 30 days, and backups leave them out.
+
+A chart that is damaged, or was saved by a newer OpenStudio, stays in the list with its reason and a Download raw file button that saves its text unchanged.
+
+## Moving to another browser or address
+
+Storage belongs to one address in one browser, so charts made at one address don't appear at another. To move them, open the old address, press Back up all, then open the new one and use Import projects with the zip. Keep the old copy until you've checked the new library.
+
+## Open in two tabs
+
+One tab edits a chart at a time. Open the same chart in a second tab and it shows "This chart is open in another tab" and is read-only until you press Take over or close the first tab. Closing a tab while it's still saving can lose the last edit.
+
+## Saving charts as files instead
+
+[Local mode](/docs/local-mode/overview/) runs the same editor on your computer and saves each chart as a file in a folder you choose.

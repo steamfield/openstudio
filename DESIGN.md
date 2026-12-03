@@ -2,7 +2,7 @@
 
 This file is the tiebreaker for interface decisions. Every spec, review and coding agent checks interface work against it. Changing a rule means editing this file first.
 
-It covers the editor's chrome. It does not cover chart themes, which style the published chart and belong to the theme system.
+It covers the editor's chrome, and the public site in `apps/site` (see Site for where the two differ). It does not cover chart themes, which style the published chart and belong to the theme system.
 
 ## Where the design lives
 
@@ -223,6 +223,21 @@ Buttons are verbs that say what happens: "Publish", "Export", "Add column", "Del
 Write in sentence case with no exclamation marks and no emoji. Messages say what happened and then what to do: "3 rows have no value. They are left out of the chart."
 
 A panel's heading is the name of what is in it. Set a chart's source the way a paper does, in `type-caption` and beginning "Source:".
+
+## Site
+
+The marketing and docs site in `apps/site` follows the six rules and the Do not list, with these differences. Its tokens are the editor's colors under Tailwind's `--color-` names, and `apps/site/src/styles/tokens.test.ts` fails when they drift from `src/styles/tokens.css`.
+
+| Topic | On the site |
+| --- | --- |
+| Type | Reading sizes, not control sizes: the hero headline 68px on 70px Newsreader (44px on phones), a section h2 40px on 44px, a lede 18px on 28px, body 16px on 26px. The 11px floor still holds |
+| Primary button | Ink-filled (`.btn-primary`), as on the OpenChart site, and one per screen: the hero's "Open the editor". The header's "Open the editor" is the outlined secondary. Buttons are 44px tall, 32px for the header's small one. The header's search and theme buttons are 32px tall, and 44px on a coarse pointer. Focus is still the accent outline |
+| Theme | Follows `prefers-color-scheme`, with a toggle that remembers the choice. The editor stays light until its dark mode ships |
+| Axis rule | Opens every landing section, once per section (the editor allows it once per page) |
+| Motion | Only the `@steamfield/ui/reveal` roles (`lift-xs` to `lift-xl`, `wipe`, `quiet`, `scale-in-media`, `blur-in-soft`, `slide-in-chip`, and staggered `data-motion-part` rows), plus the landing demos' scripted pointer. An entrance moves the frame around a chart, never its marks. Nothing starts hidden without JavaScript or under reduced motion |
+| Selection | The docs sidebar marks the current page with ink at weight 600 and the outline's current heading with ink at weight 500. The search dialog's active result takes a `panel` fill and an ink title at weight 600. Never a leading accent rule |
+| Links | Prose links and text links may be `accent`, underlined on hover. Any other link may turn `accent` on hover, such as the docs pager's next and previous links |
+| Docs menu | On phones the docs navigation is a native `<details>`, so it opens without JavaScript. It is the only `<details>` on the site |
 
 ## Do not
 

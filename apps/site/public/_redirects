@@ -1,0 +1,16 @@
+# Workers static-asset redirects for the whole studio.steamfield.io deploy.
+# scripts/assemble-deploy.ts puts this file at the root of the deployed folder, where
+# Workers reads it. A redirect keeps the request's query string.
+
+/rss.xml /blog/rss.xml 301
+/feed.xml /blog/rss.xml 301
+
+# Sign-ins started before the editor moved to /app/ return to the old callback pages, which
+# now live beside the editor (plans/deliver-landing-site.md, Decision 1). The code and state
+# in the query move with the redirect. The extensionless paths are where Workers sent the
+# .html ones before the move (its HTML handling drops .html), so they are what a reload or
+# the browser's history holds.
+/opendata-callback.html /app/opendata-callback.html 301
+/openrouter-callback.html /app/openrouter-callback.html 301
+/opendata-callback /app/opendata-callback 301
+/openrouter-callback /app/openrouter-callback 301

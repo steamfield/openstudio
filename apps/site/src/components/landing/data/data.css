@@ -1,0 +1,215 @@
+/*
+ * The data demo: tabs on an ink rule (the current one takes the 2px accent
+ * rule, DESIGN.md Tabs), then the paste box beside the suggestions and the
+ * chart's paper from 1024px, stacked below that. Suggestions are hairline
+ * rows; the picked one is a selected toggle (panel fill, line-strong edge).
+ * Nothing here styles what OpenChart draws.
+ *
+ * The paper's chart area is 37.5rem wherever the output column has room
+ * (39.625rem with the paper's 1rem padding and 1px borders), and the output
+ * column is a size container, so Data.astro's two stills (DATA_STILLS: that
+ * width and a 390px phone's) are picked by the room the paper has.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  /* The frame under the section head (Data.astro). */
+  .landing-data-frame {
+    @apply mt-10 lg:mt-14;
+  }
+
+  /* position: relative places the demo pointer against the island. */
+  .data-demo {
+    @apply relative;
+  }
+
+  .data-head {
+    @apply border-line-strong flex flex-wrap items-end justify-between gap-3 border-b;
+  }
+
+  .data-tabs {
+    @apply flex gap-6;
+  }
+
+  .data-tab {
+    @apply text-muted hover:text-ink -mb-px h-11 cursor-pointer border-b-2 border-transparent text-[15px] transition-colors duration-150;
+  }
+
+  .data-tab[aria-selected="true"] {
+    @apply text-ink border-accent font-medium;
+  }
+
+  .data-head .demo-control {
+    @apply mb-2;
+  }
+
+  .data-paste {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_39.625rem];
+  }
+
+  .data-output {
+    @apply @container min-w-0;
+  }
+
+  /* A tab's panel hides only where scripts run: readers without JavaScript can't
+     switch tabs, so the search panel's links show under the paste panel. */
+  @media (scripting: enabled) {
+    .data-search[data-tab-hidden] {
+      @apply hidden;
+    }
+  }
+
+  .data-label {
+    @apply text-ink-2 mb-2 block text-[13px] font-semibold;
+  }
+
+  .data-box {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y rounded-xs border p-3 font-mono text-[13px] leading-6;
+  }
+
+  .data-sample {
+    @apply mt-3 mb-6 flex flex-wrap items-center gap-x-3 gap-y-2;
+  }
+
+  .data-button {
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-9 cursor-pointer rounded-xs border px-3 text-[14px] font-medium transition-colors duration-150;
+  }
+
+  .data-note {
+    @apply text-muted text-[13px] leading-snug;
+  }
+
+  .data-columns {
+    @apply text-ink font-mono text-[13px] leading-6;
+  }
+
+  .data-suggestions {
+    @apply border-line mb-4 grid border-t sm:grid-cols-3;
+  }
+
+  .data-suggestion {
+    @apply border-line border-b py-2 sm:border-r sm:border-b-0 sm:px-3 sm:first:pl-0 sm:last:border-r-0;
+  }
+
+  .data-pick {
+    @apply text-ink-2 hover:bg-panel h-9 w-full cursor-pointer rounded-xs border border-transparent px-2 text-left text-[15px] font-medium transition-colors duration-150;
+  }
+
+  .data-pick[aria-pressed="true"],
+  .data-pick[data-demo-pressed] {
+    @apply bg-panel border-line-strong text-ink;
+  }
+
+  .data-reason {
+    @apply text-muted mt-1 px-2 text-[13px] leading-snug;
+  }
+
+  .data-refusal {
+    @apply text-danger text-[13px] empty:hidden;
+  }
+
+  .data-title {
+    @apply mb-4 block;
+  }
+
+  .data-title .data-field {
+    @apply w-full;
+  }
+
+  .data-paper {
+    @apply bg-panel border-line relative max-w-[39.625rem] border p-4;
+  }
+
+  .data-chart {
+    @apply bg-canvas;
+  }
+
+  /* No chart yet: the paper keeps a chart's room, empty, with the line that says what to do.
+     A chart on its way gets no height, so OpenChart sizes it as it does in an embed. */
+  .data-chart[data-empty] {
+    @apply border-line h-64 border;
+  }
+
+  .data-chart + .data-note {
+    @apply absolute inset-0 grid place-items-center;
+  }
+
+  /* Until the live chart draws, it lays out out of sight over the still, at the paper's
+     width and with no height of its own, as the embed runtime mounts it. */
+  .data-still + .data-chart:not([data-drawn]) {
+    @apply invisible absolute inset-x-4 top-4;
+  }
+
+  .data-still svg {
+    @apply block h-auto! w-full;
+  }
+
+  .data-still [data-still="wide"] {
+    @apply hidden;
+  }
+
+  @container (min-width: 39.625rem) {
+    .data-still [data-still="wide"] {
+      @apply block;
+    }
+
+    .data-still [data-still="narrow"] {
+      @apply hidden;
+    }
+  }
+
+  .data-paper .still-note {
+    @apply text-muted mt-2 hidden text-[13px];
+  }
+
+  .data-paper .still-note[data-still-note="failed"] {
+    @apply block;
+  }
+
+  @media (scripting: none) {
+    .data-paper .still-note {
+      @apply block;
+    }
+  }
+
+  .data-search {
+    @apply grid max-w-[40rem] gap-4 pt-6;
+  }
+
+  .data-text {
+    @apply text-ink-2 text-base leading-relaxed;
+  }
+
+  .data-search-row {
+    @apply flex flex-wrap gap-3;
+  }
+
+  .data-field {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-11 min-w-0 flex-1 rounded-xs border px-3 text-[15px];
+  }
+
+  .data-examples {
+    @apply border-line border-b;
+  }
+
+  .data-example {
+    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex min-h-11 items-center border-t px-2 text-[15px] transition-colors duration-150;
+  }
+
+  :is(.data-tab, .data-box, .data-button, .data-pick, .data-field, .data-example):focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+
+  /* Phones and touch screens: every control a 44px press target, as on the desk. */
+  @media (max-width: 640px), (pointer: coarse) {
+    :is(.data-button, .data-pick) {
+      @apply h-11;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.data-tab, .data-button, .data-pick, .data-example) {
+      @apply transition-none;
+    }
+  }
+}

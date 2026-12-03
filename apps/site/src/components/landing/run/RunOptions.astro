@@ -1,0 +1,71 @@
+---
+/**
+ * The ways to run OpenStudio as tabs (`@steamfield/ui/tabs`): anchor tabs over one
+ * panel per option, so without JavaScript the first panel shows and the others are
+ * reachable by their links; with it they are single-select ARIA tabs with arrow
+ * keys. A panel holds either a plain link (the hosted editor) or a command with a
+ * Copy button (`@steamfield/ui/copy`, hidden until wired, so never a dead button)
+ * and the status line its result is announced in, then one note on where that
+ * option keeps charts.
+ */
+import '@steamfield/ui/tabs/styles.css';
+import '../../../styles/install-command.css';
+import type { RunOption } from '../../../landing/copy';
+
+type Props = { options: RunOption[] };
+const { options } = Astro.props;
+const panelId = (option: RunOption) => `run-${option.id}`;
+---
+
+<div class="install-command run-options" data-install-command data-part="tabs">
+  <div role="tablist" data-part="tab-list" class="install-command-managers" aria-label="Where to run it" data-motion="slide-in-chip">
+    {options.map((option) => (
+      <a role="tab" data-part="tab" class="install-command-manager" href={`#${panelId(option)}`} data-value={option.id}>
+        {option.label}
+      </a>
+    ))}
+  </div>
+  {options.map((option, index) => (
+    <div
+      id={panelId(option)}
+      role="tabpanel"
+      data-part="tab-panel"
+      data-default={index === 0 ? "" : undefined}
+      class="install-command-panel"
+      data-copy-root={option.action.kind === "command" ? "" : undefined}
+    >
+      {option.action.kind === "link" ? (
+        <a class="install-command-line run-link" href={option.action.href}>
+          <span class="install-command-text">{option.action.text}</span>
+        </a>
+      ) : (
+        <div class="install-command-line">
+          <span class="install-command-prompt" aria-hidden="true">$</span>
+          <code id={`${panelId(option)}-command`} class="install-command-text">
+            {option.action.command}
+          </code>
+          <button
+            type="button"
+            class="install-command-copy"
+            hidden
+            data-copy-command
+            aria-controls={`${panelId(option)}-command`}
+            aria-label="Copy command"
+          >
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+      )}
+      {option.action.kind === "command" && (
+        <p class="install-command-result" data-copy-result role="status" aria-live="polite" />
+      )}
+      <p class="run-note">{option.note}</p>
+    </div>
+  ))}
+</div>
+
+<script>
+  import { wireInstallCommands } from "../../shared/install-command";
+
+  wireInstallCommands(document);
+</script>

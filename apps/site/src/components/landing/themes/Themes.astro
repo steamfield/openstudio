@@ -1,0 +1,41 @@
+---
+/**
+ * The `themes` section: its ticked rule and heading, then one stacked bar chart
+ * drawn three times, in Broadsheet (built in) and the Quarterly and Loud theme
+ * files. The renders are static SVG made at build time (theme-renders.ts), so the
+ * section has no island; they enter as staggered parts, left to right.
+ */
+import { THEMES_LEDE, THEMES_SOURCE } from '../../../landing/themes';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
+import SectionHead from '../../shared/SectionHead.astro';
+import { themeRenders } from './theme-renders';
+import './theme-fonts';
+import './themes.css';
+
+const renders = await themeRenders();
+---
+
+<section id="themes" class="landing-section" aria-labelledby="themes-title">
+  <div class="landing-container">
+    <SectionHead id="themes">{THEMES_LEDE}</SectionHead>
+    <PublishedFigure
+      class="figure-hairline"
+      source={THEMES_SOURCE}
+      note="The same chart and rows in each theme."
+    >
+      <ul class="themes-grid" aria-label="The chart in three themes">
+        {renders.map((render) => (
+          <li class="themes-item" data-motion-part>
+            <figure class="themes-render" aria-labelledby={`theme-${render.id}-name`}>
+              <div class="themes-chart" set:html={render.svg} />
+              <figcaption class="themes-caption">
+                <span id={`theme-${render.id}-name`} class="themes-name">{render.name}</span>
+                <span class="themes-note">{render.note}</span>
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </PublishedFigure>
+  </div>
+</section>

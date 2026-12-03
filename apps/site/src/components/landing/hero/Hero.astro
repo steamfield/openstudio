@@ -1,0 +1,51 @@
+---
+/**
+ * The hero: the page's one h1, the lede, the "Open the editor" primary and "Run it
+ * yourself" (a link to the run section), and the license line, beside the working
+ * desk (`../desk/Desk.astro`). From 1440px the text takes four of the twelve
+ * columns and the desk eight; below that the desk sits under the text, so the
+ * desk always has room for its chart.
+ *
+ * The whole grid is one `@steamfield/ui/reveal` container, so the desk's player
+ * waits for every part of the entrance: the headline's words lift in one after
+ * another (`lift-md`, each a step later), then the lede, the buttons and the
+ * license line as `lift-sm`, while the desk enters as `scale-in-media` with its
+ * inspector rows as `[data-motion-part]`. Without JavaScript or under reduced
+ * motion everything shows as finished.
+ */
+import { site } from '../../../config';
+import Desk from '../desk/Desk.astro';
+import { landingCopy } from '../../../landing/copy';
+import { afterHeadlineMs, headlineWords, WORD_STEP_MS } from './headline-words';
+import '../../../styles/landing-hero.css';
+
+const words = headlineWords(landingCopy.headline);
+const after = afterHeadlineMs(words);
+/** The reveal delay for an element `ms` into the hero's entrance. */
+const delay = (ms: number) => `--sf-reveal-delay: ${ms}ms`;
+---
+
+<section id="top" class="landing-hero" aria-labelledby="hero-title">
+  <div class="landing-container landing-hero-grid" data-reveal>
+    <div class="landing-hero-text">
+      <h1 id="hero-title" class="landing-display">
+        {words.map(({ word, index }) => (
+          <>
+            {index > 0 && " "}
+            <span class="landing-hero-word" data-motion="lift-md" style={delay(index * WORD_STEP_MS)}>{word}</span>
+          </>
+        ))}
+      </h1>
+      <p class="landing-lede" data-motion="lift-sm" style={delay(after)}>{landingCopy.lede}</p>
+      <p class="landing-hero-actions" data-motion="lift-sm" style={delay(after + 80)}>
+        <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
+        <a class="btn" href="#run">Run it yourself</a>
+      </p>
+      <p class="landing-hero-license" data-motion="lift-sm" style={delay(after + 160)}>
+        {site.license} licensed, built on <a href={site.openchartUrl}>OpenChart</a>.
+        {" "}{landingCopy.license}
+      </p>
+    </div>
+    <Desk delayMs={after} />
+  </div>
+</section>

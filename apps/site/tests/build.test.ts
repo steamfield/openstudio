@@ -1,0 +1,632 @@
+// Acceptance tests over the real build in dist/. `bun run build` runs them after
+// `astro build`. Probe builds (a bad docs page, a production build without a key,
+// a build with no key at all, a build whose analytics settings come from a .env
+// file) run in their own folders.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
+import { Window } from 'happy-dom';
+import { loadEnv } from 'vite';
+import { afterAll, describe, expect, it } from 'vitest';
+import { site } from '../src/config';
+import {
+  findDataTurn,
+  highlightTurn,
+  rangeTurn,
+  suggestTurn,
+  titleTurn,
+} from '../src/landing/agents';
+import { landingCopy } from '../src/landing/copy';
+
+const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
+const absolute = (path: string) => new URL(path, site.url).href;
+const window = new Window();
+afterAll(() => window.happyDOM.close());
+
+function page(root: string, path: string): Document {
+  return new window.DOMParser().parseFromString(
+    read(root, path),
+    'text/html',
+  ) as unknown as Document;
+}
+
+/**
+ * The site's own pages. `bun run build:deploy` copies the editor into dist/app/ after
+ * these tests run; leaving it out keeps them about the site when run over that folder.
+ */
+function htmlFiles(root: string): string[] {
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.html') && !file.startsWith('app/'))
+    .sort();
+}
+
+/** The page's visible text: the body without scripts, styles or templates. */
+function visibleText(doc: Document): string {
+  const body = doc.body.cloneNode(true) as HTMLElement;
+  for (const node of body.querySelectorAll('script, style, template, noscript')) node.remove();
+  return (body.textContent ?? '').replace(/\s+/g, ' ');
+}
+
+/**
+ * Runs `astro build` into `out` with `env` added, from `cwd`. Analytics variables
+ * from the calling shell are dropped, so only `env` and the probe's own files set them.
+ */
+function astroBuild(cwd: string, out: string, env: Record<string, string>) {
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('PUBLIC_POSTHOG_')),
+  );
+  return spawnSync('bunx', ['--no-install', 'astro', 'build', '--outDir', out], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 150_000,
+    env: { ...inherited, WORKERS_CI_BRANCH: '', CF_PAGES_BRANCH: '', ...env },
+  });
+}
+
+/**
+ * Runs `probe` on a copy of the site's sources in a sibling of apps/site, so Node
+ * finds the workspace's dependencies by walking up, then removes the copy.
+ */
+function withSiteCopy(probe: (root: string) => void): void {
+  const root = mkdtempSync(join(resolve('..'), '.site-probe-'));
+  try {
+    for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
+      cpSync(entry, join(root, entry), { recursive: true });
+    }
+    symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+    probe(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** The page's CSP meta tag content. */
+const policyIn = (root: string, file: string) =>
+  page(root, file)
+    .querySelector('meta[http-equiv="content-security-policy"]')
+    ?.getAttribute('content') ?? '';
+
+/** One directive of a policy, such as `connect-src 'self' https://api.github.com`. */
+const directive = (policy: string, name: string) =>
+  policy
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name} `)) ?? '';
+
+/** Slugs of the posts a production build publishes: every file in src/content/blog not marked `draft: true`. */
+const publishedSlugs = () =>
+  readdirSync('src/content/blog')
+    .filter((file) => /\.mdx?$/.test(file))
+    .filter(
+      (file) =>
+        !/^draft:\s*true\s*$/m.test(read('src/content/blog', file).split(/^---$/m)[1] ?? ''),
+    )
+    .map((file) => file.replace(/\.mdx?$/, ''))
+    .sort();
+
+const DOC_PAGES = [
+  'docs/get-started/introduction/index.html',
+  'docs/local-mode/overview/index.html',
+  'docs/agents/working-with-an-agent/index.html',
+  'docs/editor/publish-and-embed/index.html',
+  'docs/get-started/your-first-chart/index.html',
+  'docs/get-started/where-your-charts-are-saved/index.html',
+  'docs/editor/data/index.html',
+  'docs/editor/public-data/index.html',
+  'docs/editor/visualize/index.html',
+  'docs/editor/annotate/index.html',
+  'docs/editor/tables/index.html',
+  'docs/editor/themes/index.html',
+  'docs/editor/assistant/index.html',
+  'docs/chart-types/list/index.html',
+  'docs/operations/list/index.html',
+  'docs/project-format/studio-json/index.html',
+  'docs/self-hosting/docker/index.html',
+  'docs/self-hosting/static-build/index.html',
+];
+
+/** An element's text with whitespace collapsed and curly quotes made straight, as Markdown writes them. */
+const textOf = (element: Element | null) => plain(element?.textContent ?? '');
+
+function plain(text: string): string {
+  return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+}
+
+/** Markdown inline text as a reader sees it: link text without targets, code and emphasis marks dropped. */
+const inlineText = (markdown: string) =>
+  plain(markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, ''));
+
+/** The lines of `markdown` outside fenced code blocks. */
+function outsideFences(markdown: string): string[] {
+  let fence: string | undefined;
+  return markdown.split('\n').filter((line) => {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence !== undefined) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
+      return false;
+    }
+    if (marker) fence = marker;
+    return !marker;
+  });
+}
+
+/**
+ * What a Markdown export says, in the terms its HTML page can be checked against:
+ * the title and description lines, the first prose paragraph and the h2s, plus any
+ * MDX left unrendered (an import or a component line outside code).
+ */
+function exportShape(markdown: string) {
+  const [title = '', , description = '', , ...body] = markdown.split('\n');
+  const prose = outsideFences(body.join('\n'));
+  const blocks = prose
+    .join('\n')
+    .split(/\n\s*\n/)
+    .map((block) => block.trim());
+  const paragraph = blocks.find(
+    (block) => block !== '' && !/^(?:#|\||[-*] |\d+\. |>|<)/.test(block),
+  );
+  return {
+    title,
+    description,
+    firstParagraph: inlineText(paragraph ?? ''),
+    h2s: prose.filter((line) => line.startsWith('## ')).map((line) => inlineText(line.slice(3))),
+    componentOrImportLines: prose.filter((line) => /^import\s|^\s*<[A-Z]/.test(line)),
+  };
+}
+
+describe('docs from the repository', () => {
+  it('publishes local-mode.md and agents.md, and no contributor doc', () => {
+    const docs = htmlFiles('dist').filter(
+      (file) => file.startsWith('docs/') && file !== 'docs/index.html',
+    );
+    expect(docs).toEqual([...DOC_PAGES].sort());
+    const everywhere = [
+      read('dist', 'sitemap-0.xml'),
+      read('dist', 'llms.txt'),
+      read('dist', 'llms-full.txt'),
+    ].join('\n');
+    for (const contributor of ['architecture', 'testing', 'mcp-architecture', 'authoring']) {
+      expect(everywhere, contributor).not.toMatch(new RegExp(`/docs/[a-z-]+/${contributor}[/.]`));
+    }
+    // Each Pagefind fragment is one indexed page: gzip, then a "pagefind_dcd" tag and JSON.
+    const indexed = readdirSync('dist/pagefind/fragment')
+      .map((file) => gunzipSync(readFileSync(join('dist/pagefind/fragment', file))).toString())
+      .map((fragment) => JSON.parse(fragment.slice('pagefind_dcd'.length)).url as string)
+      .sort();
+    expect(indexed).toEqual(
+      [
+        ...DOC_PAGES.map((file) => `/${file.replace(/index\.html$/, '')}`),
+        ...publishedSlugs().map((slug) => `/blog/${slug}/`),
+      ].sort(),
+    );
+  });
+
+  it('rewrites a link to a published doc to its page, and others to the file on GitHub', () => {
+    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const hrefs = [...agents.querySelectorAll('article .docs-prose a[href]')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(hrefs).toContain('/docs/local-mode/overview/');
+    expect(hrefs).toContain(
+      'https://github.com/steamfield/openstudio/blob/main/docs/mcp-architecture.md',
+    );
+    expect(hrefs).toContain(
+      'https://github.com/steamfield/openstudio/blob/main/apps/api/docs/mcp.md',
+    );
+    expect(hrefs.filter((href) => href?.endsWith('.md') && !href.startsWith('https://'))).toEqual(
+      [],
+    );
+  });
+
+  it('serves every docs page as Markdown that says what its HTML page says, and lists each in llms.txt', () => {
+    const llms = read('dist', 'llms.txt');
+    const shapes = DOC_PAGES.map((file) => {
+      const markdown = `${file.replace(/\/index\.html$/, '')}.md`;
+      expect(llms, markdown).toContain(absolute(`/${markdown}`));
+      return [markdown, exportShape(read('dist', markdown))];
+    });
+    expect(shapes).toEqual(
+      DOC_PAGES.map((file) => {
+        const html = page('dist', file);
+        return [
+          `${file.replace(/\/index\.html$/, '')}.md`,
+          {
+            title: `# ${textOf(html.querySelector('h1'))}`,
+            description: `> ${textOf(html.querySelector('article header p'))}`,
+            firstParagraph: textOf(html.querySelector('article .docs-prose > p')),
+            h2s: [...html.querySelectorAll('article .docs-prose h2')].map(textOf),
+            componentOrImportLines: [],
+          },
+        ];
+      }),
+    );
+  });
+
+  it('writes only absolute link targets in the Markdown exports', () => {
+    const exports = [
+      'llms-full.txt',
+      ...readdirSync('dist/docs', { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => `docs/${file}`),
+    ];
+    expect(exports.length).toBe(DOC_PAGES.length + 1);
+    const relative = exports.flatMap((file) =>
+      // Fenced code is left as written by the export, so a `](` inside a schema isn't a link.
+      [
+        ...read('dist', file)
+          .replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '')
+          .matchAll(/\]\(<?([^)\s>]+)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?$/gm),
+      ]
+        .map((match) => match[1] ?? match[2] ?? '')
+        .filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target))
+        .map((target) => `${file}: ${target}`),
+    );
+    expect(relative).toEqual([]);
+  });
+
+  it("nests the current page's headings under its link in the sidebar, and has no right rail", () => {
+    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const nav = agents.querySelector('nav[aria-label="Docs"]');
+    const current = nav?.querySelector('a[aria-current="page"]');
+    expect(current?.getAttribute('href')).toBe('/docs/agents/working-with-an-agent/');
+    const outline = [...(current?.parentElement?.querySelectorAll('[data-toc] a') ?? [])].map((a) =>
+      a.textContent?.trim(),
+    );
+    const headings = [...agents.querySelectorAll('article .docs-prose h2')].map((h) =>
+      h.textContent?.trim(),
+    );
+    expect(headings.length).toBeGreaterThan(1);
+    expect(outline.slice(0, headings.length)).toEqual(headings);
+    expect(nav?.querySelectorAll('[data-toc]')).toHaveLength(1);
+    expect(agents.querySelector('nav[aria-label="On this page"]')).toBeNull();
+  });
+});
+
+describe('adding a docs page', () => {
+  it('fails the build naming the file when its section is not in docsAreas', () => {
+    withSiteCopy((root) => {
+      writeFileSync(
+        join(root, 'src/content/docs/get-started/probe-page.mdx'),
+        '---\ntitle: Probe page\ndescription: A page in a section that does not exist.\nsection: comparison\n---\n\nProbe body.\n',
+      );
+      const built = astroBuild(root, join(root, 'dist'), {
+        OPENSTUDIO_REPO_ROOT: resolve('../..'),
+      });
+      const output = `${built.stdout}\n${built.stderr}`;
+      expect(built.status, output).not.toBe(0);
+      expect(output).toContain(
+        'src/content/docs/get-started/probe-page.mdx has section "comparison". Use one of: get-started,',
+      );
+    });
+  });
+});
+
+describe('the whole site', () => {
+  it('has no broken internal links, anchors or images', () => {
+    const broken: string[] = [];
+    for (const file of htmlFiles('dist')) {
+      const doc = page('dist', file);
+      const self = `/${file.replace(/index\.html$/, '')}`;
+      for (const link of doc.querySelectorAll('a[href], img[src]')) {
+        const href = link.getAttribute('href') ?? link.getAttribute('src') ?? '';
+        if (href.startsWith('/app/')) continue; // The editor is assembled in phase 4.
+        if (!href.startsWith('/') && !href.startsWith('#')) continue;
+        const [path = '', hash] = (href.startsWith('#') ? `${self}${href}` : href).split('#');
+        const target = path.endsWith('/') ? `${path}index.html` : path;
+        if (!existsSync(join('dist', target))) broken.push(`${file}: ${href}`);
+        else if (
+          hash &&
+          target.endsWith('.html') &&
+          !page('dist', target).getElementById(decodeURIComponent(hash))
+        )
+          broken.push(`${file}: ${href} (no #${hash})`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it('names OpenStudio on every page, and OpenChart only in links to it', () => {
+    const problems: string[] = [];
+    for (const file of htmlFiles('dist')) {
+      const doc = page('dist', file);
+      for (const link of doc.querySelectorAll(`a[href^="${site.openchartUrl}"]`)) link.remove();
+      const text = visibleText(doc);
+      if (!text.includes('OpenStudio')) problems.push(`${file}: no "OpenStudio"`);
+      const leftover = text.match(/.{0,40}OpenChart.{0,40}/g);
+      if (leftover) problems.push(`${file}: ${leftover.join(' | ')}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('hydrates only the islands site.islands lists, and only on the landing page', () => {
+    const islands = (file: string) =>
+      [...page('dist', file).querySelectorAll('astro-island')].map(
+        (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
+      );
+    expect([...new Set(islands('index.html'))].sort()).toEqual([...site.islands].sort());
+    expect(
+      htmlFiles('dist').filter((file) => file !== 'index.html' && islands(file).length > 0),
+    ).toEqual([]);
+  });
+
+  it('links Docs, Blog and GitHub in the header, and the editor from its outlined button', () => {
+    for (const file of ['index.html', DOC_PAGES[0] ?? '', 'blog/index.html']) {
+      const nav = page('dist', file).querySelector('header nav[aria-label="Main"]');
+      const links = [...(nav?.querySelectorAll('a') ?? [])].map((a) => [
+        a.textContent
+          ?.replace(/\s+/g, ' ')
+          .trim()
+          .replace(/ \d.*$/, ''),
+        a.getAttribute('href'),
+      ]);
+      expect(links, file).toEqual([
+        ['Docs', '/docs/'],
+        ['Blog', '/blog/'],
+        // The star button's text is "Star" and its count, or "Star stars" when the count is unknown.
+        [expect.stringMatching(/^Star\b/), site.repo],
+        ['Open the editor', site.editorUrl],
+      ]);
+      const editor = nav?.querySelector(`a[href="${site.editorUrl}"]`);
+      expect(editor?.textContent?.trim()).toBe('Open the editor');
+      expect(editor?.classList.contains('btn-primary')).toBe(false);
+    }
+  });
+
+  it("renders the landing page's headline, primary button, run section and social card", () => {
+    const home = page('dist', 'index.html');
+    expect(home.querySelector('h1')?.textContent?.trim()).toBe(landingCopy.headline);
+    const primary = [...home.querySelectorAll('main a.btn-primary')];
+    expect(primary[0]?.getAttribute('href')).toBe(site.editorUrl);
+    expect(home.querySelector('#run-title')?.textContent?.trim()).toBe(landingCopy.headings.run);
+    const tabs = [...home.querySelectorAll('#run [role="tab"]')].map((tab) =>
+      tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(landingCopy.run.map((option) => option.label));
+    const browserLink = home.querySelector('#run-browser a');
+    expect(browserLink?.getAttribute('href')).toBe(site.editorUrl);
+    expect(browserLink?.textContent?.trim()).toBe('studio.steamfield.io/app');
+    const footerEditor = [...home.querySelectorAll('footer a')].find(
+      (link) => link.textContent?.trim() === 'Open the editor',
+    );
+    expect(footerEditor?.getAttribute('href')).toBe(site.editorUrl);
+    expect(home.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(
+      absolute('/og-image.png'),
+    );
+    expect(readFileSync('dist/og-image.png').subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('shows the finished agents session and its final chart to a reader without JavaScript', () => {
+    const agents = page('dist', 'index.html').querySelector('#agents');
+    const text = (node: Element | null | undefined) =>
+      (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const transcript = agents?.querySelector('[role="group"][aria-label="Assistant session"]');
+    expect(
+      [...(transcript?.querySelectorAll('p') ?? [])]
+        .map(text)
+        .filter((line) => line.startsWith('You: ')),
+    ).toEqual(
+      [
+        findDataTurn.question,
+        suggestTurn.request,
+        rangeTurn.request,
+        highlightTurn.request,
+        titleTurn.request,
+      ].map((request) => `You: ${request}`),
+    );
+    const title = 'Renewables grew from 10% to 14.8% of the world’s energy';
+    expect(
+      [...(transcript?.querySelectorAll('ul[aria-label="What changed"]') ?? [])].map((list) =>
+        [...list.querySelectorAll('li')].map(text),
+      ),
+    ).toEqual([
+      ['Use OpenData data'],
+      ['Change chart type to Line'],
+      ['Add the range “Pandemic”'],
+      ['Highlight Renewables'],
+      [`Set the title to “${title}”`],
+      ['Set the source to “Our World in Data via OpenData (eia/electricity-generation)”'],
+    ]);
+    expect(
+      [...(agents?.querySelectorAll('p') ?? [])]
+        .map(text)
+        .filter((line) => line.startsWith('Undo')),
+    ).toEqual([`Undo: Assistant: Set the title to “${title}”`]);
+    const chart = agents?.querySelector('figure[aria-label="Chart the assistant is changing"]');
+    expect(
+      [...(chart?.querySelectorAll('svg[role="img"]') ?? [])].map((svg) =>
+        svg.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        new RegExp(`^Line chart showing ${title} across 10 categories with 5 series`),
+      ),
+    ]);
+  });
+
+  it('builds an unknown path into a 404 page that search engines skip', () => {
+    const notFound = page('dist', '404.html');
+    expect(notFound.querySelector('h1')?.textContent?.trim()).toBe('Page not found');
+    expect(notFound.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+      'noindex, nofollow',
+    );
+  });
+});
+
+describe('the blog', () => {
+  it("lists the published posts, and each RSS item has an absolute URL on the site's host", () => {
+    const slugs = publishedSlugs();
+    const listed = [...page('dist', 'blog/index.html').querySelectorAll('.blog-entry-title a')]
+      .map((a) => a.getAttribute('href'))
+      .sort();
+    expect(listed).toEqual(slugs.map((slug) => `/blog/${slug}/`));
+    const feed = new window.DOMParser().parseFromString(read('dist', 'blog/rss.xml'), 'text/xml');
+    const links = [...feed.querySelectorAll('channel > item > link')]
+      .map((link) => link.textContent)
+      .sort();
+    expect(links).toEqual(slugs.map((slug) => absolute(`/blog/${slug}/`)));
+  });
+});
+
+describe('the content security policy', () => {
+  const policyOf = (file: string) => policyIn('dist', file);
+  const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+
+  // A meta policy covers only what the browser parses after it (integrations/csp-first.ts).
+  it('puts the policy first in the head, right after the charset, on every page', () => {
+    const problems: string[] = [];
+    for (const file of htmlFiles('dist')) {
+      const [charset, policy] = page('dist', file).head.children;
+      if (
+        charset?.outerHTML !== '<meta charset="utf-8">' ||
+        policy?.getAttribute('http-equiv') !== 'content-security-policy'
+      )
+        problems.push(`${file}: ${charset?.outerHTML} then ${policy?.outerHTML.slice(0, 60)}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("allows only the site's own scripts and styles, by hash for each inline one, on every page", () => {
+    const problems: string[] = [];
+    for (const file of htmlFiles('dist')) {
+      const policy = policyOf(file);
+      const scriptSrc = directive(policy, 'script-src');
+      const styleSrc = directive(policy, 'style-src');
+      if (/unsafe-inline|https?:|\*/.test(scriptSrc)) problems.push(`${file}: ${scriptSrc}`);
+      if (/unsafe-inline|https?:|\*/.test(styleSrc)) problems.push(`${file}: ${styleSrc}`);
+      const doc = page('dist', file);
+      for (const script of doc.querySelectorAll('script:not([src])')) {
+        const type = script.getAttribute('type');
+        if (type && type !== 'module' && type !== 'text/javascript') continue;
+        if (!scriptSrc.includes(sha256(script.textContent ?? '')))
+          problems.push(`${file}: inline script without its hash`);
+      }
+      for (const style of doc.querySelectorAll('style')) {
+        if (!styleSrc.includes(sha256(style.textContent ?? '')))
+          problems.push(
+            `${file}: inline style without its hash: ${style.textContent?.slice(0, 60)}`,
+          );
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('carries the reveal gate in the head, allowed by the hash the package exports', () => {
+    const home = page('dist', 'index.html');
+    const gate = [...home.head.querySelectorAll('script:not([src])')].find(
+      (script) => script.textContent === revealGateScript,
+    );
+    expect(gate).toBeDefined();
+    expect(policyOf('index.html')).toContain(`'${revealGateHash}'`);
+  });
+});
+
+describe('analytics in the build', () => {
+  /** Every JavaScript file the landing page loads or may load, by path. */
+  function scriptsOf(root: string): Map<string, string> {
+    const reached = new Map<string, string>();
+    const html = read(root, 'index.html');
+    const pending = [...html.matchAll(/<script[^>]*\ssrc="\/([^"]+\.js)"/g)].map((m) => m[1] ?? '');
+    for (const [index, m] of [
+      ...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g),
+    ].entries())
+      reached.set(`inline-${index}`, m[1] ?? '');
+    for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
+      if (reached.has(path)) continue;
+      const source = read(root, path);
+      reached.set(path, source);
+      for (const m of source.matchAll(
+        /(?:\bfrom|\bimport)\s*\(?\s*["'`]\.{0,2}\/?([^"'`]+\.js)["'`]/g,
+      )) {
+        const target = m[1] ?? '';
+        if (target.includes('${')) continue;
+        const resolved = new URL(target, `https://dist.invalid/${path}`).pathname.slice(1);
+        if (existsSync(join(root, resolved))) pending.push(resolved);
+      }
+    }
+    return reached;
+  }
+  const containing = (reached: Map<string, string>, text: string) =>
+    [...reached].filter(([, source]) => source.includes(text)).map(([path]) => path);
+
+  it('fails a production build without a PostHog key, naming the variable', () => {
+    const out = mkdtempSync(join(tmpdir(), 'openstudio-prod-'));
+    try {
+      const built = astroBuild('.', out, { WORKERS_CI_BRANCH: 'main', PUBLIC_POSTHOG_KEY: '' });
+      expect(built.status).not.toBe(0);
+      expect(`${built.stdout}\n${built.stderr}`).toContain(
+        'PUBLIC_POSTHOG_KEY is not set for a production build',
+      );
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it('loads no analytics or consent code, and allows no analytics host, without a key', () => {
+    // Its own build: dist/ has a key wherever production analytics is on (Workers Builds, CI).
+    withSiteCopy((root) => {
+      const built = astroBuild(root, join(root, 'dist'), {
+        OPENSTUDIO_REPO_ROOT: resolve('../..'),
+      });
+      expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
+      const reached = scriptsOf(join(root, 'dist'));
+      expect(reached.size).toBeGreaterThan(0);
+      expect(containing(reached, 'us.i.posthog.com')).toEqual([]);
+      expect(containing(reached, 'sf-consent')).toEqual([]);
+      expect(directive(policyIn(join(root, 'dist'), 'index.html'), 'connect-src')).toBe(
+        "connect-src 'self' https://api.github.com",
+      );
+    });
+  });
+
+  it('builds dist/ with or without analytics as its environment says', () => {
+    const env = {
+      ...loadEnv('production', process.cwd(), 'PUBLIC_'),
+      ...process.env,
+    };
+    const reached = scriptsOf('dist');
+    const connect = directive(policyIn('dist', 'index.html'), 'connect-src');
+    if (!env.PUBLIC_POSTHOG_KEY) {
+      expect(containing(reached, 'sf-consent')).toEqual([]);
+      expect(connect).toBe("connect-src 'self' https://api.github.com");
+      return;
+    }
+    expect(containing(reached, env.PUBLIC_POSTHOG_KEY)).not.toEqual([]);
+    expect(containing(reached, 'sf-consent')).not.toEqual([]);
+    // PostHog's own cloud also serves remote config from the region's assets host.
+    const host = env.PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+    const region = host.match(/^https:\/\/(us|eu)\.i\.posthog\.com$/)?.[1];
+    const hosts = region ? `${host} https://${region}-assets.i.posthog.com` : host;
+    expect(connect).toBe(`connect-src 'self' ${hosts} https://api.github.com`);
+  });
+
+  it('reads the key and host from a .env file, for the production guard and connect-src', () => {
+    withSiteCopy((root) => {
+      const host = 'https://eu.posthog-probe.example';
+      writeFileSync(
+        join(root, '.env'),
+        `PUBLIC_POSTHOG_KEY=openstudio-env-probe-key\nPUBLIC_POSTHOG_HOST=${host}\n`,
+      );
+      const built = astroBuild(root, join(root, 'dist'), {
+        OPENSTUDIO_REPO_ROOT: resolve('../..'),
+        WORKERS_CI_BRANCH: 'main',
+      });
+      expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
+      expect(directive(policyIn(join(root, 'dist'), 'index.html'), 'connect-src')).toBe(
+        `connect-src 'self' ${host} https://api.github.com`,
+      );
+    });
+  });
+});

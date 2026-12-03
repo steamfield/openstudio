@@ -1,0 +1,174 @@
+/**
+ * A landing island's live chart: mounted through `mountVisualization` once the
+ * entrance around the island has finished, so OpenChart's own entrance plays
+ * where the reader can see it, then updated in place with each new spec so
+ * OpenChart's transition plays. Nothing here moves, fades or overlays the
+ * chart. A null spec removes the chart; a spec of another kind (a table after
+ * a chart) mounts fresh, since the two can't share a renderer.
+ *
+ * The host's size is the island's: the hero desk and the data demo give it no
+ * height, as the embed runtime does, so OpenChart draws the figure as tall as
+ * its chrome needs; refine and annotate give it a fixed one. Either way the
+ * island reserves the room up front with a build-time still.
+ *
+ * `settle` is the island's handler for the pointer player's `settle()` step:
+ * it resolves once the last spec handed over has drawn. OpenChart's stylesheet
+ * is loaded once for the page, in pages/index.astro.
+ */
+import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type MountedVisualization,
+  type MountOptions,
+  mountVisualization,
+  type SupportedSpec,
+} from '../../lib/studio-demo';
+import { whenEntranceEnded } from './demo-pointer';
+import { usePageDark } from './page-theme';
+
+/** Whether the live chart has drawn the current spec, is still to, or failed to draw. */
+export type LiveChartState = 'waiting' | 'drawn' | 'failed';
+
+/** How the chart behaves and whom it tells. Callbacks may change on every render. */
+export type LiveChartOptions = {
+  /** Names the island in a logged draw failure: "The <label> chart did not draw". */
+  label: string;
+  /** Read by default; refine selects parts and annotate edits them. */
+  interaction?: MountOptions['interaction'];
+  /** The part drawn as selected when the chart mounts. */
+  selectedElement?: ElementRef | null;
+  onSelect?: (element: ElementRef) => void;
+  onDeselect?: (element: ElementRef | null) => void;
+  onEdit?: (transaction: EditTransaction) => void;
+};
+
+/** What an island reads from its live chart. */
+export type LiveChart = {
+  state: LiveChartState;
+  /** Resolves once the chart has drawn the latest spec, or at once when there is nothing to wait for. */
+  settle: () => Promise<void>;
+  /** The mounted chart, for an island that selects, replays or measures it; null until it mounts. */
+  chart: RefObject<MountedVisualization | null>;
+  /** Counts draws, so anything measured over the chart can measure again after each one. */
+  draws: number;
+};
+
+/** True once the reveal entrance around `host` has finished; at once when there is none. */
+function useEntranceEnded(host: RefObject<HTMLElement | null>): boolean {
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const watching = new AbortController();
+    whenEntranceEnded(element, watching.signal).then(() => {
+      if (!watching.signal.aborted) setEnded(true);
+    });
+    return () => watching.abort();
+  }, [host]);
+  return ended;
+}
+
+/** The kind of renderer `spec` needs. */
+function kindOf(spec: SupportedSpec): string {
+  return 'type' in spec ? spec.type : 'chart';
+}
+
+/** The page's accent, for the selection OpenChart draws (mount reads no site CSS). */
+function accentOf(element: HTMLElement): string | undefined {
+  return getComputedStyle(element).getPropertyValue('--color-accent').trim() || undefined;
+}
+
+/**
+ * Draws `spec` into `host`, or nothing while it is null.
+ *
+ * @param host The element OpenChart draws into. Render it from the island's first render on.
+ * @param spec The spec from `specFor`; keep its identity until the project changes.
+ */
+export function useLiveChart(
+  host: RefObject<HTMLElement | null>,
+  spec: SupportedSpec | null,
+  options: LiveChartOptions,
+): LiveChart {
+  const ready = useEntranceEnded(host);
+  const dark = usePageDark();
+  const [state, setState] = useState<LiveChartState>('waiting');
+  const [draws, setDraws] = useState(0);
+  const chart = useRef<MountedVisualization | null>(null);
+  const drawing = useRef(false);
+  const waiters = useRef<(() => void)[]>([]);
+  const latest = useRef({ options, dark });
+  useLayoutEffect(() => {
+    latest.current = { options, dark };
+  });
+
+  /** Lets every waiting `settle` go: the chart drew, failed or was removed. */
+  const release = useCallback(() => {
+    drawing.current = false;
+    for (const resolve of waiters.current.splice(0)) resolve();
+  }, []);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!ready || !element) return;
+    if (spec === null) {
+      chart.current?.destroy();
+      chart.current = null;
+      release();
+      setState('waiting');
+      return;
+    }
+    drawing.current = true;
+    if (chart.current?.kind === kindOf(spec)) {
+      chart.current.update(spec);
+      return;
+    }
+    chart.current?.destroy();
+    const { options: mountWith, dark: mountDark } = latest.current;
+    let logged = false;
+    chart.current = mountVisualization(element, spec, {
+      darkMode: mountDark ? 'force' : 'off',
+      interaction: mountWith.interaction ?? 'read',
+      reader: false,
+      selectionColor: accentOf(element),
+      selectedElement: mountWith.selectedElement ?? null,
+      onSelect: (selected) => latest.current.options.onSelect?.(selected),
+      onDeselect: (deselected) => latest.current.options.onDeselect?.(deselected),
+      onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
+      onDrawn: () => {
+        release();
+        setState('drawn');
+        setDraws((count) => count + 1);
+      },
+      onError: (message) => {
+        if (message === null) return;
+        if (!logged)
+          console.error(`The ${latest.current.options.label} chart did not draw: ${message}`);
+        logged = true;
+        // A failed draw ends the wait too; the still stays and the demo carries on.
+        release();
+        setState('failed');
+      },
+    });
+  }, [host, ready, spec, release]);
+
+  useEffect(
+    () => () => {
+      chart.current?.destroy();
+      chart.current = null;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    chart.current?.setDarkMode(dark ? 'force' : 'off');
+  }, [dark]);
+
+  const settle = useCallback(async () => {
+    // The change that set a new spec commits its redraw on React's schedule; give it a frame.
+    await new Promise(requestAnimationFrame);
+    if (!drawing.current) return;
+    await new Promise<void>((resolve) => waiters.current.push(resolve));
+  }, []);
+
+  return { state, settle, chart, draws };
+}

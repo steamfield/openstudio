@@ -1,0 +1,20 @@
+---
+title: Chart types
+description: The chart types in the editor's gallery, the columns each one asks for, and the id a project file records.
+section: chart-types
+order: 1
+---
+
+import ChartTypeList from '../../../components/docs/ChartTypeList.astro';
+
+Each row below gives a gallery type's id and the columns you pick for it under Columns. A project file stores the id as `chartType`, and the `chartType.choose` operation takes it as `type`. Every chart is drawn by [OpenChart](https://openchart.steamfield.io), whose [docs](https://openchart.steamfield.io/docs/) cover how each mark, axis and label behaves.
+
+Where Values takes "one or more", picking two or more number columns makes each column a series. Group by then stays empty.
+
+## The gallery
+
+<ChartTypeList />
+
+## Ids outside the gallery
+
+A project's `chartType` can also be `map`, for a map, or `custom`, for a chart whose settings match none of the gallery types. Neither is in the gallery. The editor works out `chartType` from the chart's settings every time it opens a file, so editing the stored value by hand changes nothing.

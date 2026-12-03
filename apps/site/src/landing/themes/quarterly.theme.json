@@ -1,0 +1,28 @@
+{
+  "format": "openstudio-theme",
+  "version": 1,
+  "id": "quarterly",
+  "name": "Quarterly",
+  "config": {
+    "colors": {
+      "categorical": ["#0b2e59", "#2f6db5", "#8db8e8", "#0f9488", "#9aa8b8"],
+      "background": "#ffffff",
+      "text": "#0b1f3a",
+      "gridline": "rgba(11,31,58,0.10)",
+      "hairline": "rgba(11,31,58,0.30)",
+      "axis": "#4a5b72"
+    },
+    "fonts": {
+      "family": "Inter, \"Helvetica Neue\", Arial, sans-serif"
+    },
+    "chrome": {
+      "title": { "fontSize": 22, "fontWeight": 600, "color": "#0b2e59" },
+      "subtitle": { "color": "#4a5b72" },
+      "source": { "color": "#4a5b72" }
+    },
+    "rule": { "color": "#0f9488", "width": 64, "thickness": 4 },
+    "borderRadius": 0
+  },
+  "fonts": [],
+  "footer": { "attribution": false }
+}

@@ -1,0 +1,38 @@
+/*
+ * The demo pointer and its control. The cursor is an ink arrow with a paper
+ * outline: no glow, no accent, no transition of its own (GSAP moves it, and
+ * only while motion is on). The control is the site's .btn .btn-sm; this
+ * file only makes it 44px tall on a coarse pointer.
+ */
+@layer components {
+  .demo-pointer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    pointer-events: none;
+    /* Shown by the player when the script starts, so it never sits still on the island before. */
+    visibility: hidden;
+    /* The arrow's tip is the point it aims with. */
+    transform-origin: 1px 1px;
+  }
+
+  .demo-pointer svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .demo-pointer path {
+    fill: var(--color-ink);
+    stroke: var(--color-canvas);
+    stroke-width: 1.25px;
+    stroke-linejoin: round;
+  }
+
+  /* The header's small outlined button (.btn .btn-sm in global.css), a touch target on a coarse pointer. */
+  @media (pointer: coarse) {
+    .btn.demo-control {
+      height: 44px;
+    }
+  }
+}

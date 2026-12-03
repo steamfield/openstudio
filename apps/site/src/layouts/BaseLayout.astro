@@ -1,0 +1,141 @@
+---
+/**
+ * The HTML shell every page shares: head metadata, the theme set before paint,
+ * fonts, the site header and footer, and the client wiring for analytics, consent,
+ * scroll entrances, site behavior and the eager part of search. Every
+ * page links the blog's RSS feed; a page adds its own head content (JSON-LD,
+ * article meta) through the `head` slot.
+ */
+import { revealGateScript } from '@steamfield/ui/reveal';
+import { site } from '../config';
+import { preloadFonts } from '../lib/fonts';
+import { layerOrderStyle } from '../scripts/inline/layer-order';
+import { themeScript } from '../scripts/inline/theme';
+import { legacyHashScript } from '../scripts/legacy-hash';
+import SiteFooter from './SiteFooter.astro';
+import SiteHeader from './SiteHeader.astro';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Route path with its trailing slash, e.g. "/docs/" (never Astro.url, which a host can rewrite). */
+  path: string;
+  /** Social card path under /og/. */
+  image?: string;
+  /** This page's Markdown export, linked as rel="alternate". */
+  markdown?: string;
+  /** Shorthand for `robots="noindex, nofollow"`. */
+  noindex?: boolean;
+  /** The robots meta. `noindex, follow` keeps a thin page out of the index while its links still count. */
+  robots?: 'noindex, nofollow' | 'noindex, follow';
+  /** `article` for a blog post; every other page is a `website`. */
+  ogType?: 'website' | 'article';
+}
+const {
+  title,
+  description = site.description,
+  path,
+  image = '/og-image.png',
+  markdown,
+  noindex = false,
+  ogType = 'website',
+} = Astro.props;
+const robots = Astro.props.robots ?? (noindex ? 'noindex, nofollow' : undefined);
+const canonical = new URL(path, site.url);
+const ogImage = new URL(image, site.url);
+const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.name}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    {/*
+      The build moves Astro's CSP meta tag here, between the charset and everything else
+      (integrations/csp-first.ts), so the policy covers every script below it. Then, before
+      anything loads, old editor links (/#/chart/...) move to /app/ (scripts/legacy-hash.ts).
+    */}
+    {path === '/' && <script is:inline set:html={legacyHashScript} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Fixes the cascade layer order before any stylesheet loads (scripts/inline/layer-order.ts). */}
+    <style is:inline set:html={layerOrderStyle} />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+    <link rel="alternate" type="application/rss+xml" title="OpenStudio blog" href="/blog/rss.xml" />
+    {preloadFonts.map((href) => (
+      <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+    ))}
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0f10" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {robots && <meta name="robots" content={robots} />}
+    {/* Page-specific head content: a blog post's JSON-LD and article meta. */}
+    <slot name="head" />
+    {/* Before paint: the stored theme, else the system preference (scripts/inline/theme.ts). */}
+    <script is:inline set:html={themeScript} />
+    {/* Scroll entrances: sets the CSS gate before paint and removes it if the module never arrives. */}
+    <script is:inline set:html={revealGateScript} />
+    <script>
+      import { enhanceStarButtons } from "@steamfield/ui/github-star";
+      import { initReveal } from "@steamfield/ui/reveal";
+      import { initAnalytics } from "../lib/analytics";
+      import { createSiteConsent, showConsentBanner } from "../lib/consent";
+      import "../scripts/site";
+      import "../scripts/search";
+
+      // [data-reveal] containers animate in once, the first time they are seen.
+      initReveal();
+
+      // Star counts were fetched at build time; refresh them on idle (6 hour cache).
+      enhanceStarButtons(document);
+
+      // A build without a key ships no analytics and asks for no consent: this
+      // branch is dropped while PUBLIC_POSTHOG_KEY is empty (dev, tests and CI).
+      const key = import.meta.env.PUBLIC_POSTHOG_KEY;
+      // The landing page is forwarding an old editor link to /app/ (scripts/legacy-hash.ts):
+      // a page that is leaving sends no pageview and shows no banner.
+      const leaving = location.pathname === "/" && location.hash.startsWith("#/");
+      if (key && !leaving) {
+        const consent = createSiteConsent();
+        initAnalytics({
+          key,
+          host: import.meta.env.PUBLIC_POSTHOG_HOST,
+          site: "openstudio",
+          consent,
+        });
+        showConsentBanner(consent);
+      }
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <a
+      href="#main"
+      class="bg-canvas text-ink sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:p-2"
+    >
+      Skip to content
+    </a>
+    <slot name="banner" />
+    <SiteHeader path={path} />
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

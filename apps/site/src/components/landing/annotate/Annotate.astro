@@ -1,0 +1,39 @@
+---
+/**
+ * The `annotate` section: its ticked rule and heading, then the revenue chart
+ * beside the Annotate fields (the AnnotateDemo island). The server renders the
+ * script's end state: Amazon highlighted and its note dropped in open space,
+ * drawn as build-time SVG at a phone's width and the desktop's (`demoStills`),
+ * with the fields as the demo leaves them.
+ */
+import { ANNOTATE_CHART_SIZES, ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
+import { staticSvg } from '../../../lib/studio-demo';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
+import SectionHead from '../../shared/SectionHead.astro';
+import { demoStills } from '../../shared/demo-stills';
+import { AnnotateDemo } from './AnnotateDemo';
+import { annotateEnd } from './annotate-states';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+const { project } = annotateEnd().history;
+const stills = demoStills(ANNOTATE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
+  id,
+  svg: staticSvg(project, { width, height, idPrefix: `annotate-${id}` }),
+}));
+---
+
+<section id="annotate" class="landing-section" aria-labelledby="annotate-title">
+  <div class="landing-container">
+    <SectionHead id="annotate">{annotateCopy.lede}</SectionHead>
+    <PublishedFigure class="figure-hairline" source={ANNOTATE_SOURCE}>
+      <div data-motion="scale-in-media">
+        <AnnotateDemo client:visible>
+          {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
+        </AnnotateDemo>
+      </div>
+    </PublishedFigure>
+  </div>
+</section>
