@@ -12,6 +12,7 @@ export default defineConfig({
       'packages/library/vitest.config.ts',
       'packages/mount/vitest.config.ts',
       'packages/embed/vitest.config.ts',
+      'apps/site/vitest.config.ts',
       ...webProjects,
     ],
   },
