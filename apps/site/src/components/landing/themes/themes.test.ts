@@ -5,8 +5,13 @@
  * the way a reader's browser gets them and check each one is drawn in its
  * theme: the font stack, the background, and the five legend colors, in order.
  * The SVG is parsed in a happy-dom Window and read through its ARIA roles and
- * labels.
+ * labels. Whether a render was laid out in its own face shows in where the
+ * longest country name ends: the y labels are right-aligned at the edge of a
+ * column as wide as that name measured.
  */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { createFontMeasure } from '@opendata-ai/openchart-vanilla/static-png';
 import { Window } from 'happy-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type ThemeRender, themeRenders } from './theme-renders';
@@ -31,6 +36,30 @@ function drawn(render: ThemeRender) {
       entry.querySelector('[fill]:not([fill="transparent"])')?.getAttribute('fill'),
     ]),
   };
+}
+
+const LONGEST_LABEL = 'United Kingdom';
+/** The engine's default axis label size and weight, which none of the themes change. */
+const AXIS_SIZE = 12;
+const AXIS_WEIGHT = 400;
+
+const require = createRequire(import.meta.url);
+
+/** The width of LONGEST_LABEL in one regular face from the site's fontsource packages. */
+function labelWidth(family: string, file: string): number {
+  const data = new Uint8Array(readFileSync(require.resolve(file)));
+  const measure = createFontMeasure([{ family, weight: AXIS_WEIGHT, data }]);
+  return measure(LONGEST_LABEL, AXIS_SIZE, AXIS_WEIGHT).width;
+}
+
+/** Where the longest y label's right-aligned end sits, less its measured `width`: the label column's fixed inset. */
+function labelInset(render: ThemeRender, width: number): number {
+  const { document } = new Window();
+  document.body.innerHTML = render.svg;
+  const label = [...document.querySelectorAll('svg[role="img"] text')].find(
+    (text) => text.textContent === LONGEST_LABEL,
+  );
+  return Number(label?.getAttribute('x')) - width;
 }
 
 let renders: ThemeRender[];
@@ -82,6 +111,16 @@ describe('the themes section', () => {
         ],
       },
     ]);
+  });
+
+  it('lays Loud out in Nunito, the face it names, the way Quarterly is laid out in Inter', () => {
+    const [, quarterly, loud] = renders;
+    if (!quarterly || !loud) throw new Error('Expected three renders.');
+    const inter = labelWidth('Inter', '@fontsource/inter/files/inter-latin-400-normal.woff2');
+    const nunito = labelWidth('Nunito', '@fontsource/nunito/files/nunito-latin-400-normal.woff2');
+    expect(nunito).not.toBeCloseTo(inter, 0);
+    expect(loud.svg).toContain('font-family="Nunito,');
+    expect(labelInset(loud, nunito)).toBeCloseTo(labelInset(quarterly, inter), 3);
   });
 
   it('gives every render its own XML ids, so three charts can share the page', () => {

@@ -87,10 +87,14 @@ describe('site boundary', () => {
       '@astrojs/mdx',
       '@astrojs/react',
       '@astrojs/sitemap',
+      // OpenChart's renderStaticPNG rasterizes the publish PNG at build time with the fonts it measured.
+      '@cf-wasm/resvg',
       '@fontsource-variable/newsreader',
       '@fontsource-variable/schibsted-grotesk',
       '@fontsource/ibm-plex-mono',
       '@fontsource/inter',
+      // The Loud theme's rounded face, loaded in the themes section and in the build-time font measure.
+      '@fontsource/nunito',
       '@opendata-ai/openchart-core',
       '@opendata-ai/openchart-vanilla',
       '@openstudio/core',
