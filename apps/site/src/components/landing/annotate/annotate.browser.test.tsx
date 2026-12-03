@@ -215,6 +215,17 @@ describe('the annotate demo', () => {
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     const chart = liveChart(island);
     await expect.element(chart).toBeVisible();
+    // The live chart can still be settling its layout after it shows (slow under a loaded
+    // machine), so measure the note once two reads in a row agree.
+    let last = '';
+    await expect
+      .poll(() => {
+        const place = JSON.stringify(notePlace(chart.element(), NOTE_TEXT));
+        const settled = place === last;
+        last = place;
+        return settled;
+      })
+      .toBe(true);
     const before = notePlace(chart.element(), NOTE_TEXT);
 
     // A keyboard reader's press: the target lets the mouse through to the chart.
