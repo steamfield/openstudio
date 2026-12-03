@@ -97,6 +97,7 @@ const DOC_PAGES = [
   'docs/get-started/introduction/index.html',
   'docs/local-mode/overview/index.html',
   'docs/agents/working-with-an-agent/index.html',
+  'docs/editor/publish-and-embed/index.html',
 ];
 
 describe('docs from the repository', () => {

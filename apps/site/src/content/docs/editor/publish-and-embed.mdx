@@ -1,0 +1,39 @@
+---
+title: Publish and embed
+description: Export a chart as an image, or download an embed folder to upload to your own site.
+section: editor
+order: 7
+---
+
+The Publish step, third in the editor's top bar, is the one place a chart leaves OpenStudio. It has two parts: Image, for a file you drop into a layout or a social post, and Embed, for an interactive chart in an article.
+
+OpenStudio doesn't host anything. An image is a file on your computer, and an embed is a folder you upload to your own web server or CMS.
+
+## Image
+
+Choose a format (PNG, SVG, JPG or WebP; tables export as PNG or SVG), a size and a scale, then download. The file is named from the chart's title.
+
+| Setting | Choices |
+| --- | --- |
+| Size | Chart size (as on the canvas), Phone 320, Tablet 768, Desktop 1280, Social card 1200 × 630, Square 1080 × 1080, or a custom width |
+| Scale | 1x, 2x or 3x. A size too large for the browser to draw at 3x says which scale is the largest that fits |
+| Background | The theme's background, or transparent |
+| Chart only, without title and footer | Leaves out the title, subtitle, source and footer, for a layout that sets its own |
+
+## Embed
+
+Download embed makes a zip of one folder: an `index.html`, the chart's data and settings, the script that draws it, the fonts it uses and a fallback image for readers whose browser doesn't run scripts. Only the columns the chart uses go into the folder, after any filters.
+
+1. Press Download embed and unzip the folder.
+2. Upload the folder to your site, and type its address into Site address so the embed code points at it. Left empty, the code keeps a placeholder for you to replace.
+3. Copy the code into your article. Responsive sizes the chart to the article's column and needs a site that allows scripts. Iframe keeps a fixed height, measured from the chart, for sites that don't.
+
+Test locally opens the embed in a new tab from your browser's memory, so you can check it before you upload.
+
+Turn on Get the data to let readers download the chart's data as CSV from the embed, and pick which columns they get.
+
+## Fixing a published chart
+
+An embed carries a copy of the chart, so editing the chart in OpenStudio doesn't change what's already published. Make the fix, download the embed again and replace the folder on your site. The embed code stays the same as long as the folder keeps its address.
+
+Hosted publishing, where OpenStudio keeps the folder and gives you a link, isn't available yet.
