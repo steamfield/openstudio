@@ -8,6 +8,7 @@ import { type FieldType, fieldType } from '@openstudio/core/document';
 import type { StudioProject } from '@openstudio/core/project';
 import { cellText, columnFormat, readCell } from '@openstudio/core/reading/cells';
 import type { ColumnFormat } from '@openstudio/core/reading/types';
+import { sourceColumnKeys } from '../../editor/state/source-data';
 import type { NavigationKey } from './grid/selection';
 import type { CellAddress, GridColumn } from './grid/types';
 
@@ -92,9 +93,7 @@ export function gridKeyAction(press: KeyPress, tabLeavesGrid: boolean): GridKeyA
 
 /** The grid's columns in first-seen order across sparse rows, without identity fields. */
 export function gridColumns(data: DataRow[], fields?: Record<string, FieldMetadata>): string[] {
-  return [...new Set(data.flatMap(Object.keys))].filter(
-    (key) => fields?.[key]?.role !== 'identity',
-  );
+  return sourceColumnKeys(data, fields);
 }
 
 /**

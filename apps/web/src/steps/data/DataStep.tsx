@@ -54,7 +54,7 @@ function FindingData({ name }: { name: string }): JSX.Element {
 export function DataStep(): JSX.Element {
   const { state, spec } = useEditor();
   const project = state.history.present;
-  const waitingFor = sourceGridColumns(project).length === 0 ? state.findDataRequest : null;
+  const waitingFor = state.findDataRequest;
   const waiting = waitingFor !== null;
   usePasteData();
 
