@@ -7,6 +7,9 @@ import { scriptedClient } from '../test/scripted-client';
 import { type ReplyEvent, type ReplyOptions, runReply } from './loop';
 import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
 
+const REFUSAL_WARNING =
+  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
 ];
@@ -124,7 +127,7 @@ describe('assistant reply loop regressions', () => {
     });
   });
 
-  it('ends failed immediately when the same tool fails three times in one turn', async () => {
+  it('ends failed on repeated refusal messages within one turn', async () => {
     const invalid = { key: 'headline', text: 'x' };
     const s = setup([
       [
@@ -153,7 +156,7 @@ describe('assistant reply loop regressions', () => {
       messages: history,
       changes: [],
     });
-    expect(applied).toEqual(['text.set', 'text.set', 'text.set']);
+    expect(applied).toEqual(['text.set', 'text.set']);
     expect(s.events).toEqual([]);
     expect(s.client.requests).toHaveLength(1);
   });
@@ -227,7 +230,7 @@ describe('assistant reply loop regressions', () => {
   it.each([
     'compute_rows',
     'suggest_text',
-  ] as const)('reports and counts malformed JSON arguments for %s under its tool name', async (name) => {
+  ] as const)('ends on the second malformed JSON refusal for %s under its tool name', async (name) => {
     const s = setup([
       [call('a', name, '{'), done(1, 'toolCalls')],
       [call('b', name, '{'), done(2, 'toolCalls')],
@@ -245,7 +248,9 @@ describe('assistant reply loop regressions', () => {
           {
             id: 'a',
             name,
-            content: `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.`,
+            content:
+              `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.` +
+              REFUSAL_WARNING,
             isError: true,
           },
         ],
@@ -262,7 +267,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(3);
+    expect(s.client.requests).toHaveLength(2);
   });
 
   it('passes a snapshot of conversation messages to each turn request', async () => {
@@ -349,7 +354,9 @@ describe('assistant reply loop regressions', () => {
           {
             id: 'x',
             name: 'no_such_tool',
-            content: 'no_such_tool failed: Unknown tool. Call one of the tools in this request.',
+            content:
+              'no_such_tool failed: Unknown tool. Call one of the tools in this request.' +
+              REFUSAL_WARNING,
             isError: true,
           },
         ],
@@ -365,7 +372,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(3);
+    expect(s.client.requests).toHaveLength(2);
   });
 
   it('omits costUsd from usage events when the client does not report a cost', async () => {

@@ -9,6 +9,9 @@ import { scriptedClient } from '../test/scripted-client';
 import { patchSpec } from './patch-spec';
 import { runModelCase } from './run-model-case';
 
+const REFUSAL_WARNING =
+  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+
 const fixture = readFileSync(
   new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
   'utf8',
@@ -70,6 +73,20 @@ it.each([
     failures: [`patch_spec: ${message}`],
     project: parseProject(fixture),
   });
+  expect(client.requests[1].messages.at(-1)).toEqual({
+    provider: 'openai',
+    message: {
+      role: 'tool',
+      results: [
+        {
+          id: 'patch',
+          name: 'patch_spec',
+          content: `patch_spec failed: ${message}${REFUSAL_WARNING}`,
+          isError: true,
+        },
+      ],
+    },
+  });
 });
 
 it('keeps table source columns synchronized through `document.replaceSpec`', async () => {
@@ -102,7 +119,7 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
   });
 });
 
-it('credits only preceding computations, including ones in the same turn', async () => {
+it('applies an identical patch retry after computing the missing figure', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
   const compute: TurnEvent = {
     type: 'toolCall',
@@ -146,7 +163,7 @@ it('credits only preceding computations, including ones in the same turn', async
         {
           id: 'before-compute',
           name: 'patch_spec',
-          content: `patch_spec failed: ${figureMessage.replace('312%', '970')}`,
+          content: `patch_spec failed: ${figureMessage.replace('312%', '970')}${REFUSAL_WARNING}`,
           isError: true,
         },
         {

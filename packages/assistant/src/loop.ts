@@ -131,9 +131,9 @@ interface ReplyLimits {
 }
 
 /** Hard limits enforced by `runReply` on every assistant reply. */
-export const REPLY_LIMITS: { toolCalls: 12; turns: 10; maxTokens: 4096 } = {
-  toolCalls: 12,
-  turns: 10,
+export const REPLY_LIMITS: { toolCalls: 40; turns: 20; maxTokens: 4096 } = {
+  toolCalls: 40,
+  turns: 20,
   maxTokens: 4096,
 };
 
