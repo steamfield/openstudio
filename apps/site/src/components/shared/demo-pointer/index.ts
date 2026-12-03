@@ -25,6 +25,7 @@ export {
   type,
   wait,
 } from './script';
+export { whenEntranceEnded } from './stage';
 export {
   COARSE_POINTER_QUERY,
   type DemoPlayer,

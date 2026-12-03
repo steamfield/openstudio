@@ -9,15 +9,7 @@ import { THEMES_LEDE, THEMES_SOURCE } from '../../../landing/themes';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
 import { themeRenders } from './theme-renders';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
-import '@fontsource/nunito/latin-400.css';
-import '@fontsource/nunito/latin-500.css';
-import '@fontsource/nunito/latin-600.css';
-import '@fontsource/nunito/latin-700.css';
-import '@fontsource/nunito/latin-800.css';
+import './theme-fonts';
 import './themes.css';
 
 const renders = await themeRenders();

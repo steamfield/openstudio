@@ -49,7 +49,7 @@ e2e/                   Playwright and axe
 
 ## Errors
 
-Content mistakes fail the build with a typed error that names the file: `DuplicatePageError`, `UnknownSectionError`, `InvalidRepoDocError`, `PageLocationError`. A production build (`WORKERS_CI_BRANCH` or `CF_PAGES_BRANCH` is `main`) without `PUBLIC_POSTHOG_KEY` fails in `astro.config.mjs`. Analytics is otherwise optional: a blocked SDK leaves it off without rejecting.
+Content mistakes fail the build with a typed error that names the file: `DuplicatePageError`, `UnknownSectionError`, `InvalidRepoDocError`, `PageLocationError`. The landing demos' build-time data does the same: `UnknownThemeError` (src/landing/themes.ts names a built-in theme core lacks), `ThemeRefusedError` (`theme.apply` refuses a section theme, naming its `.theme.json` file) and `MissingPresetError` (core lacks a width the publish section offers). A production build (`WORKERS_CI_BRANCH` or `CF_PAGES_BRANCH` is `main`) without `PUBLIC_POSTHOG_KEY` fails in `astro.config.mjs`. Analytics is otherwise optional: a blocked SDK leaves it off without rejecting.
 
 ## Analytics
 

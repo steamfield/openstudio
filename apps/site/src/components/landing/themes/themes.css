@@ -1,18 +1,20 @@
 /*
- * The themes section: three renders of one chart on the 12-column grid, four
- * columns each from 1024px, stacked below. Each SVG carries its own pixel
- * height, so it is sized to its column here; nothing else touches what
- * OpenChart draws.
+ * The themes section: three renders of one chart, shown at the width they
+ * were drawn at, four of the 12 columns each from 1280px. Each SVG carries its
+ * own pixel height, so it is sized here; nothing else touches what OpenChart
+ * draws.
  */
 @reference "../../../styles/global.css";
 
 @layer components {
+  /* Each render keeps its drawn width (no scaling, so no text under 11px): they
+     wrap below 1280px and sit in four columns each from there. */
   .themes-grid {
-    @apply grid gap-10 lg:grid-cols-12 lg:gap-8;
+    @apply flex flex-wrap gap-x-8 gap-y-10 xl:grid xl:grid-cols-12;
   }
 
   .themes-item {
-    @apply min-w-0 lg:col-span-4;
+    @apply w-[340px] max-w-full min-w-0 xl:col-span-4 xl:w-auto;
   }
 
   .themes-render {
@@ -20,7 +22,7 @@
   }
 
   .themes-chart {
-    @apply mx-auto max-w-[440px];
+    @apply w-[340px] max-w-full;
   }
 
   .themes-chart svg {

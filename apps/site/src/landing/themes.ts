@@ -5,30 +5,27 @@
  * `.theme.json` files the editor's theme library imports and exports.
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { StudioTheme } from '../lib/studio-export';
 import { countryElectricityShare, OPENDATA_DATASET_URL, OPENDATA_SOURCE } from './opendata';
 import loud from './themes/loud.theme.json';
 import quarterly from './themes/quarterly.theme.json';
 
-/** A `.theme.json` file as the editor exports it, before `theme.apply` checks it. */
-export type ThemeFile = {
-  format: string;
-  version: number;
-  id: string;
-  name: string;
-  config: Record<string, unknown>;
-  fonts: unknown[];
-  footer: { attribution: boolean };
-};
-
-/** A theme the section draws the chart in: built into the editor, or a theme file. */
+/** A theme the section draws the chart in: built into the editor, or a theme file and its path in the site. */
 export type ThemeDemo =
   | { kind: 'built-in'; id: string; name: string; note: string }
-  | { kind: 'file'; file: ThemeFile; name: string; note: string };
+  | { kind: 'file'; file: StudioTheme; path: string; name: string; note: string };
+
+/**
+ * A theme file as core's `StudioTheme`. JSON imports type their strings loosely,
+ * so this asserts the shape; themes.test.ts parses each file with core's
+ * `parseTheme`, the editor's own import check, so a file that drifts fails there.
+ */
+const themeFile = (json: unknown) => json as StudioTheme;
 
 /** The sources in stack order, so every theme colors the same source with its own first color, second color and so on. */
 export const ELECTRICITY_SOURCES = ['Coal', 'Gas', 'Nuclear', 'Renewables', 'Other'] as const;
 
-/** Where the chart's rows come from, as its figure's Source line. */
+/** Where the chart's rows come from: the figure's one Source line (the renders carry none). */
 export const THEMES_SOURCE = { label: OPENDATA_SOURCE, url: OPENDATA_DATASET_URL };
 
 /** The chart every theme draws: share of electricity by source in seven countries, 2024. */
@@ -57,7 +54,6 @@ export const themesChart: ChartSpec = {
   chrome: {
     title: 'France runs on nuclear, India on coal',
     subtitle: 'Share of electricity by source, 2024',
-    source: 'Source: Our World in Data via OpenData',
   },
   watermark: false,
 };
@@ -70,13 +66,29 @@ export const THEME_DEMOS: readonly ThemeDemo[] = [
     name: 'Broadsheet',
     note: 'Built into the editor',
   },
-  { kind: 'file', file: quarterly, name: quarterly.name, note: 'quarterly.theme.json' },
-  { kind: 'file', file: loud, name: loud.name, note: 'loud.theme.json' },
+  {
+    kind: 'file',
+    file: themeFile(quarterly),
+    path: 'src/landing/themes/quarterly.theme.json',
+    name: quarterly.name,
+    note: 'quarterly.theme.json',
+  },
+  {
+    kind: 'file',
+    file: themeFile(loud),
+    path: 'src/landing/themes/loud.theme.json',
+    name: loud.name,
+    note: 'loud.theme.json',
+  },
 ];
 
 /** The section's lede, beside its heading. */
 export const THEMES_LEDE =
   'A theme sets the fonts, colors and spacing of every chart that uses it. Themes are saved in each browser, so you share one as a file that everyone on the desk imports.';
 
-/** The width each render is drawn at, about four of the twelve columns on a laptop (themes.css caps it there). */
-export const THEME_RENDER_WIDTH = 440;
+/**
+ * The width each render is drawn at and shown at, never scaled: it fits a
+ * 390px phone's column and four of the twelve columns from 1280px, so the
+ * charts' smallest text stays at its 11px.
+ */
+export const THEME_RENDER_WIDTH = 340;

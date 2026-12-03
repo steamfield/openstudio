@@ -16,7 +16,7 @@ import { builtInThemeInput, measuredSvg } from '../../../lib/studio-export';
 /** One theme's render, ready for the page. */
 export type ThemeRender = { id: string; name: string; note: string; svg: string };
 
-/** Thrown at build time when `theme.apply` refuses a theme file, with the operation's message. */
+/** Thrown at build time when `theme.apply` refuses a section theme; the message names the file and gives the operation's reason. */
 export class ThemeRefusedError extends Error {
   override name = 'ThemeRefusedError';
 }
@@ -39,8 +39,10 @@ export async function themeRenders(): Promise<ThemeRender[]> {
         { name: 'theme.apply', input: { theme: themeInputFor(demo) } },
         demoContext('themes'),
       );
-      if (!result.ok)
-        throw new ThemeRefusedError(`The ${demo.name} theme was refused: ${result.message}`);
+      if (!result.ok) {
+        const file = demo.kind === 'file' ? demo.path : 'src/landing/themes.ts';
+        throw new ThemeRefusedError(`${file}: theme.apply refused ${demo.name}. ${result.message}`);
+      }
       const id = demo.kind === 'built-in' ? demo.id : demo.file.id;
       const svg = await measuredSvg(result.project, {
         width: THEME_RENDER_WIDTH,

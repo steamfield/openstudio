@@ -3,7 +3,7 @@
  * as static SVG with text measured in real font files (as the MCP server's
  * render.ts does), the publish section's PNG, SVG and CSV downloads, and the bits
  * of core the themes and publish sections need as plain data (a built-in theme,
- * the preview widths, the embed folder's name). It reads font files and runs
+ * the theme-file parser, the preview widths, the Embed folder's name and entries). It reads font files and runs
  * OpenChart's static PNG renderer, so only `.astro` frontmatter and endpoints
  * import it, never an island.
  */
@@ -16,14 +16,23 @@ import {
   renderStaticPNG,
   type StaticFont,
 } from '@opendata-ai/openchart-vanilla/static-png';
-import { embedSlug } from '@openstudio/core/embed-folder';
-import { imageFileName, SIZE_PRESETS } from '@openstudio/core/export-options';
+import { embedDocument } from '@openstudio/core/embed-document';
+import { DEFAULT_EMBED_WIDTH, embedFolder, embedSlug } from '@openstudio/core/embed-folder';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  imageFileName,
+  SIZE_PRESETS,
+} from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
-import type { ThemeInput } from '@openstudio/core/theme/types';
+import { parseTheme } from '@openstudio/core/theme/parse';
+import type { StudioTheme, ThemeInput } from '@openstudio/core/theme/types';
 import { type StudioProject, specFor, staticSvg } from './studio-demo';
 
-export type { ThemeInput };
+export type { StudioTheme, ThemeInput };
+
+/** Core's theme-file reader, as the editor's theme import runs it. @throws {ThemeFormatError} Naming the first bad field. */
+export { parseTheme };
 
 /** A preview width the publish section's toggle offers, from core's `SIZE_PRESETS`. */
 export type PreviewWidth = { id: 'phone' | 'tablet' | 'desktop'; label: string; width: number };
@@ -37,20 +46,27 @@ export type DownloadFile = {
   bytes: Uint8Array<ArrayBuffer>;
 };
 
-/** Thrown at build time when a section names a theme core does not build in. */
+/** Thrown at build time when src/landing/themes.ts names a theme core does not build in; the message names the file. */
 export class UnknownThemeError extends Error {
   override name = 'UnknownThemeError';
 }
 
-/** The width the downloads are drawn at: the editor's reference width for a chart with no preview. */
-export const DOWNLOAD_WIDTH = 640;
+/** Thrown at build time when core's SIZE_PRESETS lacks a width the publish section offers; the message names both files. */
+export class MissingPresetError extends Error {
+  override name = 'MissingPresetError';
+}
+
+/** The width the downloads are drawn at: core's reference width for a chart with no preview. */
+export const DOWNLOAD_WIDTH = DEFAULT_EMBED_WIDTH;
 
 /** Pixels per CSS pixel in the PNG, the editor's default image scale. */
-export const PNG_SCALE = 2;
+export const PNG_SCALE = DEFAULT_IMAGE_OPTIONS.scale;
 
 /**
  * The faces the build lays chart text out with and the PNG draws it in: Inter
- * (the default chart font), Newsreader, and Nunito (the Loud theme's rounded face).
+ * (the default chart font), Newsreader, Source Serif 4 (Broadsheet's face) and
+ * Nunito (the Loud theme's rounded face). Each family name is the one the themes'
+ * stacks ask for, so the measure picks it.
  */
 const FONT_FILES: readonly { family: string; weight: StaticFont['weight']; file: string }[] = [
   { family: 'Inter', weight: 400, file: '@fontsource/inter/files/inter-latin-400-normal.woff2' },
@@ -61,6 +77,11 @@ const FONT_FILES: readonly { family: string; weight: StaticFont['weight']; file:
     family: 'Newsreader',
     weight: [200, 800],
     file: '@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2',
+  },
+  {
+    family: 'Source Serif 4',
+    weight: [200, 900],
+    file: '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2',
   },
   ...[400, 500, 600, 700, 800].map((weight) => ({
     family: 'Nunito',
@@ -114,22 +135,83 @@ export async function measuredSvg(
  */
 export function builtInThemeInput(id: string): ThemeInput {
   const theme = builtInTheme(id);
-  if (!theme) throw new UnknownThemeError(`OpenStudio has no built-in theme named "${id}".`);
+  if (!theme)
+    throw new UnknownThemeError(
+      `src/landing/themes.ts names the built-in theme "${id}", which OpenStudio does not have.`,
+    );
   return { id: theme.id, name: theme.name, config: theme.config, footer: theme.footer };
 }
 
-/** The Phone, Tablet and Desktop presets, in that order, as the editor's Size control lists them. */
-export function previewWidths(): PreviewWidth[] {
-  return SIZE_PRESETS.flatMap((preset) =>
-    preset.id === 'phone' || preset.id === 'tablet' || preset.id === 'desktop'
-      ? [{ id: preset.id, label: preset.label, width: preset.width }]
-      : [],
-  );
+const PREVIEW_IDS = ['phone', 'tablet', 'desktop'] as const;
+
+/**
+ * The Phone, Tablet and Desktop presets, narrowest first, as the editor's Size control lists them.
+ * @throws {MissingPresetError} When core no longer has one of them.
+ */
+export function previewWidths(): [PreviewWidth, PreviewWidth, PreviewWidth] {
+  const [phone, tablet, desktop] = PREVIEW_IDS.map((id) => {
+    const preset = SIZE_PRESETS.find((candidate) => candidate.id === id);
+    if (!preset || !('width' in preset) || 'height' in preset)
+      throw new MissingPresetError(
+        `packages/core/src/export-options.ts has no "${id}" width preset, which src/components/landing/publish/Publish.astro offers.`,
+      );
+    return { id, label: preset.label, width: preset.width };
+  });
+  if (!phone || !tablet || !desktop) throw new MissingPresetError('Expected three presets.');
+  return [phone, tablet, desktop];
+}
+
+/** A preview width with the chart's height there, so the frame can reserve its tallest step. */
+export type PreviewFrame = PreviewWidth & { height: number };
+
+/** Each of `previewWidths` with `project`'s height at that width, from a measured render. */
+export async function previewFrames(
+  project: StudioProject,
+): Promise<[PreviewFrame, PreviewFrame, PreviewFrame]> {
+  const frame = async (preset: PreviewWidth): Promise<PreviewFrame> => ({
+    ...preset,
+    height: svgHeight(await measuredSvg(project, { width: preset.width })),
+  });
+  const [phone, tablet, desktop] = previewWidths();
+  return Promise.all([frame(phone), frame(tablet), frame(desktop)]);
 }
 
 /** The folder name an embed of `project` downloads as (core's `embedSlug`). */
 export function embedFolderName(project: StudioProject): string {
   return embedSlug(project);
+}
+
+/**
+ * The top-level entries of the Embed folder core's `embedFolder` writes for
+ * `project`, folders as "name/", in the order it writes them, with Get the data
+ * on so data.csv is among them. The runtime, loader, font and fallback bytes are
+ * empty stand-ins: only the paths are read.
+ */
+export function embedFolderEntries(project: StudioProject): string[] {
+  const slug = embedSlug(project);
+  const empty = new Uint8Array();
+  const { files } = embedFolder({
+    slug,
+    document: {
+      ...embedDocument(project, { runtime: 'site', width: DEFAULT_EMBED_WIDTH }),
+      getTheData: true,
+    },
+    runtimeFiles: [
+      { path: 'runtime.js', bytes: empty },
+      { path: 'runtime.css', bytes: empty },
+    ],
+    loader: empty,
+    entry: 'runtime/runtime.js',
+    styles: 'runtime/runtime.css',
+    fonts: [{ family: 'Inter', weight: '400', style: 'normal', bytes: empty }],
+    fallback: { bytes: empty, width: DEFAULT_EMBED_WIDTH, height: 1 },
+    csv: '',
+  });
+  const entries = files.map(({ path }) => {
+    const [head = '', ...rest] = path.slice(slug.length + 1).split('/');
+    return rest.length ? `${head}/` : head;
+  });
+  return [...new Set(entries)];
 }
 
 /** The SVG's drawn height, read from its viewBox. @throws {Error} When the SVG has none. */

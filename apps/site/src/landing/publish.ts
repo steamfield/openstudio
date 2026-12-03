@@ -4,22 +4,13 @@
  * core's `embedFolder` (packages/core/src/embed-folder.ts) as the editor's
  * Embed export assembles it (apps/web/src/editor/commands/embed-download.ts);
  * the site shows it and never builds the folder, so published output has one
- * assembler.
+ * assembler. studio-export.test.ts checks the list against `embedFolder`'s output.
  */
 
 /** Core's sample the section draws: the life-expectancy dot chart. */
 export const PUBLISH_SAMPLE = 'change';
 
-/** The chart's source line, linked. */
-export const PUBLISH_SOURCE = {
-  label: 'UN World Population Prospects 2024',
-  url: 'https://population.un.org/wpp/',
-};
-
-/**
- * The Publish and embed guide (plans/deliver-landing-site.md, "Docs": Guides,
- * The editor). Phase 3 writes the page; until then this path does not build.
- */
+/** The Publish and embed guide (plans/deliver-landing-site.md, "Docs": Guides, The editor). */
 export const PUBLISH_DOCS_URL = '/docs/editor/publish-and-embed/';
 
 /** One file in the Embed folder and what it is for. */
@@ -37,14 +28,17 @@ export const EMBED_FILES: readonly EmbedFile[] = [
 
 /** The section's words. */
 export const publishCopy = {
-  lede: 'The preview redraws the chart at Phone, Tablet and Desktop width, as a reader’s screen would. Below it are the files the editor exports for this chart.',
+  lede: 'The preview redraws the chart at Phone, Tablet and Desktop width, as a reader’s screen would. The PNG, SVG and CSV below are the files the editor exports for this chart.',
   widthGroup: 'Preview width',
+  frameLabel: 'Chart preview',
+  followHint: 'Follows your scroll until you pick a width.',
   downloadsHeading: 'Export',
-  downloadsNote: 'Drawn at 640 pixels wide, the PNG at twice that.',
+  downloadsNote: (width: number, scale: number) =>
+    `Drawn at ${width} pixels wide, the PNG at ${scale === 2 ? 'twice' : `${scale} times`} that.`,
   downloadLabel: (format: string) => `Download ${format.toUpperCase()}`,
   embedHeading: 'Embed folder',
   embedText:
     'The Embed export is a folder of static files. Upload it to your CMS or web server and paste its snippet into the article. To fix a published chart, export it again and replace the folder.',
   docsLink: 'Read the Publish and embed guide',
-  notYet: 'Not yet: hosted publishing. Each embed lives wherever you upload it.',
+  notYet: 'Not yet: hosted publishing.',
 };

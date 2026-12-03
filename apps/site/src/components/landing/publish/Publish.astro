@@ -5,12 +5,19 @@
  * past (the PublishFrame island), then the PNG, SVG and CSV the editor exports
  * for it, made at build time and served from /downloads/, and the Embed folder
  * written out as its file list. The downloads are plain links, so they work
- * without JavaScript; so does the chart, as the static Desktop SVG.
+ * without JavaScript; so does the chart, as the static Desktop SVG. The chart
+ * carries its own Source line, so the figure has no caption repeating it.
  */
-import { publishCopy, EMBED_FILES, PUBLISH_DOCS_URL, PUBLISH_SAMPLE, PUBLISH_SOURCE } from '../../../landing/publish';
+import { publishCopy, EMBED_FILES, PUBLISH_DOCS_URL, PUBLISH_SAMPLE } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
-import { embedFolderName, measuredSvg, previewWidths, publishDownloads } from '../../../lib/studio-export';
-import PublishedFigure from '../../shared/PublishedFigure.astro';
+import {
+  DOWNLOAD_WIDTH,
+  embedFolderName,
+  measuredSvg,
+  PNG_SCALE,
+  previewFrames,
+  publishDownloads,
+} from '../../../lib/studio-export';
 import SectionHead from '../../shared/SectionHead.astro';
 import { PublishFrame } from './PublishFrame';
 import '@fontsource/inter/latin-400.css';
@@ -20,9 +27,9 @@ import '@fontsource/inter/latin-700.css';
 import './publish.css';
 
 const project = sampleProject(PUBLISH_SAMPLE);
-const widths = previewWidths();
-const desktop = widths.at(-1);
-if (!desktop) throw new Error('core has no Desktop size preset.');
+// Phone, Tablet, Desktop; MissingPresetError names the file if core loses one.
+const widths = await previewFrames(project);
+const [, , desktop] = widths;
 const fallback = await measuredSvg(project, { width: desktop.width, idPrefix: 'publish' });
 const downloads = await publishDownloads(project);
 const folder = embedFolderName(project);
@@ -31,13 +38,21 @@ const folder = embedFolderName(project);
 <section id="publish" class="landing-section" aria-labelledby="publish-title">
   <div class="landing-container">
     <SectionHead id="publish">{publishCopy.lede}</SectionHead>
-    <PublishedFigure class="figure-hairline" source={PUBLISH_SOURCE}>
-      <div data-motion="scale-in-media">
-        <PublishFrame client:visible project={project} widths={widths} groupLabel={publishCopy.widthGroup}>
+    <figure class="pub-figure figure-hairline" data-reveal>
+      <div class="rule-axis" data-motion="wipe"></div>
+      <div class="pub-figure-body" data-landing-demo data-motion="scale-in-media">
+        <PublishFrame
+          client:visible
+          project={project}
+          widths={widths}
+          groupLabel={publishCopy.widthGroup}
+          frameLabel={publishCopy.frameLabel}
+          followHint={publishCopy.followHint}
+        >
           <Fragment set:html={fallback} />
         </PublishFrame>
       </div>
-    </PublishedFigure>
+    </figure>
     <div class="publish-after" data-reveal>
       <div class="publish-exports" data-motion="lift-sm">
         <h3 class="publish-subhead">{publishCopy.downloadsHeading}</h3>
@@ -50,7 +65,7 @@ const folder = embedFolderName(project);
             </li>
           ))}
         </ul>
-        <p class="publish-note">{publishCopy.downloadsNote}</p>
+        <p class="publish-note">{publishCopy.downloadsNote(DOWNLOAD_WIDTH, PNG_SCALE)}</p>
       </div>
       <div class="publish-embed" data-motion="lift-sm">
         <h3 class="publish-subhead">{publishCopy.embedHeading}</h3>

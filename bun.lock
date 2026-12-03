@@ -65,6 +65,7 @@
         "@cf-wasm/resvg": "catalog:",
         "@fontsource-variable/newsreader": "^5.3.0",
         "@fontsource-variable/schibsted-grotesk": "^5.3.0",
+        "@fontsource-variable/source-serif-4": "^5.3.1",
         "@fontsource/ibm-plex-mono": "^5.3.0",
         "@fontsource/inter": "^5.3.0",
         "@fontsource/nunito": "^5.3.0",
@@ -76,6 +77,9 @@
         "@tailwindcss/typography": "^0.5.20",
         "@tailwindcss/vite": "catalog:",
         "astro": "^7.4.13",
+        "bidi-js": "catalog:",
+        "buffer": "catalog:",
+        "fontkit": "catalog:",
         "gsap": "^3.15.1",
         "posthog-js": "^1.453.1",
         "react": "catalog:",
@@ -84,6 +88,7 @@
         "sharp": "catalog:",
         "shiki": "4.6.0",
         "tailwindcss": "catalog:",
+        "unicode-properties": "catalog:",
         "yaml": "^2.9.1",
       },
       "devDependencies": {
@@ -433,6 +438,8 @@
     "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@5.3.0", "", {}, "sha512-rrzYi43qMpbzwuFtf9OkWH8sxAPVPcQQQEwXpPtwaKYeJ8yVg5aLs5kawmo1f2Q1t1M38TLmEKCkGVDsYwgdFw=="],
 
     "@fontsource-variable/schibsted-grotesk": ["@fontsource-variable/schibsted-grotesk@5.3.0", "", {}, "sha512-ndS6H/KICWANchlHF3q4UdZD+xrZ3Ji0rUobIuXlgvDUzDfqZDsVuXPXZb636nJZMHE9zZ9Fmwgqazm8hMB50Q=="],
+
+    "@fontsource-variable/source-serif-4": ["@fontsource-variable/source-serif-4@5.3.1", "", {}, "sha512-4Rtay22SC4lMvw11r/+9kxANB6P3M0X8s1NudBC2v0J1KU2y3DcMoNcT3lBoZ/CqLirzf+StlO6UlJilyrvaUg=="],
 
     "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.0", "", {}, "sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q=="],
 
