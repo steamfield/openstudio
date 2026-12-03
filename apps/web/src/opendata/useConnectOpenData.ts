@@ -102,7 +102,9 @@ export function useConnectOpenData(options: ConnectOptions) {
       if (refusal) await showError(refusal);
       if (!mounted.current) return;
       setLine(metadataFor(kept));
-      setSuccess(`Connected to OpenData as ${result.email}`);
+      setSuccess(
+        result.email ? `Connected to OpenData as ${result.email}` : 'Connected to OpenData',
+      );
       await latest.current.onConnected(resume);
     },
     [showError],

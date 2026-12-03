@@ -480,6 +480,31 @@ it('explains the viewer tab without marking OpenData done', async () => {
   await expect.element(step.getByText('Done', { exact: true })).not.toBeInTheDocument();
 });
 
+it('connects an account that has no email address and names no account', async () => {
+  await findDataKeys({ openData: false });
+  stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': () =>
+      Response.json(
+        { key: OD_KEY, email: '', expires_at: '2027-03-01T00:00:00Z' },
+        { status: 201 },
+      ),
+    '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const popup = fakeOpenDataPopup();
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+  await popup.reply();
+  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  expect(await getOpenDataKey()).toEqual({
+    key: OD_KEY,
+    label: `••••${OD_KEY.slice(-4)}`,
+    remembered: true,
+  });
+});
+
 it('connects from step 1, labels the account, resumes the request and keeps the key private', async () => {
   const consoleWatch = watchConnectConsole();
   await findDataKeys({ openData: false });
