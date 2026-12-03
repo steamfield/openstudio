@@ -1,13 +1,33 @@
 ---
 /**
- * The `annotate` section: its ticked rule and heading, then its demo. The revenue chart with a highlight and a draggable text note, and the Annotate fields beside it.
- * Phase 2 lane b builds the demo (plans/deliver-landing-site.md, "Motion").
+ * The `annotate` section: its ticked rule and heading, then the revenue chart
+ * beside the Annotate fields (the AnnotateDemo island). The server renders the
+ * script's end state: Amazon highlighted and its note dropped in open space,
+ * drawn as build-time SVG, with the fields as the demo leaves them.
  */
+import { ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
+import { staticSvg } from '../../../lib/studio-demo';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
+import { AnnotateDemo } from './AnnotateDemo';
+import { annotateEnd } from './annotate-states';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+const still = staticSvg(annotateEnd().history.project, { width: 880, height: 440, idPrefix: 'annotate' });
 ---
 
 <section id="annotate" class="landing-section" aria-labelledby="annotate-title">
   <div class="landing-container">
-    <SectionHead id="annotate" />
+    <SectionHead id="annotate">{annotateCopy.lede}</SectionHead>
+    <PublishedFigure class="figure-hairline" source={ANNOTATE_SOURCE}>
+      <div data-motion="scale-in-media">
+        <AnnotateDemo client:visible>
+          <Fragment set:html={still} />
+        </AnnotateDemo>
+      </div>
+    </PublishedFigure>
   </div>
 </section>
