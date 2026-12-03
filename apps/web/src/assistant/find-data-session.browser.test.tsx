@@ -8,6 +8,7 @@ import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
+  buildFindDataChart,
   DATASET,
   FIND_REQUEST,
   findDataKeys,
@@ -24,6 +25,7 @@ import {
   RESULT,
   renderFindDataSession,
   SQL,
+  sendFindData,
   sendSessionFindData,
   stubFindDataModel,
 } from '../test/find-data';
@@ -45,6 +47,102 @@ function queryNetwork() {
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
   });
 }
+
+it('recovers from an object SQL refusal using the exact tool feedback and shows a data plan', async () => {
+  await findDataKeys();
+  const badSql = PREVIEW_SQL.replace('AVG(Rent)', 'AVG(missing_rent)');
+  const model = stubFindDataModel([
+    () =>
+      modelTools([
+        {
+          name: 'preview_query',
+          input: { sql: badSql, params: [], description: PREVIEW_STEP.sentence },
+        },
+      ]),
+    ...proposalAnswers(),
+  ]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': ({ body }) =>
+      body !== null && typeof body === 'object' && 'sql' in body && body.sql === badSql
+        ? Response.json(
+            {
+              detail: {
+                message: 'Binder Error: column "missing_rent" not found',
+                code: 'SQL_EXECUTION_ERROR',
+                errors: ['Candidate binding: "Rent"'],
+                hint: 'Check column names.',
+              },
+            },
+            { status: 400 },
+          )
+        : Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const plan = panel.getByRole('region', { name: 'Data plan' });
+  await expect.element(plan.getByRole('button', { name: 'Use this data' })).toBeEnabled();
+  expect(model.bodies[1].messages.filter(({ role }) => role === 'tool')).toEqual([
+    {
+      role: 'tool',
+      tool_call_id: 'call-0',
+      content:
+        'preview_query failed: Binder Error: column "missing_rent" not found. Candidate binding: "Rent". Check column names.',
+    },
+  ]);
+  await expect.element(plan.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
+  expect(
+    plan
+      .getByRole('grid', { name: 'First 8 rows' })
+      .getByRole('row')
+      .elements()
+      .map((cell) => cell.textContent),
+  ).toEqual([RESULT.columns.join(''), ...RESULT.rows.slice(0, 8).map((row) => row.join(''))]);
+  await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
+});
+
+it('shows the last composed refusal in Details when three previews keep failing', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    ...Array.from({ length: 3 }, () => proposalAnswers()[0]),
+    ...proposalAnswers(),
+  ]);
+  const missing = ['rent', 'state', 'year'];
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () => {
+      const column = missing.shift();
+      return column
+        ? Response.json(
+            {
+              detail: {
+                message: `Binder Error: column "${column}" not found`,
+                code: 'SQL_EXECUTION_ERROR',
+                hint: 'Check column names.',
+              },
+            },
+            { status: 400 },
+          )
+        : Response.json({ ...RESULT, row_count: RESULT.rowCount });
+    },
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const notice = panel.getByRole('alert');
+  await expect.element(notice.getByRole('button', { name: 'Details', exact: true })).toBeVisible();
+  await notice.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect
+    .poll(() => notice.element().textContent)
+    .toBe(
+      'The data search kept failing. Try a different question or dataset.DetailsBinder Error: column "year" not found. Check column names.Retry',
+    );
+  await expect.element(panel.getByRole('region', { name: 'Data plan' })).not.toBeInTheDocument();
+  await notice.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(panel.getByRole('button', { name: 'Use this data' })).toBeEnabled();
+  await expect.element(notice).not.toBeInTheDocument();
+});
 async function planReady(studio: Awaited<ReturnType<typeof renderFindDataSession>>) {
   await expect
     .poll(() => studio.read().session.view().findData?.proposal?.proposal)

@@ -344,7 +344,9 @@ export function FindDataPanel({
                 </Button>
               ) : undefined
             }
-          />
+          >
+            {data.detail && <Disclosure label="Details">{data.detail}</Disclosure>}
+          </Notice>
         </div>
       )}
       {data.proposal && (

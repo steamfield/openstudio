@@ -113,6 +113,8 @@ export interface FindDataView {
   /** A successful reply ended without a data plan, so the author can ask again. */
   completed?: boolean;
   error?: string;
+  /** The exact refusal behind a failed data search. */
+  detail?: string;
   needs?: 'opendata' | 'model' | 'send';
 }
 
@@ -1502,7 +1504,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
             updateFindData({ needs: 'model' });
           }
           const error = findDataEndingCopy(ending, provider);
-          if (error !== undefined) updateFindData({ error });
+          if (error !== undefined)
+            updateFindData({
+              error,
+              ...(ending.kind === 'failed' ? { detail: endingDetail(ending).detail } : {}),
+            });
         }
       } finally {
         if (activeAbort === controller) {
