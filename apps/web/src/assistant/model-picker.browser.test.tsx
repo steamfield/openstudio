@@ -49,6 +49,12 @@ function longModelList() {
       pricing: { prompt: '0.0000006', completion: '0.0000025' },
     },
     {
+      id: 'deepseek/deepseek-v4.1-flash-1017',
+      name: 'DeepSeek: DeepSeek V4.1 Flash',
+      supported_parameters: ['tools'],
+      context_length: 128000,
+    },
+    {
       id: 'anthropic/claude-sonnet-5.5',
       name: 'Anthropic: Claude Sonnet 5.5',
       supported_parameters: ['tools'],
@@ -119,7 +125,7 @@ function optionNames(listbox: ReturnType<Awaited<ReturnType<typeof renderStudio>
   );
 }
 
-it('groups models by vendor with tested models first and shows context and price', async () => {
+it('groups recommended models first and shows context and price', async () => {
   const { studio, trigger } = await connectOpenRouter();
   await trigger.click();
   const listbox = studio.getByRole('listbox');
@@ -134,7 +140,6 @@ it('groups models by vendor with tested models first and shows context and price
     );
   expect(headers).toEqual([
     'Suggested',
-    'Tested with OpenStudio',
     'Anthropic',
     'Google',
     'Mistral',
@@ -148,7 +153,7 @@ it('groups models by vendor with tested models first and shows context and price
   await expect
     .element(listbox.getByRole('option', { name: /Claude Sonnet 5\.5/ }))
     .toHaveTextContent('Claude Sonnet 5.5200K · $3 / $15');
-  await expect.element(studio.getByText('306 models', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('307 models', { exact: true })).toBeVisible();
 });
 
 it('lists suggested models first in the suggested order and hides unfit entries', async () => {
@@ -160,7 +165,12 @@ it('lists suggested models first in the suggested order and hides unfit entries'
   const suggested = listbox.getByRole('group', { name: 'Suggested' });
   await expect
     .poll(() => optionNames(suggested))
-    .toEqual(['Anthropic: Claude Opus Latest', 'OpenAI: GPT Sol Latest']);
+    .toEqual([
+      'Anthropic: Claude Opus Latest',
+      'OpenAI: GPT Sol Latest',
+      'MoonshotAI: Kimi K3.1 Pro',
+      'DeepSeek: DeepSeek V4.1 Flash',
+    ]);
   // A model appears once: the Suggested rows are not repeated in their vendor section.
   await expect
     .poll(() => optionNames(listbox).filter((name) => name?.includes('Latest')))

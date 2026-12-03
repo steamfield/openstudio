@@ -16,7 +16,6 @@ export interface ModelSection {
 }
 
 export const SUGGESTED_SECTION = 'Suggested';
-export const TESTED_SECTION = 'Tested with OpenStudio';
 export const OTHER_SECTION = 'Other';
 
 /**
@@ -47,24 +46,20 @@ export function matchesQuery(model: ModelInfo, query: string): boolean {
 }
 
 /**
- * Suggested models first, in `suggestedOrder`, then tested models, then one section per vendor A to Z, with vendors that
- * list a single model gathered under "Other" at the end.
+ * Suggested or tested models share the Suggested section: ranked models follow `suggestedOrder`,
+ * then unranked models retain their incoming order. Other models are grouped by vendor A to Z,
+ * with vendors that list a single model gathered under "Other" at the end.
  */
 export function sectionModels(
   models: readonly ModelInfo[],
   suggestedOrder: readonly string[] = [],
 ): ModelSection[] {
   const suggested: ModelRow[] = [];
-  const tested: ModelRow[] = [];
   const byVendor = new Map<string, ModelRow[]>();
   for (const model of models) {
     const row = modelRow(model);
-    if (model.suggested) {
+    if (model.suggested || model.tested) {
       suggested.push(row);
-      continue;
-    }
-    if (model.tested) {
-      tested.push(row);
       continue;
     }
     const rows = byVendor.get(row.vendor) ?? [];
@@ -77,7 +72,7 @@ export function sectionModels(
     if (rows.length > 1 && vendor) vendors.push({ title: vendor, rows });
     else other.push(...rows);
   }
-  // A suggested model missing from the order goes last instead of first.
+  // Models missing from the order keep their incoming order after ranked models.
   const rank = (id: string) => {
     const index = suggestedOrder.indexOf(id);
     return index === -1 ? Number.POSITIVE_INFINITY : index;
@@ -85,7 +80,6 @@ export function sectionModels(
   suggested.sort((a, b) => rank(a.model.id) - rank(b.model.id));
   return [
     ...(suggested.length ? [{ title: SUGGESTED_SECTION, rows: suggested }] : []),
-    ...(tested.length ? [{ title: TESTED_SECTION, rows: tested }] : []),
     ...vendors,
     ...(other.length ? [{ title: OTHER_SECTION, rows: other }] : []),
   ];

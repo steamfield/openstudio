@@ -1,20 +1,38 @@
 import { expect, it } from 'vitest';
-import { SUGGESTED_SECTION, sectionModels } from './model-groups';
+import { sectionModels } from './model-groups';
 
-it('lists suggested models in the given order, with ones the order leaves out last', () => {
-  const suggested = (id: string) => ({ id, label: id, tested: false, suggested: true });
-  const sections = sectionModels(
-    [suggested('~x/unlisted'), suggested('~b/second'), suggested('~a/first')],
-    ['~a/first', '~b/second'],
-  );
-  expect(sections).toEqual([
-    {
-      title: SUGGESTED_SECTION,
-      rows: [
-        { model: suggested('~a/first'), vendor: '~a', name: '~a/first' },
-        { model: suggested('~b/second'), vendor: '~b', name: '~b/second' },
-        { model: suggested('~x/unlisted'), vendor: '~x', name: '~x/unlisted' },
-      ],
-    },
+it('groups ranked suggested and tested models together before vendor sections', () => {
+  const models = [
+    { id: 'z/tested', label: 'Z: Tested', tested: true },
+    { id: 'a/unlisted', label: 'A: Unlisted', tested: false, suggested: true },
+    { id: 'b/both', label: 'B: Both', suggested: true, tested: true },
+    { id: 'a/first', label: 'A: First', tested: false, suggested: true },
+    { id: 'z/tested2', label: 'Z: Tested 2', tested: true },
+    { id: 'vendor/one', label: 'Vendor: One', tested: false },
+    { id: 'vendor/two', label: 'Vendor: Two', tested: false },
+    { id: 'solo/one', label: 'Solo: One', tested: false },
+  ];
+  expect(
+    sectionModels(models, ['a/first', 'b/both']).map(({ title, rows }) => ({
+      title,
+      ids: rows.map(({ model }) => model.id),
+    })),
+  ).toEqual([
+    { title: 'Suggested', ids: ['a/first', 'b/both', 'z/tested', 'a/unlisted', 'z/tested2'] },
+    { title: 'Vendor', ids: ['vendor/one', 'vendor/two'] },
+    { title: 'Other', ids: ['solo/one'] },
   ]);
+});
+
+it('lists tested-only models under Suggested in their incoming order', () => {
+  const models = [
+    { id: 'claude/sonnet', label: 'Sonnet', tested: true },
+    { id: 'claude/opus', label: 'Opus', tested: true },
+  ];
+  expect(
+    sectionModels(models).map(({ title, rows }) => ({
+      title,
+      ids: rows.map(({ model }) => model.id),
+    })),
+  ).toEqual([{ title: 'Suggested', ids: ['claude/sonnet', 'claude/opus'] }]);
 });
