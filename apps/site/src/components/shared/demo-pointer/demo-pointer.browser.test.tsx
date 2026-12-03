@@ -309,11 +309,27 @@ describe('the demo pointer player', () => {
   test('plays every step on its target and ends in the state the server renders', async () => {
     const error = vi.spyOn(console, 'error');
     const server = showServerRender();
-    await render(<Fixture label="Live" timing={STEADY} />);
     const live = island('Live');
-    // The player resets the island to the script's start before it plays.
-    await expect.element(live.getByText('Chart type: Line')).toBeVisible();
-    await expect.element(control(live, 'Replay demo')).toBeVisible();
+    // Every chart type the island shows, recorded as it changes, so the reset to the script's
+    // start counts even when a loaded machine checks after the script has moved past it.
+    const shown: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = live.getByText(/^Chart type: /).query()?.textContent ?? null;
+      if (text !== null && shown.at(-1) !== text) shown.push(text);
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    try {
+      await render(<Fixture label="Live" timing={STEADY} />);
+      await expect.element(control(live, 'Replay demo')).toBeVisible();
+    } finally {
+      observer.disconnect();
+    }
+    // The player resets the island to the script's start before it plays, then plays to the end.
+    expect(shown).toEqual([
+      'Chart type: Grouped column',
+      'Chart type: Line',
+      'Chart type: Grouped column',
+    ]);
 
     // The typing's commit wrote over the island's state as the click before it had left it.
     expect(seen(live)).toEqual(seen(server));
