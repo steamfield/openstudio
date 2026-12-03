@@ -1,9 +1,10 @@
-# Response headers for the Cloudflare Pages deploy at studio.steamfield.io. Other static hosts
-# ignore this file. The script policy is a <meta> tag in each built HTML entry (vite.config.ts).
+# Response headers for the Cloudflare Workers static assets deploy at studio.steamfield.io. Other
+# static hosts ignore this file. The script policy is a <meta> tag in each built HTML entry
+# (vite.config.ts).
 #
-# No long-lived cache rule for assets/: Pages answers a missing path with index.html and status
-# 200, so an immutable rule would let a browser keep that HTML under an old script's URL. Pages'
-# default (revalidate with an ETag) keeps repeat loads cheap.
+# No long-lived cache rule for assets/: Workers answers a missing path with a 404 (no index.html
+# fallback), and its default (revalidate with an ETag) keeps repeat loads cheap without pinning a
+# stale file under an immutable rule.
 
 /*
   X-Content-Type-Options: nosniff
