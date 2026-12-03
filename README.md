@@ -1,8 +1,8 @@
 # OpenStudio
 
-A browser-based visualization editor and interactive demo of [OpenChart](https://github.com/tryopendata/openchart). Import your data, prepare it, design a chart, table or map, and download the result. The GitHub Pages demo runs the complete editor locally in your browser, with no account or backend.
+A browser-based visualization editor and interactive demo of [OpenChart](https://github.com/tryopendata/openchart). Import your data, prepare it, design a chart, table or map, and download the result. The hosted editor runs the complete editor locally in your browser, with no account or backend.
 
-**[Open the demo](https://tryopendata.github.io/openstudio/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
+**[Open OpenStudio](https://studio.steamfield.io/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
 
 ## What you can do
 
@@ -66,18 +66,26 @@ STUDIO_TEST_PORT=6403 bunx playwright test   # another port, for a parallel run
 
 On Linux CI, install browsers with `bunx playwright install --with-deps chromium`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in one Playwright project, `studio-desktop`. Port 6008 must be free unless `STUDIO_TEST_PORT` names another. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
 
-## GitHub Pages deployment
+## Deployment
 
-The repository's [CI and Pages workflow](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It deploys the tested `apps/web/dist/` artifact after all checks pass on `main`.
+The hosted editor is served by Cloudflare Pages at [studio.steamfield.io](https://studio.steamfield.io/), from the root of its own host. A host of its own matters: browser storage is per origin, and the editor only remembers connected services (OpenRouter, OpenData) on an origin that serves nothing else. On a shared `*.github.io` origin it keeps them for the tab only.
 
-1. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source.
-2. Allow the `github-pages` environment to deploy from `main`; retain any desired reviewer protection.
-3. Push or merge to `main`, or manually run **CI and Pages** on `main` from the Actions tab.
-4. Open the URL shown by the deployment job: [tryopendata.github.io/openstudio/](https://tryopendata.github.io/openstudio/).
+Charts live in the browser's storage for the address they were made at, so charts made at the earlier `tryopendata.github.io/openstudio/` address don't appear here. To move them, open the old address, use **Back up all** on the library, then **Import projects** with that `.zip` at the new address. Keep the old address up until people have moved.
 
-The deploy job uses GitHub's built-in token and OIDC. No application secrets, API credentials or backend deployment are needed. See [GitHub's custom workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) for repository and environment setup.
+Cloudflare Pages builds `main` through its GitHub integration. Project settings:
 
-Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs. Preserve the trailing slash for nested deployments. To use another static host, serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Development, preview and QA servers are local tools. To roll back the demo, revert the affected commit on `main` and let the workflow rebuild and deploy it.
+| Setting | Value |
+| --- | --- |
+| Framework preset | None |
+| Build command | `bun run build` |
+| Build output directory | `apps/web/dist` |
+| Root directory | (repository root) |
+| Environment variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24` |
+| Custom domain | `studio.steamfield.io` |
+
+The build needs no `STUDIO_CSP_SCRIPT_SRC`: at the root of its own host the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets response headers. It adds no long-lived cache rule for `assets/`, because Pages answers a missing file with `index.html`. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the project's Deployments list in Cloudflare, or revert the commit on `main`.
+
+Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs, so the build also works beneath a path. To serve it from another static host, serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Beneath a path on a shared host, build with `STUDIO_CSP_SCRIPT_SRC=https://host/path/` so scripts are limited to the editor's own directory. Development, preview and QA servers are local tools.
 
 ## License
 

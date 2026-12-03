@@ -1,6 +1,6 @@
 # Authoring in OpenStudio
 
-OpenStudio is a client-side editor built on the public [OpenChart](https://github.com/tryopendata/openchart) packages. The [GitHub Pages demo](https://tryopendata.github.io/openstudio/) runs the same application as a local build. All authoring, preparation, preview, validation and export work happens in the browser.
+OpenStudio is a client-side editor built on the public [OpenChart](https://github.com/tryopendata/openchart) packages. The [hosted editor](https://studio.steamfield.io/) runs the same application as a local build. All authoring, preparation, preview, validation and export work happens in the browser.
 
 ## The editor
 

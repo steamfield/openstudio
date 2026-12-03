@@ -1,4 +1,4 @@
-name: CI and Pages
+name: CI
 
 on:
   push:
@@ -20,7 +20,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,26 +57,6 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Configure Pages
-        id: pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Build with the Pages script path
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          PAGES_URL: ${{ steps.pages.outputs.base_url }}
-          STUDIO_TEST_DIST: ${{ runner.temp }}/openstudio-tested-dist/web
-        run: |
-          test -n "$PAGES_URL" || { echo "configure-pages returned no base_url; refusing to build a policy without a script path" >&2; exit 1; }
-          tested_dist="$(mktemp -d)"
-          mv "$STUDIO_TEST_DIST" "$tested_dist/web"
-          STUDIO_CSP_SCRIPT_SRC="$PAGES_URL/" bun run build
-          bash scripts/verify-pages-build.sh "$tested_dist/web" apps/web/dist "$PAGES_URL"
-      - name: Upload the Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: apps/web/dist
 
   # Vitest in six parallel shards, two test files at a time on each. In one job the suite
   # (mostly browser tests, each mounting the app in Chromium) passed 19 minutes on this runner
@@ -113,27 +92,6 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - name: Test
         run: bun run test --shard=${{ matrix.shard }}/6 --maxWorkers=2
-
-  deploy:
-    name: Deploy GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [verify, vitest]
-    runs-on: ubuntu-24.04
-    # Allow the Pages action to finish its own 10-minute deployment timeout.
-    timeout-minutes: 15
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   release:
     name: Test package and host binary

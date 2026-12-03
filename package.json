@@ -50,7 +50,7 @@
     "type": "git",
     "url": "https://github.com/tryopendata/openstudio.git"
   },
-  "homepage": "https://tryopendata.github.io/openstudio/",
+  "homepage": "https://studio.steamfield.io/",
   "packageManager": "bun@1.4.2",
   "workspaces": [
     "apps/*",
