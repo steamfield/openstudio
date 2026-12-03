@@ -1,7 +1,7 @@
 /** Browser-only suggestions from the chosen dataset's metadata; never calls a model. */
 import type { DatasetSummary } from '../opendata/client';
 
-const NUMBER_TYPES = new Set([
+export const NUMBER_TYPES = new Set([
   'integer',
   'int',
   'bigint',
@@ -19,7 +19,8 @@ const NUMBER_TYPES = new Set([
   'float8',
   'numeric',
 ]);
-const NON_MEASURE_NAME = /(^|_)(year|month|quarter|day|date|id|code|number|num|fips|zip|key)(_|$)/i;
+export const NON_MEASURE_NAME =
+  /(^|_)(year|month|quarter|day|date|id|code|number|num|fips|zip|key)(_|$)/i;
 const COMPARABLE_UNITS = new Set([
   'state',
   'county',

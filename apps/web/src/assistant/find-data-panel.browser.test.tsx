@@ -306,10 +306,13 @@ it('Use this data keeps the panel open and waits before suggesting three candida
   const choices = panel.getByRole('group', { name: 'Suggested charts', exact: true });
   await expect
     .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue(QUESTION);
+    .toHaveValue('');
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await expect.element(choices).not.toBeInTheDocument();
-  await panel.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await panel
+    .getByRole('region', { name: 'Next step', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await expect
     .element(choices.getByRole('button', { name: candidates[2], exact: true }))

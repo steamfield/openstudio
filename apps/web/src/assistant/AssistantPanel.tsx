@@ -8,14 +8,17 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
+import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Menu, Notice, Working } from '../ui';
+import { NEXT_STEP_SUGGEST_REQUEST } from './assistant-copy';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { connectedBefore, markConnected } from './connected-before';
 import { FindDataPanel } from './FindDataPanel';
 import type { KeyLine } from './keys/vault';
+import { NextStep } from './NextStep';
 import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
@@ -75,14 +78,10 @@ export default function AssistantPanel({
   const findingData = Boolean(view.findData);
   const wasFindingData = useRef(findingData);
   const clearOpenDataStatus = openData.clearStatus;
-  useEffect(() => {
-    if (wasFindingData.current && !findingData) clearOpenDataStatus();
-    wasFindingData.current = findingData;
-  }, [findingData, clearOpenDataStatus]);
   const [draft, setDraft] = useState('');
   const lastDataRequest = useRef<string | undefined>(undefined);
-  const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
+  const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
   useEffect(() => {
@@ -108,6 +107,16 @@ export default function AssistantPanel({
     setChecks(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
+  // Use also issues a contextual request; consume it above before clearing the retired data draft.
+  useEffect(() => {
+    if (wasFindingData.current && !findingData) {
+      clearOpenDataStatus();
+      setDraft('');
+      setChecks(undefined);
+      lastDataRequest.current = undefined;
+    }
+    wasFindingData.current = findingData;
+  }, [findingData, clearOpenDataStatus]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
@@ -143,6 +152,22 @@ export default function AssistantPanel({
   const canSuggest = Boolean(
     connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
   );
+  const blocked =
+    !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
+  const showingNextStep =
+    showingChat &&
+    connected &&
+    !view.readOnly &&
+    !view.candidates &&
+    !hasTranscript &&
+    editor.hasData &&
+    hasSourceColumns(editor.state.history.present);
+  function suggestCharts(text: string) {
+    session.suggestCharts(text);
+    setDraft('');
+    setChecks(undefined);
+    setRequestFocusKey(crypto.randomUUID());
+  }
   useEffect(() => {
     if (connected) markConnected();
   }, [connected]);
@@ -330,6 +355,19 @@ export default function AssistantPanel({
             }
           />
         )}
+      {showingNextStep && (
+        <NextStep
+          project={editor.state.history.present}
+          onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}
+          blocked={blocked}
+          running={view.running}
+          onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
+          onRequest={(text) => {
+            setDraft(text);
+            setRequestFocusKey(crypto.randomUUID());
+          }}
+        />
+      )}
       {showingChat && (
         <Conversation
           // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
@@ -386,18 +424,8 @@ export default function AssistantPanel({
                 : 'Describe the data you need'
               : undefined
           }
-          onSuggest={
-            canSuggest
-              ? () => {
-                  session.suggestCharts(draft.trim());
-                  setDraft('');
-                  setChecks(undefined);
-                }
-              : undefined
-          }
-          blocked={
-            !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined
-          }
+          onSuggest={canSuggest ? () => suggestCharts(draft.trim()) : undefined}
+          blocked={blocked}
           disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}
           refocusAfterRun={!findingData && !view.candidates}

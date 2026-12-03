@@ -498,7 +498,7 @@ it('session Send and all spending entry points refuse an empty model choice', as
   await studio.read().session.forget();
 });
 
-it('Use this data fills and focuses the question without running suggestions until their button is pressed', async () => {
+it('Use this data clears and focuses the composer without running suggestions until their button is pressed', async () => {
   await findDataKeys();
   const model = stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
   network();
@@ -512,7 +512,7 @@ it('Use this data fills and focuses the question without running suggestions unt
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue(QUESTION);
+    .toHaveValue('');
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
     .toHaveFocus();
@@ -520,7 +520,7 @@ it('Use this data fills and focuses the question without running suggestions unt
   await expect
     .element(panel.getByRole('group', { name: 'Suggested charts', exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   expect(model.bodies).toEqual(sent);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
@@ -539,14 +539,24 @@ it('Use this data fills and focuses the question without running suggestions unt
   await expect
     .element(composer.getByRole('button', { name: 'What is sent: no rows', exact: true }))
     .toBeVisible();
-  await composer.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await panel
+    .getByRole('region', { name: 'Next step', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   await expect
     .poll(() => model.bodies.map(({ messages }) => messages))
     .toEqual([
       ...sent.map(({ messages }) => messages),
       [
         { role: 'system', content: `${SYSTEM_PROMPT}\n\n${CANDIDATES_PROMPT}` },
-        { role: 'user', content: buildTurnMessage(project, false, QUESTION).text },
+        {
+          role: 'user',
+          content: buildTurnMessage(
+            project,
+            false,
+            'Suggest charts that show what this data says, each with a title and subtitle.',
+          ).text,
+        },
       ],
     ]);
 });

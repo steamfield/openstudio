@@ -67,7 +67,10 @@ it.each([
   await expect.element(request).toBeEnabled();
   if (state === 'suggestions') {
     await request.fill(REQUEST);
-    await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+    await studio
+      .getByRole('region', { name: 'Assistant request', exact: true })
+      .getByRole('button', { name: 'Suggest charts', exact: true })
+      .click();
     await readyCandidates(studio);
   }
   if (state === 'viewer') {
@@ -137,7 +140,10 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill(REQUEST);
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio
+    .getByRole('region', { name: 'Assistant request', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
   expect(
