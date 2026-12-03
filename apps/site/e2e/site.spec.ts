@@ -155,6 +155,18 @@ for (const width of [360, 390]) {
   });
 }
 
+test('a section below the fold starts hidden and shows once scrolled into view', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const heading = page.getByRole('heading', { name: landingCopy.headings.start });
+  await expect(heading).not.toBeInViewport();
+  await expect(heading).toHaveCSS('opacity', '0');
+  await heading.scrollIntoViewIfNeeded();
+  await expect(heading).toHaveCSS('opacity', '1');
+});
+
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
