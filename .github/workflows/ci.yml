@@ -63,7 +63,7 @@ jobs:
   site:
     name: Check, build and test the site
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -89,6 +89,13 @@ jobs:
           bun run check
           bun run build
           bun run e2e
+      # The one Workers deploy: the editor under /app/ inside the site's dist, served by
+      # wrangler dev with the production headers, redirects and CSPs.
+      - name: Assemble the deploy and test its routes
+        run: |
+          bun test scripts/assemble-deploy.test.ts
+          bun run build:deploy
+          cd apps/site && bunx playwright test -c playwright.routes.config.ts --trace off
       - name: Upload browser evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
