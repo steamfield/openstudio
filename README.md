@@ -72,18 +72,13 @@ The hosted editor is served by Cloudflare Pages at [studio.steamfield.io](https:
 
 Charts live in the browser's storage for the address they were made at, so charts made at the earlier `tryopendata.github.io/openstudio/` address don't appear here. To move them, open the old address, use **Back up all** on the library, then **Import projects** with that `.zip` at the new address. Keep the old address up until people have moved.
 
-Cloudflare Pages builds `main` through its GitHub integration. Project settings:
+The [CI workflow](.github/workflows/ci.yml) builds the site and deploys it with `wrangler pages deploy` only after the browser and unit checks pass on `main`, so a commit that fails them never goes live. One-time setup:
 
-| Setting | Value |
-| --- | --- |
-| Framework preset | None |
-| Build command | `bun run build` |
-| Build output directory | `apps/web/dist` |
-| Root directory | (repository root) |
-| Environment variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24` |
-| Custom domain | `studio.steamfield.io` |
+1. In Cloudflare, create a Pages project named `openstudio` with **Direct Upload** (not a Git connection, which would deploy without waiting for CI).
+2. Add the custom domain `studio.steamfield.io` to the project.
+3. Add repository secrets `CLOUDFLARE_API_TOKEN` (a token with **Cloudflare Pages: Edit**) and `CLOUDFLARE_ACCOUNT_ID`. Until both exist, the deploy step skips with a warning.
 
-The build needs no `STUDIO_CSP_SCRIPT_SRC`: at the root of its own host the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets response headers. It adds no long-lived cache rule for `assets/`, because Pages answers a missing file with `index.html`. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the project's Deployments list in Cloudflare, or revert the commit on `main`.
+The build needs no `STUDIO_CSP_SCRIPT_SRC`: at the root of its own host the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets response headers. It adds no long-lived cache rule for `assets/`, because Pages answers a missing file with `index.html`. Roll back by promoting an earlier deployment in the project's Deployments list, or revert the commit on `main`.
 
 Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs, so the build also works beneath a path. To serve it from another static host, serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Beneath a path on a shared host, build with `STUDIO_CSP_SCRIPT_SRC=https://host/path/` so scripts are limited to the editor's own directory. Development, preview and QA servers are local tools.
 
