@@ -161,6 +161,8 @@ Areas and sections (proposed; `config.ts` `docsAreas`):
 | Running OpenStudio | Local mode, Self-hosting | `local-mode.md`; Docker; Hosting the static build |
 | Reference | Chart types, Operations, Project format | Chart types (links to OpenChart's catalog); the operation list (generated from the registry, as MCP's `list_operations` reads it); `.studio.json` format |
 
+Docs layout: two columns, the left nav and the article. No right rail: the current page's h2s are listed under its own link in the left nav, with a scroll-spy mark (`aria-current="location"`), as `decks/site` does (`src/layouts/DocsLayout.astro`, `src/components/docs/PageOutline.astro`, `spyToc` in `src/scripts/site.ts`). The mobile docs menu shows the same nested list. Test case: on a docs page with h2s, the left nav lists them under the current page only, in order, and scrolling to a heading marks its link.
+
 Guide pages are written from `README.md`, `docs/authoring.md` and the product plans, checked against the editor, with screenshots taken from the running editor at build time only if phase 3's review asks for them.
 
 ## Contracts (scaffold commit)
@@ -292,3 +294,4 @@ Pending user actions after merge (only Riley can do these): change the existing 
 - 2026-12-03: Riley (canvas comment): the Annotate section should show the pointer clicking and positioning the annotation. Its beat now ends with a drag of the note, on the OpenChart callout-demo pattern.
 - 2026-12-03: agents section redone per Riley's canvas comment. Two panes replaced by one assistant chat beside a live chart, five turns from a question to a finished chart, built on `@steamfield/ui`'s `AgentDemo` with turn jumps. Data is real (OpenData `eia/electricity-generation`, World, 2015–2024) and every chart and Undo label in the mock came from running the real operations. Theme dropped from the script because the assistant does not expose `theme.apply`; highlight is the style change instead.
 - 2026-12-03: themes section per Riley's canvas comment: three distinct styles (editorial Broadsheet, a corporate custom theme, a playful neon custom theme) on a five-series stacked bar, so the difference reads at a glance. The population chart's bars had a fixed fill, which is why the themes looked alike.
+- 2026-12-03: docs right rail dropped per Riley; page headings nest under the current page in the left nav, following decks/site.
