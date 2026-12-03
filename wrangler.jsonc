@@ -2,5 +2,6 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "openstudio",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./apps/web/dist" }
+  "assets": { "directory": "./apps/web/dist" },
+  "routes": [{ "pattern": "studio.steamfield.io", "custom_domain": true }]
 }
