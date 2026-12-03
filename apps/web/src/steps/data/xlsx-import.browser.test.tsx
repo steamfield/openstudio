@@ -4,6 +4,7 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
 import { choose, openImport, type Studio } from '../../test/data-step';
+import { drag, fileTransfer } from '../../test/drag';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 import { type FixtureSheet, workbookFile } from '../../test/xlsx-fixture';
@@ -53,11 +54,10 @@ const OVERSIZED_SENTENCE =
 
 /** Drops `file` on the drop zone whose chooser button is named `chooser`, as a user's drop would. */
 async function drop(studio: Studio, chooser: string, file: File) {
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  const button = await studio.getByRole('button', { name: chooser, exact: true }).findElement();
-  button.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    studio.getByRole('button', { name: chooser, exact: true }),
+    'drop',
+    fileTransfer(file),
   );
 }
 

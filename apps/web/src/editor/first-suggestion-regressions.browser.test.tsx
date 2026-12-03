@@ -2,14 +2,16 @@
 
 import { expect, test } from 'vitest';
 import { downloadProject } from '../test/data-step';
+import { drag, fileTransfer } from '../test/drag';
 import { renderStudio } from '../test/studio';
 
 test('an unsupported dropped file shows a refusal and the next paste still starts a chart', async () => {
   const studio = await renderStudio({ hash: '#/new' });
-  const chooser = await studio.getByRole('button', { name: 'Choose a file' }).findElement();
-  const transfer = new DataTransfer();
-  transfer.items.add(new File(['not a dataset'], 'notes.txt', { type: 'text/plain' }));
-  chooser.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }));
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file' }),
+    'drop',
+    fileTransfer(new File(['not a dataset'], 'notes.txt', { type: 'text/plain' })),
+  );
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent('Could not create the chartChoose a CSV, TSV, XLSX or JSON file.');
