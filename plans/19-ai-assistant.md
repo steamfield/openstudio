@@ -47,7 +47,7 @@ When I know what I want the chart to say, I want to ask for it in my own words, 
 
 #### Entry point
 
-A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. A dataset card on `#/new` also creates a chart and opens the panel with a find-data request. Its setup shows OpenData first, then the model; already connected steps are skipped. The assistant uses `find-data` mode alongside `edit` and `candidates` for this request. See [OpenData discovery](24-opendata-data-discovery.md). On a server, an admin can hide the assistant entirely.
+A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. “Use this dataset” on `#/new/find` also creates a chart and opens the panel with a find-data request, which waits in the composer until the author sends it. Its setup shows OpenData first, then the model; already connected steps are skipped. The assistant uses `find-data` mode alongside `edit` and `candidates` for this request. See [OpenData discovery](24-opendata-data-discovery.md). On a server, an admin can hide the assistant entirely.
 
 #### Setup
 
@@ -87,7 +87,7 @@ Because the assistant uses the editor's own operations, every change shows up in
 - Draft the title, description, notes and alt text. Any number it states comes from a computation on the data, and is shown as such.
 - Explain and fix open design checks.
 
-When there is no chart yet, the new-chart screen offers "Describe what you want to show" under the data. The assistant returns up to three candidate charts as thumbnails; picking one opens it in the editor.
+On the Data step of a chart with data, the panel's one composer offers "Suggest charts" beside Send; the assistant returns up to three candidate charts as thumbnails above the composer, and picking one opens it in Visualize. The panel has one composer at its foot in every state, holding the model picker, what is sent, and the actions. No model is preselected: the author picks one, and the choice is remembered per provider in this browser.
 
 Selecting an element on the canvas (a series, an annotation, an axis) adds it to the request as context, so "make this dashed" works.
 
