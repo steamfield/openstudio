@@ -52,7 +52,7 @@ test('returning without a callback removes abandoned verifier and resume state',
   sessionStorage.setItem(CONNECT_SESSION, JSON.stringify({ verifier: 'v'.repeat(43) }));
   sessionStorage.setItem(CONNECT_RESUME, JSON.stringify({ surface: 'search', question: 'rent' }));
   onTestFinished(() => sessionStorage.clear());
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect.element(studio.getByRole('textbox', { name: 'Search public data' })).toBeVisible();
   await expect.poll(() => Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
 });
@@ -66,7 +66,7 @@ test('a same-tab exchange keeps its key after leaving discovery and does not res
   savedOpenDataReturn();
   const answer = Promise.withResolvers<Response>();
   const network = stubOpenData({ '/v1/auth/app-keys': () => answer.promise });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect
     .element(studio.getByText('Finishing OpenData connection', { exact: true }))
     .toBeVisible();

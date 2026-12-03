@@ -62,29 +62,33 @@ async function search(studio: Studio, text: string) {
 }
 
 function results(studio: Studio) {
-  return studio.getByRole('list', { name: 'Search results', exact: true });
+  return studio.getByRole('listbox', { name: 'Search results', exact: true });
 }
 
 /** The names of the cards shown, in order. */
 async function cardNames(studio: Studio): Promise<string[]> {
-  await expect.element(results(studio)).toBeVisible();
+  await expect.element(results(studio).getByRole('option').first()).toBeVisible();
   return results(studio)
-    .getByRole('heading')
+    .getByRole('option')
     .elements()
-    .map((heading) => heading.textContent ?? '');
+    .map(
+      (option) =>
+        [FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX, MEDIAN_HOUSEHOLD_INCOME, STATE_UNEMPLOYMENT].find(
+          (dataset) => option.textContent?.startsWith(dataset.name),
+        )?.name ?? '',
+    );
 }
 
-test('the page is headed "New chart" and says the search is sent to OpenData, with the field unfocused', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
-  await expect.element(studio.getByRole('heading', { level: 1, name: 'New chart' })).toBeVisible();
+test('the public data page says the search is sent to OpenData, with the field unfocused', async () => {
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect
-    .element(studio.getByRole('heading', { name: 'Find public data', exact: true }))
+    .element(studio.getByRole('heading', { level: 1, name: 'Public data' }))
     .toBeVisible();
   await expect.element(studio.getByText(SEARCH_SENT_COPY, { exact: true })).toBeVisible();
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).not.toHaveFocus();
 });
 
-test('a search shows the first three of four datasets as cards that say what each one is', async () => {
+test('a search shows each dataset and its details', async () => {
   const { requests } = answerSearches(() =>
     discoverResponse([
       FAIR_MARKET_RENTS,
@@ -93,58 +97,65 @@ test('a search shows the first three of four datasets as cards that say what eac
       STATE_UNEMPLOYMENT,
     ]),
   );
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
-
   expect(await cardNames(studio)).toEqual([
-    'HUD Fair Market Rents',
-    'BLS Consumer Price Index',
-    'Census Median Household Income',
+    FAIR_MARKET_RENTS.name,
+    CONSUMER_PRICE_INDEX.name,
+    MEDIAN_HOUSEHOLD_INCOME.name,
+    STATE_UNEMPLOYMENT.name,
   ]);
-
-  const [rents, cpi] = [0, 1].map((index) => results(studio).getByRole('listitem').nth(index));
+  const rents = results(studio).getByRole('option').nth(0);
+  const cpi = results(studio).getByRole('option').nth(1);
+  await expect
+    .element(rents)
+    .toHaveTextContent(
+      `HUD Fair Market Rents2005–2025U.S. Department of Housing and Urban Development · 203,795 rows, ${TOO_LARGE_COPY}The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.`,
+    );
+  const detail = studio.getByRole('region', { name: 'Dataset detail' });
   for (const line of [
     'U.S. Department of Housing and Urban Development',
-    `203,795 rows · ${TOO_LARGE_COPY} · 2005–2025 · Updated Oct 1, 2025`,
+    '203,795',
+    '2005–2025',
+    'Oct 1, 2025',
     'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
-    'Limitation: Estimates for small counties are based on the nearest metro area.',
-  ]) {
-    await expect.element(rents.getByText(line, { exact: true })).toBeVisible();
-  }
-  expect(rents.getByText('Rents are set once a year.').elements()).toEqual([]);
+    'Estimates for small counties are based on the nearest metro area.',
+    'Rents are set once a year.',
+  ])
+    await expect.element(detail.getByText(line, { exact: true })).toBeVisible();
+  const link = detail.getByRole('link', { name: 'View on OpenData', exact: true });
   await expect
-    .element(rents.getByRole('link', { name: 'View on OpenData', exact: true }))
+    .element(link)
     .toHaveAttribute('href', 'https://tryopendata.ai/datasets/hud/fair-market-rents');
-  const link = rents.getByRole('link', { name: 'View on OpenData', exact: true });
   await expect.element(link).toHaveAttribute('target', '_blank');
-  await expect.element(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect.element(detail.getByRole('button', { name: 'Use this dataset' })).toBeVisible();
   await expect
-    .element(rents.getByRole('button', { name: 'Build a chart with the assistant', exact: true }))
-    .toBeVisible();
-
-  await expect.element(cpi.getByText('3,000 rows', { exact: true })).toBeVisible();
+    .element(cpi)
+    .toHaveTextContent(
+      'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
+    );
   expect(cpi.getByText(TOO_LARGE_COPY, { exact: false }).elements()).toEqual([]);
-
   expect(requests).toEqual([
     {
       method: 'POST',
       path: DISCOVER,
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: { queries: ['rent by state'], limit_per_query: 3 },
+      body: { queries: ['rent by state'], limit_per_query: 10 },
     },
   ]);
 });
 
 test('the last free search is announced when one is left', async () => {
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX], { remaining: 1 }));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   await expect.element(studio.getByText(LAST_FREE_SEARCH_COPY, { exact: true })).toBeVisible();
 });
 
 test('two free searches left is not announced', async () => {
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX], { remaining: 2 }));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
   await expect.element(studio.getByText(LAST_FREE_SEARCH_COPY)).not.toBeInTheDocument();
@@ -158,7 +169,7 @@ test('running out of free searches asks for sign-up and keeps the earlier result
       ? discoverResponse([CONSUMER_PRICE_INDEX], { remaining: 3 })
       : signupRequiredResponse('https://tryopendata.ai/sign-up');
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
 
@@ -173,19 +184,25 @@ test('running out of free searches asks for sign-up and keeps the earlier result
 
 test('a search with no matches says so and links to the dataset request page', async () => {
   answerSearches(() => discoverResponse([]));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'municipal bond defaults');
   await expect.element(studio.getByText(NO_MATCH_COPY, { exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('link', { name: 'Request this dataset', exact: true }))
     .toHaveAttribute('href', REQUEST_DATASET_URL);
+  await expect
+    .element(studio.getByRole('link', { name: 'Request this dataset' }))
+    .toHaveAttribute('target', '_blank');
+  await expect
+    .element(studio.getByRole('link', { name: 'Request this dataset' }))
+    .toHaveAttribute('rel', 'noopener noreferrer');
 });
 
 test('when OpenData cannot be reached the page says so and a pasted table still makes a chart', async () => {
   answerSearches(() => {
     throw new TypeError('Failed to fetch');
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
   await expect.element(studio.getByText(UNREACHABLE_COPY, { exact: true })).toBeVisible();
 
@@ -196,7 +213,7 @@ test('when OpenData cannot be reached the page says so and a pasted table still 
 
 test('an example search fills the field with its text and searches for it', async () => {
   const { requests } = answerSearches(() => discoverResponse([MEDIAN_HOUSEHOLD_INCOME]));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   const example = EXAMPLE_SEARCHES[1];
   await studio.getByRole('button', { name: example, exact: true }).click();
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue(example);
@@ -209,7 +226,7 @@ test('a stored OpenData key is sent as a bearer token and the free-search captio
   await keepOpenDataKey(key, { remember: false });
   onTestFinished(() => forgetOpenDataKey());
   const { requests } = answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect.element(studio.getByText(SEARCH_SENT_COPY)).not.toBeInTheDocument();
 
   await search(studio, 'inflation');
@@ -230,7 +247,7 @@ test('a stored key OpenData rejects is forgotten, said to have expired, and not 
       ? Response.json({ detail: 'This API key has expired.' }, { status: 401 })
       : discoverResponse([CONSUMER_PRICE_INDEX]);
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   await expect
     .element(studio.getByRole('status', { name: 'Search status' }))
@@ -247,7 +264,7 @@ test('a stored key OpenData rejects is forgotten, said to have expired, and not 
 });
 
 test('a table pasted on the page creates a chart while the search field is present but unfocused', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).not.toHaveFocus();
   await paste(document.body, TABLE);
   await expectCell(studio, 'country', 1, 'Japan');
@@ -256,7 +273,7 @@ test('a table pasted on the page creates a chart while the search field is prese
 });
 
 test('a table pasted into the search field creates a chart instead of filling the field', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   const field = studio.getByRole('textbox', SEARCH_BOX);
   await field.click();
   await paste(await field.findElement(), TABLE);
@@ -265,16 +282,16 @@ test('a table pasted into the search field creates a chart instead of filling th
 });
 
 test('plain text pasted into the search field fills it and starts no chart', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   const field = studio.getByRole('textbox', SEARCH_BOX);
   await field.click();
   await paste(await field.findElement(), 'rent by state');
   await expect.element(field).toHaveValue('rent by state');
-  expect(location.hash).toBe('#/new');
+  expect(location.hash).toBe('#/new/find');
 });
 
 test('Search is disabled for empty and whitespace-only text', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   const button = studio.getByRole('button', { name: 'Search', exact: true });
   await expect.element(button).toBeDisabled();
   await studio.getByRole('textbox', SEARCH_BOX).fill('   ');
@@ -294,7 +311,7 @@ test('a second search replaces a slower first one, whose late answer is ignored'
     }
     return discoverResponse([MEDIAN_HOUSEHOLD_INCOME]);
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
   await search(studio, 'household income');
   expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
@@ -308,13 +325,12 @@ test('building a chart from a card opens an empty table named for the dataset an
   await findDataKeys();
   const model = stubFindDataModel([() => modelText()]);
   answerSearches(() => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]));
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
   await expect.element(results(studio)).toBeVisible();
-  await results(studio)
-    .getByRole('listitem')
-    .nth(0)
-    .getByRole('button', { name: 'Build a chart with the assistant', exact: true })
+  await studio
+    .getByRole('region', { name: 'Dataset detail' })
+    .getByRole('button', { name: 'Use this dataset', exact: true })
     .click();
 
   await expect
@@ -358,7 +374,7 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
           : signupRequiredResponse('https://tryopendata.ai/sign-up'),
     '/v1/auth/app-keys': () => exchange.promise,
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
   await search(studio, 'rent by state');
@@ -368,7 +384,7 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
   expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
   exchange.resolve(connectedResponse());
   await expect
-    .element(results(studio).getByRole('heading', { name: FAIR_MARKET_RENTS.name }))
+    .element(results(studio).getByRole('option', { name: new RegExp(FAIR_MARKET_RENTS.name) }))
     .toBeVisible();
   expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
   await expect
@@ -380,13 +396,13 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
       method: 'POST',
       path: DISCOVER,
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: { queries: ['inflation'], limit_per_query: 3 },
+      body: { queries: ['inflation'], limit_per_query: 10 },
     },
     {
       method: 'POST',
       path: DISCOVER,
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: { queries: ['rent by state'], limit_per_query: 3 },
+      body: { queries: ['rent by state'], limit_per_query: 10 },
     },
     {
       method: 'POST',
@@ -396,7 +412,7 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
         'content-type': 'application/json',
         authorization: `Bearer ${OD_KEY}`,
       },
-      body: { queries: ['rent by state'], limit_per_query: 3 },
+      body: { queries: ['rent by state'], limit_per_query: 10 },
     },
   ]);
 });
@@ -417,7 +433,7 @@ test.each([
       ? { code: 'returned-code', state: 'saved-state' }
       : { error: 'access_denied', state: 'saved-state' },
   );
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find?q=rent%20by%20state' });
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue('rent by state');
   if (approved) expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
   else {
@@ -467,7 +483,7 @@ test.each([
   const network = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
   savedOpenDataReturn();
   sessionStorage.setItem(CONNECT_RESUME, saved);
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await expect
     .element(studio.getByRole('status', { name: 'Search status' }))
     .toHaveTextContent(message);
@@ -493,7 +509,7 @@ test('denial from Sign up free is a muted outcome and keeps the cards', async ()
         ? discoverResponse([CONSUMER_PRICE_INDEX])
         : signupRequiredResponse('https://tryopendata.ai/sign-up'),
   });
-  const studio = await renderStudio({ hash: '#/new' });
+  const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   expect(await cardNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
   await search(studio, 'rent');

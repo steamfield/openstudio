@@ -84,13 +84,13 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
         body: `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: modelTurn === 1 ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`,
       });
     });
-    await page.goto('./#/new');
+    await page.goto('./#/new/find');
     await page
       .getByRole('textbox', { name: 'Search public data', exact: true })
       .fill('rent by state');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page
-      .getByRole('button', { name: 'Build a chart with the assistant', exact: true })
+      .getByRole('button', { name: 'Use this dataset', exact: true })
       .click();
     await expect(page).toHaveURL(/#\/chart\/[^/]+\/data$/);
     const chartUrl = page.url();

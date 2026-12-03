@@ -1,6 +1,7 @@
 /** Owns cancellable connect UI and finishes same-tab callbacks on their original surface. */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatAppRoute } from '../app/routes';
 import type { OpenDataKeyLine } from '../assistant/keys/vault';
 import { readSessionItem, removeSessionItem } from '../shared/session-storage';
 import {
@@ -194,7 +195,14 @@ export function useConnectOpenData(options: ConnectOptions) {
         throw new ConnectError('The chart could not be saved. Try connecting in the popup again.');
       if (latest.current.resume)
         sessionStorage.setItem(CONNECT_RESUME, JSON.stringify(latest.current.resume));
-      await connectInThisTab(location.href);
+      const destination = new URL(location.href);
+      if (latest.current.resume?.surface === 'search')
+        destination.hash = formatAppRoute({
+          name: 'new',
+          view: 'find',
+          q: latest.current.resume.question,
+        });
+      await connectInThisTab(destination.href);
     } catch (cause) {
       removeSessionItem(CONNECT_RESUME);
       removeSessionItem(CONNECT_SESSION);

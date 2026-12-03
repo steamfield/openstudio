@@ -13,7 +13,7 @@ import {
 import { OPENDATA_EXPIRED_COPY, UNREACHABLE_COPY } from './copy';
 
 /** How many datasets a search asks for and shows. */
-const RESULT_LIMIT = 3;
+const RESULT_LIMIT = 10;
 
 /** Where the latest search stands, apart from the cards it left. */
 export type SearchStatus =
@@ -159,5 +159,12 @@ export function useDatasetSearch(client: OpenDataClient) {
     }
   }
 
-  return { hasKey, status, shown, search, lastQuestion, connected: () => setHasKey(true) };
+  function reset() {
+    inFlight.current?.abort();
+    lastQuestion.current = '';
+    setShown({ question: '', datasets: [] });
+    setStatus({ kind: 'idle' });
+  }
+
+  return { hasKey, status, shown, search, reset, lastQuestion, connected: () => setHasKey(true) };
 }
