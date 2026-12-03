@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { onFolderChanged } from '../charts/library-events';
+import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
 import { Shell } from '../editor/Shell';
+import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
+import { openLibraryChart } from '../library/useLibraryActions';
+import type { DatasetSearchCache } from '../opendata/use-dataset-search';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
 import { requestLeave } from './leave-guard';
@@ -21,13 +26,15 @@ function useRoute(): AppRoute {
       if (next === acceptedHash.current) return;
       const nextState: unknown = history.state;
       let proceeded = false;
-      requestLeave(() => {
+      const proceed = () => {
         proceeded = true;
         acceptedHash.current = next;
         acceptedState.current = nextState;
         history.replaceState(nextState, '', next);
         setRoute(parseAppRoute(next));
-      });
+      };
+      if (parseAppRoute(acceptedHash.current).name === 'chart') proceed();
+      else requestLeave(proceed);
       // A held Back/Forward must not replace the entry the browser just reached.
       if (!proceeded) history.pushState(acceptedState.current, '', acceptedHash.current || '#/');
     };
@@ -60,14 +67,75 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
   return <p className="type-body">Opening your charts</p>;
 }
 
-function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }> }) {
+function FolderPresence({ route }: { route: AppRoute }) {
+  const library = useChartStore();
+  const latestRoute = useRef(route);
+  latestRoute.current = route;
+  const presence = useRef<ReturnType<typeof startPresence> | null>(null);
+  useEffect(() => {
+    if (library.location.kind !== 'folder' || !library.token) return;
+    let active = true;
+    let latestOpen = 0;
+    const stopFolder = onFolderChanged(() => {
+      active = false;
+    });
+    const handle = startPresence({
+      token: library.token,
+      fetch: globalThis.fetch.bind(globalThis),
+      chart: () => (latestRoute.current.name === 'chart' ? latestRoute.current.id : null),
+      open: (id) => {
+        const source = latestRoute.current;
+        const hash = location.hash;
+        // A newer open request replaces this one, even while both wait on the same save.
+        const request = ++latestOpen;
+        const isCurrent = () =>
+          active &&
+          request === latestOpen &&
+          latestRoute.current === source &&
+          location.hash === hash;
+        // A grid cell keeps its draft until blur. Commit it before saving pending edits.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        queueMicrotask(() => {
+          if (!isCurrent()) return;
+          requestLeave(() => {
+            if (isCurrent()) openLibraryChart(id);
+          });
+        });
+      },
+    });
+    presence.current = handle;
+    return () => {
+      active = false;
+      stopFolder();
+      presence.current = null;
+      handle.stop();
+    };
+  }, [library]);
+  useEffect(() => {
+    latestRoute.current = route;
+    presence.current?.report();
+  }, [route]);
+  return null;
+}
+
+function LibraryRoute({
+  route,
+  searchCache,
+}: {
+  route: Exclude<AppRoute, { name: 'specimen' }>;
+  searchCache: DatasetSearchCache;
+}) {
   switch (route.name) {
     case 'library':
       return <LibraryScreen />;
     case 'themes':
       return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
-      return <NewChartScreen />;
+      return route.view === 'find' ? (
+        <FindDataScreen query={route.q} cache={searchCache} />
+      ) : (
+        <NewChartScreen />
+      );
     case 'legacy':
       return <LegacyRoute route={route.route} />;
     case 'chart':
@@ -84,6 +152,7 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
 /** Opens the requested library screen, chart, or specimen. */
 export function App() {
   const route = useRoute();
+  const searchCache = useRef<DatasetSearchCache>(new Map());
   if (route.name === 'specimen') {
     return (
       <RouteBoundary key={route.name}>
@@ -93,8 +162,9 @@ export function App() {
   }
   return (
     <StoreProvider>
-      <RouteBoundary key={route.name}>
-        <LibraryRoute route={route} />
+      <FolderPresence route={route} />
+      <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+        <LibraryRoute route={route} searchCache={searchCache.current} />
       </RouteBoundary>
     </StoreProvider>
   );

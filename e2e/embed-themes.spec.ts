@@ -7,7 +7,7 @@ import { choose, downloadOf } from './support/fixtures';
 import { createLibraryChart, openLibrary } from './support/library';
 import { goToStep, paper, setPreviewWidth } from './support/shell';
 
-const font = new URL('../apps/web/src/assets/fonts/IBMPlexMono-Regular.woff2', import.meta.url);
+const font = new URL('../packages/fonts/files/IBMPlexMono-Regular.woff2', import.meta.url);
 
 async function startChart(page: Page) {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });

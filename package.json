@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "mcp": "bun apps/api/scripts/mcp.ts",
+    "dev:mcp": "bun apps/api/scripts/dev-mcp.ts",
+    "test:mcp-conformance": "bun apps/api/scripts/mcp-conformance.ts",
     "eval:assistant": "bun packages/assistant/eval/cli.ts",
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
@@ -20,6 +23,7 @@
   "devDependencies": {
     "@openstudio/core": "workspace:*",
     "@biomejs/biome": "catalog:",
+    "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/d3-dsv": "catalog:",
@@ -53,9 +57,13 @@
     "packages/*"
   ],
   "catalog": {
-    "@opendata-ai/openchart-core": "9.9.0",
-    "@opendata-ai/openchart-engine": "9.9.0",
-    "@opendata-ai/openchart-vanilla": "9.9.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/inspector": "2.17.0",
+    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@opendata-ai/openchart-core": "9.10.0",
+    "@opendata-ai/openchart-engine": "9.10.0",
+    "@opendata-ai/openchart-vanilla": "9.10.0",
     "@opentelemetry/api": "1.10.0",
     "d3-dsv": "3.0.2",
     "fflate": "0.8.3",
@@ -63,6 +71,7 @@
     "react": "19.3.1",
     "react-aria-components": "1.22.1",
     "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
     "react-error-boundary": "6.1.6",
     "use-stick-to-bottom": "1.1.6",
     "read-excel-file": "9.3.17",
@@ -91,6 +100,11 @@
     "@anthropic-ai/sdk": "1.15.0",
     "@google/genai": "3.6.1",
     "fontkitten": "1.0.3",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "@cf-wasm/resvg": "0.4.0",
+    "fontkit": "3.0.0",
+    "bidi-js": "1.1.0",
+    "unicode-properties": "2.0.2",
+    "buffer": "6.0.3"
   }
 }

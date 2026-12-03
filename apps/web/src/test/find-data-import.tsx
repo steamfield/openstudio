@@ -34,10 +34,10 @@ function ImportScreen({ ready }: { ready(screen: Screen): void }) {
   );
 }
 
+/** Mounts the real import controls beside a find-data session over a stored chart. */
 export async function renderFindDataImportSession(project: StudioProject) {
   await cleanup();
   await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
-  localStorage.clear();
   const { store } = await openStore();
   const meta = recordFor(project, null, Date.now());
   await store.put({ meta, body: serializeProject(project) });

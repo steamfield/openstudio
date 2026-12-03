@@ -16,7 +16,7 @@ test('the default theme set in Layout applies to a chart pasted after a real rel
   await page.reload();
   await openLibrary(page);
   await page.getByRole('link', { name: 'New chart', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Or paste data', exact: true }).fill('country,value\nJapan,84.7\nBrazil,75.8');
+  await page.getByRole('textbox', { name: 'Your data', exact: true }).fill('country,value\nJapan,84.7\nBrazil,75.8');
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await goToStep(page, 'Visualize');
   await page.getByRole('tab', { name: 'Layout', exact: true }).click();

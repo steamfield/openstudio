@@ -10,10 +10,10 @@ import { goToStep, paper } from './support/shell';
 
 const title = 'Herald headline';
 const regular = new Uint8Array(
-  readFileSync(new URL('../apps/web/src/assets/fonts/IBMPlexMono-Regular.woff2', import.meta.url)),
+  readFileSync(new URL('../packages/fonts/files/IBMPlexMono-Regular.woff2', import.meta.url)),
 );
 const medium = new Uint8Array(
-  readFileSync(new URL('../apps/web/src/assets/fonts/IBMPlexMono-Medium.woff2', import.meta.url)),
+  readFileSync(new URL('../packages/fonts/files/IBMPlexMono-Medium.woff2', import.meta.url)),
 );
 const theme: StudioTheme = {
   format: 'openstudio-theme',

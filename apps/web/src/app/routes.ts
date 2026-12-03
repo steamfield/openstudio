@@ -1,4 +1,5 @@
 import { isChartId } from '@openstudio/library/chart-id';
+import { chartPath } from '@openstudio/library/chart-link';
 
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;
@@ -15,7 +16,7 @@ export type EditorRoute =
 /** The library, an app screen, or a chart at a particular editor step. */
 export type AppRoute =
   | { name: 'library' }
-  | { name: 'new' }
+  | { name: 'new'; view?: 'find'; q?: string }
   | { name: 'specimen' }
   | { name: 'themes'; id?: string; back?: string }
   | { name: 'chart'; id: string; route: EditorRoute }
@@ -35,10 +36,34 @@ function isVisualizeTab(value: string): value is VisualizeTab {
   return (VISUALIZE_TABS as readonly string[]).includes(value);
 }
 
+/** The longest public-data search a link carries; longer ones open the search page empty. */
+export const FIND_QUERY_LIMIT = 500;
+
+function findQuery(query: string | undefined): string | undefined {
+  const raw = (query ?? '')
+    .split('&')
+    .find((part) => part.split('=', 1)[0] === 'q')
+    ?.slice(2);
+  let q = raw;
+  try {
+    if (raw !== undefined) q = decodeURIComponent(raw);
+  } catch {
+    // A hand-typed malformed escape stays readable as the original text.
+  }
+  q = q?.trim();
+  return q && q.length <= FIND_QUERY_LIMIT ? q : undefined;
+}
+
 /** Parses a chart, app screen or legacy link. Unknown and malformed hashes open the library. */
 export function parseAppRoute(hash: string): AppRoute {
   if (!hash.startsWith('#/')) return { name: 'library' };
-  const [path, query] = hash.split('?');
+  const separator = hash.indexOf('?');
+  const path = separator < 0 ? hash : hash.slice(0, separator);
+  const query = separator < 0 ? undefined : hash.slice(separator + 1);
+  if (path === '#/new/find') {
+    const q = findQuery(query);
+    return { name: 'new', view: 'find', ...(q ? { q } : {}) };
+  }
   if (path === '#/themes' || path.startsWith('#/themes/')) {
     const parts = path.slice(2).split('/');
     let id: string | undefined;
@@ -78,7 +103,7 @@ export function formatRoute(route: EditorRoute): string {
 
 /** Writes a chart id and an editor step as a chart hash. */
 export function chartHash(id: string, route: EditorRoute): string {
-  return `#/chart/${encodeURIComponent(id)}${formatRoute(route).slice(1)}`;
+  return `${chartPath(id)}${formatRoute(route).slice(1)}`;
 }
 
 /** Writes a theme editor link and optional return chart. */
@@ -97,6 +122,9 @@ export function formatAppRoute(route: AppRoute): string {
       return chartHash(route.id, route.route);
     case 'themes':
       return themesHash(route.id, route.back);
+    case 'new':
+      if (route.view !== 'find') return '#/new';
+      return `#/new/find${route.q?.trim() ? `?q=${encodeURIComponent(route.q.trim())}` : ''}`;
     default:
       return `#/${route.name}`;
   }

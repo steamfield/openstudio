@@ -32,6 +32,40 @@ async function filePath(server: LocalServer, path: string) {
 }
 
 export const localServerCommands = {
+  localMcp: (async (_, token: string, name: string, args: Record<string, unknown>) => {
+    const server = serverFor(token);
+    const response = await fetch(`${server.origin}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'Mcp-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+            'io.modelcontextprotocol/clientInfo': {
+              name: 'claude-code',
+              title: 'Claude Code',
+              version: '1',
+            },
+          },
+        },
+      }),
+    });
+    if (!response.ok)
+      throw new Error(`MCP returned HTTP ${response.status}: ${await response.text()}`);
+    return response.json();
+  }) satisfies BrowserCommand<[string, string, Record<string, unknown>]>,
   localStart: (async ({ project }) => {
     const origin = project.vite.resolvedUrls?.local[0];
     if (!origin) throw new Error('Vitest has no dev-server origin for the local server proxy.');

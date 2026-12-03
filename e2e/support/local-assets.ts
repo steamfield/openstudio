@@ -23,7 +23,8 @@ export default async function buildLocalAssets() {
     );
     const entry = join(runFolder, 'server/main.js');
     await promisify(execFile)('bun', [
-      'build', 'apps/api/src/bin.ts', '--target=bun', '--minify', `--outfile=${entry}`,
+      'build', 'apps/api/src/bin.ts', '--conditions=browser', '--target=bun', '--minify',
+      `--outdir=${join(runFolder, 'server')}`, '--entry-naming=main.js',
     ], { cwd: root });
     process.env.OPENSTUDIO_TEST_SERVER = entry;
     process.env.OPENSTUDIO_TEST_ASSETS = assets;

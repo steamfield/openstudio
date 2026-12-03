@@ -6,6 +6,15 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
+import {
+  buildFindDataChart,
+  findDataKeys,
+  modelText,
+  QUESTION,
+  sendFindData,
+  stubFindDataModel,
+} from '../test/find-data';
+import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 
@@ -80,7 +89,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   live.text(text);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()} Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
   await expect.poll(gap).toBeLessThanOrEqual(1);
   await expect
     .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
@@ -94,7 +103,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   text += 'More text\n'.repeat(20);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()} Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
   expect(log.scrollTop).toBe(escaped);
   await studio.getByRole('button', { name: 'Jump to latest', exact: true }).click();
   await expect.poll(gap).toBeLessThanOrEqual(1);
@@ -102,7 +111,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   text += 'Still pinned\n'.repeat(20);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()} Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
   await expect.poll(gap).toBeLessThanOrEqual(1);
   await expect
     .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
@@ -425,4 +434,110 @@ it('fades in entries added during the session and shows a chart’s restored ent
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect.element(studio.getByRole('log')).toHaveTextContent('Earlier requestEarlier reply');
   expect(getComputedStyle(request.element()).animationName).toBe('none');
+});
+
+it('keeps markdown characters literal in the author request', async () => {
+  const live = held();
+  const studio = await connected([live.response]);
+  await studio.request.fill('Keep **stars** and `code`');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const request = studio.log.getByRole('article', { name: 'Your request', exact: true });
+  await expect.poll(() => request.element().textContent).toBe('Keep **stars** and `code`');
+  await expect.element(request.getByRole('strong')).not.toBeInTheDocument();
+  await expect.element(request.getByRole('code')).not.toBeInTheDocument();
+  live.end();
+});
+
+it('renders two growing markdown texts on the same running reply', async () => {
+  const live = held();
+  const studio = await connected([live.response]);
+  await studio.request.fill('Explain the chart');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const answer = studio.log.getByRole('article', { name: 'Assistant reply', exact: true });
+  live.text('A **bold');
+  await expect.poll(() => answer.element().textContent).toBe('A **boldThinking');
+  await expect.element(answer.getByRole('strong')).not.toBeInTheDocument();
+  live.text(' reply** with `value`.');
+  await expect.poll(() => answer.element().textContent).toBe('A bold reply with value.Thinking');
+  await expect.element(answer.getByRole('strong')).toHaveTextContent('bold reply');
+  await expect.element(answer.getByRole('code')).toHaveTextContent('value');
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'true');
+  live.end();
+  await expect.poll(() => answer.element().textContent).toBe('A bold reply with value.');
+});
+
+it('wraps long change labels and unbroken replies without sideways conversation scroll', async () => {
+  const longTitle = 'A long chart title about revenue growth across companies and years. '
+    .repeat(5)
+    .trim();
+  const longReply = 'x'.repeat(20_000);
+  const live = held();
+  const studio = await connected([
+    toolTurn('long-title', 'text_set', { key: 'title', text: longTitle }),
+    live.response,
+  ]);
+  await studio.request.fill('Set a long title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const changes = studio.log.getByRole('list', { name: 'What changed', exact: true });
+  const label = `Set the title to “${longTitle}”`;
+  await expect.element(changes).toHaveTextContent(label);
+  const button = changes.getByRole('button', { name: label, exact: true });
+  expect(button.element().getBoundingClientRect().height).toBeGreaterThan(28);
+  expect(getComputedStyle(button.element()).textAlign).toBe('left');
+  expect(studio.log.element().scrollWidth).toBe(studio.log.element().clientWidth);
+  live.text(longReply);
+  const answer = studio.log.getByRole('article', { name: 'Assistant reply', exact: true });
+  await expect
+    .poll(() => answer.element().textContent)
+    .toBe(`${longReply}${label}Working on the chart`);
+  expect(studio.log.element().scrollWidth).toBe(studio.log.element().clientWidth);
+  live.end();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await button.click();
+  await expect.element(button).toHaveAttribute('aria-current', 'true');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue(longTitle);
+});
+
+it('renders the find-data reply as markdown through the real data session', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([
+    () => modelText('Use **rent** data.\n\n- State\n- Year\n\nColor: `#FFF`.'),
+  ]);
+  stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  expect(model.bodies).toEqual([]);
+  await panel.getByRole('button', { name: 'Model: test-model', exact: true }).click();
+  await studio
+    .getByRole('dialog', { name: 'Model', exact: true })
+    .getByRole('textbox', { name: 'Model', exact: true })
+    .fill('markdown-model');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .element(panel.getByRole('button', { name: 'Model: markdown-model', exact: true }))
+    .toHaveTextContent('markdown-model');
+  expect(model.bodies).toEqual([]);
+  await sendFindData(studio);
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveAttribute('placeholder', 'Ask differently');
+  await expect.element(panel.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+  const answer = panel.getByRole('article', { name: 'Assistant reply', exact: true });
+  expect(answer.element().textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Use rent data. State Year Color: #FFF.',
+  );
+  expect(answer.getByRole('strong').element().textContent).toBe('rent');
+  expect(
+    answer
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['State', 'Year']);
+  expect(answer.getByRole('code').element().textContent).toBe('#FFF');
 });

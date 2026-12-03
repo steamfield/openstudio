@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { announceKeyChange } from '../../assistant/key-present';
 import { forgetKey } from '../../assistant/keys/vault';
 import { openStore } from '../../store/open-store';
+import { forgetProvider, openSentOptions } from '../../test/assistant';
 import { saveStatus } from '../../test/autosave';
 import { holdChartLock } from '../../test/chart-lock';
 import { typeNumber } from '../../test/refine-controls';
@@ -118,10 +119,12 @@ it.each([
   await expect.element(request).toHaveFocus();
   expect(bodies).toEqual([]);
   await request.fill('Explain this check before changing anything.');
-  await studio.getByText('Send rows for this chart', { exact: true }).click();
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
   await expect
-    .element(studio.getByRole('switch', { name: 'Send rows for this chart' }))
+    .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
     .toBeChecked();
+  await studio.userEvent.keyboard('{Escape}');
   await expect.element(request).toHaveValue('Explain this check before changing anything.');
   await closePanel(studio);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
@@ -161,7 +164,7 @@ it.each([
     expectedMessage(project, 'Now explain the data.'),
     expectedMessage(project, ADVICE, [ADVICE]),
   ]);
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await closePanel(studio);
   await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();
 });

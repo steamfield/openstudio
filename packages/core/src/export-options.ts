@@ -5,6 +5,9 @@
 import type { StudioProject } from './project';
 import type { SupportedSpec } from './spec-kind';
 
+/** The largest authored image width or height. */
+export const MAX_IMAGE_DIMENSION = 16_384;
+
 /** The largest canvas area every engine draws, WebKit's 4096 by 4096. */
 export const MAX_CANVAS_AREA = 16_777_216;
 

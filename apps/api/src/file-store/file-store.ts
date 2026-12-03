@@ -136,10 +136,10 @@ class DiskStore implements FileStore {
     return () => this.listeners.delete(listener);
   }
 
-  private emit(id: string, revision: number): void {
+  private emit(id: string, revision: number, origin?: PutOptions['origin']): void {
     for (const listener of this.listeners) {
       try {
-        listener({ id, revision });
+        listener({ id, revision, ...(origin === undefined ? {} : { change: origin }) });
       } catch (error) {
         this.logger.error(
           {
@@ -490,7 +490,7 @@ class DiskStore implements FileStore {
 
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    { expectedRevision }: PutOptions = {},
+    { expectedRevision, origin }: PutOptions = {},
   ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
@@ -516,7 +516,7 @@ class DiskStore implements FileStore {
       };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      return this.writeRecord(meta, body, previous ? assistant : (assistant ?? null));
+      return this.writeRecord(meta, body, previous ? assistant : (assistant ?? null), origin);
     });
   }
 
@@ -524,6 +524,7 @@ class DiskStore implements FileStore {
     meta: ChartMeta,
     body: string,
     assistant?: AssistantRecord | null,
+    origin?: PutOptions['origin'],
   ): Promise<ChartMeta> {
     const { id } = meta;
     if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
@@ -542,7 +543,7 @@ class DiskStore implements FileStore {
       thumbnail,
     );
     this.removedRevisions.delete(id);
-    this.emit(id, meta.revision);
+    this.emit(id, meta.revision, origin);
     return this.meta(id) ?? meta;
   }
 

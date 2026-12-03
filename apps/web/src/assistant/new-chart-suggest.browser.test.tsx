@@ -12,13 +12,14 @@ import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { afterEach, expect, it, vi } from 'vitest';
 import { svgDataUrl } from '../library/ChartThumb';
 import { openStore } from '../store/open-store';
+import { forgetProvider, openSentOptions } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
 import { readDocument, type Studio } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
 import { forgetKey, getKey } from './keys/vault';
 
-const HEADING = 'Describe what you want to show';
+const HEADING = 'Request';
 const REQUEST = 'Show how revenue compares across companies';
 const TITLES = ['Revenue by company', 'Revenue trend', 'Revenue by firm'];
 const CAPTIONS = ['Compares each company', 'Shows the change over time', 'Names each firm'];
@@ -94,33 +95,46 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  const entry = studio.getByRole('region', { name: HEADING });
+  const entry = studio.getByRole('region', { name: 'Assistant request' });
   await expect.element(entry).toBeVisible();
   await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
   await studio.getByRole('textbox', { name: HEADING }).fill('   ');
   await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
+  const options = await openSentOptions(studio);
   await expect
     .element(
-      entry.getByText('No rows are sent. Pick a chart to open it in the editor.', { exact: true }),
-    )
-    .toHaveTextContent('No rows are sent. Pick a chart to open it in the editor.');
-  await studio.getByText('Send rows for this chart', { exact: true }).click();
-  await expect
-    .element(
-      entry.getByText('Rows are sent for this chart. Pick a chart to open it in the editor.', {
+      options.getByText('No rows are sent. A suggestion sends the column names and types.', {
         exact: true,
       }),
     )
-    .toHaveTextContent('Rows are sent for this chart. Pick a chart to open it in the editor.');
+    .toHaveTextContent('No rows are sent. A suggestion sends the column names and types.');
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await expect
+    .element(
+      options.getByText(
+        'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
+        {
+          exact: true,
+        },
+      ),
+    )
+    .toHaveTextContent(
+      'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
+    );
+  await studio.userEvent.keyboard('{Escape}');
   for (const step of ['Visualize', 'Publish']) {
     await studio.getByRole('link', { name: step, exact: true }).click();
-    await expect.element(entry).not.toBeInTheDocument();
+    await expect
+      .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+      .not.toBeInTheDocument();
     await studio.getByRole('link', { name: 'Data', exact: true }).click();
-    await expect.element(entry).toBeVisible();
+    await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeVisible();
   }
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await expect.element(studio.getByRole('button', { name: 'Use an endpoint' })).toBeVisible();
-  await expect.element(entry).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .not.toBeInTheDocument();
   await connect(studio);
   await expect.element(entry).toBeVisible();
   const { store } = await openStore();
@@ -129,7 +143,9 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   await expect
     .element(studio.getByText('This chart is open in another tab.', { exact: true }))
     .toBeVisible();
-  await expect.element(entry).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it('removes the entry after importing a points-only map with no rows', async () => {
@@ -137,7 +153,7 @@ it('removes the entry after importing a points-only map with no rows', async () 
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  const entry = studio.getByRole('region', { name: HEADING });
+  const entry = studio.getByRole('region', { name: 'Assistant request' });
   await expect.element(entry).toBeVisible();
   const mapSpec = referencePatterns.find(({ id }) => id === 'map')?.spec;
   if (!mapSpec || !('type' in mapSpec) || mapSpec.type !== 'map') throw new Error('Missing map.');
@@ -167,7 +183,9 @@ it('removes the entry after importing a points-only map with no rows', async () 
       studio.getByText('No observations. Import data to start a visualization.', { exact: true }),
     )
     .toBeVisible();
-  await expect.element(entry).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it.each([
@@ -267,7 +285,7 @@ it('shows finished candidates during a run, stops through the composer and clear
   await expect
     .element(studio.getByRole('button', { name: 'Clear suggestions' }))
     .not.toBeInTheDocument();
-  await expect.element(studio.getByRole('button', { name: 'Suggest charts' })).toBeEnabled();
+  await expect.element(studio.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
 });
 
 it('shows the session limit message and allows a new suggestion run', async () => {
@@ -285,6 +303,7 @@ it('shows the session limit message and allows a new suggestion run', async () =
     .element(studio.getByRole('group', { name: 'Suggested charts' }))
     .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await studio.getByRole('textbox', { name: HEADING, exact: true }).fill(REQUEST);
   await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
   await expect
     .element(
@@ -302,7 +321,7 @@ it('keeps finished candidates pickable after an auth error and explains that new
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio, true);
   await suggest(studio);
-  const entry = studio.getByRole('region', { name: HEADING });
+  const entry = studio.getByRole('region', { name: 'Chart suggestions' });
   await expect.poll(() => getKey('custom')).toBeNull();
   await expect
     .element(entry.getByRole('textbox', { name: HEADING, exact: true }))
@@ -336,15 +355,13 @@ it('keeps finished candidates pickable after an auth error and explains that new
     .toHaveAccessibleDescription('Assistant: Revenue by company');
 });
 
-it('Enter suggests charts while Shift+Enter and IME composition keep the request editable', async () => {
+it('Shift+Enter and IME composition keep the shared suggestion draft editable', async () => {
   provider();
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
   const request = studio.getByRole('textbox', { name: HEADING, exact: true });
-  await expect
-    .element(request)
-    .toHaveAccessibleDescription('Enter sends. Shift+Enter starts a new line.');
+  await expect.element(request).not.toHaveAccessibleDescription();
   await request.fill('Compare revenue');
   await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
   await studio.userEvent.keyboard('across companies');
@@ -365,7 +382,7 @@ it('Enter suggests charts while Shift+Enter and IME composition keep the request
   await expect
     .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
     .toBeEnabled();
-  await studio.userEvent.keyboard('{Enter}');
+  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
   expect(
@@ -374,6 +391,5 @@ it('Enter suggests charts while Shift+Enter and IME composition keep the request
       .elements()
       .map((button) => button.textContent),
   ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
-  // The field is disabled during the run; when it ends, focus returns here, not to the composer.
   await expect.element(request).toHaveFocus();
 });

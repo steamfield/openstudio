@@ -3,6 +3,7 @@
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
 import { choose, downloadProject, openImport } from '../test/data-step';
+import { drag, fileTransfer } from '../test/drag';
 import { expectCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 
@@ -11,7 +12,7 @@ const rows =
   'year,company,revenue\n2021,Apple,10\n2021,Microsoft,20\n2022,Apple,12\n2022,Microsoft,22\n2023,Apple,14\n2023,Microsoft,24';
 
 async function pasteNew(studio: Studio, text: string) {
-  await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
+  await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
   await studio.getByRole('button', { name: 'Create chart' }).click();
 }
 
@@ -56,11 +57,10 @@ test('pasting year, company and revenue opens a line grouped by company; Undo sh
 
 test('uploading year, company and revenue opens a line grouped by company; Undo shows the table', async () => {
   const studio = await renderStudio({ hash: '#/new' });
-  const chooser = await studio.getByRole('button', { name: 'Choose a file' }).findElement();
-  const transfer = new DataTransfer();
-  transfer.items.add(new File([rows], 'revenue.csv', { type: 'text/csv' }));
-  chooser.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file', exact: true }),
+    'drop',
+    fileTransfer(new File([rows], 'revenue.csv', { type: 'text/csv' })),
   );
   await expectLineAndUndo(studio);
 });

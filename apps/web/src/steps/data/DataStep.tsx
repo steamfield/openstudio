@@ -39,10 +39,10 @@ function SourceGrid(): JSX.Element {
 function FindingData(): JSX.Element {
   return (
     <div className="flex flex-col gap-2 p-8">
-      <h2 className="type-headline-small text-ink">The assistant is finding this data</h2>
+      <h2 className="type-headline-small text-ink">This chart is waiting for its data</h2>
       <p className="type-body-large max-w-measure text-ink-2">
-        Its rows appear here when you use its data plan. To use your own data instead, paste a table
-        or choose Import data.
+        Its rows appear here when you use the assistant's data plan. To use your own data instead,
+        paste a table or choose Import data.
       </p>
     </div>
   );

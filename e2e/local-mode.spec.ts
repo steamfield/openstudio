@@ -27,7 +27,7 @@ test('a chart created in the editor survives reload as a complete pretty file', 
   await page.goto('/#/');
   await page.getByRole('link', { name: 'New chart', exact: true }).click();
   await page
-    .getByRole('textbox', { name: 'Or paste data', exact: true })
+    .getByRole('textbox', { name: 'Your data', exact: true })
     .fill(JSON.stringify(project));
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expectChartTitle(page, 'Amazon pulls away from its peers');
@@ -236,9 +236,11 @@ function pretty(project: unknown) {
 
 async function snapshot(folder: string): Promise<Record<string, string>> {
   const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  // The server's own log files record the refused requests; only library files count.
+  const logs = join(folder, '.openstudio', 'logs');
   const files = await Promise.all(
     entries
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && entry.parentPath !== logs)
       .map(async (entry) => {
         const path = join(entry.parentPath, entry.name);
         return [path.slice(folder.length + 1), (await readFile(path)).toString('base64')];

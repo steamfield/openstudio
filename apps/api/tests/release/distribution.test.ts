@@ -2,8 +2,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { chmod, copyFile, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { FONT_FILES } from '@openstudio/fonts';
 import { serverTagHtml } from '../../src/assets';
 import { processHarness } from '../helpers/process';
 
@@ -106,10 +107,15 @@ test('the packed tarball has only the standalone package and runs through bunx',
   );
   expect(packed.status).toBe(0);
   const [pack] = JSON.parse(packed.stdout);
+  const fontFiles = await files(join(api, 'dist/fonts'));
+  expect(fontFiles.map((path) => basename(path).replace(/-[^-]+(?=\.woff2$)/u, '')).sort()).toEqual(
+    [...new Set(FONT_FILES.map((face) => face.file))].sort(),
+  );
   const expected = [
     'package.json',
     'README.md',
     'main.js',
+    ...fontFiles.map((path) => relative(join(api, 'dist'), path)),
     ...(await files(join(api, 'dist/web')).then((paths) =>
       paths.map((path) => relative(join(api, 'dist'), path)),
     )),
@@ -141,7 +147,7 @@ test('the packed tarball has only the standalone package and runs through bunx',
       directory: 'apps/api',
     },
     bin: { openstudio: 'main.js' },
-    files: ['main.js', 'web', 'README.md'],
+    files: ['main.js', 'fonts', 'web', 'README.md'],
   });
   expect(unpacked.stdout).not.toMatch(/workspace:|catalog:/);
   await writeFile(join(folder, 'package.json'), '{"private":true}');

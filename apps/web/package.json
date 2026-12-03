@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@openstudio/assistant": "workspace:*",
+    "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
@@ -22,6 +23,7 @@
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
     "react-error-boundary": "catalog:",
+    "react-markdown": "catalog:",
     "use-stick-to-bottom": "catalog:",
     "read-excel-file": "catalog:",
     "world-atlas": "catalog:",

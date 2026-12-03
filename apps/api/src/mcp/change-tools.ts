@@ -1,0 +1,197 @@
+import type { CallToolResult } from '@modelcontextprotocol/server';
+import { callRef } from '@openstudio/core/assistant/call-ref';
+import { assistantTools } from '@openstudio/core/assistant/tools';
+import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
+import { importDelimited } from '@openstudio/core/document';
+import { ProjectFormatError } from '@openstudio/core/errors';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import {
+  readBoolean,
+  readNumber,
+  readObject,
+  readOptional,
+  readString,
+} from '@openstudio/core/operations/define';
+import {
+  type OperationCall,
+  type OperationContext,
+  OperationInputError,
+  type OperationResult,
+} from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { StaleWriteError } from '@openstudio/library/errors';
+import { readLiveChart, resolveChartId, saveChart } from './chart-target';
+import { operationFailure, writeResult } from './results';
+import { rowsText } from './rows-csv';
+import type { ToolContext } from './run';
+
+interface AppliedChange {
+  operation: OperationCall['name'];
+  label: string;
+  ref?: ChartRef;
+  notice?: string;
+}
+
+type AppliedBatch =
+  | { ok: true; project: StudioProject; changes: AppliedChange[] }
+  | {
+      ok: false;
+      failure: Extract<OperationResult, { ok: false }>;
+      call: { index: number; name: string };
+    };
+
+type SavedBatch =
+  | (Extract<AppliedBatch, { ok: true }> & { revision: number })
+  | Extract<AppliedBatch, { ok: false }>;
+
+function applyCalls(
+  project: StudioProject,
+  calls: readonly OperationCall[],
+  context: OperationContext,
+): AppliedBatch {
+  const changes: AppliedChange[] = [];
+  for (const [index, call] of calls.entries()) {
+    const applied = applyOperation(project, call, context);
+    if (!applied.ok) return { ok: false, failure: applied, call: { index, name: call.name } };
+    project = applied.project;
+    const ref = callRef(call, project);
+    changes.push({
+      operation: call.name,
+      label: applied.label,
+      ...(ref ? { ref } : {}),
+      ...(applied.notice !== undefined ? { notice: applied.notice } : {}),
+    });
+  }
+  return { ok: true, project, changes };
+}
+
+/** Apply every call to the current chart; a race re-reads and reapplies once. */
+export async function applyAndSave(
+  context: ToolContext,
+  id: string,
+  calls: readonly OperationCall[],
+  options: { revision?: number } = {},
+): Promise<SavedBatch> {
+  const operationContext: OperationContext = {
+    now: () => context.now(),
+    newId: () => context.newId(),
+  };
+  for (let attempt = 0; ; attempt++) {
+    const current = await readLiveChart(context, id);
+    if (options.revision !== undefined && options.revision !== current.revision)
+      throw new StaleWriteError(
+        `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
+        current.record.meta,
+      );
+    const applied = applyCalls(current.project, calls, operationContext);
+    if (!applied.ok) return applied;
+    try {
+      const saved = await saveChart(context, id, applied.project, {
+        expectedRevision: current.revision,
+        origin: {
+          by: context.clientName,
+          changes: applied.changes.map(({ operation, label, ref }) => ({
+            operation,
+            label,
+            ...(ref ? { ref: formatRef(ref) } : {}),
+          })),
+        },
+      });
+      return { ...applied, revision: saved.revision };
+    } catch (error) {
+      if (!(error instanceof StaleWriteError) || attempt > 0) throw error;
+    }
+  }
+}
+
+function writeOptions(input: unknown) {
+  const revision = readOptional(input, 'revision', readNumber);
+  if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 1))
+    throw new OperationInputError('“revision” must be a positive safe integer.');
+  return { revision, image: readOptional(input, 'image', readBoolean) };
+}
+
+async function savedResult(
+  context: ToolContext,
+  id: string,
+  saved: Extract<SavedBatch, { ok: true }>,
+  image?: boolean,
+): Promise<CallToolResult> {
+  return await writeResult(context, {
+    id,
+    revision: saved.revision,
+    project: saved.project,
+    labels: saved.changes.map((change) => change.label),
+    notes: saved.changes.flatMap((change) => (change.notice === undefined ? [] : [change.notice])),
+    image,
+  });
+}
+
+/** Only the opt-in assistant operation set can be called through change_chart. */
+export async function changeChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+  try {
+    const value = readObject(input, []);
+    const options = writeOptions(value);
+    if (!Array.isArray(value.operations) || value.operations.length === 0)
+      throw new OperationInputError('“operations” must be a nonempty array of calls.');
+    const tools = assistantTools();
+    const calls: OperationCall[] = [];
+    for (const item of value.operations) {
+      const name = readString(item, 'name');
+      const tool = tools.find((tool) => tool.operation === name);
+      if (!tool)
+        return operationFailure(
+          {
+            ok: false,
+            reason: 'refused',
+            message: `“${name}” is not an operation agents can use. list_operations lists them.`,
+          },
+          context.logger,
+        );
+      calls.push({ name: tool.operation, input: readObject(item, 'input') });
+    }
+    const id = resolveChartId({ id: readOptional(value, 'id', readString) }, context);
+    const saved = await applyAndSave(context, id, calls, options);
+    return saved.ok
+      ? savedResult(context, id, saved, options.image)
+      : operationFailure(saved.failure, context.logger, saved.call);
+  } catch (error) {
+    if (!(error instanceof OperationInputError)) throw error;
+    return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
+  }
+}
+
+/** Source replacement is intentionally separate from the assistant's exposed calls. */
+export async function replaceData(input: unknown, context: ToolContext): Promise<CallToolResult> {
+  try {
+    const value = readObject(input, []);
+    const options = writeOptions(value);
+    const id = resolveChartId({ id: readOptional(value, 'id', readString) }, context);
+    if ((value.csv === undefined) === (value.rows === undefined))
+      throw new OperationInputError('Supply exactly one of csv or rows.');
+    const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
+    const imported = importDelimited(text);
+    const explicit = readOptional(value, 'mapping', readObject) ?? {};
+    const mapping = Object.fromEntries([
+      ...Object.keys(imported.fields).map((field) => [field, field]),
+      ...Object.keys(explicit).map((field) => [field, readString(explicit, field)]),
+    ]);
+    const missing = Object.keys(explicit).filter(
+      (field) => !Object.hasOwn(imported.fields, mapping[field]),
+    );
+    if (missing.length)
+      throw new ProjectFormatError(`Map the replacement fields: ${missing.join(', ')}.`);
+    const saved = await applyAndSave(
+      context,
+      id,
+      [{ name: 'data.replaceData', input: { imported, mapping } }],
+      options,
+    );
+    return saved.ok
+      ? savedResult(context, id, saved, options.image)
+      : operationFailure(saved.failure, context.logger);
+  } catch (error) {
+    if (!(error instanceof OperationInputError)) throw error;
+    return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
+  }
+}

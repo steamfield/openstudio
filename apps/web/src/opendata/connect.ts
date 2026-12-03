@@ -12,6 +12,7 @@ export class ConnectDeniedError extends ConnectError {}
 
 export interface ConnectedOpenData {
   key: string;
+  /** The account's address, or "" when OpenData has none for it. */
   email: string;
 }
 interface PendingConnect {
@@ -129,13 +130,12 @@ async function exchange(
       typeof body !== 'object' ||
       !('key' in body) ||
       typeof body.key !== 'string' ||
-      !OPENDATA_KEY_FORMAT.test(body.key) ||
-      !('email' in body) ||
-      typeof body.email !== 'string' ||
-      !body.email.trim()
+      !OPENDATA_KEY_FORMAT.test(body.key)
     )
-      throw new ConnectError('OpenData returned no usable key or account email. Connect again.');
-    return { key: body.key, email: body.email };
+      throw new ConnectError('OpenData returned no usable key. Connect again.');
+    // OpenData sends "" for an account whose sign-in carries no address. The key still works.
+    const email = 'email' in body && typeof body.email === 'string' ? body.email.trim() : '';
+    return { key: body.key, email };
   } catch (cause) {
     if (signal?.aborted) throw signal.reason;
     if (cause instanceof ConnectError) throw cause;

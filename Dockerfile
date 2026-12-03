@@ -12,6 +12,7 @@ RUN bun run --cwd apps/api build
 FROM oven/bun:${BUN_VERSION:?BUN_VERSION-must-be-set-from-package.json-packageManager}-slim
 WORKDIR /app
 COPY --from=build /src/apps/api/dist/main.js ./main.js
+COPY --from=build /src/apps/api/dist/fonts ./fonts
 COPY --from=build /src/apps/api/dist/web ./web
 RUN mkdir -p /data && chown bun:bun /data
 ENV OPENSTUDIO_DOCKER=1

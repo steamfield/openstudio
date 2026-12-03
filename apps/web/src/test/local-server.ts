@@ -7,6 +7,7 @@ type LocalTag = ServerTag & { port: number };
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    localMcp(token: string, name: string, args: Record<string, unknown>): Promise<unknown>;
     localStart(): Promise<LocalTag>;
     localDispose(token: string): Promise<void>;
     localStop(token: string): Promise<void>;
@@ -31,6 +32,7 @@ export async function localServer() {
   document.head.append(meta);
   return {
     ...tag,
+    mcp: (name: string, args: Record<string, unknown>) => commands.localMcp(tag.token, name, args),
     async blockWrites() {
       onTestFinished(() => commands.localBlockWrites(tag.token, false));
       await commands.localBlockWrites(tag.token, true);

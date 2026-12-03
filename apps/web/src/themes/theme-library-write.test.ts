@@ -33,7 +33,7 @@ import {
 } from './theme-library';
 
 const bytes = new Uint8Array(
-  readFileSync(new URL('../assets/fonts/IBMPlexMono-Regular.woff2', import.meta.url)),
+  readFileSync(new URL(import.meta.resolve('@openstudio/fonts/files/IBMPlexMono-Regular.woff2'))),
 );
 function custom(): StudioTheme {
   return {

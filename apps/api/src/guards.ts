@@ -4,6 +4,7 @@ import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 
 const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
+const mcpPath = (path: string) => path === '/mcp' || path.startsWith('/mcp/');
 
 export function hostGuard(): MiddlewareHandler {
   return async (c, next) => {
@@ -12,7 +13,12 @@ export function hostGuard(): MiddlewareHandler {
     if (!match || (match[2] !== undefined && Number(match[2]) > 65_535)) {
       return c.body(null, 421);
     }
-    if (c.req.method === 'GET' && !studioPath(c.req.path) && match[1] !== '127.0.0.1') {
+    if (
+      c.req.method === 'GET' &&
+      !studioPath(c.req.path) &&
+      !mcpPath(c.req.path) &&
+      match[1] !== '127.0.0.1'
+    ) {
       const url = new URL(c.req.url);
       return c.redirect(
         `http://127.0.0.1${match[2] ? `:${match[2]}` : ''}${url.pathname}${url.search}`,
@@ -25,7 +31,16 @@ export function hostGuard(): MiddlewareHandler {
 
 export function tokenGuard(token: string, requireEditorToken = false): MiddlewareHandler {
   const expected = Buffer.from(token);
+  const editor = editorTokenGuard(token, expected);
   return async (c, next) => {
+    if (mcpPath(c.req.path)) {
+      if (
+        requireEditorToken &&
+        !matchesToken(c.req.header('authorization')?.match(/^Bearer (\S+)$/i)?.[1], expected)
+      )
+        return c.body(null, 403);
+      return next();
+    }
     if (studioPath(c.req.path)) {
       if (
         c.req.path !== '/_studio/v1/health' &&
@@ -35,6 +50,12 @@ export function tokenGuard(token: string, requireEditorToken = false): Middlewar
       return next();
     }
     if (!requireEditorToken) return next();
+    return editor(c, next);
+  };
+}
+
+function editorTokenGuard(token: string, expected: Buffer): MiddlewareHandler {
+  return async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const port = new URL(`http://${c.req.header('host')}`).port || '80';
     const cookieName = `openstudio_token_${port}`;
@@ -67,6 +88,17 @@ function matchesToken(value: string | undefined, expected: Buffer): boolean {
 export function originGuard(): MiddlewareHandler {
   return async (c, next) => {
     if (c.req.method === 'OPTIONS') return c.body(null, 405);
+    if (mcpPath(c.req.path)) {
+      const origin = c.req.header('origin');
+      if (origin !== undefined && origin !== `http://${c.req.header('host')}`)
+        return c.body(null, 403);
+      if (
+        c.req.method === 'POST' &&
+        c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
+      )
+        return c.body(null, 415);
+      return next();
+    }
     if (
       studioPath(c.req.path) &&
       c.req.method !== 'GET' &&

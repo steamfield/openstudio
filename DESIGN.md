@@ -13,7 +13,7 @@ It covers the editor's chrome. It does not cover chart themes, which style the p
 | Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
 | Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the shared `@utility` recipes, the layer order and the chart boundary |
 | Components in the app | `src/ui/` | The primitives on React Aria Components, shown in every state at `#/specimen` |
-| Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
+| Fonts in the app | `packages/fonts/files/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
 
 The design system artifact is the source. When a token changes there, `src/styles/tokens.css` changes in the same piece of work.
 
@@ -21,8 +21,8 @@ The design system artifact is the source. When a token changes there, `src/style
 
 The chrome is set the way a newspaper's graphics desk sets a page: ink rules and hairlines carry the structure, a serif sets the headlines, corners are square.
 
-1. The chart is the only colored object. Chrome is `canvas`, `panel`, `ink` and rules. `accent` is the single chrome color and marks four things: keyboard focus, the one primary button, the current tab or selected option, and selection handles drawn over the chart. `accent-wash` also flashes behind an inspector field for a moment after the assistant changes it.
-2. Structure comes from rules, never from boxes. Panels dock to the window edge and meet at a 1px rule. Use `line-strong` where a region begins (under the top bar, under a tab row, under a table header, beside the inspector) and `line` between items inside a region. No cards, no panel shadows, no tinted section backgrounds.
+1. The chart is the only colored object. Chrome is `canvas`, `panel`, `ink` and rules. `accent` is the single chrome color and marks four things: keyboard focus, the one primary button, the current tab or selected option, and selection handles drawn over the chart. `accent-wash` also flashes behind an inspector field for a moment after the assistant changes it. The four brand colors (`brand-bar`, `brand-point`, `brand-arc`, `brand-area`) may appear outside the chart only as data ink: the marks of a chart-type or sample thumbnail, a dataset's coverage bar, and the four-color strip on the public-data card. They never color text, borders, buttons or backgrounds.
+2. Structure comes from rules, never from boxes. Panels dock to the window edge and meet at a 1px rule. Use `line-strong` where a region begins (under the top bar, under a tab row, under a table header, beside the inspector) and `line` between items inside a region. No cards, no panel shadows, no tinted section backgrounds. One exception. A secondary entry point that leaves the current task (the public-data card on `#/new`) may sit in one `line` frame on `canvas`, with no shadow and no radius beyond `radius-xs`. A list whose selection opens a detail beside it (the public-data results) marks the selected row with a `panel` fill and a caret at its end pointing to the detail, never with a leading rule; the detail stays on `canvas` behind a `line-strong` rule.
 3. Headlines are serif and everything else is sans. Newsreader sets page titles, dialog titles and the dropzone heading. The inspector, menus and controls are Schibsted Grotesk. Numbers in the data grid, number inputs, format strings and code are IBM Plex Mono.
 4. The chrome font is never the chart font. Charts render in their theme's font (Inter in the default theme), so an author can tell tool text from chart text at a glance.
 5. Controls are dense and square. Every control is `control-h` (28px) tall with `body` text and `radius-xs` corners. On touch screens the same controls are `control-h-touch` (44px). The smallest text anywhere is `caption` (11px).
@@ -158,7 +158,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
 | MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
-| Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states |
+| Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states. The assistant uses one canvas-filled framed box at the foot: a borderless request field with focus on the box, then a compact model trigger and tooltip-labelled What is sent, Suggest charts and Send icon actions. Send takes accent when enabled. Row sharing and the exact preview live in What is sent; provider, key and cost live in a header popover. Suggested charts are thumbnail-and-text rows above the box |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
 | Slider | A 2px rule with a square `ink` thumb, paired with a number input |
@@ -180,8 +180,9 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
 | Splitter | A `separator` on a panel's desk-facing edge: the panel's 1px `line-strong` rule with an 8px hit area and a `col-resize` cursor, `focus-ring-inset` on focus. Arrow keys step 16px (64px with Shift), Home and End go to the limits, a double-click restores the default width |
-| Model picker | A select whose popover holds a search field, an All or Free segmented control with a count, and a sectioned list: the provider's suggested models first, then tested models, then one section per vendor. Each row shows the model's name in `ink` and its context and price in `muted` `type-data` at the end. While a search is typed the list is flat and each row keeps its vendor |
+| Model picker | A select whose popover holds a search field, an All or Free segmented control with a count, and a sectioned list: the provider's suggested models first, then tested models, then one section per vendor. Each row shows the model's name in `ink` and its context and price in `muted` `type-data` at the end. While a search is typed the list is flat and each row keeps its vendor. Rows show focus and selection with a panel fill and ink text, without a leading border  |
 | Chat turn | The author's request sits right-aligned in a `panel` fill with `radius-xs`, at most 85% of the log's width. The reply is plain `ink` text on `canvas`, with no caption, followed by its changes. A working reply ends in three square dots that pulse in turn and what it is doing (Thinking, Checking the data, Working on the chart, Retrying) in `muted`. Entries added during the session fade in; restored ones appear at once |
+| Reply text | Markdown uses body type, strong body headings, mono code and a `line` frame for fenced code; complete inline hex colors have a `size-3` swatch on a `line` edge. Change rows wrap left-aligned |
 | Chat error | An inline notice under whatever the reply wrote: the `danger` title in plain words, a `muted` line on what was kept, a Details disclosure holding the exact message, and its retry buttons |
 | Disclosure | A text button with a caret that shows or hides detail below it. Use it in place of a native `<details>` |
 | Grid list | Single-selection rows that each hold a row action: hairline-separated `option-row`s, the selected row with the accent leading rule, and a square ghost More button (`overflow` icon, `aria-label` "More for <row name>") at the row's end, reached with the Right arrow, that opens a `Menu`. Use it in place of a listbox when a row needs its own button |
@@ -190,7 +191,7 @@ A label that does not fit a 28px control truncates with an ellipsis and shows th
 
 ## Icons
 
-Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. Everything else is a text label.
+Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. The assistant composer row uses `paper-plane-tilt` for Send, `chart-bar` for Suggest charts, `rows` for What is sent and `stop` for Stop; its panel header uses `sliders-horizontal` for Provider, key and cost. These actions have an accessible name and matching tooltip. Everything else is a text label.
 
 ## The mark
 
