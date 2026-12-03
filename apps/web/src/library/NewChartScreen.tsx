@@ -4,36 +4,25 @@
  */
 
 import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
-import { newProject, type StudioProject } from '@openstudio/core/project';
-import { referencePatterns } from '@openstudio/core/samples/patterns';
+import type { StudioProject } from '@openstudio/core/project';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { STEP_LABELS } from '../app/routes';
 import { useThemeStore } from '../app/StoreProvider';
-import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
-import { FindDataSection } from '../opendata/FindDataSection';
-import { pendingChartProject } from '../opendata/pending-chart';
-import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
 import type { ThemeStore } from '../store/theme-types';
 import { defaultTheme } from '../themes/theme-library';
-import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
+import { Notice } from '../ui';
+import { ImportBox } from './ImportBox';
 import { LibraryTopBar } from './LibraryTopBar';
-import {
-  CHART_IMPORT_TYPES,
-  importFormat,
-  readChartImportFile,
-  sheetProject,
-} from './new-chart-import';
+import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
+import { PublicDataCard } from './PublicDataCard';
+import { SampleTiles } from './SampleTiles';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { useStartChart } from './use-start-chart';
 
-const INTAKE_TITLE = 'Paste a table or drop a file';
-
-/** The client the search section uses; it reads the API address once, when the screen loads. */
-const openData = createOpenDataClient();
-
+/** The document title and the three authoring steps above intake. */
 function NewChartTopBar() {
   const step = 'type-body-strong inline-flex min-h-topbar items-center border-b-2';
   return (
@@ -51,39 +40,6 @@ function NewChartTopBar() {
         <span className={`${step} border-transparent text-muted`}>{STEP_LABELS.publish}</span>
       </nav>
     </LibraryTopBar>
-  );
-}
-
-function SampleChoices({
-  pending,
-  onChoose,
-}: {
-  pending: boolean;
-  onChoose(project: () => StudioProject): void;
-}) {
-  return (
-    <section aria-labelledby="new-chart-samples">
-      <h2 id="new-chart-samples" className="type-body-strong border-b border-line-strong pb-2">
-        Try a sample
-      </h2>
-      <ul>
-        {referencePatterns.map(({ id, title, description, spec }) => (
-          <li
-            key={id}
-            className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 border-b border-line py-1"
-          >
-            <Button
-              variant="ghost"
-              isDisabled={pending}
-              onPress={() => onChoose(() => newProject(spec))}
-            >
-              {title}
-            </Button>
-            <span className="type-caption text-muted">{description}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -105,7 +61,7 @@ async function fileProject(
 
 /**
  * Calls `onText` with the plain text of a paste anywhere on the page, while mounted. A paste into
- * a text field, such as "Or paste data" or the search field, is left to the browser.
+ * a text field, such as "Your data" or the search field, is left to the browser.
  */
 function usePagePaste(onText: (text: string) => void) {
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
@@ -123,7 +79,6 @@ function usePagePaste(onText: (text: string) => void) {
 
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
-  const [text, setText] = useState('');
   const { themes } = useThemeStore();
   const fromText = async (pasted: string) =>
     isJsonDocument(pasted)
@@ -134,29 +89,21 @@ export function NewChartScreen() {
   const startFromPaste = (pasted: string) =>
     void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) });
   usePagePaste(startFromPaste);
-  const startForAssistant = (request: FindDataRequest, dataset: DatasetSummary) =>
-    start(async () => pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined), {
-      firstSuggestion: false,
-      historyState: { [FIND_DATA_STATE_KEY]: request },
-      callerShowsFailure: true,
-    });
   return (
     <>
       <NewChartTopBar />
-      <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
-        <h1 className="sr-only">New chart</h1>
+      <main className="mx-auto grid w-full max-w-276 gap-8 px-8 py-10">
+        <header className="grid gap-1">
+          <h1 className="type-headline text-ink">New chart</h1>
+          <p className="type-body-large text-ink-2">
+            Bring a table, search public data, or open a sample.
+          </p>
+        </header>
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
-        <FindDataSection
-          client={openData}
-          disabled={pending}
-          onBuild={startForAssistant}
-          onTablePaste={startFromPaste}
-        />
-        <h2 className="sr-only">{INTAKE_TITLE}</h2>
-        <fieldset disabled={pending} aria-busy={pending}>
-          <Dropzone
-            title={INTAKE_TITLE}
-            accept={CHART_IMPORT_TYPES}
+        <div className="flex items-start gap-8">
+          <ImportBox
+            pending={pending}
+            onText={startFromPaste}
             onFile={(file) =>
               void start(() => fileProject(file, chooseSheet, themes), {
                 get firstSuggestion() {
@@ -164,44 +111,15 @@ export function NewChartScreen() {
                 },
               })
             }
-          >
-            <p className="type-caption text-muted">
-              Copy cells from a spreadsheet and paste them anywhere on this page.
-            </p>
-            <p className="type-caption text-muted">
-              CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.
-            </p>
-          </Dropzone>
-        </fieldset>
-        <div className="grid justify-items-start gap-3">
-          <div className="w-full">
-            <Field label="Or paste data" layout="stack">
-              <TextArea
-                label="Or paste data"
-                rows={6}
-                isMono
-                value={text}
-                onChange={setText}
-                isDisabled={pending}
-              />
-            </Field>
-          </div>
-          <Button
-            variant="primary"
-            isDisabled={pending || !text.trim()}
-            onPress={() =>
-              void start(() => fromText(text), { firstSuggestion: !isJsonDocument(text) })
-            }
-          >
-            {pending ? 'Creating chart' : 'Create chart'}
-          </Button>
+          />
+          <PublicDataCard disabled={pending} />
         </div>
         {failure && (
           <Notice tone="danger" title="Could not create the chart">
             {failure}
           </Notice>
         )}
-        <SampleChoices
+        <SampleTiles
           pending={pending}
           onChoose={(buildProject) =>
             void start(

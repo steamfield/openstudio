@@ -19,7 +19,7 @@ export function libraryChart(page: Page, title: string): Locator {
 /** Creates and names a chart through the library's new chart screen. */
 export async function createLibraryChart(page: Page, title: string, text: string): Promise<void> {
   await page.getByRole('link', { name: 'New chart', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(text);
+  await page.getByRole('textbox', { name: 'Your data', exact: true }).fill(text);
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   const initialTitle = 'What does your data show?';
   await expect(page.getByRole('button', { name: `${initialTitle}, document menu` })).toBeVisible();
@@ -96,6 +96,7 @@ export async function libraryEditedTime(page: Page, title: string): Promise<stri
   return (await row.getByText(/^Edited /).last().innerText()).trim();
 }
 
+/** Whether the active library contains a chart with the requested title. */
 export async function hasStoredChartTitle(page: Page, title: string): Promise<boolean> {
   return page.evaluate(
     async ({ dbName, targetTitle }) => {
