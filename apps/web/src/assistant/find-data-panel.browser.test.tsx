@@ -700,6 +700,8 @@ it('Disconnect preserves the plan and does not restart a run when remembered del
   await expect
     .element(panel.getByRole('heading', { name: 'Rent by state', exact: true }))
     .toBeVisible();
+  // The plan shows after the second of the run's three requests; wait for the run's last one.
+  await expect.poll(() => model.bodies.length).toBe(proposalAnswers().length);
   const before = structuredClone(model.bodies);
   const deletion = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
     throw new DOMException('Storage unavailable', 'UnknownError');
