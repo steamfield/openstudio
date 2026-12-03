@@ -5,6 +5,13 @@
  * with no wrapper or spacer, so the page is exactly as tall as its sections. The
  * shared rhythm is in landing.css; each section imports its own styles.
  */
+import Agents from '../components/landing/agents/Agents.astro';
+import Annotate from '../components/landing/annotate/Annotate.astro';
+import Data from '../components/landing/data/Data.astro';
+import Publish from '../components/landing/publish/Publish.astro';
+import Refine from '../components/landing/refine/Refine.astro';
+import Tables from '../components/landing/tables/Tables.astro';
+import Themes from '../components/landing/themes/Themes.astro';
 import Hero from '../components/landing/hero/Hero.astro';
 import Run from '../components/landing/run/Run.astro';
 import Start from '../components/landing/start/Start.astro';
@@ -15,6 +22,13 @@ import '../styles/landing.css';
 
 <BaseLayout title={site.tagline} path="/">
   <Hero />
+  <Data />
+  <Refine />
+  <Annotate />
+  <Tables />
+  <Agents />
+  <Themes />
+  <Publish />
   <Run />
   <Start />
 </BaseLayout>

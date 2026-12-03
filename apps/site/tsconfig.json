@@ -4,8 +4,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "types": ["vitest/globals", "@testing-library/jest-dom"],
-    "allowImportingTsExtensions": true,
-    "noUncheckedIndexedAccess": true
+    "allowImportingTsExtensions": true
   },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": [

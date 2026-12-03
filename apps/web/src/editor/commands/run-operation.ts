@@ -2,6 +2,7 @@
 
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
+import { ASSISTANT_LABEL_PREFIX } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
@@ -33,7 +34,6 @@ const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edi
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
-const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 
 /** The browser's clock and id source that every editor operation runs with. */
 export const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };

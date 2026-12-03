@@ -4,9 +4,10 @@
  * yourself" (a link to the run section), and the license line. The headline's
  * words lift in one after another and the rest follows as `lift-sm`
  * (`@steamfield/ui/reveal`); without JavaScript everything shows as finished.
- * Phase 2 adds the working desk beside the text.
+ * The working desk (`../desk/Desk.astro`) sits beside the text.
  */
 import { site } from '../../../config';
+import Desk from '../desk/Desk.astro';
 import { landingCopy } from '../../../landing/copy';
 import '../../../styles/landing-hero.css';
 ---
@@ -25,5 +26,6 @@ import '../../../styles/landing-hero.css';
         {" "}{landingCopy.license}
       </p>
     </div>
+    <Desk />
   </div>
 </section>

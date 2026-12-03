@@ -20,6 +20,7 @@ import {
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
+import { ASSISTANT_LABEL_PREFIX } from '@openstudio/core/assistant/labels';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import {
@@ -238,7 +239,6 @@ interface UndoTarget {
 }
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
-const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 const NONE_CONNECTION: Connection = { state: 'none' };
 
 // Remembers the tab's last connected provider and model across chart switches in memory only.

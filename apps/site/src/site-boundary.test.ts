@@ -5,7 +5,8 @@
  * `@openstudio/mount` through it. Nothing in the site imports the editor app, the
  * library (it writes the reader's own charts) or the assistant. The site's runtime
  * dependencies are pinned too, since its pages share an origin with the editor.
- * The workspace's own boundary tests don't scan `apps/site`, so this one does.
+ * OpenChart is a direct dependency because `staticSvg` draws the server render with
+ * its static renderer at build time. The workspace's own boundary tests don't scan `apps/site`, so this one does.
  * @vitest-environment node
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -90,6 +91,8 @@ describe('site boundary', () => {
       '@fontsource-variable/schibsted-grotesk',
       '@fontsource/ibm-plex-mono',
       '@fontsource/inter',
+      '@opendata-ai/openchart-core',
+      '@opendata-ai/openchart-vanilla',
       '@openstudio/core',
       '@openstudio/mount',
       '@steamfield/ui',
