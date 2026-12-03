@@ -1,0 +1,212 @@
+# Plan: OpenStudio site (landing page, /docs, /blog)
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.12/shared/scripts/plan_graph.py
+Started: 2026-12-03. Timebox: none. Landing branch: deliver/landing-site (worktree `.claude/worktrees/landing-site`).
+Gate: `bun run lint && bun run typecheck && bun run test && bun run --cwd apps/site check && bun run --cwd apps/site build && bun run --cwd apps/site e2e` (`build` runs the site's build acceptance tests over `dist/` through its own `vitest.build.config.ts`, never the root Vitest projects, which run before the build; the site's `package.json` gains these scripts because the OpenChart site only has a Makefile) (site part measured in phase 1; the editor's own gate is unchanged). Filtered tests: `bunx vitest run --project site <file>`. Typecheck: `bun run --cwd apps/site check`.
+Runner: plain commands.
+Worktree setup: `bun install --frozen-lockfile`.
+
+Design boards: the `OpenStudio site: landing page look and feel` canvas, https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d (Landing page, Docs page, Blog index; charts are real OpenChart renders of the editor sample). Reference build: `/Users/riley/Projects/openchart/site` (read-only), the OpenChart site at https://openchart.steamfield.io.
+
+Status: DRAFT, critiqued 2026-12-03 (devil's-advocate, 10 findings, all folded; see Log). Waiting on sign-off of Decision 1, Decision 2 and the design artifact. Nothing is scaffolded or committed yet.
+
+## Spec
+
+OpenStudio gets a public site in the shape of the OpenChart site: a landing page that shows what the editor does with live, working demos, a `/docs` area for people using and running OpenStudio, and a `/blog`. The readers are a newsroom graphics desk deciding whether to replace Datawrapper or Flourish, the developer who would host it, and coding agents (every docs page is also served as Markdown and listed in `/llms.txt`). The site is a new static Astro app at `apps/site`, started as a copy of `openchart/site` with everything OpenChart-specific removed, because the two products share a design language (the "graphics desk" tokens in `openchart/site/src/styles/global.css` and OpenStudio's `DESIGN.md` are the same palette, fonts and 2px radius) and the OpenChart site already solves search, docs navigation, Markdown export, social cards, consent and analytics.
+
+In scope:
+
+- `apps/site`: Astro 7, static output, React islands, Tailwind 4, Pagefind search, PostHog behind the shared Steamfield consent banner, social cards, sitemap, RSS, `llms.txt` and `llms-full.txt`, light and dark theme. Same `make`-free commands as the rest of the workspace (`bun run --cwd apps/site <script>`).
+- Landing page at `/`: hero plus eight sections (below), each with one honest demo of a shipped feature, drawn by the real OpenStudio packages, with a deep link into the editor where one exists. Nothing on the page claims RFC 12 (shared server and accounts), 13 (hosted publish), 15 (teams), 08 (maps) or 22 (Datawrapper import); a short "Not yet" line in the `run` section names them.
+- `/docs/`: user and operator documentation. Pages come from two places, as on the OpenChart site: the repository's `docs/*.md` files that declare a `section` in frontmatter (`local-mode.md`, `agents.md` today), and site-only MDX pages under `apps/site/src/content/docs/`.
+- `/blog/`: index, post pages, tag pages, RSS, one launch post.
+- Deploy as its own Cloudflare Worker (static assets) per Decision 1.
+
+Out of scope:
+
+- The examples gallery (`/examples/`), the chart catalog pages, the demo registry and tile wall of the OpenChart site. OpenStudio's chart types are documented as one "Chart types" page that links to OpenChart's catalog for engine detail.
+- Any change to how the editor works, apart from the routing change Decision 1 may require and one "Docs" link in the editor's library header (phase 4).
+- Contributor docs (`docs/architecture.md`, `docs/testing.md`, `docs/mcp-architecture.md`, `apps/api/docs/*`) stay repository-only: they have no `section` frontmatter, so the site never loads them.
+- A comparison page against Datawrapper and Flourish. It can be a later blog post once the feature list is checked against both products; a claim we can't back is worse than none.
+
+Assumptions (defaulted; override any of them):
+
+- The site keeps OpenChart's header, footer, docs chrome, search dialog and blog layout, with OpenStudio's mark, name and links, and follows `DESIGN.md`'s six rules and "Do not" list: no kickers, cards or tinted sections, the accent only on focus, the current tab and selection, no left-border selection (the copied docs sidebar's current page changes to weight and an ink rule), and no OpenStudio-side motion on charts (the theme scrub and resize frame redraw through OpenChart). Phase 1 adds a short "Site" section to `DESIGN.md` with the marketing type scale (hero 68/70 Newsreader, section h2 40/44, lede 18/28, body 16/26), the ink-filled primary button the OpenChart site uses, and that the site follows `prefers-color-scheme` (the editor does not). The site's tokens are generated from `apps/web/src/styles/tokens.css` at build time instead of hand-copied, so the two can't drift.
+- Analytics: PostHog on the site with the shared `sf-consent` banner, `site: "openstudio"` on every event, exactly as the OpenChart site does it. The editor stays analytics-free (RFC 19's script policy), which is one reason for Decision 1.
+- The site's typecheck runs `astro check` on TypeScript 6 through the same `npm:@typescript/typescript6` alias the OpenChart site uses, because the workspace's TypeScript 7 has no language-service API for Astro. The workspace's `tsc --noEmit` excludes `apps/site`.
+- The site's code is reformatted to the workspace's Biome style (single quotes) on copy; no second Biome config.
+- Every chart on the site draws through `mountVisualization` (live) or `renderStaticSVG` with the studio theme applied (build-time, for no-JS readers), the two paths the editor and MCP already use. The OpenChart site's `LiveChart.tsx` (openchart-react) is dropped, so no `openchart-react` dependency.
+- The site runs on the workspace's linker. Phase 1 starts with a spike: `astro check` on the TypeScript 6 alias without OpenChart's hoisted-linker `bunfig.toml`, with `skipLibCheck` and an `exclude` for `packages/*/src` so it doesn't type-check package sources under stricter flags. If the alias needs the hoisted linker workspace-wide, the fallback is to type-check `.ts` with the workspace `tsc` and run `astro check` only over `.astro` files; the spike's result is logged before the copy starts.
+- Copy follows `ce:writer` and the OpenChart site's voice: sentence-case imperative headings, no kicker labels, no hype.
+
+Error model: analytics depends on a build-time variable. Under Workers Builds, wrangler `vars` are runtime bindings and never reach `import.meta.env`, so `PUBLIC_POSTHOG_KEY` is set as a Workers Builds build variable, and `tests/build.test.ts` fails a production build (`CF_PAGES_BRANCH`/`WORKERS_CI_BRANCH` is `main`) that has no key, so analytics can't go off silently. PostHog is configured with `cross_subdomain_cookie: false` unless the shared consent banner's `.steamfield.io` cookie is kept, in which case the privacy page discloses that the editor's host receives it.
+
+Build-time content mistakes fail `astro build` with the OpenChart site's typed errors, renamed where they mention OpenChart (`DuplicatePageError`, `UnknownSectionError`, `InvalidRepoDocError`, `PageLocationError`, the blog schema's tag error), each naming the file. A landing island that cannot mount keeps its static server-rendered fallback (the OpenChart site's `StillNote` and `use-load-failed` pattern) and logs once; the page never shows a blank box. A missing PostHog key leaves analytics off. A visitor without JavaScript gets every page's text, every static chart image and working links; only the live controls need scripts.
+
+### Decision 2: what the `run` section may advertise (needs Riley)
+
+`bunx @opendata-ai/openstudio local` and `ghcr.io/tryopendata/openstudio` are what `docs/local-mode.md` documents, but neither resolves publicly today (npm answers not found; ghcr answers 401), and the repository moved to `steamfield/openstudio`. Recommended: publish the npm package and the image (under the names Riley picks; the docs and `package.json` follow) before the site launches, and until then the `run` section shows the hosted editor and "build from source" only. The site's copy reads both names from `config.ts`, so the rename is one edit.
+
+### Decision 1: where the site and the editor live (needs Riley)
+
+Today `studio.steamfield.io` is one Worker serving the editor at the root, and the editor's security model depends on that: API keys the author asks it to remember live in that origin's IndexedDB, and RFC 19 accepted browser-held keys on the condition that every script on the origin is the editor's own, with no analytics or third-party script (`plans/technical/19-ai-assistant.md`, "It sets no connect-src" and the risk table; `apps/web/src/assistant/keys/vault.ts:87` refuses to remember on shared origins). Anything else served from the same origin can read those keys. The site wants PostHog, the consent banner and the GitHub star fetch, so it must not share the editor's origin unless it gives those up.
+
+| Option | Site | Editor | Cost |
+| --- | --- | --- | --- |
+| A (recommended) | `openstudio.steamfield.io`, its own Worker | Stays at `studio.steamfield.io`, unchanged | One new DNS name. Matches `openchart.steamfield.io`, `rr.steamfield.io`, `decks.steamfield.io`, where the product's name is the site's host. Nothing in the editor moves: no lost charts, no callback changes. The README's "Open OpenStudio" link stays right; its project homepage becomes the site |
+| B | `studio.steamfield.io` | Moves to `app.studio.steamfield.io` (Workers custom domains issue a certificate for a second-level name) | The editor's origin changes again. It went live at `studio.steamfield.io` today (commit `7051680`), so few charts are stranded, but anyone who saved one today must Back up all and import. The OpenData connect and OpenRouter sign-in callbacks must be checked on the new origin. The site's landing page needs a small script that forwards old `/#/chart/...` links to the new host, since the hash never reaches the server |
+| C | `studio.steamfield.io` | Moves under `/app/` on the same origin | Charts survive (same origin), but the whole host must stay analytics-free and third-party-script-free forever: no PostHog, no consent banner, no star button on the site. The editor builds with `STUDIO_CSP_SCRIPT_SRC=https://studio.steamfield.io/app/`, which CI already tests for a nested path |
+
+Costs missing from the first draft, all of them A's: `studio.` and `openstudio.` differ by one word, so the site's header says "Open the editor" and the editor's library links back as "About OpenStudio"; `studio.steamfield.io` is today's indexed homepage (`package.json` `homepage`), so the editor gains `<link rel="canonical">` to the site and `<meta name="robots" content="noindex">` on every entry but the library, and `homepage` moves to the site. Under C, note that `vault.ts:85-88` refuses Remember only on `*.github.io`; nothing in code would stop keys being remembered on a host that also serves the site, so C needs that guard too. (B's `app.studio.steamfield.io` is a third-level name; Workers custom domains still issue its certificate.)
+
+Phases 1 to 3 are the same under every option. Phase 4 is written for A and changes only in its deploy lane under B or C.
+
+## Landing page
+
+The OpenChart landing page is a sequence of full-width sections, each a one-sentence imperative h2 and one working demo, ending in an install block. OpenStudio's follows that rhythm. The story is the product's own claim from `plans/README.md`: a chart is a document, and every control, the assistant and an outside agent all edit it through the same operations.
+
+| Id | Heading (proposed copy) | Demo | Built from |
+| --- | --- | --- | --- |
+| `desk` (hero) | h1: "Newsroom charts, made in the browser and kept where you choose." Lede: import a spreadsheet, refine by clicking the chart, publish PNG, SVG or a self-contained embed; hosted, static on your own host, or as files with local mode; no accounts, no seats. Primary "Open the editor", secondary "Run it yourself" | A small working desk: the real chart on its paper, a Theme list (Clarity, Broadsheet, Wire), and the Undo button whose description names the last step ("Apply theme “Broadsheet”", the operation's real label) | `studio-demo.ts` over `@openstudio/core` operations and `@openstudio/mount` |
+| `data` | "Paste a table, or search public data" | A paste box with a sample CSV and the suggested charts for it; a second tab shows the public-data search with a deep link to `#/new/find?q=` | core's import reader and chart-type suggestions; the find screen's link |
+| `refine` | "Click any part of the chart to change it" | Clicking the title, an axis or a line selects it on the chart and shows its fields | mount's selection; the fields drawn from the editor's own labels |
+| `annotate` | "Point out what matters" | A highlight and a text note on the revenue chart, with the Annotate fields beside it | mount, annotation operations |
+| `tables` | "Publish a table when a chart is the wrong answer" | A searchable table with an inline bar column, drawn by OpenChart | mount (table spec) |
+| `agents` | "Ask the assistant in the editor, or connect your own agent" | Two panes: the in-browser assistant (your own key, held in the browser) and a scripted Claude Code session over MCP in local mode, with the editor's Undo list filling with "2 changes (Claude Code)"-style steps. No network | OpenChart site's `AgentSession` pattern; labels from `docs/agents.md` |
+| `themes` | "Set your house style in a theme" | The same chart in Clarity, Broadsheet and Wire, redrawn by OpenChart on a click; copy says a theme is a file you share, since the theme library is per browser today | `BUILT_IN_THEMES` through mount |
+| `publish` | "Check it at phone width, then export" | Phone and Desktop widths, then PNG, SVG, CSV and Embed folder buttons that download real files | mount, core's export functions, `@openstudio/embed`'s built runtime for the embed folder |
+| `run` | "Run it in the browser, from your own host, or as files on your laptop" | Tabs: hosted link; host the static build; local mode (per Decision 2). Then one "Not yet" line: a shared server with accounts, hosted publish, maps and Datawrapper import | Static, from `docs/local-mode.md` and README Deployment |
+
+The editor can't be iframed into the site (`apps/web/public/_headers` sets `X-Frame-Options: SAMEORIGIN`), which is why the demos are built from the packages; each section ends with a link into the editor at the matching screen.
+
+## Docs
+
+Areas and sections (proposed; `config.ts` `docsAreas`):
+
+| Area | Sections | First pages |
+| --- | --- | --- |
+| Guides | Get started, The editor, Working with agents | Introduction; Your first chart; Where your charts are saved (browser storage, Back up all, moving hosts); Data; Public data; Visualize; Annotate; Tables; Publish and embed; Themes; The assistant; `agents.md` |
+| Running OpenStudio | Local mode, Self-hosting | `local-mode.md`; Docker; Hosting the static build |
+| Reference | Chart types, Operations, Project format | Chart types (links to OpenChart's catalog); the operation list (generated from the registry, as MCP's `list_operations` reads it); `.studio.json` format |
+
+Guide pages are written from `README.md`, `docs/authoring.md` and the product plans, checked against the editor, with screenshots taken from the running editor at build time only if phase 3's review asks for them.
+
+## Contracts (scaffold commit)
+
+Phase 1 is the copy itself, done inline, so its "scaffold" is the pruned site. Layout after phase 1:
+
+    apps/site/
+      astro.config.mjs        integrations, Markdown pipeline, site URL; wiring only
+      wrangler.jsonc          the site Worker: assets from dist/, custom domain per Decision 1
+      src/config.ts           product name, URL, editor URL, nav, footer, islands, docsAreas, blogTags
+      src/landing/copy.ts     LANDING_SECTION_IDS, headline, lede and every section heading
+      src/landing/<id>.ts     one section's data (sample CSV, scripted session, theme list)
+      src/components/landing/<id>/   one directory per section: the .astro section and its island
+      src/components/shared/  FigureFrame, LiveChart, StillNote, CopyText, InstallCommand, SectionHead (kept from OpenChart)
+      src/lib/studio-demo.ts  the only landing module that imports @openstudio/*: builds the sample project, runs an operation, returns the next project and its undo label
+      src/lib/{docs,blog,collection,repo-docs,repo-markdown,search-index,og,analytics,consent,stars}.ts   kept from OpenChart, OpenChart names removed
+      src/layouts/            BaseLayout, DocsLayout, BlogLayout, SiteHeader, SiteFooter, BrandMark
+      src/pages/              index, docs, blog, llms files, og cards, robots, 404
+      src/content/docs/       site-only docs pages
+      src/content/blog/       posts
+      tests/build.test.ts     build acceptance over dist/
+      e2e/                    Playwright specs over the built site
+
+`src/lib/studio-demo.ts`'s interface is written in the phase 1 scaffold, not left to a later brief: `sampleProject(id)`, `runOperation(project, call) -> { project, label }` (the label is the operation's own undo label), `specFor(project, { theme, width })` (the project to a spec with the studio theme applied, through `prepareSpec`), and `staticSvg(project, options)` for build time. A boundary test in `apps/site/src/site-boundary.test.ts` fails on any `@openstudio/*` import outside `src/lib/studio-*.ts` and `src/pages/docs/reference/` (the generated operation list is the second allowed reader), since `workspace-boundary.test.ts` doesn't scan `apps/site`.
+
+`src/lib/studio-demo.ts` is the seam between the site and the editor's packages: islands call it, it calls `@openstudio/core`'s public operations and `@openstudio/mount`, and nothing else in the site imports `@openstudio/*`. That keeps the site off the editor's internals (`apps/web` is never imported) and lets the workspace boundary tests stay as they are.
+
+## Phases
+
+### Phase 1: the pruned site, building and deployable locally (MVP)
+
+Demo: `bun run --cwd apps/site dev`, then open `/` (hero with both buttons, the `run` section, header, footer, theme toggle), `/docs/` (Local mode and Working with an agent rendered from `docs/`), `/blog/` (one placeholder post), Cmd+K search, `/llms.txt`, `/blog/rss.xml`.
+
+Test cases:
+
+- Build fails with `UnknownSectionError` naming the file when a docs page declares a section not in `docsAreas`.
+- `docs/local-mode.md` and `docs/agents.md` build as pages once given `section` frontmatter; `docs/architecture.md` and `docs/testing.md` do not appear in `dist/`, the sitemap, search or `llms.txt`.
+- A relative link from `docs/agents.md` to `mcp-architecture.md` (not published) is rewritten to the file on GitHub under `steamfield/openstudio`; a link to `local-mode.md` goes to its docs page.
+- Every built page's visible text names OpenStudio, and no page's text says "OpenChart" outside links to the OpenChart site, the "Built on OpenChart" line and the chart-types reference page (scoped to page text, not bundled JS or the mark).
+- `docs/agents.md`'s link to `../apps/api/docs/mcp.md` (outside `docs/`) is rewritten to that file on GitHub.
+- A production build with no `PUBLIC_POSTHOG_KEY` fails, naming the variable; a preview build without it passes with analytics off.
+- At 360px wide, `/`, a docs page and a post have no horizontal overflow, and the hero's buttons are at least 44px tall (Playwright, since it is layout at a viewport).
+- The site boundary test fails on an `@openstudio/*` import outside `src/lib/studio-*.ts` and the reference route.
+- The header links Docs, Blog and GitHub, and the primary button goes to the editor URL from `config.ts`.
+- `/llms.txt` lists every docs page's Markdown URL; `/docs/<id>.md` serves each one.
+- The blog index lists the post; its RSS item has an absolute URL on the site's host.
+- With `PUBLIC_POSTHOG_KEY` unset the built pages load no PostHog script; with it set, events carry `site: "openstudio"`.
+- Only components named in `site.islands` hydrate, and only on `/`.
+- The 404 page is served for an unknown path, and the site's `_headers` and `_redirects` are checked under `wrangler dev`.
+- axe finds no violations on `/`, a docs page and a post, in both themes.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | apps/site/, package.json, bun.lock, vitest.config.ts, tsconfig.json, biome.json, DESIGN.md, docs/local-mode.md, docs/agents.md, .github/workflows/ | openchart/site, DESIGN.md, brand/README.md | apps/site/tests/build.test.ts, apps/site/e2e/ | opus | pending | | phase 1 test cases pass and the gate is green |
+
+Lane 1/a runs inline in the landing worktree (one unit of mechanical work across interlocked files; splitting it would make every lane need every file). It is L, so it runs in this order with a commit after each: (1) spikes: `astro check` on TS6 without the hoisted linker, Biome over `.astro` files, and a Workers Builds dry run (`wrangler deploy --dry-run` with assets and a build-time variable); (2) copy and prune; (3) rebrand and `DESIGN.md` Site section; (4) tests and CI.
+
+#### Lane a brief
+
+- Goal: copy `openchart/site` to `apps/site`, delete what doesn't apply, rebrand it as OpenStudio, and get it building, tested and checked inside the workspace.
+- Interface: `site` in `src/config.ts` gains `editorUrl` (the editor's URL under Decision 1) and keeps the OpenChart shape otherwise. `docsAreas` and `blogTags` are replaced with OpenStudio's.
+- Behavior: delete `src/pages/examples/`, `src/pages/tiles/`, `src/pages/fixtures/`, `src/components/gallery/`, `src/components/demo/` (unless a docs page needs `<Demo>`), `src/demos/`, `src/content/docs/*` (OpenChart catalog), `src/content/blog/*`, `src/lib/gallery*.ts`, `src/lib/demo/` (kept only if `<Demo>` is kept), every landing section directory except the shared parts listed in Contracts, and the Ladle link map in `repo-link-targets.ts`. Replace `public/brand/` and favicons from the repository's `brand/`. Keep the search, docs, blog, og, llms, analytics, consent and star code with OpenChart names changed. The repository for GitHub links is `steamfield/openstudio`.
+- Entry points: `astro.config.mjs` (the `@datasets` alias goes), `src/config.ts`, `BaseLayout` (title, OG, analytics `site` value), `SiteHeader`/`SiteFooter`, `src/lib/og.ts` (card text and mark), `src/pages/llms*.ts`, `src/lib/repo-link-targets.ts`, `tests/build.test.ts` and `tests/deploy.test.mjs` (both reference OpenChart pages that go away), the root `vitest.config.ts` (a `site` project) and root `tsconfig.json` (exclude `apps/site`).
+- Invalid inputs: a repository doc without `section` stays unpublished; a docs page with an unknown section, a duplicate page id or an unresolvable link fails the build naming the file; a post with an unknown tag fails the blog schema naming the valid ones.
+- Mutations the tests must catch: a contributor doc (`docs/testing.md`) published by accident; a leftover OpenChart page or link (an `/examples/` link in the footer); an island hydrating outside `/`; analytics loading without a key.
+- Decisions already made: the Assumptions above.
+- Out of scope: the landing sections other than the hero shell and `run` (phase 2), new docs pages beyond an Introduction stub (phase 3), the deploy (phase 4).
+- Done when: the phase 1 test cases pass, `bun run --cwd apps/site build` and `e2e` pass, and the editor's gate (`bun run lint && bun run typecheck && bun run test`) is still green.
+
+### Phase 2: the landing sections
+
+Demo: `/` shows the hero desk and all eight sections working, with static fallbacks when JavaScript is off.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/site/src/components/landing/desk/, apps/site/src/components/landing/data/, apps/site/src/landing/desk.ts, apps/site/src/landing/data.ts | contracts, src/lib/studio-demo.ts | apps/site/src/components/landing/desk/desk.test.tsx, apps/site/src/components/landing/data/data.test.tsx | opus | pending | | desk and data tests pass |
+| b | M | apps/site/src/components/landing/refine/, apps/site/src/components/landing/annotate/, apps/site/src/components/landing/tables/, apps/site/src/landing/refine.ts, apps/site/src/landing/annotate.ts, apps/site/src/landing/tables.ts | contracts, src/lib/studio-demo.ts | apps/site/src/components/landing/refine/refine.test.tsx, apps/site/src/components/landing/annotate/annotate.test.tsx, apps/site/src/components/landing/tables/tables.test.tsx | opus | pending | | refine, annotate and tables tests pass |
+| c | M | apps/site/src/components/landing/agents/, apps/site/src/landing/agents.ts | contracts, openchart/site agents section | apps/site/src/components/landing/agents/agents.test.tsx | sonnet | pending | | agents tests pass |
+| d | M | apps/site/src/components/landing/themes/, apps/site/src/components/landing/publish/, apps/site/src/landing/themes.ts, apps/site/src/landing/publish.ts | contracts, openchart/site responsive and publish sections | apps/site/src/components/landing/themes/themes.test.tsx, apps/site/src/components/landing/publish/publish.test.tsx | opus | pending | | themes and publish tests pass |
+
+(Scaffold: `src/lib/studio-demo.ts` implemented, `copy.ts` with every heading, `index.astro` wiring every section, `site.islands` updated, and the section tests. Lanes pair sections that share one demo mechanism: theme redraw and width redraw both go through `specFor`. Full briefs are written during phase 1.)
+
+### Phase 3: docs pages and the launch post
+
+Demo: every page in the Docs table above renders, searches and exports to Markdown; the launch post is on `/blog/`.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/site/src/content/docs/get-started/, apps/site/src/content/docs/editor/ | README.md, docs/authoring.md | apps/site/tests/docs-pages.ts | opus | pending | | every Guides page builds, links resolve |
+| b | M | apps/site/src/content/docs/running/, apps/site/src/content/docs/reference/, apps/site/src/pages/docs/reference/, apps/site/src/lib/studio-operations.ts | docs/local-mode.md, packages/core/src/operations/ | apps/site/tests/docs-pages.ts | opus | pending | | Running and Reference pages build; the operation list matches the registry |
+| c | S | apps/site/src/content/blog/ | plans/README.md | apps/site/src/content/blog-schema.test.ts | opus | pending | | the launch post passes the blog schema and Riley has read it |
+
+### Phase 4: deploy and the editor's link to the site
+
+Demo: the site served by `wrangler dev` with production headers; the editor's library shows an "About OpenStudio" link to the site, and the editor's non-library entries carry `noindex` and a canonical to the site.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | S | apps/site/wrangler.jsonc, apps/site/public/_headers, apps/site/public/_redirects, apps/site/tests/deploy.test.mjs, README.md, AGENTS.md | wrangler.jsonc, README.md Deployment | apps/site/tests/deploy.test.mjs | opus | pending | | headers, redirects and 404 pass under `wrangler dev` |
+| b | S | apps/web/src/library/, apps/web/index.html, package.json | DESIGN.md | apps/web/src/library/about-link.browser.test.tsx | sonnet | pending | | the library's About link test passes and the editor gate is green |
+
+Pending user actions after merge (only Riley can do these): create the `openstudio-site` Worker in Cloudflare Workers Builds with root directory `apps/site`; add the custom domain; add the site to the Steamfield product registry and privacy page; verify the domain in Search Console.
+
+## Log
+
+- 2026-12-03: plan drafted from the request and the OpenChart site; routing options checked against `wrangler.jsonc`, `apps/web/src/assistant/keys/vault.ts` and RFC 19.
+- 2026-12-03: devil's-advocate critique (product and design first), 10 findings, each checked against the code; all held and are folded in:
+  1. Self-hosting and shared-house-style claims outran what ships (RFC 12, 13, 15 are product plans only; themes are per browser; local mode is single-user on 127.0.0.1). Copy narrowed, a "Not yet" line added. The npm package and ghcr image don't resolve publicly (checked: npm not found, ghcr 401), which became Decision 2.
+  2. Invented labels: agent steps are labelled "… (Claude Code)" (`docs/agents.md:64`), not "Claude: …"; the hero now uses the theme operation's real label. The in-browser assistant is now in the `agents` section; "AI-first" dropped from the lede.
+  3. Tables, public-data search and annotations were shipped but missing: added as sections (`tables`, `annotate`, the `data` tab). The editor can't be iframed (`X-Frame-Options: SAMEORIGIN`), so each section deep-links into the editor. Docs gained "Where your charts are saved", Public data, Annotate and Tables.
+  4. No design rulebook covered the site: the Assumptions now bind it to `DESIGN.md`'s rules, add a Site section to `DESIGN.md`, and generate tokens from `tokens.css`.
+  5. Decision 1 costs completed (near-identical hosts, SEO and canonical, the PostHog cookie on `.steamfield.io`); the vault guard is `*.github.io`-only, noted under C.
+  6. The OpenChart site is a Pages project, not a Worker: build-time `PUBLIC_POSTHOG_KEY` must be a Workers Builds build variable, with a failing test for a keyless production build.
+  7. `astro check` on TS6 would type-check package sources and may need the hoisted linker: spiked first in phase 1, with a fallback.
+  8. The `studio-demo.ts` seam is now specified in the scaffold and enforced by a site boundary test; charts draw through mount or the static renderer only, and openchart-react is dropped.
+  9. Test-case gaps filled (gate order, page-text scoping, the `../apps/api` link, a 360px overflow case, the editor link's browser test).
+  10. Lane 1/a resized to L and ordered spikes-first; phase 2 lanes regrouped by shared mechanism with tests and done-when filled; phase 4 now depends on phase 1 only.
