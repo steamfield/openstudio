@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, and the model picker in the footer.">
+<meta name="description" content="The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, with the model and what is sent in the same row.">
 <title>Assistant, one composer with suggested charts</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -32,7 +32,7 @@ body{margin:0}
   </header>
 
   <aside id="assistant" aria-label="Assistant" style="display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
-      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></header>
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><span style="display: inline-flex; align-items: center"><button type="button" aria-label="Provider, key and cost" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs, 2px); background: transparent; color: var(--ink-2); cursor: pointer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" ><path d="M2 5h7M13 5h1M2 11h1M7 11h7"/><circle cx="11" cy="5" r="1.75"/><circle cx="5" cy="11" r="1.75"/></svg></button><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></span></header>
       <div role="log" aria-label="Conversation" style="display: flex; flex: 1; flex-direction: column; gap: var(--space-3); min-height: 0; padding: var(--space-3); overflow: auto">
         <div role="group" aria-label="Suggested charts" style="display: flex; flex-direction: column; gap: var(--space-2)">
           <div style="display: flex; align-items: baseline; justify-content: space-between"><h3 style="margin: 0; font: 600 12px/16px var(--font-sans)">Suggested charts</h3><button class="os-btn-text" type="button">Clear suggestions</button></div>
@@ -40,20 +40,24 @@ body{margin:0}
           <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Pick a chart to open it in the editor.</p>
         </div>
       </div>
-      <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line-strong); ">
-        
-        <label style="display: block"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Request</span><textarea class="os-textarea" rows="3" placeholder="Ask for a change, or ask about the data" style="">Which states gained the most since 2023?</textarea></label>
-        <p class="os-field-help" style="margin: 0">Enter sends. Shift+Enter starts a new line.</p>
-        <div style="display: flex; align-items: center; gap: var(--space-2)"><button class="os-btn-text" type="button" style="margin-right: auto">See what is sent</button><button class="os-btn" type="button">Suggest charts</button><button class="os-btn" type="button">Send</button></div>
-        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">No rows are sent. A suggestion sends the column names and types.</p>
-        
-        <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
+      <div style="position: relative; padding: var(--space-3); border-top: 1px solid var(--line-strong)">
+        <div role="dialog" aria-label="What is sent" style="position: absolute; left: var(--space-3); right: var(--space-3); bottom: calc(100% - 4px); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-strong); background: var(--canvas); box-shadow: 0 4px 16px rgb(0 0 0 / 0.12)">
+          <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
+          <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Off: the column names and types are sent, no rows.</p>
+          <div><button class="os-btn-text" type="button">See exactly what is sent</button></div>
+        </div>
+        <div style="display: flex; flex-direction: column; background: var(--canvas); border: 1px solid var(--line-control)">
+          
+          <label style="display: block"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Request</span><textarea rows="2" placeholder="Ask for a change, or ask about the data" style="display: block; box-sizing: border-box; width: 100%; padding: var(--space-2); border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: inherit">Which states gained the most since 2023?</textarea></label>
+          <div style="display: flex; align-items: center; gap: 2px; padding: 0 4px 4px 4px">
+            <button type="button" aria-haspopup="listbox" aria-label="Model" style="display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 6px; border: 0; background: transparent; font: 500 12px/16px var(--font-sans); cursor: pointer; color: var(--ink-2)"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">DeepSeek V4.1 Flash</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" style="flex: none"><path d="M4 6l4 4 4-4"/></svg></button>
+            <span style="flex: 1"></span>
+            <button type="button" aria-label="What is sent: no rows" aria-expanded="true" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs, 2px); background: transparent; color: var(--ink-2); cursor: pointer; background: var(--panel); color: var(--ink)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" ><rect x="2" y="3" width="12" height="10"/><path d="M2 6.5h12M2 10h12M6 3v10"/></svg></button>
+            <button type="button" aria-label="Suggest charts" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs, 2px); background: transparent; color: var(--ink-2); cursor: pointer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" ><path d="M3 13V8.5M8 13V3M13 13V6"/></svg></button>
+            <button type="button" aria-label="Send"  style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs, 2px); background: transparent; color: var(--ink-2); cursor: pointer; background: var(--accent); color: var(--canvas)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" ><path d="M8 13V3.5M4 7l4-4 4 4"/></svg></button>
+          </div>
+        </div>
       </div>
-      <footer style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
-        <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Model"><span style="color: var(--ink)">DeepSeek: DeepSeek V4.1 Flash</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
-        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">This conversation: $0.005</p>
-        <div style="display: flex; align-items: center; gap: var(--space-2)"><p style="flex: 1; margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">OpenRouter key ••••c9cb, remembered on this device</p><button class="os-btn-text" type="button">Forget key</button></div>
-      </footer>
   </aside>
 
   <main style="display: flex; flex-direction: column; min-width: 0; min-height: 0">

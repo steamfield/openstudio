@@ -280,32 +280,46 @@ page('FindData', 'Public data, results and a selected dataset', 'The public-data
 
 # ---- The editor's Data step with the assistant panel ----
 
-def composer(value, actions, caption, focused=False, blocked=None, note=None, placeholder='Ask for a change, or ask about the data'):
-    ring = 'outline: 2px solid var(--accent); outline-offset: 2px' if focused else ''
-    wash = 'background: var(--accent-wash)' if note else ''
-    return f'''      <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line-strong); {wash}">
-        {f'<p style="margin: 0; color: var(--ink)">{note}</p>' if note else ''}
-        <label style="display: block"><span style="{SR}">Request</span><textarea class="os-textarea" rows="3" placeholder="{placeholder}" style="{ring}">{value}</textarea></label>
-        <p class="os-field-help" style="margin: 0">Enter sends. Shift+Enter starts a new line.</p>
-        <div style="display: flex; align-items: center; gap: var(--space-2)">{actions}</div>
-        <p style="margin: 0; {META}">{caption}</p>
-        {f'<p style="margin: 0; color: var(--ink); font-size: 12px; line-height: 16px">{blocked}</p>' if blocked else ''}
-        <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
-      </div>'''
+def icon(d, extra=''):
+    return f'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" {extra}>{d}</svg>'
 
-def footer(model, cost=None):
-    chosen = 'color: var(--ink)' if model else 'color: var(--muted)'
-    return f'''      <footer style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
-        <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Model"><span style="{chosen}">{model or 'Choose a model'}</span>{CARET}</button>
-        {f'<p style="margin: 0; {META}">This conversation: {cost}</p>' if cost else ''}
-        <div style="display: flex; align-items: center; gap: var(--space-2)"><p style="flex: 1; margin: 0; {META}">OpenRouter key ••••c9cb, remembered on this device</p><button class="os-btn-text" type="button">Forget key</button></div>
-      </footer>'''
+I_SEND = icon('<path d="M8 13V3.5M4 7l4-4 4 4"/>')
+I_SUGGEST = icon('<path d="M3 13V8.5M8 13V3M13 13V6"/>')
+I_SENT = icon('<rect x="2" y="3" width="12" height="10"/><path d="M2 6.5h12M2 10h12M6 3v10"/>')
+I_SETTINGS = icon('<path d="M2 5h7M13 5h1M2 11h1M7 11h7"/><circle cx="11" cy="5" r="1.75"/><circle cx="5" cy="11" r="1.75"/>')
+IBTN = 'display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs, 2px); background: transparent; color: var(--ink-2); cursor: pointer'
 
-def panel(body, foot):
+def composer(value, model=None, context=None, suggest=False, focused=False, popover=False, tip=None, placeholder='Ask for a change, or ask about the data'):
+    """One box: the request, then a single row with the model, what is sent, and the actions."""
+    edge = 'border: 1px solid var(--accent); box-shadow: 0 0 0 1px var(--accent)' if focused else 'border: 1px solid var(--line-control)'
+    can = bool(model)
+    send = f'background: var(--accent); color: var(--canvas)' if can else 'background: var(--panel); color: var(--muted)'
+    pick = 'color: var(--ink-2)' if model else 'color: var(--accent); font-weight: 600'
+    pop = f"""<div role="dialog" aria-label="What is sent" style="position: absolute; left: var(--space-3); right: var(--space-3); bottom: calc(100% - 4px); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-strong); background: var(--canvas); box-shadow: 0 4px 16px rgb(0 0 0 / 0.12)">
+          <label class="os-choice"><span class="os-switch" role="switch" aria-checked="false"></span><span>Send rows for this chart</span></label>
+          <p style="margin: 0; {META}">Off: the column names and types are sent, no rows.</p>
+          <div><button class="os-btn-text" type="button">See exactly what is sent</button></div>
+        </div>""" if popover else ''
+    tipbox = f'<span role="tooltip" style="position: absolute; right: var(--space-3); bottom: 52px; padding: 4px 8px; background: var(--ink); color: var(--canvas); font: 500 11px/14px var(--font-sans)">{tip}</span>' if tip else ''
+    return f"""      <div style="position: relative; padding: var(--space-3); border-top: 1px solid var(--line-strong)">
+        {pop}{tipbox}
+        <div style="display: flex; flex-direction: column; background: var(--canvas); {edge}">
+          {f'<p style="margin: 0; padding: var(--space-2) var(--space-2) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; {META}">{context}</p>' if context else ''}
+          <label style="display: block"><span style="{SR}">Request</span><textarea rows="2" placeholder="{placeholder}" style="display: block; box-sizing: border-box; width: 100%; padding: var(--space-2); border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: inherit">{value}</textarea></label>
+          <div style="display: flex; align-items: center; gap: 2px; padding: 0 4px 4px 4px">
+            <button type="button" aria-haspopup="listbox" aria-label="Model" style="display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 6px; border: 0; background: transparent; font: 500 12px/16px var(--font-sans); cursor: pointer; {pick}"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{model or 'Choose a model'}</span>{icon('<path d="M4 6l4 4 4-4"/>', 'style="flex: none"')}</button>
+            <span style="flex: 1"></span>
+            <button type="button" aria-label="What is sent: no rows" aria-expanded="{'true' if popover else 'false'}" style="{IBTN}{'; background: var(--panel); color: var(--ink)' if popover else ''}">{I_SENT}</button>
+            {f'<button type="button" aria-label="Suggest charts" style="{IBTN}">{I_SUGGEST}</button>' if suggest else ''}
+            <button type="button" aria-label="Send" {'' if can else 'aria-disabled="true"'} style="{IBTN}; {send}">{I_SEND}</button>
+          </div>
+        </div>
+      </div>"""
+
+def panel(body):
     return f'''  <aside id="assistant" aria-label="Assistant" style="display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
-      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant">{CLOSE}</button></header>
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font: 600 13px/18px var(--font-sans)">Assistant</h2><span style="display: inline-flex; align-items: center"><button type="button" aria-label="Provider, key and cost" style="{IBTN}">{I_SETTINGS}</button><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Close the assistant">{CLOSE}</button></span></header>
 {body}
-{foot}
   </aside>'''
 
 def recipe():
@@ -336,13 +350,13 @@ def assistant_ready():
     body = f'''      <ol aria-label="Find data steps" style="display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: var(--space-3); list-style: none; border-bottom: 1px solid var(--line)">{steps}</ol>
       <p style="margin: 0; padding: var(--space-3); {META}">Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to your model provider.</p>
       <div style="flex: 1"></div>
-{composer('Median household income by state', '<button class="os-btn-text" type="button" style="margin-right: auto">See what is sent</button><button class="os-btn" type="button" disabled>Send</button>', 'No rows are sent.', focused=True, blocked='Choose a model to send.', note='Ready when you are. This request uses <strong style="font-weight: 600">State Median Household Income (ACS)</strong>. Edit it, choose a model below, then send.', placeholder='Describe the data you want')}'''
+{composer('Median household income by state', context='Dataset: State Median Household Income (ACS)', focused=True, placeholder='Describe the data you want')}'''
     desk = '''    <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-8)">
       <h2 style="margin: 0; font: 500 20px/26px var(--font-display); letter-spacing: -0.01em">This chart is waiting for its data</h2>
       <p style="margin: 0; max-width: 44ch; color: var(--ink-2); font-size: 14px; line-height: 20px">Its rows appear here when you use the assistant's data plan. To use your own data instead, paste a table or choose Import data.</p>
       <div style="padding-top: var(--space-2)"><button class="os-btn" type="button">Import data</button></div>
     </div>'''
-    return editor('State Median Household Income (ACS)', panel(body, footer(None)), desk)
+    return editor('State Median Household Income (ACS)', panel(body), desk)
 
 page('AssistantReady', 'Assistant, set up and waiting for the author', 'A chart opened from a public dataset after OpenData and a model are connected: the request sits in the one composer, no model is chosen and nothing has been sent.', assistant_ready())
 
@@ -360,11 +374,11 @@ def assistant_composer():
           <p style="margin: 0; {META}">Pick a chart to open it in the editor.</p>
         </div>
       </div>
-{composer('Which states gained the most since 2023?', '<button class="os-btn-text" type="button" style="margin-right: auto">See what is sent</button><button class="os-btn" type="button">Suggest charts</button><button class="os-btn" type="button">Send</button>', 'No rows are sent. A suggestion sends the column names and types.')}'''
+{composer('Which states gained the most since 2023?', model='DeepSeek V4.1 Flash', suggest=True, popover=True)}'''
     head = ''.join(f'<th scope="col" style="text-align: {a}">{t}</th>' for t, a in [('State', 'left'), ('2023', 'right'), ('2024', 'right')])
     rows = ''.join(f'<tr><th class="os-grid-row" scope="row">{i + 1}</th><td>{s}</td><td class="is-number">{a}</td><td class="is-number">{b}</td></tr>' for i, (s, a, b) in enumerate(GRID))
     desk = f'''    <div class="os-deskbar"><span style="color: var(--muted); font-size: 12px; line-height: 16px">51 rows, 3 columns</span><div class="os-deskbar-end"><button class="os-btn" type="button">Import data</button></div></div>
     <div style="overflow: auto; padding: var(--space-4)"><table class="os-grid" role="grid" aria-label="Data editor"><thead><tr><th class="os-grid-row" scope="col"></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'''
-    return editor('State Median Household Income (ACS)', panel(body, footer('DeepSeek: DeepSeek V4.1 Flash', '$0.005')), desk)
+    return editor('State Median Household Income (ACS)', panel(body), desk)
 
-page('AssistantComposer', 'Assistant, one composer with suggested charts', 'The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, and the model picker in the footer.', assistant_composer())
+page('AssistantComposer', 'Assistant, one composer with suggested charts', 'The Data step with data: one request field at the foot of the panel with Send and Suggest charts, the suggested charts above it, with the model and what is sent in the same row.', assistant_composer())
