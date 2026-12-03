@@ -68,22 +68,21 @@ On Linux CI, install browsers with `bunx playwright install --with-deps chromium
 
 ## Deployment
 
-The hosted editor is served by Cloudflare Pages at [studio.steamfield.io](https://studio.steamfield.io/), from the root of its own host. A host of its own matters: browser storage is per origin, and the editor only remembers connected services (OpenRouter, OpenData) on an origin that serves nothing else. On a shared `*.github.io` origin it keeps them for the tab only.
+The hosted editor is served by Cloudflare Workers static assets at [studio.steamfield.io](https://studio.steamfield.io/), from the root of its own host. A host of its own matters: browser storage is per origin, and the editor only remembers connected services (OpenRouter, OpenData) on an origin that serves nothing else. On a shared `*.github.io` origin it keeps them for the tab only.
 
 Charts live in the browser's storage for the address they were made at, so charts made at the earlier `tryopendata.github.io/openstudio/` address don't appear here. To move them, open the old address, use **Back up all** on the library, then **Import projects** with that `.zip` at the new address. Keep the old address up until people have moved.
 
-Cloudflare Pages builds `main` through its GitHub integration. Project settings:
+Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and deploys `main`. The Worker has no script: [`wrangler.jsonc`](wrangler.jsonc) serves `apps/web/dist` as static assets. Worker settings:
 
 | Setting | Value |
 | --- | --- |
-| Framework preset | None |
 | Build command | `bun run build` |
-| Build output directory | `apps/web/dist` |
+| Deploy command | `npx wrangler deploy` (reads `wrangler.jsonc`) |
 | Root directory | (repository root) |
-| Environment variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24` |
+| Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24` |
 | Custom domain | `studio.steamfield.io` |
 
-The build needs no `STUDIO_CSP_SCRIPT_SRC`: at the root of its own host the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets response headers. It adds no long-lived cache rule for `assets/`, because Pages answers a missing file with `index.html`. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the project's Deployments list in Cloudflare, or revert the commit on `main`.
+The build needs no `STUDIO_CSP_SCRIPT_SRC`: at the root of its own host the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets response headers. It adds no long-lived cache rule for `assets/`; Workers answers a missing file with a real 404 (there is no `index.html` fallback), and its default revalidation with an ETag keeps repeat loads cheap. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the Worker's Deployments list in Cloudflare, or revert the commit on `main`.
 
 Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs, so the build also works beneath a path. To serve it from another static host, serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Beneath a path on a shared host, build with `STUDIO_CSP_SCRIPT_SRC=https://host/path/` so scripts are limited to the editor's own directory. Development, preview and QA servers are local tools.
 

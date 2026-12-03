@@ -17,7 +17,7 @@ Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`
 The macOS and Linux binary runs without Bun:
 
 ```sh
-curl -fsSL https://github.com/tryopendata/openstudio/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
 ~/.local/bin/openstudio local
 ```
 
@@ -27,7 +27,7 @@ The macOS binary is unsigned. The installer uses curl, which does not add a
 quarantine attribute.
 
 For a browser download, choose your OS and CPU from
-[Releases](https://github.com/tryopendata/openstudio/releases). On macOS, replace
+[Releases](https://github.com/steamfield/openstudio/releases). On macOS, replace
 `<arch>` with `arm64` (Apple Silicon) or `x64` (Intel), make the downloaded binary
 executable, then remove the browser's quarantine attribute:
 
