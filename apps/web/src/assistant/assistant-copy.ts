@@ -161,7 +161,6 @@ export const OPENDATA_GET_KEY_COPY = 'Get a key';
 export const FIND_DATA_MODEL_COPY = 'Connect a model';
 export const FIND_DATA_DONE_COPY = 'Done';
 export const USE_DATA_COPY = 'Use this data';
-export const REVISE_DATA_COPY = 'Change something';
 export const DATA_SHAPING_COPY = 'How it was shaped';
 export const DATA_LIMITATION_COPY = 'Known limitation';
 export const VIEW_OPENDATA_COPY = 'View on OpenData';

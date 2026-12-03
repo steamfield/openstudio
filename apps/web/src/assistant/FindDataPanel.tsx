@@ -21,6 +21,7 @@ import { rememberAllowed } from './keys/vault';
 import { ReplyText } from './ReplyText';
 import { SetupCard } from './SetupCard';
 
+/** Connects an OpenData key without exposing it in the request. */
 function OpenDataKeyForm({
   view,
   session,
@@ -125,15 +126,17 @@ export function FindDataPanel({
 }) {
   const [importing, setImporting] = useState(false);
   const [pasting, setPasting] = useState(false);
-  const [rephrase, setRephrase] = useState('');
   const [disconnected, setDisconnected] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
   const data = view.findData;
   useEffect(() => {
     if (focusAfterConnect.current && data?.needs !== 'opendata') {
-      focusAfterConnect.current = false;
-      stepsRef.current?.focus();
+      const frame = requestAnimationFrame(() => {
+        focusAfterConnect.current = false;
+        stepsRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [data?.needs]);
   useEffect(() => {
@@ -155,9 +158,8 @@ export function FindDataPanel({
   const modelSetup = data.needs === 'model' || changing;
   const setup = Boolean(data.needs) || changing;
   const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
-  const focusSteps = () => stepsRef.current?.focus();
   return (
-    <div className="min-h-0 overflow-auto border-b border-line">
+    <div className="min-h-0 flex-1 overflow-auto border-b border-line">
       <section ref={stepsRef} tabIndex={-1} aria-label="Find data steps">
         <ol className="flex flex-col gap-3 p-3">
           <li className="flex gap-2">
@@ -279,53 +281,20 @@ export function FindDataPanel({
         )}
       </p>
       <FindDataSteps steps={data.steps} running={data.running} />
-      {data.running && (
-        <div className="px-3 pb-3">
-          <Button onPress={session.stop} isDisabled={view.readOnly}>
-            Stop
-          </Button>
-        </div>
-      )}
       {data.reply && (
         <article aria-label="Assistant reply" className="px-3 pb-3">
           <ReplyText text={data.reply} />
         </article>
       )}
       {data.completed && !data.running && !data.proposal && !data.error && !data.needs && (
-        <form
-          className="flex flex-col gap-2 px-3 pb-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!rephrase.trim() || view.readOnly || data.running || setup) return;
-            session.reviseProposal(rephrase.trim());
-            setRephrase('');
-            focusSteps();
-          }}
-        >
-          {data.reply && (
-            <Field label="Ask differently" layout="stack">
-              <TextField
-                label="Ask differently"
-                value={rephrase}
-                onChange={setRephrase}
-                isDisabled={view.readOnly || setup}
-              />
-            </Field>
-          )}
-          <div className="flex gap-2">
-            {data.reply && (
-              <Button type="submit" isDisabled={!rephrase.trim() || view.readOnly || setup}>
-                Send
-              </Button>
-            )}
-            <Button
-              isDisabled={view.readOnly || setup}
-              onPress={() => session.findData(data.request)}
-            >
-              Retry
-            </Button>
-          </div>
-        </form>
+        <div className="px-3 pb-3">
+          <Button
+            isDisabled={view.readOnly || setup}
+            onPress={() => session.findData(data.request)}
+          >
+            Retry
+          </Button>
+        </div>
       )}
       {data.error && data.needs !== 'opendata' && (
         <div className="px-3">
@@ -355,10 +324,6 @@ export function FindDataPanel({
             setImporting(true);
             onUsed();
             void session.useProposal().finally(() => setImporting(false));
-          }}
-          onRevise={(text) => {
-            session.reviseProposal(text);
-            focusSteps();
           }}
         />
       )}

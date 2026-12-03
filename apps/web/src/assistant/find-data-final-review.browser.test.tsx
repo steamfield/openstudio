@@ -4,7 +4,12 @@ import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
 import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import { FIND_DATA_RESUME_KEY } from '../opendata/request';
-import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import {
+  changeProvider,
+  forgetProvider,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { paste } from '../test/clipboard';
 import {
@@ -92,9 +97,7 @@ it('displays a no-match reply, keeps OpenData connected and retries the original
   await expect
     .element(panel.getByRole('link', { name: OPENDATA_SETUP_COPY }))
     .not.toBeInTheDocument();
-  await expect
-    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
   await expect
     .element(panel.getByRole('textbox', { name: 'Describe what you want to show', exact: true }))
     .not.toBeInTheDocument();
@@ -154,7 +157,7 @@ it.each([
     .toBe(tokenColor('--accent'));
   if (kind === 'expired-revision') {
     expired = true;
-    await panel.getByRole('textbox', { name: 'Change something' }).fill('Only show 2025');
+    await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
     await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.element(panel.getByRole('alert')).toHaveTextContent(OPENDATA_EXPIRED_COPY);
     const connect = panel.getByRole('button', { name: 'Connect OpenData', exact: true });
@@ -166,11 +169,10 @@ it.each([
       .poll(() => getComputedStyle(action.element()).backgroundColor)
       .not.toBe(tokenColor('--accent'));
     await expect.element(action).toBeDisabled();
-    await expect.element(panel.getByRole('textbox', { name: 'Change something' })).toBeDisabled();
+    await expect.element(panel.getByRole('textbox', { name: 'Request' })).toBeDisabled();
     return;
   }
-  await panel.getByRole('button', { name: 'Assistant options' }).click();
-  await studio.getByRole('menuitem', { name: 'Change provider' }).click();
+  await changeProvider(studio);
   await expect
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter' }))
     .toBeVisible();
@@ -183,7 +185,7 @@ it.each([
     .not.toBe(tokenColor('--accent'));
   if (hasProposal) {
     await expect.element(action).toBeDisabled();
-    await expect.element(panel.getByRole('textbox', { name: 'Change something' })).toBeDisabled();
+    await expect.element(panel.getByRole('textbox', { name: 'Request' })).not.toBeInTheDocument();
   }
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.element(action).toBeEnabled();
@@ -199,7 +201,7 @@ it('forgetting the model reopens step two while keeping the data plan', async ()
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-  await panel.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await expect
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter' }))
     .toBeVisible();
@@ -253,9 +255,7 @@ it('stops the data run inside its panel and disables Retry in a viewer', async (
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.poll(() => signal !== undefined).toBe(true);
-  await expect
-    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(panel.getByRole('alert'))
@@ -406,7 +406,7 @@ it.each([
     }
     await expect
       .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-      .not.toBeInTheDocument();
+      .toBeDisabled();
     expect(userQuestions).toEqual([]);
   } else {
     await expect
@@ -487,14 +487,14 @@ it('continues the no-match conversation with a rephrased question', async () => 
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText(reply, { exact: true })).toBeVisible();
-  const input = panel.getByRole('textbox', { name: 'Ask differently', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(input).toBeEnabled();
   expect(
     panel
       .getByRole('button', { name: /^(Send|Retry)$/ })
       .elements()
-      .map((button) => button.textContent),
-  ).toEqual(['Send', 'Retry']);
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Retry', 'Send']);
   await expect
     .poll(
       () =>

@@ -4,7 +4,7 @@ import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
 import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/connect-names';
 import { openStore } from '../store/open-store';
-import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { changeProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { paste } from '../test/clipboard';
@@ -43,7 +43,6 @@ import {
   OPENDATA_PASTE_COPY,
   OPENDATA_SETUP_COPY,
   REMEMBER_DEVICE_COPY,
-  REVISE_DATA_COPY,
   SHOW_QUERY_COPY,
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
@@ -214,17 +213,15 @@ it('makes Use this data primary and sends a revision', async () => {
     .poll(() => getComputedStyle(use.element()).backgroundColor)
     .toBe(tokenColor('--accent'));
   await expect.poll(() => getComputedStyle(use.element()).color).toBe(tokenColor('--accent-ink'));
-  await panel.getByRole('textbox', { name: REVISE_DATA_COPY }).fill('Only show 2025');
-  await panel
-    .getByRole('region', { name: 'Data plan' })
-    .getByRole('button', { name: 'Send', exact: true })
-    .click();
-  const steps = panel.getByRole('region', { name: 'Find data steps' });
-  await expect.element(steps).toHaveFocus();
-  // The revision's run ending must not pull focus to the composer.
+  await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveFocus();
+  // A revision started in the composer returns focus there.
   await expect.poll(() => model.bodies.length).toBe(answers.length);
   await expect.element(use).toBeEnabled();
-  await expect.element(steps).toHaveFocus();
+  await expect.element(request).toHaveFocus();
+  expect(model.bodies[3].messages.at(-1)).toEqual({ role: 'user', content: 'Only show 2025' });
 });
 
 it('keeps a pending run alive while the panel closes and reopens from the toolbar', async () => {
@@ -399,8 +396,7 @@ it('lets a connected user change provider and cancel inside step two', async () 
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-  await panel.getByRole('button', { name: 'Assistant options' }).click();
-  await studio.getByRole('menuitem', { name: 'Change provider' }).click();
+  await changeProvider(studio);
   const modelStep = panel.getByRole('list').first().getByRole('listitem').nth(1);
   await expect
     .element(modelStep.getByRole('button', { name: 'Sign in with OpenRouter' }))
