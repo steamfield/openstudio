@@ -5,7 +5,6 @@ published: 2026-12-03
 author: Riley Hilliard
 tags: [releases, newsrooms]
 related: [get-started/introduction, editor/publish-and-embed, local-mode/overview, agents/working-with-an-agent]
-draft: true
 ---
 
 OpenStudio is a chart and table editor for newsroom graphics desks. It's free and open source under the Apache-2.0 license, and you can [open the editor](/app/) now without an account. You import a spreadsheet, pick a chart, click any part of it to change it, and download a PNG, an SVG or an embed folder that you host on your own site.
