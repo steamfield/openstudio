@@ -19,7 +19,7 @@ import {
 import type { NativeMessage, ToolResult, TurnEvent } from './model-client';
 
 const REFUSAL_WARNING =
-  ' Repeating this refusal, or a sixth refusal in a row, ends the reply; change the input or finish without this tool.';
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
 const native = (turn: number): NativeMessage => ({
   provider: 'openai',
@@ -218,7 +218,8 @@ describe('candidates-mode reply loop', () => {
           start('c2', 'Two'),
           call('type2', 'chartType_choose', { type: 'grouped-column' }),
           setTitle('title2', 'Shared title'),
-          setTitle('repeat', 'Shared title'),
+          call('read', 'compute_rows', { transforms: [], columns: ['company'], limit: 1 }),
+          call('repeat', 'compute_rows', { transforms: [], columns: ['company'], limit: 1 }),
           done(1, 'toolCalls'),
         ],
         [done(2)],
@@ -259,9 +260,20 @@ describe('candidates-mode reply loop', () => {
       { id: 'type2', name: 'chartType_choose', content: changes[2].label, isError: false },
       { id: 'title2', name: 'text_set', content: changes[3].label, isError: false },
       {
+        id: 'read',
+        name: 'compute_rows',
+        content: JSON.stringify({
+          columns: ['company'],
+          rows: [{ company: 'Amazon' }],
+          totalRows: 30,
+          truncated: true,
+        }),
+        isError: false,
+      },
+      {
         id: 'repeat',
-        name: 'text_set',
-        content: `text_set failed: You already made that exact call in this reply. Make a different change or finish.${REFUSAL_WARNING}`,
+        name: 'compute_rows',
+        content: `compute_rows failed: You already made that exact call in this reply. Make a different change or finish.${REFUSAL_WARNING}`,
         isError: true,
       },
     ];
@@ -443,7 +455,7 @@ describe('candidates-mode reply loop', () => {
     );
   });
 
-  it('keeps a tool’s previous refusal when another candidate starts', async () => {
+  it('clears a tool’s previous refusal when another candidate starts', async () => {
     const s = setup(
       [
         [
@@ -454,22 +466,16 @@ describe('candidates-mode reply loop', () => {
         [
           start('c2', 'Two'),
           call('r2', 'text_set', { key: 'invalid', text: 'Changed' }),
-          setTitle('late', 'Too late'),
+          setTitle('late', 'After refusal'),
           done(2, 'toolCalls'),
         ],
         [done(3)],
       ],
       'candidates',
     );
-    expect(await runReply(s.options)).toEqual({
-      ending: {
-        kind: 'failed',
-        operation: 'text_set',
-        message: '“key” must be one of title, subtitle, source, byline, footer.',
-      },
-      messages: [],
-      changes: [],
-    });
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([titleChange('After refusal')]);
     expect(toolResultsAfter(s, 1)).toEqual([
       {
         id: 'c1',
@@ -490,8 +496,11 @@ describe('candidates-mode reply loop', () => {
     expect(s.events).toEqual([
       { type: 'candidate', title: 'One', caption: 'A caption' },
       { type: 'candidate', title: 'Two', caption: 'A caption' },
+      { type: 'change', change: titleChange('After refusal') },
     ]);
-    expect(s.applied).toEqual([]);
+    expect(s.applied).toEqual([
+      { candidate: 2, call: { name: 'text.set', input: { key: 'title', text: 'After refusal' } } },
+    ]);
   });
 
   it('a successful edit resets its refusals across candidate starts', async () => {

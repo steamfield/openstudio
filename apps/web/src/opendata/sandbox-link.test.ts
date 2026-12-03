@@ -83,3 +83,18 @@ WHERE state = ? AND name = ? AND rent > ? AND missing IS ? AND enabled = ? AND e
     'https://tryopendata.ai/sandbox?dataset=hud%2Ffmr&sql=SELECT+2025%2C+%27%3F%27%2C+%22%3F%22+FROM+%22hud%2Ffmr%22+--+%3F%0AWHERE+state+%3D+%27Texas%27+AND+name+%3D+%27O%27%27Brien%27+AND+rent+%3E+1000.5+AND+missing+IS+NULL+AND+enabled+%3D+TRUE+AND+extra+%3D+%3F%3B+SELECT+%3F',
   );
 });
+
+it.each([
+  {
+    sql: 'SELECT rent-? AS d FROM hud.fmr WHERE state = ?',
+    params: [-5, 'TX'],
+    url: 'https://tryopendata.ai/sandbox?dataset=hud%2Ffmr&sql=SELECT+rent-%28-5%29+AS+d+FROM+%22hud%2Ffmr%22+WHERE+state+%3D+%27TX%27',
+  },
+  {
+    sql: 'SELECT * FROM hud.fmr WHERE x = -?',
+    params: [-3],
+    url: 'https://tryopendata.ai/sandbox?dataset=hud%2Ffmr&sql=SELECT+*+FROM+%22hud%2Ffmr%22+WHERE+x+%3D+-%28-3%29',
+  },
+])('parenthesizes negative parameters in $sql', ({ sql, params, url }) => {
+  expect(sandboxUrl(sql, params)).toBe(url);
+});

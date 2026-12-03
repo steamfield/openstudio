@@ -66,8 +66,7 @@ function providerErrorCopy(error: ProviderError, label: string): string {
   }
 }
 
-const LIMIT_NEXT_STEP =
-  'The changes so far are kept as one step you can undo. Continue picks up where it stopped.';
+const LIMIT_NEXT_STEP = 'The changes so far are kept as one step you can undo.';
 
 /** Says which per-reply limit stopped it and why the limit exists, then the way forward. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
@@ -172,7 +171,7 @@ export const FIND_DATA_REQUEST_COPY = 'Data request';
 
 /** The explicit request sent only when the author presses the empty chat's Suggest action. */
 export const NEXT_STEP_SUGGEST_REQUEST =
-  'Suggest charts that show what this data says, each with a title and subtitle.';
+  'Suggest charts that show what this data says, each with a title and description.';
 
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
@@ -208,6 +207,6 @@ export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): s
 /** The empty conversation's next-step block on a chart with data. */
 export const NEXT_STEP_HEADING = 'Next step';
 export const NEXT_STEP_SENTENCE =
-  'The assistant can suggest charts with a title and subtitle, or you can choose a chart type in Visualize.';
+  'The assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.';
 export const NEXT_STEP_CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
 export const NEXT_STEP_EXAMPLES_LABEL = 'Or ask for something specific';

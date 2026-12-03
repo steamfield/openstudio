@@ -23,11 +23,11 @@ beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
 const HEADING = 'Next step';
 const SENTENCE =
-  'The assistant can suggest charts with a title and subtitle, or you can choose a chart type in Visualize.';
+  'The assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.';
 const CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
 const EXAMPLES = [
   'Show Rent by State as a bar chart',
-  'Write a title and subtitle that say what the data shows',
+  'Write a title and description that say what the data shows',
   'Point out the highest Rent',
 ];
 
@@ -115,7 +115,7 @@ it('clears the composer after Use and guides empty chat with local examples, rou
       content: buildTurnMessage(
         parseProject(saved.body),
         false,
-        'Suggest charts that show what this data says, each with a title and subtitle.',
+        'Suggest charts that show what this data says, each with a title and description.',
       ).text,
     },
   ]);

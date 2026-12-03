@@ -22,7 +22,7 @@ export function nextStepExamples(project: StudioProject): string[] {
     ...(measure && dimension
       ? [`Show ${measure.name} by ${dimension.name} as a ${time ? 'line' : 'bar'} chart`]
       : []),
-    'Write a title and subtitle that say what the data shows',
+    'Write a title and description that say what the data shows',
     ...(measure ? [`Point out the highest ${measure.name}`] : []),
   ];
 }

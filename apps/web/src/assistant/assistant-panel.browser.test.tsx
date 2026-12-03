@@ -5,7 +5,9 @@ import suggestions from '@openstudio/assistant/test/recordings/openai/session-su
 import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import outOfCredit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
+import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { App } from '../app/App';
 import { openStore } from '../store/open-store';
 import {
   forgetProvider,
@@ -15,12 +17,14 @@ import {
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
-import { forgetKey } from './keys/vault';
+import { buildTurnMessage } from './assistant-preview';
+import { forgetKey, keepKey } from './keys/vault';
 
 const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
 const encoder = new TextEncoder();
 afterEach(async () => {
   await forgetKey('custom');
+  await forgetKey('openrouter');
   vi.restoreAllMocks();
 });
 
@@ -34,7 +38,11 @@ async function panel(
   const bodies: unknown[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (
+      !request.url.startsWith('http://localhost:11434/') &&
+      !request.url.startsWith('https://openrouter.ai/')
+    )
+      return original(input, init);
     if (request.method === 'GET') return models();
     bodies.push(await request.json());
     const next = responses.shift();
@@ -653,7 +661,7 @@ const SETUP_LABELS = [
   'Set the description to “Setup description”',
 ];
 const TOOL_LIMIT_COPY =
-  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Continue picks up where it stopped.';
+  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.';
 
 async function limitedReply(after: (() => Response)[] = []) {
   const studio = await panel([
@@ -786,7 +794,7 @@ it('Continue on a token limit needs no edits and disappears when disconnected', 
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo. Continue picks up where it stopped.Continue',
+      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.Continue',
     );
   await expect.element(reply.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect
@@ -796,4 +804,99 @@ it('Continue on a token limit needs no edits and disappears when disconnected', 
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('Continue disappears after remounting the saved limit transcript', async () => {
+  const studio = await limitedReply();
+  const hash = location.hash;
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  const saved = await store.get(chart.id);
+  if (!saved?.assistant) throw new Error('Expected saved transcript');
+  await studio.rerender(<p>Reopening the saved chart</p>);
+  history.replaceState(null, '', hash);
+  await studio.rerender(<App />);
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Model: test-model', exact: true }))
+    .toBeVisible();
+  const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply).toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
+  await expect
+    .element(reply.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Continue disappears after choosing another model', async () => {
+  const studio = await limitedReply();
+  await studio.getByRole('button', { name: 'Model: test-model', exact: true }).click();
+  await studio
+    .getByRole('dialog', { name: 'Model', exact: true })
+    .getByRole('textbox', { name: 'Model', exact: true })
+    .fill('another-model');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .element(studio.getByRole('button', { name: 'Model: another-model', exact: true }))
+    .toBeVisible();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply).toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
+  await expect
+    .element(reply.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Continue leaves pending publish checks in the composer and sends none of them', async () => {
+  const studio = await limitedReply([() => sseResponse([delta('Finished.'), STOP_FRAME])]);
+  await studio.getByRole('link', { name: /^Publish/ }).click();
+  const message = 'Alt text is automatic. Write one in Annotate.';
+  await studio
+    .getByRole('region', { name: 'Checks' })
+    .getByRole('listitem')
+    .filter({ hasText: message })
+    .getByRole('button', { name: 'Fix with assistant', exact: true })
+    .click();
+  await expect.element(studio.request).toHaveValue(message);
+  await seeSentPreview(studio);
+  const body = studio.getByRole('region', { name: 'Request body', exact: true });
+  await expect.element(body).toBeVisible();
+  const pending: unknown = JSON.parse(body.element().textContent ?? '');
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  const saved = await store.get(chart.id);
+  if (!saved) throw new Error('Expected saved chart');
+  const project = parseProject(saved.body);
+  expect(lastUserContent(pending)).toBe(
+    buildTurnMessage(project, false, message, { checks: [message] }).text,
+  );
+  await studio.log.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(lastUserContent(studio.bodies.at(-1))).toBe(
+    buildTurnMessage(project, false, 'Continue').text,
+  );
+  await expect.element(studio.request).toHaveValue(message);
+  await seeSentPreview(studio);
+  await expect.element(body).toBeVisible();
+  const after: unknown = JSON.parse(body.element().textContent ?? '');
+  expect(lastUserContent(after)).toBe(lastUserContent(pending));
+});
+
+it('Continue is absent with a connected key and no chosen model', async () => {
+  const studio = await limitedReply();
+  await forgetProvider(studio);
+  await keepKey('openrouter', 'test-openrouter-key', { remember: false });
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: SETUP_TITLES[38], exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Model: Choose a model', exact: true }))
+    .toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Continue', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
 });

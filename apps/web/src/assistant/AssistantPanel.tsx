@@ -376,11 +376,12 @@ export default function AssistantPanel({
           entries={view.transcript.entries}
           bottom={bottom}
           undoReplyId={view.readOnly ? undefined : view.undoReplyId}
+          continueReplyId={view.readOnly ? undefined : view.continueReplyId}
           onUndo={session.undo}
           onContinue={
             connected?.model && !view.readOnly && !view.running
               ? () => {
-                  session.send('Continue', context);
+                  session.send('Continue', { selected: context.selected });
                   void bottom.scrollToBottom({ animation: 'instant' });
                 }
               : undefined
