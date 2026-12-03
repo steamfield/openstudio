@@ -143,3 +143,17 @@ it.each([
     'Change in Rent from 2005 to 2025 for each State',
   ]);
 });
+
+it('recognizes a VARCHAR(64) dimension without a geographic fallback', () => {
+  expect(
+    exampleRequests({
+      ...summary,
+      geographicScope: undefined,
+      columns: [{ ...summary.columns[1], type: 'VARCHAR(64)' }, summary.columns[2]],
+    }),
+  ).toEqual([
+    'Rent each year from 2005 to 2025',
+    'Rent by State in 2025',
+    'Change in Rent from 2005 to 2025 for each State',
+  ]);
+});

@@ -290,3 +290,15 @@ it('highlights JavaScript and CSS reply code with color only', async () => {
     });
   }
 });
+
+it.each([
+  { language: 'js', code: 'const total = 3;', token: 'const' },
+  { language: 'SQL', code: "SELECT 'Texas'", token: 'SELECT' },
+])('highlights the explicit $language language', async ({ language, code, token }) => {
+  const answer = await reply(`\`\`\`${language}\n${code}\n\`\`\``);
+  const block = answer.getByRole('group', { name: 'Code block', exact: true });
+  expect(block.element().textContent).toBe(`${code}\n`);
+  expect(getComputedStyle(block.getByText(token, { exact: true }).element()).color).toBe(
+    tokenColor('syntax-keyword'),
+  );
+});

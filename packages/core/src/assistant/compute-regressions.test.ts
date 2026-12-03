@@ -22,6 +22,16 @@ it.each([
     example: '{"field":"state","equal":"Texas"}',
   },
   { filter: { field: 'year' }, keys: 'field', example: '{"field":"year","gte":1990}' },
+  {
+    filter: { field: 'Visits', operator: '>=' },
+    keys: 'field, operator',
+    example: '{"field":"year","gte":1990}',
+  },
+  {
+    filter: { operator: '>=', value: 4 },
+    keys: 'operator, value',
+    example: '{"field":"year","gte":1990}',
+  },
   { filter: {}, keys: 'no keys', example: '{"field":"year","gte":1990}' },
   {
     filter: {
@@ -304,7 +314,7 @@ it.each([
   {
     transform: { filter: { field: 'Visits' } },
     message:
-      '“transforms[0].filter” has no test: it has field. Put the comparison in the key, as in {"field":"Visits","gte":1990}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.',
+      '“transforms[0].filter” has no test: it has field. Put the comparison in the key, as in {"field":"year","gte":1990}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.',
   },
   {
     transform: { calculate: { op: '+', field: 'Visits' }, as: 'derived' },

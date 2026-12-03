@@ -162,11 +162,16 @@ export function FindDataPanel({
   const provider = connected ? PROVIDERS[connected.key.provider].label : 'your model provider';
   const openDataStatus = openData.line?.email ? `Connected as ${openData.line.email}` : 'Connected';
   const setup = Boolean(data.needs && data.needs !== 'send') || changing;
+  const stepOneReadOnly =
+    !ready && (!done || data.needs === 'opendata') && !openData.finishing && view.readOnly;
   const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
       {ready ? (
-        <div className="flex h-control min-w-0 items-center gap-2 border-b border-line px-3 text-ink">
+        <section
+          aria-label={`OpenData and ${provider} connected`}
+          className="flex h-control min-w-0 items-center gap-2 border-b border-line px-3 text-ink"
+        >
           <Icon name="check-circle" />
           <span
             className="type-caption min-w-0 truncate text-ink-2"
@@ -174,7 +179,7 @@ export function FindDataPanel({
           >
             OpenData and {provider} connected
           </span>
-        </div>
+        </section>
       ) : (
         <section ref={stepsRef} tabIndex={-1} aria-label="Find data steps">
           <ol className="flex flex-col gap-4 p-3">
@@ -293,7 +298,7 @@ export function FindDataPanel({
           </ol>
         </section>
       )}
-      {view.readOnly && done && (
+      {view.readOnly && !stepOneReadOnly && (
         <p className="type-caption p-3 text-muted">This chart is read-only in this tab.</p>
       )}
       {ready && openData.notice && (

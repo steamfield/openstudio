@@ -23,7 +23,8 @@ beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
 const HEADING = 'Next step';
 const SENTENCE =
-  'The assistant can suggest charts from these columns, each with a chart type, title and caption, or you can choose a chart type in Visualize.';
+  'The assistant can suggest charts with a title and subtitle, or you can choose a chart type in Visualize.';
+const CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
 const EXAMPLES = [
   'Show Rent by State as a bar chart',
   'Write a title and subtitle that say what the data shows',
@@ -79,6 +80,11 @@ it('clears the composer after Use and guides empty chat with local examples, rou
   await expect
     .element(next.getByRole('button', { name: 'Suggest charts', exact: true }))
     .not.toBeInTheDocument();
+  await expect
+    .element(next)
+    .toHaveTextContent(
+      `${HEADING}${CHOOSE_SENTENCE}Choose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
+    );
   await expect.element(request).toHaveValue('Keep this chat draft');
   await studio.getByRole('link', { name: /^Publish/ }).click();
   await expect.element(next).toBeVisible();

@@ -3,7 +3,7 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
@@ -107,7 +107,6 @@ export default function AssistantPanel({
     setChecks(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
-  // Use also issues a contextual request; consume it above before clearing the retired data draft.
   useEffect(() => {
     if (wasFindingData.current && !findingData) {
       clearOpenDataStatus();
@@ -154,6 +153,8 @@ export default function AssistantPanel({
   );
   const blocked =
     !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
+  const project = editor.state.history.present;
+  const sourceColumns = useMemo(() => hasSourceColumns(project), [project]);
   const showingNextStep =
     showingChat &&
     connected &&
@@ -161,7 +162,7 @@ export default function AssistantPanel({
     !view.candidates &&
     !hasTranscript &&
     editor.hasData &&
-    hasSourceColumns(editor.state.history.present);
+    sourceColumns;
   function suggestCharts(text: string) {
     session.suggestCharts(text);
     setDraft('');

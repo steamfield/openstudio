@@ -37,14 +37,14 @@ const TEXT_TYPES = new Set(['string', 'text', 'varchar']);
 
 /** Returns up to three requests using the column names OpenData supplied. */
 export function exampleRequests(summary: DatasetSummary): string[] {
-  const columns = summary.columns.filter((column) => column.name.trim());
+  const columns = summary.columns
+    .filter((column) => column.name.trim())
+    .map((column) => ({ ...column, type: column.type.toLowerCase().replace(/\(.*$/, '').trim() }));
   const measure = columns.find(
-    (column) =>
-      NUMBER_TYPES.has(column.type.toLowerCase().replace(/\(.*$/, '').trim()) &&
-      !NON_MEASURE_NAME.test(column.name),
+    (column) => NUMBER_TYPES.has(column.type) && !NON_MEASURE_NAME.test(column.name),
   );
   if (!measure) return [];
-  const text = columns.filter((column) => TEXT_TYPES.has(column.type.toLowerCase()));
+  const text = columns.filter((column) => TEXT_TYPES.has(column.type));
   const scope = summary.geographicScope?.trim();
   const geography =
     scope && COMPARABLE_UNITS.has(scope.toLowerCase())

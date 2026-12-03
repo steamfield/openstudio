@@ -1,8 +1,13 @@
 /** The empty conversation's paths from imported columns to a chart. */
 import type { StudioProject } from '@openstudio/core/project';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { Button } from '../ui';
-import { NEXT_STEP_EXAMPLES_LABEL, NEXT_STEP_HEADING, NEXT_STEP_SENTENCE } from './assistant-copy';
+import {
+  NEXT_STEP_CHOOSE_SENTENCE,
+  NEXT_STEP_EXAMPLES_LABEL,
+  NEXT_STEP_HEADING,
+  NEXT_STEP_SENTENCE,
+} from './assistant-copy';
 import { nextStepExamples } from './next-step-examples';
 
 export function NextStep({
@@ -21,13 +26,16 @@ export function NextStep({
   onRequest(text: string): void;
 }) {
   const blockedId = useId();
+  const examples = useMemo(() => nextStepExamples(project), [project]);
   return (
     <section
       aria-label="Next step"
       className="flex min-h-0 shrink flex-col gap-3 overflow-y-auto p-3"
     >
       <h3 className="type-body-strong text-ink">{NEXT_STEP_HEADING}</h3>
-      <p className="type-body text-ink-2">{NEXT_STEP_SENTENCE}</p>
+      <p className="type-body text-ink-2">
+        {onSuggest ? NEXT_STEP_SENTENCE : NEXT_STEP_CHOOSE_SENTENCE}
+      </p>
       <div className="flex flex-wrap gap-2">
         {onSuggest && (
           <Button
@@ -47,7 +55,7 @@ export function NextStep({
       )}
       <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>
       <ul aria-label="Example requests" className="flex flex-col gap-2">
-        {nextStepExamples(project).map((example) => (
+        {examples.map((example) => (
           <li key={example}>
             <Button variant="ghost" wrap isDisabled={running} onPress={() => onRequest(example)}>
               {example}

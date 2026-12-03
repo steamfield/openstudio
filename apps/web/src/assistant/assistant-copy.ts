@@ -208,5 +208,6 @@ export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): s
 /** The empty conversation's next-step block on a chart with data. */
 export const NEXT_STEP_HEADING = 'Next step';
 export const NEXT_STEP_SENTENCE =
-  'The assistant can suggest charts from these columns, each with a chart type, title and caption, or you can choose a chart type in Visualize.';
+  'The assistant can suggest charts with a title and subtitle, or you can choose a chart type in Visualize.';
+export const NEXT_STEP_CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
 export const NEXT_STEP_EXAMPLES_LABEL = 'Or ask for something specific';

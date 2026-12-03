@@ -15,6 +15,7 @@ import {
   parseFindDatasetsInput,
   parsePreviewQueryInput,
   parseProposeDataInput,
+  type QueryParam,
 } from '@openstudio/core/assistant/find-data';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
@@ -63,7 +64,7 @@ export interface ProposedData {
 /** What the caller hears while the tools run. */
 export interface OpenDataToolHooks {
   /** A plain sentence for each step the model takes: a search, a preview, the proposal. */
-  onStep?(text: string, sql?: string): void;
+  onStep?(text: string, sql?: string, params?: QueryParam[]): void;
   /** A proposal whose query ran and fits; the caller shows the data plan. */
   onProposal(proposed: ProposedData): void;
 }
@@ -113,7 +114,7 @@ export function openDataTools(
       definition: PREVIEW_QUERY_TOOL,
       run: guarded(async (input, signal) => {
         const { sql, params, description } = parsePreviewQueryInput(input);
-        hooks.onStep?.(description, sql);
+        hooks.onStep?.(description, sql, params);
         const preview = await client.query(sql, params, {
           key,
           rowLimit: PREVIEW_ROW_LIMIT,
@@ -133,7 +134,7 @@ export function openDataTools(
       definition: PROPOSE_DATA_TOOL,
       run: guarded(async (input, signal) => {
         const proposal = parseProposeDataInput(input);
-        hooks.onStep?.(proposal.description, proposal.sql);
+        hooks.onStep?.(proposal.description, proposal.sql, proposal.params);
         const result = await client.query(proposal.sql, proposal.params, {
           key,
           rowLimit: IMPORT_ROW_LIMIT,
