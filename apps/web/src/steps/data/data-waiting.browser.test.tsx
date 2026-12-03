@@ -1,12 +1,19 @@
+import { newProject, serializeProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
+import { parseAppRoute } from '../../app/routes';
+import { openStore } from '../../store/open-store';
+import { holdChartLock } from '../../test/chart-lock';
 import { paste } from '../../test/clipboard';
+import { renameDocument } from '../../test/document-menu';
+import { drag, fileTransfer } from '../../test/drag';
 import { DATASET, QUESTION } from '../../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../../test/opendata';
 import { renderStudio } from '../../test/studio';
 
-async function waitingChart(name = DATASET.name) {
+async function waitingChart(name = DATASET.name, local = false) {
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([{ ...FAIR_MARKET_RENTS, name }]) });
-  const studio = await renderStudio({ hash: '#/new/find' });
+  const studio = await renderStudio({ hash: '#/new/find', ...(local ? { store: 'local' } : {}) });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
@@ -21,6 +28,7 @@ function controls(studio: Studio) {
   const data = studio.getByRole('region', { name: 'Data', exact: true });
   const aside = data.getByRole('complementary', { name: 'Recipe and samples' });
   return [
+    data.getByRole('button', { name: 'Undo', exact: true }),
     data.getByText(/\d+ rows, \d+ columns/),
     data.getByRole('radiogroup', { name: 'Data view' }),
     data.getByRole('button', { name: 'Download', exact: true }),
@@ -64,6 +72,35 @@ test('waiting controls return after pasting data', async () => {
   await full(studio);
 });
 
+test('undo remains available after renaming a waiting chart', async () => {
+  const studio = await waitingChart();
+  await renameDocument(studio, 'Waiting chart renamed');
+  const data = studio.getByRole('region', { name: 'Data', exact: true });
+  await expect.element(data.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+  await expect
+    .element(data.getByRole('heading', { name: `Waiting for data from ${DATASET.name}` }))
+    .toBeVisible();
+});
+
+test('a viewer shows the full Data step when the owner saves source columns', async () => {
+  const studio = await waitingChart(DATASET.name, true);
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected a chart');
+  await holdChartLock(route.id, true);
+  await expect
+    .element(studio.getByRole('button', { name: 'Take over', exact: true }))
+    .toBeVisible();
+  const { store } = await openStore();
+  const record = await store.get(route.id);
+  if (!record) throw new Error('Expected the saved chart');
+  const populated = { ...newProject(structuredClone(revenueSpec)), id: route.id };
+  await store.put(
+    { meta: record.meta, body: serializeProject(populated) },
+    { expectedRevision: record.meta.revision },
+  );
+  await full(studio);
+});
+
 test('waiting controls return after choosing a sample', async () => {
   const studio = await waitingChart();
   await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
@@ -75,15 +112,12 @@ test('waiting controls return after importing a file', async () => {
   const studio = await waitingChart();
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Start with your data' });
-  const transfer = new DataTransfer();
-  transfer.items.add(
-    new File(['City,Population\nChicago,2700000\nIowa,100'], 'cities.csv', { type: 'text/csv' }),
-  );
-  const chooser = await dialog
-    .getByRole('button', { name: 'Choose a local file', exact: true })
-    .findElement();
-  chooser.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
+    'drop',
+    fileTransfer(
+      new File(['City,Population\nChicago,2700000\nIowa,100'], 'cities.csv', { type: 'text/csv' }),
+    ),
   );
   await dialog.getByRole('button', { name: 'Preview your data' }).click();
   await full(studio);

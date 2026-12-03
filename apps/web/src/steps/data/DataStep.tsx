@@ -50,11 +50,12 @@ function FindingData({ name }: { name: string }): JSX.Element {
   );
 }
 
-/** The Data step's toolbar, table bar, column notices and grid beside its recipe, samples and step footer; a paste outside a cell opens the import. */
+/** The Data step's controls and grids beside recipe and samples; while waiting, omit the table bar, grid, recipe and Proceed. A paste outside a cell opens the import. */
 export function DataStep(): JSX.Element {
   const { state, spec } = useEditor();
   const project = state.history.present;
-  const waiting = !!state.findDataRequest && sourceGridColumns(project).length === 0;
+  const waitingFor = sourceGridColumns(project).length === 0 ? state.findDataRequest : null;
+  const waiting = waitingFor !== null;
   usePasteData();
 
   return (
@@ -62,8 +63,8 @@ export function DataStep(): JSX.Element {
       <div className="flex min-h-0 min-w-0 flex-col">
         <DataToolbar waiting={waiting} />
         {!waiting && <TableBar />}
-        {waiting && state.findDataRequest ? (
-          <FindingData name={state.findDataRequest.summary.name} />
+        {waitingFor ? (
+          <FindingData name={waitingFor.summary.name} />
         ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />

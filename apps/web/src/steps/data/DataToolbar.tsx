@@ -43,7 +43,7 @@ function downloadSections(
   return [formats('Source data', source, 'source'), formats('Prepared data', plotted, 'prepared')];
 }
 
-/** Import, undo and redo, switch data views, and download the source or plotted rows. */
+/** Import, history, data views and download; while waiting, omit data controls and inactive history. */
 export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
   const { state, dispatch, spec, saveFile, undoLabel, redoLabel } = useEditor();
   const { source, sourceFields } = state.history.present;
