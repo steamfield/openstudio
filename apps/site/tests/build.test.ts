@@ -100,6 +100,17 @@ const directive = (policy: string, name: string) =>
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name} `)) ?? '';
 
+/** Slugs of the posts a production build publishes: every file in src/content/blog not marked `draft: true`. */
+const publishedSlugs = () =>
+  readdirSync('src/content/blog')
+    .filter((file) => /\.mdx?$/.test(file))
+    .filter(
+      (file) =>
+        !/^draft:\s*true\s*$/m.test(read('src/content/blog', file).split(/^---$/m)[1] ?? ''),
+    )
+    .map((file) => file.replace(/\.mdx?$/, ''))
+    .sort();
+
 const DOC_PAGES = [
   'docs/get-started/introduction/index.html',
   'docs/local-mode/overview/index.html',
@@ -129,7 +140,7 @@ describe('docs from the repository', () => {
     expect(indexed).toEqual(
       [
         ...DOC_PAGES.map((file) => `/${file.replace(/index\.html$/, '')}`),
-        '/blog/introducing-openstudio/',
+        ...publishedSlugs().map((slug) => `/blog/${slug}/`),
       ].sort(),
     );
   });
@@ -367,9 +378,8 @@ describe('the whole site', () => {
 });
 
 describe('the blog', () => {
-  it("lists the post, and its RSS item has an absolute URL on the site's host", () => {
-    const posts = readdirSync('src/content/blog').filter((file) => /\.mdx?$/.test(file));
-    const slugs = posts.map((file) => file.replace(/\.mdx?$/, '')).sort();
+  it("lists the published posts, and each RSS item has an absolute URL on the site's host", () => {
+    const slugs = publishedSlugs();
     const listed = [...page('dist', 'blog/index.html').querySelectorAll('.blog-entry-title a')]
       .map((a) => a.getAttribute('href'))
       .sort();
