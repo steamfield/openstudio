@@ -1,25 +1,43 @@
 /**
  * Plays a compiled script once against an island. Each step resolves its
- * target at the moment it runs (the island changes as the script plays), the
- * cursor travels there, and the step acts:
+ * target at the moment it runs, the cursor travels there, and the step acts.
+ * The island re-renders while the pointer moves, so the target is resolved
+ * again where it acts: after the travel, before the click lands, and before
+ * each typed character. A control gone by then fails with a DemoTargetError
+ * naming it.
  *
  * - a click dispatches a real, untrusted `click` on the control, so the
- *   island's own handler runs. It never moves focus. On a link, or anything in
- *   a `[data-demo-inert]`, the click is cancelled before it lands, so the
- *   handler runs but no navigation or download follows. While pressed the
- *   control carries `data-demo-pressed`, for its pressed look.
+ *   island's own handler runs. It never moves focus. On a link (`a[href]`) the
+ *   click is cancelled before it lands, so the handler runs but no navigation
+ *   or download follows; any other side effect is the island's to skip while
+ *   `playing`. While pressed the control carries `data-demo-pressed`, for its
+ *   pressed look.
  * - typing hands the island the text typed so far, one character at a time;
  *   the island owns the field's value.
- * - a settle awaits the island's redraw.
+ * - a settle awaits the island's redraw, for at most `settleTimeoutMs` of
+ *   running time; past that it fails with a DemoSettleError.
  *
  * The run resolves when the last step ends and rejects with an AbortError when
- * `signal` aborts, or with the error a step hit (a missing target, a failed
- * redraw).
+ * `signal` aborts, or with the error a step hit (a missing target, a redraw
+ * that failed or never came).
  */
 import type { CursorMover } from './cursor';
 import type { PausableClock } from './pausable-clock';
 import { resolveTarget } from './resolve-target';
-import type { DemoStep, DemoTimeline, DemoTiming } from './script';
+import type { DemoStep, DemoTarget, DemoTimeline, DemoTiming } from './script';
+
+/** A settle step whose redraw never resolved within the timing's `settleTimeoutMs`. */
+export class DemoSettleError extends Error {
+  constructor(
+    readonly step: number,
+    readonly timeoutMs: number,
+  ) {
+    super(
+      `Step ${step}'s settle waited ${timeoutMs} ms and the island's settle() never resolved. Make it resolve once the chart has redrawn, as a mount's whenDrawn() does.`,
+    );
+    this.name = 'DemoSettleError';
+  }
+}
 
 /** One step of typing: the field, the text it holds so far, and whether that is all of it. */
 export type DemoTyping = { element: HTMLElement; text: string; complete: boolean };
@@ -43,8 +61,8 @@ export type RunContext = {
 
 /** Marks a control while the script presses it. */
 export const PRESSED_ATTRIBUTE = 'data-demo-pressed';
-/** Marks a subtree whose scripted clicks run their handler but take no default action. */
-export const INERT_SELECTOR = 'a, [data-demo-inert]';
+/** Elements whose scripted clicks run their handler but take no default action: links. */
+export const INERT_SELECTOR = 'a[href]';
 
 /** Dispatches a click on `element`, cancelled before its default action where that would leave the page or download. */
 function dispatchClick(element: HTMLElement): void {
@@ -68,35 +86,70 @@ function dispatchClick(element: HTMLElement): void {
   }
 }
 
-/** Plays one step to its end. */
-async function playStep(step: DemoStep, timing: DemoTiming, context: RunContext): Promise<void> {
+/**
+ * Waits for the island's redraw, the run's abort or the deadline, whichever
+ * comes first. The deadline runs on the clock, so a paused demo never times out.
+ */
+async function settled(step: number, context: RunContext, timeoutMs: number): Promise<void> {
+  const { island, clock, signal } = context;
+  const local = new AbortController();
+  const stopLocal = () => local.abort(signal.reason);
+  signal.addEventListener('abort', stopLocal, { once: true });
+  const aborted = new Promise<never>((_, reject) => {
+    local.signal.addEventListener('abort', () => reject(local.signal.reason), { once: true });
+  });
+  const deadline = clock.delay(timeoutMs, local.signal).then(() => {
+    throw new DemoSettleError(step, timeoutMs);
+  });
+  try {
+    await Promise.race([island.settle?.(), deadline, aborted]);
+  } finally {
+    signal.removeEventListener('abort', stopLocal);
+    // Ends the deadline's timer; race has already handled the rejections this causes.
+    local.abort();
+  }
+}
+
+/** Travels to `target`, then finds it again: the island may have redrawn it on the way. */
+async function reach(target: DemoTarget, timing: DemoTiming, context: RunContext) {
+  const { root, cursor, signal } = context;
+  await cursor.travelTo(resolveTarget(root, target), timing.moveMs, signal);
+  return resolveTarget(root, target);
+}
+
+/** Plays `scripted`, step number `step` counting from 1, to its end. */
+async function playStep(
+  step: number,
+  scripted: DemoStep,
+  timing: DemoTiming,
+  context: RunContext,
+): Promise<void> {
   const { root, island, cursor, clock, signal } = context;
-  switch (step.kind) {
+  switch (scripted.kind) {
     case 'wait':
-      return clock.delay(step.ms, signal);
+      return clock.delay(scripted.ms, signal);
     case 'settle':
-      await island.settle?.();
-      return;
+      return settled(step, context, timing.settleTimeoutMs);
     case 'move':
-      return cursor.travelTo(resolveTarget(root, step.target), timing.moveMs, signal);
+      await reach(scripted.target, timing, context);
+      return;
     case 'click': {
-      const element = resolveTarget(root, step.target);
-      await cursor.travelTo(element, timing.moveMs, signal);
-      element.setAttribute(PRESSED_ATTRIBUTE, '');
+      const pressed = await reach(scripted.target, timing, context);
+      pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
         await cursor.press(timing.pressMs, signal);
-        dispatchClick(element);
+        dispatchClick(resolveTarget(root, scripted.target));
       } finally {
-        element.removeAttribute(PRESSED_ATTRIBUTE);
+        pressed.removeAttribute(PRESSED_ATTRIBUTE);
       }
       return;
     }
     case 'type': {
-      const element = resolveTarget(root, step.target);
-      await cursor.travelTo(element, timing.moveMs, signal);
-      const characters = [...step.text];
+      await reach(scripted.target, timing, context);
+      const characters = [...scripted.text];
       for (const [index] of characters.entries()) {
         await clock.delay(timing.perCharacterMs, signal);
+        const element = resolveTarget(root, scripted.target);
         const text = characters.slice(0, index + 1).join('');
         island.type?.({ element, text, complete: index === characters.length - 1 });
       }
@@ -110,10 +163,9 @@ export async function runScript(timeline: DemoTimeline, context: RunContext): Pr
   const { cursor, clock, signal } = context;
   await clock.whenRunning(signal);
   cursor.appear();
-  for (const { step } of timeline.steps) {
+  for (const [index, { step }] of timeline.steps.entries()) {
     await clock.whenRunning(signal);
-    await playStep(step, timeline.timing, context);
-    // A settle can't be cancelled; a stop that came during it ends the run here.
+    await playStep(index + 1, step, timeline.timing, context);
     if (signal.aborted) throw signal.reason;
   }
 }

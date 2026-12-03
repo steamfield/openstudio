@@ -1,6 +1,6 @@
 /**
  * A script's timeline: where each step starts and how long it takes at a
- * given pace, the targets a section's test checks, and the durations refused.
+ * given pace, how a target is named, and the durations refused.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,7 +9,6 @@ import {
   DEFAULT_TIMING,
   describeTarget,
   move,
-  scriptTargets,
   settle,
   type,
   wait,
@@ -39,7 +38,7 @@ describe('compileScript', () => {
         { step: steps[5], startMs: 600, durationMs: 120 },
       ],
       durationMs: 720,
-      timing: pace,
+      timing: { ...DEFAULT_TIMING, ...pace },
     });
   });
 
@@ -78,12 +77,7 @@ describe('compileScript', () => {
   });
 });
 
-describe('scriptTargets and describeTarget', () => {
-  it('lists the targets of the steps that have one, in order', () => {
-    const steps = [click(grouped), wait(10), type(title, 'x'), settle(), move(grouped)];
-    expect(scriptTargets(steps)).toEqual([grouped, title, grouped]);
-  });
-
+describe('describeTarget', () => {
   it('names a target by role and its exact name or pattern', () => {
     expect(describeTarget(grouped)).toBe('button "Grouped column"');
     expect(describeTarget({ role: 'link', name: /open the editor/i })).toBe(

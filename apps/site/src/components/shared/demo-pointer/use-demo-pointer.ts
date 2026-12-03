@@ -9,11 +9,14 @@
  * a coarse pointer it never plays by itself; the control's Play runs the beats
  * without a cursor.
  *
- * Pass a script and timing that keep their identity across renders (module
- * constants): a new array restarts the player. Handlers may change every
- * render; the player always calls the latest ones.
+ * The script and timing are read when the player starts, so a new array or
+ * object each render changes nothing mid-play; module constants are still the
+ * clearest. Handlers may change every render; the player always calls the
+ * latest ones. The script plays by itself at most once per mount: if the
+ * player starts over (motion or the pointer type changed), it comes back
+ * `done`, with Replay.
  */
-import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useMediaQuery } from '../use-media-query';
 import { useMotionTools } from '../use-motion-tools';
@@ -73,18 +76,24 @@ export function useDemoPointer(
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<DemoController | null>(null);
   const handlersRef = useRef(handlers);
+  const scriptRef = useRef(script);
+  const timingRef = useRef(timing);
+  // Survives the controller: one play per mount, whichever controller ran it.
+  const playedRef = useRef(false);
   useLayoutEffect(() => {
     handlersRef.current = handlers;
+    scriptRef.current = script;
+    timingRef.current = timing;
   });
-  const timeline = useMemo(() => compileScript(script, timing), [script, timing]);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!tools || !root) return;
     const mode = coarse ? 'manual' : 'auto';
+    const played = playedRef.current;
     const controller = createDemoController({
       root,
-      timeline,
+      timeline: compileScript(scriptRef.current, timingRef.current),
       handlers: () => handlersRef.current,
       mode,
       makeCursor: (clock) => {
@@ -93,15 +102,19 @@ export function useDemoPointer(
       },
       onStatus: (next, sync) => (sync ? flushSync(() => setStatus(next)) : setStatus(next)),
       label,
+      played,
+      onPlayed: () => {
+        playedRef.current = true;
+      },
     });
     controllerRef.current = controller;
-    setStatus(mode === 'auto' ? 'waiting' : 'ready');
+    setStatus(played ? 'done' : mode === 'auto' ? 'waiting' : 'ready');
     return () => {
       controller.dispose();
       controllerRef.current = null;
       setStatus('still');
     };
-  }, [tools, coarse, timeline, rootRef, label]);
+  }, [tools, coarse, rootRef, label]);
 
   return {
     status,

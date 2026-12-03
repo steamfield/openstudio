@@ -9,10 +9,13 @@
  *
  * Playback holds while the reader has paused it, the island is off screen or
  * the tab is hidden, and continues when all three clear. The reader's first
- * trusted press, click or key inside the island (outside the demo control)
- * stops it for good where it is; the island is theirs from then on. Replay
- * resets the island and plays again. Disposing a controller mid-script (motion
- * turned off) puts the island back in its end state.
+ * trusted mouse press, click or key inside the island (outside the demo
+ * control) stops it for good where it is; the island is theirs from then on.
+ * A finger or pen touching down doesn't count, since it may be a scroll; the
+ * click a tap ends in does. Replay resets the island and plays again.
+ * Disposing a controller mid-script (motion or the pointer changed) puts the
+ * island back in its end state, and a controller made after the script's one
+ * play starts `done`.
  */
 import type { CursorMover } from './cursor';
 import { abortError, createPausableClock, isAbort, type PausableClock } from './pausable-clock';
@@ -44,6 +47,9 @@ export const CONTROL_ATTRIBUTE = 'data-demo-control';
 /** Events by which the reader takes over a demo. */
 const TAKEOVER_EVENTS = ['pointerdown', 'click', 'keydown'] as const;
 
+/** Pointers whose press may begin a scroll rather than a press of the island. */
+const TOUCHLIKE = new Set(['touch', 'pen']);
+
 /** What a controller is built from. */
 export type ControllerOptions = {
   root: HTMLElement;
@@ -57,6 +63,14 @@ export type ControllerOptions = {
   onStatus: (status: DemoStatus, sync: boolean) => void;
   /** Names the island in a logged error, such as "the hero desk". */
   label: string;
+  /**
+   * True when this island's script already had its one play this page view
+   * (a controller made again after motion or the pointer changed): it starts
+   * `done`, leaves the island as it is, and plays again only on Replay.
+   */
+  played: boolean;
+  /** Called when a run starts or the reader takes over, so the caller can remember it across controllers. */
+  onPlayed: () => void;
 };
 
 /** The reader's controls over a demo. */
@@ -72,8 +86,8 @@ export type DemoController = {
 
 /** Starts a controller for one island. */
 export function createDemoController(options: ControllerOptions): DemoController {
-  const { root, timeline, handlers, mode, makeCursor, onStatus, label } = options;
-  let status: DemoStatus = mode === 'auto' ? 'waiting' : 'ready';
+  const { root, timeline, handlers, mode, makeCursor, onStatus, label, played, onPlayed } = options;
+  let status: DemoStatus = played ? 'done' : mode === 'auto' ? 'waiting' : 'ready';
   let stage: Stage = { ready: false, offscreen: true, hidden: false };
   let readerPaused = false;
   // True while the island shows a state the script put it in and the reader hasn't taken over.
@@ -111,11 +125,18 @@ export function createDemoController(options: ControllerOptions): DemoController
     const clock = createPausableClock();
     const current = { abort: new AbortController(), clock, cursor: makeCursor(clock) };
     run = current;
+    onPlayed();
     setStatus(readerPaused ? 'paused' : 'playing');
     applyHolds();
+    // Forwarded, not snapshotted: each call reaches the island's latest handlers, whose
+    // closures see the state the script's earlier steps produced.
+    const island: RunIsland = {
+      type: (typing) => handlers().type?.(typing),
+      settle: () => handlers().settle?.() ?? Promise.resolve(),
+    };
     const context = {
       root,
-      island: handlers(),
+      island,
       cursor: current.cursor,
       clock,
       signal: current.abort.signal,
@@ -155,15 +176,24 @@ export function createDemoController(options: ControllerOptions): DemoController
 
   const onReaderInput = (event: Event) => {
     if (!event.isTrusted) return;
+    // A finger or pen going down may be the start of a scroll; the click a tap ends in takes over.
+    if (
+      event instanceof PointerEvent &&
+      event.type === 'pointerdown' &&
+      TOUCHLIKE.has(event.pointerType)
+    ) {
+      return;
+    }
     if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
     if (status !== 'waiting' && status !== 'playing' && status !== 'paused') return;
     endRun();
     scripted = false;
+    onPlayed();
     // Applied before the event reaches the island, so its handler already sees the script stopped.
     setStatus('done', true);
   };
 
-  if (mode === 'auto') {
+  if (mode === 'auto' && !played) {
     handlers().reset();
     scripted = true;
   }
