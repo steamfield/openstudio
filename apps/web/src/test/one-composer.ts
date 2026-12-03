@@ -179,7 +179,7 @@ export async function readyCandidates(studio: Studio) {
 
 /** Reaches a find-data state through discovery, using only external service responses. */
 export async function findDataScenario(
-  state: 'OpenData setup' | 'model setup' | 'running' | 'plan' | 'reply' | 'error',
+  state: 'OpenData setup' | 'model setup' | 'waiting' | 'running' | 'plan' | 'reply' | 'error',
 ) {
   await findDataKeys({ openData: state !== 'OpenData setup', model: state !== 'model setup' });
   const model = stubFindDataModel(
@@ -193,6 +193,6 @@ export async function findDataScenario(
   );
   openData();
   const studio = await buildFindDataChart();
-  if (!state.endsWith('setup')) await sendFindData(studio);
+  if (!state.endsWith('setup') && state !== 'waiting') await sendFindData(studio);
   return { studio, model };
 }
