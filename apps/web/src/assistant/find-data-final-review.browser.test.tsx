@@ -26,7 +26,7 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
-import { connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
+import { CONNECT_EMAIL, connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
 import { OPENDATA_KEY_COPY, USE_DATA_COPY } from './assistant-copy';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
@@ -241,6 +241,15 @@ it.each([
   await sendFindData(studio);
   const success = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
   await expect.element(success).toBeVisible();
+  await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('dialog', { name: 'Provider, key and cost' })
+        .getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }),
+    )
+    .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
   if (ending === 'use') await panel.getByRole('button', { name: USE_DATA_COPY }).click();
   else {
     await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();

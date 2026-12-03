@@ -39,6 +39,7 @@ export function SetupCard({
   /** Leaves `change` setup with the current provider still connected. */
   onCancel?(): void;
 }) {
+  const WaitingHeading = intro === 'findData' ? 'h4' : 'h3';
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);
   const [limitUsd, setLimitUsd] = useState(DEFAULT_SIGN_IN_LIMITS.limitUsd);
@@ -72,23 +73,17 @@ export function SetupCard({
     </Button>
   );
   return (
-    <div
-      className={
-        intro === 'findData'
-          ? 'flex flex-col gap-2 [&_h3]:type-body-strong [&_h3]:tracking-normal'
-          : 'flex flex-col gap-3 p-3'
-      }
-    >
+    <div className={intro === 'findData' ? 'flex flex-col gap-2' : 'flex flex-col gap-3 p-3'}>
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {signIn.waiting ? (
         <>
-          <h3
+          <WaitingHeading
             className={
               intro === 'findData' ? 'type-body-strong text-ink' : 'type-headline-small text-ink'
             }
           >
             Finish in the OpenRouter window
-          </h3>
+          </WaitingHeading>
           <p
             className={intro === 'findData' ? 'type-body text-ink-2' : 'type-body-large text-ink-2'}
           >
@@ -207,6 +202,7 @@ export function SetupCard({
         </>
       ) : (
         <SetupForms
+          compact={intro === 'findData'}
           endpoint={page === 'endpoint'}
           view={view}
           session={session}

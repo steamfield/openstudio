@@ -261,20 +261,24 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await draft.fill('Only rents in 2025');
   const steps = studio.getByRole('region', { name: 'Find data steps' });
   await expect
-    .element(steps.getByRole('listitem').first())
-    .toHaveTextContent('OpenData, done, ConnectedDisconnect');
-  await expect
-    .element(steps.getByRole('listitem').nth(1))
-    .toHaveTextContent(
+    .poll(() =>
+      steps
+        .getByRole('listitem')
+        .elements()
+        .map((step) => step.textContent?.replace(/\s+/g, ' ').trim()),
+    )
+    .toEqual([
+      'OpenData, done, ConnectedDisconnect',
       '2Model, current step, OpenRouter connectedChoose the model that will write the query. You can change it later from the composer.Choose a model Other modelShared model',
-    );
+    ]);
   await expect
-    .element(studio.getByRole('region', { name: 'Describe the data' }))
+    .element(studio.getByRole('region', { name: 'Data request' }))
     .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await steps.getByRole('button', { name: 'Model', exact: true }).click();
   await studio.getByRole('listbox').getByRole('option', { name: LABEL, exact: true }).click();
   await expect.element(draft).toHaveValue('Only rents in 2025');
+  await expect.element(draft).toHaveFocus();
   await expect
     .element(studio.getByRole('button', { name: `Model: ${LABEL}`, exact: true }))
     .toHaveTextContent(LABEL);

@@ -25,6 +25,8 @@ interface ButtonLook {
   'aria-current'?: AriaAttributes['aria-current'];
   /** The look. Defaults to `secondary`. */
   variant?: ButtonVariant;
+  /** Lets a ghost word button wrap, keeping a control-height minimum and left alignment. */
+  wrap?: boolean;
   /** Disables the button: `muted` on `panel` with a `line` edge, and no press. */
   isDisabled?: boolean;
 }
@@ -83,7 +85,7 @@ interface LinkAction {
 export type ButtonProps = ButtonLook & (WordButton | IconOnlyButton) & (PressAction | LinkAction);
 
 const BASE_CLASSES =
-  'type-label inline-flex h-control items-center justify-center gap-2 whitespace-nowrap no-underline ' +
+  'inline-flex items-center gap-2 no-underline ' +
   'cursor-pointer transition-chrome ' +
   'data-focus-visible:focus-ring ' +
   'data-disabled:cursor-not-allowed';
@@ -108,8 +110,15 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 /** Icon buttons are as wide as they are tall, with no side padding. */
 const ICON_ONLY_CLASSES = 'w-control px-0';
 
-function buttonClasses(variant: ButtonVariant, isIconOnly: boolean): string {
-  return classes(BASE_CLASSES, VARIANT_CLASSES[variant], isIconOnly && ICON_ONLY_CLASSES);
+function buttonClasses(variant: ButtonVariant, isIconOnly: boolean, wrap: boolean): string {
+  return classes(
+    BASE_CLASSES,
+    wrap
+      ? 'type-body min-h-control w-full justify-start whitespace-normal py-1 text-left break-words'
+      : 'type-label h-control justify-center whitespace-nowrap',
+    VARIANT_CLASSES[variant],
+    isIconOnly && ICON_ONLY_CLASSES,
+  );
 }
 
 const SELECTED_CLASSES =
@@ -160,7 +169,11 @@ function ActionButton({
 export function Button(props: ButtonProps) {
   const { variant = 'secondary', isDisabled, icon, children } = props;
   const className = classes(
-    buttonClasses(variant, icon !== undefined),
+    buttonClasses(
+      variant,
+      icon !== undefined,
+      Boolean(props.wrap && variant === 'ghost' && icon === undefined),
+    ),
     'aria-[current=true]:type-body-strong aria-[current=true]:text-ink',
   );
   const content = icon ? <Icon name={icon} /> : children;

@@ -164,6 +164,12 @@ export const DATA_LIMITATION_COPY = 'Known limitation';
 export const VIEW_OPENDATA_COPY = 'View on OpenData';
 export const SHOW_QUERY_COPY = 'Show query';
 
+/** The table request guidance shown before the author sends anything. */
+export const DESCRIBE_DATA_COPY =
+  'The assistant queries this dataset into one table for your chart. Say what to measure, for which places or groups, and over what period. You choose the chart after.';
+export const FIND_DATA_EXAMPLES_COPY = 'Try one of these';
+export const FIND_DATA_REQUEST_COPY = 'Data request';
+
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
   return `Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;

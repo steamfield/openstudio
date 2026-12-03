@@ -1,7 +1,9 @@
 /** Setup, compact readiness and author-controlled data requests through the real app. */
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../app/App';
+import { parseAppRoute } from '../app/routes';
 import { forgetProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { holdChartLock } from '../test/chart-lock';
 import {
   buildFindDataChart,
   FIND_REQUEST,
@@ -14,8 +16,7 @@ import {
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
-import { findDataPrivacyCopy } from './assistant-copy';
-import { DESCRIBE_DATA_COPY } from './DescribeData';
+import { DESCRIBE_DATA_COPY, findDataPrivacyCopy } from './assistant-copy';
 import { keepKey, keepOpenDataKey } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -54,8 +55,8 @@ it('announces the whole setup sequence and keeps the completed OpenData action o
   ).toEqual(['OpenData, current step, ', 'Model, not started, ']);
   await expect
     .element(steps)
-    .toHaveTextContent(
-      '1OpenData, current step, A free OpenData account finds and queries public datasets.Connect OpenDataPaste a key insteadPaste an OpenData keyOpenData keyGet a keyRemember on this deviceOff, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it.Use this key2Model, not started,',
+    .toMatchTextContent(
+      /^1OpenData, current step, A free OpenData account finds and queries public datasets\.Connect OpenDataPaste a key insteadPaste an OpenData keyOpenData keyGet a keyRemember on this deviceOff, the key is gone when this tab closes\. On, it stays in this browser, encrypted, until you forget it\.Use this key2Model, not started,$/,
     );
   await expect
     .element(steps.getByRole('link', { name: /Sign up for OpenData/ }))
@@ -68,11 +69,11 @@ it('announces the whole setup sequence and keeps the completed OpenData action o
     .toBeVisible();
   await expect
     .element(steps.getByRole('listitem').first())
-    .toHaveTextContent('OpenData, done, ConnectedDisconnect');
+    .toMatchTextContent(/^OpenData, done, ConnectedDisconnect$/);
   await expect
     .element(steps.getByRole('listitem').nth(1))
-    .toHaveTextContent(
-      '2Model, current step, Spend limitUSDKey expiresIn 30 days In 1 daysIn 7 daysIn 30 daysIn 90 daysIn 180 daysIn 365 daysSign in with OpenRouterOpenRouter opens in a new window and makes a key with this limit and expiry. You can change both there.Remember on this deviceOff, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it.Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this computer?Paste a keyUse an endpoint',
+    .toMatchTextContent(
+      /^2Model, current step, Spend limitUSDKey expiresIn 30 days In 1 daysIn 7 daysIn 30 daysIn 90 daysIn 180 daysIn 365 daysSign in with OpenRouterOpenRouter opens in a new window and makes a key with this limit and expiry\. You can change both there\.Remember on this deviceOff, the key is gone when this tab closes\. On, it stays in this browser, encrypted, until you forget it\.Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this computer\?Paste a keyUse an endpoint$/,
     );
   await expect
     .element(steps.getByRole('button', { name: 'Disconnect', exact: true }))
@@ -84,11 +85,14 @@ it('replaces setup with a control-height ready line and disconnects from the hea
   network();
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  const ready = panel
-    .getByRole('status')
-    .filter({ hasText: 'OpenData and Custom endpoint connected' });
+  const ready = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
   await expect.element(ready).toHaveTextContent('OpenData and Custom endpoint connected');
-  expect(ready.element().getBoundingClientRect().height).toBeLessThanOrEqual(28);
+  expect(ready.element().parentElement?.getBoundingClientRect().height).toBeLessThanOrEqual(28);
+  await expect
+    .element(
+      panel.getByRole('status').filter({ hasText: 'OpenData and Custom endpoint connected' }),
+    )
+    .not.toBeInTheDocument();
   await expect
     .element(panel.getByRole('region', { name: 'Find data steps' }))
     .not.toBeInTheDocument();
@@ -110,10 +114,8 @@ it('teaches the table request and fills and focuses an example without sending i
   const model = stubFindDataModel([]);
   network();
   const studio = await buildFindDataChart();
-  const describe = studio.getByRole('region', { name: 'Describe the data', exact: true });
-  await expect
-    .element(describe.getByRole('heading'))
-    .toHaveTextContent('Describe the data you need');
+  const describe = studio.getByRole('region', { name: 'Data request', exact: true });
+  await expect.element(describe.getByRole('heading')).toHaveTextContent('Data request');
   await expect.element(describe.getByText(DESCRIBE_DATA_COPY, { exact: true })).toBeVisible();
   await expect.element(describe.getByText(FAIR_MARKET_RENTS.name, { exact: true })).toBeVisible();
   await expect
@@ -124,7 +126,31 @@ it('teaches the table request and fills and focuses an example without sending i
       ),
     )
     .toBeVisible();
-  await expect.element(describe.getByText('+1 more', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      describe
+        .getByRole('list', { name: 'Dataset columns' })
+        .getByRole('listitem')
+        .elements()
+        .map((chip) => chip.textContent),
+    )
+    .toEqual(['Year', 'State', 'Rent', 'Bedrooms', '+1 more']);
+  await expect
+    .poll(() =>
+      describe
+        .getByRole('list', { name: 'Example requests' })
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent),
+    )
+    .toEqual([
+      'Rent each year from 2005 to 2025',
+      'Rent by State in 2025',
+      'Change in Rent from 2005 to 2025 for each State',
+    ]);
+  await expect
+    .element(describe.getByRole('link', { name: 'View on OpenData', exact: true }))
+    .toHaveAttribute('href', FIND_REQUEST.summary.pageUrl);
   await expect
     .element(describe.getByText(findDataPrivacyCopy('Custom endpoint'), { exact: true }))
     .toBeVisible();
@@ -139,6 +165,13 @@ it('teaches the table request and fills and focuses an example without sending i
   await describe.getByRole('button', { name: example, exact: true }).click();
   await expect.element(request).toHaveValue(example);
   await expect.element(request).toHaveFocus();
+  const progress = studio.getByRole('log', { name: 'Find data progress' });
+  await expect.element(progress).toBeInTheDocument();
+  await expect.element(progress.getByRole('listitem')).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('article', { name: 'Assistant reply' }))
+    .not.toBeInTheDocument();
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(model.bodies).toEqual([]);
 });
 it('offers a different question or dataset after a text-only reply and retains the last request', async () => {
@@ -161,7 +194,7 @@ it('offers a different question or dataset after a text-only reply and retains t
     .toHaveTextContent(
       'A map needs geography. This dataset has Rent and Year. Try a rent table over time.',
     );
-  await expect.element(studio.getByRole('region', { name: 'Describe the data' })).toBeVisible();
+  await expect.element(studio.getByRole('region', { name: 'Data request' })).toBeVisible();
   await expect
     .element(studio.getByRole('link', { name: 'Find other data' }))
     .toHaveAttribute('href', `#/new/find?q=${encodeURIComponent(question)}`);
@@ -212,8 +245,8 @@ it('renders sparse metadata without empty separators or examples and keeps an em
     location.href,
   );
   await studio.rerender(<App />);
-  const describe = studio.getByRole('region', { name: 'Describe the data' });
-  await expect.element(describe.getByText('hud', { exact: true })).toBeVisible();
+  const describe = studio.getByRole('region', { name: 'Data request' });
+  await expect.element(describe.getByText('HUD', { exact: true })).toBeVisible();
   await expect
     .element(describe.getByText('Try one of these', { exact: true }))
     .not.toBeInTheDocument();
@@ -248,7 +281,7 @@ it('keeps long dataset names and account emails within the minimum panel width',
   expect(
     getComputedStyle(
       panel
-        .getByRole('heading', { name: 'Use an OpenAI-compatible endpoint', exact: true })
+        .getByRole('heading', { name: 'Use an OpenAI-compatible endpoint', level: 4, exact: true })
         .element(),
     ).font,
   ).toBe(
@@ -260,13 +293,13 @@ it('keeps long dataset names and account emails within the minimum panel width',
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   const title = panel
-    .getByRole('region', { name: 'Describe the data' })
+    .getByRole('region', { name: 'Data request' })
     .getByText(name.trim(), { exact: true });
   await expect.element(title).toHaveAttribute('title', name);
   expect(title.element().scrollWidth).toBeGreaterThan(title.element().clientWidth);
   expect(panel.element().scrollWidth).toBe(panel.element().clientWidth);
 });
-it('offers real-column examples with an empty question and omits measure requests for text-only data', async () => {
+it('offers real-column examples with an empty question', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);
   network();
@@ -289,23 +322,24 @@ it('offers real-column examples with an empty question and omits measure request
   await expect.element(request).toHaveFocus();
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(model.bodies).toEqual([]);
-  await studio.rerender(<p>Reopening with text columns</p>);
-  history.replaceState(
-    {
-      findData: {
-        ...FIND_REQUEST,
-        summary: { ...summary, columns: [{ name: 'State', type: 'text', sampleValues: [] }] },
-      },
-    },
-    '',
-    location.href,
-  );
-  await studio.rerender(<App />);
-  const describe = studio.getByRole('region', { name: 'Describe the data' });
+});
+it('omits measure requests for text-only data chosen from public search', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([]);
+  stubOpenData({
+    '/v1/discover/batch': () =>
+      discoverResponse([{ ...FAIR_MARKET_RENTS, columns: [{ name: 'State', type: 'text' }] }]),
+  });
+  const studio = await buildFindDataChart();
+  const describe = studio.getByRole('region', { name: 'Data request' });
   await expect.element(describe.getByText('State', { exact: true })).toBeVisible();
   await expect
     .element(describe.getByText('Try one of these', { exact: true }))
     .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  expect(model.bodies).toEqual([]);
 });
 it('waits for an endpoint model choice in the setup step and shares it with the composer', async () => {
   await findDataKeys({ openData: false, model: false });
@@ -317,17 +351,45 @@ it('waits for an endpoint model choice in the setup step and shares it with the 
   await forgetProvider(studio);
   await keepKey('custom', 'model-test-key', { remember: false, baseUrl: MODEL_BASE });
   localStorage.removeItem('openstudio.assistant.modelChoice');
-  await studio.rerender(<p>Reopening the endpoint without a choice</p>);
-  history.replaceState({ findData: FIND_REQUEST }, '', location.href);
-  await studio.rerender(<App />);
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  const search = studio.getByRole('form', { name: 'Search public data', exact: true });
+  await search.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
+  await search.getByRole('button', { name: 'Search', exact: true }).click();
+  await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
   const steps = studio.getByRole('region', { name: 'Find data steps' });
   await expect
     .element(steps.getByRole('listitem').nth(1))
-    .toHaveTextContent('2Model, not started,');
+    .toMatchTextContent(/^2Model, not started,$/);
   await steps.getByRole('button', { name: 'Paste a key instead', exact: true }).click();
   await steps.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
   await steps.getByRole('button', { name: 'Use this key', exact: true }).click();
   await expect.element(steps.getByText('Custom endpoint connected', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      steps
+        .getByRole('listitem')
+        .elements()
+        .map((step) => step.textContent?.replace(/\s+/g, ' ').trim()),
+    )
+    .toEqual([
+      'OpenData, done, ConnectedDisconnect',
+      '2Model, current step, Custom endpoint connectedChoose the model that will write the query. You can change it later from the composer.Choose a model',
+    ]);
+  await expect
+    .element(
+      steps.getByText(
+        'Choose the model that will write the query. You can change it later from the composer.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('region', { name: 'Data request' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Data request', exact: true }))
+    .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await steps.getByRole('button', { name: 'Model: Choose a model', exact: true }).click();
   const picker = studio.getByRole('dialog', { name: 'Model', exact: true });
@@ -342,6 +404,90 @@ it('waits for an endpoint model choice in the setup step and shares it with the 
         .getByRole('button', { name: 'Model: my-model', exact: true }),
     )
     .toHaveTextContent('my-model');
-  await expect.element(studio.getByRole('region', { name: 'Describe the data' })).toBeVisible();
+  await expect.element(studio.getByRole('region', { name: 'Data request' })).toBeVisible();
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   expect(model.bodies).toEqual([]);
+});
+
+it('keeps the find-data progress log mounted while idle and fills it after Send', async () => {
+  await findDataKeys();
+  const response = Promise.withResolvers<Response>();
+  stubFindDataModel([() => response.promise]);
+  network();
+  const studio = await buildFindDataChart();
+  const progress = studio.getByRole('log', { name: 'Find data progress' });
+  await expect.element(progress).toBeInTheDocument();
+  await expect.element(progress.getByRole('listitem')).not.toBeInTheDocument();
+  expect(progress.element().getBoundingClientRect().height).toBe(0);
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(progress).toMatchTextContent(/^Checking the data$/);
+  response.resolve(modelText('No table fits.'));
+  await expect
+    .element(studio.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent('No table fits.');
+});
+it.each([
+  ['Paste a key', 'Paste a key'],
+  ['Use an endpoint', 'Use an OpenAI-compatible endpoint'],
+  ['Sign in with OpenRouter', 'Finish in the OpenRouter window'],
+])('find-data %s setup has a body-sized heading below the model step', async (action, title) => {
+  await findDataKeys({ model: false });
+  stubFindDataModel([]);
+  network();
+  vi.stubGlobal('open', () => ({ closed: false, close() {}, location: { href: '' } }));
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const studio = await buildFindDataChart();
+  const steps = studio.getByRole('region', { name: 'Find data steps' });
+  await steps.getByRole('button', { name: action, exact: true }).click();
+  const heading = steps.getByRole('heading', { name: title, level: 4, exact: true });
+  await expect.element(heading).toBeVisible();
+  expect(getComputedStyle(heading.element()).font).toBe(
+    getComputedStyle(
+      steps
+        .getByRole('heading', { name: 'Model , current step,', level: 3, exact: true })
+        .element(),
+    ).font,
+  );
+  if (action === 'Sign in with OpenRouter')
+    await steps.getByRole('button', { name: 'Cancel', exact: true }).click();
+});
+
+it('example buttons wrap long requests and become unavailable in a viewer', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  stubOpenData({
+    '/v1/discover/batch': () =>
+      discoverResponse([
+        {
+          ...FAIR_MARKET_RENTS,
+          columns: [
+            { name: 'county_group', type: 'varchar' },
+            { name: 'median_monthly_housing_cost', type: 'double' },
+          ],
+        },
+      ]),
+  });
+  const studio = await buildFindDataChart();
+  const edge = studio.getByRole('separator', { name: 'Resize assistant' });
+  await expect.element(edge).toBeVisible();
+  await edge.element().focus();
+  await studio.userEvent.keyboard('{Home}');
+  await expect.element(edge).toHaveAttribute('aria-valuenow', '280');
+  const example = studio.getByRole('region', { name: 'Data request' }).getByRole('button', {
+    name: 'Change in median_monthly_housing_cost from 2005 to 2025 for each county_group',
+    exact: true,
+  });
+  await expect.element(example).toBeVisible();
+  expect(example.element().getBoundingClientRect().height).toBeGreaterThan(28);
+  expect(example.element().scrollWidth).toBeLessThanOrEqual(example.element().clientWidth);
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected chart route');
+  await holdChartLock(route.id, true);
+  await expect.element(example).toBeDisabled();
+  await example.click({ force: true });
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
 });

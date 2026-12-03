@@ -13,6 +13,7 @@ const PROVIDER_OPTIONS = (['openrouter', 'openai', 'anthropic', 'gemini'] as con
 /** Renders the two credential forms, keeping keys in component memory only. */
 export function SetupForms({
   endpoint,
+  compact = false,
   session,
   view,
   remember,
@@ -20,12 +21,14 @@ export function SetupForms({
   onBack,
 }: {
   endpoint: boolean;
+  compact?: boolean;
   session: AssistantSession;
   view: AssistantView;
   remember: boolean;
   rememberControl: ReactNode;
   onBack(): void;
 }) {
+  const Heading = compact ? 'h4' : 'h3';
   const [provider, setProvider] = useState<Exclude<ProviderId, 'custom'>>('openrouter');
   const [key, setKey] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -51,9 +54,9 @@ export function SetupForms({
         connect();
       }}
     >
-      <h3 className="type-headline-small text-ink">
+      <Heading className={compact ? 'type-body-strong text-ink' : 'type-headline-small text-ink'}>
         {endpoint ? 'Use an OpenAI-compatible endpoint' : 'Paste a key'}
-      </h3>
+      </Heading>
       {endpoint ? (
         <Field
           label="Base URL"

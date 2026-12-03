@@ -60,16 +60,16 @@ export default function AssistantPanel({
   const [openDataDisconnected, setOpenDataDisconnected] = useState(false);
   function disconnectOpenData() {
     void openData.disconnect().then((forgot) => {
-      if (forgot) {
+      if (forgot && session.view().findData) {
         session.stop();
         setOpenDataDisconnected(true);
       }
     });
   }
   useEffect(() => {
-    if (openDataDisconnected && !view.running && view.findData) {
+    if (openDataDisconnected && !view.running) {
       setOpenDataDisconnected(false);
-      session.findData(view.findData.request);
+      if (view.findData) session.findData(view.findData.request);
     }
   }, [openDataDisconnected, view.running, view.findData, session]);
   const findingData = Boolean(view.findData);
@@ -247,8 +247,11 @@ export default function AssistantPanel({
             view={view}
             connected={connected}
             session={session}
-            openData={openData.line}
-            onDisconnectOpenData={disconnectOpenData}
+            openData={
+              view.findData && openData.line
+                ? { line: openData.line, disconnect: disconnectOpenData }
+                : undefined
+            }
             onChange={() => startChange(connected.key)}
           />
         )}
@@ -274,6 +277,7 @@ export default function AssistantPanel({
           session={session}
           changing={changing}
           onDisconnect={disconnectOpenData}
+          onModelChosen={() => setRequestFocusKey(crypto.randomUUID())}
           onRequest={(text) => {
             setDraft(text ?? lastDataRequest.current ?? view.findData?.request.question ?? '');
             setRequestFocusKey(crypto.randomUUID());

@@ -399,7 +399,7 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await expect
     .element(provider)
     .toHaveTextContent(
-      'OpenDataConnectedDisconnect OpenDataCustom endpointCustom endpoint, this tab onlyThis conversation: $0.125Change providerForget key',
+      'Custom endpointCustom endpoint, this tab onlyThis conversation: $0.125Change providerForget key',
     );
   await provider.getByRole('button', { name: 'Change provider', exact: true }).click();
   await expect
@@ -412,4 +412,26 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
     .element(panel.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
   await expect.element(trigger).not.toBeInTheDocument();
+});
+
+it('a plain chat offers no OpenData disconnect while an unrelated reply is running', async () => {
+  await findDataKeys({ model: false });
+  const response = Promise.withResolvers<Response>();
+  stubFindDataModel([() => response.promise]);
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Explain this chart');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(panel.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  const provider = await openProviderMenu(studio);
+  await expect.element(provider.getByText('OpenData', { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(provider.getByRole('button', { name: 'Disconnect OpenData', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
+  response.resolve(modelText('The reply completed.'));
+  await expect
+    .element(panel.getByRole('log', { name: 'Conversation' }))
+    .toHaveTextContent('Explain this chartThe reply completed.');
 });
