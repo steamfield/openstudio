@@ -3,7 +3,7 @@
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
-import { Button, classes, Disclosure, Notice } from '../ui';
+import { Button, classes, Disclosure, Notice, Working } from '../ui';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
 
@@ -19,20 +19,6 @@ export interface ConversationProps {
   /** The running reply's status line. */
   progress?: string;
   bottom: ReturnType<typeof useStickToBottom>;
-}
-
-/** Three square dots that pulse in turn, then what the reply is doing. */
-function Progress({ label }: { label: string }) {
-  return (
-    <output aria-label={label} className="type-caption flex items-center gap-2 text-muted">
-      <span aria-hidden="true" className="flex gap-1">
-        <span className="pulse-dot size-1 bg-current" />
-        <span className="pulse-dot size-1 bg-current" />
-        <span className="pulse-dot size-1 bg-current" />
-      </span>
-      {label}
-    </output>
-  );
 }
 
 type AssistantEntry = Extract<TranscriptEntry, { role: 'assistant' }>;
@@ -139,7 +125,7 @@ const Entry = memo(function Entry({
       {entry.status !== 'running' && (
         <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
       )}
-      {entry.status === 'running' && <Progress label={progress ?? 'Thinking'} />}
+      {entry.status === 'running' && <Working label={progress ?? 'Thinking'} />}
       {onUndo && (
         <div>
           <Button onPress={onUndo}>Undo</Button>

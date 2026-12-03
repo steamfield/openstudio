@@ -49,6 +49,7 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |
 | `fade-in` | The 200ms opacity entrance of a new chat entry or status, off under reduced motion |
+| `placeholder-pulse` | A slow opacity pulse for known content placeholders, off under reduced motion |
 | `pulse-dot` | One dot of the three-dot working indicator, off under reduced motion |
 | `change-flash` | The held and faded `accent-wash` fill on a field the assistant just changed, off under reduced motion |
 
@@ -172,6 +173,8 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Hover card | A popover frame of read-only detail about its trigger, on hover and keyboard focus after a short delay. No controls, and never the only place a warning appears (the Data grid header's summary and first values) |
 | Dropzone | A dashed `line-control` edge with a serif heading; an `accent` edge and `accent-wash` fill while a file is over it |
 | Code block | A `line` frame with a `panel` title bar and a text "Copy" button |
+| Working indicator | Three square dots that pulse in turn and what is happening, in `muted`, as a live status. Use it for any wait whose result has no known shape: a search, a lazy panel, fonts. The chat’s working reply uses it. Inside an existing live region, use `live={false}` to avoid duplicate announcements |
+| Skeleton | `panel`-filled square blocks in the shape of the content being loaded, pulsing slowly, hidden from assistive technology. Use it only where the layout of the result is known (search results); it sits beside a Working indicator that announces the wait. No gradient or shimmer |
 | Status badge | A 7px square marker and a word |
 | Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
 | Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |

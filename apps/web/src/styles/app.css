@@ -187,6 +187,16 @@
   }
 }
 
+@keyframes placeholder-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
 @keyframes change-flash {
   0%,
   80% {
@@ -218,6 +228,13 @@
     &:nth-child(3) {
       animation-delay: calc(var(--pulse) / 3);
     }
+  }
+}
+
+/* Known content waits breathe slowly, without a shimmer or gradient. */
+@utility placeholder-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: placeholder-pulse calc(var(--pulse) * 2) ease-in-out infinite;
   }
 }
 

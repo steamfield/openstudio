@@ -128,9 +128,9 @@ test('a pending search says it is searching until the answer arrives', async () 
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  const searching = studio.getByText('Searching', { exact: true });
-  await expect.element(searching).toBeVisible();
-  await expect.element(searchStatus(studio)).toHaveAttribute('aria-busy', 'true');
+  const searching = searchStatus(studio);
+  await expect.poll(() => searching.element().textContent).toBe('Searching public data');
+  await expect.element(searching.getByRole('status')).not.toBeInTheDocument();
 
   answer.resolve();
   await expect
@@ -138,8 +138,9 @@ test('a pending search says it is searching until the answer arrives', async () 
     .toHaveTextContent(
       'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
     );
-  await expect.element(searching).not.toBeInTheDocument();
-  await expect.element(searchStatus(studio)).toHaveAttribute('aria-busy', 'false');
+  expect(searching.element().textContent).toBe(
+    '1 dataset found. The bar shows the years each one covers, from 1980 to today.',
+  );
 });
 
 test('the live status announces how many datasets were found, not the rows themselves', async () => {

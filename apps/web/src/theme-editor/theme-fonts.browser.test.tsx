@@ -468,11 +468,11 @@ test('opening a saved font theme draws only after the stored face is ready', asy
       (
         await studio
           .getByRole('region', { name: 'Theme sheet', exact: true })
-          .getByText('Loading fonts', { exact: true })
+          .getByRole('status', { name: 'Loading fonts', exact: true })
           .elements()
       ).map((element) => element.textContent),
     )
-    .toEqual(['Loading fonts', 'Loading fonts', 'Loading fonts', 'Loading fonts']);
+    .toEqual(['Loading fonts']);
   expect(Array.from(sheet.querySelectorAll('svg,table'))).toEqual([]);
   expect(faces()).toEqual([]);
   await release();
