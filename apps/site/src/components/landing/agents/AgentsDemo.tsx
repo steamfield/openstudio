@@ -12,14 +12,13 @@
  */
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useMediaQuery } from '../../shared/use-media-query';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';
 import { AGENTS_LABELS, AGENTS_TIMING, AGENTS_TOOLS, renderSessionBody } from './transcript-parts';
-import { useEntranceDone } from './use-entrance-done';
 import './agents.css';
 
 const session = buildAgentSession();
@@ -33,7 +32,7 @@ type AgentsDemoProps = {
 };
 
 /** The finished session: the whole transcript beside the last chart. */
-function FinishedSession({ live, children }: { live: boolean; children?: ReactNode }) {
+function FinishedSession({ children }: { children?: ReactNode }) {
   return (
     <div className="agents-session">
       <StaticTranscript
@@ -43,9 +42,7 @@ function FinishedSession({ live, children }: { live: boolean; children?: ReactNo
         renderToolBody={renderSessionBody}
       />
       <div data-part="stage">
-        <AgentChart state={lastState} live={live}>
-          {children}
-        </AgentChart>
+        <AgentChart state={lastState}>{children}</AgentChart>
       </div>
     </div>
   );
@@ -53,15 +50,11 @@ function FinishedSession({ live, children }: { live: boolean; children?: ReactNo
 
 /** The chat beside the chart, and the fallback when nothing may play. */
 export function AgentsDemo({ children }: AgentsDemoProps) {
-  const frame = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const reduced = useMediaQuery(REDUCED_MOTION, false);
-  const entered = useEntranceDone(frame);
-  const stage = (view: DemoView<SessionBody>) => (
-    <AgentChart state={changeInView(session, view)} live={entered} />
-  );
+  const stage = (view: DemoView<SessionBody>) => <AgentChart state={changeInView(session, view)} />;
   return (
-    <div ref={frame} className="agents-demo">
+    <div className="agents-demo">
       {hydrated && !reduced ? (
         <AgentDemo
           className="agents-session"
@@ -75,7 +68,7 @@ export function AgentsDemo({ children }: AgentsDemoProps) {
           stage={stage}
         />
       ) : (
-        <FinishedSession live={hydrated && entered}>{hydrated ? null : children}</FinishedSession>
+        <FinishedSession>{hydrated ? null : children}</FinishedSession>
       )}
     </div>
   );

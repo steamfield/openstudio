@@ -9,7 +9,8 @@ import type { EditTransaction } from '@opendata-ai/openchart-core';
 import { useRef, useState } from 'react';
 import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
 import type { OperationCall } from '../../../lib/studio-demo';
-import { record, undo } from '../refine/demo-history';
+import { highlightOf } from '../../shared/chart-series';
+import { record, undo } from '../../shared/demo-history';
 import {
   ADD_NOTE_CALL,
   type AnnotateState,
@@ -17,7 +18,6 @@ import {
   annotateEnd,
   annotateStart,
   highlightCall,
-  highlightOf,
   noteMoveCall,
   noteOf,
   noteTextCall,
@@ -61,10 +61,12 @@ export function useAnnotateState() {
         const note = noteOf(current.history.project);
         return note && note.text !== text ? noteTextCall(note.id, text) : null;
       }),
+    /** Drops the note at `offset`; a drop where it already sits records nothing. */
     dropNote: (offset: NoteOffset) =>
       apply((current) => {
         const note = noteOf(current.history.project);
-        return note ? noteMoveCall(current.history.project, note.id, offset) : null;
+        if (!note || (note.offset.dx === offset.dx && note.offset.dy === offset.dy)) return null;
+        return noteMoveCall(current.history.project, note.id, offset);
       }),
     /** An edit made on the chart (a reader's drag), recorded as `canvas.edit`. */
     canvasEdit: (transaction: EditTransaction) =>

@@ -6,10 +6,10 @@
  */
 import { useRef, useState } from 'react';
 import type { OperationCall } from '../../../lib/studio-demo';
-import { record, undo } from './demo-history';
+import { highlightOf } from '../../shared/chart-series';
+import { record, undo } from '../../shared/demo-history';
 import {
   axisTitleOf,
-  highlightOf,
   type Part,
   type RefineState,
   refineContext,

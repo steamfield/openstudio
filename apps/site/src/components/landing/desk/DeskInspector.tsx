@@ -14,6 +14,7 @@ import {
   highlightName,
 } from '../../../landing/desk';
 import { tabForKey } from '../../shared/tab-keys';
+import { UndoButton } from '../../shared/UndoButton';
 
 export type DeskInspectorProps = {
   tab: DeskTabId;
@@ -25,7 +26,8 @@ export type DeskInspectorProps = {
   series: readonly string[];
   highlighted: readonly string[];
   refusal: string | null;
-  undoText: string;
+  /** The step Undo would take back, or null when there is none. */
+  undoLabel: string | null;
   canUndo: boolean;
   /** The demo's Pause, Play or Replay button. */
   control: ReactNode;
@@ -50,7 +52,7 @@ const TAB_IDS = DESK_TABS.map((entry) => entry.id);
 
 /** The inspector beside the desk's chart. */
 export function DeskInspector(props: DeskInspectorProps) {
-  const { tab, onTab, refusal, undoText, canUndo, onUndo, control } = props;
+  const { tab, onTab, refusal, undoLabel, canUndo, onUndo, control } = props;
   const ids = useTabIds();
   const undoButton = useRef<HTMLButtonElement>(null);
   const moveTab = (event: KeyboardEvent) => {
@@ -89,15 +91,13 @@ export function DeskInspector(props: DeskInspectorProps) {
       <RefinePanel {...props} ids={ids} undoButton={undoButton} />
       <output className="desk-refusal">{refusal}</output>
       <div className="desk-foot" data-motion-part>
-        <button
+        <UndoButton
           ref={undoButton}
-          type="button"
           className="desk-undo"
+          label={undoLabel}
           disabled={!canUndo}
-          onClick={onUndo}
-        >
-          {undoText}
-        </button>
+          onUndo={onUndo}
+        />
         {control}
       </div>
     </div>

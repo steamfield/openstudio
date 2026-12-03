@@ -3,14 +3,18 @@
  * through `mountVisualization`, with OpenChart's own search box and sortable
  * headers, which the reader uses directly. Its rows enter in OpenChart's
  * staggered entrance once the frame has finished its own. The demo pointer
- * plays TABLES_SCRIPT once: it types "a" into the search, then sorts by 2024.
+ * plays TABLES_SCRIPT once: it types "fossil" into the search, then sorts by
+ * 2024 high to low.
  *
  * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: the script's end state, with the build-time SVG
- * (children) standing in for the table until the live one draws.
+ * pointer before Play: every row, by 2024 high to low, with the build-time
+ * stills (children) standing in for the table until the live one draws. The
+ * search stays the reader's: mount draws a table as its spec orders it and
+ * can't start it searched, so a searched end state would draw every row and
+ * filter them a moment later.
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { TABLE_SEARCH, TABLES_SCRIPT } from '../../../landing/tables';
+import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
 import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
@@ -18,70 +22,52 @@ import {
   DemoPointer,
   useDemoPointer,
 } from '../../shared/demo-pointer';
+import { chartHeightStyle } from '../../shared/demo-stills';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
-import { useDemoChart } from '../refine/use-demo-chart';
-import { enterSearch, searchInputOf, whenFiltered } from './table-search';
+import { useLiveChart } from '../../shared/use-live-chart';
+import { enterSearch, whenFiltered } from './table-search';
 import { END_PROJECT, START_PROJECT } from './table-states';
+import '../../shared/demo-still.css';
 import './tables-desk.css';
 
 /** Which of the two orders the table's spec gives: the script's start or its end. */
 type Phase = 'start' | 'end';
 
-/** The island. `children` is the build-time SVG of the end state. */
+/** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function TablesDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const [phase, setPhase] = useState<Phase>('end');
   const spec = useMemo(() => specFor(phase === 'start' ? START_PROJECT : END_PROJECT), [phase]);
-  const demoChart = useDemoChart(hostRef, spec, { interaction: 'read', label: 'The tables demo' });
-  const { chart, draws } = demoChart;
-  // A search asked for before the table had a search box to type into. The
-  // island starts in the end state, so its first draw takes the script's search.
-  const wantedSearch = useRef<string | null>(TABLE_SEARCH);
+  const live = useLiveChart(hostRef, spec, { label: 'tables' });
+  const { chart } = live;
   // The input the script last typed into, until OpenChart's filter has landed.
   const typedInto = useRef<HTMLInputElement | null>(null);
-  // Set when a reset changes the spec: the replay waits for that update, so the rows enter once.
-  const replayAfterUpdate = useRef(false);
+  // The phase whose spec change a replay waits for, so the rows enter once.
+  const replayAfter = useRef<Phase | null>(null);
 
-  const search = (text: string) => {
-    const input = searchInputOf(hostRef.current);
-    if (!input) {
-      wantedSearch.current = text;
-      return;
-    }
-    wantedSearch.current = null;
-    if (input.value !== text) enterSearch(input, text);
-  };
-
+  // Runs after useLiveChart has drawn the phase's spec, so the remount starts from it.
   useEffect(() => {
-    const wanted = wantedSearch.current;
-    if (draws > 0 && wanted !== null) search(wanted);
-  });
-
-  // Runs after useDemoChart has drawn the start spec, so the remount starts from it.
-  useEffect(() => {
-    if (!replayAfterUpdate.current || phase !== 'start') return;
-    replayAfterUpdate.current = false;
+    if (replayAfter.current !== phase) return;
+    replayAfter.current = null;
     chart.current?.replay();
   }, [phase, chart]);
 
+  /** Shows `next`'s order with the reader's search and sort cleared, by remounting the table. */
+  const show = (next: Phase) => {
+    typedInto.current = null;
+    if (phase === next) chart.current?.replay();
+    else {
+      replayAfter.current = next;
+      setPhase(next);
+    }
+  };
+
   const handlers: DemoHandlers = {
-    // Remounting clears the reader's search and sort; the rows enter again.
-    reset: () => {
-      wantedSearch.current = null;
-      typedInto.current = null;
-      if (phase === 'start') chart.current?.replay();
-      else {
-        replayAfterUpdate.current = true;
-        setPhase('start');
-      }
-    },
-    showEnd: () => {
-      setPhase('end');
-      search(TABLE_SEARCH);
-    },
+    reset: () => show('start'),
+    showEnd: () => show('end'),
     type: ({ element, text }) => {
       if (!(element instanceof HTMLInputElement)) return;
       enterSearch(element, text);
@@ -92,18 +78,18 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       const typed = typedInto.current;
       if (host && typed) await whenFiltered(host, typed);
       typedInto.current = null;
-      await demoChart.whenDrawn();
+      await live.settle();
     },
   };
   const player = useDemoPointer(rootRef, TABLES_SCRIPT, handlers, { label: 'tables' });
-  const live = hydrated && demoChart.state === 'drawn';
+  const drawn = hydrated && live.state === 'drawn';
 
   return (
-    <div ref={rootRef} className="tables-desk">
-      <div className="tables-stage">
-        {live ? null : <div className="tables-fallback">{children}</div>}
-        <div ref={hostRef} className="tables-host" data-drawn={live ? '' : undefined} />
-        <StillNote failed={demoChart.state === 'failed'} />
+    <div ref={rootRef} className="tables-desk" style={chartHeightStyle(TABLE_SIZES)}>
+      <div className="demo-stage">
+        {drawn ? null : <div className="demo-fallback">{children}</div>}
+        <div ref={hostRef} className="tables-host demo-live" data-drawn={drawn ? '' : undefined} />
+        <StillNote failed={live.state === 'failed'} />
       </div>
       <div className="tables-actions">
         <DemoControl player={player} />

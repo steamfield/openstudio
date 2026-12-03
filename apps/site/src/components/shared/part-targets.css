@@ -3,7 +3,7 @@
  * click-through, so the chart stays OpenChart's; a keyboard reader's focus
  * shows the accent ring around the part, as the editor's on-canvas handles do.
  */
-@reference "../../../styles/global.css";
+@reference "../../styles/global.css";
 
 @layer components {
   .part-targets {

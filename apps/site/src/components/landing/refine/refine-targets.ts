@@ -1,10 +1,10 @@
 /**
  * Where each part the refine demo edits sits on the drawn chart, as a box in
- * the island: the title's text, an axis's tick labels, a series' area. Read
+ * the stage: the title's text, an axis's tick labels, a series' area. Read
  * from what OpenChart drew, after each draw.
  */
 
-import { boxWithin, type TargetBox } from './part-targets';
+import { boxWithin, type TargetBox } from '../../shared/part-targets';
 import { type Part, partKey } from './refine-states';
 
 /** The union of the rects of `elements`, or null when there are none. */

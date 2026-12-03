@@ -6,7 +6,7 @@
  */
 import { expect, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { type DemoStep, type DemoTarget, resolveTarget } from '../../shared/demo-pointer';
+import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
 
 /** Answers `matchMedia` for `query` as if the browser matched it (or not). */
 export function browserMatches(query: string, matches: boolean): void {
@@ -22,11 +22,6 @@ export function browserMatches(query: string, matches: boolean): void {
 /** Reduced motion: no player, the island keeps its end state and is the reader's. */
 export function preferReducedMotion(): void {
   browserMatches('(prefers-reduced-motion: no-preference)', false);
-}
-
-/** Every target a script points at, in order. */
-export function targetsOf(steps: readonly DemoStep[]): DemoTarget[] {
-  return steps.flatMap((step) => ('target' in step ? [step.target] : []));
 }
 
 /** The one element in `root` the target names, once it is there. */

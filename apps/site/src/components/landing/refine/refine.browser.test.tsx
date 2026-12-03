@@ -9,19 +9,27 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { REFINE_SCRIPT, REFINE_TITLE } from '../../../landing/refine';
+import { REFINE_AXIS_TITLE, REFINE_SCRIPT, REFINE_TITLE } from '../../../landing/refine';
 import { staticSvg } from '../../../lib/studio-demo';
+import { pointInsideArea } from '../../../test/chart-points';
+import { browserMatches, preferReducedMotion, walkScript } from '../../../test/landing-demo';
+import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import {
-  browserMatches,
-  preferReducedMotion,
-  targetsOf,
-  walkScript,
-} from './landing-demo.test-support';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
 
 const SAMPLE_TITLE = 'Fossil fuels still dominate the mix';
+
+const TITLE_LABEL = `Undo: Set the title to “${REFINE_TITLE}”`;
+const AXIS_LABEL = `Undo: Set the vertical axis title to “${REFINE_AXIS_TITLE}”`;
+
+/** What the panel shows at the script's end: the vertical axis and its retitle. */
+const END_PANEL = {
+  heading: 'Vertical axis',
+  fields: [`Y axis title: ${REFINE_AXIS_TITLE}`],
+  pressed: [],
+  undo: AXIS_LABEL,
+};
 
 /** The accessible name of the build-time still Refine.astro inlines. */
 const STILL_NAME =
@@ -54,15 +62,20 @@ function chartTitled(island: Locator, title: string): Locator {
 
 /** What the fields panel shows: its heading, its fields' values, pressed options and the Undo line. */
 function panelOf(island: Locator) {
-  const panel = island.getByRole('region', { name: 'Fields for the selected part' }).element();
+  const panel = island.getByRole('region', { name: 'Fields for the selected part' });
   return {
-    heading: panel.querySelector('h3')?.textContent ?? null,
-    fields: [...panel.querySelectorAll('input')].map(
-      (input) => `${input.labels?.[0]?.textContent}: ${input.value}`,
-    ),
-    pressed: [...panel.querySelectorAll('[aria-pressed="true"]')].map(
-      (button) => button.textContent,
-    ),
+    heading: panel.getByRole('heading').elements()[0]?.textContent ?? null,
+    fields: panel
+      .getByRole('textbox')
+      .elements()
+      .map((input) => {
+        const field = input as HTMLInputElement;
+        return `${field.labels?.[0]?.textContent}: ${field.value}`;
+      }),
+    pressed: panel
+      .getByRole('button', { pressed: true })
+      .elements()
+      .map((button) => button.textContent),
     undo: island.getByRole('button', { name: /^(Undo:|Nothing to undo)/ }).element().textContent,
   };
 }
@@ -78,19 +91,21 @@ describe('the refine demo', () => {
     const island = region('Refine');
     await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
     // Undo twice, back to the sample the script starts from.
-    await island.getByRole('button', { name: /^Undo:/ }).click();
-    await island.getByRole('button', { name: /^Undo:/ }).click();
+    await island.getByRole('button', { name: AXIS_LABEL }).click();
+    await island.getByRole('button', { name: TITLE_LABEL }).click();
     await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeVisible();
 
     const walked = await walkScript(island.element() as HTMLElement, REFINE_SCRIPT);
-    expect(walked).toHaveLength(targetsOf(REFINE_SCRIPT).length);
+    expect(walked).toHaveLength(scriptTargets(REFINE_SCRIPT).length);
     expect(walked.map((element) => element.localName)).toEqual([
       'button',
       'input',
       'button',
-      'button',
+      'input',
     ]);
     await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
+    await expect.element(island.getByRole('button', { name: AXIS_LABEL })).toBeVisible();
+    expect(panelOf(island)).toEqual(END_PANEL);
     screen.unmount();
   });
 
@@ -102,21 +117,16 @@ describe('the refine demo', () => {
     await render(<Island label="Played" />);
     const played = region('Played');
     await played.getByRole('button', { name: 'Play demo' }).click();
-    // The beats at the page's own pace: the title commits, then the highlight lands.
-    await expect
-      .element(played.getByRole('button', { name: `Undo: Set the title to “${REFINE_TITLE}”` }))
-      .toBeVisible();
+    // The beats at the page's own pace: the title commits, then the axis title.
+    await expect.element(played.getByRole('button', { name: TITLE_LABEL })).toBeVisible();
     await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(chartTitled(played, REFINE_TITLE)).toBeVisible();
+    await expect
+      .element(chartTitled(played, REFINE_TITLE).getByText(REFINE_AXIS_TITLE, { exact: true }))
+      .toBeVisible();
 
-    const expected = {
-      heading: 'Renewables',
-      fields: [],
-      pressed: ['Highlight Renewables'],
-      undo: 'Undo: Highlight Renewables',
-    };
-    expect(panelOf(played)).toEqual(expected);
-    expect(panelOf(region('Server render'))).toEqual(expected);
+    expect(panelOf(played)).toEqual(END_PANEL);
+    expect(panelOf(region('Server render'))).toEqual(END_PANEL);
     // The still names the same title the live chart draws.
     await expect
       .element(
@@ -132,7 +142,7 @@ describe('the refine demo', () => {
     const island = region('Select');
     const chart = chartTitled(island, REFINE_TITLE);
     await expect.element(chart).toBeVisible();
-    expect(panelOf(island).heading).toBe('Renewables');
+    expect(panelOf(island)).toEqual(END_PANEL);
 
     await userEvent.click(chart.getByText(REFINE_TITLE, { exact: true }));
     await expect.element(island.getByRole('textbox', { name: 'Title' })).toHaveValue(REFINE_TITLE);
@@ -140,7 +150,57 @@ describe('the refine demo', () => {
       heading: 'Title',
       fields: [`Title: ${REFINE_TITLE}`],
       pressed: [],
-      undo: 'Undo: Highlight Renewables',
+      undo: AXIS_LABEL,
+    });
+  });
+
+  it('clicking an area on the chart selects it and offers its Highlight', async () => {
+    preferReducedMotion();
+    await render(<Island label="Area" />);
+    const island = region('Area');
+    const chart = chartTitled(island, REFINE_TITLE);
+    await expect.element(chart).toBeVisible();
+    expect(panelOf(island)).toEqual(END_PANEL);
+
+    const area = chart.getByLabelText('Renewables: stacked area with 8 data points', {
+      exact: true,
+    });
+    await expect.element(area).toBeInTheDocument();
+    // OpenChart takes clicks once its entrance has ended, so the reader clicks until it does.
+    await expect
+      .poll(async () => {
+        await userEvent.click(chart, {
+          position: pointInsideArea(chart.element(), area.element()),
+        });
+        return panelOf(island).heading;
+      })
+      .toBe('Renewables');
+    await expect
+      .element(island.getByRole('button', { name: 'Highlight Renewables', pressed: false }))
+      .toBeVisible();
+    expect(panelOf(island)).toEqual({
+      heading: 'Renewables',
+      fields: [],
+      pressed: [],
+      undo: AXIS_LABEL,
+    });
+  });
+
+  it('clicking an axis on the chart selects it and opens its title field', async () => {
+    preferReducedMotion();
+    await render(<Island label="Axis" />);
+    const island = region('Axis');
+    const chart = chartTitled(island, REFINE_TITLE);
+    await expect.element(chart).toBeVisible();
+    expect(panelOf(island)).toEqual(END_PANEL);
+
+    await userEvent.click(chart.getByText('2017', { exact: true }));
+    await expect.element(island.getByRole('textbox', { name: 'X axis title' })).toHaveValue('');
+    expect(panelOf(island)).toEqual({
+      heading: 'Horizontal axis',
+      fields: ['X axis title: '],
+      pressed: [],
+      undo: AXIS_LABEL,
     });
   });
 
@@ -172,8 +232,8 @@ describe('the refine demo', () => {
     }
     expect(labels).toEqual([
       'Undo: Set the title to “Oil is still the largest source”',
-      'Undo: Highlight Renewables',
-      `Undo: Set the title to “${REFINE_TITLE}”`,
+      AXIS_LABEL,
+      TITLE_LABEL,
     ]);
     await expect.element(undo).toHaveTextContent('Nothing to undo yet');
     await expect.element(undo).toBeDisabled();

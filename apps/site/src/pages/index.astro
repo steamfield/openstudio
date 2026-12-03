@@ -4,6 +4,11 @@
  * src/landing/copy.ts, each its own component. Sections sit directly in `<main>`
  * with no wrapper or spacer, so the page is exactly as tall as its sections. The
  * shared rhythm is in landing.css; each section imports its own styles.
+ * OpenChart's stylesheet (its entrances, the table's layout and controls, the
+ * hover and drag affordances; without it an auto-height host grows on every
+ * draw) loads once here for every island that draws a live chart. The hover
+ * rule OpenChart also writes inline is allowed by its CSP hash
+ * (src/scripts/inline/openchart-hover.ts).
  */
 import Agents from '../components/landing/agents/Agents.astro';
 import Annotate from '../components/landing/annotate/Annotate.astro';
@@ -17,6 +22,7 @@ import Run from '../components/landing/run/Run.astro';
 import Start from '../components/landing/start/Start.astro';
 import { site } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '@opendata-ai/openchart-vanilla/styles.css';
 import '../styles/landing.css';
 ---
 

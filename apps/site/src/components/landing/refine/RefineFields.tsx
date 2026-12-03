@@ -5,8 +5,9 @@
  */
 import { refineCopy } from '../../../landing/refine';
 import type { StudioProject } from '../../../lib/studio-demo';
-import { DraftField } from './DraftField';
-import { axisTitleOf, type Draft, highlightOf, type Part, titleOf } from './refine-states';
+import { highlightOf } from '../../shared/chart-series';
+import { DraftField } from '../../shared/DraftField';
+import { axisTitleOf, type Draft, type Part, titleOf } from './refine-states';
 
 /** The field id of a part's text field: the title, or one axis's title. */
 export function textFieldOf(part: Part): string | null {
@@ -55,7 +56,7 @@ export function RefineFields({
           label={
             selected.kind === 'title'
               ? refineCopy.titleField
-              : `${selected.axis.toUpperCase()} axis title`
+              : refineCopy.axisTitleField(selected.axis)
           }
           value={selected.kind === 'title' ? titleOf(project) : axisTitleOf(project, selected.axis)}
           draft={typed}

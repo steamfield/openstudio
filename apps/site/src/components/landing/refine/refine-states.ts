@@ -2,12 +2,17 @@
  * The refine demo's state, apart from React: which chart part is selected,
  * the field a reader is typing in, and the undo history. Its start is the
  * untouched sample; its end, which the server renders, is the sample after
- * `REFINE_END_CALLS` with the Renewables area selected.
+ * `REFINE_END_CALLS` with the vertical axis selected.
  */
 import type { ElementRef } from '@opendata-ai/openchart-core';
-import { REFINE_END_CALLS, REFINE_SAMPLE, REFINE_SERIES } from '../../../landing/refine';
+import { REFINE_AXIS, REFINE_END_CALLS, REFINE_SAMPLE } from '../../../landing/refine';
 import { demoContext, type StudioProject, sampleProject } from '../../../lib/studio-demo';
-import { type DemoHistory, type OperationContext, playCalls, startHistory } from './demo-history';
+import {
+  type DemoHistory,
+  type OperationContext,
+  playCalls,
+  startHistory,
+} from '../../shared/demo-history';
 
 /** A part of the chart the demo edits. */
 export type Part =
@@ -46,7 +51,7 @@ export function refineEnd(): RefineState {
   const history = playCalls(sampleProject(REFINE_SAMPLE), REFINE_END_CALLS, refineContext());
   return {
     history,
-    selected: { kind: 'series', name: REFINE_SERIES },
+    selected: { kind: 'axis', axis: REFINE_AXIS },
     draft: null,
     refusal: null,
   };
@@ -74,26 +79,6 @@ export function partFrom(element: ElementRef): Part | null {
   if (element.type === 'series' && element.series !== null)
     return { kind: 'series', name: element.series };
   return null;
-}
-
-/** The chart's series, in the order its data first names them. */
-export function seriesOf(project: StudioProject): string[] {
-  const spec = project.spec;
-  if (!('encoding' in spec)) return [];
-  const color = spec.encoding.color;
-  const field = color && 'field' in color ? color.field : undefined;
-  if (!field) return [];
-  const names = spec.data.map((row) => String((row as Record<string, unknown>)[field]));
-  return [...new Set(names)];
-}
-
-/** The series the chart highlights now. */
-export function highlightOf(project: StudioProject): string[] {
-  const spec = project.spec;
-  if (!('encoding' in spec)) return [];
-  const color = spec.encoding.color;
-  const highlight = color && 'highlight' in color ? color.highlight : undefined;
-  return typeof highlight === 'string' ? [highlight] : (highlight ?? []);
 }
 
 /** The text of the chart's title. */

@@ -34,7 +34,7 @@ import {
   startDesk,
   titleCall,
   titleOf,
-  undoButtonText,
+  undoLabel,
   undoPress,
 } from './desk-state';
 import './desk.css';
@@ -53,7 +53,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<DeskState>(endDesk);
   const spec = useMemo(() => specFor(state.project), [state.project]);
-  const chart = useLiveChart(host, spec, 'hero desk');
+  const chart = useLiveChart(host, spec, { label: 'hero desk' });
 
   const commitTitle = (text: string) =>
     setState((before) =>
@@ -101,7 +101,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
           series={series}
           highlighted={highlighted}
           refusal={state.refusal}
-          undoText={undoButtonText(state)}
+          undoLabel={undoLabel(state)}
           canUndo={canUndo(state)}
           control={<DemoControl player={player} className="desk-control" />}
           onTab={(tab) => setState((before) => ({ ...before, tab }))}

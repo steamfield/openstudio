@@ -38,6 +38,7 @@ export const projects = [
     test: {
       name: 'site-browser',
       include: ['src/**/*.browser.test.tsx'],
+      setupFiles: ['./src/test/browser-setup.ts'],
       // The same 5 s condition waits the editor's browser tests use on CI's small runners.
       expect: { poll: { timeout: 5_000 } },
       browser: {
