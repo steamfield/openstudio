@@ -55,7 +55,7 @@ export const site = {
   ] as { title: string; links: Link[] }[],
   license: 'Apache-2.0',
   /** Components that hydrate on the landing page. The build test fails on any other island. */
-  islands: ['AgentsDemo', 'PublishFrame'] as string[],
+  islands: ['AgentsDemo', 'DataDemo', 'HeroDesk', 'PublishFrame'] as string[],
 };
 
 /** One blog tag: the id a post lists in its `tags` frontmatter and the label its tag page shows. */

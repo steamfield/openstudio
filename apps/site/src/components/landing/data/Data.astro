@@ -1,13 +1,39 @@
 ---
 /**
- * The `data` section: its ticked rule and heading, then its demo. The paste box with a sample CSV and its suggested charts, and the public-data search tab.
- * Phase 2 lane a builds the demo (plans/deliver-landing-site.md, "Motion").
+ * The `data` section: its ticked rule and heading, then the DataDemo island:
+ * a paste box holding a sample table (election seats by party, made up for the
+ * demo), the column types and suggested charts core gives it, and the picked
+ * chart; and a tab with the editor's public-data search. The server render is
+ * the script's end state, with the Bar chart drawn here at build time by
+ * `staticSvg`, so readers without JavaScript see what the script ends on. The
+ * demo frame enters as `scale-in-media`.
  */
+import { dataCopy } from '../../../landing/data';
+import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
+import { endData, pickedChart, readPaste } from './data-state';
+import { DataDemo } from './DataDemo';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+const end = endData();
+const chart = pickedChart(readPaste(end.text), end.picked);
+if (!chart?.ok) throw new Error(`The data demo's sample does not make its chart: ${chart?.message ?? 'nothing was picked'}`);
+const still = staticSvg(chart.project, { width: 720, height: 320, idPrefix: 'data' });
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
   <div class="landing-container">
-    <SectionHead id="data" />
+    <SectionHead id="data">{dataCopy.lede}</SectionHead>
+    <div class="landing-data-frame" data-reveal>
+      <div data-motion="scale-in-media">
+        <DataDemo client:visible>
+          <Fragment set:html={still} />
+        </DataDemo>
+      </div>
+    </div>
   </div>
 </section>
+

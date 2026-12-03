@@ -1,8 +1,28 @@
 ---
 /**
  * The hero's working desk: the revenue chart on its paper beside an inspector
- * (Chart type, Refine with Title and Highlight, and Undo). Phase 2 lane a builds
- * it (plans/deliver-landing-site.md, "Motion", the `desk` beat). Until then it
- * renders nothing, so the hero keeps its text-only layout.
+ * (Chart type, Refine with Title and Highlight, and Undo), the HeroDesk island.
+ * Its server render is the script's end state, with the chart drawn here at
+ * build time by `staticSvg` from the same operations the script runs, so readers
+ * without JavaScript see what the script ends on. The desk enters as
+ * `scale-in-media` inside the hero's reveal container, `delayMs` after it starts.
  */
+import { staticSvg } from '../../../lib/studio-demo';
+import { endDesk } from './desk-state';
+import { HeroDesk } from './HeroDesk';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+type Props = { delayMs: number };
+
+const { delayMs } = Astro.props;
+const still = staticSvg(endDesk().project, { width: 640, height: 352, idPrefix: 'desk' });
 ---
+
+<div class="landing-hero-desk" data-motion="scale-in-media" style={`--sf-reveal-delay: ${delayMs}ms`}>
+  <HeroDesk client:load>
+    <Fragment set:html={still} />
+  </HeroDesk>
+</div>

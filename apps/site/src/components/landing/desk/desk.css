@@ -1,0 +1,186 @@
+/*
+ * The hero desk: the chart's paper on the `panel` desk, and the inspector
+ * docked beside it behind a `line-strong` rule, set the way the editor sets
+ * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
+ * and 44px on a coarse one or a phone. Below 640px the inspector sits under
+ * the chart. Nothing here styles what OpenChart draws; the build-time SVG only
+ * scales to the paper's width.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  /* The layout is plain declarations, so the desk keeps its shape wherever this file
+     loads, Tailwind or not. position: relative places the demo pointer against the island. */
+  .desk {
+    @apply border-line-strong bg-panel border;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .desk-paper {
+    @apply bg-canvas border-line m-4 border p-3;
+    position: relative;
+    min-width: 0;
+  }
+
+  /* The host is the plot's budget; the chart's title and notes grow the figure past it,
+     and the island sets the figure's min-height to the drawn height. */
+  .desk-chart {
+    width: 100%;
+    height: 21rem;
+  }
+
+  /* Until the live chart draws, it lays out out of sight behind the build-time SVG. */
+  .desk-still + .desk-figure:has(.desk-chart:not([data-drawn])) {
+    @apply invisible absolute inset-3;
+  }
+
+  .desk-still svg {
+    @apply block h-auto! w-full;
+  }
+
+  .desk-paper .still-note {
+    @apply text-muted mt-2 hidden text-[13px];
+  }
+
+  .desk-paper .still-note[data-still-note="failed"] {
+    @apply block;
+  }
+
+  @media (scripting: none) {
+    .desk-paper .still-note {
+      @apply block;
+    }
+  }
+
+  .desk-side {
+    @apply border-line-strong bg-canvas border-l;
+    align-self: stretch;
+    min-width: 0;
+  }
+
+  .desk-inspector {
+    @apply flex h-full flex-col;
+  }
+
+  .desk-tabs {
+    @apply border-line-strong flex gap-4 border-b px-3;
+  }
+
+  .desk-tab {
+    @apply text-muted hover:text-ink -mb-px h-10 cursor-pointer border-b-2 border-transparent text-[14px] transition-colors duration-150;
+  }
+
+  .desk-tab[aria-selected="true"] {
+    @apply text-ink border-accent font-medium;
+  }
+
+  .desk-panel {
+    @apply grid gap-4 px-3 py-4;
+  }
+
+  .desk-label {
+    @apply text-ink-2 mb-1.5 block text-[12px] font-semibold;
+  }
+
+  .desk-types {
+    @apply grid gap-1;
+  }
+
+  .desk-type {
+    @apply text-ink-2 hover:bg-panel h-8 cursor-pointer rounded-xs border border-transparent px-2.5 text-left text-[14px] transition-colors duration-150;
+  }
+
+  .desk-type[aria-pressed="true"] {
+    @apply bg-panel border-line-strong text-ink font-medium;
+  }
+
+  .desk-field {
+    @apply block;
+  }
+
+  .desk-input {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-8 w-full rounded-xs border px-2 text-[14px];
+  }
+
+  /* The script's selection of the field's text, in the page's selection color, before it types over it. */
+  .desk-input[data-selecting] {
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  .desk-highlight {
+    @apply grid;
+  }
+
+  .desk-series {
+    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-[14px] first-of-type:border-t-0;
+  }
+
+  .desk-series[data-on] {
+    @apply text-ink font-semibold;
+  }
+
+  .desk-series input {
+    @apply size-4 cursor-pointer;
+    accent-color: var(--color-ink);
+  }
+
+  .desk-refusal {
+    @apply text-danger px-3 text-[13px] empty:hidden;
+  }
+
+  .desk-foot {
+    @apply border-line mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3;
+  }
+
+  .desk-undo {
+    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-8 max-w-full cursor-pointer truncate rounded-xs border px-3 text-left text-[13px] font-medium transition-colors duration-150;
+  }
+
+  .desk-undo:disabled {
+    @apply text-muted bg-panel border-line cursor-default;
+  }
+
+  :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series input):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  [data-demo-pressed]:is(.desk-type, .desk-undo, .desk-tab) {
+    @apply bg-panel;
+  }
+
+  /* Phones and touch screens: the inspector under the chart, every control a 44px press target. */
+  @media (max-width: 640px) {
+    .desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .desk-paper {
+      @apply m-3;
+    }
+
+    .desk-chart {
+      height: 17rem;
+    }
+
+    .desk-side {
+      @apply border-t border-l-0;
+    }
+  }
+
+  @media (max-width: 640px), (pointer: coarse) {
+    :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
+      @apply h-11;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.desk-tab, .desk-type, .desk-undo) {
+      transition: none;
+    }
+  }
+}
