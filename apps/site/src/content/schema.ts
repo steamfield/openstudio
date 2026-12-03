@@ -4,19 +4,17 @@
  * names are fixed by the repository.
  */
 import { z } from 'astro/zod';
-import { docsAreas } from '../config';
-
-const sectionIds = docsAreas.flatMap((area) => area.sections.map((section) => section.id));
-
 /** Frontmatter for a site page under src/content/docs/. */
 export const docSchema = z.object({
   title: z.string().trim().min(1),
   /** Meta description, docs-home text and the llms.txt summary. */
   description: z.string().trim().min(1).max(160),
-  /** The sidebar section, which also decides the area. */
-  section: z.enum(sectionIds as [string, ...string[]], {
-    error: `section must be one of: ${sectionIds.join(', ')}`,
-  }),
+  /**
+   * The sidebar section, which also decides the area. collection.ts and
+   * repo-docs.ts check it against `docsAreas` with `assertSection`, so an unknown
+   * section fails with one error, naming the file, wherever the page comes from.
+   */
+  section: z.string().trim().min(1),
   /** Position inside the section; ties sort by title. */
   order: z.number().default(100),
   /** Shorter label for the sidebar and pager. */

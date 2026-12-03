@@ -19,15 +19,8 @@
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
-    "@fontsource/source-serif-4": "^5.3.1",
-    "@gsap/react": "^2.1.2",
-    "@opendata-ai/openchart-core": "catalog:",
-    "@opendata-ai/openchart-engine": "catalog:",
-    "@opendata-ai/openchart-vanilla": "catalog:",
     "@openstudio/core": "workspace:*",
     "@openstudio/mount": "workspace:*",
-    "@shikijs/transformers": "4.6.0",
     "@steamfield/ui": "~0.7.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "catalog:",
@@ -53,9 +46,11 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "happy-dom": "^21.0.4",
     "pagefind": "^1.6.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vitest-browser-react": "catalog:"
   }
 }

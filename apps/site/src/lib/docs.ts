@@ -36,6 +36,18 @@ export const docHref = (id: string) => `/docs/${id}/`;
 export const markdownHref = (id: string) => `/docs/${id}.md`;
 
 /**
+ * Checks a docs file's `section` frontmatter before anything else reads it.
+ *
+ * @throws {UnknownSectionError} Naming the file when no area in `docsAreas` declares the section.
+ */
+export function assertSection(section: string, file: string): void {
+  if (SECTION_ORDER.includes(section)) return;
+  throw new UnknownSectionError(
+    `${file} has section "${section}". Use one of: ${SECTION_ORDER.join(', ')}.`,
+  );
+}
+
+/**
  * The area a section belongs to.
  *
  * @throws {UnknownSectionError} When no area in `docsAreas` declares the section.

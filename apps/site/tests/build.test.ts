@@ -143,8 +143,9 @@ describe('adding a docs page', () => {
       });
       const output = `${built.stdout}\n${built.stderr}`;
       expect(built.status, output).not.toBe(0);
-      expect(output).toContain('probe-page.mdx');
-      expect(output).toContain('section must be one of: get-started');
+      expect(output).toContain(
+        'src/content/docs/get-started/probe-page.mdx has section "comparison". Use one of: get-started,',
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -229,7 +230,13 @@ describe('the whole site', () => {
       tab.textContent?.trim(),
     );
     expect(tabs).toEqual(landingCopy.run.map((option) => option.label));
-    expect(home.querySelector('#run-browser a')?.getAttribute('href')).toBe('/app/');
+    const browserLink = home.querySelector('#run-browser a');
+    expect(browserLink?.getAttribute('href')).toBe(site.editorUrl);
+    expect(browserLink?.textContent?.trim()).toBe('studio.steamfield.io/app');
+    const footerEditor = [...home.querySelectorAll('footer a')].find(
+      (link) => link.textContent?.trim() === 'Open the editor',
+    );
+    expect(footerEditor?.getAttribute('href')).toBe(site.editorUrl);
     expect(home.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(
       absolute('/og-image.png'),
     );

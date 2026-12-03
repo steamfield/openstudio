@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { projects as siteProjects } from './apps/site/vitest.config';
 import { projects as webProjects } from './apps/web/vitest.config';
 
 export default defineConfig({
@@ -12,7 +13,7 @@ export default defineConfig({
       'packages/library/vitest.config.ts',
       'packages/mount/vitest.config.ts',
       'packages/embed/vitest.config.ts',
-      'apps/site/vitest.config.ts',
+      ...siteProjects,
       ...webProjects,
     ],
   },

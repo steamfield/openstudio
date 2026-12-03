@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { site } from '../src/config';
 import { landingCopy } from '../src/landing/copy';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
@@ -92,7 +93,7 @@ test("the hero's two buttons lead to the editor and the run section", async ({ p
   const hero = page.getByRole('region', { name: landingCopy.headline });
   await expect(hero.getByRole('link', { name: 'Open the editor' })).toHaveAttribute(
     'href',
-    '/app/',
+    site.editorUrl,
   );
   await hero.getByRole('link', { name: 'Run it yourself' }).click();
   await expect(page).toHaveURL(/#run$/);

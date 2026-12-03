@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { docsAreas } from '../config';
 import {
   areaOf,
+  assertSection,
   assertUniqueIds,
   DuplicatePageError,
   docsAreasNav,
@@ -47,6 +48,15 @@ describe('areaOf', () => {
 
   it('rejects a section no area declares', () => {
     expect(() => areaOf('tables')).toThrow(UnknownSectionError);
+  });
+
+  it("checks a file's section, naming the file and the valid sections", () => {
+    expect(() => assertSection('local-mode', 'docs/local-mode.md')).not.toThrow();
+    expect(() => assertSection('comparison', 'src/content/docs/editor/bars.mdx')).toThrow(
+      new UnknownSectionError(
+        'src/content/docs/editor/bars.mdx has section "comparison". Use one of: get-started, editor, agents, local-mode, self-hosting, chart-types, operations, project-format.',
+      ),
+    );
   });
 
   it('finds every section id in exactly one area', () => {

@@ -1,16 +1,40 @@
 /// <reference types="vitest/config" />
+import { playwright } from '@vitest/browser-playwright';
 import { getViteConfig } from 'astro/config';
+import { defineProject } from 'vitest/config';
 
-export default getViteConfig({
-  test: {
-    name: 'site',
-    // getViteConfig roots Vite at the working directory; the root Vitest run starts from the repo root.
+export const projects = [
+  getViteConfig({
+    test: {
+      name: 'site',
+      // getViteConfig roots Vite at the working directory; the root Vitest run starts from the repo root.
+      root: import.meta.dirname,
+      environment: 'happy-dom',
+      globals: true,
+      include: ['src/**/*.test.{ts,tsx}'],
+      exclude: ['src/**/*.browser.test.tsx'],
+      setupFiles: ['./tests/setup.ts'],
+      env: { PUBLIC_POSTHOG_KEY: '' },
+      coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'] },
+    },
+  }),
+  // Landing islands mount real charts and drive real controls, which happy-dom can't
+  // lay out, so their tests run in Chromium (.claude/rules/testing.md).
+  defineProject({
     root: import.meta.dirname,
-    environment: 'happy-dom',
-    globals: true,
-    include: ['src/**/*.test.{ts,tsx}'],
-    setupFiles: ['./tests/setup.ts'],
-    env: { PUBLIC_POSTHOG_KEY: '' },
-    coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'] },
-  },
-});
+    test: {
+      name: 'site-browser',
+      include: ['src/**/*.browser.test.tsx'],
+      // The same 5 s condition waits the editor's browser tests use on CI's small runners.
+      expect: { poll: { timeout: 5_000 } },
+      browser: {
+        enabled: true,
+        provider: playwright(),
+        instances: [{ browser: 'chromium' }],
+        headless: true,
+      },
+    },
+  }),
+];
+
+export default { test: { projects } };

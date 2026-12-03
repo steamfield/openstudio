@@ -7,7 +7,7 @@
  */
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import type { BlogPost } from './blog-types';
-import { areaOf, assertUniqueIds } from './docs';
+import { areaOf, assertSection, assertUniqueIds } from './docs';
 import type { DocPage } from './docs-types';
 
 /** One published page: its metadata, its source text and a way to render it. */
@@ -25,6 +25,7 @@ type DocsEntry = CollectionEntry<'repoDocs'> | CollectionEntry<'siteDocs'>;
 /**
  * Every published docs page, from both collections.
  *
+ * @throws {UnknownSectionError} When a site page's section is not in `docsAreas`.
  * @throws {PageLocationError} When a site page sits outside its section's folder.
  * @throws {DuplicatePageError} When two files produce the same page id.
  */
@@ -33,6 +34,7 @@ export async function allPages(): Promise<PageEntry[]> {
     getCollection('repoDocs'),
     getCollection('siteDocs'),
   ]);
+  for (const entry of siteDocs) assertSection(entry.data.section, sourceFile(entry));
   siteDocs.forEach(assertInSectionFolder);
   const entries: DocsEntry[] = [...repoDocs, ...siteDocs];
   assertUniqueIds(entries.map((entry) => ({ id: entry.id, file: sourceFile(entry) })));

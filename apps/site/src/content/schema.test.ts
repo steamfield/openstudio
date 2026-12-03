@@ -23,15 +23,6 @@ describe('docSchema', () => {
     expect(docSchema.safeParse({ ...valid, description: 'x'.repeat(161) }).success).toBe(false);
   });
 
-  it('rejects an unknown section and lists the valid ids', () => {
-    const result = docSchema.safeParse({ ...valid, section: 'tables' });
-    expect(result.success).toBe(false);
-    const message = result.error?.issues[0]?.message ?? '';
-    expect(message).toContain('section must be one of:');
-    expect(message).toContain('get-started');
-    expect(message).toContain('local-mode');
-  });
-
   it('rejects a page without a section', () => {
     const { section: _section, ...withoutSection } = valid;
     expect(docSchema.safeParse(withoutSection).success).toBe(false);

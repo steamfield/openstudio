@@ -6,6 +6,8 @@ import type { DocsArea } from './lib/docs-types';
 export type Link = { label: string; href: string };
 
 const repo = 'https://github.com/steamfield/openstudio';
+/** The editor, on the same origin (plans/deliver-landing-site.md, Decision 1). */
+const editorUrl = '/app/';
 
 /** Where "Make your first chart" links go: the first page a new reader needs. */
 export const DOCS_HOME = '/docs/get-started/introduction/';
@@ -17,8 +19,7 @@ export const site = {
     'OpenStudio is a free, open-source chart and table editor. Import a spreadsheet, click any part of the chart to change it, and export a PNG, an SVG or an embed that runs without a server.',
   /** Absolute production URL: canonicals, the sitemap, OG images and llms.txt use it. */
   url: 'https://studio.steamfield.io',
-  /** The editor, on the same origin (plans/deliver-landing-site.md, Decision 1). */
-  editorUrl: '/app/',
+  editorUrl,
   repo,
   /** The repository as "owner/name", for the star button and its count. */
   repoName: new URL(repo).pathname.slice(1),
@@ -45,7 +46,7 @@ export const site = {
     {
       title: 'Project',
       links: [
-        { label: 'Open the editor', href: '/app/' },
+        { label: 'Open the editor', href: editorUrl },
         { label: 'GitHub', href: repo },
         { label: 'Built on OpenChart', href: 'https://openchart.steamfield.io' },
       ],

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DuplicatePageError } from './docs';
+import { DuplicatePageError, UnknownSectionError } from './docs';
 import { InvalidRepoDocError, publishedRepoDocs, repoPages } from './repo-docs';
 
 let docsDir: string;
@@ -41,12 +41,13 @@ describe('publishedRepoDocs', () => {
 
   it('throws naming the file when the section is not in docsAreas', () => {
     write('blog.md', '---\nsection: blog\n---\n');
-    expect(() => publishedRepoDocs(docsDir)).toThrow(InvalidRepoDocError);
+    expect(() => publishedRepoDocs(docsDir)).toThrow(UnknownSectionError);
     expect(() => publishedRepoDocs(docsDir)).toThrow(/docs\/blog\.md has section "blog"/);
   });
 
   it('throws naming the file when the slug is not lowercase letters, digits and hyphens', () => {
     write('format-reference.md', '---\nsection: project-format\nslug: Project File\n---\n');
+    expect(() => publishedRepoDocs(docsDir)).toThrow(InvalidRepoDocError);
     expect(() => publishedRepoDocs(docsDir)).toThrow(/docs\/format-reference\.md has slug/);
   });
 

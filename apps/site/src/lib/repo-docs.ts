@@ -9,14 +9,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { docsAreas } from '../config';
-import { DuplicatePageError } from './docs';
+import { assertSection, DuplicatePageError } from './docs';
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const SLUG = /^[a-z0-9-]+$/;
-const SECTION_IDS: readonly string[] = docsAreas.flatMap((area) =>
-  area.sections.map((section) => section.id),
-);
 
 /** Thrown when a docs Markdown file's frontmatter cannot produce a valid page id. */
 export class InvalidRepoDocError extends Error {}
@@ -32,7 +28,8 @@ export function repoRoot(): string {
  * whose frontmatter has `section`. The slug is the frontmatter `slug`, else the
  * file's base name.
  *
- * @throws {InvalidRepoDocError} When frontmatter is not YAML, or its section or slug is invalid.
+ * @throws {InvalidRepoDocError} When frontmatter is not YAML, or its slug is invalid.
+ * @throws {UnknownSectionError} When its section is not in `docsAreas`.
  * @throws {DuplicatePageError} When two files resolve to the same page id.
  */
 export function publishedRepoDocs(docsDir: string): ReadonlyMap<string, string> {
@@ -96,11 +93,7 @@ function repoPageId(file: string, source: string): string | undefined {
   const section = String(frontmatter.section);
   const slug =
     frontmatter.slug === undefined ? posix.basename(file, '.md') : String(frontmatter.slug);
-  if (!SECTION_IDS.includes(section)) {
-    throw new InvalidRepoDocError(
-      `docs/${file} has section "${section}". Use one of: ${SECTION_IDS.join(', ')}.`,
-    );
-  }
+  assertSection(section, `docs/${file}`);
   if (!SLUG.test(slug)) {
     throw new InvalidRepoDocError(
       `docs/${file} has slug "${slug}". Use lowercase letters, digits and hyphens, or set slug.`,

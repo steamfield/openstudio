@@ -1,9 +1,11 @@
 /**
  * The site reaches the editor's packages through one seam: `src/lib/studio-*.ts`
  * (the landing demos and the build-time exports) and the generated operation
- * reference under `src/pages/docs/reference/`. Nothing in the site imports
- * `apps/web`. The workspace's own boundary tests don't scan `apps/site`, so this
- * one does.
+ * reference under `src/pages/docs/reference/`, and only `@openstudio/core` and
+ * `@openstudio/mount` through it. Nothing in the site imports the editor app, the
+ * library (it writes the reader's own charts) or the assistant. The site's runtime
+ * dependencies are pinned too, since its pages share an origin with the editor.
+ * The workspace's own boundary tests don't scan `apps/site`, so this one does.
  * @vitest-environment node
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -29,8 +31,12 @@ function mayImportStudio(file: string): boolean {
 /** Each import in `text` that crosses the seam, as `file: why`. */
 function crossings(file: string, text: string): string[] {
   return [...text.matchAll(SPECIFIER)].flatMap(([, specifier = '']) => {
-    if (specifier.startsWith('@openstudio/') && !mayImportStudio(file))
-      return [`${file}: imports ${specifier} outside src/lib/studio-*.ts`];
+    if (specifier.startsWith('@openstudio/')) {
+      if (!/^@openstudio\/(?:core|mount)(?:\/|$)/.test(specifier))
+        return [`${file}: imports ${specifier}, which the site never uses`];
+      if (!mayImportStudio(file))
+        return [`${file}: imports ${specifier} outside src/lib/studio-*.ts`];
+    }
     const target = specifier.startsWith('.')
       ? path.relative(SITE, path.resolve(SITE, path.dirname(file), specifier))
       : specifier;
@@ -59,6 +65,47 @@ describe('site boundary', () => {
     expect(crossings('src/lib/studio-export.ts', text)).toEqual([]);
     expect(crossings('src/pages/docs/reference/operations.astro', text)).toEqual([]);
     expect(crossings('src/lib/studio.ts', text)).toHaveLength(1);
+  });
+
+  it('refuses every other @openstudio package, even inside the seam', () => {
+    expect(
+      crossings(
+        'src/lib/studio-demo.ts',
+        "import { App } from '@openstudio/web';\nimport { openLibrary } from '@openstudio/library';\nimport { mountVisualization } from '@openstudio/mount';",
+      ),
+    ).toEqual([
+      'src/lib/studio-demo.ts: imports @openstudio/web, which the site never uses',
+      'src/lib/studio-demo.ts: imports @openstudio/library, which the site never uses',
+    ]);
+  });
+
+  it('pins the runtime dependencies', () => {
+    const manifest = JSON.parse(readFileSync(path.join(SITE, 'package.json'), 'utf8'));
+    expect(Object.keys(manifest.dependencies).sort()).toEqual([
+      '@astrojs/markdown-satteri',
+      '@astrojs/mdx',
+      '@astrojs/react',
+      '@astrojs/sitemap',
+      '@fontsource-variable/newsreader',
+      '@fontsource-variable/schibsted-grotesk',
+      '@fontsource/ibm-plex-mono',
+      '@fontsource/inter',
+      '@openstudio/core',
+      '@openstudio/mount',
+      '@steamfield/ui',
+      '@tailwindcss/typography',
+      '@tailwindcss/vite',
+      'astro',
+      'gsap',
+      'posthog-js',
+      'react',
+      'react-dom',
+      'satori',
+      'sharp',
+      'shiki',
+      'tailwindcss',
+      'yaml',
+    ]);
   });
 
   it('holds for every source file in the site', () => {

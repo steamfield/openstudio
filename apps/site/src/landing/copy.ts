@@ -4,6 +4,13 @@
  * is one list; tests/build.test.ts checks the built page against it.
  */
 
+import { site } from '../config';
+
+/** The editor's address as a reader would type it: studio.steamfield.io/app. */
+const editorHost = new URL(site.editorUrl, site.url).href
+  .replace(/^https?:\/\//, '')
+  .replace(/\/$/, '');
+
 /** Section ids in page order; each is also the section's anchor. */
 export const LANDING_SECTION_IDS = [
   'data',
@@ -54,7 +61,7 @@ export const landingCopy = {
     {
       id: 'browser',
       label: 'In the browser',
-      action: { kind: 'link', href: '/app/', text: 'studio.steamfield.io/app' },
+      action: { kind: 'link', href: site.editorUrl, text: editorHost },
       note: 'Your charts are saved in this browser. Back up all downloads them as a zip.',
     },
     {
