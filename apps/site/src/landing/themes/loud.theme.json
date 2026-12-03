@@ -1,0 +1,28 @@
+{
+  "format": "openstudio-theme",
+  "version": 1,
+  "id": "loud",
+  "name": "Loud",
+  "config": {
+    "colors": {
+      "categorical": ["#ff3ec8", "#ffe14d", "#3dfc9a", "#29d8ff", "#b69cff"],
+      "background": "#1e0b3a",
+      "text": "#fbefff",
+      "gridline": "rgba(251,239,255,0.14)",
+      "hairline": "rgba(251,239,255,0.40)",
+      "axis": "#d8c4ff"
+    },
+    "fonts": {
+      "family": "Nunito, \"Varela Round\", \"Arial Rounded MT Bold\", ui-rounded, sans-serif"
+    },
+    "chrome": {
+      "title": { "fontSize": 24, "fontWeight": 800, "color": "#ffe14d" },
+      "subtitle": { "color": "#d8c4ff" },
+      "source": { "color": "#d8c4ff" }
+    },
+    "rule": null,
+    "borderRadius": 14
+  },
+  "fonts": [],
+  "footer": { "attribution": false }
+}
