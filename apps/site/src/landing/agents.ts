@@ -10,10 +10,7 @@ import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opend
 
 /** The section's lede, beside its heading. */
 export const agentsLede =
-  'The assistant in the editor changes a chart with the same operations as its controls, and each change it makes is one step on the Undo button. In local mode, Claude Code or any other MCP client makes the same changes to the charts in a folder on your computer.';
-
-/** The OpenData dataset the search finds. */
-export const AGENTS_DATASET = 'eia/electricity-generation';
+  'The assistant in the editor changes a chart with the same operations as its controls, and everything it changes in one reply is one step on the Undo button. In local mode, Claude Code or any other MCP client makes the same changes to the charts in a folder on your computer.';
 
 /** The query the assistant proposes: the dataset's world rows, one row per year and source. */
 export const AGENTS_SQL = `SELECT year, source, share
@@ -39,42 +36,61 @@ export const agentsResult = {
   rows: worldEnergyShare.map(({ year, source, share }) => [year, source, share]),
 };
 
+/** How many distinct values `key` takes across the rows. */
+function distinct(key: 'year' | 'source'): number {
+  return new Set(worldEnergyShare.map((row) => row[key])).size;
+}
+
 /** Turn 1: the reader's question, the search and the data plan they accept. */
 export const findDataTurn = {
   question: 'How has the world’s energy mix changed since 2015?',
   search: 'world primary energy share by source',
-  searchResult: `${AGENTS_DATASET}: electricity and energy mix by country and year`,
+  searchResult: 'eia/electricity-generation: electricity and energy mix by country and year',
   preview: 'World share of primary energy by source, 2015 to 2024',
-  reply: 'The plan has 50 rows, five sources over ten years.',
-  plan: {
+  reply: `The plan has ${worldEnergyShare.length} rows: ${distinct('source')} sources over ${distinct('year')} years.`,
+  /** The data plan the assistant proposes, as the editor's `propose_data` tool takes it. */
+  proposal: {
+    sql: AGENTS_SQL,
+    params: [],
     title: 'World energy mix, 2015 to 2024',
     description: 'The share of the world’s primary energy that came from each source, by year.',
-    dataset: AGENTS_DATASET,
-    url: OPENDATA_DATASET_URL,
-    /** The day the rows in opendata.ts were queried. */
-    retrievedAt: '2026-12-03T00:00:00.000Z',
-    /** The editor credits a dataset with no agency by its provider, in capitals. */
-    credit: 'EIA',
+    dataset: 'eia/electricity-generation',
   },
+  /** The dataset's page, which the import links the credit to. */
+  pageUrl: OPENDATA_DATASET_URL,
+  /** The day the rows in opendata.ts were queried. */
+  retrievedAt: '2026-12-03T00:00:00.000Z',
 };
 
 /** Every suggestion puts the years along the bottom, the shares up the side and one series per source. */
 const BY_SOURCE = { labels: ['year'], values: ['share'], groupBy: ['source'] };
 
-/** One chart the assistant suggests in turn 2: its title, and the gallery type and columns that build it. */
+/** One chart the assistant suggests in turn 2: its title and caption, and the gallery type and columns that build it. */
 export interface SuggestedChart {
   title: string;
+  /** A few words on what the chart shows best, as `start_candidate` takes them. */
+  caption: string;
   type: 'line' | 'stacked-area';
   assignment: typeof BY_SOURCE;
 }
 
-/** Turn 2: the reader asks for suggestions and the first one is picked. */
+/** Turn 2: the reader asks for suggestions and picks the first one. */
 export const suggestTurn = {
   request: 'Suggest a chart for this.',
   reply: 'Oil is the largest source every year, and renewables rise every year.',
   suggestions: [
-    { title: 'Each source as a line', type: 'line', assignment: BY_SOURCE },
-    { title: 'The mix as a stacked area', type: 'stacked-area', assignment: BY_SOURCE },
+    {
+      title: 'Each source as a line',
+      caption: 'How each share moved',
+      type: 'line',
+      assignment: BY_SOURCE,
+    },
+    {
+      title: 'The mix as a stacked area',
+      caption: 'How the whole mix splits',
+      type: 'stacked-area',
+      assignment: BY_SOURCE,
+    },
   ] satisfies SuggestedChart[],
 };
 

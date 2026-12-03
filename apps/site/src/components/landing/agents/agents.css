@@ -2,7 +2,8 @@
  * The agents section: the chat in the first five of the twelve columns and the
  * chart in the last seven from 1024px, the chart under the chat below that.
  * Plain CSS over the site's tokens, so the island's browser tests load the same
- * layout the page does. The package's rules sit in `@layer sf`; these sit in
+ * layout the page does. Text sizes read the Tailwind type scale (`--text-sm`)
+ * that global.css emits. The package's rules sit in `@layer sf`; these sit in
  * `components`, after it, so they win.
  */
 @layer theme, base, sf, components, utilities;
@@ -12,7 +13,7 @@
   .agents-demo {
     margin-top: 2.5rem;
     --sf-demo-height: 26rem;
-    --sf-font-size: 0.9375rem;
+    --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
     --sf-demo-bubble-bg: var(--color-panel);
     --sf-demo-border-subtle: var(--color-line);
@@ -112,7 +113,7 @@
     height: 26rem;
     border: 1px solid var(--color-line);
     color: var(--color-muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
 
   .agents-undo {
@@ -120,7 +121,7 @@
     padding-top: 0.75rem;
     border-top: 1px solid var(--color-line);
     color: var(--color-ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */
@@ -149,7 +150,7 @@
 
   .agents-link {
     margin-top: 1.5rem;
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
 
   .agents-link a {

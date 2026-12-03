@@ -22,6 +22,16 @@ export const projects = [
   // lay out, so their tests run in Chromium (.claude/rules/testing.md).
   defineProject({
     root: import.meta.dirname,
+    // Pre-bundled up front, so Vite doesn't find them mid-run, re-optimize and reload the page under a test.
+    optimizeDeps: {
+      include: [
+        'react',
+        'react/jsx-dev-runtime',
+        'react-dom/client',
+        'vitest-browser-react',
+        '@steamfield/ui/react/agent-demo',
+      ],
+    },
     test: {
       name: 'site-browser',
       include: ['src/**/*.browser.test.tsx'],

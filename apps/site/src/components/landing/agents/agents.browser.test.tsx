@@ -3,8 +3,10 @@
  * operations and OpenChart drawing the chart. Each turn's jump button shows that
  * turn's transcript, chart and Undo line; a jump back restores the earlier
  * chart; under reduced motion the finished session shows with nothing playing.
+ * The player's clock is held, so playback moves only when a test advances it.
  */
 
+import '@steamfield/ui/reveal/styles.css';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
@@ -20,7 +22,8 @@ import { OPENDATA_SOURCE } from '../../../landing/opendata';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
-const PLAN_TITLE = findDataTurn.plan.title;
+const PLAN_TITLE = findDataTurn.proposal.title;
+const SERIES = ['Coal', 'Oil', 'Gas', 'Nuclear', 'Renewables'] as const;
 
 /** `text` as a pattern that matches it literally. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -87,33 +90,73 @@ async function renderDemo(wrap?: (demo: ReactElement) => ReactElement) {
 /** The text of every "What changed" list in the transcript, in order. */
 async function changeLists(transcript: Locator): Promise<string[][]> {
   const lists = await transcript.getByRole('list', { name: 'What changed' }).all();
-  return lists.map((list) =>
-    [...list.element().querySelectorAll('li')].map((item) => item.textContent ?? ''),
+  return Promise.all(
+    lists.map(async (list) =>
+      (await list.getByRole('listitem').all()).map((item) => item.element().textContent ?? ''),
+    ),
   );
 }
 
-/** The stroke a series' line is drawn in, found by the label OpenChart gives the series. */
-function seriesColor(chart: Locator, series: string): string {
-  const line = chart.getByLabelText(`${series}: line with 10 data points`).element();
-  const path = line.querySelector('path');
-  return path ? getComputedStyle(path).stroke : '';
+/** The stroke each series' line is drawn in, found by the label OpenChart gives the series. */
+function seriesColors(chart: Locator): Record<(typeof SERIES)[number], string> {
+  const stroke = (series: string) => {
+    const line = chart.getByLabelText(`${series}: line with 10 data points`).query();
+    const path = line?.querySelector('path');
+    return path ? getComputedStyle(path).stroke : '';
+  };
+  return {
+    Coal: stroke('Coal'),
+    Oil: stroke('Oil'),
+    Gas: stroke('Gas'),
+    Nuclear: stroke('Nuclear'),
+    Renewables: stroke('Renewables'),
+  };
 }
 
 /**
- * Jumps to `turn` (1-based) and holds it there: waits for the turn's Undo line,
- * then pauses, or for the last turn waits for the session to finish.
+ * Holds the player's clock (animation frames, `performance` and timeouts), so
+ * the session moves only when `playUntil` advances it.
+ */
+function holdClock() {
+  vi.useFakeTimers({
+    toFake: [
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'performance',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+/**
+ * Moves the held clock on in steps until `locator` is on the page. A step is
+ * far shorter than the gap between one turn's change and the next turn's.
+ */
+async function playUntil(locator: Locator) {
+  await expect
+    .poll(() => {
+      // Synchronous, so React renders once per step instead of once per held frame.
+      vi.advanceTimersByTime(500);
+      return locator.query() !== null;
+    })
+    .toBe(true);
+}
+
+/**
+ * Jumps to `turn` (1-based) and plays until the turn's last change has run: its
+ * Undo line for turns 1 to 4, the end of the session for turn 5.
  */
 async function jumpTo(screen: Awaited<ReturnType<typeof renderDemo>>, turn: number) {
   await screen.jumps.getByRole('button', { name: String(turn), exact: true }).click();
-  const expected = TURNS[turn - 1];
-  await expect
-    .element(screen.screen.getByText(expected?.undo ?? '', { exact: true }))
-    .toBeVisible();
-  if (turn === TURNS.length) {
-    await expect.element(screen.screen.getByRole('button', { name: 'Replay' })).toBeVisible();
-  } else {
-    await screen.screen.getByRole('button', { name: 'Pause' }).click();
-  }
+  await playUntil(
+    turn === TURNS.length
+      ? screen.screen.getByRole('button', { name: 'Replay' })
+      : screen.screen.getByText(TURNS[turn - 1]?.undo ?? '', { exact: true }),
+  );
 }
 
 /** Asserts the whole transcript, chart and Undo line `turn` (1-based) leaves. */
@@ -135,13 +178,12 @@ async function expectTurn(screen: Awaited<ReturnType<typeof renderDemo>>, turn: 
     .toBeVisible();
 }
 
-// The session plays in real time (about 40 s at 1x), and a jump plays on from the turn's
-// start, so reaching turn 5 and then jumping back takes most of 20 s on a fast machine.
-describe('the agents demo', { timeout: 45_000 }, () => {
+describe('the agents demo', () => {
   // Turn 5 is checked the same way in the jump-back case below.
   it.each([
     1, 2, 3, 4,
   ])('jumping to turn %i shows its transcript, chart and Undo line', async (turn) => {
+    holdClock();
     const screen = await renderDemo();
     await jumpTo(screen, turn);
     await expectTurn(screen, turn);
@@ -151,29 +193,54 @@ describe('the agents demo', { timeout: 45_000 }, () => {
   });
 
   it('jumping to turn 5 shows its result, and jumping back to turn 2 restores the plain line chart', async () => {
+    holdClock();
     const screen = await renderDemo();
     await jumpTo(screen, 2);
-    const plainCoal = seriesColor(screen.chart, 'Coal');
+    const plain = seriesColors(screen.chart);
+    expect(new Set(Object.values(plain)).size).toBe(SERIES.length);
+    expect(Object.values(plain)).not.toContain('');
+
     await jumpTo(screen, 5);
     await expectTurn(screen, 5);
     await expect
       .element(screen.chart.getByText(rangeTurn.range.text, { exact: true }))
       .toBeVisible();
     await expect.element(screen.chart.getByText(OPENDATA_SOURCE, { exact: true })).toBeVisible();
-    // Highlighting Renewables draws Coal in another color.
-    expect(seriesColor(screen.chart, 'Coal')).not.toBe(plainCoal);
+    // OpenChart's highlight transition has finished once the other four share one color.
+    await expect
+      .poll(() => new Set(SERIES.slice(0, 4).map((name) => seriesColors(screen.chart)[name])).size)
+      .toBe(1);
+    const highlighted = seriesColors(screen.chart);
+    const gray = highlighted.Coal;
+    expect(highlighted).toEqual({
+      Coal: gray,
+      Oil: gray,
+      Gas: gray,
+      Nuclear: gray,
+      Renewables: plain.Renewables,
+    });
+    expect(gray).not.toBe('');
+    expect(gray).not.toBe(plain.Renewables);
 
-    await jumpTo(screen, 2);
+    // Right after the jump the view is at turn 2's start, before its change has run.
+    await screen.jumps.getByRole('button', { name: '2', exact: true }).click();
+    await expect
+      .element(screen.chart.getByRole('grid', { name: `Table: ${PLAN_TITLE}` }))
+      .toBeVisible();
+    await expect.element(screen.screen.getByText(TURNS[0].undo, { exact: true })).toBeVisible();
+
+    await playUntil(screen.screen.getByText(TURNS[1].undo, { exact: true }));
     await expectTurn(screen, 2);
     await expect
       .element(screen.chart.getByText(rangeTurn.range.text, { exact: true }))
       .not.toBeInTheDocument();
     await expect.element(screen.chart.getByText(TITLE, { exact: true })).not.toBeInTheDocument();
     await expect.element(screen.chart.getByText(PLAN_TITLE, { exact: true })).toBeVisible();
-    await expect.poll(() => seriesColor(screen.chart, 'Coal')).toBe(plainCoal);
+    await expect.poll(() => seriesColors(screen.chart)).toEqual(plain);
   });
 
   it('waits for its frame to finish entering before it mounts the chart', async () => {
+    holdClock();
     document.documentElement.setAttribute('data-motion-ready', 'true');
     const screen = await renderDemo((demo) => (
       <div data-reveal="">
@@ -182,7 +249,18 @@ describe('the agents demo', { timeout: 45_000 }, () => {
     ));
     await jumpTo(screen, 2);
     await expect.element(screen.chart.getByRole('img')).not.toBeInTheDocument();
-    screen.chart.element().closest('[data-reveal]')?.setAttribute('data-revealed', 'true');
+
+    const frame = screen.chart.element().closest('[data-motion]');
+    frame?.closest('[data-reveal]')?.setAttribute('data-revealed', 'true');
+    // The reveal stylesheet's transition is running on the frame, and the chart waits for it.
+    const entrance = frame?.getAnimations() ?? [];
+    expect(entrance.length).toBeGreaterThan(0);
+    // Halfway through the 480 ms entrance, React has long since rendered whatever it would.
+    await expect.poll(() => Number(entrance[0]?.currentTime ?? 0)).toBeGreaterThan(240);
+    expect(entrance.map(({ playState }) => playState)).toContain('running');
+    expect(screen.chart.getByRole('img').query()).toBeNull();
+    await Promise.all(entrance.map((animation) => animation.finished));
+
     await expect
       .element(screen.chart.getByRole('img', { name: TURNS[1].chart.name }))
       .toBeVisible();

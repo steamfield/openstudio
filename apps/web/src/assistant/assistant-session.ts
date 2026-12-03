@@ -20,7 +20,7 @@ import {
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
-import { ASSISTANT_LABEL_PREFIX } from '@openstudio/core/assistant/labels';
+import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import {
@@ -35,7 +35,7 @@ import {
   type Transcript,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
-import { outlineQuery } from '@openstudio/core/opendata/query-outline';
+import { openDataImportCall } from '@openstudio/core/opendata/import-call';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
@@ -1310,7 +1310,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       (message) => {
         refusal = message;
       },
-      `${ASSISTANT_LABEL_PREFIX}${picked.title}`,
+      pickedCandidateLabel(picked.title),
     );
     // A picked candidate is used up: picking again would stack its calls on themselves.
     if (ok) {
@@ -1568,30 +1568,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   async function useProposal(): Promise<boolean> {
     const pending = findDataView;
     if (disposed || running || !pending?.proposal) return false;
-    const { proposal, imported, dataset } = pending.proposal;
-    const url = dataset?.pageUrl ?? datasetPageUrl(proposal.dataset);
-    const sources = outlineQuery(proposal.sql).sources;
-    const result = applyOperationResult(deps.commands, {
-      name: 'data.importOpenData',
-      input: {
-        imported,
-        mapping: {},
-        origin: {
-          kind: 'opendata',
-          title: proposal.title,
-          datasets: sources.length ? sources : [proposal.dataset],
-          sql: proposal.sql,
-          params: proposal.params,
-          retrievedAt: new Date().toISOString(),
-          url,
-        },
-        credit: {
-          text:
-            dataset?.agency || (dataset?.provider ?? proposal.dataset.split('/')[0]).toUpperCase(),
-          href: url,
-        },
-      },
-    });
+    const result = applyOperationResult(
+      deps.commands,
+      openDataImportCall(pending.proposal, {
+        pageUrl: datasetPageUrl(pending.proposal.proposal.dataset),
+        retrievedAt: new Date().toISOString(),
+      }),
+    );
     if (!result.ok) {
       updateFindData({ error: result.message });
       return false;

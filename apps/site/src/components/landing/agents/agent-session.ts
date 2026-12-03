@@ -9,7 +9,6 @@
  */
 import type { DemoScript, Line, Step } from '@steamfield/ui/script';
 import {
-  AGENTS_SQL,
   agentsResult,
   findDataTurn,
   highlightTurn,
@@ -18,11 +17,12 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import {
-  ASSISTANT_LABEL_PREFIX,
+  assistantReplyLabel,
   assistantToolName,
-  type OperationName,
+  importedResult,
   openDataImportCall,
   pendingChart,
+  pickedCandidateLabel,
 } from '../../../lib/studio-agents';
 import {
   demoContext,
@@ -45,7 +45,7 @@ export interface ChangeState {
 
 /** One turn: who made its changes, the calls it ran, and where it left the chart. */
 export interface SessionTurn {
-  /** "reader" for the import the reader's own press makes, "assistant" for tool calls. */
+  /** "reader" when the reader's own press makes the change (the import, a picked suggestion), "assistant" for tool calls. */
   by: 'reader' | 'assistant';
   calls: readonly OperationCall[];
   /** The project and Undo label after the turn's last change. */
@@ -68,6 +68,9 @@ export class AgentSessionError extends Error {
 /** The tool call the reader's "Use this data" press shows as, in the transcript. */
 export const USE_DATA_TOOL = 'use_data';
 
+/** The tool call the reader's press on a suggested chart shows as, in the transcript. */
+export const PICK_CHART_TOOL = 'pick_chart';
+
 /** Rows of the query preview shown before "… +N lines". */
 const PREVIEW_ROWS = 3;
 
@@ -79,7 +82,7 @@ class SessionWriter {
   readonly steps: Step<SessionBody>[] = [];
   readonly changes = new Map<number, ChangeState>();
   readonly turns: SessionTurn[] = [];
-  private readonly context = demoContext('agents', () => Date.parse(findDataTurn.plan.retrievedAt));
+  private readonly context = demoContext('agents', () => Date.parse(findDataTurn.retrievedAt));
 
   constructor(public project: StudioProject) {}
 
@@ -89,10 +92,15 @@ class SessionWriter {
 
   /**
    * Runs `call` on the current project and adds the tool call that shows it,
-   * with the operation's own label in its change list.
+   * with the operation's own label in its change list and any `args` on its card.
    * @throws {AgentSessionError} When the operation refuses the call.
    */
-  change(call: OperationCall, toolName: string, undo: (label: string) => string): void {
+  change(
+    call: OperationCall,
+    toolName: string,
+    undo: (label: string) => string,
+    args?: string,
+  ): void {
     const result = runOperation(this.project, call, this.context);
     if (!result.ok) {
       throw new AgentSessionError(
@@ -104,6 +112,7 @@ class SessionWriter {
     this.add({
       kind: 'tool-call',
       name: toolName,
+      ...(args !== undefined && { args }),
       body: { kind: 'custom', data: { kind: 'changes', changes: [result.label] } },
     });
   }
@@ -126,7 +135,7 @@ function previewLine(row: readonly (string | number)[]): Line {
  * the reader's own "Use this data" press, which imports the rows.
  */
 function findData(writer: SessionWriter): void {
-  const { plan } = findDataTurn;
+  const { proposal } = findDataTurn;
   const { columns, rows } = agentsResult;
   writer.add({ kind: 'user', text: findDataTurn.question });
   writer.add({
@@ -140,27 +149,30 @@ function findData(writer: SessionWriter): void {
     name: 'preview_query',
     args: findDataTurn.preview,
     meta: `${rows.length} rows`,
-    body: { kind: 'code', lang: 'sql', code: AGENTS_SQL, collapsed: true },
+    body: { kind: 'code', lang: 'sql', code: proposal.sql, collapsed: true },
     output: rows.slice(0, PREVIEW_ROWS).map(previewLine),
     more: rows.length - PREVIEW_ROWS,
   });
   writer.add({
     kind: 'tool-call',
     name: 'propose_data',
-    args: plan.dataset,
+    args: proposal.dataset,
     body: {
       kind: 'custom',
       data: {
         kind: 'plan',
-        title: plan.title,
-        description: plan.description,
+        title: proposal.title,
+        description: proposal.description,
         rows: rows.length,
         columns: columns.length,
       },
     },
   });
   writer.add({ kind: 'agent-text', text: findDataTurn.reply });
-  const imported = openDataImportCall({ ...plan, sql: AGENTS_SQL, result: agentsResult });
+  const imported = openDataImportCall(
+    { proposal, imported: importedResult(agentsResult) },
+    { pageUrl: findDataTurn.pageUrl, retrievedAt: findDataTurn.retrievedAt },
+  );
   writer.change(imported, USE_DATA_TOOL, (label) => label);
   writer.endTurn('reader', [imported]);
 }
@@ -180,22 +192,41 @@ function checkSuggestions(project: StudioProject): void {
   }
 }
 
-/** An assistant turn: the reader's request, the tool calls, then the assistant's reply. */
+/**
+ * Turn 2: the reader asks for suggestions, the assistant starts one candidate
+ * per suggestion, and the reader presses the first, which builds it as one
+ * Undo step named for its title.
+ */
+function suggestCharts(writer: SessionWriter): void {
+  writer.add({ kind: 'user', text: suggestTurn.request });
+  for (const { title, caption } of suggestTurn.suggestions) {
+    writer.add({ kind: 'tool-call', name: 'start_candidate', args: title, output: [caption] });
+  }
+  writer.add({ kind: 'agent-text', text: suggestTurn.reply });
+  const [picked] = suggestTurn.suggestions;
+  const choose: OperationCall = {
+    name: 'chartType.choose',
+    input: { type: picked.type, assignment: picked.assignment },
+  };
+  writer.change(choose, PICK_CHART_TOOL, () => pickedCandidateLabel(picked.title), picked.title);
+  writer.endTurn('reader', [choose]);
+}
+
+/**
+ * An assistant turn: the reader's request, the tool calls, then the assistant's
+ * reply. The editor records a reply's calls as one Undo step, named for its first change.
+ */
 function assistantTurn(
   writer: SessionWriter,
   turn: { request: string; reply: string },
   calls: readonly OperationCall[],
-  undo: (firstLabel: string) => string,
-  before: Step<SessionBody>[] = [],
 ): void {
   writer.add({ kind: 'user', text: turn.request });
-  for (const step of before) writer.add(step);
-  // The editor records a reply's calls as one Undo step, named for its first call.
-  let first: string | undefined;
+  let replyLabel: string | undefined;
   for (const call of calls) {
-    writer.change(call, assistantToolName(call.name as OperationName), (label) => {
-      first ??= undo(label);
-      return first;
+    writer.change(call, assistantToolName(call.name), (label) => {
+      replyLabel ??= assistantReplyLabel(label);
+      return replyLabel;
     });
   }
   writer.add({ kind: 'agent-text', text: turn.reply });
@@ -203,56 +234,28 @@ function assistantTurn(
 }
 
 /**
- * The whole session: turn 1's import, then the four assistant turns.
+ * The whole session: turn 1's import, turn 2's picked suggestion, then the three assistant turns.
  * @throws {AgentSessionError} When an operation refuses a call or a suggestion does not build.
  */
 export function buildAgentSession(): AgentSession {
-  const writer = new SessionWriter(pendingChart(findDataTurn.plan.title));
+  const writer = new SessionWriter(pendingChart(findDataTurn.proposal.title));
   findData(writer);
   checkSuggestions(writer.project);
-  const [picked] = suggestTurn.suggestions;
-  assistantTurn(
-    writer,
-    suggestTurn,
-    [{ name: 'chartType.choose', input: { type: picked.type, assignment: picked.assignment } }],
-    // A picked suggestion is one Undo step named for its title.
-    () => `${ASSISTANT_LABEL_PREFIX}${picked.title}`,
-    [
-      {
-        kind: 'tool-call',
-        name: 'start_candidate',
-        meta: `${suggestTurn.suggestions.length} charts`,
-        output: suggestTurn.suggestions.map(({ title }) => title),
-      },
-    ],
-  );
+  suggestCharts(writer);
   const { range } = rangeTurn;
-  assistantTurn(
-    writer,
-    rangeTurn,
-    [
-      {
-        name: 'annotation.add',
-        input: { draft: { kind: 'range', axis: 'x', x: '', y: '', ...range } },
-      },
-    ],
-    (label) => `${ASSISTANT_LABEL_PREFIX}${label}`,
-  );
-  assistantTurn(
-    writer,
-    highlightTurn,
-    [{ name: 'colors.setHighlight', input: { values: [highlightTurn.series] } }],
-    (label) => `${ASSISTANT_LABEL_PREFIX}${label}`,
-  );
-  assistantTurn(
-    writer,
-    titleTurn,
-    [
-      { name: 'text.set', input: { key: 'title', text: titleTurn.title } },
-      { name: 'text.set', input: { key: 'source', text: titleTurn.source } },
-    ],
-    (label) => `${ASSISTANT_LABEL_PREFIX}${label}`,
-  );
+  assistantTurn(writer, rangeTurn, [
+    {
+      name: 'annotation.add',
+      input: { draft: { kind: 'range', axis: 'x', x: '', y: '', ...range } },
+    },
+  ]);
+  assistantTurn(writer, highlightTurn, [
+    { name: 'colors.setHighlight', input: { values: [highlightTurn.series] } },
+  ]);
+  assistantTurn(writer, titleTurn, [
+    { name: 'text.set', input: { key: 'title', text: titleTurn.title } },
+    { name: 'text.set', input: { key: 'source', text: titleTurn.source } },
+  ]);
   return {
     script: { id: 'openstudio-agents', steps: writer.steps },
     changes: writer.changes,
