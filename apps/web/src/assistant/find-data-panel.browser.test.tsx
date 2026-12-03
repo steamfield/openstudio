@@ -42,7 +42,6 @@ import {
   OPENDATA_GET_KEY_COPY,
   OPENDATA_KEY_COPY,
   OPENDATA_PASTE_COPY,
-  OPENDATA_SETUP_COPY,
   REMEMBER_DEVICE_COPY,
   SHOW_QUERY_COPY,
   USE_DATA_COPY,
@@ -64,20 +63,29 @@ it('shows two numbered setup steps with OpenData before the model and a checked 
   openDataNetwork();
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByRole('heading', { name: 'OpenData', exact: true })).toBeVisible();
   await expect
-    .element(panel.getByRole('heading', { name: FIND_DATA_MODEL_COPY, exact: true }))
+    .element(panel.getByRole('heading', { name: 'OpenData , current step,', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      panel.getByRole('heading', { name: `${FIND_DATA_MODEL_COPY} , not started,`, exact: true }),
+    )
     .toBeVisible();
   const steps = panel.getByRole('list').getByRole('listitem');
-  expect(steps.elements().map((step) => step.textContent)).toEqual([
-    expect.stringContaining(OPENDATA_SETUP_COPY),
-    expect.stringContaining(FIND_DATA_MODEL_COPY),
+  expect(steps.elements().map((step) => step.textContent?.trim())).toEqual([
+    '1OpenData, current step, A free OpenData account finds and queries public datasets.Connect OpenDataPaste a key insteadPaste an OpenData keyOpenData keyGet a keyRemember on this deviceOff, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it.Use this key',
+    '2Model, not started,',
   ]);
   await expect.element(panel.getByText('1', { exact: true })).toBeVisible();
   await expect.element(panel.getByText('2', { exact: true })).toBeVisible();
   await expect
-    .element(panel.getByRole('link', { name: OPENDATA_SETUP_COPY, exact: true }))
-    .toHaveAttribute('href', 'https://tryopendata.ai/sign-up');
+    .element(
+      panel.getByRole('link', {
+        name: 'Sign up for OpenData (free) to use this data',
+        exact: true,
+      }),
+    )
+    .not.toBeInTheDocument();
   await expect.element(panel.getByLabelText(OPENDATA_KEY_COPY, { exact: true })).not.toBeVisible();
   await panel.getByRole('button', { name: 'Paste a key instead', exact: true }).click();
   await expect.element(panel.getByText(OPENDATA_PASTE_COPY, { exact: true })).toBeVisible();
@@ -109,20 +117,20 @@ it('marks OpenData done after pasting its key and names both services in the pri
   const step = panel.getByRole('list').getByRole('listitem').first();
   await panel.getByRole('button', { name: 'Paste a key instead', exact: true }).click();
   await expect.element(step.getByLabelText(OPENDATA_KEY_COPY, { exact: true })).toBeVisible();
-  await expect
-    .element(step.getByText('Connected to OpenData', { exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(step.getByText('Connected', { exact: true })).not.toBeInTheDocument();
   await panel.getByLabelText(OPENDATA_KEY_COPY, { exact: true }).fill(OD_KEY);
   await panel.getByRole('button', { name: 'Use this key', exact: true }).click();
-  await expect.element(step.getByText('Connected to OpenData', { exact: true })).toBeVisible();
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
-  await sendFindData(studio);
   await expect
-    .element(step.getByRole('link', { name: OPENDATA_SETUP_COPY }))
-    .not.toBeInTheDocument();
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   await expect
     .element(panel.getByText(findDataPrivacyCopy('Custom endpoint'), { exact: true }))
     .toBeVisible();
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
+  await sendFindData(studio);
+  await expect
+    .element(step.getByRole('link', { name: 'Sign up for OpenData (free) to use this data' }))
+    .not.toBeInTheDocument();
   await expect
     .element(panel.getByRole('heading', { name: proposedData().proposal.title, exact: true }))
     .toBeVisible();
@@ -394,11 +402,11 @@ it('shows the model setup after OpenData is connected', async () => {
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const steps = panel.getByRole('list').first().getByRole('listitem');
+  await expect.element(steps.nth(0).getByText('Connected', { exact: true })).toBeVisible();
   await expect
-    .element(steps.nth(0).getByText('Connected to OpenData', { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(steps.nth(0).getByRole('link', { name: OPENDATA_SETUP_COPY }))
+    .element(
+      steps.nth(0).getByRole('link', { name: 'Sign up for OpenData (free) to use this data' }),
+    )
     .not.toBeInTheDocument();
   await expect
     .element(steps.nth(1).getByRole('button', { name: 'Sign in with OpenRouter' }))
@@ -420,7 +428,9 @@ it('lets a connected user change provider and cancel inside step two', async () 
     .element(modelStep.getByRole('button', { name: 'Sign in with OpenRouter' }))
     .toBeVisible();
   await modelStep.getByRole('button', { name: 'Cancel' }).click();
-  await expect.element(modelStep.getByText('Done', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
 });
 
 it('shows singular counts, a fallback source and an unchanged query outline', async () => {
@@ -513,7 +523,9 @@ it('connects an account that has no email address and names no account', async (
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
   await popup.reply();
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   expect(await getOpenDataKey()).toEqual({
     key: OD_KEY,
     label: `••••${OD_KEY.slice(-4)}`,
@@ -537,12 +549,14 @@ it('connects from step 1, labels the account, resumes the request and keeps the 
   await expect.element(panel.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
   await popup.reply();
   await sendFindData(studio);
+  await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
   await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+    .element(studio.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
     .toBeVisible();
   await expect
     .element(panel.getByRole('heading', { name: 'Rent by state', exact: true }))
     .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
   const kept = await getOpenDataKey();
   expect(kept).toEqual({
     key: OD_KEY,
@@ -593,14 +607,14 @@ it('Disconnect forgets the account and returns step 1 to setup', async () => {
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
   await popup.reply();
   await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+    .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
     .toBeVisible();
   await panel.getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect
     .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
     .toBeVisible();
   await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+    .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
     .not.toBeInTheDocument();
   expect(await getOpenDataKey()).toBeNull();
 });
@@ -709,7 +723,8 @@ it('Disconnect preserves the plan and does not restart a run when remembered del
   onTestFinished(() => {
     deletion.mockRestore();
   });
-  await panel.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+  await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
   await expect
     .element(panel.getByRole('alert'))
     .toHaveTextContent(
@@ -750,7 +765,7 @@ it.each([
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   if (approved) {
     await expect
-      .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+      .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
       .toBeVisible();
     await expect
       .element(panel.getByRole('button', { name: 'Use an endpoint', exact: true }))
@@ -796,16 +811,12 @@ it('Disconnect aborts an active data request and returns to OpenData setup', asy
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await started.promise;
-  await expect
-    .element(panel.getByRole('button', { name: 'Disconnect', exact: true }))
-    .toBeVisible();
-  await panel.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+  await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
   await expect
     .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
     .toBeVisible();
-  await expect
-    .element(panel.getByText('Connected to OpenData', { exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(panel.getByText('Connected', { exact: true })).not.toBeInTheDocument();
   expect(await getOpenDataKey()).toBeNull();
 });
 
@@ -833,7 +844,7 @@ it('accepts the reply from a severed popup after focus returns to OpenStudio', a
   vi.advanceTimersByTime(1000);
   await popup.reply();
   await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+    .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
     .toBeVisible();
 });
 
@@ -896,7 +907,7 @@ it('shows finishing instead of another handoff while a same-tab exchange is pend
     .not.toBeInTheDocument();
   exchange.resolve(connectedResponse());
   await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+    .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
     .toBeVisible();
   expect(
     network.requests.filter(({ path }) => path === '/v1/auth/app-keys').map(({ body }) => body),
@@ -956,7 +967,7 @@ it('a pasted key clears an earlier denied handoff outcome', async () => {
   await panel.getByRole('button', { name: 'Paste a key instead', exact: true }).click();
   await panel.getByLabelText(OPENDATA_KEY_COPY, { exact: true }).fill(OD_KEY);
   await panel.getByRole('button', { name: 'Use this key', exact: true }).click();
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect.element(panel.getByText('Connected', { exact: true })).toBeVisible();
   await expect
     .element(panel.getByText('OpenData wasn’t connected.', { exact: true }))
     .not.toBeInTheDocument();

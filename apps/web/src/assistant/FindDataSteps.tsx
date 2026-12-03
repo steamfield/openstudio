@@ -9,6 +9,7 @@ export interface FindDataStepsProps {
 }
 
 export function FindDataSteps({ steps, running }: FindDataStepsProps) {
+  if (!steps.length && !running) return null;
   return (
     <ol role="log" aria-label="Find data progress" className="flex flex-col gap-2 p-3">
       {steps.map((step, index) => (

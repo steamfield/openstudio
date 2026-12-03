@@ -153,13 +153,11 @@ export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: stri
 }
 
 /** Public-data setup and plan labels, shared by the panel and its acceptance tests. */
-export const OPENDATA_SETUP_COPY = 'Sign up for OpenData (free) to use this data';
 export const OPENDATA_PASTE_COPY = 'Paste an OpenData key';
 export const OPENDATA_KEY_COPY = 'OpenData key';
 export const REMEMBER_DEVICE_COPY = 'Remember on this device';
 export const OPENDATA_GET_KEY_COPY = 'Get a key';
-export const FIND_DATA_MODEL_COPY = 'Connect a model';
-export const FIND_DATA_DONE_COPY = 'Done';
+export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';
 export const DATA_LIMITATION_COPY = 'Known limitation';
