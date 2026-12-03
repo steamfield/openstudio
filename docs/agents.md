@@ -1,3 +1,11 @@
+---
+title: Working with an agent
+description: Connect Claude Code or any MCP client to local mode, and watch its chart changes arrive in your editor as Undo steps.
+section: agents
+slug: working-with-an-agent
+order: 1
+---
+
 # Working with an agent
 
 Run local mode, connect Claude Code (or any MCP client) to `http://127.0.0.1:6170/mcp`, and keep the editor open beside it. The agent makes and changes charts with the same operations the editor's controls use, and its changes show up in your editor tab as Undo steps named for what changed and who changed it.

@@ -1,3 +1,11 @@
+---
+title: Local mode
+description: Run OpenStudio on your computer, with each chart saved as a file in a folder you choose.
+section: local-mode
+slug: overview
+order: 1
+---
+
 # Local mode
 
 Local mode saves charts as files in a folder on your computer. Run it with Bun
