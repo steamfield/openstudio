@@ -5,7 +5,7 @@ import credit from '@openstudio/assistant/test/recordings/openrouter/error-402.j
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
-import { connectEndpoint } from '../test/assistant';
+import { changeProvider, connectEndpoint, forgetProvider } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { failChartWrites } from '../test/storage';
@@ -91,11 +91,18 @@ async function converse(studio: Awaited<ReturnType<typeof renderStudio>>) {
   await expect.element(panel.getByRole('log')).toHaveAttribute('aria-busy', 'false');
 }
 
-/** Opens Change provider from the Assistant options menu. */
-async function changeProvider(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
-  await studio.getByRole('menuitem', { name: 'Change provider', exact: true }).click();
+/** Reads the endpoint model through its compact editor and closes the popover. */
+async function expectEndpointModel(
+  studio: Awaited<ReturnType<typeof renderStudio>>,
+  value: string,
+) {
+  await studio.getByRole('button', { name: `Model: ${value}`, exact: true }).click();
+  const editor = studio.getByRole('dialog', { name: 'Model', exact: true });
+  await expect
+    .element(editor.getByRole('textbox', { name: 'Model', exact: true }))
+    .toHaveValue(value);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(editor).not.toBeInTheDocument();
 }
 
 /** Fills the endpoint form for the second local endpoint and connects. */
@@ -113,7 +120,7 @@ it('once connected in this browser, setup asks to connect again without the intr
   localEndpoints();
   const studio = await renderStudio();
   await connectEndpoint(studio);
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect
     .element(panel.getByRole('heading', { name: 'Connect again', exact: true }))
@@ -141,29 +148,31 @@ it('Change provider swaps the conversation for setup until a new key connects, a
   await connectEndpoint(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
-  const model = panel.getByRole('textbox', { name: 'Model', exact: true });
-  await expect.element(model).toHaveValue('test-model');
-  const changeProvider = async () => {
-    await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
-    await studio.getByRole('menuitem', { name: 'Change provider', exact: true }).click();
-  };
+  await expectEndpointModel(studio, 'test-model');
 
-  await changeProvider();
+  await changeProvider(studio);
   await expect
     .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
     .toBeVisible();
   await expect.element(request).not.toBeInTheDocument();
   await expect
-    .element(panel.getByRole('button', { name: 'Forget key', exact: true }))
+    .element(
+      studio
+        .getByRole('dialog', { name: 'Provider, key and cost', exact: true })
+        .getByRole('button', { name: 'Forget key', exact: true }),
+    )
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('button', { name: 'Provider, key and cost', exact: true }))
     .not.toBeInTheDocument();
   await expect
     .element(panel.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
     .not.toBeInTheDocument();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.element(request).toBeEnabled();
-  await expect.element(model).toHaveValue('test-model');
+  await expectEndpointModel(studio, 'test-model');
 
-  await changeProvider();
+  await changeProvider(studio);
   await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await panel
     .getByRole('textbox', { name: 'Base URL', exact: true })
@@ -171,7 +180,7 @@ it('Change provider swaps the conversation for setup until a new key connects, a
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('other-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect.element(request).toBeEnabled();
-  await expect.element(model).toHaveValue('other-model');
+  await expectEndpointModel(studio, 'other-model');
   await expect
     .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
     .not.toBeInTheDocument();
@@ -196,9 +205,7 @@ it('Change provider keeps the conversation hidden while the new endpoint is chec
 
   release.resolve();
   await expect.element(request).toBeEnabled();
-  await expect
-    .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
-    .toHaveValue('other-model');
+  await expectEndpointModel(studio, 'other-model');
   await expect
     .element(panel.getByRole('log'))
     .toHaveTextContent('Say helloHello.Custom endpoint · other-model');
@@ -262,11 +269,18 @@ it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is ch
 
   release.resolve();
   await expect.element(request).toBeEnabled();
-  // The endpoint's Model field gives way to OpenRouter's model picker once the key connects.
+  // OpenRouter exposes a listed model picker instead of the endpoint's model editor.
   await expect
     .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(panel.getByRole('button', { name: /Model/ })).toBeVisible();
+  const picker = panel.getByRole('button', { name: /Model/ });
+  await expect.element(picker).toBeVisible();
+  await picker.click();
+  await expect.element(studio.getByRole('listbox')).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Model', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
   await expect
     .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
     .not.toBeInTheDocument();
@@ -288,9 +302,7 @@ it('a failed Change provider connect shows its error, which is gone after Cancel
     );
   await panel.getByRole('button', { name: 'Back to all providers', exact: true }).click();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect
-    .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
-    .toHaveValue('test-model');
+  await expectEndpointModel(studio, 'test-model');
 
   await changeProvider(studio);
   await expect

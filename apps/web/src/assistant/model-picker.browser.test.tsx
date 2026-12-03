@@ -94,8 +94,11 @@ async function connectOpenRouter() {
   await studio.getByRole('button', { name: 'Paste a key', exact: true }).click();
   await studio.getByLabelText('OpenRouter key', { exact: true }).fill('sk-or-v1-test0000');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
-  const trigger = studio.getByRole('button', { name: /Model/ });
+  const trigger = studio
+    .getByRole('region', { name: 'Assistant request' })
+    .getByRole('button', { name: /^Model:/ });
   await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
+  await expect.element(trigger).toHaveAccessibleName('Model: MoonshotAI: Kimi K3.1 Pro');
   return { studio, trigger };
 }
 
@@ -202,6 +205,7 @@ it('picks a model far down the list and starts a new conversation with it', asyn
 
   await expect.element(listbox).not.toBeInTheDocument();
   await expect.element(trigger).toHaveTextContent('Qwen: Model 294');
+  await expect.element(trigger).toHaveAccessibleName('Model: Qwen: Model 294');
   await expect
     .element(studio.getByRole('log').getByText('OpenRouter · qwen/model-294', { exact: true }))
     .toBeVisible();

@@ -1,36 +1,33 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
-import { useState } from 'react';
 import { datasetPageUrl } from '../opendata/client';
 import { updatedLine } from '../opendata/DatasetCard';
 import type { ProposedData } from '../opendata/tools';
-import { Button, DataTable, Field, TextField } from '../ui';
+import { Button, DataTable } from '../ui';
 import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
-  REVISE_DATA_COPY,
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
 } from './assistant-copy';
 
+/** The proposed data and its import action. */
 export interface DataPlanCardProps {
   proposed: ProposedData;
   outline: QueryOutline;
   onUse(): void;
-  onRevise(text: string): void;
   busy: boolean;
   primary?: boolean;
 }
 
+/** Shows the complete plan for review before importing its rows. */
 export function DataPlanCard({
   proposed,
   outline,
   onUse,
-  onRevise,
   busy,
   primary = true,
 }: DataPlanCardProps) {
-  const [revision, setRevision] = useState('');
   const { proposal, result, dataset } = proposed;
   const shaped = [
     ...outline.filters,
@@ -112,29 +109,6 @@ export function DataPlanCard({
           {USE_DATA_COPY}
         </Button>
       </div>
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!revision.trim() || busy) return;
-          onRevise(revision.trim());
-          setRevision('');
-        }}
-      >
-        <Field label={REVISE_DATA_COPY} layout="stack">
-          <TextField
-            label={REVISE_DATA_COPY}
-            value={revision}
-            onChange={setRevision}
-            isDisabled={busy}
-          />
-        </Field>
-        <div>
-          <Button type="submit" isDisabled={busy || !revision.trim()}>
-            Send
-          </Button>
-        </div>
-      </form>
     </section>
   );
 }

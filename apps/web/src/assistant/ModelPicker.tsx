@@ -46,13 +46,14 @@ const INPUT_CLASSES =
   'data-focus-visible:focus-ring [&::-webkit-search-cancel-button]:hidden';
 
 const OPTION_CLASSES =
-  'option-row text-ink-2 data-focused:text-ink ' +
-  'data-selected:border-accent data-selected:bg-panel data-selected:text-ink';
+  'type-body flex min-h-control cursor-pointer items-center gap-2 px-3 text-ink-2 outline-none ' +
+  'data-focused:bg-panel data-focused:text-ink data-selected:bg-panel data-selected:text-ink';
 
 const HEADER_CLASSES = 'type-caption sticky top-0 z-10 bg-canvas px-3 pt-2 pb-1 text-muted';
 
 /** Props for {@link ModelPicker}. */
 export interface ModelPickerProps {
+  compact?: boolean;
   models: readonly ModelInfo[];
   value: string;
   onChange(model: string): void;
@@ -84,6 +85,7 @@ function Row({ row, showVendor }: { row: ModelRow; showVendor: boolean }) {
 
 /** A select over the provider's models with search, a free filter and vendor sections. */
 export function ModelPicker({
+  compact = false,
   models,
   value,
   onChange,
@@ -112,9 +114,16 @@ export function ModelPicker({
       onOpenChange={(open) => {
         if (!open) setQuery('');
       }}
-      className="w-full"
+      className={compact ? 'min-w-0 max-w-40' : 'w-full'}
     >
-      <AriaButton className={TRIGGER_CLASSES}>
+      <AriaButton
+        aria-label={compact ? `Model: ${current?.label ?? value}` : undefined}
+        className={
+          compact
+            ? 'type-caption flex h-control w-full cursor-pointer items-center gap-1 px-1 text-ink-2 data-focus-visible:focus-ring data-disabled:text-muted'
+            : TRIGGER_CLASSES
+        }
+      >
         {/* The picker filters its own collection, so the trigger names the model from props. */}
         <span className="min-w-0 truncate">{current?.label ?? value}</span>
         <span className="flex text-muted">

@@ -3,6 +3,7 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { toolName } from '@openstudio/core/assistant/tools';
 import type { OperationCall } from '@openstudio/core/operations/types';
+import { expect } from 'vitest';
 import type { renderStudio } from './studio';
 
 /** The endpoint used by recorded assistant tests. */
@@ -68,4 +69,38 @@ export function recordedCalls(calls: readonly OperationCall[]): (() => Response)
     ),
     exchange(finalExchange, (frame) => frame),
   ];
+}
+
+/** Opens row-sharing options from the compact composer action. */
+export async function openSentOptions(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  await studio.getByRole('button', { name: /^What is sent: (no rows|rows)$/ }).click();
+  const options = studio.getByRole('dialog', { name: 'What is sent', exact: true });
+  await expect.element(options).toBeVisible();
+  return options;
+}
+
+/** Opens the existing exact request dialog through the row-sharing popover. */
+export async function seeSentPreview(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const options = await openSentOptions(studio);
+  await options.getByRole('button', { name: 'See exactly what is sent', exact: true }).click();
+}
+
+/** Opens provider details and connection actions from the panel header. */
+export async function openProviderMenu(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  await studio.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+  const menu = studio.getByRole('dialog', { name: 'Provider, key and cost', exact: true });
+  await expect.element(menu).toBeVisible();
+  return menu;
+}
+
+/** Forgets the connected key through the provider menu. */
+export async function forgetProvider(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const menu = await openProviderMenu(studio);
+  await menu.getByRole('button', { name: 'Forget key', exact: true }).click();
+}
+
+/** Starts provider setup through the provider menu. */
+export async function changeProvider(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const menu = await openProviderMenu(studio);
+  await menu.getByRole('button', { name: 'Change provider', exact: true }).click();
 }

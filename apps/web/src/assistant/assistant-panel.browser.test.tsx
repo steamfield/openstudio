@@ -7,6 +7,12 @@ import outOfCredit from '@openstudio/assistant/test/recordings/openrouter/error-
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
+import {
+  forgetProvider,
+  openProviderMenu,
+  openSentOptions,
+  seeSentPreview,
+} from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -88,10 +94,20 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
   await expect.element(studio.getByText('Request', { exact: true })).not.toBeInTheDocument();
   await expect.element(studio.request).toHaveAccessibleName('Request');
-  await expect
-    .element(studio.request)
-    .toHaveAccessibleDescription('Enter sends. Shift+Enter starts a new line.');
+  await expect.element(studio.request).not.toHaveAccessibleDescription();
   await studio.request.fill('  First line');
+  for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+    studio.request.element().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...composition,
+      }),
+    );
+  }
+  await expect.element(studio.request).toHaveValue('  First line');
+  expect(studio.bodies).toEqual([]);
   await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
   await studio.userEvent.keyboard('Second line  {Enter}');
   await expect
@@ -220,15 +236,17 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByRole('button', { name: 'Big Tech revenue, document menu', exact: true }))
     .toBeVisible();
-  await studio.getByText('Send rows for this chart', { exact: true }).click();
+  const rowOptions = await openSentOptions(studio);
+  await rowOptions.getByText('Send rows for this chart', { exact: true }).click();
   await expect
     .element(studio.getByRole('switch', { name: 'Send rows for this chart', exact: true }))
     .toBeChecked();
   await expect
     .element(studio.getByText('Rows are sent for this chart.', { exact: true }))
     .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
   await studio.request.fill('  Explain the data  ');
-  await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
+  await seeSentPreview(studio);
   const bodyRegion = studio.getByRole('region', { name: 'Request body', exact: true });
   await expect.element(bodyRegion).toBeVisible();
   const body = bodyRegion.element().textContent;
@@ -237,7 +255,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect.poll(() => studio.bodies.at(-1)).toEqual(JSON.parse(body ?? ''));
   live.end();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await expect
     .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
@@ -245,7 +263,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.log)
     .toHaveTextContent('Suggest a titleHere are two options.Explain the data');
-  await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
+  await seeSentPreview(studio);
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
     .toHaveTextContent(
@@ -268,9 +286,11 @@ it('a viewer keeps the composer disabled and never gets reply Undo', async () =>
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
     .toBeDisabled();
   await expect.element(studio.getByText(/This chart is open in another tab/)).toBeVisible();
+  const provider = await openProviderMenu(studio);
   await expect
-    .element(studio.getByRole('button', { name: 'Forget key', exact: true }))
+    .element(provider.getByRole('button', { name: 'Forget key', exact: true }))
     .toBeDisabled();
+  await studio.userEvent.keyboard('{Escape}');
   await expect
     .element(studio.getByRole('log').getByRole('button', { name: 'Undo', exact: true }))
     .not.toBeInTheDocument();
@@ -307,7 +327,7 @@ it.each([
     throw new DOMException('Storage denied', 'SecurityError');
   });
   onTestFinished(() => denied.mockRestore());
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await expect
     .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
@@ -449,7 +469,7 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
   const studio = await failedReply();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await forgetProvider(studio);
   await expect
     .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();

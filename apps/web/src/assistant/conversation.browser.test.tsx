@@ -499,9 +499,11 @@ it('renders the find-data reply as markdown through the real data session', asyn
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
   await expect
-    .element(panel.getByRole('textbox', { name: 'Ask differently', exact: true }))
-    .toBeVisible();
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveAttribute('placeholder', 'Ask differently');
+  await expect.element(panel.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
   const answer = panel.getByRole('article', { name: 'Assistant reply', exact: true });
   expect(answer.element().textContent?.replace(/\s+/g, ' ').trim()).toBe(
     'Use rent data. State Year Color: #FFF.',
