@@ -37,8 +37,9 @@
     @apply font-sans;
   }
 
+  /* Clipped sideways: before its first draw the device lays out at its full width out of sight, and must not widen the page. */
   .publish-stage {
-    @apply relative min-w-0;
+    @apply relative min-w-0 overflow-x-clip;
   }
 
   /* The frame the chart lays out in, ruled so its width reads as it changes. */
