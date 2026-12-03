@@ -31,6 +31,34 @@ function readTree(dir: string): Record<string, string> {
   );
 }
 
+/**
+ * The headers a Workers `_headers` file gives `path`, by Cloudflare's rules: every matching
+ * rule applies in file order, a header set twice is joined with ", ", and `! Name` removes
+ * one set by a rule above. Names are lowercased, as a response reports them.
+ */
+function headersFor(file: string, path: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  let matches = false;
+  for (const line of file.split('\n')) {
+    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!/^\s/.test(line)) {
+      matches = line.endsWith('*') ? path.startsWith(line.slice(0, -1)) : path === line;
+      continue;
+    }
+    if (!matches) continue;
+    const rule = line.trim();
+    if (rule.startsWith('! ')) {
+      delete headers[rule.slice(2).toLowerCase()];
+      continue;
+    }
+    const colon = rule.indexOf(':');
+    const name = rule.slice(0, colon).trim().toLowerCase();
+    const value = rule.slice(colon + 1).trim();
+    headers[name] = headers[name] ? `${headers[name]}, ${value}` : value;
+  }
+  return headers;
+}
+
 /** A site build as astro writes it, with the root-only Workers files from public/. */
 const SITE_BUILD = {
   'index.html': '<h1>OpenStudio</h1>',
@@ -90,11 +118,28 @@ describe('assembleDeploy', () => {
 
     assembleDeploy({ siteDist, webDist });
 
-    expect(readdirSync(join(siteDist, 'app'), { recursive: true }).sort()).toEqual([
-      'assets',
-      'assets/_redirects',
-      'index.html',
-    ]);
+    expect(readTree(siteDist)).toEqual({
+      '404.html': SITE_BUILD['404.html'],
+      _headers: SITE_BUILD._headers,
+      _redirects: SITE_BUILD._redirects,
+      'app/assets/_redirects': 'an asset that happens to share the name',
+      'app/index.html': EDITOR_BUILD['index.html'],
+      'docs/index.html': SITE_BUILD['docs/index.html'],
+      'index.html': SITE_BUILD['index.html'],
+    });
+  });
+
+  test('gives the editor under /app/ the headers its own _headers gives it, plus noindex', () => {
+    const repo = join(import.meta.dirname, '..');
+    const site = readFileSync(join(repo, 'apps/site/public/_headers'), 'utf8');
+    const editor = readFileSync(join(repo, 'apps/web/public/_headers'), 'utf8');
+
+    for (const path of ['/', '/assets/index-abc123.js', '/opendata-callback.html']) {
+      expect(headersFor(site, `/app${path}`)).toEqual({
+        ...headersFor(editor, path),
+        'x-robots-tag': 'noindex',
+      });
+    }
   });
 
   test('refuses when the site build is missing', () => {

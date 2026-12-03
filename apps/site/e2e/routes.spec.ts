@@ -5,12 +5,53 @@
  * folder under wrangler dev (playwright.routes.config.ts), which no Vitest test reaches:
  * Workers' header and redirect rules, its 404 handling and the browser's own CSP.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Page, type Response } from '@playwright/test';
-import { test } from './test';
+import { test as base } from './test';
 
 const ORIGIN = 'https://studio.steamfield.io';
 const EDITOR_POLICY =
   "script-src https://studio.steamfield.io/app/; worker-src https://studio.steamfield.io/app/ blob:; object-src 'none'; base-uri 'self'; form-action 'none'";
+
+/**
+ * The analytics hosts the build allows in connect-src: the origins there besides the site
+ * and GitHub. Production builds with a key, so the routes run against one too.
+ */
+const ANALYTICS_HOSTS = (() => {
+  const home = readFileSync(join(import.meta.dirname, '../dist/index.html'), 'utf8');
+  const sources = home.match(/connect-src ([^;"]*)/)?.[1]?.split(' ') ?? [];
+  const hosts = sources.filter((source) => !["'self'", 'https://api.github.com'].includes(source));
+  if (hosts.length === 0) {
+    throw new Error(
+      'dist/index.html allows no analytics host. Build as production does: WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy.',
+    );
+  }
+  return hosts;
+})();
+
+/** `test` with the analytics host stubbed: `analytics` lists every request a page sent it. */
+const test = base.extend<{ analytics: string[] }>({
+  analytics: [
+    async ({ context }, use) => {
+      const sent: string[] = [];
+      for (const host of ANALYTICS_HOSTS) {
+        await context.route(`${host}/**`, (route) => {
+          sent.push(`${route.request().method()} ${route.request().url()}`);
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: { 'access-control-allow-origin': ORIGIN },
+            body: '{}',
+          });
+        });
+      }
+      await use(sent);
+    },
+    // Every test, so no page here reaches the real analytics host.
+    { auto: true },
+  ],
+});
 
 /** The response headers this deploy sets, with `undefined` for each one that is absent. */
 function securityHeaders(response: Response | null) {
@@ -45,6 +86,7 @@ async function collectViolations(page: Page) {
 
 for (const path of ['/', '/docs/', '/blog/']) {
   test(`${path} is a site page under the site's script policy, never framed`, async ({ page }) => {
+    const violations = await collectViolations(page);
     const response = await page.goto(path);
 
     expect(response?.status()).toBe(200);
@@ -59,6 +101,8 @@ for (const path of ['/', '/docs/', '/blog/']) {
     expect(others).toEqual([]);
     // Only the site's own files and hashed inline scripts; Pagefind needs wasm.
     expect(policy).toMatch(/(^|;)\s*script-src 'self' 'wasm-unsafe-eval'( 'sha256-[\w+/=]+')+;/);
+    await expect(page.getByRole('link', { name: 'Open the editor' }).first()).toBeVisible();
+    expect(await violations()).toEqual([]);
   });
 }
 
@@ -102,21 +146,53 @@ test("a landing page anchor isn't mistaken for an editor link", async ({ page })
   expect(page.url()).toBe(`${ORIGIN}/#main`);
 });
 
-for (const name of ['opendata-callback', 'openrouter-callback']) {
-  test(`a sign-in returning to the old /${name}.html moves to /app/ with its query`, async ({
-    page,
-  }) => {
-    const response = await page.goto(`/${name}.html?code=a&state=b`);
+test('an editor-shaped hash on another site page stays there', async ({ page }) => {
+  await page.goto('/docs/#/chart/x');
+
+  await expect(page.getByRole('link', { name: 'Open the editor' }).first()).toBeVisible();
+  expect(page.url()).toBe(`${ORIGIN}/docs/#/chart/x`);
+});
+
+test('the landing page counts a visit, but not one it forwards to the editor', async ({
+  context,
+  page,
+  analytics,
+}) => {
+  await page.goto('/');
+  await expect.poll(() => analytics.length).toBeGreaterThan(0);
+  await page.close();
+  analytics.length = 0;
+
+  // A fresh load: from `/`, going to `/#/...` only changes the hash and runs nothing.
+  const forwarded = await context.newPage();
+  await forwarded.goto('/#/');
+  await expect(forwarded).toHaveURL(`${ORIGIN}/app/#/`);
+  await expect(forwarded.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+
+  expect(analytics).toEqual([]);
+});
+
+const CALLBACKS = [
+  ['/opendata-callback.html', '/app/opendata-callback.html', '/app/opendata-callback'],
+  ['/openrouter-callback.html', '/app/openrouter-callback.html', '/app/openrouter-callback'],
+  // Where Workers sent the .html path before the move, so a reload or history holds it.
+  ['/opendata-callback', '/app/opendata-callback', '/app/opendata-callback'],
+] as const;
+
+for (const [from, location, final] of CALLBACKS) {
+  test(`a sign-in returning to the old ${from} moves to /app/ with its query`, async ({ page }) => {
+    const query = '?code=a&state=b';
+    const response = await page.goto(`${from}${query}`);
 
     let first = response!.request();
     while (first.redirectedFrom()) first = first.redirectedFrom()!;
     const redirect = await first.response();
-    expect(first.url()).toBe(`${ORIGIN}/${name}.html?code=a&state=b`);
+    expect(first.url()).toBe(`${ORIGIN}${from}${query}`);
     expect(redirect?.status()).toBe(301);
-    expect(redirect?.headers().location).toBe(`/app/${name}.html?code=a&state=b`);
-    // Workers then drops the .html (its trailing-slash handling), keeping the query.
+    expect(redirect?.headers().location).toBe(`${location}${query}`);
+    // Workers drops a .html (its HTML handling), keeping the query.
     expect(response?.status()).toBe(200);
-    expect(response?.url()).toBe(`${ORIGIN}/app/${name}?code=a&state=b`);
+    expect(response?.url()).toBe(`${ORIGIN}${final}${query}`);
   });
 }
 
@@ -127,7 +203,7 @@ test("an unknown path is a 404 with the site's error page", async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
 });
 
-test('a chart saved in the editor opens from its /app/ link on a later visit', async ({
+test('a chart saved in the editor opens from a bookmark made before the move', async ({
   context,
 }) => {
   const writer = await context.newPage();
@@ -139,15 +215,21 @@ test('a chart saved in the editor opens from its /app/ link on a later visit', a
   await writer.getByRole('button', { name: 'Create chart', exact: true }).click();
   const menu = 'What does your data show?, document menu';
   await expect(writer.getByRole('button', { name: menu })).toBeVisible();
-  const chartUrl = writer.url();
-  expect(chartUrl).toMatch(new RegExp(`^${ORIGIN}/app/#/chart/[^/]+/`));
-  // Leaving the page saves the chart, as closing the tab does.
-  await writer.close({ runBeforeUnload: true });
+  await expect(writer.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  const id = writer.url().match(/#\/chart\/([^/]+)\//)?.[1];
+  expect(id).toBeTruthy();
+  await writer.close();
 
   const reader = await context.newPage();
-  await reader.goto(chartUrl);
+  await reader.goto(`${ORIGIN}/#/chart/${id}/visualize/refine`);
 
+  await expect(reader).toHaveURL(`${ORIGIN}/app/#/chart/${id}/visualize/refine`);
   await expect(reader.getByRole('button', { name: menu })).toBeVisible();
+  const dataStep = reader
+    .getByRole('navigation', { name: 'Steps', exact: true })
+    .getByRole('link', { name: 'Data', exact: true });
+  await dataStep.click();
+  await expect(dataStep).toHaveAttribute('aria-current', 'step');
   const grid = reader.getByRole('grid', { name: 'Data editor', exact: true });
   const cells = [
     ['country, row 1', 'Japan'],

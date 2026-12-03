@@ -1,6 +1,7 @@
 // Acceptance tests over the real build in dist/. `bun run build` runs them after
 // `astro build`. Probe builds (a bad docs page, a production build without a key,
-// a build whose analytics settings come from a .env file) run in their own folders.
+// a build with no key at all, a build whose analytics settings come from a .env
+// file) run in their own folders.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -18,6 +19,7 @@ import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
+import { loadEnv } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
 import {
@@ -41,9 +43,13 @@ function page(root: string, path: string): Document {
   ) as unknown as Document;
 }
 
+/**
+ * The site's own pages. `bun run build:deploy` copies the editor into dist/app/ after
+ * these tests run; leaving it out keeps them about the site when run over that folder.
+ */
 function htmlFiles(root: string): string[] {
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.html'))
+    .filter((file) => file.endsWith('.html') && !file.startsWith('app/'))
     .sort();
 }
 
@@ -478,8 +484,20 @@ describe('the content security policy', () => {
   const policyOf = (file: string) => policyIn('dist', file);
   const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
-  // The meta tag comes after the head's inline code, so a browser never enforces it
-  // there: a missing hash has to fail here instead.
+  // A meta policy covers only what the browser parses after it (integrations/csp-first.ts).
+  it('puts the policy first in the head, right after the charset, on every page', () => {
+    const problems: string[] = [];
+    for (const file of htmlFiles('dist')) {
+      const [charset, policy] = page('dist', file).head.children;
+      if (
+        charset?.outerHTML !== '<meta charset="utf-8">' ||
+        policy?.getAttribute('http-equiv') !== 'content-security-policy'
+      )
+        problems.push(`${file}: ${charset?.outerHTML} then ${policy?.outerHTML.slice(0, 60)}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("allows only the site's own scripts and styles, by hash for each inline one, on every page", () => {
     const problems: string[] = [];
     for (const file of htmlFiles('dist')) {
@@ -557,13 +575,41 @@ describe('analytics in the build', () => {
   });
 
   it('loads no analytics or consent code, and allows no analytics host, without a key', () => {
+    // Its own build: dist/ has a key wherever production analytics is on (Workers Builds, CI).
+    withSiteCopy((root) => {
+      const built = astroBuild(root, join(root, 'dist'), {
+        OPENSTUDIO_REPO_ROOT: resolve('../..'),
+      });
+      expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
+      const reached = scriptsOf(join(root, 'dist'));
+      expect(reached.size).toBeGreaterThan(0);
+      expect(containing(reached, 'us.i.posthog.com')).toEqual([]);
+      expect(containing(reached, 'sf-consent')).toEqual([]);
+      expect(directive(policyIn(join(root, 'dist'), 'index.html'), 'connect-src')).toBe(
+        "connect-src 'self' https://api.github.com",
+      );
+    });
+  });
+
+  it('builds dist/ with or without analytics as its environment says', () => {
+    const env = {
+      ...loadEnv('production', process.cwd(), 'PUBLIC_'),
+      ...process.env,
+    };
     const reached = scriptsOf('dist');
-    expect(reached.size).toBeGreaterThan(0);
-    expect(containing(reached, 'us.i.posthog.com')).toEqual([]);
-    expect(containing(reached, 'sf-consent')).toEqual([]);
-    expect(directive(policyIn('dist', 'index.html'), 'connect-src')).toBe(
-      "connect-src 'self' https://api.github.com",
-    );
+    const connect = directive(policyIn('dist', 'index.html'), 'connect-src');
+    if (!env.PUBLIC_POSTHOG_KEY) {
+      expect(containing(reached, 'sf-consent')).toEqual([]);
+      expect(connect).toBe("connect-src 'self' https://api.github.com");
+      return;
+    }
+    expect(containing(reached, env.PUBLIC_POSTHOG_KEY)).not.toEqual([]);
+    expect(containing(reached, 'sf-consent')).not.toEqual([]);
+    // PostHog's own cloud also serves remote config from the region's assets host.
+    const host = env.PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+    const region = host.match(/^https:\/\/(us|eu)\.i\.posthog\.com$/)?.[1];
+    const hosts = region ? `${host} https://${region}-assets.i.posthog.com` : host;
+    expect(connect).toBe(`connect-src 'self' ${hosts} https://api.github.com`);
   });
 
   it('reads the key and host from a .env file, for the production guard and connect-src', () => {

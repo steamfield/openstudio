@@ -2,7 +2,7 @@
 
 A browser-based visualization editor and interactive demo of [OpenChart](https://github.com/tryopendata/openchart). Import your data, prepare it, design a chart, table or map, and download the result. The hosted editor runs the complete editor locally in your browser, with no account or backend.
 
-**[Open OpenStudio](https://studio.steamfield.io/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
+**[Open OpenStudio](https://studio.steamfield.io/app/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
 
 ## What you can do
 
@@ -72,7 +72,7 @@ On Linux CI, install browsers with `bunx playwright install --with-deps chromium
 
 Charts live in the browser's storage for the address they were made at, so charts made at the earlier `tryopendata.github.io/openstudio/` address don't appear here. To move them, open the old address, use **Back up all** on the library, then **Import projects** with that `.zip` at the new address. Keep the old address up until people have moved.
 
-Links from before the editor moved keep working. `/#/chart/<id>` and every other editor hash route land on `/app/#/...` through a small script at the top of the landing page's head (`apps/site/src/scripts/legacy-hash.ts`), since the hash never reaches the server. Sign-ins started before the move that return to `/opendata-callback.html` or `/openrouter-callback.html` are redirected (301) to the same page under `/app/` with their query.
+Links from before the editor moved keep working. `/#/chart/<id>` and every other editor hash route land on `/app/#/...` through a small script at the top of the landing page's head, right after its script policy (`apps/site/src/scripts/legacy-hash.ts`), since the hash never reaches the server. A forwarded visit sends no analytics. Sign-ins started before the move that return to `/opendata-callback.html` or `/openrouter-callback.html`, or the same paths without `.html`, are redirected (301) to the same page under `/app/` with their query.
 
 Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and deploys `main`. The Worker has no script: [`wrangler.jsonc`](wrangler.jsonc) serves `apps/site/dist` as static assets, with the site's `404.html` for an unknown path. Worker settings:
 
@@ -81,12 +81,16 @@ Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and depl
 | Build command | `bun run build:deploy` |
 | Deploy command | `npx wrangler deploy` (reads `wrangler.jsonc`) |
 | Root directory | (repository root) |
-| Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24`, `PUBLIC_POSTHOG_KEY` (the site's analytics; a `main` build without it fails) |
+| Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24`, `PUBLIC_POSTHOG_KEY=<the PostHog project key>` (a build variable, not a Worker variable: the site reads it at build time). Workers Builds sets `WORKERS_CI_BRANCH` itself, and a `main` build without the key fails. CI builds the same way with a probe key. |
 | Custom domain | `studio.steamfield.io` |
+
+Outside Cloudflare, the OpenData app's allowed callback list must include `https://studio.steamfield.io/app/opendata-callback.html`, the address the editor sends sign-ins back to from `/app/`. Add it before the first deploy of the editor at `/app/`; keep the old `/opendata-callback.html` entry while the redirect below serves sign-ins started before the move. OpenRouter's PKCE sign-in takes the callback with each request, and its docs ask for no registration.
+
+Preview and version URLs (`*.workers.dev`) serve the site, but the editor there loads no script: its policy allows scripts from `https://studio.steamfield.io/app/` only. Check the editor on `studio.steamfield.io` itself, or locally with the routes spec below.
 
 `bun run build:deploy` builds the editor with `STUDIO_CSP_SCRIPT_SRC=https://studio.steamfield.io/app/`, builds the site with its acceptance tests, then runs [`scripts/assemble-deploy.ts`](scripts/assemble-deploy.ts), which copies `apps/web/dist` into `apps/site/dist/app/`. Workers reads `_headers` and `_redirects` only at the root of the deployed folder, so the script leaves out the editor's `_headers`, and [`apps/site/public/_headers`](apps/site/public/_headers) carries the editor's rules for `/app/*`: `X-Frame-Options: SAMEORIGIN` in place of the site's `DENY`, and `X-Robots-Tag: noindex`, since the site's pages are the canonical ones. Redirects are in [`apps/site/public/_redirects`](apps/site/public/_redirects). Neither file adds a long-lived cache rule for the editor's `assets/`; Workers answers a missing file with a real 404 (there is no `index.html` fallback), and its default revalidation with an ETag keeps repeat loads cheap.
 
-`bun test scripts/assemble-deploy.test.ts` covers the assembly. To check the whole deploy before pushing, run `bun run build:deploy`, then `bunx playwright test -c playwright.routes.config.ts` from `apps/site`. It serves the assembled folder with `wrangler dev` over HTTPS and points Chromium's `studio.steamfield.io` at it, so the production script policies apply unchanged; nothing reaches the real host. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the Worker's Deployments list in Cloudflare, or revert the commit on `main`.
+`bun test scripts/assemble-deploy.test.ts` covers the assembly. To check the whole deploy before pushing, build it as production does, `WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy`, then run `bunx playwright test -c playwright.routes.config.ts` from `apps/site`. It serves the assembled folder with `wrangler dev` over HTTPS and points Chromium's `studio.steamfield.io` at it, so the production script policies apply unchanged; nothing reaches the real host, and PostHog is stubbed. The [CI workflow](.github/workflows/ci.yml) still checks every pull request and push to `main`; Cloudflare deploys independently of it, so keep `main` green. Roll back from the Worker's Deployments list in Cloudflare, or revert the commit on `main`.
 
 Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs, so the editor's build works at the root or beneath a path. To host the editor yourself, `bun run build` and serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML; it needs no `STUDIO_CSP_SCRIPT_SRC` at the root of its own host, where the default `script-src 'self'` is the editor's own files. [`apps/web/public/_headers`](apps/web/public/_headers) sets its response headers on a Workers deploy of the editor alone. Beneath a path on a shared host, build with `STUDIO_CSP_SCRIPT_SRC=https://host/path/` so scripts are limited to the editor's own directory. Development, preview and QA servers are local tools.
 
