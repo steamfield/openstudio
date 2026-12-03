@@ -69,6 +69,74 @@ function setup(turns: readonly (readonly TurnEvent[])[]) {
 }
 
 describe('assistant reply loop regressions', () => {
+  it('finishes after a compute filter refusal teaches the comparison key', async () => {
+    const s = setup([
+      [
+        call('bad', 'compute_rows', {
+          transforms: [{ filter: { field: 'revenue', comparison: 'gte', value: 600 } }],
+          columns: ['company', 'revenue'],
+        }),
+        done(1, 'toolCalls'),
+      ],
+      [
+        call('fixed', 'compute_rows', {
+          transforms: [{ filter: { field: 'revenue', gte: 600 } }],
+          columns: ['company', 'revenue'],
+        }),
+        done(2, 'toolCalls'),
+      ],
+      [done(3)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const refusal: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'bad',
+            name: 'compute_rows',
+            content:
+              'compute_rows failed: “transforms[0].filter” has no test: it has field, comparison, value. Put the comparison in the key, as in {"field":"revenue","gte":600}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.',
+            isError: true,
+          },
+        ],
+      },
+    };
+    const computed: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'fixed',
+            name: 'compute_rows',
+            content: JSON.stringify({
+              columns: ['company', 'revenue'],
+              rows: [{ company: 'Amazon', revenue: 638 }],
+              totalRows: 1,
+              truncated: false,
+            }),
+            isError: false,
+          },
+        ],
+      },
+    };
+
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'done' },
+      messages: [...history, user, native(1), refusal, native(2), computed, native(3)],
+      changes: [],
+    });
+    expect(s.client.requests.map(({ messages }) => messages)).toEqual([
+      [...history, user],
+      [...history, user, native(1), refusal],
+      [...history, user, native(1), refusal, native(2), computed],
+    ]);
+    expect(s.events).toEqual([]);
+    expect(s.options.project()).toEqual(before);
+  });
+
   it('allows suggest_text to cite figures from every compute_rows result in the same reply', async () => {
     const allTotal = {
       transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],

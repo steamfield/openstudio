@@ -1,11 +1,12 @@
 import { CANDIDATE_TOOL } from '@openstudio/core/assistant/candidate';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
+import type { JsonSchema } from '@openstudio/core/assistant/json-schema';
 import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
 import { TOOL_SPECS } from '@openstudio/core/assistant/tool-specs/index';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import Ajv from 'ajv';
 import { describe, expect, it } from 'vitest';
-import { lowerSchema, lowerTools } from './schema-lowering';
+import { type LoweringTarget, lowerSchema, lowerTools } from './schema-lowering';
 
 const roots = [
   'data_setColumnType',
@@ -65,6 +66,66 @@ function walkSchema(schema: unknown): string[] {
 }
 
 describe('provider schema lowering', () => {
+  it.each<LoweringTarget>([
+    'openai',
+    'anthropic',
+    'gemini',
+  ])('%s preserves the complete compute filter schema and one logical level', (target) => {
+    const lowered = lowerTools([COMPUTE_TOOL], target);
+    expect(lowered.left).toEqual([]);
+    const bound: JsonSchema = {
+      anyOf: [
+        { type: 'number' },
+        { type: 'string', description: 'A valid ISO date or timestamp.' },
+        {
+          type: 'object',
+          properties: {
+            anchor: { type: 'string', enum: ['min', 'max'] },
+            offset: { type: 'number' },
+            unit: { type: 'string', enum: ['day', 'week', 'month', 'quarter', 'year'] },
+          },
+          required: ['anchor', 'offset', 'unit'],
+        },
+      ],
+    };
+    const nested: JsonSchema = {
+      type: 'object',
+      description:
+        '{"field":"year","gte":1990} or {"and":[{"field":"year","gte":1990},{"field":"state","equal":"Texas"}]}. Put exactly one comparison in the key with field, or combine predicates with and, or, not. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: day|week|month|quarter|year }.',
+      properties: {
+        field: { type: 'string' },
+        equal: { description: 'Value to match, including text, numbers, booleans or null.' },
+        lt: bound,
+        lte: bound,
+        gt: bound,
+        gte: bound,
+        range: { type: 'array', items: bound, minItems: 2, maxItems: 2 },
+        oneOf: { type: 'array', items: {} },
+        valid: {
+          type: 'boolean',
+          description:
+            'True keeps values other than null, missing or NaN; false keeps those values.',
+        },
+        and: { type: 'array', items: { type: 'object' } },
+        or: { type: 'array', items: { type: 'object' } },
+        not: { type: 'object' },
+      },
+    };
+    expect(
+      lowered.tools[0]?.input.properties?.transforms?.items?.[
+        target === 'gemini' ? 'anyOf' : 'oneOf'
+      ]?.[0]?.properties?.filter,
+    ).toEqual({
+      ...nested,
+      properties: {
+        ...nested.properties,
+        and: { type: 'array', items: nested },
+        or: { type: 'array', items: nested },
+        not: nested,
+      },
+    });
+  });
+
   it.each([
     'openai',
     'anthropic',
