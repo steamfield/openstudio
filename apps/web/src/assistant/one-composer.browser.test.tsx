@@ -19,6 +19,7 @@ import {
   findDataKeys,
   modelText,
   proposalAnswers,
+  sendFindData,
   stubFindDataModel,
 } from '../test/find-data';
 import {
@@ -259,6 +260,7 @@ it.each([
   ]);
   openData();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   if (mode === 'plan')
     await expect

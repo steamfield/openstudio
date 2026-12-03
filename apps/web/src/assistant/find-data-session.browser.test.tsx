@@ -24,6 +24,7 @@ import {
   RESULT,
   renderFindDataSession,
   SQL,
+  sendSessionFindData,
   stubFindDataModel,
 } from '../test/find-data';
 import {
@@ -67,7 +68,7 @@ it('opens the assistant when a dataset card opens its new chart with the history
   expect(model.bodies).toEqual([]);
 });
 
-it('requests OpenData before the model and automatically resumes the original question after both connect', async () => {
+it('requests OpenData before the model and waits for Send with the original question after both connect', async () => {
   await findDataKeys({ openData: false, model: false });
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();
@@ -98,6 +99,7 @@ it('requests OpenData before the model and automatically resumes the original qu
     model: 'test-model',
     remember: false,
   });
+  await sendSessionFindData(studio);
   await planReady(studio);
   expect(model.bodies[0].messages).toEqual([
     { role: 'system', content: FIND_DATA_PROMPT },
@@ -114,6 +116,7 @@ it('consumes only the find-data flag and does not rerun on reopening or opening 
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   expect(history.state).toEqual({ unrelated: 'preserved' });
   const requests = structuredClone(model.bodies);
@@ -138,6 +141,7 @@ it('reports ordered tool steps with SQL attached only to query steps and a full 
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   const expected = proposedData();
   expect(studio.read().session.view().findData).toEqual({
@@ -169,17 +173,20 @@ it('reports ordered tool steps with SQL attached only to query steps and a full 
   expect(studio.read().editor.state.history.present).toEqual(studio.project);
 });
 
-it('accepts already fetched rows once, records one undo step and starts fresh candidates without preview rows', async () => {
+it('accepts already fetched rows once, records one undo step and waits before fresh candidates without preview rows', async () => {
   await findDataKeys();
   const model = stubFindDataModel([...proposalAnswers(), () => modelText('No further changes.')]);
   const network = queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   const proposed = studio.read().session.view().findData?.proposal;
   if (!proposed) throw new Error('Expected the data plan before accepting it.');
   // A stored rows-on setting must not leak previews into the new candidates conversation.
   studio.read().session.setSendRows(true);
   expect(await studio.read().session.useProposal()).toBe(true);
+  expect(studio.read().session.view().candidates).toBeUndefined();
+  studio.read().session.suggestCharts(QUESTION);
   await expect.poll(() => studio.read().session.view().candidates?.running).toBe(false);
   const after = studio.read().editor.commandDeps.getState().history;
   const replaced = tableProject(proposed.imported);
@@ -240,6 +247,7 @@ it('revises in the same find-data conversation and replaces the proposal', async
   ]);
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   const previousConversation = model.bodies[2].messages;
   studio.read().session.reviseProposal('Only use 2025');
@@ -274,6 +282,7 @@ it.each([
   const model = stubFindDataModel(proposalAnswers());
   stubOpenData({ '/v1/query': response });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect
     .poll(() => studio.read().session.view().findData)
     .toEqual({
@@ -310,6 +319,7 @@ it('Stop aborts an in-flight tool request and leaves the pending chart untouched
     },
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => signal !== undefined).toBe(true);
   studio.read().session.stop();
   await expect.poll(() => signal?.aborted).toBe(true);
@@ -333,6 +343,7 @@ it('switching charts aborts a pending tool and cannot import its late result int
     },
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => signal !== undefined).toBe(true);
   const next = pendingTableProject('Another chart');
   await studio.switchChart(next);
@@ -365,6 +376,7 @@ it('a viewer never starts a pending reply, including after connecting both servi
       request: FIND_REQUEST,
       steps: [],
       running: false,
+      needs: 'send',
     });
   expect(model.bodies).toEqual([]);
   expect(studio.read().session.view().running).toBe(false);
@@ -387,6 +399,7 @@ it('losing the chart lock during a tool aborts the run without applying a propos
     },
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => signal !== undefined).toBe(true);
   await holdChartLock(studio.id, true);
   await expect.poll(() => signal?.aborted).toBe(true);
@@ -404,6 +417,7 @@ it('shows the editor import refusal without applying rows or starting candidates
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   // The real editor's viewer refusal is an import refusal that needs no fake operation.
   await holdChartLock(studio.id, true);
@@ -482,6 +496,7 @@ it.each([
     '/v1/datasets/hud/fair-market-rents/meta': () => Response.json({ columns: [] }),
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.error).toBe(error);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   expect(studio.read().view.transcript.entries).toEqual([]);
@@ -509,6 +524,7 @@ it('keeps the earlier plan usable while a revision runs and after the provider r
   stubFindDataModel([...proposalAnswers(), () => held.promise, () => modelText()]);
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   const earlier = studio.read().view.findData?.proposal;
   studio.read().session.reviseProposal('Only use 2025');
@@ -518,7 +534,7 @@ it('keeps the earlier plan usable while a revision runs and after the provider r
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   expect(studio.read().view.findData?.proposal).toEqual(earlier);
   expect(await studio.read().session.useProposal()).toBe(true);
-  await expect.poll(() => studio.read().view.candidates?.running).toBe(false);
+  expect(studio.read().view.candidates).toBeUndefined();
   expect(studio.read().editor.commandDeps.getState().history.past).toEqual([
     { project: studio.project, label: 'Use OpenData data' },
   ]);
@@ -546,6 +562,7 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
     log.mockRestore();
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.error).toBe(OPENDATA_EXPIRED_COPY);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   expect(studio.read().view.findData?.needs).toBe('opendata');
@@ -562,6 +579,7 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
   expect(studio.read().view.findData?.running).toBe(false);
   rejected = false;
   await studio.read().session.connectOpenData(OD_KEY, false);
+  await sendSessionFindData(studio);
   await planReady(studio);
   expect(studio.read().view.findData?.steps).toEqual([PREVIEW_STEP, PROPOSAL_STEP]);
   expect(model.bodies[1].messages).toEqual([
@@ -570,7 +588,7 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
   ]);
 });
 
-it('resumes a pending search when the author takes ownership back', async () => {
+it('waits for Send after the author takes ownership back', async () => {
   await findDataKeys();
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();
@@ -578,11 +596,23 @@ it('resumes a pending search when the author takes ownership back', async () => 
   await holdChartLock(studio.id, true);
   await expect.poll(() => studio.read().view.readOnly).toBe(true);
   studio.read().session.findData(FIND_REQUEST);
-  await getOpenDataKey();
+  await expect.poll(() => studio.read().view.findData?.needs).toBe('send');
   expect(studio.read().view.readOnly).toBe(true);
-  expect(studio.read().view.findData).toEqual({ request: FIND_REQUEST, steps: [], running: false });
+  expect(studio.read().view.findData).toEqual({
+    request: FIND_REQUEST,
+    steps: [],
+    running: false,
+    needs: 'send',
+  });
   expect(model.bodies).toEqual([]);
   await studio.read().editor.takeOver();
+  const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
+  await expect
+    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  expect(model.bodies).toEqual([]);
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
   await planReady(studio);
   expect(studio.read().view.readOnly).toBe(false);
 });
@@ -592,6 +622,7 @@ it('keeps a data plan when the saved chart changes outside the editor', async ()
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await planReady(studio);
   const plan = studio.read().view.findData;
   const requests = structuredClone(model.bodies);
@@ -640,9 +671,10 @@ it('starts the accepted plan in a new record version after earlier edit requests
   await expect.poll(() => studio.read().view.running).toBe(false);
   const version = studio.read().view.recordVersion;
   studio.read().session.findData(FIND_REQUEST);
+  await sendSessionFindData(studio);
   await planReady(studio);
   expect(await studio.read().session.useProposal()).toBe(true);
-  await expect.poll(() => studio.read().view.candidates?.running).toBe(false);
+  expect(studio.read().view.candidates).toBeUndefined();
   expect(studio.read().view.recordVersion).toBe(version + 1);
   expect(studio.read().view.transcript.entries).toEqual([]);
 });
@@ -658,6 +690,7 @@ it('shows search-specific copy when the author stops a pending query', async () 
     },
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => signal !== undefined).toBe(true);
   studio.read().session.stop();
   await expect.poll(() => studio.read().view.findData?.error).toBe('Stopped searching for data.');
@@ -675,6 +708,7 @@ it('refuses an isolated revision after the previous find-data conversation ended
   const model = stubFindDataModel([proposalAnswers()[0], (_body, signal) => untilAborted(signal)]);
   stubOpenData({ '/v1/query': () => Response.json({ detail: 'Expired key' }, { status: 401 }) });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.error).toBe(OPENDATA_EXPIRED_COPY);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   await keepOpenDataKey(OD_KEY, { remember: false });
@@ -705,6 +739,7 @@ it('reports an unexpected import failure without logging its private error conte
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   await expect
     .poll(() => studio.read().view.findData?.error)
@@ -757,11 +792,12 @@ it('links an unlisted proposed dataset through the shared OpenData dataset URL',
   ]);
   queryNetwork();
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.proposal?.proposal).toEqual(proposal);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   expect(studio.read().view.findData?.proposal?.dataset).toBeUndefined();
   expect(await studio.read().session.useProposal()).toBe(true);
-  await expect.poll(() => studio.read().view.candidates?.running).toBe(false);
+  expect(studio.read().view.candidates).toBeUndefined();
   const after = studio.read().editor.commandDeps.getState().history;
   expect(after.present.dataOrigin).toEqual({
     kind: 'opendata',

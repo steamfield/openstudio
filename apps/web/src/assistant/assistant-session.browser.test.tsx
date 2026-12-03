@@ -2205,7 +2205,7 @@ it.each([
     await forgetKey(provider);
   stubProviderFetch((request) =>
     request.method === 'GET'
-      ? Response.json({ data: [{ id: 'test-model' }] })
+      ? Response.json({ data: [{ id: 'test-model', supported_parameters: ['tools'] }] })
       : Response.json({ error: { message: 'Key revoked' } }, { status: 401 }),
   );
   const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
@@ -2301,7 +2301,7 @@ it('restores named-provider credentials at its own endpoint despite stale stored
     state: 'connected',
     key: { provider: 'openai', label: '••••0000', remembered: true },
     models: [{ id: 'gpt-6.1-sol', label: 'gpt-6.1-sol', tested: true }],
-    model: TEST_MODEL,
+    model: '',
   });
   expect(requests.map(({ url }) => url)).toEqual(['https://api.openai.com/v1/models']);
 });

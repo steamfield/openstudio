@@ -79,25 +79,21 @@ export default function AssistantPanel({
       setRequestFocusKey(request.key);
     }
   }, [request]);
+  const filledFindRequest = useRef<object | null>(null);
+  const waiting = view.findData?.needs === 'send' ? view.findData.request : undefined;
+  useEffect(() => {
+    if (!waiting) {
+      filledFindRequest.current = null;
+      return;
+    }
+    if (filledFindRequest.current === waiting) return;
+    filledFindRequest.current = waiting;
+    setDraft(waiting.question);
+    setChecks(undefined);
+    setRequestFocusKey(crypto.randomUUID());
+  }, [waiting]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  const focusCandidates = useRef(false);
-  useEffect(() => {
-    if (!focusCandidates.current || !view.candidates) return;
-    const panel = panelRef.current;
-    if (!panel) return;
-    const focus = () => {
-      const group = panel.querySelector<HTMLElement>('[aria-label="Suggested charts"]');
-      if (!group) return;
-      group.tabIndex = -1;
-      group.focus();
-      focusCandidates.current = false;
-    };
-    const observer = new MutationObserver(focus);
-    observer.observe(panel, { childList: true, subtree: true });
-    focus();
-    return () => observer.disconnect();
-  }, [view.candidates]);
   const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
@@ -152,7 +148,8 @@ export default function AssistantPanel({
     checks,
   };
   function send() {
-    if (view.findData) session.reviseProposal(draft.trim());
+    if (view.findData?.needs === 'send') session.sendFindData(draft);
+    else if (view.findData) session.reviseProposal(draft.trim());
     else session.send(draft.trim(), context);
     setDraft('');
     setChecks(undefined);
@@ -261,9 +258,6 @@ export default function AssistantPanel({
           onSignInStart={signIn.clearError}
           onRememberError={signIn.setRememberError}
           save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
-          onUsed={() => {
-            focusCandidates.current = true;
-          }}
         />
       )}
       {showingSetup && (
@@ -369,7 +363,9 @@ export default function AssistantPanel({
                 }
               : undefined
           }
-          disabled={!connected || view.readOnly || Boolean(view.findData?.needs)}
+          blocked={connected && !connected.model ? 'Choose a model to send' : undefined}
+          context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
+          disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}
           refocusAfterRun={!findingData && !view.candidates}
           sendRows={view.sendRows}

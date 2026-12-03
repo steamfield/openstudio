@@ -6,7 +6,14 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
-import { buildFindDataChart, findDataKeys, modelText, stubFindDataModel } from '../test/find-data';
+import {
+  buildFindDataChart,
+  findDataKeys,
+  modelText,
+  QUESTION,
+  sendFindData,
+  stubFindDataModel,
+} from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -495,11 +502,28 @@ it('wraps long change labels and unbroken replies without sideways conversation 
 
 it('renders the find-data reply as markdown through the real data session', async () => {
   await findDataKeys();
-  stubFindDataModel([() => modelText('Use **rent** data.\n\n- State\n- Year\n\nColor: `#FFF`.')]);
+  const model = stubFindDataModel([
+    () => modelText('Use **rent** data.\n\n- State\n- Year\n\nColor: `#FFF`.'),
+  ]);
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  expect(model.bodies).toEqual([]);
+  await panel.getByRole('button', { name: 'Model: test-model', exact: true }).click();
+  await studio
+    .getByRole('dialog', { name: 'Model', exact: true })
+    .getByRole('textbox', { name: 'Model', exact: true })
+    .fill('markdown-model');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .element(panel.getByRole('button', { name: 'Model: markdown-model', exact: true }))
+    .toHaveTextContent('markdown-model');
+  expect(model.bodies).toEqual([]);
+  await sendFindData(studio);
   await expect
     .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
     .toHaveAttribute('placeholder', 'Ask differently');

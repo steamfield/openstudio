@@ -329,6 +329,11 @@ test('building a chart from a card opens an empty table named for the dataset an
   const assistant = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(assistant).toBeVisible();
   await expect
+    .element(assistant.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue('rent by state');
+  expect(model.bodies).toEqual([]);
+  await assistant.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
     .poll(() => model.bodies[0]?.messages.filter(({ role }) => role === 'user'))
     .toEqual([
       {
