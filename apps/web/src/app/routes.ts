@@ -188,7 +188,14 @@ export interface StepFooterRoutes {
 }
 
 /** The step footer's destinations from `route`: without data only Data can proceed. */
-export function stepFooter(route: EditorRoute, hasData: boolean): StepFooterRoutes {
-  const proceed = hasData || route.name === 'data' ? nextRoute(route) : null;
+export function stepFooter(
+  route: EditorRoute,
+  hasData: boolean,
+  waiting = false,
+): StepFooterRoutes {
+  const proceed =
+    (hasData || route.name === 'data') && !(route.name === 'data' && waiting)
+      ? nextRoute(route)
+      : null;
   return { back: previousRoute(route), proceed };
 }

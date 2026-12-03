@@ -44,8 +44,8 @@ function downloadSections(
 }
 
 /** Import, undo and redo, switch data views, and download the source or plotted rows. */
-export function DataToolbar(): JSX.Element {
-  const { state, dispatch, spec, saveFile } = useEditor();
+export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
+  const { state, dispatch, spec, saveFile, undoLabel, redoLabel } = useEditor();
   const { source, sourceFields } = state.history.present;
 
   return (
@@ -56,28 +56,34 @@ export function DataToolbar(): JSX.Element {
       >
         Import data
       </Button>
-      <div className="flex items-center gap-1">
-        <HistoryButtons />
-      </div>
-      <span className="type-caption text-muted">
-        {source.length} rows, {gridColumns(source, sourceFields).length} columns
-      </span>
-      <Segmented
-        label="Data view"
-        options={DATA_VIEW_OPTIONS}
-        value={state.dataView}
-        onChange={(view) => dispatch({ type: 'dataViewChanged', view })}
-      />
-      <Menu
-        label="Download"
-        trigger={
-          <Button>
-            Download
-            <Icon name="caret-down" />
-          </Button>
-        }
-        sections={downloadSections(source, spec.data, saveFile)}
-      />
+      {(!waiting || undoLabel !== null || redoLabel !== null) && (
+        <div className="flex items-center gap-1">
+          <HistoryButtons />
+        </div>
+      )}
+      {!waiting && (
+        <>
+          <span className="type-caption text-muted">
+            {source.length} rows, {gridColumns(source, sourceFields).length} columns
+          </span>
+          <Segmented
+            label="Data view"
+            options={DATA_VIEW_OPTIONS}
+            value={state.dataView}
+            onChange={(view) => dispatch({ type: 'dataViewChanged', view })}
+          />
+          <Menu
+            label="Download"
+            trigger={
+              <Button>
+                Download
+                <Icon name="caret-down" />
+              </Button>
+            }
+            sections={downloadSections(source, spec.data, saveFile)}
+          />
+        </>
+      )}
     </div>
   );
 }
