@@ -6,7 +6,7 @@ Started: 2026-12-02 23:20 (epoch 1796276068). Timebox: none. Landing branch: spr
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (not timed). Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4`. Typecheck: `bun run typecheck`.
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
-Progress: phase 1 merged (6cf9587), full gate running; phase 2 lane a next on Codex. Boards for phases 2 to 4 are on the mock canvas.
+Progress: phase 1 landed and tagged `new-chart-phase-1` (full gate green on 6cf9587); phase 2 lane a running on Codex (foreman run nc-2a); phase 4 briefed.
 
 Lanes run on Codex through foreman (gpt-6.1-sol or gpt-6.1-terra, never 6.2), one contract per lane written from the brief here. Codex's in-run review is dropped; lanes touching state get an opus `ce:code-reviewer` lane review, and one final review covers the whole diff. Lanes run only their filtered tests, once. The orchestrator draws the mock boards.
 
@@ -56,6 +56,7 @@ Layout of new modules:
 ### Phase 1: replies render markdown (MVP)
 
 Scaffold: 25992a5
+Tag: new-chart-phase-1
 Demo: `bun run dev`, open a chart, ask the assistant for a change; the reply shows bold, lists and code formatted, `#0f766e` with a swatch, and long change rows wrapped with no sideways scroll.
 Test cases:
 - A reply with a paragraph, bold text, a bulleted list, inline code and a fenced code block renders those as strong, list, code and code-block elements, with no literal `**`, backticks or list dashes left in the text.
