@@ -103,6 +103,22 @@ Riley wants the page to move, the way the OpenChart site's does: a pointer that 
 
 What the OpenChart site already does, and what this plan reuses: GSAP loaded lazily through a `withMotion` gate that returns nothing under `prefers-reduced-motion` (`src/components/shared/use-motion-tools.ts`); `@steamfield/ui`'s sequencer and `useAgentDemo` for the scripted agent transcript with Play, Pause and Replay (`components/landing/agents/AgentSession.tsx`); a one-time self-demonstration of a draggable callout (`components/landing/edit/callout-demo.ts`); a frame that narrows as its section scrolls past, snapped to 8 px steps so the chart re-lays out in steps (`components/landing/responsive/frame-scroll.ts`); and a scroll-driven house-style scrub (`components/landing/styles/PresetScrub.tsx`). It has no simulated pointer, so that part is new.
 
+Entrances come first, and most of them arrive with the copy in phase 1. The OpenChart site and the other Steamfield sites use `@steamfield/ui/reveal`: an inline `revealGateScript` in `<head>` sets `data-motion-ready` before first paint, `initReveal()` flips `data-revealed` on each `[data-reveal]` container the first time it scrolls in, and `reveal/styles.css` animates every `[data-motion="<role>"]` inside it (`lift-xs` to `lift-xl`, `wipe`, `quiet`, `scale-in-media`, `blur-in-soft`, `slide-in-chip`, and `[data-motion-part]` rows staggered up to six steps). Static HTML is always visible: without JavaScript, under reduced motion or `[data-sf-motion="reduce"]`, nothing starts hidden. `BaseLayout`, `SectionHead`, `FigureFrame`, `PublishedFigure` and the blog's `PostList` already carry these attributes, and phase 1 keeps them. OpenStudio's sections use them the same way:
+
+| Where | Entrance |
+| --- | --- |
+| Hero | The headline's words lift in one after another (OpenChart's `headline-words.ts`), then the lede, the buttons and the license line as `lift-sm`; the desk enters as `scale-in-media` and its inspector rows as `[data-motion-part]` |
+| Every section | The axis rule draws across (`wipe`), the h2 lifts (`lift-md`), the body follows (`lift-sm`), and the demo frame enters as `scale-in-media` |
+| Data | The three suggestion cards come in as staggered parts |
+| Tables | The rows come in as staggered parts; the bars are OpenChart's |
+| Themes | The three theme renders come in as staggered parts, left to right |
+| Run | The tabs `slide-in-chip`; the command block `lift-sm` |
+| Docs and blog | Unchanged from the OpenChart site: post rows wipe and lift, the docs page body `quiet` |
+
+The entrance moves the frame around a chart, never the chart's own marks: inside the frame the chart draws with OpenChart's entrance animation once it mounts, which keeps `DESIGN.md` rule 6. Phase 1's `DESIGN.md` Site section records this and names the roles above as the site's whole motion vocabulary, so a section can't invent a new one. A demo's scripted pointer waits until its section's `data-revealed` is set and the entrance has finished, so the two never run at once.
+
+The site's CSP allows the inline gate by its hash (`'sha256-…'` from `revealGateHash`, which the package exports for this) and nothing else inline; `tests/build.test.ts` checks the header's hash matches the built gate.
+
 The new piece is a pointer player, `src/components/shared/demo-pointer/`, written in the phase 2 scaffold so every lane uses the same one:
 
 - A section's script is data in `src/landing/<id>.ts`: a list of steps, `move(target)`, `click(target)`, `type(target, text)`, `wait(ms)` and `settle()` (wait for the chart's redraw). A target is a role and accessible name inside the island, the same way the tests find elements, so a renamed control breaks the script's test instead of silently missing.
@@ -188,6 +204,8 @@ Test cases:
 - Only components named in `site.islands` hydrate, and only on `/`.
 - The 404 page is served for an unknown path, and the site's `_headers` and `_redirects` are checked under `wrangler dev`.
 - axe finds no violations on `/`, a docs page and a post, in both themes.
+- With JavaScript off, and separately under `prefers-reduced-motion: reduce`, every section's heading, body and figure is visible at load (no element left at opacity 0); with motion allowed, a section below the fold starts hidden and is visible once scrolled into view.
+- The site CSP's script hash matches `revealGateHash`, and the built `<head>` carries the gate script.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -263,3 +281,4 @@ Pending user actions after merge (only Riley can do these): change the existing 
 - 2026-12-03: Riley: the editor is served from `/` today and must move to its own route. Decision 1 rewritten to the site at `/` and the editor at `/app/` on the same origin (keeps saved charts), with a host-wide `script-src 'self'`, bundled PostHog without external loading, the legacy hash forwarder, callback 301s and one assembled deploy directory. The separate-host option A is dropped; `app.studio.steamfield.io` stays as the alternative. Phase 4 lanes a and b rewritten to match.
 - 2026-12-03: Riley asked for animated demos with a simulated pointer that clicks, types and makes charts animate, as on the OpenChart site; not in the mocks. Added the Motion section (shared pointer player in the phase 2 scaffold, beats per section, reduced-motion and no-side-effect rules, test cases), reusing the OpenChart site's GSAP gate, sequencer, scroll-driven resize frame and style scrub. Landing table headings updated to the deslopped canvas copy.
 - 2026-12-03: Riley asked for a devil's-advocate product and design review of the landing page when it's ready (copy slop, layout, information, animation, interaction). Added as a gate before phase 2 tags; a first pass ran on the design canvas and the Motion spec before sign-off.
+- 2026-12-03: Riley pointed at the framer-motion-style entrances on the other Steamfield sites and `@steamfield/ui`'s reveal suite. Added the Entrances part of Motion (roles per section, chart-frame rule, pointer waits for the entrance, CSP hash for the inline gate) and two phase 1 test cases.
