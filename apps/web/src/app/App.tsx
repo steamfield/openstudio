@@ -6,6 +6,7 @@ import { Shell } from '../editor/Shell';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
 import { openLibraryChart } from '../library/useLibraryActions';
+import { FindDataScreen } from '../opendata/FindDataScreen';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
 import { requestLeave } from './leave-guard';
@@ -123,7 +124,7 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
     case 'themes':
       return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
-      return <NewChartScreen />;
+      return route.view === 'find' ? <FindDataScreen query={route.q} /> : <NewChartScreen />;
     case 'legacy':
       return <LegacyRoute route={route.route} />;
     case 'chart':

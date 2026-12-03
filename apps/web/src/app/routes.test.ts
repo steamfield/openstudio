@@ -25,6 +25,12 @@ import {
 const routes: [string, AppRoute][] = [
   ['#/', { name: 'library' }],
   ['#/new', { name: 'new' }],
+  ['#/new/find', { name: 'new', view: 'find' }],
+  ['#/new/find?q=rent', { name: 'new', view: 'find', q: 'rent' }],
+  [
+    '#/new/find?q=rent%20%26%20wages%20%23%3F%20%E5%B9%B4',
+    { name: 'new', view: 'find', q: 'rent & wages #? 年' },
+  ],
   ['#/specimen', { name: 'specimen' }],
   ['#/data', { name: 'legacy', route: { name: 'data' } }],
   ['#/publish', { name: 'legacy', route: { name: 'publish' } }],
@@ -40,6 +46,24 @@ describe('routes', () => {
   it.each(routes)('%s round-trips', (hash, route) => {
     expect(parseAppRoute(hash)).toEqual(route);
     expect(formatAppRoute(route)).toBe(hash);
+  });
+
+  it.each([
+    ['#/new/find?q=', { name: 'new', view: 'find' }],
+    ['#/new/find?q=%20%20', { name: 'new', view: 'find' }],
+    ['#/new/find?q=%20rent%20', { name: 'new', view: 'find', q: 'rent' }],
+    [`#/new/find?q=${'a'.repeat(2000)}`, { name: 'new', view: 'find' }],
+    ['#/new/find?q=%E0%A4%A', { name: 'new', view: 'find', q: '\uFFFD%A' }],
+    ['#/new/other', { name: 'library' }],
+    ['#/new/find/more', { name: 'library' }],
+    ['#/new?q=rent', { name: 'library' }],
+  ])('parses find-data route %s', (hash, expected) => {
+    expect(parseAppRoute(hash)).toEqual(expected);
+  });
+
+  it('writes a find-data search without blank or padded text', () => {
+    expect(formatAppRoute({ name: 'new', view: 'find', q: '  ' })).toBe('#/new/find');
+    expect(formatAppRoute({ name: 'new', view: 'find', q: ' rent ' })).toBe('#/new/find?q=rent');
   });
 
   it.each([

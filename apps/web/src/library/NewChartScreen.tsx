@@ -3,16 +3,13 @@
  * outside a text field creates the chart from the pasted text.
  */
 
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { chartHash, STEP_LABELS } from '../app/routes';
-import { useChartStore, useThemeStore } from '../app/StoreProvider';
-import { createChart } from '../charts/library-actions';
-import { libraryFailureDetail } from '../charts/library-failure';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { STEP_LABELS } from '../app/routes';
+import { useThemeStore } from '../app/StoreProvider';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import { FindDataSection } from '../opendata/FindDataSection';
 import { pendingChartProject } from '../opendata/pending-chart';
@@ -30,6 +27,7 @@ import {
   sheetProject,
 } from './new-chart-import';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
+import { useStartChart } from './use-start-chart';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
 
@@ -87,80 +85,6 @@ function SampleChoices({
       </ul>
     </section>
   );
-}
-
-/** Whether `cause` is a refusal of the author's file or text, with a message written to be shown. */
-function isRefusal(cause: unknown): cause is Error {
-  return (
-    cause instanceof ProjectFormatError ||
-    cause instanceof ImportRefusedError ||
-    cause instanceof SyntaxError
-  );
-}
-
-function useStartChart() {
-  const { store, unavailableReason, location: storeLocation } = useChartStore();
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState('');
-  const saving = useRef(false);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-
-  /**
-   * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
-   * Reads opening options after building the project so file refusals use the same notice.
-   * `historyState` is merged into the opened chart's history entry, for the editor to read.
-   * Resolves with the failure sentence when the chart couldn't be created, else undefined; with
-   * `callerShowsFailure` the page's own notice stays empty so the caller can show it instead.
-   */
-  async function start(
-    buildProject: () => StudioProject | Promise<StudioProject | null>,
-    options: {
-      firstSuggestion: boolean;
-      historyState?: Record<string, unknown>;
-      callerShowsFailure?: boolean;
-    },
-  ): Promise<string | undefined> {
-    if (saving.current) return undefined;
-    saving.current = true;
-    setPending(true);
-    setFailure('');
-    const startingHash = location.hash;
-    const isCurrent = () => active.current && location.hash === startingHash;
-    try {
-      const project = await buildProject();
-      if (!project || !isCurrent()) return undefined;
-      const chart = await createChart(store, project, Date.now(), storeLocation);
-      if (isCurrent()) {
-        location.hash = chartHash(chart.id, { name: 'data' });
-        // The hash change starts a new history entry, so its state is set only after it.
-        const openingState = {
-          ...(options.firstSuggestion ? { firstSuggestion: true } : {}),
-          ...options.historyState,
-        };
-        if (Object.keys(openingState).length > 0)
-          history.replaceState({ ...history.state, ...openingState }, '');
-      }
-      return undefined;
-    } catch (cause) {
-      const refusal = isRefusal(cause);
-      // A refused file is the author's to fix; only store and unexpected failures are logged.
-      if (!refusal) console.error('Could not create the chart.', cause);
-      const message = refusal ? cause.message : libraryFailureDetail(cause, storeLocation);
-      if (isCurrent() && !options.callerShowsFailure) setFailure(message);
-      return message;
-    } finally {
-      saving.current = false;
-      if (isCurrent()) setPending(false);
-    }
-  }
-
-  return { unavailableReason, start, pending, failure };
 }
 
 /**
