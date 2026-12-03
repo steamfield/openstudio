@@ -39,6 +39,9 @@
   --color-accent-wash: var(--accent-wash);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-syntax-keyword: var(--syntax-keyword);
+  --color-syntax-string: var(--syntax-string);
+  --color-syntax-literal: var(--syntax-literal);
   --color-swatch-edge: var(--swatch-edge);
   --color-scrim: var(--scrim);
   --color-brand-bar: var(--brand-bar);
@@ -251,6 +254,49 @@
 }
 
 @layer components {
+  /* Library-generated classes cannot be set with utilities at the call sites. */
+  .syntax-highlight {
+    color: var(--ink);
+
+    .hljs-keyword,
+    .hljs-name,
+    .hljs-tag,
+    .hljs-meta {
+      color: var(--syntax-keyword);
+    }
+
+    .hljs-string,
+    .hljs-regexp {
+      color: var(--syntax-string);
+    }
+
+    .hljs-number,
+    .hljs-literal,
+    .hljs-literal .hljs-keyword {
+      color: var(--syntax-literal);
+    }
+
+    .hljs-comment {
+      color: var(--muted);
+    }
+
+    .hljs-built_in,
+    .hljs-title,
+    .hljs-selector-tag,
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-property,
+    .hljs-variable,
+    .hljs-params,
+    .hljs-subst,
+    .hljs-punctuation,
+    .hljs-operator,
+    .hljs-selector-class,
+    .hljs-selector-id {
+      color: var(--ink);
+    }
+  }
+
   .assistant-log {
     overflow-anchor: none;
   }

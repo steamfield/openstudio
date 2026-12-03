@@ -1,4 +1,5 @@
 /** Progress sentences and the queries the author may inspect. */
+import { sandboxUrl } from '../opendata/sandbox-link';
 import { CodeBlock, Disclosure } from '../ui';
 import { SHOW_QUERY_COPY } from './assistant-copy';
 import type { FindDataStep } from './assistant-session';
@@ -20,7 +21,12 @@ export function FindDataSteps({ steps, running }: FindDataStepsProps) {
           <p>{step.sentence}</p>
           {step.sql && (
             <Disclosure label={SHOW_QUERY_COPY}>
-              <CodeBlock title="Query" code={step.sql} />
+              <CodeBlock
+                title="Query"
+                code={step.sql}
+                language="sql"
+                action={{ label: 'Open in OpenData', href: sandboxUrl(step.sql) }}
+              />
             </Disclosure>
           )}
         </li>

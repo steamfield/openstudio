@@ -171,7 +171,7 @@ export function EmbedSection(): JSX.Element {
       {refusal ? (
         <p className="type-body text-danger">{refusal}</p>
       ) : snippets && (code === 'responsive' || height !== undefined) ? (
-        <CodeBlock title="Embed code" code={snippets[code]} />
+        <CodeBlock title="Embed code" code={snippets[code]} language="xml" />
       ) : (
         !measurementError && <p className="type-caption text-muted">Measuring iframe height…</p>
       )}
