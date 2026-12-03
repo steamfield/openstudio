@@ -170,6 +170,10 @@ export const DESCRIBE_DATA_COPY =
 export const FIND_DATA_EXAMPLES_COPY = 'Try one of these';
 export const FIND_DATA_REQUEST_COPY = 'Data request';
 
+/** The explicit request sent only when the author presses the empty chat's Suggest action. */
+export const NEXT_STEP_SUGGEST_REQUEST =
+  'Suggest charts that show what this data says, each with a title and subtitle.';
+
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
   return `Your question and the dataset names go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
@@ -200,3 +204,9 @@ export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): s
       return ending.message;
   }
 }
+
+/** The empty conversation's next-step block on a chart with data. */
+export const NEXT_STEP_HEADING = 'Next step';
+export const NEXT_STEP_SENTENCE =
+  'The assistant can suggest charts from these columns, each with a chart type, title and caption, or you can choose a chart type in Visualize.';
+export const NEXT_STEP_EXAMPLES_LABEL = 'Or ask for something specific';
