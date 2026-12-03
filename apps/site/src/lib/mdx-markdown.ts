@@ -21,7 +21,8 @@ export function mdxToMarkdown(
     .slice(firstContent)
     .map((line) => {
       const name = COMPONENT_LINE.exec(line)?.[1];
-      const render = name !== undefined && Object.hasOwn(components, name) ? components[name] : undefined;
+      const render =
+        name !== undefined && Object.hasOwn(components, name) ? components[name] : undefined;
       return render ? render() : line;
     })
     .join('\n');

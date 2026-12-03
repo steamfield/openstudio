@@ -113,5 +113,7 @@ export function operationReferenceMarkdown(openchartUrl: string): string {
     const schema = `Input schema:\n\n\`\`\`json\n${JSON.stringify(agent.inputSchema, null, 2)}\n\`\`\``;
     return `### \`${name}\`\n\n${linked(agent.description)}\n\n${fields}\n\n${schema}`;
   });
-  return [`${entries.length} operations, ${open} of them open to agents.`, ...sections].join('\n\n');
+  return [`${entries.length} operations, ${open} of them open to agents.`, ...sections].join(
+    '\n\n',
+  );
 }

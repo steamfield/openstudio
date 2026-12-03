@@ -16,8 +16,8 @@ import type {
 } from './docs-types';
 import { mapMarkdownLinks } from './markdown-links';
 import { mdxToMarkdown } from './mdx-markdown';
-import { operationReferenceMarkdown } from './studio-operations';
 import { isRelativeLink, rewriteRepoLink } from './repo-links';
+import { operationReferenceMarkdown } from './studio-operations';
 
 /** Thrown when two docs files produce the same page id. */
 export class DuplicatePageError extends Error {}

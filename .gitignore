@@ -12,3 +12,5 @@ vendor/
 # Claude desktop app preview config, per machine
 .claude/launch.json
 .openstudio-dev/
+
+.wrangler/
