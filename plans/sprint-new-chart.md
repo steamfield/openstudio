@@ -6,7 +6,7 @@ Started: 2026-12-02 23:20 (epoch 1796276068). Timebox: none. Landing branch: spr
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (not timed). Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4`. Typecheck: `bun run typecheck`.
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
-Progress: scaffold committed; phase 1 lane a pending.
+Progress: scaffold committed; phase 1 lane a running on Codex (foreman run nc-1a).
 
 Lanes run on Codex through foreman (gpt-6.1-sol or gpt-6.1-terra, never 6.2), one contract per lane written from the brief here. Codex's in-run review is dropped; lanes touching state get an opus `ce:code-reviewer` lane review, and one final review covers the whole diff. Lanes run only their filtered tests, once. The orchestrator draws the mock boards.
 
@@ -69,10 +69,11 @@ Test cases:
 - The find-data reply (`FindDataPanel`) renders markdown the same way.
 - A "What changed" row with a long label wraps, and the conversation log's `scrollWidth` equals its `clientWidth`; a reply with a long unbroken string also leaves them equal.
 - A reply that grows while it streams keeps rendering (two different texts in sequence on the same entry).
+- An empty reply renders nothing. A `data:` link is inert. Uppercase hex (`#FFF`) gets a swatch. A fenced block whose whole content is `#fff` gets none. A reply with CRLF line endings renders its list and fenced block. A markdown table stays literal text.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/web/src/assistant/ReplyText.tsx`, `apps/web/src/assistant/reply-text.browser.test.tsx`, `apps/web/src/assistant/Conversation.tsx`, `apps/web/src/assistant/ReplyChanges.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/conversation.browser.test.tsx`, `apps/web/src/styles/`, `DESIGN.md` | `DESIGN.md`, `.claude/rules/testing.md`, `apps/web/src/ui/CodeBlock.tsx`, `apps/web/src/ui/ColorChips.tsx` | | gpt-6.1-sol | pending | | reply-text and conversation tests pass |
+| a | M | `apps/web/src/assistant/ReplyText.tsx`, `apps/web/src/assistant/reply-text.browser.test.tsx`, `apps/web/src/assistant/Conversation.tsx`, `apps/web/src/assistant/ReplyChanges.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/conversation.browser.test.tsx`, `apps/web/src/styles/`, `DESIGN.md` | `DESIGN.md`, `.claude/rules/testing.md`, `apps/web/src/ui/CodeBlock.tsx`, `apps/web/src/ui/ColorChips.tsx` | | gpt-6.1-sol | running | foreman/nc-1a | reply-text and conversation tests pass |
 
 #### Lane a brief
 
@@ -104,7 +105,7 @@ Depends on: phase 2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/NewChartSuggest.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/new-chart-suggest.browser.test.tsx`, `apps/web/src/assistant/assistant-panel.browser.test.tsx`, `apps/web/src/assistant/one-composer.browser.test.tsx` | | | gpt-6.1-terra | pending | | |
+| a | M | `apps/web/src/assistant/assistant-session.ts`, `apps/web/src/assistant/AssistantPanel.tsx`, `apps/web/src/assistant/Composer.tsx`, `apps/web/src/assistant/NewChartSuggest.tsx`, `apps/web/src/assistant/FindDataPanel.tsx`, `apps/web/src/assistant/new-chart-suggest.browser.test.tsx`, `apps/web/src/assistant/assistant-panel.browser.test.tsx`, `apps/web/src/assistant/one-composer.browser.test.tsx` | | | gpt-6.1-terra | pending | | |
 
 (Test cases and brief written during phase 2.)
 
@@ -123,3 +124,4 @@ Depends on: phase 2
 ## Log
 
 - 2026-12-02: scaffold. The connect fix was a few lines and done inline: `exchange` no longer requires an email, and the success line drops "as …" when there is none. Tests: four no-email response shapes connect (`connect.browser.test.tsx`), and the panel names no account (`find-data-panel.browser.test.tsx`). Watched failing against the old check.
+- Plan critique (sonnet, five findings). Applied: six more phase 1 cases (empty text, `data:` links, uppercase hex, fenced `#fff`, CRLF, tables), sent to the running lane; `assistant-session.ts` added to phase 3's files. Moved: the new-tab check for every OpenData link is a phase 4 item, with `DataPlanCard.tsx` and `SetupForms.tsx` to be assigned when that phase is briefed. Rejected: phase 3 needing `DataStep.tsx` (the panel is mounted by `Shell.tsx`, and the composer calls the session directly); splitting the row-wrap fix out of lane 1/a (a few lines in a file the lane already owns).

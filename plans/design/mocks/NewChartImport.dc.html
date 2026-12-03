@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="New chart: one box that takes pasted data or a dropped file, a quiet link to search public data, and samples.">
+<title>New chart, one import box</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="min-height: 100vh; height: auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <span class="os-topbar-title">Untitled chart</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="NewChartImport.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <span class="os-step" style="color: var(--muted)">Visualize</span>
+      <span class="os-step" style="color: var(--muted)">Publish</span>
+    </nav>
+  </header>
+
+  <main>
+    <div style="box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8)">
+
+      <section aria-label="Your data" style="display: flex; flex-direction: column; gap: var(--space-3)">
+        <!-- One box: it is the paste field and the drop target. Dragging a file over it gives the dropzone's accent edge and wash. -->
+        <div style="display: flex; flex-direction: column; border: 1px dashed var(--line-control); background: var(--canvas)">
+          <div style="display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4) var(--space-4); text-align: center; color: var(--ink-2)">
+            <h1 class="os-dropzone-title">Paste a table or drop a file</h1>
+            <p style="margin: 0">Copy cells from a spreadsheet and paste them here, or anywhere on this page.</p>
+          </div>
+          <label style="display: block; padding: 0 var(--space-4)">
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Your data</span>
+            <textarea class="os-textarea os-input-mono" rows="9" placeholder="State,2023,2024&#10;Maryland,98461,101652&#10;Utah,91750,93421" style="min-height: 176px; border-color: var(--line)"></textarea>
+          </label>
+          <div style="display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4)">
+            <button class="os-btn" type="button">Choose a file</button>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.</span>
+            <button class="os-btn os-btn-primary" type="button" disabled style="margin-left: auto">Create chart</button>
+          </div>
+        </div>
+        <p style="margin: 0; color: var(--ink-2)">No data yet? <a class="os-link" href="FindData.dc.html">Search public data</a> <span style="color: var(--muted)">from the Census Bureau, BLS, the Fed and other agencies.</span></p>
+      </section>
+
+      <section style="display: flex; flex-direction: column">
+        <h2 style="margin: 0; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--line-strong); font: 600 13px/18px var(--font-sans)">Try a sample</h2>
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Change over time</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Find the signal in several series</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">A clear comparison</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Make magnitude easy to read</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Parts of the whole</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Show how the mix is changing</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Spread &amp; outliers</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Look beyond the average</span>
+        </a>
+        <hr class="os-rule">
+      </section>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
