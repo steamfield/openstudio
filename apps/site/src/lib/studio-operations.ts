@@ -85,6 +85,49 @@ function typeName(schema: JsonSchema): string {
   return schema.properties ? 'object' : 'any';
 }
 
+/** Shown under an operation `list_operations` doesn't list, in place of its description. */
+export const NOT_OPEN_TO_AGENTS =
+  "Not open to agents: `list_operations` doesn't list it, and `change_chart` refuses it.";
+
+/** The sentence that opens the list: how many operations there are and how many agents can call. */
+export function operationCountSentence(total: number, openToAgents: number): string {
+  return `${total} operations, ${openToAgents} of them open to agents.`;
+}
+
+/** A run of reference text: plain, code, or the engine's name, which links to its site. */
+export interface TextPart {
+  kind: 'text' | 'code' | 'engine';
+  text: string;
+}
+
+/**
+ * `text` as parts: each backticked span is code and each "OpenChart" is the
+ * engine's name. Core's descriptions name the engine (layout.setWatermark's
+ * does), and the site shows that name only as a link to the engine's site, so
+ * the HTML page and the Markdown export both link it through these parts.
+ */
+export function textParts(text: string): TextPart[] {
+  return text
+    .split(/(`[^`]+`|OpenChart)/)
+    .filter((part) => part !== '')
+    .map((part): TextPart => {
+      if (part === 'OpenChart') return { kind: 'engine', text: part };
+      if (/^`[^`]+`$/.test(part)) return { kind: 'code', text: part.slice(1, -1) };
+      return { kind: 'text', text: part };
+    });
+}
+
+/** `parts` as Markdown, with the engine's name linked to `openchartUrl`. */
+export function partsMarkdown(parts: readonly TextPart[], openchartUrl: string): string {
+  return parts
+    .map((part) => {
+      if (part.kind === 'code') return `\`${part.text}\``;
+      if (part.kind === 'engine') return `[${part.text}](${openchartUrl})`;
+      return part.text;
+    })
+    .join('');
+}
+
 /**
  * The same list as Markdown, for the page's .md export and llms-full.txt, where
  * the Astro component can't render. `openchartUrl` links each "OpenChart" the
@@ -92,13 +135,11 @@ function typeName(schema: JsonSchema): string {
  */
 export function operationReferenceMarkdown(openchartUrl: string): string {
   const entries = operationReference();
-  const linked = (text: string) => text.replaceAll('OpenChart', `[OpenChart](${openchartUrl})`);
-  const cell = (text: string) => linked(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+  const markdown = (text: string) => partsMarkdown(textParts(text), openchartUrl);
+  const cell = (text: string) => markdown(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
   const open = entries.filter((entry) => entry.agent).length;
   const sections = entries.map(({ name, agent }) => {
-    if (!agent) {
-      return `### \`${name}\`\n\nNot open to agents: \`list_operations\` doesn't list it, and \`change_chart\` refuses it.`;
-    }
+    if (!agent) return `### \`${name}\`\n\n${markdown(NOT_OPEN_TO_AGENTS)}`;
     const fields =
       agent.fields.length === 0
         ? 'Takes no input fields.'
@@ -111,9 +152,7 @@ export function operationReferenceMarkdown(openchartUrl: string): string {
             ),
           ].join('\n');
     const schema = `Input schema:\n\n\`\`\`json\n${JSON.stringify(agent.inputSchema, null, 2)}\n\`\`\``;
-    return `### \`${name}\`\n\n${linked(agent.description)}\n\n${fields}\n\n${schema}`;
+    return `### \`${name}\`\n\n${markdown(agent.description)}\n\n${fields}\n\n${schema}`;
   });
-  return [`${entries.length} operations, ${open} of them open to agents.`, ...sections].join(
-    '\n\n',
-  );
+  return [operationCountSentence(entries.length, open), ...sections].join('\n\n');
 }

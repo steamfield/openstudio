@@ -19,4 +19,12 @@ describe('mdxToMarkdown', () => {
       'Intro.\n\n### `text.set`\n\n<Other />\n\nOutro.',
     );
   });
+
+  it('keeps a component line inside fenced code as written, and renders one after the fence closes', () => {
+    const body =
+      'Embed it like this:\n\n````mdx\n<OperationList />\n```\n<OperationList />\n````\n\n<OperationList />';
+    expect(mdxToMarkdown(body, { OperationList: () => 'LIST' })).toBe(
+      'Embed it like this:\n\n````mdx\n<OperationList />\n```\n<OperationList />\n````\n\nLIST',
+    );
+  });
 });

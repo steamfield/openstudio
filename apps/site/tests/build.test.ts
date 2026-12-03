@@ -132,6 +132,55 @@ const DOC_PAGES = [
   'docs/self-hosting/static-build/index.html',
 ];
 
+/** An element's text with whitespace collapsed and curly quotes made straight, as Markdown writes them. */
+const textOf = (element: Element | null) => plain(element?.textContent ?? '');
+
+function plain(text: string): string {
+  return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+}
+
+/** Markdown inline text as a reader sees it: link text without targets, code and emphasis marks dropped. */
+const inlineText = (markdown: string) =>
+  plain(markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, ''));
+
+/** The lines of `markdown` outside fenced code blocks. */
+function outsideFences(markdown: string): string[] {
+  let fence: string | undefined;
+  return markdown.split('\n').filter((line) => {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence !== undefined) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
+      return false;
+    }
+    if (marker) fence = marker;
+    return !marker;
+  });
+}
+
+/**
+ * What a Markdown export says, in the terms its HTML page can be checked against:
+ * the title and description lines, the first prose paragraph and the h2s, plus any
+ * MDX left unrendered (an import or a component line outside code).
+ */
+function exportShape(markdown: string) {
+  const [title = '', , description = '', , ...body] = markdown.split('\n');
+  const prose = outsideFences(body.join('\n'));
+  const blocks = prose
+    .join('\n')
+    .split(/\n\s*\n/)
+    .map((block) => block.trim());
+  const paragraph = blocks.find(
+    (block) => block !== '' && !/^(?:#|\||[-*] |\d+\. |>|<)/.test(block),
+  );
+  return {
+    title,
+    description,
+    firstParagraph: inlineText(paragraph ?? ''),
+    h2s: prose.filter((line) => line.startsWith('## ')).map((line) => inlineText(line.slice(3))),
+    componentOrImportLines: prose.filter((line) => /^import\s|^\s*<[A-Z]/.test(line)),
+  };
+}
+
 describe('docs from the repository', () => {
   it('publishes local-mode.md and agents.md, and no contributor doc', () => {
     const docs = htmlFiles('dist').filter(
@@ -176,14 +225,28 @@ describe('docs from the repository', () => {
     );
   });
 
-  it('serves every docs page as Markdown and lists each in llms.txt', () => {
+  it('serves every docs page as Markdown that says what its HTML page says, and lists each in llms.txt', () => {
     const llms = read('dist', 'llms.txt');
-    for (const file of DOC_PAGES) {
+    const shapes = DOC_PAGES.map((file) => {
       const markdown = `${file.replace(/\/index\.html$/, '')}.md`;
-      expect(existsSync(join('dist', markdown)), markdown).toBe(true);
       expect(llms, markdown).toContain(absolute(`/${markdown}`));
-    }
-    expect(read('dist', 'docs/local-mode/overview.md').startsWith('# Local mode\n')).toBe(true);
+      return [markdown, exportShape(read('dist', markdown))];
+    });
+    expect(shapes).toEqual(
+      DOC_PAGES.map((file) => {
+        const html = page('dist', file);
+        return [
+          `${file.replace(/\/index\.html$/, '')}.md`,
+          {
+            title: `# ${textOf(html.querySelector('h1'))}`,
+            description: `> ${textOf(html.querySelector('article header p'))}`,
+            firstParagraph: textOf(html.querySelector('article .docs-prose > p')),
+            h2s: [...html.querySelectorAll('article .docs-prose h2')].map(textOf),
+            componentOrImportLines: [],
+          },
+        ];
+      }),
+    );
   });
 
   it('writes only absolute link targets in the Markdown exports', () => {

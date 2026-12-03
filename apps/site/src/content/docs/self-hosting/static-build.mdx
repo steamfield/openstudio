@@ -5,11 +5,11 @@ section: self-hosting
 order: 1
 ---
 
-The editor builds to one folder of static files, `apps/web/dist/`, and runs entirely in the reader's browser. Any host that serves files over HTTPS can run it: there's no server process, no database and no account system. Each reader's charts stay in their own browser.
+The editor builds to one folder of static files, `apps/web/dist/`, and runs entirely in the reader's browser. Any host that serves files over HTTPS can run it.
 
 ## Build it
 
-You need Bun 1.4.2 and Node.js 24.
+You need Bun, at the version the root `package.json` names in its `packageManager` field. Node.js isn't needed: when it's missing, `bun run` runs the build's `node` step on Bun.
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -26,7 +26,7 @@ To check the build before you upload it, `bun run preview` serves it at `http://
 
 Serve `apps/web/dist/` over HTTPS. Cache the hashed files in `assets/` for as long as you like, and have browsers revalidate the HTML files so readers pick up a new deploy.
 
-The folder includes a `_headers` file for Cloudflare Workers static assets, which is how studio.steamfield.io is served. Other hosts ignore it, so set its three response headers in your host's own configuration:
+The folder includes a `_headers` file for Cloudflare Workers static assets. Other hosts ignore it, so set its three response headers in your host's own configuration:
 
 ```text
 X-Content-Type-Options: nosniff
@@ -50,7 +50,7 @@ The value must be `'self'` or an absolute `http` or `https` URL that ends in `/`
 
 ## Give it a host of its own
 
-Serve the editor from a host that serves nothing else. Browser storage belongs to an origin (the scheme, host and port), so a script on any page of that host can read what the editor stores. That includes the keys a reader asks it to remember for OpenRouter and OpenData. On a `*.github.io` address, where every project site of an account shares one origin, the editor refuses to remember keys and keeps them for the open tab only. It can't detect any other shared host.
+Serve the editor from a host that serves nothing else. Browser storage belongs to an origin (the scheme, host and port), so a script on any page of that host can read what the editor stores. That includes the keys a reader asks it to remember: one for each model provider (OpenRouter, OpenAI, Anthropic, Google Gemini or a custom endpoint) and one for OpenData. On a `*.github.io` address, where every project site of an account shares one origin, the editor refuses to remember keys and keeps them for the open tab only. It can't detect any other shared host.
 
 OpenData sign-in needs the editor on HTTPS, or on `localhost` or `127.0.0.1`.
 

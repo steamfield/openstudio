@@ -17,6 +17,7 @@ import type {
 import { mapMarkdownLinks } from './markdown-links';
 import { mdxToMarkdown } from './mdx-markdown';
 import { isRelativeLink, rewriteRepoLink } from './repo-links';
+import { chartTypeListMarkdown } from './studio-chart-types';
 import { operationReferenceMarkdown } from './studio-operations';
 
 /** Thrown when two docs files produce the same page id. */
@@ -160,6 +161,7 @@ export function assertUniqueIds(sources: readonly PageSource[]): void {
 
 /** Components that MDX pages render from code, and the Markdown each exports as. */
 const GENERATED_COMPONENTS = {
+  ChartTypeList: chartTypeListMarkdown,
   OperationList: () => operationReferenceMarkdown(site.openchartUrl),
 };
 

@@ -14,10 +14,10 @@ Setup for local mode itself (install, Docker, flags) is in [Local mode](local-mo
 
 ## Connect
 
-Start local mode in a chart folder. The start lines include the command to connect Claude Code:
+Start local mode in a chart folder, from a clone set up as in [Local mode](local-mode.md). The start lines include the command to connect Claude Code:
 
 ```sh
-openstudio local ./charts
+bun apps/api/dist/main.js local ./charts
 claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp
 ```
 

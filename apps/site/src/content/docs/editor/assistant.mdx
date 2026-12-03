@@ -16,7 +16,7 @@ The assistant changes the open chart from a request in plain words, such as "sor
 - Fix a check. On the Publish step, Fix with assistant beside a check puts it in the request box.
 - Find public data for a new chart. See [Public data](/docs/editor/public-data/).
 
-A reply stops after 12 edits and data checks or 10 rounds with the model, so one request can't run on indefinitely. Send "Continue" to finish the rest. Stop ends a reply early and keeps what it changed.
+A reply stops after 12 tool calls or 10 rounds with the model. Send "Continue" to finish the rest. Stop ends a reply early and keeps what it changed.
 
 ## Connect a provider
 
@@ -37,9 +37,12 @@ Each request goes from your browser straight to the provider you connected. Open
 | Part | Sent |
 | --- | --- |
 | Your words | This conversation so far, and the request you are writing |
-| The chart | Its settings: type, title, colors, axes, labels and notes |
+| The chart | Its whole settings, without the data values: type, text, colors, axes, labels, notes and the rest |
+| Data steps | Each filter, summary, sort and stack step, by its label |
+| Selection | The chart part you have selected, if any |
+| Checks | The open Publish checks, when you press Fix with assistant |
 | Columns | Each column's name and type, with number ranges and category values |
-| Rows | Not sent, unless you turn on Send rows for this chart. Then all rows, or the first 200 of a chart with more than 5,000 |
+| Rows | Not sent, unless you turn on Send rows for this chart. Then all rows, or the first 200 of a chart with more than 5,000. With it off, the model can still ask for totals and averages over groups of at least two rows |
 | Tools | Every edit it can make, described so the model can call it |
 
 What is sent, beside the request box, holds the Send rows for this chart switch. See exactly what is sent opens the next request in full, as the provider will receive it, without the key.
