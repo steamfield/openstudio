@@ -307,15 +307,13 @@ export async function renderFindDataSession({
   };
 }
 
-/** Starts at the actual discovery card, so the app sets history.state after changing the hash. */
+/** Starts at the actual public-data page, so the app sets history.state after changing the hash. */
 export async function buildFindDataChart() {
   const { renderStudio } = await import('./studio');
-  const studio = await renderStudio({ hash: '#/new', viewport: { width: 1440, height: 900 } });
+  const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1440, height: 900 } });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
-  await studio
-    .getByRole('button', { name: 'Build a chart with the assistant', exact: true })
-    .click();
+  await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: `${DATASET.name}, document menu`, exact: true }))
     .toBeVisible();
