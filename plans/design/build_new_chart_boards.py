@@ -194,11 +194,12 @@ def coverage(period):
     return f'<span style="display: inline-flex; align-items: center; gap: var(--space-2)"><span style="color: var(--ink-2); {MONO}">{a}–{b}</span><svg width="{AXIS_W}" height="8" viewBox="0 0 {AXIS_W} 8" role="img" aria-label="Covers {a} to {b}"><rect x="0" y="3" width="{AXIS_W}" height="2" fill="var(--line)"/><rect x="{x:.1f}" y="1" width="{w:.1f}" height="6" fill="var(--brand-bar)"/></svg></span>'
 
 def result(name, agency, rows, period, grain, geo, text, cols, more=0, selected=False, large=False):
-    sel = 'background: var(--panel)' if selected else 'border-right: 1px solid var(--line-strong)'
+    sel = 'background: var(--panel)' if selected else ''
+    caret = f'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; visibility: {"visible" if selected else "hidden"}"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>'
     facts = ' · '.join(x for x in [agency, f'{rows} rows' + (', too large to chart directly' if large else ''), grain, geo] if x)
     tags = ''.join(tag(c) for c in cols) + (f'<span style="{META}">+{more} more</span>' if more else '')
     return f'''          <li role="option" aria-selected="{'true' if selected else 'false'}" style="display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); {sel}">
-            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">{name}</span>{coverage(period)}</div>
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4)"><span style="color: var(--ink); font-weight: 600">{name}</span><span style="display: inline-flex; align-items: center; gap: var(--space-3)">{coverage(period)}{caret}</span></div>
             <span style="{META}">{facts}</span>
             <p style="margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{text}</p>
             <span style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1)">{tags}</span>
@@ -243,13 +244,13 @@ def find_data():
 
       <div style="display: grid; grid-template-columns: minmax(0, 1fr) 456px; gap: 0; align-items: stretch; border-top: 1px solid var(--line-strong)">
         <section aria-label="Results" style="display: flex; flex-direction: column; min-width: 0">
-          <p role="status" style="margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line-strong); {META}">6 datasets found. The bar shows the years each one covers, from {AXIS_FROM} to today.</p>
+          <p role="status" style="margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); {META}">6 datasets found. The bar shows the years each one covers, from {AXIS_FROM} to today.</p>
           <ul role="listbox" aria-label="Search results" style="margin: 0; padding: 0; list-style: none">
 {rows}
           </ul>
         </section>
 
-        <aside aria-label="Selected dataset" style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); background: var(--panel)">
+        <aside aria-label="Selected dataset" style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border-left: 1px solid var(--line-strong)">
           <div style="display: flex; flex-direction: column; gap: var(--space-1)">
             <h2 style="margin: 0; color: var(--ink); font: 500 20px/26px var(--font-display); letter-spacing: -0.01em">State Median Household Income (ACS)</h2>
             <span style="display: flex; align-items: baseline; justify-content: space-between; color: var(--ink-2)">United States Census Bureau <a class="os-link" href="#" style="font-size: 12px; line-height: 16px">View on OpenData</a></span>

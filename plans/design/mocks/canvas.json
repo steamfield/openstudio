@@ -902,7 +902,7 @@
   "note-FindData": {
    "x": 4560,
    "y": 39424,
-   "text": "Route #/new/find. The selected row and its detail share one panel surface; no leading rule.\nNothing is sent to a model from this screen.",
+   "text": "Route #/new/find. The selected row has a panel fill and a caret toward its detail; no leading rule.\nNothing is sent to a model from this screen.",
    "w": 900,
    "size": "s"
   }

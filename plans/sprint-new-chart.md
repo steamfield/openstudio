@@ -205,7 +205,7 @@ Test cases, lane b:
 - "View on OpenData" and "Request this dataset" have `target="_blank"` and `rel="noopener noreferrer"`.
 - Every existing outcome keeps its copy and behavior on the new route: searching, no match with the request link, the last free search line, sign-up required with "Sign up free", a failed search's message, a newer search replacing an older one that is still loading, and a table pasted into the search field creating a chart.
 - Connect from the sign-up notice: the popup path re-runs the search on this route; the same-tab path returns to `#/new/find?q=<the search>` and re-runs it; a blocked popup offers "Connect in this tab".
-- The selected row is shown by `aria-selected` and by sharing the detail's `panel` fill; no element in the list has a left border or inset left shadow.
+- The selected row is shown by `aria-selected`, a `panel` fill and a caret at its end; no element in the list has a left border or inset left shadow.
 
 #### Lane a brief
 
@@ -226,8 +226,8 @@ Test cases, lane b:
 - Behavior: the lane b test cases. Existing tests in `find-data-section*.browser.test.tsx` move to drive `#/new/find` and keep every assertion they make today (list each moved test and its assertions in the hand-off); `git mv` them only if renaming.
 - Entry points: the route's `q` on load and on hash change; the search form submit; example presses; the listbox selection; "Use this dataset"; the connect paths (`start`, `sameTab`, `onConnected`, `onReturn`, `cancel`); the table-paste path in the search field.
 - Invalid inputs: `q` that is empty, whitespace, 2,000 characters, or malformed percent-encoding (treated as no query, no crash); a dataset with no description, columns, limitations, rows, period, agency or update date; `periodYears` reversed or in the future (clamped to the axis); a result list that changes while a row is selected (selection falls to the first result); sample values that are objects or very long strings (shown as text, truncated with the full value in a `title`).
-- Mutations: keep `RESULT_LIMIT` at 3; skip the search on load; show only the first limitation in the detail; return the same-tab connect to `#/new`; mark the selected row with a left rule instead of the shared fill; open "View on OpenData" in the same tab.
-- Decisions already made: selection is the shared `panel` surface (`DESIGN.md` rule 2); one detail at a time, beside the list, no dialog; ten results, no paging; laptop widths only.
+- Mutations: keep `RESULT_LIMIT` at 3; skip the search on load; show only the first limitation in the detail; return the same-tab connect to `#/new`; mark the selected row with a left rule instead of the fill and caret; open "View on OpenData" in the same tab.
+- Decisions already made: selection is a `panel` fill with a caret at the row's end (`DESIGN.md` rule 2); one detail at a time, beside the list, no dialog; ten results, no paging; laptop widths only.
 - Out of scope: `FindDataSection.tsx` and `DatasetCard.tsx` (left in place, removed by the orchestrator), `NewChartScreen.tsx`, `opendata/client.ts`, the assistant panel, filters or sorting of results.
 - Done when: `bun run test -- --project web-browser apps/web/src/opendata/find-data-screen.browser.test.tsx apps/web/src/opendata/find-data-section.browser.test.tsx apps/web/src/opendata/find-data-section-regressions.browser.test.tsx apps/web/src/opendata/use-connect-opendata.browser.test.tsx --maxWorkers=4`, `bun run lint` and `bun run typecheck` pass. `e2e/opendata-connect.spec.ts` is updated but not run by the lane.
 
