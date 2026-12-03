@@ -1,7 +1,7 @@
 /** Lists successful edits as links back to their inspector controls. */
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
-import { Button } from '../ui';
+import { Button } from 'react-aria-components';
 
 /** Shows each change in order, marking the most recently opened change. */
 export function ReplyChanges({
@@ -18,7 +18,7 @@ export function ReplyChanges({
       {changes.map((change, index) => (
         <li key={`${index}:${change.operation}`} className="border-t border-line py-1">
           <Button
-            variant="text"
+            className="type-body min-h-control w-full cursor-pointer whitespace-normal wrap-anywhere bg-transparent text-left text-muted transition-chrome data-hovered:text-ink data-focus-visible:focus-ring aria-[current=true]:type-body-strong aria-[current=true]:text-ink"
             aria-current={currentIndex === index ? 'true' : undefined}
             onPress={() => onChange(index, change)}
           >
