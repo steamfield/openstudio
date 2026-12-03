@@ -8,50 +8,45 @@ order: 1
 
 # Local mode
 
-Local mode saves charts as files in a folder on your computer. Run it with Bun
-1.4.2 or newer:
+Local mode saves charts as files in a folder on your computer. No package is
+published yet, so run it from a clone with Bun 1.4.2 or newer:
 
 ```sh
-bunx @opendata-ai/openstudio local
+git clone https://github.com/steamfield/openstudio.git
+cd openstudio
+bun install --frozen-lockfile
+bun run --cwd apps/api build
+bun apps/api/dist/main.js local
 ```
 
 The folder defaults to `~/OpenStudio` and is created on first run. To use another
-folder, append its path, for example `bunx @opendata-ai/openstudio local ~/Charts`.
+folder, append its path, for example `bun apps/api/dist/main.js local ~/Charts`.
 The editor opens at `http://127.0.0.1:6170/`. Keep the terminal running and press
 Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`.
 
 ## Standalone binary
 
-The macOS and Linux binary runs without Bun:
+The macOS and Linux binary runs without Bun. No release is published yet, so
+build one for this computer from the clone:
 
 ```sh
-curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
-~/.local/bin/openstudio local
+bun run --cwd apps/api build -- --compile
+apps/api/dist/openstudio-darwin-arm64 local
 ```
 
-The installer verifies the checksum and installs to `~/.local/bin`. Add that
-folder to your `PATH` to use `openstudio` directly. Rerun the installer to update.
-The macOS binary is unsigned. The installer uses curl, which does not add a
-quarantine attribute.
-
-For a browser download, choose your OS and CPU from
-[Releases](https://github.com/steamfield/openstudio/releases). On macOS, replace
-`<arch>` with `arm64` (Apple Silicon) or `x64` (Intel), make the downloaded binary
-executable, then remove the browser's quarantine attribute:
-
-```sh
-chmod +x ~/Downloads/openstudio-darwin-<arch>
-xattr -d com.apple.quarantine ~/Downloads/openstudio-darwin-<arch>
-~/Downloads/openstudio-darwin-<arch> local
-```
+The file is named for your OS and CPU: `openstudio-darwin-arm64`,
+`openstudio-darwin-x64`, `openstudio-linux-arm64` or `openstudio-linux-x64`.
+`--all` in place of `--compile` builds all four. To run it as `openstudio`, copy
+it under that name to a folder on your `PATH`.
 
 ## Docker
 
-Create the host folder, then run:
+No image is published yet. Build `openstudio:local` from the clone as shown in
+[Building the image](#building-the-image), create the host folder, then run:
 
 ```sh
 mkdir -p "$HOME/OpenStudio"
-docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" ghcr.io/tryopendata/openstudio
+docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local
 ```
 
 Open `http://127.0.0.1:6170/`. The editor names the host folder, and files it writes
@@ -70,7 +65,7 @@ Use `--token` on a shared machine. For Docker, supply the complete command after
 the image name (it replaces the default arguments):
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" ghcr.io/tryopendata/openstudio local /data --host 0.0.0.0 --no-open --token
+docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local local /data --host 0.0.0.0 --no-open --token
 ```
 
 Open the token link printed in the terminal (or in the container output). If you
