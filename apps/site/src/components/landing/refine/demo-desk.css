@@ -1,0 +1,142 @@
+/*
+ * A small editor desk for the refine and annotate demos: the chart on the
+ * left, the fields beside it behind a strong rule from 1024px, stacked below
+ * that. Controls are the editor's: 28px, square, `line-control` edges, the
+ * pressed option filled with ink; 44px where the pointer is a finger. Nothing
+ * here styles what OpenChart draws except the no-JS still's size.
+ *
+ * Layout the islands depend on (the chart host's fixed height, which keeps
+ * OpenChart from sizing the chart to a host it is itself growing, and the
+ * positioned root) is written as plain declarations, so it holds wherever the
+ * file loads, Tailwind or not.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  .demo-desk {
+    position: relative;
+    @apply grid gap-8 lg:grid-cols-12 lg:gap-0;
+  }
+
+  .demo-stage {
+    @apply relative min-w-0 lg:col-span-8 lg:pr-8;
+  }
+
+  /* Tall enough on a phone for a two-line title and legend above a readable plot. */
+  .demo-chart {
+    width: 100%;
+    height: 400px;
+  }
+
+  @media (min-width: 40rem) {
+    .demo-chart {
+      height: 440px;
+    }
+  }
+
+  /* Until the live chart has drawn, it lays out out of sight behind the still. */
+  .demo-chart:not([data-drawn]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+  }
+
+  .demo-fallback svg {
+    @apply block h-auto! w-full;
+  }
+
+  .demo-stage .still-note {
+    @apply text-muted mt-3 hidden text-[13px];
+  }
+
+  .demo-stage .still-note[data-still-note="failed"] {
+    @apply block;
+  }
+
+  @media (scripting: none) {
+    .demo-stage .still-note {
+      @apply block;
+    }
+  }
+
+  .demo-panel {
+    @apply border-line-strong flex min-w-0 flex-col gap-5 border-t pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6;
+  }
+
+  .demo-part {
+    @apply text-ink font-sans text-[15px] font-semibold;
+  }
+
+  .demo-fields {
+    @apply flex flex-col gap-4;
+  }
+
+  .demo-field {
+    @apply flex flex-col gap-1.5;
+  }
+
+  /* A group of options named by its legend; the legend sits outside the flex flow, so it keeps its own gap. */
+  .demo-fieldset {
+    @apply m-0 min-w-0 border-0 p-0;
+  }
+
+  .demo-fieldset > legend {
+    @apply mb-1.5 p-0;
+  }
+
+  .demo-label {
+    @apply text-ink-2 text-[13px] font-medium;
+  }
+
+  .demo-input {
+    @apply border-line-control bg-canvas text-ink h-7 w-full rounded-xs border px-2 text-[14px] disabled:opacity-100;
+  }
+
+  .demo-input:focus-visible,
+  .demo-option:focus-visible,
+  .demo-undo:focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+
+  .demo-input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .demo-error {
+    @apply text-danger text-[13px];
+  }
+
+  .demo-hint {
+    @apply text-muted text-[15px];
+  }
+
+  .demo-options {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .demo-option {
+    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-7 items-center rounded-xs border px-3 text-[14px] transition-colors duration-150 disabled:hover:bg-canvas motion-reduce:transition-none;
+  }
+
+  .demo-option[aria-pressed="true"],
+  .demo-option[data-demo-pressed] {
+    @apply bg-ink text-canvas border-ink hover:bg-ink;
+  }
+
+  .demo-actions {
+    @apply border-line mt-auto flex flex-wrap items-center gap-3 border-t pt-4;
+  }
+
+  .demo-undo {
+    @apply border-line-strong text-ink hover:bg-panel inline-flex h-8 items-center rounded-xs border px-3 text-[13px] font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+  }
+
+  @media (pointer: coarse) {
+    .demo-input,
+    .demo-option,
+    .demo-undo {
+      @apply h-11;
+    }
+  }
+}

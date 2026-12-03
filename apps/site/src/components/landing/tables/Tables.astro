@@ -1,13 +1,32 @@
 ---
 /**
- * The `tables` section: its ticked rule and heading, then its demo. A searchable, sortable table with an inline bar column, drawn by OpenChart.
- * Phase 2 lane b builds the demo (plans/deliver-landing-site.md, "Motion").
+ * The `tables` section: its ticked rule and heading, then the world energy
+ * table (the TablesDemo island), searchable and sortable, with an inline bar
+ * column, drawn by OpenChart. The server renders the script's end state, the
+ * rows searched for "a" and sorted by 2024, as build-time SVG.
  */
+import { TABLES_SOURCE, tablesCopy } from '../../../landing/tables';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
+import { TablesDemo } from './TablesDemo';
+import { tableStill } from './table-still';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+
+const still = tableStill(880, 'tables');
 ---
 
 <section id="tables" class="landing-section" aria-labelledby="tables-title">
   <div class="landing-container">
-    <SectionHead id="tables" />
+    <SectionHead id="tables">{tablesCopy.lede}</SectionHead>
+    <PublishedFigure class="figure-hairline" source={TABLES_SOURCE}>
+      <div data-motion="scale-in-media">
+        <TablesDemo client:visible>
+          <Fragment set:html={still} />
+        </TablesDemo>
+      </div>
+    </PublishedFigure>
   </div>
 </section>
