@@ -10,7 +10,7 @@ import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
-import { Button, Menu, Notice } from '../ui';
+import { Button, Menu, Notice, Working } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { connectedBefore, markConnected } from './connected-before';
@@ -295,7 +295,11 @@ export default function AssistantPanel({
               onPicked: () => setRequestFocusKey(crypto.randomUUID()),
               onClear: () => setRequestFocusKey(crypto.randomUUID()),
             }}
-            fallback={<p className="type-caption p-3 text-muted">Loading</p>}
+            fallback={
+              <div className="p-3">
+                <Working label="Loading" />
+              </div>
+            }
           />
         )}
       {showingChat && (

@@ -32,7 +32,7 @@ function SampleDrawing({ id, title }: { id: string; title: string }) {
     <span role="img" aria-label={`${title} preview`} className="block w-full bg-panel p-3">
       <svg
         viewBox="0 0 88 56"
-        preserveAspectRatio={kind === 'point' ? 'xMidYMid meet' : 'none'}
+        preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
         className="h-18 w-full"
       >

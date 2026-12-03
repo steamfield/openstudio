@@ -15,9 +15,11 @@ import {
   MultiSelect,
   Notice,
   PalettePicker,
+  Skeleton,
   Tile,
   TileGrid,
   Tooltip,
+  Working,
 } from '../ui';
 import { Echo, SpecimenSection } from './SpecimenSection';
 
@@ -146,6 +148,21 @@ export function StatusSpecimens() {
 
       <SpecimenSection title="CodeBlock">
         <CodeBlock title="Embed code" code={embed} />
+      </SpecimenSection>
+      {/* Keep these noninteractive samples after the keyboard specimens. */}
+      <SpecimenSection title="Working indicator">
+        <Working label="Searching public data" />
+        <Working label="Checking the data" live={false} />
+      </SpecimenSection>
+
+      <SpecimenSection title="Skeleton">
+        <Working label="Loading search results" />
+        <div className="grid gap-2">
+          <Skeleton className="h-5 w-3/5" />
+          <Skeleton className="h-3 w-1/3" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
       </SpecimenSection>
     </>
   );
