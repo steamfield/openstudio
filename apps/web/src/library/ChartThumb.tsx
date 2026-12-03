@@ -56,5 +56,5 @@ export function ChartThumb({ meta }: ChartThumbProps): JSX.Element {
       />
     );
   }
-  return <ChartThumbnail kind={sketchFor(meta.typeLabel)} />;
+  return <ChartThumbnail kind={sketchFor(meta.typeLabel)} colored />;
 }

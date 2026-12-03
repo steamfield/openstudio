@@ -138,9 +138,9 @@ export const REPLY_LIMITS: { toolCalls: 40; turns: 20; maxTokens: 4096 } = {
 };
 
 /** Hard limits enforced by `runReply` on a candidates-mode reply, which builds up to three charts. */
-export const CANDIDATE_LIMITS: { toolCalls: 30; turns: 8; maxTokens: 4096 } = {
-  toolCalls: 30,
-  turns: 8,
+export const CANDIDATE_LIMITS: { toolCalls: 60; turns: 24; maxTokens: 4096 } = {
+  toolCalls: 60,
+  turns: 24,
   maxTokens: 4096,
 };
 

@@ -1,5 +1,6 @@
 /** Describes adding, editing and removing notes by stable annotation id. */
 import type { JsonSchema, ToolSpecs } from '../json-schema';
+import { hexColor } from './colors';
 
 const text: JsonSchema = { type: 'string' };
 const annotationRef: JsonSchema = {
@@ -38,6 +39,18 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
     enum: ['show', 'notes', 'hide'],
     description:
       'On phones, show keeps the note on the chart, notes lets it move below, and hide omits it.',
+  },
+  color: {
+    anyOf: [hexColor, { const: '' }],
+    description:
+      'A hex color for the band of a range, the rule of a line or the text of a note; empty returns to the theme color. Pick from the chart palette to fit the theme.',
+  },
+  opacity: {
+    type: 'number',
+    minimum: 0,
+    maximum: 1,
+    description:
+      'For ranges only, from 0 to 1. A range is a faint band by default, so keep it low (about 0.1 to 0.2).',
   },
 };
 
@@ -95,7 +108,7 @@ export const annotationToolSpecs: ToolSpecs = {
   },
   'annotation.update': {
     description:
-      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide.',
+      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide; color styles any note and opacity a range.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -117,8 +130,14 @@ export const annotationToolSpecs: ToolSpecs = {
       accepted: [
         { ref: 'annotation:note-1', changes: { text: 'Peak', x: '2024', connector: false } },
         { ref: { kind: 'annotation', id: 'note-2' }, changes: { phone: 'hide' } },
+        { ref: 'annotation:recession', changes: { color: '#3d6fe0', opacity: 0.12 } },
       ],
-      rejected: [{ ref: 'annotation:note-1', changes: 'Peak' }, { ref: 'annotation:note-1' }],
+      rejected: [
+        { ref: 'annotation:note-1', changes: 'Peak' },
+        { ref: 'annotation:note-1' },
+        { ref: 'annotation:note-1', changes: { color: 'blue' } },
+        { ref: 'annotation:note-1', changes: { opacity: 2 } },
+      ],
     },
   },
 };

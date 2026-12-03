@@ -37,8 +37,8 @@ function pathOf(field: FieldPath): readonly string[] {
   return typeof field === 'string' ? [field] : field;
 }
 
-/** The path as messages write it: “summary.field”, or “input” for the input itself. */
-function nameOf(field: FieldPath): string {
+/** The path as messages write it: “summary.field”, or “input” for the input itself. @throws Never. */
+export function nameOf(field: FieldPath): string {
   const path = pathOf(field);
   return path.length ? path.join('.') : 'input';
 }

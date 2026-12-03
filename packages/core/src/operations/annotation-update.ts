@@ -12,13 +12,17 @@ import {
 import {
   callInput,
   defineOperation,
+  type FieldPath,
+  nameOf,
   type RefInput,
   readBoolean,
+  readNumber,
   readObject,
   readOneOf,
   readOptional,
   readString,
 } from './define';
+import { normalizedHex } from './refine-color-input';
 import { type AnyOperationDef, OperationInputError } from './types';
 
 const STRING_CHANGES = ['text', 'label', 'x', 'y', 'x1', 'x2', 'y1', 'y2'] as const;
@@ -35,7 +39,30 @@ interface AnnotationChanges {
   y2?: string;
   connector?: boolean;
   phone?: 'show' | 'notes' | 'hide';
+  /** A hex color, or empty to go back to the theme's: a range's band, a line's rule, a note's text. */
+  color?: string;
+  /** From 0 to 1. */
+  opacity?: number;
 }
+
+function readNoteColor(value: unknown, field: FieldPath): string {
+  const color = readString(value, field);
+  if (color === '') return color;
+  const hex = normalizedHex(color);
+  if (hex === undefined)
+    throw new OperationInputError(
+      `“${nameOf(field)}” must be a hex color (# and three or six hex digits) or empty for the theme’s color, not “${color}”.`,
+    );
+  return hex;
+}
+
+function readOpacity(value: unknown, field: FieldPath): number {
+  const opacity = readNumber(value, field);
+  if (opacity < 0 || opacity > 1)
+    throw new OperationInputError(`“${nameOf(field)}” must be from 0 to 1, not ${opacity}.`);
+  return opacity;
+}
+
 function readChanges(input: unknown): AnnotationChanges {
   readObject(input, 'changes');
   const changes: AnnotationChanges = {};
@@ -49,6 +76,10 @@ function readChanges(input: unknown): AnnotationChanges {
     readOneOf(value, field, ['show', 'notes', 'hide']),
   );
   if (phone !== undefined) changes.phone = phone;
+  const color = readOptional(input, ['changes', 'color'], readNoteColor);
+  if (color !== undefined) changes.color = color;
+  const opacity = readOptional(input, ['changes', 'opacity'], readOpacity);
+  if (opacity !== undefined) changes.opacity = opacity;
   if (!Object.keys(changes).length)
     throw new OperationInputError('“changes” must name at least one field to change.');
   return changes;
@@ -73,6 +104,8 @@ function checkFields(note: Annotation, changes: AnnotationChanges): void {
     ['y1', note.type === 'range', 'ranges'],
     ['y2', note.type === 'range', 'ranges'],
     ['connector', note.type === 'text', 'text notes'],
+    // OpenChart draws opacity only on a range's band.
+    ['opacity', note.type === 'range', 'ranges'],
   ] as const;
   for (const [field, allowed, types] of rules) {
     if (changes[field] !== undefined && !allowed)
@@ -100,6 +133,12 @@ function applyChanges(chart: ChartSpec, note: Annotation, changes: AnnotationCha
     )
       delete updated.connector;
   } else if (changes.label !== undefined) updated.label = changes.label;
+  if (changes.color !== undefined) {
+    const paint = updated.type === 'refline' ? 'stroke' : 'fill';
+    if (changes.color === '') delete updated[paint];
+    else updated[paint] = changes.color;
+  }
+  if (changes.opacity !== undefined) updated.opacity = changes.opacity;
   if (changes.phone === 'show') updated.responsive = false;
   else if (changes.phone === 'notes') delete updated.responsive;
   else if (changes.phone === 'hide') updated.responsive = 'hide';
@@ -118,6 +157,10 @@ function updateLabel(changes: AnnotationChanges, before: StudioProject, id: stri
   if (changes.phone === 'notes') return `Let ${name} move below the chart on phones`;
   if (changes.connector === true) return `Draw a connector for ${name}`;
   if (changes.connector === false) return `Remove the connector from ${name}`;
+  if (changes.color === '') return `Use the theme color for ${name}`;
+  if (changes.color !== undefined) return `Set the color of ${name} to ${changes.color}`;
+  if (changes.opacity !== undefined)
+    return `Set the opacity of ${name} to ${Math.round(changes.opacity * 100)}%`;
   return `Edit ${name}`;
 }
 /** Operations for note settings. @throws Through each operation's parse and run. */

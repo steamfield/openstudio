@@ -110,7 +110,7 @@ function suggestionTiles(profile: ColumnProfile, current: ChartTypeId, question?
             {
               id: type,
               name: def.name,
-              thumbnail: <ChartThumbnail kind={type} />,
+              thumbnail: <ChartThumbnail kind={type} colored />,
               hint: type === current ? 'In use' : undefined,
             },
           ]

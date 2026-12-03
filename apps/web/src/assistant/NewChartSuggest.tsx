@@ -37,7 +37,7 @@ function CandidateThumbnail({ candidate }: { candidate: ChartCandidate }) {
       aria-label={`${kind} chart type sketch`}
       className="block h-20 [&_svg]:size-full"
     >
-      <ChartThumbnail kind={kind === 'custom' ? 'arc' : kind} />
+      <ChartThumbnail kind={kind === 'custom' ? 'arc' : kind} colored />
     </span>
   );
 }
@@ -59,7 +59,7 @@ function CandidateButton({
       onPress={onPick}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-caption`}
-      className="grid grid-cols-2 cursor-pointer items-center gap-3 border border-line bg-canvas p-2 text-left text-ink transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:bg-panel data-disabled:text-muted"
+      className="grid grid-cols-2 cursor-pointer items-center gap-3 border border-line bg-canvas p-2 text-left text-ink transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:bg-panel data-disabled:text-muted data-disabled:[&_svg]:opacity-50 data-disabled:[&_svg]:grayscale"
     >
       <CandidateThumbnail candidate={candidate} />
       <span className="flex min-w-0 flex-col gap-1">

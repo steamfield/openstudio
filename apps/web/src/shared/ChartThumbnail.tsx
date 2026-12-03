@@ -2,8 +2,8 @@ import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import type { JSX } from 'react';
 
 /**
- * Monochrome chart-type drawings for tiles, in an 88 by 56 box and drawn only in
- * `currentColor`, so a tile's text color sets them. The shapes follow the
+ * Chart-type drawings for tiles, in an 88 by 56 box, drawn in `currentColor` so a tile's text
+ * color sets them, or in their family's brand color when `colored`. The shapes follow the
  * ChartType mock (column, bar, line, area, dots, rows), with a world outline for
  * maps, a dumbbell for ranges and a ring for arcs.
  */
@@ -14,10 +14,15 @@ import type { JSX } from 'react';
  */
 export type ThumbnailKind = GalleryTypeId | 'map' | 'arc';
 
-/** One path, filled or stroked in `currentColor`. */
+/**
+ * One path, filled or stroked. `series` 2 is a chart's second series; a `guide` (a lollipop
+ * stem, a range's rule) stays in `currentColor` when the drawing is colored.
+ */
 interface Shape {
   d: string;
   paint: 'fill' | 'stroke';
+  series?: 2;
+  guide?: true;
 }
 
 const DOTS =
@@ -28,16 +33,12 @@ const WORLD =
 const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   bar: [{ d: 'M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z', paint: 'fill' }],
   'stacked-bar': [
-    {
-      d: 'M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z',
-      paint: 'fill',
-    },
+    { d: 'M10 10h30v8H10z M10 24h40v8H10z M10 38h20v8H10z', paint: 'fill' },
+    { d: 'M40 10h20v8H40z M50 24h26v8H50z M30 38h14v8H30z', paint: 'fill', series: 2 },
   ],
   'grouped-bar': [
-    {
-      d: 'M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z',
-      paint: 'fill',
-    },
+    { d: 'M10 8h46v5H10z M10 26h60v5H10z M10 44h28v5H10z', paint: 'fill' },
+    { d: 'M10 14h34v5H10z M10 32h40v5H10z', paint: 'fill', series: 2 },
   ],
   'split-bars': [
     {
@@ -58,16 +59,16 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
     },
   ],
   'stacked-column': [
+    { d: 'M12 48V34h10v14z M28 48V30h10v18z M44 48V36h10v12z M60 48V26h10v22z', paint: 'fill' },
     {
-      d: 'M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z',
+      d: 'M12 32V24h10v8z M28 28V16h10v12z M44 34V28h10v6z M60 24V10h10v14z',
       paint: 'fill',
+      series: 2,
     },
   ],
   'grouped-column': [
-    {
-      d: 'M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z',
-      paint: 'fill',
-    },
+    { d: 'M12 48V26h6v22z M36 48V18h6v30z M60 48V12h6v36z', paint: 'fill' },
+    { d: 'M19 48V32h6v16z M43 48V28h6v20z M67 48V24h6v24z', paint: 'fill', series: 2 },
   ],
   'stacked-area': [{ d: 'M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z', paint: 'fill' }],
   pie: [{ d: 'M44 8a20 20 0 1 1-17.3 10L44 28z', paint: 'fill' }],
@@ -83,11 +84,11 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   area: [{ d: 'M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z', paint: 'fill' }],
   point: [{ d: DOTS, paint: 'fill' }],
   lollipop: [
-    { d: 'M10 14h46 M10 28h62 M10 42h30', paint: 'stroke' },
+    { d: 'M10 14h46 M10 28h62 M10 42h30', paint: 'stroke', guide: true },
     { d: 'M56 10a4 4 0 1 0 .01 0z M72 24a4 4 0 1 0 .01 0z M40 38a4 4 0 1 0 .01 0z', paint: 'fill' },
   ],
   range: [
-    { d: 'M24 14h40 M16 28h52 M32 42h28', paint: 'stroke' },
+    { d: 'M24 14h40 M16 28h52 M32 42h28', paint: 'stroke', guide: true },
     {
       d: 'M24 10a4 4 0 1 0 .01 0z M64 10a4 4 0 1 0 .01 0z M16 24a4 4 0 1 0 .01 0z M68 24a4 4 0 1 0 .01 0z M32 38a4 4 0 1 0 .01 0z M60 38a4 4 0 1 0 .01 0z',
       paint: 'fill',
@@ -97,6 +98,55 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   map: [{ d: WORLD, paint: 'fill' }],
   arc: [{ d: 'M44 14a14 14 0 1 0 .01 0', paint: 'stroke' }],
 };
+
+/**
+ * The brand color of each type's mark family (DESIGN.md allows brand colors outside the chart
+ * only as thumbnail data ink); tables have no data marks and stay in `currentColor`.
+ */
+type Family = 'bar' | 'point' | 'arc' | 'area' | 'none';
+
+const FAMILY: Record<ThumbnailKind, Family> = {
+  bar: 'bar',
+  'stacked-bar': 'bar',
+  'grouped-bar': 'bar',
+  'split-bars': 'bar',
+  column: 'bar',
+  'stacked-column': 'bar',
+  'grouped-column': 'bar',
+  histogram: 'bar',
+  line: 'bar',
+  dot: 'point',
+  point: 'point',
+  lollipop: 'point',
+  range: 'point',
+  pie: 'arc',
+  donut: 'arc',
+  'election-donut': 'arc',
+  arc: 'arc',
+  area: 'area',
+  'stacked-area': 'area',
+  map: 'area',
+  table: 'none',
+};
+
+// Whole class names, so Tailwind finds them. A second series takes the paired hue: bar with area,
+// point with arc. Only lines and arcs stroke their marks; other strokes are guides.
+const FILL: Record<Exclude<Family, 'none'>, readonly [string, string]> = {
+  bar: ['fill-brand-bar', 'fill-brand-area'],
+  point: ['fill-brand-point', 'fill-brand-arc'],
+  arc: ['fill-brand-arc', 'fill-brand-point'],
+  area: ['fill-brand-area', 'fill-brand-bar'],
+};
+const STROKE: Partial<Record<Family, string>> = {
+  bar: 'stroke-brand-bar',
+  arc: 'stroke-brand-arc',
+};
+
+function paintClass(kind: ThumbnailKind, shape: Shape): string | undefined {
+  const family = FAMILY[kind];
+  if (family === 'none' || shape.guide) return undefined;
+  return shape.paint === 'stroke' ? STROKE[family] : FILL[family][shape.series === 2 ? 1 : 0];
+}
 
 /** Ring strokes are thick so the arc reads as a donut; other strokes are 2px rules. */
 function strokeWidth(kind: ThumbnailKind): number {
@@ -110,18 +160,24 @@ function strokeWidth(kind: ThumbnailKind): number {
 export interface ChartThumbnailProps {
   /** The chart type to draw. */
   kind: ThumbnailKind;
+  /**
+   * Paints the marks in their family's brand color instead of `currentColor`. Off where a
+   * caller sets the color itself, as the library's sample tiles do.
+   */
+  colored?: boolean;
 }
 
 /**
- * A tile's monochrome chart-type drawing, hidden from assistive technology.
+ * A tile's chart-type drawing, hidden from assistive technology.
  * @throws Nothing.
  */
-export function ChartThumbnail({ kind }: ChartThumbnailProps): JSX.Element {
+export function ChartThumbnail({ kind, colored = false }: ChartThumbnailProps): JSX.Element {
   return (
     <svg viewBox="0 0 88 56" aria-hidden="true">
-      {SHAPES[kind].map((shape) =>
-        shape.paint === 'fill' ? (
-          <path key={shape.d} d={shape.d} fill="currentColor" />
+      {SHAPES[kind].map((shape) => {
+        const className = colored ? paintClass(kind, shape) : undefined;
+        return shape.paint === 'fill' ? (
+          <path key={shape.d} d={shape.d} fill="currentColor" className={className} />
         ) : (
           <path
             key={shape.d}
@@ -129,9 +185,10 @@ export function ChartThumbnail({ kind }: ChartThumbnailProps): JSX.Element {
             fill="none"
             stroke="currentColor"
             strokeWidth={strokeWidth(kind)}
+            className={className}
           />
-        ),
-      )}
+        );
+      })}
     </svg>
   );
 }

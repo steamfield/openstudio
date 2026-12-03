@@ -142,7 +142,7 @@ test('every stored chart type label maps to its own sketch and unknown labels ma
     <div>
       {cases.map(({ label, kind }) => (
         <div key={label}>
-          <ChartThumbnail kind={kind as ThumbnailKind} />
+          <ChartThumbnail kind={kind as ThumbnailKind} colored />
         </div>
       ))}
     </div>,

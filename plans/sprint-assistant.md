@@ -604,7 +604,7 @@ export function parseCandidateInput(input: unknown): CandidateInput;   // Operat
 
 // packages/assistant/src/loop.ts (5/a)
 export interface ReplyOptions { /* ...existing... */ mode?: 'edit' | 'candidates' }
-// mode 'candidates': the loop adds CANDIDATE_TOOL (not suggest_text), uses CANDIDATE_LIMITS { toolCalls: 30; turns: 8; maxTokens: 4096 },
+// mode 'candidates': the loop adds CANDIDATE_TOOL (not suggest_text), uses CANDIDATE_LIMITS { toolCalls: 30; turns: 8; maxTokens: 4096 } (raised to 60 calls and 24 turns on 2026-12-03),
 // emits { type: 'candidate'; title: string; caption: string } on each start_candidate, refuses a fourth with a tool error,
 // and refuses an operation call before the first start_candidate with a tool error naming start_candidate.
 export const CANDIDATES_PROMPT: string;   // appended to SYSTEM_PROMPT in candidates mode

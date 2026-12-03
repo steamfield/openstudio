@@ -129,8 +129,78 @@ describe('note edits', () => {
       { ...peak, y: 0.4, connector: false },
       'Edit the note “Peak”',
     ));
+  it('colors a range band and sets its opacity, normalizing a short hex', () => {
+    const band: Annotation = { id: 'peak', type: 'range', x1: '2023-01-01', x2: '2024-01-01' };
+    edit(
+      band,
+      { color: '#3D6' },
+      { ...band, fill: '#33dd66' },
+      'Set the color of the note to #33dd66',
+    );
+    edit(band, { opacity: 0.15 }, { ...band, opacity: 0.15 }, 'Set the opacity of the note to 15%');
+  });
+  it('colors a line by its rule and a text note by its text', () => {
+    const line: Annotation = { id: 'peak', type: 'refline', y: 0.2 };
+    edit(
+      line,
+      { color: '#3d6fe0' },
+      { ...line, stroke: '#3d6fe0' },
+      'Set the color of the note to #3d6fe0',
+    );
+    edit(
+      peak,
+      { color: '#3d6fe0' },
+      { ...peak, fill: '#3d6fe0' },
+      'Set the color of the note “Peak” to #3d6fe0',
+    );
+  });
+  it('returns a band to the theme color when the color is empty', () => {
+    const band: Annotation = {
+      id: 'peak',
+      type: 'range',
+      x1: '2023-01-01',
+      x2: '2024-01-01',
+      fill: '#3d6fe0',
+      opacity: 0.2,
+    };
+    const { fill: _fill, ...themed } = band;
+    edit(band, { color: '' }, themed, 'Use the theme color for the note');
+    const line: Annotation = { id: 'peak', type: 'refline', y: 0.2, stroke: '#3d6fe0' };
+    edit(
+      line,
+      { color: '' },
+      { id: 'peak', type: 'refline', y: 0.2 },
+      'Use the theme color for the note',
+    );
+  });
+  it('names a color and opacity change together as an edit', () => {
+    const band: Annotation = { id: 'peak', type: 'range', x1: '2023-01-01', x2: '2024-01-01' };
+    edit(
+      band,
+      { color: '#3d6fe0', opacity: 0.12 },
+      { ...band, fill: '#3d6fe0', opacity: 0.12 },
+      'Edit the note',
+    );
+  });
 });
 describe('note refusals', () => {
+  it('refuses a color that is not hex and an opacity outside 0 to 1', () => {
+    refuse(
+      peak,
+      { color: 'blue' },
+      '“changes.color” must be a hex color (# and three or six hex digits) or empty for the theme’s color, not “blue”.',
+    );
+    const band: Annotation = { id: 'peak', type: 'range', x1: '2023-01-01', x2: '2024-01-01' };
+    refuse(band, { opacity: 1.5 }, '“changes.opacity” must be from 0 to 1, not 1.5.');
+  });
+  it('refuses opacity on text notes and lines, which OpenChart draws opaque', () => {
+    refuse(peak, { opacity: 0.5 }, '“changes.opacity” applies to ranges.');
+    refuse(
+      { id: 'peak', type: 'refline', y: 0.2 },
+      { opacity: 0.5 },
+      '“changes.opacity” applies to ranges.',
+    );
+  });
   it('rejects an unsupported phone choice while naming the three choices', () => {
     refuse(peak, { phone: 'off' }, '“changes.phone” must be one of show, notes, hide.');
   });
