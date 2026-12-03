@@ -10,11 +10,11 @@ draft: true
 
 OpenStudio is a chart and table editor for newsroom graphics desks. It's free and open source under the Apache-2.0 license, and you can [open the editor](/app/) now without an account. You import a spreadsheet, pick a chart, click any part of it to change it, and download a PNG, an SVG or an embed folder that you host on your own site.
 
-I built it because most desks make their daily charts in Datawrapper or Flourish, and neither can run on a desk's own servers. When I checked their plans in late November 2026, Datawrapper's editor couldn't be self-hosted on any plan, its custom themes were a $499-a-month add-on built by its staff, and its SVG export needed a paid plan. Flourish's HTML export was on a quote-only plan. OpenStudio is an editor a desk runs itself, with no seats and no paid tier.
+I built it because most desks make their daily charts in Datawrapper or Flourish, and neither can run on a desk's own servers. When I checked their plans in late November 2026, Datawrapper's editor couldn't be self-hosted on any plan, its custom themes were a $499-a-month add-on built by its staff, and its SVG export needed a paid plan. Flourish's HTML export was on a quote-only plan. A desk can host the editor and every embed on its own servers, and OpenStudio has no seats or paid tier.
 
-## Every edit is an operation
+## How edits work
 
-OpenStudio draws charts with [OpenChart](https://openchart.steamfield.io), which renders each one from a JSON description called a spec. Every control in the editor edits that spec through a shared set of operations, and so do the built-in assistant and any outside agent you connect. Each operation is checked before the chart redraws, and each lands as a named step in Undo, such as "Change chart type to Line". So a chart an agent started can be finished by hand, and a chart you made by hand can be updated by an agent.
+You and an agent edit a chart the same way, so you can start one by hand and have an agent update it later, or the other way around. Every control in the editor, the built-in assistant and any outside agent you connect change the chart through one shared set of edits. An edit that would break the chart is refused before it's applied, and each one that goes through lands as a named step in Undo, such as "Change chart type to Line". OpenStudio draws charts with [OpenChart](https://openchart.steamfield.io), which renders each one from a JSON description called a spec.
 
 ## What a desk can do with it today
 
@@ -26,9 +26,7 @@ Tables get per-column controls. A column can show its values as bars, a heatmap,
 
 A theme holds a desk's house style: palette, fonts, logo, dark mode and the locale for numbers and dates. Four themes come built in, and the theme editor makes new ones, flags palette colors that are too similar or too low in contrast, and can apply a theme to every chart at once. A theme exports as a `.theme.json` file with its fonts inside, so the rest of the desk can import the same one.
 
-The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes.
-
-The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Publish and embed](/docs/editor/publish-and-embed/) has the details.
+The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes. The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Publish and embed](/docs/editor/publish-and-embed/) has the details.
 
 ## The assistant and your own agents
 
@@ -42,7 +40,7 @@ The hosted editor saves charts in your browser's storage for that site. OpenStud
 
 ## What isn't there yet
 
-Hosted publishing is the biggest gap. An embed is a folder you upload, and correcting a published chart means downloading the embed again and replacing the folder. Next on the roadmap is a self-hosted server with accounts and one shared chart library for the desk, then one-click publishing to stable links on that server, so a reporter can publish with one press and correct the chart later. After those come choropleth and symbol maps, charts that follow a live spreadsheet, import from Datawrapper, and folders, roles and history for teams.
+Hosted publishing is the biggest gap. An embed is a folder you upload, and correcting a published chart means downloading the embed again and replacing the folder. Next on the roadmap is a self-hosted server with accounts and one shared chart library for the desk, then one-click publishing to stable links on that server, so a correction updates the published chart without a new download. After those come choropleth and symbol maps, charts that follow a live spreadsheet, import from Datawrapper, and folders, roles and history for teams.
 
 The editor needs a laptop-sized screen or wider, though the charts and embeds it makes work at phone width.
 
