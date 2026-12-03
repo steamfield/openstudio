@@ -5,7 +5,7 @@
  * every control reports to the island, which runs the operation. Its rows are
  * `[data-motion-part]`, so they follow each other in as the hero enters.
  */
-import { type ReactNode, useId } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from 'react';
 import {
   DESK_CHART_TYPES,
   DESK_TABS,
@@ -13,6 +13,7 @@ import {
   type DeskTabId,
   highlightName,
 } from '../../../landing/desk';
+import { tabForKey } from '../../shared/tab-keys';
 
 export type DeskInspectorProps = {
   tab: DeskTabId;
@@ -45,13 +46,29 @@ function useTabIds(): TabIds {
   return { tab: (tab) => `${ids}-tab-${tab}`, panel: (tab) => `${ids}-panel-${tab}` };
 }
 
+const TAB_IDS = DESK_TABS.map((entry) => entry.id);
+
 /** The inspector beside the desk's chart. */
 export function DeskInspector(props: DeskInspectorProps) {
   const { tab, onTab, refusal, undoText, canUndo, onUndo, control } = props;
   const ids = useTabIds();
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const moveTab = (event: KeyboardEvent) => {
+    const next = tabForKey(TAB_IDS, tab, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    onTab(next);
+    document.getElementById(ids.tab(next))?.focus();
+  };
   return (
     <div className="desk-inspector">
-      <div className="desk-tabs" role="tablist" aria-label="Inspector" data-motion-part>
+      <div
+        className="desk-tabs"
+        role="tablist"
+        aria-label="Inspector"
+        data-motion-part
+        onKeyDown={moveTab}
+      >
         {DESK_TABS.map((entry) => (
           <button
             key={entry.id}
@@ -69,10 +86,16 @@ export function DeskInspector(props: DeskInspectorProps) {
         ))}
       </div>
       <ChartTypePanel {...props} ids={ids} />
-      <RefinePanel {...props} ids={ids} />
+      <RefinePanel {...props} ids={ids} undoButton={undoButton} />
       <output className="desk-refusal">{refusal}</output>
       <div className="desk-foot" data-motion-part>
-        <button type="button" className="desk-undo" disabled={!canUndo} onClick={onUndo}>
+        <button
+          ref={undoButton}
+          type="button"
+          className="desk-undo"
+          disabled={!canUndo}
+          onClick={onUndo}
+        >
           {undoText}
         </button>
         {control}
@@ -115,8 +138,14 @@ function ChartTypePanel({
   );
 }
 
-/** The Refine tab: the Title field and the Highlight list. */
-function RefinePanel(props: DeskInspectorProps & { ids: TabIds }) {
+/**
+ * The Refine tab: the Title field and the Highlight list. The field commits on
+ * Enter and on blur, except a blur to Undo: that press takes the typed text
+ * back instead, so committing it first would undo the wrong step.
+ */
+function RefinePanel(
+  props: DeskInspectorProps & { ids: TabIds; undoButton: RefObject<HTMLButtonElement | null> },
+) {
   const { tab, draft, selecting, series, highlighted, ids } = props;
   return (
     <div
@@ -139,7 +168,9 @@ function RefinePanel(props: DeskInspectorProps & { ids: TabIds }) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') props.onCommitTitle();
           }}
-          onBlur={props.onCommitTitle}
+          onBlur={(event) => {
+            if (event.relatedTarget !== props.undoButton.current) props.onCommitTitle();
+          }}
         />
       </label>
       <fieldset className="desk-highlight">

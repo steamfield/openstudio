@@ -34,10 +34,9 @@ export type DeskState = {
   selecting: boolean;
   /** The last refusal's own message, until the next change. */
   refusal: string | null;
+  /** Ids and time for the operations; a fresh one per run, so every run makes the same ids. */
+  context: ReturnType<typeof demoContext>;
 };
-
-/** Every desk on the page shares one context, so a replay gets the same ids. */
-const context = demoContext('desk');
 
 /** The chart's title, or an empty string. */
 export function titleOf(project: StudioProject): string {
@@ -55,6 +54,7 @@ export function startDesk(): DeskState {
     draft: titleOf(project),
     selecting: false,
     refusal: null,
+    context: demoContext('desk'),
   };
 }
 
@@ -64,7 +64,7 @@ export function startDesk(): DeskState {
  * (choosing the type already shown) adds no step.
  */
 export function applyCall(state: DeskState, call: OperationCall): DeskState {
-  const result = runOperation(state.project, call, context);
+  const result = runOperation(state.project, call, state.context);
   if (!result.ok) return { ...state, refusal: result.message };
   if (result.project === state.project) return { ...state, refusal: null };
   return {
@@ -78,7 +78,7 @@ export function applyCall(state: DeskState, call: OperationCall): DeskState {
 }
 
 /** `state` with its last step undone; unchanged when there is nothing to undo. */
-export function undo(state: DeskState): DeskState {
+function undo(state: DeskState): DeskState {
   const last = state.history.at(-1);
   if (!last) return state;
   return {
@@ -91,8 +91,40 @@ export function undo(state: DeskState): DeskState {
   };
 }
 
-/** The Undo button's words: the last step's label, or that there is none yet. */
+/** The operation that commits `text` as the chart's title. */
+export function titleCall(text: string): OperationCall {
+  return { name: 'text.set', input: { key: 'title', text } };
+}
+
+/** Whether Undo has anything to take back: a title being typed or a change. */
+export function canUndo(state: DeskState): boolean {
+  return hasTitleDraft(state) || state.history.length > 0;
+}
+
+/** True when the Title field holds text that is not yet the chart's title. */
+export function hasTitleDraft(state: DeskState): boolean {
+  return state.draft !== titleOf(state.project);
+}
+
+/**
+ * What Undo does: with an uncommitted title it drops that text, as the editor's
+ * Undo takes back a title still being typed as one step; otherwise it undoes
+ * the last change.
+ */
+export function undoPress(state: DeskState): DeskState {
+  if (hasTitleDraft(state)) return { ...state, draft: titleOf(state.project), selecting: false };
+  return undo(state);
+}
+
+/**
+ * The Undo button's words: the label of the title being typed, as the editor
+ * names it, or the last step's label, or that there is none yet.
+ */
 export function undoButtonText(state: DeskState): string {
+  if (hasTitleDraft(state)) {
+    const typing = runOperation(state.project, titleCall(state.draft), state.context);
+    if (typing.ok) return undoText(typing.label);
+  }
   const last = state.history.at(-1);
   return last ? undoText(last.label) : NOTHING_TO_UNDO;
 }
@@ -101,16 +133,18 @@ let end: DeskState | null = null;
 
 /**
  * The desk as the script leaves it, which is also what the server renders:
- * the script's operations run in order on the sample, on the Refine tab.
+ * the script's operations run in order on the sample, on the Refine tab. The
+ * project is built once, so a desk can tell the end state by identity.
  * @throws {Error} When an operation refuses, which means the script no longer fits core.
  */
 export function endDesk(): DeskState {
-  if (end) return end;
-  let state = startDesk();
-  for (const call of DESK_SCRIPT_CALLS) {
-    state = applyCall(state, call);
-    if (state.refusal) throw new Error(`The hero desk's script was refused: ${state.refusal}`);
+  if (!end) {
+    let state = startDesk();
+    for (const call of DESK_SCRIPT_CALLS) {
+      state = applyCall(state, call);
+      if (state.refusal) throw new Error(`The hero desk's script was refused: ${state.refusal}`);
+    }
+    end = { ...state, tab: 'refine' };
   }
-  end = { ...state, tab: 'refine' };
-  return end;
+  return { ...end, context: demoContext('desk') };
 }

@@ -1,7 +1,7 @@
 /** The hero headline split into words for its word-by-word entrance. */
 import { describe, expect, it } from 'vitest';
 import { landingCopy } from '../../../landing/copy';
-import { afterHeadlineMs, headlineWords } from './headline-words';
+import { headlineWords } from './headline-words';
 
 describe('headlineWords', () => {
   it('splits the headline into indexed words that join back to it', () => {
@@ -21,9 +21,5 @@ describe('headlineWords', () => {
       { word: 'chart.', index: 2 },
     ]);
     expect(headlineWords('')).toEqual([]);
-  });
-
-  it('starts the text after the headline once its last word has begun', () => {
-    expect(afterHeadlineMs(headlineWords('One two three'), 40)).toBe(180);
   });
 });

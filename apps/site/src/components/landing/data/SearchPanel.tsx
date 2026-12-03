@@ -3,10 +3,14 @@
  * link into the editor's find screen (`#/new/find?q=`), plus the editor's own
  * example searches as links. Nothing is searched here; the editor sends the
  * query to OpenData when it opens. The links are plain links, so the pointer
- * player never follows one during playback.
+ * player never follows one during playback, and readers without JavaScript
+ * see this panel under the Paste one, since they can't switch tabs.
  */
 import { useId } from 'react';
 import { DATA_EXAMPLE_SEARCHES, dataCopy, findDataUrl } from '../../../landing/data';
+
+/** The editor's own cap on a find query (FIND_QUERY_LIMIT in apps/web/src/app/routes.ts). */
+const FIND_QUERY_LIMIT = 500;
 
 export type SearchPanelProps = {
   id: string;
@@ -24,7 +28,9 @@ export function SearchPanel({ id, labelledBy, hidden, query, onQuery }: SearchPa
       id={id}
       role="tabpanel"
       aria-labelledby={labelledBy}
-      hidden={hidden}
+      // Not the hidden attribute: data.css hides it only where scripts run, so readers
+      // without JavaScript, who can't switch tabs, still get the links.
+      data-tab-hidden={hidden ? '' : undefined}
       className="data-search"
     >
       <p className="data-text">{dataCopy.searchText}</p>
@@ -44,6 +50,7 @@ export function SearchPanel({ id, labelledBy, hidden, query, onQuery }: SearchPa
             id={fieldId}
             type="text"
             className="data-field"
+            maxLength={FIND_QUERY_LIMIT}
             value={query}
             onChange={(event) => onQuery(event.target.value)}
           />

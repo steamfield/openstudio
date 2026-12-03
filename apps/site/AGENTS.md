@@ -46,6 +46,7 @@ e2e/                   Playwright and axe
 - No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts and styles written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script or style there or the browser blocks it; `tests/build.test.ts` fails on one without its hash. Style attributes are allowed (Shiki colors code with them).
 - PostHog loads nothing from its CDN (`disable_external_dependency_loading`). An extension it needs, such as web vitals, is imported into the bundle in `analytics.ts`.
 - Colors are tokens in both theme blocks of `src/styles/global.css`. Motion uses `@steamfield/ui/reveal` roles; without JavaScript or under reduced motion nothing starts hidden.
+- Component stylesheets (such as `landing/desk/desk.css`) are Tailwind: `@reference` global.css, then `@apply` inside `@layer components`, with a plain declaration only where no utility exists. The `site-browser` Vitest project runs `@tailwindcss/vite` as the build does, and a browser test imports `src/styles/global.css` (and the fonts its section loads) so an island lays out at its real size.
 
 ## Errors
 

@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { getViteConfig } from 'astro/config';
 import { defineProject } from 'vitest/config';
@@ -32,6 +33,8 @@ export const projects = [
         '@steamfield/ui/react/agent-demo',
       ],
     },
+    // Tailwind as the site build runs it, so the islands' @apply styles lay them out in tests too.
+    plugins: [tailwindcss()],
     test: {
       name: 'site-browser',
       include: ['src/**/*.browser.test.tsx'],
