@@ -21,8 +21,10 @@ import { everythingOn } from '../tests/helpers/posthog-remote-config';
 
 const key = 'phc_browser_test';
 const host = 'https://posthog.test';
-// Text a visitor types into search; it must not reach any event.
-const typed = 'zebrafish observatory';
+// Text a visitor types into search; it must not reach any event. Two words no page says: the
+// search drops a term it can't match, so a word that stems like a real one ("observatory")
+// still returns results, and the status would not read "No results".
+const typed = 'zebrafish quokka';
 const siteDir = fileURLToPath(new URL('../', import.meta.url));
 // posthog-js is hoisted to the workspace root node_modules, so resolve it.
 const posthogDist = join(

@@ -12,7 +12,10 @@ type Violation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number
 const LIBRARY_DEFECTS: Record<string, RegExp> = {
   // Marks and mark groups carry aria-label with no role.
   'aria-prohibited-attr': /^<(g|circle|line|rect|path)\b[^>]*\b(class="oc-mark\b|aria-label=)/,
-  // Legend entries are buttons inside an svg with role="img".
+  // An svg with role="img" contains interactive elements: legend buttons in a live chart,
+  // and the attribution and source links (a.oc-chrome-ref, a.oc-chrome-link) in live charts
+  // and in the stills `renderStaticSVG` draws at build time. Filed as
+  // https://github.com/tryopendata/openchart/issues/172.
   'nested-interactive': /^<svg\b[^>]*\brole="img"/,
   // A bar list is role="list" with a row group between it and its rows.
   'aria-required-children': /^<(svg|g)\b[^>]*\brole="list"[^>]*>|^<svg\b[^>]*\bclass="oc-barlist"/,
@@ -20,7 +23,15 @@ const LIBRARY_DEFECTS: Record<string, RegExp> = {
   'label-content-name-mismatch': /^<(g class="oc-legend-entry"|button\b[^>]*\bdata-page-action=)/,
 };
 
-/** WCAG 2.1 A and AA violations on the page, less the known library defects inside a mounted chart (`.oc-root`, the class the library puts on its container). */
+/**
+ * Where a known library defect may sit: inside a mounted chart (`.oc-root`, `.oc-barlist`
+ * and the demos' `.demo-live` host), or inside the svg OpenChart's static renderers
+ * return (`svg.oc-chart` for a chart, `svg.oc-table-svg` for a table), both classes the
+ * library puts on its own svg.
+ */
+const LIBRARY_OUTPUT = '.oc-root, .oc-barlist, .demo-live, svg.oc-chart, svg.oc-table-svg';
+
+/** WCAG 2.1 A and AA violations on the page, less the known library defects inside OpenChart's own output (`LIBRARY_OUTPUT`). */
 export async function pageViolations(page: Page): Promise<Violation[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -30,13 +41,13 @@ export async function pageViolations(page: Page): Promise<Violation[]> {
     const known = LIBRARY_DEFECTS[violation.id];
     const nodes = [];
     for (const node of violation.nodes) {
-      const inLiveChart =
+      const inLibraryOutput =
         known?.test(node.html) &&
         (await page
           .locator(String(node.target[0]))
           .first()
-          .evaluate((el) => el.closest('.oc-root, .oc-barlist, .demo-live') !== null));
-      if (!inLiveChart) nodes.push(node);
+          .evaluate((el, selector) => el.closest(selector) !== null, LIBRARY_OUTPUT));
+      if (!inLibraryOutput) nodes.push(node);
     }
     if (nodes.length > 0) kept.push({ ...violation, nodes });
   }
