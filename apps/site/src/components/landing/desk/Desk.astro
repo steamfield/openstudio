@@ -4,9 +4,12 @@
  * (Chart type, Refine with Title and Highlight, and Undo), the HeroDesk island.
  * Its server render is the script's end state, with the chart drawn here at
  * build time by `staticSvg` from the same operations the script runs, so readers
- * without JavaScript see what the script ends on. The desk enters as
- * `scale-in-media` inside the hero's reveal container, `delayMs` after it starts.
+ * without JavaScript see what the script ends on. It is drawn at both of the
+ * paper's widths (DESK_STILLS); desk.css shows the one the desk has room for.
+ * The desk enters as `scale-in-media` inside the hero's reveal container,
+ * `delayMs` after it starts.
  */
+import { DESK_STILLS } from '../../../landing/desk';
 import { staticSvg } from '../../../lib/studio-demo';
 import { endDesk } from './desk-state';
 import { HeroDesk } from './HeroDesk';
@@ -18,11 +21,15 @@ import '@fontsource/inter/latin-700.css';
 type Props = { delayMs: number };
 
 const { delayMs } = Astro.props;
-const still = staticSvg(endDesk().project, { width: 640, height: 352, idPrefix: 'desk' });
+const { project } = endDesk();
+const stills = DESK_STILLS.map(({ id, width, height }) => ({
+  id,
+  svg: staticSvg(project, { width, height, idPrefix: `desk-${id}` }),
+}));
 ---
 
-<div class="landing-hero-desk" data-motion="scale-in-media" style={`--sf-reveal-delay: ${delayMs}ms`}>
+<div class="landing-hero-desk desk-frame" data-motion="scale-in-media" style={`--sf-reveal-delay: ${delayMs}ms`}>
   <HeroDesk client:load>
-    <Fragment set:html={still} />
+    {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
   </HeroDesk>
 </div>

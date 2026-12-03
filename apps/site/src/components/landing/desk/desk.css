@@ -2,44 +2,44 @@
  * The hero desk: the chart's paper on the `panel` desk, and the inspector
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
- * and 44px on a coarse one or a phone. Below 640px the inspector sits under
- * the chart. Nothing here styles what OpenChart draws; the build-time SVG only
- * scales to the paper's width.
+ * and 44px on a coarse one or a phone. Nothing here styles what OpenChart
+ * draws; the build-time stills only scale to the paper's width.
+ *
+ * The desk sizes from its frame (a size container), not the viewport, so the
+ * paper's chart area is exactly 37.5rem wherever the desk is at full size: 56.25rem
+ * with the inspector beside the paper (37.5rem + the paper's 0.75rem margins,
+ * 1px borders and 0.75rem padding + the 15.5rem inspector + the desk's border),
+ * 40.75rem with the inspector under it. Desk.astro draws the end state's stills
+ * at that width and at the phone's (DESK_STILLS), and shows the one that fits.
  */
 @reference "../../../styles/global.css";
 
 @layer components {
-  /* The layout is plain declarations, so the desk keeps its shape wherever this file
-     loads, Tailwind or not. position: relative places the demo pointer against the island. */
+  .desk-frame {
+    @apply @container min-w-0;
+  }
+
+  /* relative places the demo pointer against the island. */
   .desk {
-    @apply border-line-strong bg-panel border;
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 15.5rem;
-    align-items: start;
-    min-width: 0;
+    @apply border-line-strong bg-panel relative grid max-w-[40.75rem] min-w-0 grid-cols-[minmax(0,1fr)] items-start border;
   }
 
   .desk-paper {
-    @apply bg-canvas border-line m-4 border p-3;
-    position: relative;
-    min-width: 0;
+    @apply bg-canvas border-line relative m-3 min-w-0 border p-3;
   }
 
-  /* The host is the plot's budget; the chart's title and notes grow the figure past it,
-     and the island sets the figure's min-height to the drawn height. */
-  .desk-chart {
-    width: 100%;
-    height: 21rem;
-  }
-
-  /* Until the live chart draws, it lays out out of sight behind the build-time SVG. */
-  .desk-still + .desk-figure:has(.desk-chart:not([data-drawn])) {
-    @apply invisible absolute inset-3;
+  /* Until the live chart draws, it lays out out of sight over the still, at the paper's
+     width and with no height of its own, as the embed runtime mounts it. */
+  .desk-still + .desk-chart:not([data-drawn]) {
+    @apply invisible absolute inset-x-3 top-3;
   }
 
   .desk-still svg {
     @apply block h-auto! w-full;
+  }
+
+  .desk-still [data-still="wide"] {
+    @apply hidden;
   }
 
   .desk-paper .still-note {
@@ -57,9 +57,27 @@
   }
 
   .desk-side {
-    @apply border-line-strong bg-canvas border-l;
-    align-self: stretch;
-    min-width: 0;
+    @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
+  }
+
+  @container (min-width: 40.75rem) {
+    .desk-still [data-still="wide"] {
+      @apply block;
+    }
+
+    .desk-still [data-still="narrow"] {
+      @apply hidden;
+    }
+  }
+
+  @container (min-width: 56.25rem) {
+    .desk {
+      @apply max-w-[56.25rem] grid-cols-[minmax(0,1fr)_15.5rem];
+    }
+
+    .desk-side {
+      @apply border-t-0 border-l;
+    }
   }
 
   .desk-inspector {
@@ -108,7 +126,7 @@
 
   /* The script's selection of the field's text, in the page's selection color, before it types over it. */
   .desk-input[data-selecting] {
-    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    @apply bg-accent/20;
   }
 
   .desk-highlight {
@@ -124,8 +142,7 @@
   }
 
   .desk-series input {
-    @apply size-4 cursor-pointer;
-    accent-color: var(--color-ink);
+    @apply accent-ink size-4 cursor-pointer;
   }
 
   .desk-refusal {
@@ -145,33 +162,14 @@
   }
 
   :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series input):focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    @apply outline-accent outline-2 outline-offset-2;
   }
 
   [data-demo-pressed]:is(.desk-type, .desk-undo, .desk-tab) {
     @apply bg-panel;
   }
 
-  /* Phones and touch screens: the inspector under the chart, every control a 44px press target. */
-  @media (max-width: 640px) {
-    .desk {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .desk-paper {
-      @apply m-3;
-    }
-
-    .desk-chart {
-      height: 17rem;
-    }
-
-    .desk-side {
-      @apply border-t border-l-0;
-    }
-  }
-
+  /* Phones and touch screens: every control a 44px press target. */
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
@@ -180,7 +178,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     :is(.desk-tab, .desk-type, .desk-undo) {
-      transition: none;
+      @apply transition-none;
     }
   }
 }

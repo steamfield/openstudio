@@ -10,6 +10,17 @@ import type { OperationCall } from '../lib/studio-demo';
 /** Core's revenue sample: five companies' annual revenue as a line chart. */
 export const DESK_SAMPLE = 'line';
 
+/**
+ * The paper's chart width with the desk at full size, and at a 390px phone,
+ * with the height OpenChart draws the end state at each when its host has no
+ * height (Chromium, Inter). Desk.astro draws a still at each so the live chart
+ * takes the room the still held; desk.browser.test.tsx checks both numbers.
+ */
+export const DESK_STILLS = [
+  { id: 'wide', width: 600, height: 571 },
+  { id: 'narrow', width: 298, height: 661 },
+] as const;
+
 /** The title the script types over the sample's own. */
 export const DESK_TITLE = 'Amazon now outsells Apple and Meta combined';
 

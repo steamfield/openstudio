@@ -5,6 +5,11 @@
  * OpenChart's transition plays. Nothing here moves, fades or overlays the
  * chart. A null spec removes the chart; the next spec mounts it fresh.
  *
+ * The host gets no height, as in the embed runtime: OpenChart then gives the
+ * plot its fixed budget and draws the figure as tall as its chrome needs. The
+ * island reserves that room up front with a build-time still drawn at the
+ * same width and height.
+ *
  * `settle` is the island's handler for the pointer player's `settle()` step:
  * it resolves once the last spec handed over has drawn.
  */
@@ -13,9 +18,13 @@ import {
   type MountedVisualization,
   mountVisualization,
   type SupportedSpec,
-} from '../../../lib/studio-demo';
-import { whenEntranceEnded } from '../../shared/demo-pointer/stage';
-import { usePageDark } from '../../shared/page-theme';
+} from '../../lib/studio-demo';
+import { whenEntranceEnded } from './demo-pointer';
+import { usePageDark } from './page-theme';
+// OpenChart's own stylesheet, as the editor and the embed load it. Without it the inline SVG
+// sits on a text baseline a few pixels taller than itself, OpenChart reads that as a new host
+// height, and a host without a fixed height grows on every draw.
+import '@opendata-ai/openchart-vanilla/styles.css';
 
 /** Whether the live chart has drawn the current spec, is still to, or failed to draw. */
 export type LiveChartState = 'waiting' | 'drawn' | 'failed';
@@ -23,12 +32,6 @@ export type LiveChartState = 'waiting' | 'drawn' | 'failed';
 /** What an island reads from its live chart. */
 export type LiveChart = {
   state: LiveChartState;
-  /**
-   * The drawn figure's height in CSS pixels, or null before a draw. A chart
-   * whose chrome grows (`chromeLayout: 'grow'`) draws taller than its host, so
-   * the island reserves this much room around the host.
-   */
-  height: number | null;
   /** Resolves once the chart has drawn the latest spec, or at once when there is nothing to wait for. */
   settle: () => Promise<void>;
 };
@@ -63,7 +66,6 @@ export function useLiveChart(
   const ready = useEntranceEnded(host);
   const dark = usePageDark();
   const [state, setState] = useState<LiveChartState>('waiting');
-  const [height, setHeight] = useState<number | null>(null);
   const mounted = useRef<MountedVisualization | null>(null);
   const drawing = useRef(false);
   const waiters = useRef<(() => void)[]>([]);
@@ -83,7 +85,6 @@ export function useLiveChart(
       mounted.current?.destroy();
       mounted.current = null;
       release();
-      setHeight(null);
       setState('waiting');
       return;
     }
@@ -97,9 +98,8 @@ export function useLiveChart(
       darkMode: darkRef.current ? 'force' : 'off',
       interaction: 'read',
       reader: false,
-      onDrawn: (drawn) => {
+      onDrawn: () => {
         release();
-        setHeight(drawn.height);
         setState('drawn');
       },
       onError: (message) => {
@@ -131,5 +131,5 @@ export function useLiveChart(
     await new Promise<void>((resolve) => waiters.current.push(resolve));
   }, []);
 
-  return { state, height, settle };
+  return { state, settle };
 }

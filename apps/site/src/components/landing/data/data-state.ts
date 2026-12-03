@@ -1,10 +1,16 @@
 /**
  * The data demo's state apart from React: which tab shows, the pasted text,
- * the chart type picked from the suggestions and the search query. What the
- * text reads to (columns, suggestions) and the chart it makes are derived from
- * these through core, never stored beside them.
+ * the chart type picked from the suggestions, the chart's title and the search
+ * query. What the text reads to (columns, suggestions) and the chart it makes
+ * are derived from these through core, never stored beside them.
  */
-import { DATA_EXAMPLE_SEARCHES, DATA_PICK, DATA_SAMPLE_CSV, dataCopy } from '../../../landing/data';
+import {
+  DATA_EXAMPLE_SEARCHES,
+  DATA_PICK,
+  DATA_SAMPLE_CSV,
+  DATA_TITLE,
+  dataCopy,
+} from '../../../landing/data';
 import { type GalleryTypeId, readPastedTable, type TableReading } from '../../../lib/studio-data';
 import { demoContext, runOperation, type StudioProject } from '../../../lib/studio-demo';
 
@@ -15,6 +21,10 @@ export type DataState = {
   text: string;
   /** The suggestion the reader (or the script) picked; null before a pick. */
   picked: GalleryTypeId | null;
+  /** The chart's committed title; empty for the title the pick gives it. */
+  title: string;
+  /** What the Title field holds until it is committed. */
+  draft: string;
   query: string;
 };
 
@@ -29,18 +39,40 @@ export type PickedChart = { ok: true; project: StudioProject } | { ok: false; me
 
 /** The demo as the script starts it: an empty paste box and nothing picked. */
 export function startData(): DataState {
-  return { tab: 'paste', text: '', picked: null, query: DATA_EXAMPLE_SEARCHES[0] ?? '' };
+  return {
+    tab: 'paste',
+    text: '',
+    picked: null,
+    title: '',
+    draft: '',
+    query: DATA_EXAMPLE_SEARCHES[0] ?? '',
+  };
 }
 
-/** The demo as the script leaves it, and as the server renders it: the sample pasted and Bar picked. */
+/** The demo as the script leaves it, and as the server renders it: the sample pasted, Bar picked and titled. */
 export function endData(): DataState {
-  return { ...startData(), text: DATA_SAMPLE_CSV, picked: DATA_PICK.type };
+  return {
+    ...startData(),
+    text: DATA_SAMPLE_CSV,
+    picked: DATA_PICK.type,
+    title: DATA_TITLE,
+    draft: DATA_TITLE,
+  };
 }
 
 /** True when `state` shows what the server renders, so the build-time chart is the right still. */
 export function isEndData(state: DataState): boolean {
   const end = endData();
-  return state.text === end.text && state.picked === end.picked;
+  return state.text === end.text && state.picked === end.picked && state.title === end.title;
+}
+
+/** The pick while the pasted text still suggests it; otherwise none. */
+export function livePick(
+  reading: PasteReading,
+  picked: GalleryTypeId | null,
+): GalleryTypeId | null {
+  if (picked === null || reading.kind !== 'read') return null;
+  return reading.suggestions.some((entry) => entry.type === picked) ? picked : null;
 }
 
 /**
@@ -61,19 +93,29 @@ export function readPaste(text: string): PasteReading {
   }
 }
 
-/** Seeded once, so the same pick on the same text makes the same ids every time. */
-const context = demoContext('data');
-
-/** The chart `picked` makes of the pasted table: `chartType.choose`, the operation the editor's suggestions run. */
+/**
+ * The chart `picked` makes of the pasted table: `chartType.choose`, the
+ * operation the editor's suggestions run, then `text.set` for a title. Each
+ * pick gets a fresh context, so the same pick on the same text makes the same ids.
+ */
 export function pickedChart(
   reading: PasteReading,
   picked: GalleryTypeId | null,
+  title: string,
 ): PickedChart | null {
   if (picked === null || reading.kind !== 'read') return null;
-  const result = runOperation(
+  const context = demoContext('data');
+  const chart = runOperation(
     reading.project,
     { name: 'chartType.choose', input: { type: picked } },
     context,
   );
-  return result.ok ? { ok: true, project: result.project } : { ok: false, message: result.message };
+  if (!chart.ok) return { ok: false, message: chart.message };
+  if (!title) return { ok: true, project: chart.project };
+  const titled = runOperation(
+    chart.project,
+    { name: 'text.set', input: { key: 'title', text: title } },
+    context,
+  );
+  return titled.ok ? { ok: true, project: titled.project } : { ok: false, message: titled.message };
 }

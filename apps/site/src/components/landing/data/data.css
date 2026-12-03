@@ -3,8 +3,12 @@
  * rule, DESIGN.md Tabs), then the paste box beside the suggestions and the
  * chart's paper from 1024px, stacked below that. Suggestions are hairline
  * rows; the picked one is a selected toggle (panel fill, line-strong edge).
- * Layout that the chart's size depends on is written as plain declarations, so
- * it holds wherever this file loads. Nothing here styles what OpenChart draws.
+ * Nothing here styles what OpenChart draws.
+ *
+ * The paper's chart area is 37.5rem wherever the output column has room
+ * (39.625rem with the paper's 1rem padding and 1px borders), and the output
+ * column is a size container, so Data.astro's two stills (DATA_STILLS: that
+ * width and a 390px phone's) are picked by the room the paper has.
  */
 @reference "../../../styles/global.css";
 
@@ -16,7 +20,7 @@
 
   /* position: relative places the demo pointer against the island. */
   .data-demo {
-    position: relative;
+    @apply relative;
   }
 
   .data-head {
@@ -40,15 +44,18 @@
   }
 
   .data-paste {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-    padding-top: 1.5rem;
+    @apply grid grid-cols-[minmax(0,1fr)] gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_39.625rem];
   }
 
-  @media (min-width: 1024px) {
-    .data-paste {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  .data-output {
+    @apply @container min-w-0;
+  }
+
+  /* A tab's panel hides only where scripts run: readers without JavaScript can't
+     switch tabs, so the search panel's links show under the paste panel. */
+  @media (scripting: enabled) {
+    .data-search[data-tab-hidden] {
+      @apply hidden;
     }
   }
 
@@ -101,38 +108,54 @@
     @apply text-danger text-[13px] empty:hidden;
   }
 
-  .data-paper {
-    @apply bg-panel border-line border p-4;
-    position: relative;
+  .data-title {
+    @apply mb-4 block;
   }
 
-  /* The host is the plot's budget; the chart's title grows the figure past it, and the
-     island sets the figure's min-height to the drawn height. */
-  .data-figure {
-    background: var(--color-canvas);
+  .data-title .data-field {
+    @apply w-full;
+  }
+
+  .data-paper {
+    @apply bg-panel border-line relative max-w-[39.625rem] border p-4;
   }
 
   .data-chart {
-    width: 100%;
-    height: 16rem;
+    @apply bg-canvas;
   }
 
-  /* No pick yet: the paper keeps its size, empty, with the line that says what to do. */
-  .data-figure:has(.data-chart:not([data-drawn])) {
-    @apply border-line border;
+  /* No chart yet: the paper keeps a chart's room, empty, with the line that says what to do.
+     A chart on its way gets no height, so OpenChart sizes it as it does in an embed. */
+  .data-chart[data-empty] {
+    @apply border-line h-64 border;
   }
 
-  .data-figure + .data-note {
+  .data-chart + .data-note {
     @apply absolute inset-0 grid place-items-center;
   }
 
-  /* Until the live chart draws, it lays out out of sight behind the build-time SVG. */
-  .data-still + .data-figure:has(.data-chart:not([data-drawn])) {
-    @apply invisible absolute inset-4;
+  /* Until the live chart draws, it lays out out of sight over the still, at the paper's
+     width and with no height of its own, as the embed runtime mounts it. */
+  .data-still + .data-chart:not([data-drawn]) {
+    @apply invisible absolute inset-x-4 top-4;
   }
 
   .data-still svg {
     @apply block h-auto! w-full;
+  }
+
+  .data-still [data-still="wide"] {
+    @apply hidden;
+  }
+
+  @container (min-width: 39.625rem) {
+    .data-still [data-still="wide"] {
+      @apply block;
+    }
+
+    .data-still [data-still="narrow"] {
+      @apply hidden;
+    }
   }
 
   .data-paper .still-note {
@@ -174,11 +197,11 @@
   }
 
   :is(.data-tab, .data-box, .data-button, .data-pick, .data-field, .data-example):focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    @apply outline-accent outline-2 outline-offset-2;
   }
 
-  @media (pointer: coarse) {
+  /* Phones and touch screens: every control a 44px press target, as on the desk. */
+  @media (max-width: 640px), (pointer: coarse) {
     :is(.data-button, .data-pick) {
       @apply h-11;
     }
@@ -186,7 +209,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     :is(.data-tab, .data-button, .data-pick, .data-example) {
-      transition: none;
+      @apply transition-none;
     }
   }
 }

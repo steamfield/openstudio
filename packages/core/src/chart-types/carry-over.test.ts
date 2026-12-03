@@ -1,10 +1,17 @@
 /** Safe chart-type switches preserve compatible settings. */
 import { describe, expect, it } from 'vitest';
+import { revenueSpec } from '../../samples/patterns';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
-import { parseProject, type StudioProject, serializeProject, updateSpec } from '../project';
+import {
+  newProject,
+  parseProject,
+  type StudioProject,
+  serializeProject,
+  updateSpec,
+} from '../project';
 import { chartOf } from '../spec-kind';
 import { carryOver } from './carry-over';
 
@@ -246,5 +253,71 @@ describe('switching preserves descriptions and tooltip fields', () => {
       apply(updateSpec(start, spec), { name: 'chartType.choose', input: { type: 'stacked-area' } }),
     );
     expect(next.encoding.tooltip).toEqual([{ field: 'average', type: 'quantitative' }]);
+  });
+});
+
+describe('document settings follow what the new type offers', () => {
+  const context = { now: () => 0, newId: () => 'unused' };
+  function choose(project: StudioProject, type: string) {
+    const result = applyOperation(project, { name: 'chartType.choose', input: { type } }, context);
+    if (!result.ok) throw new Error(result.message);
+    return result;
+  }
+  const { seriesStyles: _styles, endpointLabels: _labels, ...shared } = revenueSpec;
+  const encoding = revenueSpec.encoding;
+
+  it('Line to Grouped column keeps layout and drops line styles, and Line again draws without them', () => {
+    const columns = choose(newProject(revenueSpec), 'grouped-column');
+    expect(columns.label).toBe('Change chart type to Grouped column');
+    expect(columns.project.spec).toEqual({
+      ...shared,
+      mark: 'bar',
+      encoding: { ...encoding, y: { ...encoding.y, stack: null } },
+    });
+    const lines = choose(columns.project, 'line');
+    expect(lines.label).toBe('Change chart type to Line');
+    expect(lines.project.spec).toEqual(shared);
+  });
+
+  it('Line to Stacked area keeps end labels and an authored responsive rule but not line styles', () => {
+    const responsive = { preserveEnd: false, labelSummary: false };
+    const area = choose(newProject({ ...revenueSpec, responsive }), 'stacked-area');
+    const { chromeLayout, endpointLabels, seriesStyles } = chart(area.project);
+    expect({
+      chromeLayout,
+      responsive: chart(area.project).responsive,
+      endpointLabels,
+      seriesStyles,
+    }).toEqual({
+      chromeLayout: 'grow',
+      responsive,
+      endpointLabels: { format: '$,.0f' },
+      seriesStyles: undefined,
+    });
+  });
+
+  it('Line to Line with a new Group by keeps styles only for series still drawn', () => {
+    const table = newChartFromText(
+      'date,company,alternate,value\n2019-01-01,A,A,100\n2020-01-01,B,D,200',
+    );
+    const project = apply(table, {
+      name: 'chartType.choose',
+      input: {
+        type: 'line',
+        assignment: { labels: ['date'], values: ['value'], groupBy: ['company'] },
+      },
+    });
+    const styled = updateSpec(project, {
+      ...chart(project),
+      seriesStyles: { A: { lineStyle: 'dashed' }, B: { lineStyle: 'dotted' } },
+    });
+    const next = apply(styled, {
+      name: 'chartType.choose',
+      input: {
+        type: 'line',
+        assignment: { labels: ['date'], values: ['value'], groupBy: ['alternate'] },
+      },
+    });
+    expect(chart(next).seriesStyles).toEqual({ A: { lineStyle: 'dashed' } });
   });
 });

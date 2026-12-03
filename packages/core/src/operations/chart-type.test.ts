@@ -29,10 +29,11 @@ describe('Chart type operations', () => {
     if (!def) throw new Error('Missing grouped bar');
     expect(result).toEqual({
       ok: true,
-      project: updateSpec(
-        project,
-        def.build(project.spec, { labels: ['year'], values: ['revenue'], groupBy: ['company'] }),
-      ),
+      project: updateSpec(project, {
+        ...def.build(project.spec, { labels: ['year'], values: ['revenue'], groupBy: ['company'] }),
+        // The build starts from compose's defaults; the authored layout carries over.
+        chromeLayout: 'grow',
+      }),
       label: 'Change chart type to Grouped bar',
     });
     expect(result.project.chartType).toBe('grouped-bar');
