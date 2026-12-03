@@ -18,6 +18,29 @@ function sample(value: unknown): string {
   return JSON.stringify(value) ?? String(value);
 }
 
+/** OpenData's storage types, named the way the Data step names column types. */
+const TYPE_LABELS: Record<string, string> = {
+  string: 'Text',
+  text: 'Text',
+  varchar: 'Text',
+  integer: 'Number',
+  int: 'Number',
+  bigint: 'Number',
+  float: 'Number',
+  double: 'Number',
+  decimal: 'Number',
+  number: 'Number',
+  date: 'Date',
+  datetime: 'Date',
+  timestamp: 'Date',
+  boolean: 'Yes or no',
+};
+
+/** A column type as a reader names it; unknown types are shown as OpenData sends them. */
+function typeLabel(type: string): string {
+  return TYPE_LABELS[type.toLowerCase()] ?? type;
+}
+
 /** Renders the selected dataset and its chart action. */
 export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDetailProps) {
   const date = dataset.lastUpdated && new Date(dataset.lastUpdated);
@@ -40,9 +63,14 @@ export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDeta
       <h2 className="type-headline-small text-ink">{dataset.name}</h2>
       <div className="flex justify-between gap-3 type-body text-ink-2">
         <span>{dataset.agency ?? dataset.provider.toUpperCase()}</span>
-        <Button variant="text" href={dataset.pageUrl} target="_blank" rel="noopener noreferrer">
+        <a
+          className="text-ink underline focus-visible:focus-ring"
+          href={dataset.pageUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           View on OpenData
-        </Button>
+        </a>
       </div>
       <dl className="grid gap-1 border-y border-line py-3">
         {facts
@@ -95,7 +123,7 @@ export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDeta
                     <td className="truncate type-code" title={column.name}>
                       {column.name}
                     </td>
-                    <td>{column.type}</td>
+                    <td>{typeLabel(column.type)}</td>
                     <td className="truncate type-code text-muted" title={values}>
                       {values}
                     </td>
@@ -107,7 +135,7 @@ export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDeta
         </div>
       )}
       <div>
-        <Button isDisabled={disabled} onPress={onUse}>
+        <Button variant="primary" isDisabled={disabled} onPress={onUse}>
           {pending ? 'Creating chart' : 'Use this dataset'}
         </Button>
         <p className="type-caption text-muted">

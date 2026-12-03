@@ -65,10 +65,10 @@ test('ten rows show full and sparse summaries, and keyboard selection updates th
     temporal_granularity: 'Yearly',
     geographic_scope: 'States',
     columns: [
-      { name: 'state', type: 'Text', sample_values: ['Alabama', 'Alaska', 'Arizona', 'Iowa'] },
+      { name: 'state', type: 'string', sample_values: ['Alabama', 'Alaska', 'Arizona', 'Iowa'] },
       { name: 'year', type: 'Date', sample_values: [2020, 2021] },
-      { name: 'rent', type: 'Number', sample_values: [1200] },
-      { name: 'unit', type: 'Text', sample_values: ['USD'] },
+      { name: 'rent', type: 'integer', sample_values: [1200] },
+      { name: 'unit', type: 'VARCHAR', sample_values: ['USD'] },
       { name: 'extra', type: 'Text', sample_values: [{ a: 1 }] },
     ],
   };
