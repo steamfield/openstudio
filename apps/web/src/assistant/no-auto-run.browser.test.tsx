@@ -106,7 +106,7 @@ async function waiting(studio: Studio, model: { bodies: unknown[] }, selected = 
   await expect.element(request).toHaveFocus();
   await expect
     .element(composer.getByText(`Dataset: ${DATASET.name}`, { exact: true }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
   await expect
     .element(composer.getByRole('button', { name: `Model: ${selected}`, exact: true }))
     .toHaveTextContent(selected);
@@ -138,15 +138,12 @@ it('connects both services from a dataset and waits with the question focused in
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const composer = await waiting(studio, model);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
-  await expect.element(panel.getByText('Done', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   expect(getComputedStyle(composer.element()).backgroundColor).toBe(
     getComputedStyle(panel.element()).backgroundColor,
   );
-  expect(
-    getComputedStyle(composer.getByText(`Dataset: ${DATASET.name}`, { exact: true }).element())
-      .color,
-  ).toBe('rgb(107, 107, 102)');
 });
 
 it('already connected services wait and Send carries the edited question with the full find-data prompt', async () => {
@@ -185,7 +182,8 @@ it.each([
   const studio = await buildFindDataChart();
   if (path === 'disconnect') {
     await waiting(studio, model);
-    await studio.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await studio.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+    await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
     await expect
       .element(studio.getByRole('button', { name: 'Connect OpenData', exact: true }))
       .toBeVisible();
@@ -261,12 +259,29 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await waiting(studio, model, 'Choose a model');
   const draft = studio.getByRole('textbox', { name: 'Request', exact: true });
   await draft.fill('Only rents in 2025');
-  await studio.getByRole('button', { name: 'Model: Choose a model', exact: true }).click();
+  const steps = studio.getByRole('region', { name: 'Find data steps' });
+  await expect
+    .element(steps.getByRole('listitem').first())
+    .toHaveTextContent('OpenData, done, ConnectedDisconnect');
+  await expect
+    .element(steps.getByRole('listitem').nth(1))
+    .toHaveTextContent(
+      '2Model, current step, OpenRouter connectedChoose the model that will write the query. You can change it later from the composer.Choose a model Other modelShared model',
+    );
+  await expect
+    .element(studio.getByRole('region', { name: 'Describe the data' }))
+    .not.toBeInTheDocument();
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await steps.getByRole('button', { name: 'Model', exact: true }).click();
   await studio.getByRole('listbox').getByRole('option', { name: LABEL, exact: true }).click();
   await expect.element(draft).toHaveValue('Only rents in 2025');
   await expect
     .element(studio.getByRole('button', { name: `Model: ${LABEL}`, exact: true }))
     .toHaveTextContent(LABEL);
+  await expect.element(steps).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText('OpenData and OpenRouter connected', { exact: true }))
+    .toBeVisible();
   expect(model.bodies).toEqual([]);
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}')).toEqual({ openrouter: CHOICE });
@@ -700,9 +715,7 @@ it('a waiting request uses the default placeholder after its question is cleared
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill('');
   await expect.element(request).toHaveValue('');
-  expect(request.element().getAttribute('placeholder')).toBe(
-    'Ask for a change, or ask about the data',
-  );
+  expect(request.element().getAttribute('placeholder')).toBe('Describe the data you need');
   expect(model.bodies).toEqual([]);
 });
 
@@ -722,9 +735,7 @@ it.each([
   );
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveAccessibleDescription(
-      `Dataset: ${DATASET.name}${choice === 'unchosen' ? ' Choose a model to send' : ''}`,
-    );
+    .toHaveAccessibleDescription(choice === 'unchosen' ? 'Choose a model to send' : '');
   expect(model.bodies).toEqual([]);
   await forgetProvider(studio);
 });

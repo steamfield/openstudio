@@ -526,8 +526,10 @@ it('renders the find-data reply as markdown through the real data session', asyn
   await sendFindData(studio);
   await expect
     .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveAttribute('placeholder', 'Ask differently');
-  await expect.element(panel.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    .toHaveAttribute('placeholder', 'Describe the data you need');
+  await expect
+    .element(panel.getByRole('button', { name: 'Ask differently', exact: true }))
+    .toBeEnabled();
   const answer = panel.getByRole('article', { name: 'Assistant reply', exact: true });
   expect(answer.element().textContent?.replace(/\s+/g, ' ').trim()).toBe(
     'Use rent data. State Year Color: #FFF.',

@@ -270,12 +270,17 @@ it.each([
     await expect
       .element(panel.getByRole('article', { name: 'Assistant reply' }))
       .toHaveTextContent(reply);
-    await expect.element(panel.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    await expect
+      .element(panel.getByRole('button', { name: 'Ask differently', exact: true }))
+      .toBeEnabled();
   }
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect
     .element(request)
-    .toHaveAttribute('placeholder', mode === 'plan' ? 'Change something' : 'Ask differently');
+    .toHaveAttribute(
+      'placeholder',
+      mode === 'plan' ? 'Change something' : 'Describe the data you need',
+    );
   await request.fill('   ');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
@@ -394,7 +399,7 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await expect
     .element(provider)
     .toHaveTextContent(
-      'Custom endpointCustom endpoint, this tab onlyThis conversation: $0.125Change providerForget key',
+      'OpenDataConnectedDisconnect OpenDataCustom endpointCustom endpoint, this tab onlyThis conversation: $0.125Change providerForget key',
     );
   await provider.getByRole('button', { name: 'Change provider', exact: true }).click();
   await expect

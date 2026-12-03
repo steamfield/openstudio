@@ -1,5 +1,5 @@
 /**
- * Icon: a Phosphor regular icon at `icon` size, inlined as SVG so it takes the
+ * Icon: a Phosphor icon at `icon` size, inlined as SVG so it takes the
  * text color. DESIGN.md allows only the names in {@link IconName}.
  */
 
@@ -7,7 +7,7 @@
  * Every icon the chrome may use: the select caret and section caret, undo and
  * redo, close, the overflow menu, the notice warning mark, a selected check,
  * the three column types (text, number, date) and the reorder list's drag
- * handle.
+ * handle, and the filled check-circle for finished setup.
  */
 export type IconName =
   | 'caret-down'
@@ -17,6 +17,7 @@ export type IconName =
   | 'close'
   | 'overflow'
   | 'warning'
+  | 'check-circle'
   | 'check'
   | 'text-t'
   | 'hash'
@@ -28,8 +29,10 @@ export type IconName =
   | 'sliders-horizontal'
   | 'stop';
 
-/** Path data from Phosphor's regular weight, all drawn in a 256 by 256 box. */
+/** Phosphor paths in a 256 box; regular except check-circle (fill, core 2.1.1). */
 const ICON_PATHS: Record<IconName, string> = {
+  'check-circle':
+    'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z',
   'chart-bar':
     'M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z',
   'paper-plane-tilt':

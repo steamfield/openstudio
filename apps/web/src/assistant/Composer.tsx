@@ -1,25 +1,11 @@
 /** Renders the request field and the controls for sending, stopping and sharing rows. */
 
-import { PROVIDERS } from '@openstudio/assistant/providers';
-import {
-  type ComponentProps,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
-import {
-  Button as AriaButton,
-  TextField as AriaTextField,
-  ButtonContext,
-  TextArea,
-} from 'react-aria-components';
-import { Field, Icon, Popover, type TextAreaProps, TextField } from '../ui';
+import { type ComponentProps, type RefObject, useCallback, useEffect, useId, useRef } from 'react';
+import { TextField as AriaTextField, ButtonContext, TextArea } from 'react-aria-components';
+import type { TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
-import { ModelPicker } from './ModelPicker';
+import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { SentPopover } from './SentPopover';
 
 /** Inputs and actions for the request region. */
@@ -150,24 +136,14 @@ export function Composer(props: ComposerProps) {
         />
       </AriaTextField>
       <div className="flex min-w-0 items-center gap-1">
-        {props.connected &&
-          (props.connected.key.provider === 'custom' ? (
-            <CustomModel
-              key={props.connected.model}
-              model={props.connected.model}
-              onChoose={props.onModel}
-              disabled={props.disabled || props.running}
-            />
-          ) : (
-            <ModelPicker
-              models={props.connected.models}
-              value={props.connected.model}
-              onChange={props.onModel}
-              isDisabled={props.disabled || props.running}
-              suggestedOrder={PROVIDERS[props.connected.key.provider].suggestedModels}
-              compact
-            />
-          ))}
+        {props.connected && (
+          <ConnectionModelPicker
+            connected={props.connected}
+            onChoose={props.onModel}
+            disabled={props.disabled || props.running}
+            compact
+          />
+        )}
         <span className="flex-1" />
         <SentPopover
           sendRows={props.sendRows}
@@ -215,51 +191,5 @@ function ComposerAction({
     <ButtonContext.Provider value={{ 'aria-describedby': descriptionId }}>
       <AssistantAction {...props} />
     </ButtonContext.Provider>
-  );
-}
-
-/** Commits an endpoint model on blur or closing the picker. */
-function CustomModel({
-  model,
-  onChoose,
-  disabled,
-}: {
-  model: string;
-  onChoose(model: string): void;
-  disabled: boolean;
-}) {
-  const [draft, setDraft] = useState(model);
-  const label = model || 'Choose a model';
-  const commit = () => {
-    if (draft.trim()) onChoose(draft.trim());
-    else setDraft(model);
-  };
-  return (
-    <Popover
-      label="Model"
-      onOpenChange={(open) => {
-        if (!open) commit();
-      }}
-      trigger={
-        <AriaButton
-          aria-label={`Model: ${label}`}
-          isDisabled={disabled}
-          className={`type-caption flex h-control min-w-0 max-w-40 cursor-pointer items-center gap-1 px-1 ${model ? 'text-ink-2' : 'text-accent'} data-focus-visible:focus-ring data-disabled:text-muted`}
-        >
-          <span className="truncate">{label}</span>
-          <Icon name="caret-down" />
-        </AriaButton>
-      }
-    >
-      <Field label="Model" layout="stack" help="Untested. The model must support tool calls.">
-        <TextField
-          label="Model"
-          value={draft}
-          onChange={setDraft}
-          isDisabled={disabled}
-          onBlur={commit}
-        />
-      </Field>
-    </Popover>
   );
 }

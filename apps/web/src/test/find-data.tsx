@@ -310,7 +310,7 @@ export async function renderFindDataSession({
 /** Starts at the actual public-data page, so the app sets history.state after changing the hash. */
 export async function buildFindDataChart() {
   const { renderStudio } = await import('./studio');
-  const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1440, height: 900 } });
+  const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1280, height: 900 } });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();

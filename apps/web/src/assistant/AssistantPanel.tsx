@@ -57,6 +57,21 @@ export default function AssistantPanel({
         session.findData(resume.request);
     },
   });
+  const [openDataDisconnected, setOpenDataDisconnected] = useState(false);
+  function disconnectOpenData() {
+    void openData.disconnect().then((forgot) => {
+      if (forgot) {
+        session.stop();
+        setOpenDataDisconnected(true);
+      }
+    });
+  }
+  useEffect(() => {
+    if (openDataDisconnected && !view.running && view.findData) {
+      setOpenDataDisconnected(false);
+      session.findData(view.findData.request);
+    }
+  }, [openDataDisconnected, view.running, view.findData, session]);
   const findingData = Boolean(view.findData);
   const wasFindingData = useRef(findingData);
   const clearOpenDataStatus = openData.clearStatus;
@@ -65,6 +80,7 @@ export default function AssistantPanel({
     wasFindingData.current = findingData;
   }, [findingData, clearOpenDataStatus]);
   const [draft, setDraft] = useState('');
+  const lastDataRequest = useRef<string | undefined>(undefined);
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
   const appliedRequestKey = useRef<string | null>(null);
@@ -148,6 +164,7 @@ export default function AssistantPanel({
     checks,
   };
   function send() {
+    if (view.findData) lastDataRequest.current = draft;
     if (view.findData?.needs === 'send') session.sendFindData(draft);
     else if (view.findData) session.reviseProposal(draft.trim());
     else session.send(draft.trim(), context);
@@ -230,6 +247,8 @@ export default function AssistantPanel({
             view={view}
             connected={connected}
             session={session}
+            openData={openData.line}
+            onDisconnectOpenData={disconnectOpenData}
             onChange={() => startChange(connected.key)}
           />
         )}
@@ -254,6 +273,11 @@ export default function AssistantPanel({
           view={view}
           session={session}
           changing={changing}
+          onDisconnect={disconnectOpenData}
+          onRequest={(text) => {
+            setDraft(text ?? lastDataRequest.current ?? view.findData?.request.question ?? '');
+            setRequestFocusKey(crypto.randomUUID());
+          }}
           onCancel={cancelChange}
           onSignInStart={signIn.clearError}
           onRememberError={signIn.setRememberError}
@@ -352,10 +376,10 @@ export default function AssistantPanel({
           }
           onChange={setDraft}
           placeholder={
-            view.findData && !waiting
+            view.findData
               ? view.findData.proposal
                 ? 'Change something'
-                : 'Ask differently'
+                : 'Describe the data you need'
               : undefined
           }
           onSuggest={
@@ -370,7 +394,6 @@ export default function AssistantPanel({
           blocked={
             !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined
           }
-          context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
           disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}
           refocusAfterRun={!findingData && !view.candidates}

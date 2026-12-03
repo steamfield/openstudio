@@ -2,24 +2,24 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatAppRoute } from '../app/routes';
 import type { useConnectOpenData } from '../opendata/useConnectOpenData';
-import { Button, Checkbox, Disclosure, Field, Notice, TextField } from '../ui';
+import { Button, Checkbox, Disclosure, Field, Icon, Notice, TextField } from '../ui';
 import {
-  FIND_DATA_DONE_COPY,
-  FIND_DATA_MODEL_COPY,
-  findDataPrivacyCopy,
   OPENDATA_GET_KEY_COPY,
   OPENDATA_KEY_COPY,
   OPENDATA_PASTE_COPY,
-  OPENDATA_SETUP_COPY,
   REMEMBER_DEVICE_COPY,
 } from './assistant-copy';
 import type { AssistantSession, AssistantView } from './assistant-session';
+import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { DataPlanCard } from './DataPlanCard';
+import { DescribeData } from './DescribeData';
 import { FindDataSteps } from './FindDataSteps';
 import { rememberAllowed } from './keys/vault';
 import { ReplyText } from './ReplyText';
 import { SetupCard } from './SetupCard';
+import { SetupStep } from './SetupStep';
 
 /** Connects an OpenData key without exposing it in the request. */
 function OpenDataKeyForm({
@@ -112,6 +112,8 @@ export function FindDataPanel({
   onSignInStart,
   onRememberError,
   save,
+  onDisconnect,
+  onRequest,
 }: {
   openData: ReturnType<typeof useConnectOpenData>;
   view: AssistantView;
@@ -121,10 +123,11 @@ export function FindDataPanel({
   onSignInStart(): void;
   onRememberError(message: string | undefined): void;
   save(): Promise<boolean>;
+  onDisconnect(): void;
+  onRequest(text?: string): void;
 }) {
   const [importing, setImporting] = useState(false);
   const [pasting, setPasting] = useState(false);
-  const [disconnected, setDisconnected] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
   const data = view.findData;
@@ -138,12 +141,6 @@ export function FindDataPanel({
       return () => cancelAnimationFrame(frame);
     }
   }, [data?.needs]);
-  useEffect(() => {
-    if (disconnected && !view.running && data) {
-      setDisconnected(false);
-      session.findData(data.request);
-    }
-  }, [disconnected, view.running, data, session]);
   const refreshOpenData = openData.refresh;
   useEffect(() => {
     if (data?.needs === 'opendata') void refreshOpenData();
@@ -153,142 +150,180 @@ export function FindDataPanel({
   const outline = useMemo(() => outlineQuery(sql ?? '', params), [sql, params]);
   if (!data) return null;
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
-  const done = Boolean(openData.line);
+  const done = Boolean(openData.line) && !openData.finishing;
+  const modelDone = Boolean(connected?.model) && !changing;
   const modelSetup = data.needs === 'model' || changing;
+  const ready = done && modelDone && data.needs !== 'opendata' && data.needs !== 'model';
+  const noPlan = Boolean(
+    data.completed && !data.running && !data.proposal && !data.error && !data.needs,
+  );
+  const provider = connected ? PROVIDERS[connected.key.provider].label : 'your model provider';
+  const openDataStatus = openData.line?.email ? `Connected as ${openData.line.email}` : 'Connected';
   const setup = Boolean(data.needs && data.needs !== 'send') || changing;
   const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
-      <section ref={stepsRef} tabIndex={-1} aria-label="Find data steps">
-        <ol className="flex flex-col gap-3 p-3">
-          <li className="flex gap-2">
-            <span className="type-body-strong">1</span>
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <h3 className="type-body-strong text-ink">OpenData</h3>
-              {!done && (
-                <a
-                  className="type-body text-ink-2 underline focus-visible:focus-ring"
-                  href="https://tryopendata.ai/sign-up"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {OPENDATA_SETUP_COPY}
-                </a>
-              )}
-              {done && !openData.finishing && (
+      {ready ? (
+        <output className="flex h-control min-w-0 items-center gap-2 border-b border-line px-3 text-ink">
+          <Icon name="check-circle" />
+          <p
+            className="type-caption truncate text-ink-2"
+            title={`OpenData and ${provider} connected`}
+          >
+            OpenData and {provider} connected
+          </p>
+        </output>
+      ) : (
+        <section ref={stepsRef} tabIndex={-1} aria-label="Find data steps">
+          <ol className="flex flex-col gap-4 p-3">
+            <SetupStep
+              number={1}
+              title="OpenData"
+              state={done && data.needs !== 'opendata' ? 'done' : 'current step'}
+              status={done ? openDataStatus : undefined}
+              action={
+                done ? (
+                  <Button variant="ghost" isDisabled={view.readOnly} onPress={onDisconnect}>
+                    Disconnect
+                  </Button>
+                ) : undefined
+              }
+            >
+              {(!done || data.needs === 'opendata') && (
                 <>
-                  <p className="type-caption break-words text-muted">
-                    {openData.line?.email
-                      ? `Connected to OpenData as ${openData.line.email}`
-                      : 'Connected to OpenData'}
-                  </p>
-                  <div>
-                    <Button
-                      variant="text"
-                      isDisabled={view.readOnly}
-                      onPress={() => {
-                        void openData.disconnect().then((forgot) => {
-                          if (forgot) {
-                            session.stop();
-                            setDisconnected(true);
-                          }
-                        });
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  </div>
+                  {openData.finishing ? (
+                    <p className="type-body text-ink-2">Finishing OpenData connection</p>
+                  ) : view.readOnly ? (
+                    <p className="type-caption text-muted">This chart is read-only in this tab.</p>
+                  ) : data.needs === 'opendata' ? (
+                    <>
+                      <p className="type-body text-ink-2">
+                        A free OpenData account finds and queries public datasets.
+                      </p>
+                      {openData.waiting ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="type-body text-ink-2">Waiting for OpenData</p>
+                          <Button onPress={openData.cancel}>Cancel</Button>
+                        </div>
+                      ) : (
+                        <div>
+                          <Button
+                            variant={modelSetup ? 'secondary' : 'primary'}
+                            onPress={() => {
+                              focusAfterConnect.current = true;
+                              void openData.start();
+                            }}
+                          >
+                            Connect OpenData
+                          </Button>
+                        </div>
+                      )}
+                      {openData.blocked && (
+                        <Button onPress={() => void openData.sameTab()}>Connect in this tab</Button>
+                      )}
+                      {!openData.waiting && (
+                        <Disclosure
+                          label="Paste a key instead"
+                          isExpanded={pasting}
+                          onExpandedChange={setPasting}
+                        >
+                          <OpenDataKeyForm
+                            view={view}
+                            session={session}
+                            onConnected={openData.refresh}
+                            onConnecting={() => {
+                              focusAfterConnect.current = true;
+                            }}
+                          />
+                        </Disclosure>
+                      )}
+                    </>
+                  ) : null}
+                  {data.needs === 'opendata' && data.error && !keyFormVisible && (
+                    <Notice tone="danger" title={data.error} />
+                  )}
                 </>
               )}
-              {openData.finishing ? (
-                <p className="type-body text-muted">Finishing OpenData connection</p>
-              ) : view.readOnly ? (
-                <p className="type-caption text-muted">This chart is read-only in this tab.</p>
-              ) : data.needs === 'opendata' ? (
-                <>
-                  {openData.waiting ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="type-body text-muted">Waiting for OpenData</p>
-                      <Button onPress={openData.cancel}>Cancel</Button>
-                    </div>
-                  ) : (
-                    <div>
-                      <Button
-                        variant={modelSetup ? 'secondary' : 'primary'}
-                        onPress={() => {
-                          focusAfterConnect.current = true;
-                          void openData.start();
-                        }}
-                      >
-                        Connect OpenData
-                      </Button>
-                    </div>
-                  )}
-                  {openData.blocked && (
-                    <Button onPress={() => void openData.sameTab()}>Connect in this tab</Button>
-                  )}
-                  {!openData.waiting && (
-                    <Disclosure
-                      label="Paste a key instead"
-                      isExpanded={pasting}
-                      onExpandedChange={setPasting}
-                    >
-                      <OpenDataKeyForm
-                        view={view}
-                        session={session}
-                        onConnected={openData.refresh}
-                        onConnecting={() => {
-                          focusAfterConnect.current = true;
-                        }}
-                      />
-                    </Disclosure>
-                  )}
-                </>
-              ) : null}
-              {data.needs === 'opendata' && data.error && !keyFormVisible && (
-                <Notice tone="danger" title={data.error} />
-              )}
-              {openData.notice && <p className="type-body text-muted">{openData.notice}</p>}
+              {openData.notice && <p className="type-caption text-muted">{openData.notice}</p>}
               {openData.error && <Notice tone="danger" title={openData.error} />}
-            </div>
-          </li>
-          <li className="flex gap-2">
-            <span className="type-body-strong">2</span>
-            <div className="min-w-0 flex-1">
-              <h3 className="type-body-strong">{FIND_DATA_MODEL_COPY}</h3>
-              {connected && !changing && (
-                <p className="type-caption text-muted">{FIND_DATA_DONE_COPY}</p>
+            </SetupStep>
+            <SetupStep
+              number={2}
+              title="Model"
+              state={modelDone ? 'done' : done ? 'current step' : 'not started'}
+              status={
+                connected && (done || modelDone) && !changing
+                  ? modelDone
+                    ? `${provider} · ${connected.models.find((model) => model.id === connected.model)?.label ?? connected.model}`
+                    : `${provider} connected`
+                  : undefined
+              }
+            >
+              {done && connected && !connected.model && !changing ? (
+                <>
+                  <p className="type-body text-ink-2">
+                    Choose the model that will write the query. You can change it later from the
+                    composer.
+                  </p>
+                  <ConnectionModelPicker
+                    connected={connected}
+                    onChoose={session.chooseModel}
+                    disabled={view.readOnly || view.running}
+                  />
+                </>
+              ) : (
+                modelSetup && (
+                  <SetupCard
+                    intro="findData"
+                    onCancel={changing ? onCancel : undefined}
+                    onSignInStart={onSignInStart}
+                    onRememberError={onRememberError}
+                    view={view}
+                    session={session}
+                    save={save}
+                  />
+                )
               )}
-              {modelSetup && (
-                <SetupCard
-                  intro="findData"
-                  onCancel={changing ? onCancel : undefined}
-                  onSignInStart={onSignInStart}
-                  onRememberError={onRememberError}
-                  view={view}
-                  session={session}
-                  save={save}
-                />
-              )}
-            </div>
-          </li>
-        </ol>
-      </section>
-      <p className="type-caption px-3 pb-3 text-muted">
-        {findDataPrivacyCopy(
-          connected ? PROVIDERS[connected.key.provider].label : 'your model provider',
-        )}
-      </p>
+            </SetupStep>
+          </ol>
+        </section>
+      )}
+      {view.readOnly && done && (
+        <p className="type-caption p-3 text-muted">This chart is read-only in this tab.</p>
+      )}
+      {ready && openData.notice && (
+        <p className="type-caption px-3 text-muted">{openData.notice}</p>
+      )}
+      {ready && openData.error && (
+        <div className="px-3">
+          <Notice tone="danger" title={openData.error} />
+        </div>
+      )}
       <FindDataSteps steps={data.steps} running={data.running} />
       {data.reply && (
-        <article aria-label="Assistant reply" className="px-3 pb-3">
+        <article aria-label="Assistant reply" className="p-3">
           <ReplyText text={data.reply} />
         </article>
       )}
-      {data.completed && !data.running && !data.proposal && !data.error && !data.needs && (
-        <div className="px-3 pb-3">
-          <Button isDisabled={view.readOnly || setup} onPress={session.retryFindData}>
-            Retry
+      {ready && (data.needs === 'send' || noPlan) && (
+        <DescribeData
+          summary={data.request.summary}
+          provider={provider}
+          disabled={view.readOnly}
+          onRequest={onRequest}
+        />
+      )}
+      {noPlan && (
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+          <Button isDisabled={view.readOnly || setup} onPress={() => onRequest()}>
+            Ask differently
+          </Button>
+          <Button
+            variant="text"
+            isDisabled={view.readOnly}
+            href={formatAppRoute({ name: 'new', view: 'find', q: data.request.question })}
+          >
+            Find other data
           </Button>
         </div>
       )}

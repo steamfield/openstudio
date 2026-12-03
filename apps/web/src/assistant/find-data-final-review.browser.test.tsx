@@ -26,8 +26,8 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
-import { CONNECT_EMAIL, connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
-import { OPENDATA_KEY_COPY, OPENDATA_SETUP_COPY, USE_DATA_COPY } from './assistant-copy';
+import { connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
+import { OPENDATA_KEY_COPY, USE_DATA_COPY } from './assistant-copy';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
 
@@ -68,7 +68,7 @@ it('shows expiry outside the paste disclosure and clears it after reconnecting',
   await expect.element(panel.getByRole('alert')).toHaveTextContent(OPENDATA_EXPIRED_COPY);
   await expect.element(panel.getByLabelText(OPENDATA_KEY_COPY)).not.toBeVisible();
   await expect
-    .element(panel.getByText('Connected to OpenData', { exact: true }))
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
     .not.toBeInTheDocument();
   await panel.getByRole('button', { name: 'Paste a key instead' }).click();
   expect(
@@ -85,7 +85,7 @@ it('shows expiry outside the paste disclosure and clears it after reconnecting',
   await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
 
-it('displays a no-match reply, keeps OpenData connected and retries the original question', async () => {
+it('displays a no-match reply, keeps OpenData connected and lets the author ask differently', async () => {
   await findDataKeys();
   const reply = 'This dataset has no city-level rents. Try asking about states.';
   const model = stubFindDataModel([() => modelText(reply), ...proposalAnswers()]);
@@ -94,20 +94,27 @@ it('displays a no-match reply, keeps OpenData connected and retries the original
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText(reply, { exact: true })).toBeVisible();
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   await expect
     .element(panel.getByRole('button', { name: 'Disconnect', exact: true }))
-    .toBeEnabled();
+    .not.toBeInTheDocument();
   await expect
-    .element(panel.getByRole('link', { name: OPENDATA_SETUP_COPY }))
+    .element(panel.getByRole('link', { name: 'Sign up for OpenData (free) to use this data' }))
     .not.toBeInTheDocument();
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
   await expect
     .element(panel.getByRole('textbox', { name: 'Describe what you want to show', exact: true }))
     .not.toBeInTheDocument();
-  await panel.getByRole('button', { name: 'Retry', exact: true }).click();
+  await panel.getByRole('button', { name: 'Ask differently', exact: true }).click();
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-  expect(model.bodies[1].messages).toEqual(model.bodies[0].messages);
+  expect(model.bodies[1].messages).toEqual([
+    ...model.bodies[0].messages,
+    { role: 'assistant', content: reply },
+    { role: 'user', content: QUESTION },
+  ]);
   await expect.element(panel.getByText(reply, { exact: true })).not.toBeInTheDocument();
 });
 
@@ -212,7 +219,7 @@ it('forgetting the model reopens step two while keeping the data plan', async ()
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter' }))
     .toBeVisible();
   await expect.element(panel.getByRole('region', { name: 'Data plan' })).toBeVisible();
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect.element(panel.getByText('Connected', { exact: true })).toBeVisible();
 });
 
 it.each([
@@ -232,7 +239,7 @@ it.each([
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
   await popup.reply();
   await sendFindData(studio);
-  const success = panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true });
+  const success = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
   await expect.element(success).toBeVisible();
   if (ending === 'use') await panel.getByRole('button', { name: USE_DATA_COPY }).click();
   else {
@@ -271,7 +278,9 @@ it('stops the data run inside its panel and disables Retry in a viewer', async (
   expect(signal?.aborted).toBe(true);
   const retry = panel.getByRole('button', { name: 'Retry', exact: true });
   await expect.element(retry).toBeEnabled();
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected a chart route');
   await holdChartLock(route.id, true);
@@ -390,7 +399,10 @@ it.each([
     const request = panel.getByRole('textbox', { name: 'Request', exact: true });
     await expect.element(request).toHaveValue(QUESTION);
     expect(userQuestions).toEqual([]);
-    await panel.getByRole('button', { name: 'Model: Choose a model', exact: true }).click();
+    await panel
+      .getByRole('region', { name: 'Assistant request' })
+      .getByRole('button', { name: 'Model: Choose a model', exact: true })
+      .click();
     await studio
       .getByRole('listbox')
       .getByRole('option', { name: 'Test model', exact: true })
@@ -403,12 +415,17 @@ it.each([
       [{ role: 'user', content: `${QUESTION}\n\nChosen dataset: ${DATASET.ref}\n${DATASET.name}` }],
     ]);
   } else if (kind === 'denied' || kind === 'failed' || kind === 'viewer') {
-    await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
+    if (kind !== 'viewer')
+      await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
     if (kind === 'viewer') {
       await expect
         .element(panel.getByText('This chart is read-only in this tab.', { exact: true }))
         .toBeVisible();
-      await expect.element(panel.getByText('Done', { exact: true })).toBeVisible();
+      await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+      await expect
+        .element(studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }))
+        .toBeDisabled();
+      await studio.userEvent.keyboard('{Escape}');
       await expect
         .element(panel.getByRole('button', { name: 'Retry', exact: true }))
         .not.toBeInTheDocument();
@@ -490,7 +507,7 @@ it('keeps stored OpenData connection metadata and reconnection controls after a 
   await expect
     .element(panel.getByRole('alert'))
     .toHaveTextContent('Create an account to continue.');
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  await expect.element(panel.getByText('Connected', { exact: true })).toBeVisible();
   await expect
     .element(panel.getByRole('button', { name: 'Disconnect', exact: true }))
     .toBeEnabled();
@@ -513,15 +530,16 @@ it('continues the no-match conversation with a rephrased question', async () => 
   await expect.element(input).toBeEnabled();
   expect(
     panel
-      .getByRole('button', { name: /^(Send|Retry)$/ })
+      .getByRole('button', { name: /^(Send|Ask differently)$/ })
       .elements()
       .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Retry', 'Send']);
+  ).toEqual(['Ask differently', 'Send']);
   await expect
     .poll(
       () =>
-        getComputedStyle(panel.getByRole('button', { name: 'Retry', exact: true }).element())
-          .backgroundColor,
+        getComputedStyle(
+          panel.getByRole('button', { name: 'Ask differently', exact: true }).element(),
+        ).backgroundColor,
     )
     .not.toBe(tokenColor('--accent'));
   await input.fill(rephrase);

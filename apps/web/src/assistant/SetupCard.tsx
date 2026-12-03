@@ -72,12 +72,26 @@ export function SetupCard({
     </Button>
   );
   return (
-    <div className={intro === 'findData' ? 'flex flex-col gap-3' : 'flex flex-col gap-3 p-3'}>
+    <div
+      className={
+        intro === 'findData'
+          ? 'flex flex-col gap-2 [&_h3]:type-body-strong [&_h3]:tracking-normal'
+          : 'flex flex-col gap-3 p-3'
+      }
+    >
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {signIn.waiting ? (
         <>
-          <h3 className="type-headline-small text-ink">Finish in the OpenRouter window</h3>
-          <p className="type-body-large text-ink-2">
+          <h3
+            className={
+              intro === 'findData' ? 'type-body-strong text-ink' : 'type-headline-small text-ink'
+            }
+          >
+            Finish in the OpenRouter window
+          </h3>
+          <p
+            className={intro === 'findData' ? 'type-body text-ink-2' : 'type-body-large text-ink-2'}
+          >
             Sign in there and approve the key. This panel picks it up as soon as you do.
           </p>
           <div className="self-start">
@@ -177,7 +191,11 @@ export function SetupCard({
           {rememberControl}
           {view.connectError && <Notice tone="danger" title={view.connectError} />}
           <div className="flex flex-col gap-2 border-t border-line pt-3">
-            <p className="type-body-large text-ink-2">
+            <p
+              className={
+                intro === 'findData' ? 'type-body text-ink-2' : 'type-body-large text-ink-2'
+              }
+            >
               Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on
               this computer?
             </p>
