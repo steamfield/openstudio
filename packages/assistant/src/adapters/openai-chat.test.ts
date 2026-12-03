@@ -606,6 +606,7 @@ it('lists OpenRouter tool-capable models with tested models first', async () => 
       id: 'moonshotai/kimi-k3.1-pro',
       label: 'Kimi',
       tested: true,
+      suggested: true,
       contextLength: 262144,
       pricing: { input: 0.6, output: 2.5 },
     },

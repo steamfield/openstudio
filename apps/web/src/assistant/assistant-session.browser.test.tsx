@@ -697,7 +697,7 @@ describe('createAssistantSession', () => {
     expect(harness.state().history.present).toEqual(initial);
   });
 
-  it('keeps earlier changes, names the failing tool and tells the model when an operation fails three times', async () => {
+  it('keeps earlier changes, names the failing tool and tells the model when an operation repeats its refusal', async () => {
     await deleteDB(KEYS_DATABASE);
     const initial = newProject(structuredClone(revenueSpec));
     const harness = liveEditorDeps(initial);
@@ -706,7 +706,7 @@ describe('createAssistantSession', () => {
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
-      // The recording's second turn holds only the refused note; replaying it again is the third failure.
+      // The changed empty-note input still produces the same refusal, ending on the second turn.
       const exchange = twiceFailedRecording.exchanges[Math.min(chatTurn, 1)];
       chatTurn += 1;
       return replayExchange(exchange, signal);
@@ -730,7 +730,7 @@ describe('createAssistantSession', () => {
     session.send('Set the title and add an empty note');
 
     await expect.poll(() => session.view().running).toBe(false);
-    expect(chatTurn).toBe(3);
+    expect(chatTurn).toBe(2);
     expect(harness.state().history.present.spec.chrome?.title).toBe('Temporary change');
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Set the title to “Temporary change”',
@@ -767,7 +767,7 @@ describe('createAssistantSession', () => {
       {
         role: 'assistant',
         content:
-          '[This reply ended before it finished: annotation_add failed three times; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]',
+          '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]',
       },
       { role: 'user', content: userText(afterFailure, 'Try again') },
     ]);
@@ -1327,13 +1327,13 @@ describe('session review regressions', () => {
       'Custom endpoint declined this connection request.',
     );
     expect(endingCopy({ kind: 'limit', which: 'toolCalls' }, 'custom')).toBe(
-      'Stopped at 12 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
+      'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.',
     );
     expect(endingCopy({ kind: 'limit', which: 'turns' }, 'custom')).toBe(
-      'Stopped at 10 rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
+      'Stopped at 20 rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.',
     );
     expect(endingCopy({ kind: 'limit', which: 'maxTokens' }, 'custom')).toBe(
-      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
+      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.',
     );
   });
 
@@ -1701,13 +1701,13 @@ describe('session review regressions', () => {
 });
 
 describe('fix-review regressions', () => {
-  it('keeps the failed copy when an operation fails three times before any change', async () => {
+  it('keeps the failed copy when an operation repeats its refusal before any change', async () => {
     const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
     const initialHistory = harness.state().history;
     stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
-      // The recording's second turn holds only the refused note, so three of them fail three times.
+      // Two identical empty-note refusals end the reply without applying a change.
       return replayExchange(twiceFailedRecording.exchanges[1], signal);
     });
     const session = await connectedSession(harness);

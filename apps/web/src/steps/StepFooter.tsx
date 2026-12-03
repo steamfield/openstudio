@@ -11,12 +11,14 @@ import { Button } from '../ui';
  * the Data aside, the Visualize inspector and the Publish aside, and nothing
  * else renders a "Back" or "Proceed". Proceed is primary when `primaryAction`
  * is `proceed`, and secondary while another button or a render error leads.
+ * Renders nothing when neither destination exists, as on the waiting Data step.
  */
 
 /** Back and Proceed for the current route. */
-export function StepFooter(): JSX.Element {
+export function StepFooter({ waiting = false }: { waiting?: boolean }): JSX.Element | null {
   const { route, navigate, hasData, primaryAction } = useEditor();
-  const { back, proceed } = stepFooter(route, hasData);
+  const { back, proceed } = stepFooter(route, hasData, waiting);
+  if (!back && !proceed) return null;
   return (
     <div className="sticky bottom-0 flex gap-2 border-t border-line bg-canvas p-3">
       {back && <Button onPress={() => navigate(back)}>Back</Button>}

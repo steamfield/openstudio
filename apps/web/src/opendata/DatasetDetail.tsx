@@ -1,6 +1,6 @@
 /** The selected public dataset in full, with the action that builds a chart. */
 
-import { Button } from '../ui';
+import { Button, classes, Notice } from '../ui';
 import { CoverageBar } from './CoverageBar';
 import type { DatasetSummary } from './client';
 import { updatedDate } from './updated-date';
@@ -10,6 +10,7 @@ export interface DatasetDetailProps {
   dataset: DatasetSummary;
   pending: boolean;
   disabled: boolean;
+  failure: string;
   onUse(): void;
 }
 
@@ -44,7 +45,7 @@ function typeLabel(type: string): string {
 }
 
 /** Renders the selected dataset and its chart action. */
-export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDetailProps) {
+export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: DatasetDetailProps) {
   const updated = dataset.lastUpdated && updatedDate(dataset.lastUpdated);
   const facts = [
     ['Rows', dataset.rows?.toLocaleString('en-US')],
@@ -56,90 +57,109 @@ export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDeta
   return (
     <section
       aria-label="Dataset detail"
-      className="grid content-start gap-4 border-l border-line-strong px-6 py-5"
+      className="flex min-h-0 min-w-0 w-2/5 flex-col border-l border-line-strong"
     >
-      <h2 className="type-headline-small text-ink">{dataset.name}</h2>
-      <div className="flex justify-between gap-3 type-body text-ink-2">
-        <span>{dataset.agency ?? dataset.provider.toUpperCase()}</span>
-        <a
-          className="text-ink underline focus-visible:focus-ring"
-          href={dataset.pageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          View on OpenData
-        </a>
-      </div>
-      <dl className="grid gap-1 border-y border-line py-3">
-        {facts
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label} className="flex gap-4 type-body">
-              <dt className="w-24 text-muted">{label}</dt>
-              <dd className="flex items-center gap-2 text-ink">
-                {value}
-                {label === 'Period' && dataset.periodYears && (
-                  <CoverageBar
-                    years={dataset.periodYears}
-                    from={1980}
-                    to={new Date().getFullYear()}
-                  />
-                )}
-              </dd>
-            </div>
-          ))}
-      </dl>
-      {(dataset.descriptionLayman ?? dataset.description) && (
-        <p className="type-body text-ink-2">{dataset.descriptionLayman ?? dataset.description}</p>
-      )}
-      {dataset.limitations.length > 0 && (
-        <div>
-          <h3 className="type-body-strong">Limitations</h3>
-          <ul className="list-disc pl-4 type-body text-ink-2">
-            {dataset.limitations.map((item) => (
-              <li key={item}>{item}</li>
+      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5">
+        <h2 className="type-headline-small text-ink">{dataset.name}</h2>
+        <div className="flex justify-between gap-3 type-body text-ink-2">
+          <span>{dataset.agency ?? dataset.provider.toUpperCase()}</span>
+          <a
+            className="text-ink underline focus-visible:focus-ring"
+            href={dataset.pageUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on OpenData
+          </a>
+        </div>
+        <dl className="grid gap-1 border-y border-line py-3">
+          {facts
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label} className="flex gap-4 type-body">
+                <dt className="w-24 text-muted">{label}</dt>
+                <dd className="flex items-center gap-2 text-ink">
+                  {value}
+                  {label === 'Period' && dataset.periodYears && (
+                    <CoverageBar
+                      years={dataset.periodYears}
+                      from={1980}
+                      to={new Date().getFullYear()}
+                    />
+                  )}
+                </dd>
+              </div>
             ))}
-          </ul>
+        </dl>
+        {(dataset.descriptionLayman ?? dataset.description) && (
+          <p className="type-body text-ink-2">{dataset.descriptionLayman ?? dataset.description}</p>
+        )}
+        {dataset.limitations.length > 0 && (
+          <div>
+            <h3 className="type-body-strong">Limitations</h3>
+            <ul className="list-disc pl-4 type-body text-ink-2">
+              {dataset.limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {dataset.columns.length > 0 && (
+          <div>
+            <h3 className="type-body-strong">Columns</h3>
+            <table className="w-full table-fixed text-left type-caption">
+              <thead>
+                <tr className="border-b border-line-strong">
+                  <th className="w-1/2">Name</th>
+                  <th className="w-16">Type</th>
+                  <th>Sample values</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dataset.columns.map((column) => {
+                  const values = column.sampleValues.slice(0, 3).map(sample).join(', ');
+                  return (
+                    <tr key={column.name} className="border-b border-line">
+                      <td className="truncate type-code" title={column.name}>
+                        {column.name}
+                      </td>
+                      <td className="truncate" title={typeLabel(column.type)}>
+                        {typeLabel(column.type)}
+                      </td>
+                      <td className="truncate type-code text-muted" title={values}>
+                        {values}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <footer
+        className={classes(
+          'grid shrink-0 gap-2 border-t border-line-strong bg-canvas px-6 pb-4',
+          !failure && 'pt-4',
+        )}
+      >
+        {failure && (
+          // Share the footer boundary with the notice's top rule.
+          <div className="-mt-px">
+            <Notice tone="danger" title="Could not create the chart">
+              {failure}
+            </Notice>
+          </div>
+        )}
+        <div className="justify-self-start">
+          <Button variant="primary" isDisabled={disabled} onPress={onUse}>
+            {pending ? 'Creating chart' : 'Use this dataset'}
+          </Button>
         </div>
-      )}
-      {dataset.columns.length > 0 && (
-        <div>
-          <h3 className="type-body-strong">Columns</h3>
-          <table className="w-full table-fixed text-left type-caption">
-            <thead>
-              <tr className="border-b border-line-strong">
-                <th>Name</th>
-                <th>Type</th>
-                <th>Sample values</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dataset.columns.map((column) => {
-                const values = column.sampleValues.slice(0, 3).map(sample).join(', ');
-                return (
-                  <tr key={column.name} className="border-b border-line">
-                    <td className="truncate type-code" title={column.name}>
-                      {column.name}
-                    </td>
-                    <td>{typeLabel(column.type)}</td>
-                    <td className="truncate type-code text-muted" title={values}>
-                      {values}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div>
-        <Button variant="primary" isDisabled={disabled} onPress={onUse}>
-          {pending ? 'Creating chart' : 'Use this dataset'}
-        </Button>
         <p className="type-caption text-muted">
           Opens a new chart with the assistant. Nothing is sent to a model until you send it.
         </p>
-      </div>
+      </footer>
     </section>
   );
 }

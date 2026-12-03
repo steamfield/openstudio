@@ -7,6 +7,9 @@ import { scriptedClient } from '../test/scripted-client';
 import { type ReplyEvent, type ReplyOptions, runReply } from './loop';
 import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
 
+const REFUSAL_WARNING =
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
+
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
 ];
@@ -69,6 +72,74 @@ function setup(turns: readonly (readonly TurnEvent[])[]) {
 }
 
 describe('assistant reply loop regressions', () => {
+  it('finishes after a compute filter refusal teaches the comparison key', async () => {
+    const s = setup([
+      [
+        call('bad', 'compute_rows', {
+          transforms: [{ filter: { field: 'revenue', comparison: 'gte', value: 600 } }],
+          columns: ['company', 'revenue'],
+        }),
+        done(1, 'toolCalls'),
+      ],
+      [
+        call('fixed', 'compute_rows', {
+          transforms: [{ filter: { field: 'revenue', gte: 600 } }],
+          columns: ['company', 'revenue'],
+        }),
+        done(2, 'toolCalls'),
+      ],
+      [done(3)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const refusal: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'bad',
+            name: 'compute_rows',
+            content:
+              'compute_rows failed: “transforms[0].filter” has no test: it has field, comparison, value. Put the comparison in the key, as in {"field":"revenue","gte":600}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not. A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.',
+            isError: true,
+          },
+        ],
+      },
+    };
+    const computed: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'fixed',
+            name: 'compute_rows',
+            content: JSON.stringify({
+              columns: ['company', 'revenue'],
+              rows: [{ company: 'Amazon', revenue: 638 }],
+              totalRows: 1,
+              truncated: false,
+            }),
+            isError: false,
+          },
+        ],
+      },
+    };
+
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'done' },
+      messages: [...history, user, native(1), refusal, native(2), computed, native(3)],
+      changes: [],
+    });
+    expect(s.client.requests.map(({ messages }) => messages)).toEqual([
+      [...history, user],
+      [...history, user, native(1), refusal],
+      [...history, user, native(1), refusal, native(2), computed],
+    ]);
+    expect(s.events).toEqual([]);
+    expect(s.options.project()).toEqual(before);
+  });
+
   it('allows suggest_text to cite figures from every compute_rows result in the same reply', async () => {
     const allTotal = {
       transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],
@@ -124,7 +195,7 @@ describe('assistant reply loop regressions', () => {
     });
   });
 
-  it('ends failed immediately when the same tool fails three times in one turn', async () => {
+  it('ends failed on repeated refusal messages within one turn', async () => {
     const invalid = { key: 'headline', text: 'x' };
     const s = setup([
       [
@@ -153,7 +224,7 @@ describe('assistant reply loop regressions', () => {
       messages: history,
       changes: [],
     });
-    expect(applied).toEqual(['text.set', 'text.set', 'text.set']);
+    expect(applied).toEqual(['text.set', 'text.set']);
     expect(s.events).toEqual([]);
     expect(s.client.requests).toHaveLength(1);
   });
@@ -227,7 +298,7 @@ describe('assistant reply loop regressions', () => {
   it.each([
     'compute_rows',
     'suggest_text',
-  ] as const)('reports and counts malformed JSON arguments for %s under its tool name', async (name) => {
+  ] as const)('ends on the second malformed JSON refusal for %s under its tool name', async (name) => {
     const s = setup([
       [call('a', name, '{'), done(1, 'toolCalls')],
       [call('b', name, '{'), done(2, 'toolCalls')],
@@ -245,7 +316,9 @@ describe('assistant reply loop regressions', () => {
           {
             id: 'a',
             name,
-            content: `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.`,
+            content:
+              `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.` +
+              REFUSAL_WARNING,
             isError: true,
           },
         ],
@@ -262,7 +335,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(3);
+    expect(s.client.requests).toHaveLength(2);
   });
 
   it('passes a snapshot of conversation messages to each turn request', async () => {
@@ -349,7 +422,9 @@ describe('assistant reply loop regressions', () => {
           {
             id: 'x',
             name: 'no_such_tool',
-            content: 'no_such_tool failed: Unknown tool. Call one of the tools in this request.',
+            content:
+              'no_such_tool failed: Unknown tool. Call one of the tools in this request.' +
+              REFUSAL_WARNING,
             isError: true,
           },
         ],
@@ -365,7 +440,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(3);
+    expect(s.client.requests).toHaveLength(2);
   });
 
   it('omits costUsd from usage events when the client does not report a cost', async () => {

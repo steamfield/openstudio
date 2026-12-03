@@ -16,6 +16,9 @@ import {
 } from './loop';
 import type { NativeMessage, ToolResult, TurnEvent } from './model-client';
 
+const REFUSAL_WARNING =
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
+
 const native = (turn: number): NativeMessage => ({
   provider: 'openai',
   message: { role: 'assistant', turn },
@@ -119,6 +122,60 @@ describe('find-data reply loop', () => {
     expect(s.client.requests[0].maxTokens).toBe(FIND_DATA_LIMITS.maxTokens);
   });
 
+  it.each([
+    'find_datasets',
+    'describe_dataset',
+    'preview_query',
+  ])('allows identical %s reads to execute twice', async (name) => {
+    const read = hostTool(name, async () => ({ ok: true, content: 'Fresh data' }));
+    const s = setup(
+      [[call('a', name), done(1, 'toolCalls')], [call('b', name), done(2, 'toolCalls')], [done(3)]],
+      [read.tool],
+    );
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([]);
+    expect(read.runs.map(({ input }) => input)).toEqual([{ query: 'rent' }, { query: 'rent' }]);
+    expect([1, 2].flatMap((turn) => toolResultsAfter(s, turn))).toEqual([
+      { id: 'a', name, content: 'Fresh data', isError: false },
+      { id: 'b', name, content: 'Fresh data', isError: false },
+    ]);
+  });
+
+  it('guards proposals by nested JSON values, ignoring object key order but preserving array order', async () => {
+    const propose = hostTool('propose_data');
+    const inputs = [
+      { query: { params: [null, { a: true, b: 'rent' }], sql: 'select rent' } },
+      { query: { sql: 'select rent', params: [null, { b: 'rent', a: true }] } },
+      { query: { sql: 'select rent', params: [null, { b: 'income', a: true }] } },
+      { query: { sql: 'select rent', params: [{ b: 'income', a: true }, null] } },
+    ];
+    const s = setup(
+      [
+        [...inputs.map((input, i) => call(String(i), 'propose_data', input)), done(1, 'toolCalls')],
+        [done(2)],
+      ],
+      [propose.tool],
+    );
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([]);
+    expect(propose.runs.map(({ input }) => input)).toEqual([inputs[0], inputs[2], inputs[3]]);
+    expect(toolResultsAfter(s, 1)).toEqual([
+      { id: '0', name: 'propose_data', content: 'propose_data result', isError: false },
+      {
+        id: '1',
+        name: 'propose_data',
+        content:
+          'propose_data failed: You already made that exact call in this reply. Make a different change or finish.' +
+          REFUSAL_WARNING,
+        isError: true,
+      },
+      { id: '2', name: 'propose_data', content: 'propose_data result', isError: false },
+      { id: '3', name: 'propose_data', content: 'propose_data result', isError: false },
+    ]);
+  });
+
   it('offers no tools when hostTools is missing', async () => {
     const s = setup([[done(1)]], undefined);
     expect((await runReply(s.options)).ending).toEqual({ kind: 'done' });
@@ -144,7 +201,7 @@ describe('find-data reply loop', () => {
       strangers.map((name) => ({
         id: `id-${name}`,
         name,
-        content: `${name} failed: ${UNKNOWN_TOOL}`,
+        content: `${name} failed: ${UNKNOWN_TOOL}${REFUSAL_WARNING}`,
         isError: true,
       })),
     );
@@ -193,13 +250,13 @@ describe('find-data reply loop', () => {
       {
         id: 'c1',
         name: 'find_datasets',
-        content: 'find_datasets failed: Query is empty.',
+        content: `find_datasets failed: Query is empty.${REFUSAL_WARNING}`,
         isError: true,
       },
       {
         id: 'c2',
         name: 'find_datasets',
-        content: 'find_datasets failed: Query is too long.',
+        content: `find_datasets failed: Query is too long.${REFUSAL_WARNING}`,
         isError: true,
       },
       { id: 'c3', name: 'find_datasets', content: 'found it', isError: false },
@@ -211,7 +268,7 @@ describe('find-data reply loop', () => {
     ]);
   });
 
-  it('ends failed on the third refusal in a row from one tool, naming the tool and its last message', async () => {
+  it('ends failed on the second identical refusal from one tool, naming the tool and its last message', async () => {
     const search = hostTool('find_datasets', async () => ({
       ok: false,
       message: 'Query is empty.',
@@ -234,7 +291,7 @@ describe('find-data reply loop', () => {
       messages: [],
       changes: [],
     });
-    expect(search.runs).toHaveLength(3);
+    expect(search.runs.map(({ input }) => input)).toEqual([{ query: 'rent' }, { query: 'rent' }]);
     expect(s.client.requests).toHaveLength(1);
   });
 
@@ -349,7 +406,8 @@ describe('find-data reply loop', () => {
         id: 'c1',
         name: 'find_datasets',
         content:
-          "find_datasets failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.",
+          "find_datasets failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema." +
+          REFUSAL_WARNING,
         isError: true,
       },
     ]);
@@ -434,7 +492,7 @@ describe('hostTools outside find-data mode', () => {
       {
         id: 'c1',
         name: 'find_datasets',
-        content: `find_datasets failed: ${UNKNOWN_TOOL}`,
+        content: `find_datasets failed: ${UNKNOWN_TOOL}${REFUSAL_WARNING}`,
         isError: true,
       },
     ]);

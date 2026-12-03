@@ -11,6 +11,106 @@ import { checkDraftingCall, checkFigures } from './figures';
 import { parseSuggestInput, SUGGEST_TOOL } from './suggest';
 
 it.each([
+  {
+    filter: { field: 'year', comparison: 'gte', value: 1990 },
+    keys: 'field, comparison, value',
+    example: '{"field":"year","gte":1990}',
+  },
+  {
+    filter: { field: 'state', operator: '=', value: 'Texas' },
+    keys: 'field, operator, value',
+    example: '{"field":"state","equal":"Texas"}',
+  },
+  { filter: { field: 'year' }, keys: 'field', example: '{"field":"year","gte":1990}' },
+  {
+    filter: { field: 'Visits', operator: '>=' },
+    keys: 'field, operator',
+    example: '{"field":"year","gte":1990}',
+  },
+  {
+    filter: { operator: '>=', value: 4 },
+    keys: 'operator, value',
+    example: '{"field":"year","gte":1990}',
+  },
+  { filter: {}, keys: 'no keys', example: '{"field":"year","gte":1990}' },
+  {
+    filter: {
+      and: [
+        { field: 'state', equal: 'Texas' },
+        { field: 'year', comparison: 'gte', value: 1990 },
+      ],
+    },
+    path: 'transforms[0].filter.and[1]',
+    keys: 'field, comparison, value',
+    example: '{"field":"year","gte":1990}',
+  },
+  ...[
+    ['>=', 'gte'],
+    ['>', 'gt'],
+    ['<=', 'lte'],
+    ['<', 'lt'],
+    ['==', 'equal'],
+    ['===', 'equal'],
+    ['eq', 'equal'],
+    ['equal', 'equal'],
+    ['lt', 'lt'],
+    ['lte', 'lte'],
+    ['gt', 'gt'],
+  ].map(([operator, key]) => ({
+    filter: { field: 'year', operator, value: 2000 },
+    keys: 'field, operator, value',
+    example: `{"field":"year","${key}":2000}`,
+  })),
+  {
+    filter: { field: 'state', op: 'in', value: ['Texas', 'Ohio'] },
+    keys: 'field, op, value',
+    example: '{"field":"state","oneOf":["Texas","Ohio"]}',
+  },
+  {
+    filter: { field: 'year', op: 'range', value: [1990, 2000] },
+    keys: 'field, op, value',
+    example: '{"field":"year","range":[1990,2000]}',
+  },
+  {
+    filter: { field: 'year', op: 'valid', value: false },
+    keys: 'field, op, value',
+    example: '{"field":"year","valid":false}',
+  },
+  {
+    filter: { field: 'state', op: 'oneOf', value: ['Texas'] },
+    keys: 'field, op, value',
+    example: '{"field":"state","oneOf":["Texas"]}',
+  },
+  ...['unknown', 'constructor', 42, null, ''].map((operator) => ({
+    filter: { field: 'year', operator, value: 2000 },
+    keys: 'field, operator, value',
+    example: '{"field":"year","gte":1990}',
+  })),
+  {
+    filter: { field: 'year', operator: '>=' },
+    keys: 'field, operator',
+    example: '{"field":"year","gte":1990}',
+  },
+  {
+    filter: { field: 'year', operator: '>=', comparison: '<', value: 2000 },
+    keys: 'field, operator, comparison, value',
+    example: '{"field":"year","gte":1990}',
+  },
+])('teaches the comparison key for a filter with no test: $filter', ({
+  filter,
+  keys,
+  example,
+  ...rest
+}) => {
+  const path = 'path' in rest ? rest.path : 'transforms[0].filter';
+  expect(() => parseComputeInput({ transforms: [{ filter }] })).toThrowError(
+    new OperationInputError(
+      `“${path}” has no test: it has ${keys}. Put the comparison in the key, as in ${example}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.`,
+    ),
+  );
+});
+
+it.each([
   { transform: null, field: 'transform' },
   { transform: { filter: { and: 42 } }, field: 'filter.and' },
   { transform: { calculate: { op: 'eval', field: 'Visits' }, as: 'value' }, field: 'op' },
@@ -214,7 +314,7 @@ it.each([
   {
     transform: { filter: { field: 'Visits' } },
     message:
-      '“transforms[0].filter” has no test. Give one of equal, lt, lte, gt, gte, range, oneOf or valid with "field", or combine filters with and, or, not.',
+      '“transforms[0].filter” has no test: it has field. Put the comparison in the key, as in {"field":"year","gte":1990}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.',
   },
   {
     transform: { calculate: { op: '+', field: 'Visits' }, as: 'derived' },
@@ -316,7 +416,7 @@ it('[8,10] documents filter grammar and temporal units', () => {
   const description =
     COMPUTE_TOOL.input.properties?.transforms?.items?.oneOf?.[0]?.properties?.filter?.description;
   expect(description).toBe(
-    'Use { field, comparison } with exactly one of equal, lt, lte, gt, gte, range, oneOf, valid. Combine predicates with { and: [...] }, { or: [...] }, or { not: predicate }. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: day|week|month|quarter|year }.',
+    '{"field":"year","gte":1990} or {"and":[{"field":"year","gte":1990},{"field":"state","equal":"Texas"}]}. Put exactly one comparison in the key with field, or combine predicates with and, or, not. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: day|week|month|quarter|year }.',
   );
   expect(COMPUTE_TOOL.description).toMatch(/month.*0 to 11.*day.*0.*Sunday/);
 });

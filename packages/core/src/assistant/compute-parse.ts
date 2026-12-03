@@ -19,7 +19,76 @@ import {
 } from '../operations/define';
 import { OperationInputError } from '../operations/types';
 import type { ComputeInput, ComputeTransform } from './compute';
-import { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS, TRANSFORM_SHAPES } from './compute-schema';
+/** Accepted computation arithmetic. */
+export const ARITHMETIC = [
+  '+',
+  '-',
+  '*',
+  '/',
+  'abs',
+  'round',
+  'floor',
+  'ceil',
+  'log',
+  'sqrt',
+] as const;
+/** Accepted computation aggregates. */
+export const AGGREGATES = [
+  'count',
+  'sum',
+  'mean',
+  'median',
+  'min',
+  'max',
+  'variance',
+  'stdev',
+  'distinct',
+  'q1',
+  'q3',
+] as const;
+/** Accepted computation analytics. */
+export const ANALYTICS = [
+  'lag',
+  'lead',
+  'diff',
+  'pct_change',
+  'cumsum',
+  'rank',
+  'first_value',
+] as const;
+/** Accepted computation time units. */
+export const TIME_UNITS = [
+  'year',
+  'quarter',
+  'month',
+  'week',
+  'day',
+  'dayofyear',
+  'date',
+  'hours',
+  'minutes',
+  'seconds',
+  'milliseconds',
+  'yearmonth',
+  'yearmonthdate',
+  'monthdate',
+  'hoursminutes',
+] as const;
+/** Relative offsets accepted by ordered comparisons and range bounds. */
+export const RELATIVE_TIME_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+// Keys of an object, not a string list: core's boundary check reads that quoted key as the browser global.
+const TRANSFORMS = {
+  filter: true,
+  calculate: true,
+  aggregate: true,
+  joinaggregate: true,
+  window: true,
+  timeUnit: true,
+  bin: true,
+  fold: true,
+} as const;
+/** Transform keys accepted by the parser and described by the tool schema. */
+export const TRANSFORM_KEYS = Object.keys(TRANSFORMS) as (keyof typeof TRANSFORMS)[];
 
 const ANALYTIC_KEY = Object.keys({ window: true })[0];
 const COMPARISONS = ['equal', 'lt', 'lte', 'gt', 'gte', 'range', 'oneOf', 'valid'];
@@ -82,8 +151,41 @@ function comparison(value: unknown, path: string): number | RelativeTimeRef {
   return {
     anchor: choice(relative.anchor, `${path}.anchor`, ['min', 'max']),
     offset: number(relative.offset, `${path}.offset`),
-    unit: choice(relative.unit, `${path}.unit`, ['day', 'week', 'month', 'quarter', 'year']),
+    unit: choice(relative.unit, `${path}.unit`, RELATIVE_TIME_UNITS),
   };
+}
+
+function predicateExample(input: Record<string, unknown>): string {
+  const field = typeof input.field === 'string' && input.field.trim() ? input.field : undefined;
+  const operators = ['comparison', 'operator', 'op'].filter((key) => key in input);
+  const aliases: Record<string, string> = {
+    equal: 'equal',
+    eq: 'equal',
+    '=': 'equal',
+    '==': 'equal',
+    '===': 'equal',
+    lt: 'lt',
+    '<': 'lt',
+    lte: 'lte',
+    '<=': 'lte',
+    gt: 'gt',
+    '>': 'gt',
+    gte: 'gte',
+    '>=': 'gte',
+    range: 'range',
+    oneOf: 'oneOf',
+    in: 'oneOf',
+    valid: 'valid',
+  };
+  const operator = operators.length === 1 ? input[operators[0]] : undefined;
+  if (
+    field !== undefined &&
+    typeof operator === 'string' &&
+    Object.hasOwn(aliases, operator) &&
+    input.value !== undefined
+  )
+    return JSON.stringify({ field, [aliases[operator]]: input.value });
+  return JSON.stringify({ field: 'year', gte: 1990 });
 }
 
 function predicate(value: unknown, path: string): FilterPredicate {
@@ -96,7 +198,7 @@ function predicate(value: unknown, path: string): FilterPredicate {
   );
   if (tests.length === 0)
     throw new OperationInputError(
-      `“${path}” has no test. Give one of ${spoken(COMPARISONS, 'or')} with "field", or combine filters with and, or, not.`,
+      `“${path}” has no test: it has ${Object.keys(input).join(', ') || 'no keys'}. Put the comparison in the key, as in ${predicateExample(input)}, using one of ${spoken(COMPARISONS, 'or')}, or combine filters with and, or, not.`,
     );
   if (tests.length > 1) {
     const field = typeof input.field === 'string' ? input.field : 'column';
@@ -235,7 +337,7 @@ function analytic(input: Record<string, unknown>, path: string): WindowTransform
 
 function transform(value: unknown, path: string): ComputeTransform {
   const input = at(value, path, readObject);
-  if (Object.keys(TRANSFORM_SHAPES).filter((key) => Object.hasOwn(input, key)).length !== 1)
+  if (TRANSFORM_KEYS.filter((key) => Object.hasOwn(input, key)).length !== 1)
     throw new OperationInputError(`“${path}” must contain exactly one supported transform key.`);
   if ('filter' in input) return { filter: predicate(input.filter, `${path}.filter`) };
   if ('calculate' in input)

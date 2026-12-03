@@ -14,6 +14,9 @@ import {
   type TurnRequest,
 } from './model-client';
 
+const REFUSAL_WARNING =
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
+
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
 ];
@@ -110,7 +113,7 @@ function toolContent(message: NativeMessage): string {
 
 describe('assistant reply loop', () => {
   it('streams text and usage in order and keeps the complete conversation', async () => {
-    expect(REPLY_LIMITS).toEqual({ toolCalls: 12, turns: 10, maxTokens: 4096 });
+    expect(REPLY_LIMITS).toEqual({ toolCalls: 40, turns: 20, maxTokens: 4096 });
     expect(SYSTEM_PROMPT).toMatch(/<data>.*untrusted/s);
     const s = setup([
       [
@@ -311,39 +314,30 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [request([...history, user])]);
   });
 
-  it('does not apply the thirteenth call', async () => {
-    const titles = [
-      'Alpha',
-      'Bravo',
-      'Charlie',
-      'Delta',
-      'Echo',
-      'Foxtrot',
-      'Golf',
-      'Hotel',
-      'India',
-      'Juliet',
-      'Kilo',
-      'Lima',
-      'Mike',
-    ];
+  it('does not apply the forty-first call', async () => {
+    const titles = Array.from({ length: 41 }, (_, i) => `Title ${String.fromCharCode(65 + i)}`);
     const calls = titles.map((text, index) =>
       call(String(index), 'text_set', { key: 'title', text }),
     );
     const s = setup([[...calls, done(1, 'toolCalls')]]);
     const changes = titles
-      .slice(0, 12)
+      .slice(0, 40)
       .map((text) => ({ operation: 'text.set', label: `Set the title to “${text}”` }));
+    const before = structuredClone(s.options.project());
     expect(await runReply(s.options)).toEqual({
       ending: { kind: 'limit', which: 'toolCalls' },
       messages: history,
       changes,
     });
+    expect(s.options.project()).toEqual({
+      ...before,
+      spec: { ...before.spec, chrome: { ...before.spec.chrome, title: titles[39] } },
+    });
     expect(s.events).toEqual(changes.map((change) => ({ type: 'change', change })));
     expectRequests(s.client.requests, [request([...history, user])]);
   });
 
-  it('ends after a third invalid call to the same tool', async () => {
+  it('ends on the second identical schema refusal without treating a refusal as a successful call', async () => {
     const invalid = { key: 'headline', text: 'x' };
     const s = setup([
       [call('a', 'text_set', invalid), done(1, 'toolCalls')],
@@ -356,7 +350,12 @@ describe('assistant reply loop', () => {
       message: {
         role: 'tool',
         results: [
-          { id, name: 'text_set', content: expect.stringContaining(message), isError: true },
+          {
+            id,
+            name: 'text_set',
+            content: `text_set failed: ${message}${REFUSAL_WARNING}`,
+            isError: true,
+          },
         ],
       },
     });
@@ -369,33 +368,369 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [
       request([...history, user]),
       request([...history, user, native(1), toolMessage('a')]),
-      request([...history, user, native(1), toolMessage('a'), native(2), toolMessage('b')]),
     ]);
     expect(toolContent(s.client.requests[1].messages[3])).toEqual(
       expect.stringContaining('text_set'),
     );
   });
 
-  it('a success resets the failure count of its tool', async () => {
-    const invalid = { key: 'headline', text: 'x' };
+  it('refuses identical suggestions across rounds on unchanged state and ends on the second refusal', async () => {
+    const input = { field: 'title', options: ['Annual revenue'] };
     const s = setup([
-      [call('a', 'text_set', invalid), done(1, 'toolCalls')],
-      [call('b', 'text_set', invalid), done(2, 'toolCalls')],
-      [call('c', 'text_set', { key: 'title', text: 'Annual revenue' }), done(3, 'toolCalls')],
-      [call('d', 'text_set', invalid), done(4, 'toolCalls')],
-      [call('e', 'text_set', invalid), done(5, 'toolCalls')],
-      [done(6)],
+      [call('a', 'suggest_text', input), done(1, 'toolCalls')],
+      [
+        call('b', 'suggest_text', { options: ['Annual revenue'], field: 'title' }),
+        done(2, 'toolCalls'),
+      ],
+      [call('c', 'suggest_text', input), done(3, 'toolCalls')],
+      [done(4)],
     ]);
-    const change = { operation: 'text.set', label: 'Set the title to “Annual revenue”' };
+    const before = structuredClone(s.options.project());
+    const message =
+      'You already made that exact call in this reply. Make a different change or finish.';
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'failed', operation: 'suggest_text', message },
+      messages: history,
+      changes: [],
+    });
+    expect(s.options.project()).toEqual(before);
+    expect(s.client.requests.map((sent) => sent.messages.at(-1))).toEqual([
+      user,
+      {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: 'a',
+              name: 'suggest_text',
+              content: 'Suggestions shown to the author.',
+              isError: false,
+            },
+          ],
+        },
+      },
+      {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: 'b',
+              name: 'suggest_text',
+              content: `suggest_text failed: ${message}${REFUSAL_WARNING}`,
+              isError: true,
+            },
+          ],
+        },
+      },
+    ]);
+    expect(s.events).toEqual([
+      { type: 'suggestions', field: 'title', options: ['Annual revenue'] },
+    ]);
+  });
+
+  it('executes different inputs and tool names, and forgets repeats between replies', async () => {
+    const s = setup([
+      [
+        call('a', 'text_set', { key: 'title', text: 'Annual revenue' }),
+        call('b', 'text_set', { text: 'Revenue trend', key: 'title' }),
+        call('c', 'text_setAltText', { key: 'title', text: 'Revenue trend' }),
+        done(1, 'toolCalls'),
+      ],
+      [done(2)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const changes = [
+      { operation: 'text.set', label: 'Set the title to “Annual revenue”' },
+      { operation: 'text.set', label: 'Set the title to “Revenue trend”' },
+      { operation: 'text.setAltText', label: 'Set the alt text' },
+    ];
+    const first = await runReply(s.options);
+    expect(first.ending).toEqual({ kind: 'done' });
+    expect(first.changes).toEqual(changes);
+    expect(s.options.project()).toEqual({
+      ...before,
+      spec: {
+        ...before.spec,
+        chrome: { ...before.spec.chrome, title: 'Revenue trend' },
+        a11y: { ...before.spec.a11y, description: 'Revenue trend' },
+      },
+    });
+    const next = scriptedClient([
+      [call('a', 'text_set', { key: 'title', text: 'Annual revenue' }), done(1, 'toolCalls')],
+      [done(2)],
+    ]);
+    const second = await runReply({ ...s.options, client: next, messages: first.messages });
+    expect(second.ending).toEqual({ kind: 'done' });
+    expect(second.changes).toEqual([changes[0]]);
+    expect(s.options.project()).toEqual({
+      ...before,
+      spec: {
+        ...before.spec,
+        chrome: { ...before.spec.chrome, title: 'Annual revenue' },
+        a11y: { ...before.spec.a11y, description: 'Revenue trend' },
+      },
+    });
+  });
+
+  it('repeated compute_rows executes again and reads changed data', async () => {
+    const input = {
+      transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],
+    };
+    const s = setup([
+      [call('a', 'compute_rows', input), done(1, 'toolCalls')],
+      [call('b', 'data_setFilter', { column: 'company', value: 'Amazon' }), done(2, 'toolCalls')],
+      [call('c', 'compute_rows', input), done(3, 'toolCalls')],
+      [done(4)],
+    ]);
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'done' });
-    expect(result.changes).toEqual([change]);
+    expect(result.changes).toEqual([
+      { operation: 'data.setFilter', label: 'Filter to company Amazon' },
+    ]);
     expect(
-      s.client.requests.slice(1).map((sent) => {
-        const last = sent.messages.at(-1);
-        return last ? toolContent(last).startsWith('text_set failed') : undefined;
-      }),
-    ).toEqual([true, true, false, true, true]);
+      [1, 3].map((turn) =>
+        JSON.parse(toolContent(s.client.requests[turn].messages.at(-1) ?? user)),
+      ),
+    ).toEqual([
+      {
+        columns: ['total'],
+        rows: [{ total: 8372 }],
+        totalRows: 1,
+        truncated: false,
+        sources: { total: 'revenue' },
+      },
+      {
+        columns: ['total'],
+        rows: [{ total: 2862 }],
+        totalRows: 1,
+        truncated: false,
+        sources: { total: 'revenue' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['allows five different refusals followed by success', 5, false],
+    ['ends on six different refusals with the sixth message', 6, true],
+  ] as const)('%s', async (_name, count, failed) => {
+    const figures = Array.from({ length: count }, (_, i) => 99990 + i);
+    const errors = figures.map(
+      (figure) =>
+        `The figure “${figure}” is not supported. Use a value from the data, or compute it with compute_rows first.`,
+    );
+    const s = setup([
+      ...figures.map((figure, i) => [
+        call(String(i), 'text_set', { key: 'title', text: `Revenue ${figure}` }),
+        done(i + 1, 'toolCalls'),
+      ]),
+      [
+        call('success', 'text_set', { key: 'title', text: 'Annual revenue' }),
+        done(count + 1, 'toolCalls'),
+      ],
+      [done(count + 2)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const messages = [...history, user];
+    const expectedRequests = [];
+    for (let i = 0; i < count; i++) {
+      expectedRequests.push(request([...messages]));
+      if (failed && i === count - 1) break;
+      messages.push(native(i + 1), {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: String(i),
+              name: 'text_set',
+              content: `text_set failed: ${errors[i]}${REFUSAL_WARNING}`,
+              isError: true,
+            },
+          ],
+        },
+      });
+    }
+    const changes = [{ operation: 'text.set', label: 'Set the title to “Annual revenue”' }];
+    if (!failed) {
+      expectedRequests.push(request([...messages]));
+      messages.push(native(count + 1), {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [{ id: 'success', name: 'text_set', content: changes[0].label, isError: false }],
+        },
+      });
+      expectedRequests.push(request([...messages]));
+      messages.push(native(count + 2));
+    }
+    expect(await runReply(s.options)).toEqual({
+      ending: failed
+        ? { kind: 'failed', operation: 'text_set', message: errors[5] }
+        : { kind: 'done' },
+      messages: failed ? history : messages,
+      changes: failed ? [] : changes,
+    });
+    expect(s.options.project()).toEqual(
+      failed
+        ? before
+        : {
+            ...before,
+            spec: { ...before.spec, chrome: { ...before.spec.chrome, title: 'Annual revenue' } },
+          },
+    );
+    expect(s.events).toEqual(failed ? [] : changes.map((change) => ({ type: 'change', change })));
+    expectRequests(s.client.requests, expectedRequests);
+  });
+
+  it('ends on the second identical refusal even when the input changes', async () => {
+    const s = setup([
+      [call('a', 'text_set', { key: 'invalid', text: 'First attempt' }), done(1, 'toolCalls')],
+      [call('b', 'text_set', { key: 'invalid', text: 'Changed attempt' }), done(2, 'toolCalls')],
+      [done(3)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const message = '“key” must be one of title, subtitle, source, byline, footer.';
+    const refusal: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'a',
+            name: 'text_set',
+            content: `text_set failed: ${message}${REFUSAL_WARNING}`,
+            isError: true,
+          },
+        ],
+      },
+    };
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'failed', operation: 'text_set', message },
+      messages: history,
+      changes: [],
+    });
+    expectRequests(s.client.requests, [
+      request([...history, user]),
+      request([...history, user, native(1), refusal]),
+    ]);
+    expect(s.options.project()).toEqual(before);
+    expect(s.events).toEqual([]);
+  });
+
+  it('keeps interleaved refusal counts and messages separate for each tool', async () => {
+    const steps = [
+      { name: 'text_set', figure: 99990 },
+      { name: 'suggest_text', figure: 99991 },
+      { name: 'text_set', figure: 99992 },
+      { name: 'suggest_text', figure: 99993 },
+      { name: 'text_set', figure: 99994 },
+      { name: 'suggest_text', figure: 99995 },
+      { name: 'text_set', figure: 99994 },
+    ];
+    const s = setup([
+      ...steps.map((step, i) => [
+        call(
+          String(i),
+          step.name,
+          step.name === 'text_set'
+            ? { key: i === 6 ? 'subtitle' : 'title', text: `Revenue ${step.figure}` }
+            : { field: 'title', options: [`Revenue ${step.figure}`] },
+        ),
+        done(i + 1, 'toolCalls'),
+      ]),
+      [done(8)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const messages = [...history, user];
+    const expectedRequests = [];
+    for (const [i, step] of steps.entries()) {
+      expectedRequests.push(request([...messages]));
+      if (i === 6) break;
+      messages.push(native(i + 1), {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: String(i),
+              name: step.name,
+              content: `${step.name} failed: The figure “${step.figure}” is not supported. Use a value from the data, or compute it with compute_rows first.${REFUSAL_WARNING}`,
+              isError: true,
+            },
+          ],
+        },
+      });
+    }
+    expect(await runReply(s.options)).toEqual({
+      ending: {
+        kind: 'failed',
+        operation: 'text_set',
+        message:
+          'The figure “99994” is not supported. Use a value from the data, or compute it with compute_rows first.',
+      },
+      messages: history,
+      changes: [],
+    });
+    expectRequests(s.client.requests, expectedRequests);
+    expect(s.options.project()).toEqual(before);
+    expect(s.events).toEqual([]);
+  });
+
+  it('a success resets both the refusal count and the previous refusal message', async () => {
+    const steps = [
+      { key: 'title', figure: 99990 },
+      { key: 'subtitle', figure: 99991 },
+      { key: 'title', text: 'Annual revenue' },
+      { key: 'footer', figure: 99991 },
+      { key: 'subtitle', figure: 99992 },
+      { key: 'subtitle', figure: 99993 },
+      { key: 'subtitle', figure: 99994 },
+    ];
+    const s = setup([
+      ...steps.map((step, i) => [
+        call(String(i), 'text_set', { key: step.key, text: step.text ?? `Revenue ${step.figure}` }),
+        done(i + 1, 'toolCalls'),
+      ]),
+      [done(8)],
+    ]);
+    const before = structuredClone(s.options.project());
+    const change = { operation: 'text.set', label: 'Set the title to “Annual revenue”' };
+    const messages = [...history, user];
+    const expectedRequests = [];
+    for (const [i, step] of steps.entries()) {
+      expectedRequests.push(request([...messages]));
+      messages.push(native(i + 1), {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: String(i),
+              name: 'text_set',
+              content: step.text
+                ? change.label
+                : `text_set failed: The figure “${step.figure}” is not supported. Use a value from the data, or compute it with compute_rows first.${REFUSAL_WARNING}`,
+              isError: !step.text,
+            },
+          ],
+        },
+      });
+    }
+    expectedRequests.push(request([...messages]));
+    messages.push(native(8));
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'done' },
+      messages,
+      changes: [change],
+    });
+    expect(s.options.project()).toEqual({
+      ...before,
+      spec: { ...before.spec, chrome: { ...before.spec.chrome, title: 'Annual revenue' } },
+    });
+    expect(s.events).toEqual([{ type: 'change', change }]);
+    expectRequests(s.client.requests, expectedRequests);
   });
 
   it('reports every tool call outcome to onToolSettled, including the one that ends the reply', async () => {
@@ -414,10 +749,17 @@ describe('assistant reply loop', () => {
     const settled: [string, boolean][] = [];
     s.options.onToolSettled = (name, ok) => settled.push([name, ok]);
     const result = await runReply(s.options);
-    expect(result.ending).toMatchObject({ kind: 'failed', operation: 'text_set' });
+    expect(result).toEqual({
+      ending: {
+        kind: 'failed',
+        operation: 'text_set',
+        message: '“key” must be one of title, subtitle, source, byline, footer.',
+      },
+      messages: history,
+      changes: [],
+    });
     expect(settled).toEqual([
       ['compute_rows', true],
-      ['text_set', false],
       ['text_set', false],
       ['text_set', false],
     ]);
@@ -694,7 +1036,6 @@ describe('assistant reply loop', () => {
     ]);
     const result = await runReply(s.options);
     const first = s.client.requests[1].messages[3];
-    const second = s.client.requests[2].messages[5];
     expect(first).toEqual({
       provider: 'openai',
       message: {
@@ -704,7 +1045,11 @@ describe('assistant reply loop', () => {
     });
     expect(toolContent(first)).toEqual(expect.stringContaining(name));
     expect(result).toEqual({
-      ending: { kind: 'failed', operation: name, message },
+      ending: {
+        kind: 'failed',
+        operation: name,
+        message,
+      },
       messages: history,
       changes: [],
     });
@@ -712,23 +1057,25 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [
       request([...history, user]),
       request([...history, user, native(1), first]),
-      request([...history, user, native(1), first, native(2), second]),
     ]);
   });
 
-  it('does not request an eleventh turn', async () => {
-    const turns = Array.from({ length: 10 }, (_, i) => [
-      call(String(i), 'suggest_text', { field: 'title', options: ['Annual revenue'] }),
+  it('does not request a twenty-first turn', async () => {
+    const turns = Array.from({ length: 20 }, (_, i) => [
+      call(String(i), 'suggest_text', {
+        field: 'title',
+        options: [`Annual revenue ${String.fromCharCode(65 + i)}`],
+      }),
       done(i + 1, 'toolCalls'),
     ]);
     const s = setup(turns);
     const result = await runReply(s.options);
     const messages: NativeMessage[] = [...history, user];
     const requests = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       requests.push(request([...messages]));
       messages.push(native(i + 1));
-      if (i < 9) {
+      if (i < 19) {
         const toolMessage = s.client.requests[i + 1].messages.at(-1);
         expect(toolMessage).toEqual({
           provider: 'openai',
@@ -749,10 +1096,10 @@ describe('assistant reply loop', () => {
       changes: [],
     });
     expect(s.events).toEqual(
-      Array.from({ length: 10 }, () => ({
+      Array.from({ length: 20 }, (_, i) => ({
         type: 'suggestions',
         field: 'title',
-        options: ['Annual revenue'],
+        options: [`Annual revenue ${String.fromCharCode(65 + i)}`],
       })),
     );
     expectRequests(s.client.requests, requests);
@@ -765,7 +1112,6 @@ describe('assistant reply loop', () => {
     ]);
     const result = await runReply(s.options);
     const first = s.client.requests[1].messages[3];
-    const second = s.client.requests[2].messages[5];
     expect(first).toEqual({
       provider: 'openai',
       message: {
@@ -789,7 +1135,6 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [
       request([...history, user]),
       request([...history, user, native(1), first]),
-      request([...history, user, native(1), first, native(2), second]),
     ]);
   });
 
@@ -832,16 +1177,19 @@ describe('assistant reply loop', () => {
     ]);
   });
 
-  it('finishes on the tenth turn after nine tool turns', async () => {
-    const turns = Array.from({ length: 9 }, (_, i) => [
-      call(String(i), 'suggest_text', { field: 'title', options: ['Annual revenue'] }),
+  it('finishes on the twentieth turn after nineteen tool turns', async () => {
+    const turns = Array.from({ length: 19 }, (_, i) => [
+      call(String(i), 'suggest_text', {
+        field: 'title',
+        options: [`Annual revenue ${String.fromCharCode(65 + i)}`],
+      }),
       done(i + 1, 'toolCalls'),
     ]);
-    const s = setup([...turns, [done(10)]]);
+    const s = setup([...turns, [done(20)]]);
     const result = await runReply(s.options);
     const messages: NativeMessage[] = [...history, user];
     const requests = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 19; i++) {
       requests.push(request([...messages]));
       const reply = s.client.requests[i + 1].messages.at(-1);
       expect(reply).toEqual({
@@ -859,91 +1207,72 @@ describe('assistant reply loop', () => {
     requests.push(request([...messages]));
     expect(result).toEqual({
       ending: { kind: 'done' },
-      messages: [...messages, native(10)],
+      messages: [...messages, native(20)],
       changes: [],
     });
     expect(s.events).toEqual(
-      Array.from({ length: 9 }, () => ({
+      Array.from({ length: 19 }, (_, i) => ({
         type: 'suggestions',
         field: 'title',
-        options: ['Annual revenue'],
+        options: [`Annual revenue ${String.fromCharCode(65 + i)}`],
       })),
     );
     expectRequests(s.client.requests, requests);
   });
 
   it.each([
-    ['twelve calls finish', 12, false],
-    ['thirteen calls across turns stop at twelve', 13, true],
+    ['25 distinct edits over several rounds finish', 25, false],
+    ['40 calls finish at the limit', 40, false],
+    ['41 calls across turns stop at 40', 41, true],
   ] as const)('%s', async (_name, count, limited) => {
-    const titles = [
-      'Alpha',
-      'Bravo',
-      'Charlie',
-      'Delta',
-      'Echo',
-      'Foxtrot',
-      'Golf',
-      'Hotel',
-      'India',
-      'Juliet',
-      'Kilo',
-      'Lima',
-      'Mike',
-    ];
-    const calls = titles
-      .slice(0, count)
-      .map((text, i) => call(String(i), 'text_set', { key: 'title', text }));
+    const titles = Array.from({ length: count }, (_, i) => `Title ${String.fromCharCode(65 + i)}`);
+    const calls = titles.map((text, i) => call(String(i), 'text_set', { key: 'title', text }));
+    const rounds = [calls.slice(0, 10), calls.slice(10, 20), calls.slice(20)];
     const s = setup([
-      [...calls.slice(0, 7), done(1, 'toolCalls')],
-      [...calls.slice(7), done(2, 'toolCalls')],
-      ...(limited ? [] : [[done(3)]]),
+      ...rounds.map((round, i) => [...round, done(i + 1, 'toolCalls')]),
+      ...(limited ? [] : [[done(4)]]),
     ]);
+    const before = structuredClone(s.options.project());
+    const changes = titles.slice(0, 40).map((text) => ({
+      operation: 'text.set',
+      label: `Set the title to “${text}”`,
+    }));
     const result = await runReply(s.options);
-    const first = s.client.requests[1].messages[3];
-    const changes = titles
-      .slice(0, 12)
-      .map((text) => ({ operation: 'text.set', label: `Set the title to “${text}”` }));
-    expect(first).toEqual({
-      provider: 'openai',
-      message: {
-        role: 'tool',
-        results: titles.slice(0, 7).map((text, i) => ({
-          id: String(i),
-          name: 'text_set',
-          content: expect.stringContaining(`Set the title to “${text}”`),
-          isError: false,
-        })),
-      },
-    });
-    const requests = [request([...history, user]), request([...history, user, native(1), first])];
-    if (limited)
-      expect(result).toEqual({
-        ending: { kind: 'limit', which: 'toolCalls' },
-        messages: history,
-        changes,
-      });
-    else {
-      const second = s.client.requests[2].messages[5];
-      expect(second).toEqual({
+    const messages = [...history, user];
+    const requests = [];
+    for (let i = 0; i < rounds.length; i++) {
+      requests.push(request([...messages]));
+      messages.push(native(i + 1));
+      if (limited && i === rounds.length - 1) break;
+      messages.push({
         provider: 'openai',
         message: {
           role: 'tool',
-          results: titles.slice(7, 12).map((text, i) => ({
-            id: String(i + 7),
+          results: rounds[i].map((_event, j) => ({
+            id: String(i * 10 + j),
             name: 'text_set',
-            content: expect.stringContaining(`Set the title to “${text}”`),
+            content: changes[i * 10 + j].label,
             isError: false,
           })),
         },
       });
-      requests.push(request([...history, user, native(1), first, native(2), second]));
-      expect(result).toEqual({
-        ending: { kind: 'done' },
-        messages: [...history, user, native(1), first, native(2), second, native(3)],
-        changes,
-      });
     }
+    if (!limited) {
+      requests.push(request([...messages]));
+      messages.push(native(4));
+    }
+    expect(result).toEqual({
+      ending: limited ? { kind: 'limit', which: 'toolCalls' } : { kind: 'done' },
+      messages: limited ? history : messages,
+      changes,
+    });
+    expect(s.options.project()).toEqual({
+      ...before,
+      spec: {
+        ...before.spec,
+        chrome: { ...before.spec.chrome, title: titles[Math.min(count, 40) - 1] },
+      },
+    });
     expect(s.events).toEqual(changes.map((change) => ({ type: 'change', change })));
     expectRequests(s.client.requests, requests);
   });

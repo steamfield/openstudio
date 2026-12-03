@@ -29,7 +29,6 @@ import {
   OTHER_SECTION,
   SUGGESTED_SECTION,
   sectionModels,
-  TESTED_SECTION,
 } from './model-groups';
 
 type Show = 'all' | 'free';
@@ -172,9 +171,7 @@ export function ModelPicker({
                         key={row.model.id}
                         row={row}
                         showVendor={
-                          section.title === SUGGESTED_SECTION ||
-                          section.title === TESTED_SECTION ||
-                          section.title === OTHER_SECTION
+                          section.title === SUGGESTED_SECTION || section.title === OTHER_SECTION
                         }
                       />
                     ))}

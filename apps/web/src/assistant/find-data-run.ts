@@ -32,8 +32,12 @@ export function createFindDataRun(request: FindDataRequest) {
           createOpenDataClient(),
           options.key,
           {
-            onStep(sentence, sql) {
-              options.onStep({ sentence, ...(sql === undefined ? {} : { sql }) });
+            onStep(sentence, sql, params) {
+              options.onStep({
+                sentence,
+                ...(sql === undefined ? {} : { sql }),
+                ...(params?.length ? { params } : {}),
+              });
             },
             onProposal: options.onProposal,
           },

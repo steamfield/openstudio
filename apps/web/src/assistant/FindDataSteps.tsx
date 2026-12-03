@@ -1,4 +1,5 @@
 /** Progress sentences and the queries the author may inspect. */
+import { inlineQueryParams, sandboxUrl } from '../opendata/sandbox-link';
 import { CodeBlock, Disclosure } from '../ui';
 import { SHOW_QUERY_COPY } from './assistant-copy';
 import type { FindDataStep } from './assistant-session';
@@ -10,13 +11,22 @@ export interface FindDataStepsProps {
 
 export function FindDataSteps({ steps, running }: FindDataStepsProps) {
   return (
-    <ol role="log" aria-label="Find data progress" className="flex flex-col gap-2 p-3">
+    <ol
+      role="log"
+      aria-label="Find data progress"
+      className={`flex flex-col gap-2${steps.length || running ? ' p-3' : ''}`}
+    >
       {steps.map((step, index) => (
         <li key={`${index}:${step.sentence}`} className="type-body text-ink">
           <p>{step.sentence}</p>
           {step.sql && (
             <Disclosure label={SHOW_QUERY_COPY}>
-              <CodeBlock title="Query" code={step.sql} />
+              <CodeBlock
+                title="Query"
+                code={inlineQueryParams(step.sql, step.params)}
+                language="sql"
+                action={{ label: 'Open in OpenData', href: sandboxUrl(step.sql, step.params) }}
+              />
             </Disclosure>
           )}
         </li>

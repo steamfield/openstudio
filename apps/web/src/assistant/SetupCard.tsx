@@ -39,6 +39,7 @@ export function SetupCard({
   /** Leaves `change` setup with the current provider still connected. */
   onCancel?(): void;
 }) {
+  const WaitingHeading = intro === 'findData' ? 'h4' : 'h3';
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);
   const [limitUsd, setLimitUsd] = useState(DEFAULT_SIGN_IN_LIMITS.limitUsd);
@@ -72,12 +73,20 @@ export function SetupCard({
     </Button>
   );
   return (
-    <div className={intro === 'findData' ? 'flex flex-col gap-3' : 'flex flex-col gap-3 p-3'}>
+    <div className={intro === 'findData' ? 'flex flex-col gap-2' : 'flex flex-col gap-3 p-3'}>
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {signIn.waiting ? (
         <>
-          <h3 className="type-headline-small text-ink">Finish in the OpenRouter window</h3>
-          <p className="type-body-large text-ink-2">
+          <WaitingHeading
+            className={
+              intro === 'findData' ? 'type-body-strong text-ink' : 'type-headline-small text-ink'
+            }
+          >
+            Finish in the OpenRouter window
+          </WaitingHeading>
+          <p
+            className={intro === 'findData' ? 'type-body text-ink-2' : 'type-body-large text-ink-2'}
+          >
             Sign in there and approve the key. This panel picks it up as soon as you do.
           </p>
           <div className="self-start">
@@ -177,7 +186,11 @@ export function SetupCard({
           {rememberControl}
           {view.connectError && <Notice tone="danger" title={view.connectError} />}
           <div className="flex flex-col gap-2 border-t border-line pt-3">
-            <p className="type-body-large text-ink-2">
+            <p
+              className={
+                intro === 'findData' ? 'type-body text-ink-2' : 'type-body-large text-ink-2'
+              }
+            >
               Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on
               this computer?
             </p>
@@ -189,6 +202,7 @@ export function SetupCard({
         </>
       ) : (
         <SetupForms
+          compact={intro === 'findData'}
           endpoint={page === 'endpoint'}
           view={view}
           session={session}

@@ -308,6 +308,121 @@ describe('failures', () => {
       { kind: 'refused', message: 'row_limit too large sql required', status: 422 },
     ],
     [
+      'a 400 with object SQL execution detail',
+      () =>
+        json(
+          {
+            detail: {
+              message: '  Binder Error: column "rent" not found  ',
+              code: 'SQL_EXECUTION_ERROR',
+              hint: ' Check column names. ',
+            },
+          },
+          { status: 400 },
+        ),
+      {
+        kind: 'refused',
+        message: 'Binder Error: column "rent" not found. Check column names.',
+        status: 400,
+      },
+    ],
+    [
+      'a 400 with object SQL validation detail',
+      () =>
+        json(
+          {
+            detail: {
+              message: ' SQL validation failed: ',
+              code: 'SQL_VALIDATION_ERROR',
+              errors: [' Function foo is not allowed. ', null, 12, '', '  ', 'No writes;'],
+              hint: 'Only read-only SELECT queries with allowed functions are supported. See /docs/sql-query',
+            },
+          },
+          { status: 400 },
+        ),
+      {
+        kind: 'refused',
+        message:
+          'SQL validation failed. Function foo is not allowed. No writes. Only read-only SELECT queries with allowed functions are supported. See /docs/sql-query.',
+        status: 400,
+      },
+    ],
+    [
+      'a 400 with object parameter count detail',
+      () =>
+        json(
+          {
+            detail: {
+              message: 'Parameter count mismatch: expected 1, got 0.',
+              code: 'PARAM_COUNT_MISMATCH',
+              hint: 'Each ? in the SQL requires exactly one parameter in the params array.',
+            },
+          },
+          { status: 400 },
+        ),
+      {
+        kind: 'refused',
+        message:
+          'Parameter count mismatch: expected 1, got 0. Each ? in the SQL requires exactly one parameter in the params array.',
+        status: 400,
+      },
+    ],
+    [
+      'a 401 with object detail',
+      () =>
+        json(
+          { detail: { message: ' This API key has expired. ', hint: 'Connect OpenData again' } },
+          { status: 401 },
+        ),
+      {
+        kind: 'auth',
+        message: 'This API key has expired. Connect OpenData again.',
+        status: 401,
+      },
+    ],
+    [
+      'a 429 with object detail and only a hint',
+      () =>
+        json(
+          { detail: { message: null, errors: 'not a list', hint: ' Try later! ' } },
+          { status: 429 },
+        ),
+      { kind: 'rateLimit', message: 'Try later!', status: 429 },
+    ],
+    [
+      'a signup 429 with object detail and only errors',
+      () =>
+        json(
+          {
+            detail: { errors: [' Free searches used? ', false], hint: {} },
+            reason: 'signup_required',
+          },
+          { status: 429 },
+        ),
+      {
+        kind: 'signupRequired',
+        message: 'Free searches used?',
+        status: 429,
+        signupUrl: 'https://tryopendata.ai/sign-up',
+      },
+    ],
+    [
+      'a 400 with object detail but no usable strings',
+      () =>
+        json(
+          {
+            detail: {
+              message: 42,
+              errors: [null, false, {}, '', '  '],
+              hint: ' ',
+              code: 'SQL_EXECUTION_ERROR',
+            },
+          },
+          { status: 400 },
+        ),
+      { kind: 'refused', message: 'OpenData refused the request.', status: 400 },
+    ],
+    [
       'a 500 with a stack detail',
       () => json({ detail: 'Traceback ...' }, { status: 500 }),
       { kind: 'unavailable', message: 'OpenData had a problem answering. Try again.', status: 500 },

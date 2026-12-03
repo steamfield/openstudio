@@ -1,11 +1,16 @@
 version: 1
 # Fastest first: rr hands subtasks to free hosts in this order.
-hosts: [m4-mini, mbp, m1-mini]
+hosts: [m4-mini, mbp, prod, m1-mini]
 require: [bun]
 
 tasks:
   # The full gate, split across hosts: `rr gate`. Same checks as running
   # lint, typecheck, test, test:server and test:e2e locally, in about a third of the time.
+  #
+  # prod (Linux x86, 18 threads, its own rr user and slice limits) measured 2026-12-03:
+  # a vitest half took 305s against m4-mini's 186s, since headless Chromium renders in
+  # software there, and a Playwright quarter 49s against 34s. So it takes Playwright,
+  # server and check work as a free host but is left off the pinned vitest shards.
   #
   # Balanced by measured host speed (gate logs, 2026-11-30). Vitest's browser
   # tests are CPU and memory bound: a third of them took 17s on mbp, 27s on

@@ -87,7 +87,10 @@ async function connect(studio: Studio, remember = false) {
 
 async function suggest(studio: Studio) {
   await studio.getByRole('textbox', { name: HEADING, exact: true }).fill(REQUEST);
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio
+    .getByRole('region', { name: 'Assistant request', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
 }
 
 it('shows the entry only with a connection, rows and an editable Data step, and states whether rows are sent', async () => {
@@ -285,7 +288,13 @@ it('shows finished candidates during a run, stops through the composer and clear
   await expect
     .element(studio.getByRole('button', { name: 'Clear suggestions' }))
     .not.toBeInTheDocument();
-  await expect.element(studio.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Assistant request', exact: true })
+        .getByRole('button', { name: 'Suggest charts' }),
+    )
+    .toBeDisabled();
 });
 
 it('shows the session limit message and allows a new suggestion run', async () => {
@@ -304,7 +313,10 @@ it('shows the session limit message and allows a new suggestion run', async () =
     .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await studio.getByRole('textbox', { name: HEADING, exact: true }).fill(REQUEST);
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio
+    .getByRole('region', { name: 'Assistant request', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   await expect
     .element(
       studio
@@ -380,9 +392,16 @@ it('Shift+Enter and IME composition keep the shared suggestion draft editable', 
       new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true }),
     );
   await expect
-    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(
+      studio
+        .getByRole('region', { name: 'Assistant request', exact: true })
+        .getByRole('button', { name: 'Suggest charts', exact: true }),
+    )
     .toBeEnabled();
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio
+    .getByRole('region', { name: 'Assistant request', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
   expect(

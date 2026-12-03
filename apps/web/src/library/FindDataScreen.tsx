@@ -16,12 +16,13 @@ import {
 } from '../opendata/copy';
 import { DatasetDetail } from '../opendata/DatasetDetail';
 import { DatasetRow } from '../opendata/DatasetRow';
+import { FindDataPlaceholder } from '../opendata/FindDataPlaceholder';
 import { pendingChartProject } from '../opendata/pending-chart';
 import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-dataset-search';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
-import { Button, Notice, TextField } from '../ui';
+import { Button, Notice, TextField, Working } from '../ui';
 import { NewChartTopBar } from './NewChartTopBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
@@ -42,12 +43,26 @@ export interface FindDataScreenProps {
 export function FindDataScreen({ query, cache }: FindDataScreenProps) {
   const { themes } = useThemeStore();
   const { start, pending, failure, clearFailure, unavailableReason } = useStartChart();
-  const startFromPaste = useStartFromPaste(start);
+  const [chartAction, setChartAction] = useState<
+    { kind: 'dataset'; ref: string } | { kind: 'paste' }
+  >();
+  const startFromPaste = useStartFromPaste((buildProject, options) =>
+    start(() => {
+      setChartAction({ kind: 'paste' });
+      return buildProject();
+    }, options),
+  );
   const startForAssistant = (request: FindDataRequest, dataset: DatasetSummary) =>
-    start(async () => pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined), {
-      firstSuggestion: false,
-      historyState: { [FIND_DATA_STATE_KEY]: request },
-    });
+    start(
+      async () => {
+        setChartAction({ kind: 'dataset', ref: dataset.ref });
+        return pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined);
+      },
+      {
+        firstSuggestion: false,
+        historyState: { [FIND_DATA_STATE_KEY]: request },
+      },
+    );
   const [text, setText] = useState(query ?? '');
   const [selected, setSelected] = useState<string>();
   const { hasKey, status, shown, search, restore, reset, lastQuestion, connected } =
@@ -103,10 +118,17 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
     else setText(value.slice(0, FIND_QUERY_LIMIT));
   });
   const current = shown.datasets.find((dataset) => dataset.ref === selected) ?? shown.datasets[0];
+  const detailFailure =
+    status.kind !== 'searching' &&
+    current &&
+    chartAction?.kind === 'dataset' &&
+    chartAction.ref === current.ref
+      ? failure
+      : '';
   return (
-    <>
+    <div className="flex h-full flex-col">
       <NewChartTopBar />
-      <main className="mx-auto grid w-full max-w-300 gap-5 px-8 py-8">
+      <main className="mx-auto flex min-h-0 w-full max-w-300 flex-1 flex-col gap-5 px-8 py-8">
         <nav aria-label="Breadcrumb" className="type-caption text-muted">
           <a href="#/new" className="underline">
             New chart
@@ -125,25 +147,31 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           navigate={navigate}
         />
         <FindDataStatus status={status} shown={shown} connect={connect} />
-        <FindDataResults
-          current={current}
-          datasets={shown.datasets}
-          pending={pending}
-          setSelected={setSelected}
-          onUse={(dataset) =>
-            void startForAssistant(
-              { question: shown.question, dataset: dataset.ref, summary: dataset },
-              dataset,
-            )
-          }
-        />
-        {failure && (
-          <Notice tone="danger" title="Could not create the chart">
-            {failure}
-          </Notice>
+        {failure && !detailFailure && (
+          <section aria-label="Chart creation failure">
+            <Notice tone="danger" title="Could not create the chart">
+              {failure}
+            </Notice>
+          </section>
+        )}
+        {status.kind === 'searching' && <FindDataPlaceholder />}
+        {status.kind !== 'searching' && (
+          <FindDataResults
+            current={current}
+            datasets={shown.datasets}
+            pending={pending}
+            failure={detailFailure}
+            setSelected={setSelected}
+            onUse={(dataset) =>
+              void startForAssistant(
+                { question: shown.question, dataset: dataset.ref, summary: dataset },
+                dataset,
+              )
+            }
+          />
         )}
       </main>
-    </>
+    </div>
   );
 }
 
@@ -206,13 +234,8 @@ function FindDataStatus({
   connect: ReturnType<typeof useConnectOpenData>;
 }) {
   return (
-    <output
-      aria-live="polite"
-      aria-label="Search status"
-      aria-busy={status.kind === 'searching'}
-      className="grid gap-3"
-    >
-      {status.kind === 'searching' && <p className="type-body text-muted">Searching</p>}
+    <output aria-live="polite" aria-label="Search status" className="grid gap-3">
+      {status.kind === 'searching' && <Working label="Searching public data" live={false} />}
       {status.kind === 'found' && (
         <>
           <p className="type-caption text-muted">
@@ -271,19 +294,21 @@ function FindDataResults({
   current,
   datasets,
   pending,
+  failure,
   setSelected,
   onUse,
 }: {
   current: DatasetSummary | undefined;
   datasets: DatasetSummary[];
   pending: boolean;
+  failure: string;
   setSelected(ref: string): void;
   onUse(dataset: DatasetSummary): void;
 }) {
   return (
     <>
       {current && (
-        <div className="flex border-t border-line-strong">
+        <div className="flex min-h-80 flex-1 border-t border-line-strong">
           <ListBox
             aria-label="Search results"
             selectionMode="single"
@@ -293,20 +318,19 @@ function FindDataResults({
             onSelectionChange={(keys) => {
               if (!pending && keys !== 'all') setSelected(String([...keys][0]));
             }}
-            className="w-3/5 outline-none"
+            className="min-h-0 w-3/5 overflow-y-auto outline-none focus-visible:focus-ring-inset"
           >
             {datasets.map((dataset) => (
               <DatasetRow key={dataset.ref} dataset={dataset} />
             ))}
           </ListBox>
-          <div className="w-2/5">
-            <DatasetDetail
-              dataset={current}
-              pending={pending}
-              disabled={pending}
-              onUse={() => onUse(current)}
-            />
-          </div>
+          <DatasetDetail
+            dataset={current}
+            pending={pending}
+            failure={failure}
+            disabled={pending}
+            onUse={() => onUse(current)}
+          />
         </div>
       )}
     </>

@@ -20,6 +20,7 @@ import {
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
+import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import {
@@ -101,6 +102,7 @@ export interface SentPreview {
 export interface FindDataStep {
   sentence: string;
   sql?: string;
+  params?: QueryParam[];
 }
 
 /** A pending public-data request, its progress and the plan the author can accept. */
@@ -113,6 +115,8 @@ export interface FindDataView {
   /** A successful reply ended without a data plan, so the author can ask again. */
   completed?: boolean;
   error?: string;
+  /** The exact refusal behind a failed data search. */
+  detail?: string;
   needs?: 'opendata' | 'model' | 'send';
 }
 
@@ -131,6 +135,8 @@ export interface AssistantView {
   progress?: ReplyProgress;
   sendRows: boolean;
   undoReplyId?: string;
+  /** Latest limit reply whose early-ending context is still held in this conversation. */
+  continueReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
   costUsd?: number;
   readOnly: boolean;
@@ -304,7 +310,7 @@ interface ReplyExchange {
 function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
   switch (ending.kind) {
     case 'failed':
-      return `${ending.operation} failed three times; its last error was: ${ending.message}`;
+      return `${ending.operation} kept failing; its last error was: ${ending.message}`;
     case 'limit':
       return `it reached the ${ending.which} limit`;
     case 'stopped':
@@ -496,6 +502,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function view(): AssistantView {
     const editorState = deps.commands.getState();
     const readOnly = editorState.access === 'viewer';
+    const latestReply = transcript.entries.findLast((entry) => entry.role === 'assistant');
+    const continueReplyId =
+      !running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
+        ? latestReply.id
+        : undefined;
     const undoReplyId =
       !running && isUndoTargetCurrent(undoTarget, editorState) ? undoTarget.replyId : undefined;
     if (
@@ -509,6 +520,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.progress === (running ? progress : undefined) &&
       cachedView.sendRows === sendRows &&
       cachedView.undoReplyId === undoReplyId &&
+      cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
       cachedView.costUsd === costUsd &&
       cachedView.readOnly === readOnly &&
@@ -528,6 +540,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(running ? { progress } : {}),
       sendRows,
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
+      ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
       ...(costUsd === undefined ? {} : { costUsd }),
       readOnly,
@@ -1340,10 +1353,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function findData(request: FindDataRequest): void {
     if (disposed || running) return;
-    findDataWaitingForOwner = false;
-    openingRequest = request;
     if (deps.commands.getState().findDataRequest !== request)
       deps.commands.dispatch({ type: 'findDataRequested', request });
+    if (deps.commands.getState().findDataRequest !== request) return;
+    findDataWaitingForOwner = false;
+    openingRequest = request;
     findDataRun = undefined;
     findDataView = { request, steps: [], running: false };
     notify();
@@ -1502,7 +1516,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
             updateFindData({ needs: 'model' });
           }
           const error = findDataEndingCopy(ending, provider);
-          if (error !== undefined) updateFindData({ error });
+          if (error !== undefined)
+            updateFindData({
+              error,
+              ...(ending.kind === 'failed' ? { detail: endingDetail(ending).detail } : {}),
+            });
         }
       } finally {
         if (activeAbort === controller) {
@@ -1608,7 +1626,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord();
     deps.commands.dispatch({
       type: 'assistantRequested',
-      text: pending.request.question,
+      text: '',
       checks: [],
     });
     notify();

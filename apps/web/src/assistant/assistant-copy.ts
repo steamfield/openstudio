@@ -66,8 +66,7 @@ function providerErrorCopy(error: ProviderError, label: string): string {
   }
 }
 
-const LIMIT_NEXT_STEP =
-  'The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.';
+const LIMIT_NEXT_STEP = 'The changes so far are kept as one step you can undo.';
 
 /** Says which per-reply limit stopped it and why the limit exists, then the way forward. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
@@ -153,18 +152,26 @@ export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: stri
 }
 
 /** Public-data setup and plan labels, shared by the panel and its acceptance tests. */
-export const OPENDATA_SETUP_COPY = 'Sign up for OpenData (free) to use this data';
 export const OPENDATA_PASTE_COPY = 'Paste an OpenData key';
 export const OPENDATA_KEY_COPY = 'OpenData key';
 export const REMEMBER_DEVICE_COPY = 'Remember on this device';
 export const OPENDATA_GET_KEY_COPY = 'Get a key';
-export const FIND_DATA_MODEL_COPY = 'Connect a model';
-export const FIND_DATA_DONE_COPY = 'Done';
+export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';
 export const DATA_LIMITATION_COPY = 'Known limitation';
 export const VIEW_OPENDATA_COPY = 'View on OpenData';
 export const SHOW_QUERY_COPY = 'Show query';
+
+/** The table request guidance shown before the author sends anything. */
+export const DESCRIBE_DATA_COPY =
+  'The assistant queries this dataset into one table for your chart. Say what to measure, for which places or groups, and over what period. You choose the chart after.';
+export const FIND_DATA_EXAMPLES_COPY = 'Try one of these';
+export const FIND_DATA_REQUEST_COPY = 'Data request';
+
+/** The explicit request sent only when the author presses the empty chat's Suggest action. */
+export const NEXT_STEP_SUGGEST_REQUEST =
+  'Suggest charts that show what this data says, each with a title and description.';
 
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
@@ -196,3 +203,10 @@ export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): s
       return ending.message;
   }
 }
+
+/** The empty conversation's next-step block on a chart with data. */
+export const NEXT_STEP_HEADING = 'Next step';
+export const NEXT_STEP_SENTENCE =
+  'The assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.';
+export const NEXT_STEP_CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
+export const NEXT_STEP_EXAMPLES_LABEL = 'Or ask for something specific';

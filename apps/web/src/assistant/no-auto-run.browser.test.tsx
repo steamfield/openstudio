@@ -106,7 +106,7 @@ async function waiting(studio: Studio, model: { bodies: unknown[] }, selected = 
   await expect.element(request).toHaveFocus();
   await expect
     .element(composer.getByText(`Dataset: ${DATASET.name}`, { exact: true }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
   await expect
     .element(composer.getByRole('button', { name: `Model: ${selected}`, exact: true }))
     .toHaveTextContent(selected);
@@ -138,15 +138,12 @@ it('connects both services from a dataset and waits with the question focused in
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const composer = await waiting(studio, model);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
-  await expect.element(panel.getByText('Done', { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
   expect(getComputedStyle(composer.element()).backgroundColor).toBe(
     getComputedStyle(panel.element()).backgroundColor,
   );
-  expect(
-    getComputedStyle(composer.getByText(`Dataset: ${DATASET.name}`, { exact: true }).element())
-      .color,
-  ).toBe('rgb(107, 107, 102)');
 });
 
 it('already connected services wait and Send carries the edited question with the full find-data prompt', async () => {
@@ -185,7 +182,8 @@ it.each([
   const studio = await buildFindDataChart();
   if (path === 'disconnect') {
     await waiting(studio, model);
-    await studio.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await studio.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+    await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
     await expect
       .element(studio.getByRole('button', { name: 'Connect OpenData', exact: true }))
       .toBeVisible();
@@ -261,12 +259,33 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await waiting(studio, model, 'Choose a model');
   const draft = studio.getByRole('textbox', { name: 'Request', exact: true });
   await draft.fill('Only rents in 2025');
-  await studio.getByRole('button', { name: 'Model: Choose a model', exact: true }).click();
+  const steps = studio.getByRole('region', { name: 'Find data steps' });
+  await expect
+    .poll(() =>
+      steps
+        .getByRole('listitem')
+        .elements()
+        .map((step) => step.textContent?.replace(/\s+/g, ' ').trim()),
+    )
+    .toEqual([
+      'OpenData, done, ConnectedDisconnect',
+      '2Model, current step, OpenRouter connectedChoose the model that will write the query. You can change it later from the composer.Choose a model Other modelShared model',
+    ]);
+  await expect
+    .element(studio.getByRole('region', { name: 'Data request' }))
+    .not.toBeInTheDocument();
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await steps.getByRole('button', { name: 'Model', exact: true }).click();
   await studio.getByRole('listbox').getByRole('option', { name: LABEL, exact: true }).click();
   await expect.element(draft).toHaveValue('Only rents in 2025');
+  await expect.element(draft).toHaveFocus();
   await expect
     .element(studio.getByRole('button', { name: `Model: ${LABEL}`, exact: true }))
     .toHaveTextContent(LABEL);
+  await expect.element(steps).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText('OpenData and OpenRouter connected', { exact: true }))
+    .toBeVisible();
   expect(model.bodies).toEqual([]);
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}')).toEqual({ openrouter: CHOICE });
@@ -479,7 +498,7 @@ it('session Send and all spending entry points refuse an empty model choice', as
   await studio.read().session.forget();
 });
 
-it('Use this data fills and focuses the question without running suggestions until their button is pressed', async () => {
+it('Use this data clears and focuses the composer without running suggestions until their button is pressed', async () => {
   await findDataKeys();
   const model = stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
   network();
@@ -493,7 +512,7 @@ it('Use this data fills and focuses the question without running suggestions unt
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue(QUESTION);
+    .toHaveValue('');
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
     .toHaveFocus();
@@ -501,7 +520,7 @@ it('Use this data fills and focuses the question without running suggestions unt
   await expect
     .element(panel.getByRole('group', { name: 'Suggested charts', exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   expect(model.bodies).toEqual(sent);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
@@ -520,14 +539,24 @@ it('Use this data fills and focuses the question without running suggestions unt
   await expect
     .element(composer.getByRole('button', { name: 'What is sent: no rows', exact: true }))
     .toBeVisible();
-  await composer.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await panel
+    .getByRole('region', { name: 'Next step', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   await expect
     .poll(() => model.bodies.map(({ messages }) => messages))
     .toEqual([
       ...sent.map(({ messages }) => messages),
       [
         { role: 'system', content: `${SYSTEM_PROMPT}\n\n${CANDIDATES_PROMPT}` },
-        { role: 'user', content: buildTurnMessage(project, false, QUESTION).text },
+        {
+          role: 'user',
+          content: buildTurnMessage(
+            project,
+            false,
+            'Suggest charts that show what this data says, each with a title and description.',
+          ).text,
+        },
       ],
     ]);
 });
@@ -546,7 +575,7 @@ it.each([
     .getByRole('region', { name: 'Data', exact: true })
     .getByRole('heading', { level: 2 });
   await expect.element(heading).toBeVisible();
-  expect(heading.element().textContent).toBe('This chart is waiting for its data');
+  expect(heading.element().textContent).toBe(`Waiting for data from ${DATASET.name}`);
   if (state === 'waiting') {
     await expect
       .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
@@ -700,9 +729,7 @@ it('a waiting request uses the default placeholder after its question is cleared
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill('');
   await expect.element(request).toHaveValue('');
-  expect(request.element().getAttribute('placeholder')).toBe(
-    'Ask for a change, or ask about the data',
-  );
+  expect(request.element().getAttribute('placeholder')).toBe('Describe the data you need');
   expect(model.bodies).toEqual([]);
 });
 
@@ -722,9 +749,7 @@ it.each([
   );
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveAccessibleDescription(
-      `Dataset: ${DATASET.name}${choice === 'unchosen' ? ' Choose a model to send' : ''}`,
-    );
+    .toHaveAccessibleDescription(choice === 'unchosen' ? 'Choose a model to send' : '');
   expect(model.bodies).toEqual([]);
   await forgetProvider(studio);
 });

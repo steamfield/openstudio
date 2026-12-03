@@ -2,7 +2,7 @@
 
 import { type ComponentType, lazy, type ReactNode, Suspense, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Button, Notice } from '../ui';
+import { Button, Notice, Working } from '../ui';
 
 type SurfaceLoader<P> = () => Promise<{ default: ComponentType<P> }>;
 
@@ -52,7 +52,7 @@ export function LazySurface<P extends object>({ load, props, fallback }: LazySur
   if (surface.load !== load) setSurface({ load, Component: lazySurface(load) });
   const Surface = surface.Component;
   return (
-    <Suspense fallback={fallback ?? <output className="type-body text-muted">Loading</output>}>
+    <Suspense fallback={fallback ?? <Working label="Loading" />}>
       <ErrorBoundary
         resetKeys={[load]}
         onReset={() => setSurface({ load, Component: lazySurface(load) })}

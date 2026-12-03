@@ -3,7 +3,7 @@
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
-import { Button, classes, Disclosure, Notice } from '../ui';
+import { Button, classes, Disclosure, Notice, Working } from '../ui';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
 
@@ -11,7 +11,10 @@ import { ReplyText } from './ReplyText';
 export interface ConversationProps {
   entries: TranscriptEntry[];
   undoReplyId?: string;
+  continueReplyId?: string;
   onUndo(id: string): void;
+  /** Sends Continue with the current selection; absent when sending is unavailable. */
+  onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
   onRetry?(id: string, undo: boolean): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
@@ -19,20 +22,6 @@ export interface ConversationProps {
   /** The running reply's status line. */
   progress?: string;
   bottom: ReturnType<typeof useStickToBottom>;
-}
-
-/** Three square dots that pulse in turn, then what the reply is doing. */
-function Progress({ label }: { label: string }) {
-  return (
-    <output aria-label={label} className="type-caption flex items-center gap-2 text-muted">
-      <span aria-hidden="true" className="flex gap-1">
-        <span className="pulse-dot size-1 bg-current" />
-        <span className="pulse-dot size-1 bg-current" />
-        <span className="pulse-dot size-1 bg-current" />
-      </span>
-      {label}
-    </output>
-  );
 }
 
 type AssistantEntry = Extract<TranscriptEntry, { role: 'assistant' }>;
@@ -88,6 +77,7 @@ const Entry = memo(function Entry({
   fresh,
   progress,
   onUndo,
+  onContinue,
   undoable,
   onRetry,
   onChange,
@@ -98,6 +88,7 @@ const Entry = memo(function Entry({
   fresh: boolean;
   progress?: string;
   onUndo?: () => void;
+  onContinue?: () => void;
   undoable: boolean;
   onRetry?: (undo: boolean) => void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
@@ -139,10 +130,11 @@ const Entry = memo(function Entry({
       {entry.status !== 'running' && (
         <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
       )}
-      {entry.status === 'running' && <Progress label={progress ?? 'Thinking'} />}
-      {onUndo && (
-        <div>
-          <Button onPress={onUndo}>Undo</Button>
+      {entry.status === 'running' && <Working label={progress ?? 'Thinking'} />}
+      {(onUndo || onContinue) && (
+        <div className="flex gap-2">
+          {onUndo && <Button onPress={onUndo}>Undo</Button>}
+          {onContinue && <Button onPress={onContinue}>Continue</Button>}
         </div>
       )}
     </article>
@@ -153,7 +145,9 @@ const Entry = memo(function Entry({
 export function Conversation({
   entries,
   undoReplyId,
+  continueReplyId,
   onUndo,
+  onContinue,
   onRetry,
   onChange,
   markedChange,
@@ -204,6 +198,7 @@ export function Conversation({
                 markedChange={markedChange}
                 undoable={undoable}
                 onUndo={undoable ? () => onUndo(entry.id) : undefined}
+                onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}
                 onRetry={
                   settledLatest && entry.retryable && onRetry
                     ? (undo) => onRetry(entry.id, undo)

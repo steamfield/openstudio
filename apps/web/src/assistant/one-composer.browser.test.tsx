@@ -67,7 +67,10 @@ it.each([
   await expect.element(request).toBeEnabled();
   if (state === 'suggestions') {
     await request.fill(REQUEST);
-    await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+    await studio
+      .getByRole('region', { name: 'Assistant request', exact: true })
+      .getByRole('button', { name: 'Suggest charts', exact: true })
+      .click();
     await readyCandidates(studio);
   }
   if (state === 'viewer') {
@@ -137,7 +140,10 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill(REQUEST);
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio
+    .getByRole('region', { name: 'Assistant request', exact: true })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
   expect(
@@ -270,12 +276,17 @@ it.each([
     await expect
       .element(panel.getByRole('article', { name: 'Assistant reply' }))
       .toHaveTextContent(reply);
-    await expect.element(panel.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    await expect
+      .element(panel.getByRole('button', { name: 'Ask differently', exact: true }))
+      .toBeEnabled();
   }
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect
     .element(request)
-    .toHaveAttribute('placeholder', mode === 'plan' ? 'Change something' : 'Ask differently');
+    .toHaveAttribute(
+      'placeholder',
+      mode === 'plan' ? 'Change something' : 'Describe the data you need',
+    );
   await request.fill('   ');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
@@ -407,4 +418,26 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
     .element(panel.getByRole('heading', { name: 'Connect again', exact: true }))
     .toBeVisible();
   await expect.element(trigger).not.toBeInTheDocument();
+});
+
+it('a plain chat offers no OpenData disconnect while an unrelated reply is running', async () => {
+  await findDataKeys({ model: false });
+  const response = Promise.withResolvers<Response>();
+  stubFindDataModel([() => response.promise]);
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Explain this chart');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(panel.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  const provider = await openProviderMenu(studio);
+  await expect.element(provider.getByText('OpenData', { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(provider.getByRole('button', { name: 'Disconnect OpenData', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
+  response.resolve(modelText('The reply completed.'));
+  await expect
+    .element(panel.getByRole('log', { name: 'Conversation' }))
+    .toHaveTextContent('Explain this chartThe reply completed.');
 });

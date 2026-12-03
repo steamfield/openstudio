@@ -5,7 +5,7 @@ import { type MountedVisualization, mountVisualization } from '@openstudio/mount
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type FontRegistration, registerFonts } from '../themes/fonts';
 import type { ThemeAssetFont } from '../themes/theme-library';
-import { Notice } from '../ui';
+import { Notice, Working } from '../ui';
 
 function SheetChart({ spec, dark }: { spec: SupportedSpec; dark: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -108,24 +108,21 @@ export function ThemeSheet({
       })),
     [theme.config, theme.footer.attribution],
   );
+  const fontsReady = fonts !== null && readyFonts === fonts;
   return (
-    <section
-      className="grid grid-cols-2 gap-px border border-line bg-line"
-      aria-label="Theme sheet"
-    >
-      {specs.map((spec, index) => (
-        <section
-          key={index}
-          aria-label={`${['Line', 'Bar', 'Map', 'Table'][index]} preview`}
-          className="min-w-0 bg-canvas p-4"
-        >
-          {fonts !== null && readyFonts === fonts ? (
-            <SheetChart spec={spec} dark={dark} />
-          ) : (
-            <p>Loading fonts</p>
-          )}
-        </section>
-      ))}
+    <section className="grid gap-4" aria-label="Theme sheet">
+      {!fontsReady && <Working label="Loading fonts" />}
+      <div className="grid grid-cols-2 gap-px border border-line bg-line">
+        {specs.map((spec, index) => (
+          <section
+            key={index}
+            aria-label={`${['Line', 'Bar', 'Map', 'Table'][index]} preview`}
+            className="min-w-0 bg-canvas p-4"
+          >
+            {fontsReady && <SheetChart spec={spec} dark={dark} />}
+          </section>
+        ))}
+      </div>
     </section>
   );
 }

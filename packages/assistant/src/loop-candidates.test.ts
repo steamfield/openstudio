@@ -18,6 +18,9 @@ import {
 } from './loop';
 import type { NativeMessage, ToolResult, TurnEvent } from './model-client';
 
+const REFUSAL_WARNING =
+  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
+
 const native = (turn: number): NativeMessage => ({
   provider: 'openai',
   message: { role: 'assistant', turn },
@@ -192,7 +195,8 @@ describe('candidates-mode reply loop', () => {
         id: 'o1',
         name: 'text_set',
         content:
-          'text_set failed: No candidate is open. Call start_candidate before any chart operation.',
+          'text_set failed: No candidate is open. Call start_candidate before any chart operation.' +
+          REFUSAL_WARNING,
         isError: true,
       },
       {
@@ -201,6 +205,164 @@ describe('candidates-mode reply loop', () => {
         content: expect.stringMatching(/^Candidate 1 /),
         isError: false,
       },
+    ]);
+  });
+
+  it('repeats successful setup across candidates but refuses a repeat within one candidate', async () => {
+    const s = setup(
+      [
+        [
+          start('c1', 'One'),
+          call('type1', 'chartType_choose', { type: 'grouped-column' }),
+          setTitle('title1', 'Shared title'),
+          start('c2', 'Two'),
+          call('type2', 'chartType_choose', { type: 'grouped-column' }),
+          setTitle('title2', 'Shared title'),
+          call('read', 'compute_rows', { transforms: [], columns: ['company'], limit: 1 }),
+          call('repeat', 'compute_rows', { transforms: [], columns: ['company'], limit: 1 }),
+          done(1, 'toolCalls'),
+        ],
+        [done(2)],
+      ],
+      'candidates',
+    );
+    const built: StudioProject[] = [];
+    const onEvent = s.options.onEvent;
+    s.options.onEvent = (event) => {
+      if (event.type === 'candidate' && event.title === 'Two') built.push(s.options.project());
+      onEvent(event);
+    };
+    const result = await runReply(s.options);
+    built.push(s.options.project());
+    const changes = [
+      { operation: 'chartType.choose', label: 'Change chart type to Grouped column' },
+      titleChange('Shared title'),
+      { operation: 'chartType.choose', label: 'Change chart type to Grouped column' },
+      titleChange('Shared title'),
+    ];
+    const results: ToolResult[] = [
+      {
+        id: 'c1',
+        name: 'start_candidate',
+        content:
+          'Candidate 1 of at most 3 started from the chart as it was when the request was sent.',
+        isError: false,
+      },
+      { id: 'type1', name: 'chartType_choose', content: changes[0].label, isError: false },
+      { id: 'title1', name: 'text_set', content: changes[1].label, isError: false },
+      {
+        id: 'c2',
+        name: 'start_candidate',
+        content:
+          'Candidate 2 of at most 3 started from the chart as it was when the request was sent.',
+        isError: false,
+      },
+      { id: 'type2', name: 'chartType_choose', content: changes[2].label, isError: false },
+      { id: 'title2', name: 'text_set', content: changes[3].label, isError: false },
+      {
+        id: 'read',
+        name: 'compute_rows',
+        content: JSON.stringify({
+          columns: ['company'],
+          rows: [{ company: 'Amazon' }],
+          totalRows: 30,
+          truncated: true,
+        }),
+        isError: false,
+      },
+      {
+        id: 'repeat',
+        name: 'compute_rows',
+        content: `compute_rows failed: You already made that exact call in this reply. Make a different change or finish.${REFUSAL_WARNING}`,
+        isError: true,
+      },
+    ];
+    expect(result).toEqual({
+      ending: { kind: 'done' },
+      changes,
+      messages: [
+        { provider: 'openai', message: { role: 'user', content: 'Show revenue' } },
+        native(1),
+        { provider: 'openai', message: { role: 'tool', results } },
+        native(2),
+      ],
+    });
+    expect(toolResultsAfter(s, 1)).toEqual(results);
+    expect(s.applied).toEqual(
+      [1, 2].flatMap((candidate) => [
+        { candidate, call: { name: 'chartType.choose', input: { type: 'grouped-column' } } },
+        { candidate, call: { name: 'text.set', input: { key: 'title', text: 'Shared title' } } },
+      ]),
+    );
+    expect(
+      built.map((project) => ({ chartType: project.chartType, chrome: project.spec.chrome })),
+    ).toEqual([
+      { chartType: 'grouped-column', chrome: { ...base.spec.chrome, title: 'Shared title' } },
+      { chartType: 'grouped-column', chrome: { ...base.spec.chrome, title: 'Shared title' } },
+    ]);
+    // Both candidates start from the same base and receive the exact same setup.
+    expect(built[1]).toEqual(built[0]);
+    expect(s.events).toEqual([
+      { type: 'candidate', title: 'One', caption: 'A caption' },
+      { type: 'change', change: changes[0] },
+      { type: 'change', change: changes[1] },
+      { type: 'candidate', title: 'Two', caption: 'A caption' },
+      { type: 'change', change: changes[2] },
+      { type: 'change', change: changes[3] },
+    ]);
+  });
+
+  it('keeps successful start_candidate calls reply-wide', async () => {
+    const s = setup(
+      [
+        [
+          start('first', 'Same candidate'),
+          setTitle('title', 'Shared title'),
+          start('repeat', 'Same candidate'),
+          done(1, 'toolCalls'),
+        ],
+        [done(2)],
+      ],
+      'candidates',
+    );
+    const changes = [titleChange('Shared title')];
+    const results: ToolResult[] = [
+      {
+        id: 'first',
+        name: 'start_candidate',
+        content:
+          'Candidate 1 of at most 3 started from the chart as it was when the request was sent.',
+        isError: false,
+      },
+      { id: 'title', name: 'text_set', content: changes[0].label, isError: false },
+      {
+        id: 'repeat',
+        name: 'start_candidate',
+        content: `start_candidate failed: You already made that exact call in this reply. Make a different change or finish.${REFUSAL_WARNING}`,
+        isError: true,
+      },
+    ];
+    expect(await runReply(s.options)).toEqual({
+      ending: { kind: 'done' },
+      changes,
+      messages: [
+        { provider: 'openai', message: { role: 'user', content: 'Show revenue' } },
+        native(1),
+        { provider: 'openai', message: { role: 'tool', results } },
+        native(2),
+      ],
+    });
+    expect(toolResultsAfter(s, 1)).toEqual(results);
+    expect(s.options.project()).toEqual({
+      ...base,
+      spec: { ...base.spec, chrome: { ...base.spec.chrome, title: 'Shared title' } },
+    });
+    expect(s.events).toEqual([
+      { type: 'candidate', title: 'Same candidate', caption: 'A caption' },
+      { type: 'change', change: changes[0] },
+    ]);
+    expect(s.applied).toEqual([
+      { candidate: 1, call: { name: 'text.set', input: { key: 'title', text: 'Shared title' } } },
     ]);
   });
 
@@ -233,7 +395,8 @@ describe('candidates-mode reply loop', () => {
       id: 'c4',
       name: 'start_candidate',
       content:
-        'start_candidate failed: This request already has 3 candidates, the most it can show. Finish without starting another.',
+        'start_candidate failed: This request already has 3 candidates, the most it can show. Finish without starting another.' +
+        REFUSAL_WARNING,
       isError: true,
     });
   });
@@ -241,7 +404,7 @@ describe('candidates-mode reply loop', () => {
   it.each([
     [
       { title: '', caption: 'Compares' },
-      'start_candidate failed: “title” must be 1 to 80 characters; it has 0.',
+      `start_candidate failed: “title” must be 1 to 80 characters; it has 0.${REFUSAL_WARNING}`,
     ],
     [
       { title: 'Revenue was 9999', caption: 'Compares' },
@@ -292,7 +455,55 @@ describe('candidates-mode reply loop', () => {
     );
   });
 
-  it('gives each candidate its own failure budget for a tool', async () => {
+  it('clears a tool’s previous refusal when another candidate starts', async () => {
+    const s = setup(
+      [
+        [
+          start('c1', 'One'),
+          call('r1', 'text_set', { key: 'invalid', text: 'First' }),
+          done(1, 'toolCalls'),
+        ],
+        [
+          start('c2', 'Two'),
+          call('r2', 'text_set', { key: 'invalid', text: 'Changed' }),
+          setTitle('late', 'After refusal'),
+          done(2, 'toolCalls'),
+        ],
+        [done(3)],
+      ],
+      'candidates',
+    );
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([titleChange('After refusal')]);
+    expect(toolResultsAfter(s, 1)).toEqual([
+      {
+        id: 'c1',
+        name: 'start_candidate',
+        content:
+          'Candidate 1 of at most 3 started from the chart as it was when the request was sent.',
+        isError: false,
+      },
+      {
+        id: 'r1',
+        name: 'text_set',
+        content:
+          'text_set failed: “key” must be one of title, subtitle, source, byline, footer.' +
+          REFUSAL_WARNING,
+        isError: true,
+      },
+    ]);
+    expect(s.events).toEqual([
+      { type: 'candidate', title: 'One', caption: 'A caption' },
+      { type: 'candidate', title: 'Two', caption: 'A caption' },
+      { type: 'change', change: titleChange('After refusal') },
+    ]);
+    expect(s.applied).toEqual([
+      { candidate: 2, call: { name: 'text.set', input: { key: 'title', text: 'After refusal' } } },
+    ]);
+  });
+
+  it('a successful edit resets its refusals across candidate starts', async () => {
     const refused = (id: string): TurnEvent => call(id, 'text_set', { key: 'nowhere', text: 'x' });
     const s = setup(
       [
@@ -337,13 +548,17 @@ describe('candidates-mode reply loop', () => {
       {
         id: 's1',
         name: 'suggest_text',
-        content: 'suggest_text failed: Unknown tool. Call one of the tools in this request.',
+        content:
+          'suggest_text failed: Unknown tool. Call one of the tools in this request.' +
+          REFUSAL_WARNING,
         isError: true,
       },
       {
         id: 'c1',
         name: 'start_candidate',
-        content: 'start_candidate failed: Unknown tool. Call one of the tools in this request.',
+        content:
+          'start_candidate failed: Unknown tool. Call one of the tools in this request.' +
+          REFUSAL_WARNING,
         isError: true,
       },
     ]);
