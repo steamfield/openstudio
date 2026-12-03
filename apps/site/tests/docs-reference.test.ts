@@ -106,6 +106,19 @@ describe('the operations page', () => {
     );
     expect(schemas).toEqual(assistantTools().map((tool) => tool.input));
   });
+
+  it('exports the generated list to Markdown in place of the component, with every schema', () => {
+    const markdown = read('docs/operations/list.md');
+    expect(markdown).not.toContain('<OperationList');
+    expect([...markdown.matchAll(/^### `([^`]+)`$/gm)].map((match) => match[1])).toEqual(
+      Object.keys(operations),
+    );
+    const schemas = [...markdown.matchAll(/^Input schema:\n\n```json\n([\s\S]*?)\n```$/gm)].map(
+      (match) => JSON.parse(match[1] ?? ''),
+    );
+    expect(schemas).toEqual(assistantTools().map((tool) => tool.input));
+    expect(read('llms-full.txt')).not.toContain('<OperationList');
+  });
 });
 
 describe('the chart types page', () => {

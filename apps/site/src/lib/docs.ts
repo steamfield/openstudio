@@ -16,6 +16,7 @@ import type {
 } from './docs-types';
 import { mapMarkdownLinks } from './markdown-links';
 import { mdxToMarkdown } from './mdx-markdown';
+import { operationReferenceMarkdown } from './studio-operations';
 import { isRelativeLink, rewriteRepoLink } from './repo-links';
 
 /** Thrown when two docs files produce the same page id. */
@@ -157,6 +158,11 @@ export function assertUniqueIds(sources: readonly PageSource[]): void {
   }
 }
 
+/** Components that MDX pages render from code, and the Markdown each exports as. */
+const GENERATED_COMPONENTS = {
+  OperationList: () => operationReferenceMarkdown(site.openchartUrl),
+};
+
 /**
  * The Markdown served at /docs/<id>.md: the title, the description as a quote,
  * then the body. Repo docs lose their own h1; MDX pages lose their import block.
@@ -170,7 +176,9 @@ export function toMarkdownExport(
   repoPages: ReadonlyMap<string, string>,
 ): string {
   const content =
-    page.source === 'site-mdx' ? mdxToMarkdown(body) : body.replace(/^\s*# .*(?:\n|$)/, '');
+    page.source === 'site-mdx'
+      ? mdxToMarkdown(body, GENERATED_COMPONENTS)
+      : body.replace(/^\s*# .*(?:\n|$)/, '');
   const linked = mapMarkdownLinks(content.trim(), (href) => exportHref(href, page, repoPages));
   return `# ${page.title}\n\n> ${page.description}\n\n${linked}\n`;
 }

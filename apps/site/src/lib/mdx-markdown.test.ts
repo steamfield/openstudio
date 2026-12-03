@@ -12,4 +12,11 @@ describe('mdxToMarkdown', () => {
     const body = 'Intro.\n\n<Demo id="tables/basic" />\n\nOutro.';
     expect(mdxToMarkdown(body)).toBe(body);
   });
+
+  it('renders a self-closing component named in components as its Markdown, and keeps the rest', () => {
+    const body = 'Intro.\n\n<OperationList />\n\n<Other />\n\nOutro.';
+    expect(mdxToMarkdown(body, { OperationList: () => '### `text.set`' })).toBe(
+      'Intro.\n\n### `text.set`\n\n<Other />\n\nOutro.',
+    );
+  });
 });

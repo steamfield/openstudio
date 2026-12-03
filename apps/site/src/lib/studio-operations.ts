@@ -84,3 +84,34 @@ function typeName(schema: JsonSchema): string {
   if (members) return [...new Set(members.map(typeName))].join(' or ');
   return schema.properties ? 'object' : 'any';
 }
+
+/**
+ * The same list as Markdown, for the page's .md export and llms-full.txt, where
+ * the Astro component can't render. `openchartUrl` links each "OpenChart" the
+ * way the HTML page does.
+ */
+export function operationReferenceMarkdown(openchartUrl: string): string {
+  const entries = operationReference();
+  const linked = (text: string) => text.replaceAll('OpenChart', `[OpenChart](${openchartUrl})`);
+  const cell = (text: string) => linked(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+  const open = entries.filter((entry) => entry.agent).length;
+  const sections = entries.map(({ name, agent }) => {
+    if (!agent) {
+      return `### \`${name}\`\n\nNot open to agents: \`list_operations\` doesn't list it, and \`change_chart\` refuses it.`;
+    }
+    const fields =
+      agent.fields.length === 0
+        ? 'Takes no input fields.'
+        : [
+            '| Field | Type | Required | Notes |',
+            '| --- | --- | --- | --- |',
+            ...agent.fields.map(
+              (field) =>
+                `| \`${field.name}\` | \`${field.type.replaceAll('|', '\\|')}\` | ${field.required ? 'Yes' : 'No'} | ${cell(field.description ?? '')} |`,
+            ),
+          ].join('\n');
+    const schema = `Input schema:\n\n\`\`\`json\n${JSON.stringify(agent.inputSchema, null, 2)}\n\`\`\``;
+    return `### \`${name}\`\n\n${linked(agent.description)}\n\n${fields}\n\n${schema}`;
+  });
+  return [`${entries.length} operations, ${open} of them open to agents.`, ...sections].join('\n\n');
+}

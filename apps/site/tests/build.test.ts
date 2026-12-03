@@ -116,6 +116,20 @@ const DOC_PAGES = [
   'docs/local-mode/overview/index.html',
   'docs/agents/working-with-an-agent/index.html',
   'docs/editor/publish-and-embed/index.html',
+  'docs/get-started/your-first-chart/index.html',
+  'docs/get-started/where-your-charts-are-saved/index.html',
+  'docs/editor/data/index.html',
+  'docs/editor/public-data/index.html',
+  'docs/editor/visualize/index.html',
+  'docs/editor/annotate/index.html',
+  'docs/editor/tables/index.html',
+  'docs/editor/themes/index.html',
+  'docs/editor/assistant/index.html',
+  'docs/chart-types/list/index.html',
+  'docs/operations/list/index.html',
+  'docs/project-format/studio-json/index.html',
+  'docs/self-hosting/docker/index.html',
+  'docs/self-hosting/static-build/index.html',
 ];
 
 describe('docs from the repository', () => {
@@ -181,7 +195,12 @@ describe('docs from the repository', () => {
     ];
     expect(exports.length).toBe(DOC_PAGES.length + 1);
     const relative = exports.flatMap((file) =>
-      [...read('dist', file).matchAll(/\]\(<?([^)\s>]+)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?$/gm)]
+      // Fenced code is left as written by the export, so a `](` inside a schema isn't a link.
+      [
+        ...read('dist', file)
+          .replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '')
+          .matchAll(/\]\(<?([^)\s>]+)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?$/gm),
+      ]
         .map((match) => match[1] ?? match[2] ?? '')
         .filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target))
         .map((target) => `${file}: ${target}`),
