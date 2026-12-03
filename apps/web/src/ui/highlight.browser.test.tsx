@@ -123,6 +123,8 @@ it('highlights HTML tag names in both Publish embed snippets', async () => {
 });
 
 it('highlights JSON values in the Sent request body and keeps property names in ink', async () => {
+  // The endpoint is outside the app; never let the test reach a model server on this machine.
+  stubFindDataModel([]);
   const studio = await renderStudio();
   await connectEndpoint(studio);
   await seeSentPreview(studio);
