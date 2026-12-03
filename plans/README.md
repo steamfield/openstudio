@@ -68,7 +68,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
 | 23 | [Animated chart changes](23-animated-chart-changes.md) | in the plan (OpenChart work) | lands in tryopendata/openchart | none | Plan only (2026-12-01) |
-| 24 | [OpenData discovery](24-opendata-data-discovery.md) | in the product plan | [delivery plan](deliver-opendata-discovery.md) | none | Done (follow-up in progress on `sprint/new-chart-find-data`: [sprint plan](sprint-new-chart.md), phases 1 to 4 landed, final-review fixes in progress) |
+| 24 | [OpenData discovery](24-opendata-data-discovery.md) | in the product plan | [delivery plan](deliver-opendata-discovery.md) | none | Done (follow-up done: [sprint plan](sprint-new-chart.md), find-data route, one composer, no automatic runs) |
 
 History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
 
