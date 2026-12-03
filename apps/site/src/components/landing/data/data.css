@@ -1,0 +1,192 @@
+/*
+ * The data demo: tabs on an ink rule (the current one takes the 2px accent
+ * rule, DESIGN.md Tabs), then the paste box beside the suggestions and the
+ * chart's paper from 1024px, stacked below that. Suggestions are hairline
+ * rows; the picked one is a selected toggle (panel fill, line-strong edge).
+ * Layout that the chart's size depends on is written as plain declarations, so
+ * it holds wherever this file loads. Nothing here styles what OpenChart draws.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  /* The frame under the section head (Data.astro). */
+  .landing-data-frame {
+    @apply mt-10 lg:mt-14;
+  }
+
+  /* position: relative places the demo pointer against the island. */
+  .data-demo {
+    position: relative;
+  }
+
+  .data-head {
+    @apply border-line-strong flex flex-wrap items-end justify-between gap-3 border-b;
+  }
+
+  .data-tabs {
+    @apply flex gap-6;
+  }
+
+  .data-tab {
+    @apply text-muted hover:text-ink -mb-px h-11 cursor-pointer border-b-2 border-transparent text-[15px] transition-colors duration-150;
+  }
+
+  .data-tab[aria-selected="true"] {
+    @apply text-ink border-accent font-medium;
+  }
+
+  .data-head .demo-control {
+    @apply mb-2;
+  }
+
+  .data-paste {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding-top: 1.5rem;
+  }
+
+  @media (min-width: 1024px) {
+    .data-paste {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+
+  .data-label {
+    @apply text-ink-2 mb-2 block text-[13px] font-semibold;
+  }
+
+  .data-box {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y rounded-xs border p-3 font-mono text-[13px] leading-6;
+  }
+
+  .data-sample {
+    @apply mt-3 mb-6 flex flex-wrap items-center gap-x-3 gap-y-2;
+  }
+
+  .data-button {
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-9 cursor-pointer rounded-xs border px-3 text-[14px] font-medium transition-colors duration-150;
+  }
+
+  .data-note {
+    @apply text-muted text-[13px] leading-snug;
+  }
+
+  .data-columns {
+    @apply text-ink font-mono text-[13px] leading-6;
+  }
+
+  .data-suggestions {
+    @apply border-line mb-4 grid border-t sm:grid-cols-3;
+  }
+
+  .data-suggestion {
+    @apply border-line border-b py-2 sm:border-r sm:border-b-0 sm:px-3 sm:first:pl-0 sm:last:border-r-0;
+  }
+
+  .data-pick {
+    @apply text-ink-2 hover:bg-panel h-9 w-full cursor-pointer rounded-xs border border-transparent px-2 text-left text-[15px] font-medium transition-colors duration-150;
+  }
+
+  .data-pick[aria-pressed="true"],
+  .data-pick[data-demo-pressed] {
+    @apply bg-panel border-line-strong text-ink;
+  }
+
+  .data-reason {
+    @apply text-muted mt-1 px-2 text-[13px] leading-snug;
+  }
+
+  .data-refusal {
+    @apply text-danger text-[13px] empty:hidden;
+  }
+
+  .data-paper {
+    @apply bg-panel border-line border p-4;
+    position: relative;
+  }
+
+  /* The host is the plot's budget; the chart's title grows the figure past it, and the
+     island sets the figure's min-height to the drawn height. */
+  .data-figure {
+    background: var(--color-canvas);
+  }
+
+  .data-chart {
+    width: 100%;
+    height: 16rem;
+  }
+
+  /* No pick yet: the paper keeps its size, empty, with the line that says what to do. */
+  .data-figure:has(.data-chart:not([data-drawn])) {
+    @apply border-line border;
+  }
+
+  .data-figure + .data-note {
+    @apply absolute inset-0 grid place-items-center;
+  }
+
+  /* Until the live chart draws, it lays out out of sight behind the build-time SVG. */
+  .data-still + .data-figure:has(.data-chart:not([data-drawn])) {
+    @apply invisible absolute inset-4;
+  }
+
+  .data-still svg {
+    @apply block h-auto! w-full;
+  }
+
+  .data-paper .still-note {
+    @apply text-muted mt-2 hidden text-[13px];
+  }
+
+  .data-paper .still-note[data-still-note="failed"] {
+    @apply block;
+  }
+
+  @media (scripting: none) {
+    .data-paper .still-note {
+      @apply block;
+    }
+  }
+
+  .data-search {
+    @apply grid max-w-[40rem] gap-4 pt-6;
+  }
+
+  .data-text {
+    @apply text-ink-2 text-base leading-relaxed;
+  }
+
+  .data-search-row {
+    @apply flex flex-wrap gap-3;
+  }
+
+  .data-field {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-11 min-w-0 flex-1 rounded-xs border px-3 text-[15px];
+  }
+
+  .data-examples {
+    @apply border-line border-b;
+  }
+
+  .data-example {
+    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex min-h-11 items-center border-t px-2 text-[15px] transition-colors duration-150;
+  }
+
+  :is(.data-tab, .data-box, .data-button, .data-pick, .data-field, .data-example):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    :is(.data-button, .data-pick) {
+      @apply h-11;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.data-tab, .data-button, .data-pick, .data-example) {
+      transition: none;
+    }
+  }
+}

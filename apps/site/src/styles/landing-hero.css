@@ -1,6 +1,8 @@
 /*
- * The hero (Hero.astro): the text column and, from phase 2, the working desk beside
- * it. The type scale is DESIGN.md's Site section (hero 68/70 Newsreader, lede 18/28).
+ * The hero (Hero.astro): the text column beside the working desk from 1100px,
+ * the desk under the text below that. The type scale is DESIGN.md's Site
+ * section (hero 68/70 Newsreader, lede 18/28). Each headline word is its own
+ * inline block so the reveal can lift it.
  */
 @reference "./global.css";
 
@@ -9,12 +11,31 @@
     @apply pt-14 pb-4 sm:pt-20 lg:pt-24;
   }
 
+  /* minmax(0, 1fr) tracks: the desk's chart never widens the page. */
   .landing-hero-grid {
-    @apply grid gap-12 lg:grid-cols-12 lg:gap-8;
+    @apply grid grid-cols-[minmax(0,1fr)] gap-12;
   }
 
-  .landing-hero-text {
-    @apply lg:col-span-7;
+  @media (min-width: 1100px) {
+    .landing-hero-grid {
+      @apply grid-cols-12 items-start gap-x-10;
+    }
+
+    .landing-hero-text {
+      @apply col-span-5;
+    }
+
+    .landing-hero-desk {
+      @apply col-span-7 mt-2;
+    }
+  }
+
+  .landing-hero-desk {
+    @apply min-w-0;
+  }
+
+  .landing-hero-word {
+    display: inline-block;
   }
 
   .landing-hero-actions {
