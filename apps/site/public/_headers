@@ -1,8 +1,14 @@
-# Workers static-asset response headers. The deploy assembly (phase 4) puts this file
-# at the root of the deployed folder, where Workers reads it.
+# Workers static-asset response headers for the whole studio.steamfield.io deploy: the site
+# and the editor under /app/. scripts/assemble-deploy.ts puts this file at the root of the
+# deployed folder, the only place Workers reads it, and leaves out the editor's own _headers,
+# so the editor's rules live here under /app/*. Rules apply in file order and every matching rule
+# adds its headers; a header set twice is joined with a comma, and `! Name` removes one set
+# by a rule above it.
 # HTML, feeds, text exports, the sitemaps and /pagefind/* keep the default
 # revalidating cache: pagefind.js and pagefind-entry.json are not content-hashed,
-# so they must revalidate.
+# so they must revalidate. The editor's assets/ keep it too (apps/web/public/_headers).
+# Each page's script policy is a <meta> tag: Astro's for the site, the editor's own
+# (apps/web/vite.config.ts) for /app/.
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
@@ -14,3 +20,11 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+
+# The editor. /* above also matches here, so nosniff and the referrer policy already apply
+# (repeating them would join the values). It replaces DENY with SAMEORIGIN, the editor's
+# framing rule, and keeps the app out of search results: the site's pages are canonical.
+/app/*
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+  X-Robots-Tag: noindex

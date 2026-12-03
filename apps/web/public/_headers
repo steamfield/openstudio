@@ -1,6 +1,11 @@
-# Response headers for the Cloudflare Workers static assets deploy at studio.steamfield.io. Other
-# static hosts ignore this file. The script policy is a <meta> tag in each built HTML entry
-# (vite.config.ts).
+# Response headers for a Cloudflare Workers static assets deploy of the editor on its own.
+# Other static hosts ignore this file. The script policy is a <meta> tag in each built HTML
+# entry (vite.config.ts).
+#
+# The hosted studio.steamfield.io deploy serves the editor under /app/ and does not use
+# this file: Workers reads _headers only at the root of the deployed folder, so
+# scripts/assemble-deploy.ts leaves it out and apps/site/public/_headers carries these
+# rules for /app/*. Change both together.
 #
 # No long-lived cache rule for assets/: Workers answers a missing path with a 404 (no index.html
 # fallback), and its default (revalidate with an ETag) keeps repeat loads cheap without pinning a

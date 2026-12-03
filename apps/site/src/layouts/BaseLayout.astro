@@ -11,6 +11,7 @@ import { site } from '../config';
 import { preloadFonts } from '../lib/fonts';
 import { layerOrderStyle } from '../scripts/inline/layer-order';
 import { themeScript } from '../scripts/inline/theme';
+import { legacyHashScript } from '../scripts/legacy-hash';
 import SiteFooter from './SiteFooter.astro';
 import SiteHeader from './SiteHeader.astro';
 import '../styles/global.css';
@@ -51,6 +52,8 @@ const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.n
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Before anything loads: old editor links (/#/chart/...) move to /app/ (scripts/legacy-hash.ts). */}
+    {path === '/' && <script is:inline set:html={legacyHashScript} />}
     {/* Fixes the cascade layer order before any stylesheet loads (scripts/inline/layer-order.ts). */}
     <style is:inline set:html={layerOrderStyle} />
     <title>{pageTitle}</title>

@@ -23,6 +23,7 @@ How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules
 | `bun run test:release` | Builds the npm package and binaries and runs them; outside the gate |
 | `bun run test:docker` | Builds and runs the image; needs Docker (`ensure-docker`); outside the gate |
 | `bun run test:e2e` | Builds, then Playwright (`e2e/`); only for the cases `docs/testing.md` keeps there |
+| `bun run build:deploy` | The studio.steamfield.io deploy: editor and site builds, assembled into `apps/site/dist` with the editor in `app/` (README "Deployment"); `bun run build` stays the editor alone |
 
 The full gate is `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e`.
 
