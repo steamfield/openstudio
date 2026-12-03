@@ -236,6 +236,7 @@ it.each([
   const popup = fakeOpenDataPopup();
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
   await popup.reply();
   await sendFindData(studio);
@@ -261,6 +262,12 @@ it.each([
   }
   await expect.element(panel.getByRole('region', { name: 'Data plan' })).not.toBeInTheDocument();
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByRole('region', { name: 'Find data steps' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
+    .not.toBeInTheDocument();
   await expect.element(success).not.toBeInTheDocument();
 });
 

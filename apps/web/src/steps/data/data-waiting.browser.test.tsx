@@ -1,15 +1,19 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { parseAppRoute } from '../../app/routes';
 import { openStore } from '../../store/open-store';
+import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../../test/assistant';
 import { holdChartLock } from '../../test/chart-lock';
 import { paste } from '../../test/clipboard';
 import { renameDocument } from '../../test/document-menu';
 import { drag, fileTransfer } from '../../test/drag';
-import { DATASET, QUESTION } from '../../test/find-data';
+import { DATASET, findDataKeys, QUESTION } from '../../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../../test/opendata';
 import { renderStudio } from '../../test/studio';
+
+beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
+beforeEach(() => findDataKeys({ openData: false, model: false }));
 
 async function waitingChart(name = DATASET.name, local = false) {
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([{ ...FAIR_MARKET_RENTS, name }]) });
@@ -19,6 +23,11 @@ async function waitingChart(name = DATASET.name, local = false) {
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
   await expect
     .element(studio.getByRole('heading', { name: `Waiting for data from ${name}`, exact: true }))
+    .toBeVisible();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
     .toBeVisible();
   return studio;
 }
@@ -41,12 +50,36 @@ function controls(studio: Studio) {
 }
 async function full(studio: Studio) {
   for (const control of controls(studio)) await expect.element(control).toBeVisible();
+  await expect.element(studio.getByRole('grid', { name: 'Data editor' })).toBeVisible();
   await expect
     .element(
       studio.getByRole('heading', { name: `Waiting for data from ${DATASET.name}`, exact: true }),
     )
     .not.toBeInTheDocument();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect
+    .element(panel.getByRole('heading', { name: 'Connect a provider', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('region', { name: 'Find data steps' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
+    .not.toBeInTheDocument();
 }
+
+test('a chart created from pasted data opens ordinary assistant setup', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio
+    .getByRole('textbox', { name: 'Your data', exact: true })
+    .fill('City,Population\nChicago,2700000\nIowa,100');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await full(studio);
+});
 
 test('waiting controls return after pasting data', async () => {
   const studio = await waitingChart();
@@ -105,6 +138,7 @@ test('waiting controls return after choosing a sample', async () => {
   const studio = await waitingChart();
   await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
   await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await full(studio);
 });
 
@@ -112,6 +146,10 @@ test('waiting controls return after importing a file', async () => {
   const studio = await waitingChart();
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Start with your data' });
+  await dialog
+    .getByRole('button', { name: 'Start a new chart Import action', exact: true })
+    .click();
+  await studio.getByRole('option', { name: 'Replace data · keep this design' }).click();
   await drag(
     dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
     'drop',

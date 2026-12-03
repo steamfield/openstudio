@@ -34,6 +34,7 @@ import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { partAfterHistory, partReducers } from './selection';
+import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** An assistant change the inspector reveals on its own, on the Visualize tab that holds it. */
@@ -527,5 +528,8 @@ const reducers: ActionReducers = {
 /** The next state after `action`. Never mutates `state`. */
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const reduce = reducers[action.type] as (state: EditorState, action: EditorAction) => EditorState;
-  return reduce(state, action);
+  const next = reduce(state, action);
+  return next.findDataRequest !== null && hasSourceColumns(next.history.present)
+    ? { ...next, findDataRequest: null }
+    : next;
 }
