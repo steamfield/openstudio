@@ -20,7 +20,8 @@ describe('PROVIDERS and createModelClient', () => {
           '~openai/gpt-sol-latest',
           '~google/gemini-neon-latest',
           '~deepseek/deepseek-pro-latest',
-          '~moonshotai/kimi-latest',
+          'moonshotai/kimi-k3.1-pro',
+          'deepseek/deepseek-v4.1-flash-1017',
         ],
       },
       openai: {

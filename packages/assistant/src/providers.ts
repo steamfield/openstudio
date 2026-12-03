@@ -15,7 +15,7 @@ export interface ProviderProfile {
   testedModels: readonly string[];
   /**
    * Model ids the picker lists first under "Suggested", in this order. For OpenRouter these
-   * are its own `~vendor/name-latest` aliases, which always point at the newest release.
+   * include `~vendor/name-latest` aliases alongside selected specific models.
    */
   suggestedModels: readonly string[];
 }
@@ -35,7 +35,8 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
       '~openai/gpt-sol-latest',
       '~google/gemini-neon-latest',
       '~deepseek/deepseek-pro-latest',
-      '~moonshotai/kimi-latest',
+      'moonshotai/kimi-k3.1-pro',
+      'deepseek/deepseek-v4.1-flash-1017',
     ],
   },
   openai: {
