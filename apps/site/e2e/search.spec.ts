@@ -6,7 +6,8 @@ import { test } from './test';
 const DOC = '/docs/get-started/introduction/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
 
-const trigger = (page: Page) => page.locator('[data-search-trigger]');
+/** The header's Search button. It stays hidden until search.ts wires it, so a wait for it is a wait for that. */
+const trigger = (page: Page) => page.getByRole('button', { name: 'Search', exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Search the site' });
 const input = (page: Page) => page.getByRole('combobox', { name: 'Search the site' });
 const status = (page: Page) => dialog(page).getByRole('status');
@@ -22,10 +23,10 @@ async function toggleChord(page: Page): Promise<string> {
   return apple ? 'Meta+K' : 'Control+K';
 }
 
-/** Loads a page and waits until the search trigger is wired. */
+/** Loads a page and waits until the search trigger is wired, which is when it shows. */
 async function gotoReady(page: Page, path: string) {
   await page.goto(path);
-  await expect(trigger(page)).toHaveAttribute('data-search-ready', '');
+  await expect(trigger(page)).toBeVisible();
 }
 
 /** Waits until the results on screen are the ones for `query`. */
@@ -294,12 +295,15 @@ test.describe('loading and layout', () => {
         const page = await context.newPage();
         await page.goto(DOC);
         if (javaScriptEnabled) {
-          await expect(trigger(page)).toHaveAttribute('data-search-ready', '');
+          await expect(trigger(page)).toBeVisible();
         }
         await page.evaluate(() => document.fonts.ready);
         const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
         const all: Locator[] = await links.all();
-        return await Promise.all([...all, trigger(page)].map((link) => link.boundingBox()));
+        // Without JavaScript the trigger stays hidden, and its name then takes in the
+        // aria-hidden shortcut hint, so it is found by its leading word.
+        const hiddenOrShown = page.getByRole('button', { name: /^Search\b/, includeHidden: true });
+        return await Promise.all([...all, hiddenOrShown].map((link) => link.boundingBox()));
       } finally {
         await context.close();
       }
@@ -309,7 +313,10 @@ test.describe('loading and layout', () => {
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`axe passes with the dialog open and showing results, in ${scheme}`, async ({ page }) => {
+  test(`axe passes with the dialog open and showing results, in ${scheme}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the dialog is the same on the phone');
     await page.emulateMedia({ colorScheme: scheme });
     await gotoReady(page, DOC);
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));

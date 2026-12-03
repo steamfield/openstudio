@@ -32,19 +32,34 @@ async function collectViolations(page: Page) {
   return () => page.evaluate(() => (window as Window & { __csp?: string[] }).__csp ?? []);
 }
 
+/** Loads `path` in `scheme` and checks axe and the console. */
+async function expectAccessible(page: Page, path: string, scheme: 'light' | 'dark') {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));
+  expect(await pageViolations(page)).toEqual([]);
+  // The 404 page is served with a 200 by preview, so it logs nothing either.
+  expect(errors).toEqual([]);
+}
+
+// Pages render the same markup in both projects, so axe runs on desktop; the phone's
+// docs page is the one place the markup differs (its docs menu), so it runs once there.
 for (const path of PAGES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`${path} in ${scheme} passes axe with no console errors`, async ({ page }) => {
-      const errors = collectErrors(page);
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await page.goto(path);
-      await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));
-      expect(await pageViolations(page)).toEqual([]);
-      // The 404 page is served with a 200 by preview, so it logs nothing either.
-      expect(errors).toEqual([]);
+    test(`${path} in ${scheme} passes axe with no console errors`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
+      await expectAccessible(page, path, scheme);
     });
   }
 }
+
+test('a docs page with the phone menu passes axe with no console errors', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'mobile', 'the docs menu shows on the phone only');
+  await expectAccessible(page, INTRO, 'light');
+});
 
 test('no page breaks its content security policy, including with search open', async ({ page }) => {
   const violations = await collectViolations(page);
@@ -54,7 +69,7 @@ test('no page breaks its content security policy, including with search open', a
     expect(await violations(), path).toEqual([]);
   }
   await page.goto(LOCAL_MODE);
-  await page.locator('[data-search-trigger]').click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('combobox', { name: 'Search the site' }).fill('agent');
   await expect(
     page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
@@ -65,7 +80,7 @@ test('no page breaks its content security policy, including with search open', a
 test('the theme choice persists from the landing page to the docs', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  const toggle = page.locator('[data-theme-toggle]');
+  const toggle = page.getByRole('button', { name: 'Dark theme' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await page.goto(INTRO);
@@ -127,14 +142,17 @@ test('the docs page outline marks the heading being read', async ({ page, isMobi
 for (const width of [360, 390]) {
   test(`at ${width}px the header fits, the hero buttons are full size, and no page scrolls sideways`, async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'mobile', 'a phone layout, with its coarse pointer');
     await page.setViewportSize({ width, height: 800 });
     for (const path of PAGES) {
       await page.goto(path);
       const header = page.locator('body > header');
       const nav = header.getByRole('navigation', { name: 'Main' });
       await expect(nav.getByRole('link', { name: 'Blog' })).toBeVisible();
-      await expect(nav.locator('[data-part="github-star"]')).toBeHidden();
+      const star = nav.getByRole('link', { name: /^Star\b/, includeHidden: true });
+      await expect(star).toHaveCount(1);
+      await expect(star).toBeHidden();
       await expect(header.getByRole('link', { name: 'OpenStudio home' })).toBeVisible();
       const { scroll, past } = await sidewaysOverflow(page);
       const headerRow = await page.evaluate(() => {
@@ -146,6 +164,10 @@ for (const width of [360, 390]) {
       expect(headerRow, path).toBeLessThanOrEqual(0);
     }
     await page.goto('/');
+    for (const name of ['Search', 'Dark theme']) {
+      const box = await page.locator('body > header').getByRole('button', { name }).boundingBox();
+      expect([box?.width, box?.height], name).toEqual([44, 44]);
+    }
     for (const name of ['Open the editor', 'Run it yourself']) {
       const box = await page
         .getByRole('region', { name: landingCopy.headline })
@@ -173,6 +195,8 @@ test.describe('with reduced motion', () => {
 
   test('every landing section is visible without scrolling it into view', async ({ page }) => {
     await page.goto('/');
+    // The hero, run and start, so an empty list can't pass.
+    await expect(page.locator('main section')).toHaveCount(3);
     for (const section of await page.locator('main section').all()) {
       await expect(section).toHaveCSS('opacity', '1');
       for (const moving of await section.locator('[data-motion]').all()) {
@@ -191,6 +215,7 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('h1')).toBeVisible();
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('link', { name: 'Open the editor' })).toBeVisible();
+    await expect(page.locator('main section')).toHaveCount(3);
     for (const section of await page.locator('main section').all()) {
       await section.scrollIntoViewIfNeeded();
       await expect(section).toHaveCSS('opacity', '1');

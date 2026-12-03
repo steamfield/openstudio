@@ -69,9 +69,9 @@ export const landingCopy = {
       label: 'On your host',
       action: {
         kind: 'command',
-        command: 'bun install --frozen-lockfile && bun run build   # then serve apps/web/dist',
+        command: `git clone ${site.repo} && cd openstudio && bun install --frozen-lockfile && bun run build`,
       },
-      note: 'Serve the build from any static host. Each person’s charts are saved in their own browser.',
+      note: 'Then serve apps/web/dist from any static host. Each person’s charts are saved in their own browser.',
     },
   ] satisfies RunOption[],
   startLede:

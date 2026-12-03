@@ -3,7 +3,8 @@
  * PostHog stub (serving remote config with every switch on and posthog-js's own CDN
  * scripts from node_modules), and verifies cookieless behavior, consent-gated
  * heatmaps, no session recording even with the project's recording switch on, search
- * masking, and cross-site withdrawal.
+ * masking, and cross-site withdrawal. The stub records any script posthog-js asks its
+ * host for, which the site's config forbids, and every page records CSP violations.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -35,6 +36,9 @@ const DOC = '/docs/local-mode/overview/';
 const remoteConfig = { ...everythingOn, supportedCompression: [] };
 
 type Sent = { event: string; properties: Record<string, unknown>; at: number };
+
+/** What one test's pages did: events sent, scripts asked of PostHog, CSP violations. */
+type Traffic = { sent: Sent[]; scripts: string[]; violations: string[] };
 
 const person =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -121,8 +125,11 @@ function eventsIn(body: Buffer): Omit<Sent, 'at'>[] {
   );
 }
 
-async function servePostHog(route: Route, sent: Sent[]) {
+async function servePostHog(route: Route, { sent, scripts }: Traffic) {
   const url = new URL(route.request().url());
+  if (url.pathname === `/array/${key}/config.js` || url.pathname.startsWith('/static/')) {
+    scripts.push(url.pathname);
+  }
   if (url.pathname === `/array/${key}/config.js`) {
     // What PostHog's CDN serves: the config, assigned for posthog-js to pick up.
     return route.fulfill({
@@ -144,8 +151,8 @@ window._POSTHOG_REMOTE_CONFIG[${JSON.stringify(key)}] = { config: ${JSON.stringi
   return route.fulfill({ json: { status: 1 } });
 }
 
-async function open(page: Page, siteURL: string) {
-  const sent: Sent[] = [];
+async function open(page: Page, siteURL: string): Promise<Traffic> {
+  const traffic: Traffic = { sent: [], scripts: [], violations: [] };
   // posthog-js drops every event from a browser that looks automated (navigator.webdriver,
   // a HeadlessChrome brand), which is right for bots; this browser stands in for a person.
   // On the context, so a tab a click opens isn't dropped as a bot either.
@@ -153,10 +160,21 @@ async function open(page: Page, siteURL: string) {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
     Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
   });
+  // Every page's CSP violations, reported to the test as they happen, across navigations.
+  await page.context().exposeFunction('reportCspViolation', (violation: string) => {
+    traffic.violations.push(violation);
+  });
+  await page.context().addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const report = (window as Window & { reportCspViolation?: (v: string) => void })
+        .reportCspViolation;
+      report?.(`${location.pathname}: ${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
   // On the context, so a page's last batch, sent as it unloads, is caught too.
-  await page.context().route(`${host}/**`, (route) => servePostHog(route, sent));
+  await page.context().route(`${host}/**`, (route) => servePostHog(route, traffic));
   await page.goto(`${siteURL}/`);
-  return sent;
+  return traffic;
 }
 
 // The mobile project emulates a phone; one Chromium run covers what this checks.
@@ -182,7 +200,9 @@ async function searchFor(page: Page, query: string) {
   await page.getByRole('button', { name: 'Search' }).click();
   const input = page.getByRole('combobox', { name: 'Search the site' });
   await input.fill(query);
-  await expect(page.locator('[data-search-status]')).toContainText('No results');
+  await expect(
+    page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
+  ).toContainText('No results');
   await page.getByRole('button', { name: 'Close' }).click();
 }
 
@@ -199,7 +219,7 @@ test('counts a cookieless visitor without recordings or heatmaps, and sends web 
   page,
   siteURL,
 }) => {
-  const sent = await open(page, siteURL);
+  const { sent, scripts, violations } = await open(page, siteURL);
   await expect(banner(page)).toBeVisible();
   await useSite(page, siteURL);
   await expect.poll(() => named(sent, '$pageview').length, delivery).toBeGreaterThan(1);
@@ -209,10 +229,13 @@ test('counts a cookieless visitor without recordings or heatmaps, and sends web 
   }
   expect(named(sent, '$snapshot')).toEqual([]);
   expect(named(sent, '$$heatmap')).toEqual([]);
+  // Nothing loads from PostHog's host, and nothing the page did broke its CSP.
+  expect(scripts).toEqual([]);
+  expect(violations).toEqual([]);
 });
 
 test('records nothing and keeps no heatmaps after Decline', async ({ page, siteURL }) => {
-  const sent = await open(page, siteURL);
+  const { sent } = await open(page, siteURL);
   await banner(page).getByRole('button', { name: 'Decline' }).click();
   await useSite(page, siteURL);
   await expect.poll(() => named(sent, '$pageview').length, delivery).toBeGreaterThan(1);
@@ -227,7 +250,7 @@ test('sends heatmaps after Accept but never a recording, and no typed search tex
   page,
   siteURL,
 }) => {
-  const sent = await open(page, siteURL);
+  const { sent, scripts, violations } = await open(page, siteURL);
   await banner(page).getByRole('button', { name: 'Accept' }).click();
   await page.goto(`${siteURL}/`);
   await searchFor(page, typed);
@@ -238,10 +261,13 @@ test('sends heatmaps after Accept but never a recording, and no typed search tex
   // The remote config turns recording on; the site's own config keeps it off.
   expect(named(sent, '$snapshot')).toEqual([]);
   expect(JSON.stringify(sent)).not.toContain(typed.split(' ')[0]);
+  // Heatmaps run from the bundle: no script from PostHog's host, and no CSP violation.
+  expect(scripts).toEqual([]);
+  expect(violations).toEqual([]);
 });
 
 test('autocapture counts clicks and sends no typed text', async ({ page, siteURL }) => {
-  const sent = await open(page, siteURL);
+  const { sent } = await open(page, siteURL);
   await searchFor(page, typed);
   // A link opened in a new tab, so this page and its batches stay.
   await page
@@ -269,7 +295,7 @@ test('stops after a decline on another steamfield.io site, on the next page load
   context,
   siteURL,
 }) => {
-  const sent = await open(page, siteURL);
+  const { sent } = await open(page, siteURL);
   await banner(page).getByRole('button', { name: 'Accept' }).click();
   await page.goto(`${siteURL}/`);
   await searchFor(page, typed);

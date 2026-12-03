@@ -116,6 +116,14 @@ describe('RunOptions', () => {
     expect([shown(first), shown(second)]).toEqual([COMMANDS[2], 'studio.steamfield.io/app']);
   });
 
+  it('gives only command options a copy status line', () => {
+    const { first } = mount();
+    const panels = [...first.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(panels.map((panel) => panel.querySelectorAll('[role="status"]').length)).toEqual([
+      0, 1, 1, 1,
+    ]);
+  });
+
   it('copies the command on show', async () => {
     const { first } = mount();
     const writeText = stubClipboard(async () => {});

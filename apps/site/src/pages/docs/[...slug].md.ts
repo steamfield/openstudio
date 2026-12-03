@@ -2,6 +2,7 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { allPages, type PageEntry } from '../../lib/collection';
 import { toMarkdownExport } from '../../lib/docs';
+import { repoPages } from '../../lib/repo-docs';
 
 export const getStaticPaths = (async () =>
   (await allPages()).map((entry) => ({
@@ -10,6 +11,6 @@ export const getStaticPaths = (async () =>
   }))) satisfies GetStaticPaths;
 
 export const GET: APIRoute<PageEntry> = ({ props }) =>
-  new Response(toMarkdownExport(props.page, props.body), {
+  new Response(toMarkdownExport(props.page, props.body, repoPages()), {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
   });

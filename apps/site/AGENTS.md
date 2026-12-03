@@ -11,10 +11,10 @@ Run from `apps/site/` after `bun install --frozen-lockfile` at the repository ro
 | Command | What it does |
 | --- | --- |
 | `bun run dev` | Astro dev server on 4321 (no search index; build and preview to try search) |
-| `bun run check` | The workspace `tsc` over `.ts` and `.tsx`, then `astro check` over `.astro` |
+| `bun run check` | The workspace `tsc` over `.ts` and `.tsx`, then `astro check` over `.astro` (through `tsconfig.astro.json`) |
 | `bun run build` | Static build into `dist/`, then the acceptance tests in `tests/build.test.ts` over it |
 | `bun run preview` | Serve `dist/` |
-| `bun run e2e` | Playwright against `dist/` (build first) |
+| `bun run e2e` | Playwright against `dist/`, building first when `dist/index.html` is missing |
 | `bunx vitest run --project site <file>` | One unit test file, from the repository root |
 | `bunx playwright test e2e/<file>` | One browser spec, after a build |
 
@@ -43,7 +43,7 @@ e2e/                   Playwright and axe
 - Nothing lists pages by hand. A repository doc becomes a page when its frontmatter declares `section` (and `slug`, `order`); navigation, pager, Markdown exports, `llms.txt`, sitemap and social cards derive from the collections. Contributor docs (`docs/architecture.md`, `docs/testing.md`, `docs/authoring.md`, `docs/mcp-architecture.md`) stay unpublished; links to them go to GitHub.
 - `src/lib/collection.ts` is the only `astro:content` import outside routes. `src/lib/analytics.ts` is the only `posthog-js` import.
 - Only components named in `site.islands` hydrate, and only on the landing page; the build test enforces it.
-- No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script there or the browser blocks it. Style attributes are allowed (Shiki colors code with them).
+- No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts and styles written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script or style there or the browser blocks it; `tests/build.test.ts` fails on one without its hash. Style attributes are allowed (Shiki colors code with them).
 - PostHog loads nothing from its CDN (`disable_external_dependency_loading`). An extension it needs, such as web vitals, is imported into the bundle in `analytics.ts`.
 - Colors are tokens in both theme blocks of `src/styles/global.css`. Motion uses `@steamfield/ui/reveal` roles; without JavaScript or under reduced motion nothing starts hidden.
 

@@ -4,8 +4,9 @@
  * panel per option, so without JavaScript the first panel shows and the others are
  * reachable by their links; with it they are single-select ARIA tabs with arrow
  * keys. A panel holds either a plain link (the hosted editor) or a command with a
- * Copy button (`@steamfield/ui/copy`, hidden until wired, so never a dead button),
- * then one note on where that option keeps charts.
+ * Copy button (`@steamfield/ui/copy`, hidden until wired, so never a dead button)
+ * and the status line its result is announced in, then one note on where that
+ * option keeps charts.
  */
 import '@steamfield/ui/tabs/styles.css';
 import '../../../styles/install-command.css';
@@ -31,7 +32,7 @@ const panelId = (option: RunOption) => `run-${option.id}`;
       data-part="tab-panel"
       data-default={index === 0 ? "" : undefined}
       class="install-command-panel"
-      data-copy-root
+      data-copy-root={option.action.kind === "command" ? "" : undefined}
     >
       {option.action.kind === "link" ? (
         <a class="install-command-line run-link" href={option.action.href}>
@@ -55,7 +56,9 @@ const panelId = (option: RunOption) => `run-${option.id}`;
           </button>
         </div>
       )}
-      <p class="install-command-result" data-copy-result role="status" aria-live="polite" />
+      {option.action.kind === "command" && (
+        <p class="install-command-result" data-copy-result role="status" aria-live="polite" />
+      )}
       <p class="run-note">{option.note}</p>
     </div>
   ))}

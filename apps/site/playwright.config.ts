@@ -16,7 +16,8 @@ export default defineConfig({
   use: { baseURL, trace: 'retain-on-failure' },
   projects,
   webServer: {
-    // scripts/e2e.mjs builds first when dist/ is missing; this serves it the way a static host does.
+    // Serves dist/ the way a static host does. `bun run e2e` builds first when
+    // dist/index.html is missing.
     command: `bunx --no-install astro preview --host 127.0.0.1 --port ${port} --ignore-lock`,
     url: baseURL,
     reuseExistingServer: false,

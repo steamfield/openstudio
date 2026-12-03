@@ -39,7 +39,10 @@ function axisRule(): Node {
   ]);
 }
 
-/** The logo mark at `size` pixels: the small cut from brand/source/build.mjs in its light hues. */
+/**
+ * The OpenStudio mark at `size` pixels: the small cut BrandMark.astro draws (the ink
+ * page L behind OpenChart's bar, point, arc and area), in the light theme's hues.
+ */
 function brandMark(size: number): Node {
   const shape = (type: string, props: Record<string, unknown>): Node => ({ type, props });
   return shape('svg', {
@@ -47,10 +50,11 @@ function brandMark(size: number): Node {
     height: size,
     viewBox: '0 0 16 16',
     children: [
-      shape('path', { fill: '#3d6fe0', d: 'M0 0h7v7H0z' }),
-      shape('circle', { fill: '#e8a23a', cx: 12.5, cy: 3.5, r: 3.5 }),
-      shape('path', { fill: '#d1458f', d: 'M0 9a7 7 0 0 1 7 7H0z' }),
-      shape('path', { fill: '#0a9cb5', d: 'M9 16l7-7v7z' }),
+      shape('path', { fill: INK, d: 'M4 0h12v2H4zM14 2h2v10h-2z' }),
+      shape('path', { fill: '#3d6fe0', d: 'M0 4h5v5H0z' }),
+      shape('circle', { fill: '#e8a23a', cx: 9.5, cy: 6.5, r: 2.5 }),
+      shape('path', { fill: '#d1458f', d: 'M0 11a5 5 0 0 1 5 5H0z' }),
+      shape('path', { fill: '#0a9cb5', d: 'M7 16l5-5v5z' }),
     ],
   });
 }

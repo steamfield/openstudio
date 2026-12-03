@@ -14,7 +14,9 @@ import type {
   NavItem,
   NavSection,
 } from './docs-types';
+import { mapMarkdownLinks } from './markdown-links';
 import { mdxToMarkdown } from './mdx-markdown';
+import { isRelativeLink, rewriteRepoLink } from './repo-links';
 
 /** Thrown when two docs files produce the same page id. */
 export class DuplicatePageError extends Error {}
@@ -158,11 +160,28 @@ export function assertUniqueIds(sources: readonly PageSource[]): void {
 /**
  * The Markdown served at /docs/<id>.md: the title, the description as a quote,
  * then the body. Repo docs lose their own h1; MDX pages lose their import block.
+ * Every link is absolute, since the file is read away from the site: a repo doc's
+ * relative links go where the HTML page's do (`repoPages`, docs-relative file to
+ * page id), and site paths and anchors gain the site's origin.
  */
-export function toMarkdownExport(page: DocPage, body: string): string {
+export function toMarkdownExport(
+  page: DocPage,
+  body: string,
+  repoPages: ReadonlyMap<string, string>,
+): string {
   const content =
     page.source === 'site-mdx' ? mdxToMarkdown(body) : body.replace(/^\s*# .*(?:\n|$)/, '');
-  return `# ${page.title}\n\n> ${page.description}\n\n${content.trim()}\n`;
+  const linked = mapMarkdownLinks(content.trim(), (href) => exportHref(href, page, repoPages));
+  return `# ${page.title}\n\n> ${page.description}\n\n${linked}\n`;
+}
+
+/** A link target in `page`'s export as an absolute URL. */
+function exportHref(href: string, page: DocPage, repoPages: ReadonlyMap<string, string>): string {
+  const pageUrl = new URL(docHref(page.id), site.url);
+  if (page.repoFile !== undefined && isRelativeLink(href)) {
+    return new URL(rewriteRepoLink(href, repoPages, page.repoFile), pageUrl).href;
+  }
+  return new URL(href, pageUrl).href;
 }
 
 /** llms.txt: the product summary, then every page by area and section with its Markdown URL. */
@@ -184,9 +203,12 @@ export function llmsIndex(pages: readonly DocPage[]): string {
 }
 
 /** llms-full.txt: every page's Markdown export, in sidebar order across areas. */
-export function llmsFull(entries: readonly { page: DocPage; body: string }[]): string {
+export function llmsFull(
+  entries: readonly { page: DocPage; body: string }[],
+  repoPages: ReadonlyMap<string, string>,
+): string {
   const exports = [...entries]
     .sort((a, b) => byNavOrder(a.page, b.page))
-    .map((entry) => toMarkdownExport(entry.page, entry.body));
+    .map((entry) => toMarkdownExport(entry.page, entry.body, repoPages));
   return `# ${site.name}\n\n> ${site.tagline}\n\n${exports.join('\n')}`;
 }

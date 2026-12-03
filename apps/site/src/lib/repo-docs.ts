@@ -17,7 +17,11 @@ const SLUG = /^[a-z0-9-]+$/;
 /** Thrown when a docs Markdown file's frontmatter cannot produce a valid page id. */
 export class InvalidRepoDocError extends Error {}
 
-/** The repository root: OPENSTUDIO_REPO_ROOT when set, otherwise two levels above the site directory (apps/site). */
+/**
+ * The repository root: OPENSTUDIO_REPO_ROOT when set, otherwise two levels above
+ * the working directory, which the site's scripts set to apps/site. Not resolved
+ * from import.meta.url, which points into dist/ chunks during a build.
+ */
 export function repoRoot(): string {
   return resolve(process.env.OPENSTUDIO_REPO_ROOT ?? '../..');
 }

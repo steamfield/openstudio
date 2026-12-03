@@ -26,6 +26,8 @@ export type DocPage = {
   order: number;
   sidebarLabel?: string;
   source: 'repo-md' | 'site-mdx';
+  /** A repo page's file relative to the repository's docs/ ("local-mode.md"), so its relative links resolve. */
+  repoFile?: string;
 };
 
 /** A heading in the page outline. */

@@ -8,6 +8,8 @@ export type Link = { label: string; href: string };
 const repo = 'https://github.com/steamfield/openstudio';
 /** The editor, on the same origin (plans/deliver-landing-site.md, Decision 1). */
 const editorUrl = '/app/';
+/** The engine every chart is drawn with. */
+const openchartUrl = 'https://openchart.steamfield.io';
 
 /** Where "Make your first chart" links go: the first page a new reader needs. */
 export const DOCS_HOME = '/docs/get-started/introduction/';
@@ -23,8 +25,7 @@ export const site = {
   repo,
   /** The repository as "owner/name", for the star button and its count. */
   repoName: new URL(repo).pathname.slice(1),
-  /** The engine every chart is drawn with. */
-  openchartUrl: 'https://openchart.steamfield.io',
+  openchartUrl,
   /** Header links after Docs, in order (the GitHub star button follows them). Every entry renders, so list built pages only. */
   nav: [{ label: 'Blog', href: '/blog/' }] as Link[],
   /** Footer link columns. */
@@ -48,7 +49,7 @@ export const site = {
       links: [
         { label: 'Open the editor', href: editorUrl },
         { label: 'GitHub', href: repo },
-        { label: 'Built on OpenChart', href: 'https://openchart.steamfield.io' },
+        { label: 'Built on OpenChart', href: openchartUrl },
       ],
     },
   ] as { title: string; links: Link[] }[],

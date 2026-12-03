@@ -33,11 +33,16 @@
   --color-ink-2: #3d3d3a;
   --color-muted: #6b6b66;
   --color-line: #e3e3de;
+  /* The 1px edge of a control, never `line` alone (DESIGN.md, Color). */
+  --color-line-control: #8c8c86;
   --color-line-strong: #101010;
   /* The library palette's first series color (#0a879e), darkened until it clears
      4.5:1 on the panel as well as the page. */
   --color-accent: #07798d;
   --color-accent-ink: #ffffff;
+  /* A notice's title only: a warning, and a caution (DESIGN.md, Inline notice). */
+  --color-warning: #8a5a00;
+  --color-danger: #b42318;
   /* The logo's four hues (brand/README.md). */
   --brand-bar: #3d6fe0;
   --brand-point: #e8a23a;
@@ -56,9 +61,12 @@
     --color-ink-2: #cfcfc8;
     --color-muted: #a3a39c;
     --color-line: #2b2c2e;
+    --color-line-control: #73736d;
     --color-line-strong: #f2f2ee;
     --color-accent: #22d3ee;
     --color-accent-ink: #0e0f10;
+    --color-warning: #f0bf5f;
+    --color-danger: #ff9a8f;
     --brand-bar: #6591e1;
     --brand-point: #f9be78;
     --brand-arc: #d771a4;
@@ -75,9 +83,12 @@
       --color-ink-2: #cfcfc8;
       --color-muted: #a3a39c;
       --color-line: #2b2c2e;
+      --color-line-control: #73736d;
       --color-line-strong: #f2f2ee;
       --color-accent: #22d3ee;
       --color-accent-ink: #0e0f10;
+      --color-warning: #f0bf5f;
+      --color-danger: #ff9a8f;
       --brand-bar: #6591e1;
       --brand-point: #f9be78;
       --brand-arc: #d771a4;
@@ -95,10 +106,9 @@
     --sf-accent: var(--color-accent);
     --sf-border: var(--color-line-strong);
     --sf-radius: var(--radius-xs);
-    --sf-consent-accent-foreground: var(--color-accent-ink);
     --sf-consent-radius: 0;
     --sf-github-star-fg: var(--color-ink-2);
-    --sf-github-star-border: var(--color-line);
+    --sf-github-star-border: var(--color-line-control);
     --sf-github-star-hover-bg: transparent;
     --sf-github-star-count-bg: transparent;
     --sf-github-star-radius: var(--radius-xs);
@@ -204,6 +214,13 @@
 
   .btn-sm {
     @apply h-8 px-3.5 text-[13px];
+  }
+
+  /* The consent banner's Accept and Decline carry equal weight, so both are the
+     outlined secondary. The package fills Accept with --sf-consent-accent, which
+     also colors the banner's focus outline, so the fill is reset here instead. */
+  [data-part="consent"] :is([data-part="consent-accept"], [data-part="consent-decline"]) {
+    @apply border-line-strong text-ink bg-canvas hover:bg-panel;
   }
 }
 
@@ -364,9 +381,11 @@ h1 {
   margin-top: 0;
 }
 
-/* GitHub callouts: a ruled note in the margin of the text, not a colored box. */
+/* GitHub callouts: a note set between two hairlines, line-strong above and line
+   below, never a colored box or a side stripe (DESIGN.md, Inline notice). */
 .callout {
-  @apply border-line-strong my-7 border-l-2 py-0.5 pl-5;
+  @apply border-line-strong my-7 border-t py-3;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .callout-title {
@@ -377,9 +396,13 @@ h1 {
   @apply my-2;
 }
 
-.callout-warning,
-.callout-caution {
-  @apply border-l-4;
+/* Warning and caution color only the title. */
+.callout-warning > .callout-title {
+  @apply text-warning;
+}
+
+.callout-caution > .callout-title {
+  @apply text-danger;
 }
 
 .heading-anchor {

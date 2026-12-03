@@ -59,7 +59,7 @@ describe.each(themes)('the %s theme', (_name, tokens) => {
   };
 
   it.each(
-    ['ink', 'ink-2', 'muted', 'accent'].flatMap((text) => [
+    ['ink', 'ink-2', 'muted', 'accent', 'warning', 'danger'].flatMap((text) => [
       [text, 'canvas'],
       [text, 'panel'],
     ]),
@@ -95,9 +95,12 @@ const SHARED = [
   'ink-2',
   'muted',
   'line',
+  'line-control',
   'line-strong',
   'accent',
   'accent-ink',
+  'warning',
+  'danger',
 ];
 
 /** The editor's value for each shared token inside the first block `opener` matches. */

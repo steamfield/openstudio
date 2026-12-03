@@ -1,6 +1,6 @@
 // Acceptance tests over the real build in dist/. `bun run build` runs them after
 // `astro build`. Probe builds (a bad docs page, a production build without a key,
-// builds with and without analytics) run in their own output folders.
+// a build whose analytics settings come from a .env file) run in their own folders.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -46,15 +47,51 @@ function visibleText(doc: Document): string {
   return (body.textContent ?? '').replace(/\s+/g, ' ');
 }
 
-/** Runs `astro build` into `out` with `env` added, from `cwd`. */
+/**
+ * Runs `astro build` into `out` with `env` added, from `cwd`. Analytics variables
+ * from the calling shell are dropped, so only `env` and the probe's own files set them.
+ */
 function astroBuild(cwd: string, out: string, env: Record<string, string>) {
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('PUBLIC_POSTHOG_')),
+  );
   return spawnSync('bunx', ['--no-install', 'astro', 'build', '--outDir', out], {
     cwd,
     encoding: 'utf8',
     timeout: 150_000,
-    env: { ...process.env, WORKERS_CI_BRANCH: '', CF_PAGES_BRANCH: '', ...env },
+    env: { ...inherited, WORKERS_CI_BRANCH: '', CF_PAGES_BRANCH: '', ...env },
   });
 }
+
+/**
+ * Runs `probe` on a copy of the site's sources in a sibling of apps/site, so Node
+ * finds the workspace's dependencies by walking up, then removes the copy.
+ */
+function withSiteCopy(probe: (root: string) => void): void {
+  const root = mkdtempSync(join(resolve('..'), '.site-probe-'));
+  try {
+    for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
+      cpSync(entry, join(root, entry), { recursive: true });
+    }
+    symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+    probe(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** The page's CSP meta tag content. */
+const policyIn = (root: string, file: string) =>
+  page(root, file)
+    .querySelector('meta[http-equiv="content-security-policy"]')
+    ?.getAttribute('content') ?? '';
+
+/** One directive of a policy, such as `connect-src 'self' https://api.github.com`. */
+const directive = (policy: string, name: string) =>
+  policy
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name} `)) ?? '';
 
 const DOC_PAGES = [
   'docs/get-started/introduction/index.html',
@@ -76,8 +113,17 @@ describe('docs from the repository', () => {
     for (const contributor of ['architecture', 'testing', 'mcp-architecture', 'authoring']) {
       expect(everywhere, contributor).not.toMatch(new RegExp(`/docs/[a-z-]+/${contributor}[/.]`));
     }
-    const indexed = readdirSync('dist/pagefind', { recursive: true, encoding: 'utf8' });
-    expect(indexed.length).toBeGreaterThan(0);
+    // Each Pagefind fragment is one indexed page: gzip, then a "pagefind_dcd" tag and JSON.
+    const indexed = readdirSync('dist/pagefind/fragment')
+      .map((file) => gunzipSync(readFileSync(join('dist/pagefind/fragment', file))).toString())
+      .map((fragment) => JSON.parse(fragment.slice('pagefind_dcd'.length)).url as string)
+      .sort();
+    expect(indexed).toEqual(
+      [
+        ...DOC_PAGES.map((file) => `/${file.replace(/index\.html$/, '')}`),
+        '/blog/introducing-openstudio/',
+      ].sort(),
+    );
   });
 
   it('rewrites a link to a published doc to its page, and others to the file on GitHub', () => {
@@ -107,6 +153,23 @@ describe('docs from the repository', () => {
     expect(read('dist', 'docs/local-mode/overview.md').startsWith('# Local mode\n')).toBe(true);
   });
 
+  it('writes only absolute link targets in the Markdown exports', () => {
+    const exports = [
+      'llms-full.txt',
+      ...readdirSync('dist/docs', { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => `docs/${file}`),
+    ];
+    expect(exports.length).toBe(DOC_PAGES.length + 1);
+    const relative = exports.flatMap((file) =>
+      [...read('dist', file).matchAll(/\]\(<?([^)\s>]+)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?$/gm)]
+        .map((match) => match[1] ?? match[2] ?? '')
+        .filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target))
+        .map((target) => `${file}: ${target}`),
+    );
+    expect(relative).toEqual([]);
+  });
+
   it("nests the current page's headings under its link in the sidebar, and has no right rail", () => {
     const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
     const nav = agents.querySelector('nav[aria-label="Docs"]');
@@ -127,13 +190,7 @@ describe('docs from the repository', () => {
 
 describe('adding a docs page', () => {
   it('fails the build naming the file when its section is not in docsAreas', () => {
-    // A sibling of apps/site, so Node finds the workspace's dependencies by walking up.
-    const root = mkdtempSync(join(resolve('..'), '.site-probe-'));
-    try {
-      for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
-        cpSync(entry, join(root, entry), { recursive: true });
-      }
-      symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+    withSiteCopy((root) => {
       writeFileSync(
         join(root, 'src/content/docs/get-started/probe-page.mdx'),
         '---\ntitle: Probe page\ndescription: A page in a section that does not exist.\nsection: comparison\n---\n\nProbe body.\n',
@@ -146,20 +203,18 @@ describe('adding a docs page', () => {
       expect(output).toContain(
         'src/content/docs/get-started/probe-page.mdx has section "comparison". Use one of: get-started,',
       );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
   });
 });
 
 describe('the whole site', () => {
-  it('has no broken internal links or anchors', () => {
+  it('has no broken internal links, anchors or images', () => {
     const broken: string[] = [];
     for (const file of htmlFiles('dist')) {
       const doc = page('dist', file);
       const self = `/${file.replace(/index\.html$/, '')}`;
-      for (const link of doc.querySelectorAll('a[href]')) {
-        const href = link.getAttribute('href') ?? '';
+      for (const link of doc.querySelectorAll('a[href], img[src]')) {
+        const href = link.getAttribute('href') ?? link.getAttribute('src') ?? '';
         if (href.startsWith('/app/')) continue; // The editor is assembled in phase 4.
         if (!href.startsWith('/') && !href.startsWith('#')) continue;
         const [path = '', hash] = (href.startsWith('#') ? `${self}${href}` : href).split('#');
@@ -210,10 +265,13 @@ describe('the whole site', () => {
           .replace(/ \d.*$/, ''),
         a.getAttribute('href'),
       ]);
-      expect(
-        links.map(([, href]) => href),
-        file,
-      ).toEqual(['/docs/', '/blog/', site.repo, site.editorUrl]);
+      expect(links, file).toEqual([
+        ['Docs', '/docs/'],
+        ['Blog', '/blog/'],
+        // The star button's text is "Star" and its count, or "Star stars" when the count is unknown.
+        [expect.stringMatching(/^Star\b/), site.repo],
+        ['Open the editor', site.editorUrl],
+      ]);
       const editor = nav?.querySelector(`a[href="${site.editorUrl}"]`);
       expect(editor?.textContent?.trim()).toBe('Open the editor');
       expect(editor?.classList.contains('btn-primary')).toBe(false);
@@ -269,27 +327,31 @@ describe('the blog', () => {
 });
 
 describe('the content security policy', () => {
-  const policyOf = (file: string) =>
-    page('dist', file)
-      .querySelector('meta[http-equiv="content-security-policy"]')
-      ?.getAttribute('content') ?? '';
+  const policyOf = (file: string) => policyIn('dist', file);
+  const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
-  it("allows only the site's own scripts, by hash for each inline one, on every page", () => {
+  // The meta tag comes after the head's inline code, so a browser never enforces it
+  // there: a missing hash has to fail here instead.
+  it("allows only the site's own scripts and styles, by hash for each inline one, on every page", () => {
     const problems: string[] = [];
     for (const file of htmlFiles('dist')) {
       const policy = policyOf(file);
-      const scriptSrc =
-        policy.split(';').find((part) => part.trim().startsWith('script-src')) ?? '';
+      const scriptSrc = directive(policy, 'script-src');
+      const styleSrc = directive(policy, 'style-src');
       if (/unsafe-inline|https?:|\*/.test(scriptSrc)) problems.push(`${file}: ${scriptSrc}`);
+      if (/unsafe-inline|https?:|\*/.test(styleSrc)) problems.push(`${file}: ${styleSrc}`);
       const doc = page('dist', file);
       for (const script of doc.querySelectorAll('script:not([src])')) {
         const type = script.getAttribute('type');
         if (type && type !== 'module' && type !== 'text/javascript') continue;
-        const hash = createHash('sha256')
-          .update(script.textContent ?? '')
-          .digest('base64');
-        if (!scriptSrc.includes(`'sha256-${hash}'`))
+        if (!scriptSrc.includes(sha256(script.textContent ?? '')))
           problems.push(`${file}: inline script without its hash`);
+      }
+      for (const style of doc.querySelectorAll('style')) {
+        if (!styleSrc.includes(sha256(style.textContent ?? '')))
+          problems.push(
+            `${file}: inline style without its hash: ${style.textContent?.slice(0, 60)}`,
+          );
       }
     }
     expect(problems).toEqual([]);
@@ -346,26 +408,31 @@ describe('analytics in the build', () => {
     }
   });
 
-  it('loads no analytics or consent code without a key', () => {
+  it('loads no analytics or consent code, and allows no analytics host, without a key', () => {
     const reached = scriptsOf('dist');
     expect(reached.size).toBeGreaterThan(0);
     expect(containing(reached, 'us.i.posthog.com')).toEqual([]);
     expect(containing(reached, 'sf-consent')).toEqual([]);
+    expect(directive(policyIn('dist', 'index.html'), 'connect-src')).toBe(
+      "connect-src 'self' https://api.github.com",
+    );
   });
 
-  it('sends every event with site: openstudio when the build has a key', () => {
-    const out = mkdtempSync(join(tmpdir(), 'openstudio-analytics-'));
-    try {
-      const key = 'openstudio-build-test-key';
-      const built = astroBuild('.', out, { PUBLIC_POSTHOG_KEY: key });
+  it('reads the key and host from a .env file, for the production guard and connect-src', () => {
+    withSiteCopy((root) => {
+      const host = 'https://eu.posthog-probe.example';
+      writeFileSync(
+        join(root, '.env'),
+        `PUBLIC_POSTHOG_KEY=openstudio-env-probe-key\nPUBLIC_POSTHOG_HOST=${host}\n`,
+      );
+      const built = astroBuild(root, join(root, 'dist'), {
+        OPENSTUDIO_REPO_ROOT: resolve('../..'),
+        WORKERS_CI_BRANCH: 'main',
+      });
       expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
-      const reached = scriptsOf(out);
-      expect(containing(reached, key)).toHaveLength(1);
-      expect(
-        [...reached.values()].some((source) => /site:\s*["'`]openstudio["'`]/.test(source)),
-      ).toBe(true);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
+      expect(directive(policyIn(join(root, 'dist'), 'index.html'), 'connect-src')).toBe(
+        `connect-src 'self' ${host} https://api.github.com`,
+      );
+    });
   });
 });

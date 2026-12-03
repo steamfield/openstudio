@@ -1,24 +1,22 @@
 ---
 /**
  * The end-of-post call to action: after a post's own closing paragraph and
- * before its endnotes, one heading, one sentence, the "Open the editor" button
- * and a link to the first docs page. Every post renders it through BlogLayout.
+ * before its endnotes, the landing page's closing heading and lede (copy.ts),
+ * the "Open the editor" button and a link to the first docs page. Every post renders it through BlogLayout.
  * The rule wipes in and the text lifts, the same motion as a published figure;
  * without JavaScript everything shows as finished.
  */
 import { DOCS_HOME, site } from '../../config';
+import { landingCopy } from '../../landing/copy';
 import '../../styles/blog-cta.css';
 ---
 
 <aside data-blog-cta data-reveal class="blog-cta" aria-labelledby="blog-cta-title">
   <div class="rule-axis" data-motion="wipe" aria-hidden="true"></div>
   <h2 id="blog-cta-title" class="blog-cta-title" data-motion="lift-sm">
-    Make your next chart in OpenStudio
+    {landingCopy.headings.start}
   </h2>
-  <p class="blog-cta-text" data-motion="lift-sm">
-    The editor is free and runs in your browser. Paste a table or pick a sample and start editing.
-    You don’t need an account.
-  </p>
+  <p class="blog-cta-text" data-motion="lift-sm">{landingCopy.startLede}</p>
   <p class="blog-cta-links" data-motion="quiet">
     <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
     <a href={DOCS_HOME}>Make your first chart</a>

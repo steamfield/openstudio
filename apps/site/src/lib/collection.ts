@@ -5,10 +5,14 @@
  * share a page id. Turns the blog collection into BlogPost entries and checks
  * each post's related pages against the docs.
  */
+
 import { type CollectionEntry, getCollection, render } from 'astro:content';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { BlogPost } from './blog-types';
 import { areaOf, assertSection, assertUniqueIds } from './docs';
 import type { DocPage } from './docs-types';
+import { repoPages } from './repo-docs';
 
 /** One published page: its metadata, its source text and a way to render it. */
 export type PageEntry = {
@@ -66,9 +70,19 @@ function toPageEntry(entry: DocsEntry): PageEntry {
     description,
     order,
     ...(sidebarLabel ? { sidebarLabel } : {}),
-    source: entry.collection === 'repoDocs' ? 'repo-md' : 'site-mdx',
+    ...(entry.collection === 'repoDocs'
+      ? { source: 'repo-md', repoFile: repoFileOf(entry.id) }
+      : { source: 'site-mdx' }),
   };
   return { page, body: entry.body, render: () => render(entry) };
+}
+
+/** The docs-relative file repoPages published as page `id`. */
+function repoFileOf(id: string): string {
+  for (const [file, pageId] of repoPages()) if (pageId === id) return file;
+  throw new Error(
+    `Repo docs page "${id}" has no file in repoPages; content.config.ts loads only those files.`,
+  );
 }
 
 /** One blog post: its metadata, its source text and a way to render it. */
@@ -81,11 +95,16 @@ export type PostEntry = {
 /** Thrown when a post's `related` frontmatter names a docs page that does not exist. */
 export class UnknownRelatedPageError extends Error {}
 
+/** Thrown when a post's `lead` picture is not a file under public/. */
+export class MissingLeadImageError extends Error {}
+
 /**
  * Every blog post, newest first. Drafts are left out of production builds and
  * shown in dev.
  *
  * @throws {UnknownRelatedPageError} When a post lists a related page id no docs page has.
+ * @throws {MissingLeadImageError} When a post's lead picture is not in public/ (the
+ *   build runs from the site directory).
  */
 export async function allPosts(): Promise<PostEntry[]> {
   const [entries, pages] = await Promise.all([getCollection('blog'), allPages()]);
@@ -109,6 +128,11 @@ function toPostEntry(entry: CollectionEntry<'blog'>, pageIds: ReadonlySet<string
   }
   const { title, description, published, updated, author, tags, related, lead, leadAlt } =
     entry.data;
+  if (lead && !existsSync(join('public', lead))) {
+    throw new MissingLeadImageError(
+      `${file} has lead "${lead}", but public${lead} does not exist. Add the file or fix the path.`,
+    );
+  }
   const post: BlogPost = {
     slug: entry.id,
     title,

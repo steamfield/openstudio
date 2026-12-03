@@ -5,10 +5,10 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "astro dev --port 4321 --ignore-lock",
-    "check": "tsc -p tsconfig.json --noEmit && astro check",
+    "check": "tsc -p tsconfig.json --noEmit && astro check --tsconfig tsconfig.astro.json",
     "build": "astro build && vitest run --config vitest.build.config.ts",
     "preview": "astro preview --port 4321",
-    "e2e": "playwright test"
+    "e2e": "test -f dist/index.html || astro build && playwright test"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
@@ -50,6 +50,7 @@
     "happy-dom": "^21.0.4",
     "pagefind": "^1.6.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "vitest-browser-react": "catalog:"
   }

@@ -189,25 +189,6 @@
   width: min(var(--blog-content), 100% - 2 * var(--blog-gutter));
 }
 
-/* A figure is a break in the reading: more air above and below than a paragraph. It
-   sits on the `wide` line from 640px up and on `full` below, edge to edge. */
-.prose.blog-prose > .demo {
-  @apply my-12;
-  width: min(var(--blog-wide), 100% - 2 * var(--blog-gutter));
-
-  @variant max-sm {
-    width: 100%;
-  }
-}
-
-/* Edge to edge, the figure's text keeps the page's inset so it lines up with the prose. */
-.prose.blog-prose > .demo
-  :where(.figure-caption, .figure-credit, .demo-toolbar-row, .demo-controls-row) {
-  @variant max-sm {
-    padding-inline: var(--blog-gutter);
-  }
-}
-
 /* A subhead under an h2: the sans, so it reads as a label rather than a second headline. */
 .prose.blog-prose > :where(h3) {
   @apply mt-10 mb-3 font-sans text-[1.0625rem] font-semibold;

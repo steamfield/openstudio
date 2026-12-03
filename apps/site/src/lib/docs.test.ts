@@ -152,7 +152,7 @@ describe('assertUniqueIds', () => {
 describe('Markdown exports', () => {
   it('drops the import block of an MDX page and keeps its other lines as written', () => {
     const body = 'import Callout from "../Callout.astro";\n\nIntro.\n\n<Callout>Note.</Callout>\n';
-    expect(toMarkdownExport(page('chart-types/bar', { title: 'Bar' }), body)).toBe(
+    expect(toMarkdownExport(page('chart-types/bar', { title: 'Bar' }), body, new Map())).toBe(
       '# Bar\n\n> About chart-types/bar\n\nIntro.\n\n<Callout>Note.</Callout>\n',
     );
   });
@@ -165,15 +165,58 @@ describe('Markdown exports', () => {
       '```',
     ].join('\n');
     const body = `import Callout from "../Callout.astro";\n\nUse it like this:\n\n${fenced}\n\nimport is a keyword.\n`;
-    expect(toMarkdownExport(page('chart-types/bar', { title: 'Bar' }), body)).toBe(
+    expect(toMarkdownExport(page('chart-types/bar', { title: 'Bar' }), body, new Map())).toBe(
       `# Bar\n\n> About chart-types/bar\n\nUse it like this:\n\n${fenced}\n\nimport is a keyword.\n`,
     );
   });
 
   it("drops a repo doc's own h1 so the title appears once", () => {
     const repoPage = pages[3] as DocPage;
-    expect(toMarkdownExport(repoPage, '# Introduction\n\nFirst steps.\n')).toBe(
+    expect(toMarkdownExport(repoPage, '# Introduction\n\nFirst steps.\n', new Map())).toBe(
       '# Introduction\n\n> About get-started/introduction\n\nFirst steps.\n',
+    );
+  });
+
+  it('makes every link absolute: repo links as the HTML page has them, site paths and anchors on the site', () => {
+    const repoPage = page('agents/working-with-an-agent', {
+      title: 'Working with an agent',
+      source: 'repo-md',
+      repoFile: 'agents.md',
+    });
+    const body = [
+      '# Working with an agent',
+      '',
+      'See [Local mode](local-mode.md#docker), [MCP](mcp-architecture.md) and [dev](../apps/api/docs/mcp.md).',
+      'The [intro](/docs/get-started/introduction/), [below](#tools) and [site](https://example.com/x).',
+      '',
+      '[ref]: <local-mode.md>',
+      '',
+      '```md',
+      '[kept](local-mode.md)',
+      '```',
+      '',
+      'Inline `[kept](testing.md)` too.',
+    ].join('\n');
+    expect(
+      toMarkdownExport(repoPage, body, new Map([['local-mode.md', 'local-mode/overview']])),
+    ).toBe(
+      [
+        '# Working with an agent',
+        '',
+        '> About agents/working-with-an-agent',
+        '',
+        'See [Local mode](https://studio.steamfield.io/docs/local-mode/overview/#docker), [MCP](https://github.com/steamfield/openstudio/blob/main/docs/mcp-architecture.md) and [dev](https://github.com/steamfield/openstudio/blob/main/apps/api/docs/mcp.md).',
+        'The [intro](https://studio.steamfield.io/docs/get-started/introduction/), [below](https://studio.steamfield.io/docs/agents/working-with-an-agent/#tools) and [site](https://example.com/x).',
+        '',
+        '[ref]: <https://studio.steamfield.io/docs/local-mode/overview/>',
+        '',
+        '```md',
+        '[kept](local-mode.md)',
+        '```',
+        '',
+        'Inline `[kept](testing.md)` too.',
+        '',
+      ].join('\n'),
     );
   });
 
@@ -188,7 +231,7 @@ describe('Markdown exports', () => {
 
   it("concatenates every page's export in sidebar order in llms-full.txt", () => {
     const entries = pages.map((entry) => ({ page: entry, body: `Body of ${entry.id}.` }));
-    const text = llmsFull(entries);
+    const text = llmsFull(entries, new Map());
     const order = ['# Introduction', '# Bar', '# Column', '# Lollipop', '# Highlight'];
     const positions = order.map((title) => text.indexOf(`${title}\n`));
     expect(positions.every((position) => position > 0)).toBe(true);

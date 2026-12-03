@@ -8,8 +8,8 @@
 
 import { spyToc } from '@steamfield/ui/docs';
 import { wireCopyButton } from './copy-button';
+import { THEME_STORAGE_KEY } from './inline/theme';
 
-const THEME_KEY = 'theme';
 /** How long a button says "Copied" or "Copy failed" before its label returns. */
 const FEEDBACK_MS = 2000;
 /** How long an inline code pill shows its "Copied" tip. */
@@ -28,7 +28,7 @@ function setupThemeToggle() {
     root.classList.toggle('dark', dark);
     root.classList.toggle('light', !dark);
     try {
-      localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+      localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
     } catch {
       // Storage blocked: the choice lasts for this page only.
     }
