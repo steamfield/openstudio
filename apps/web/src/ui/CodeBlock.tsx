@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button } from './Button';
+import { highlight } from './highlight';
 
 /**
  * CodeBlock: code in `type-code` inside a `line` frame, with a `panel` title bar
- * holding the title and a text "Copy" button. Copy writes the exact code,
+ * holding the title and a text action link or "Copy" button. Copy writes the exact code,
  * line breaks included, to the clipboard and the button reads "Copied" for a
  * moment.
  */
@@ -14,6 +15,10 @@ export interface CodeBlockProps {
   title: string;
   /** The code, shown as is and wrapped at the frame's edge. */
   code: string;
+  /** A registered syntax grammar; omitted or unknown languages remain plain. */
+  language?: string;
+  /** An external link replacing Copy in the title bar; opens in a new tab. */
+  action?: { label: string; href: string };
 }
 
 type CopyState = 'idle' | 'copied' | 'failed';
@@ -53,19 +58,27 @@ function useClipboardCopy(text: string) {
 }
 
 /** A titled, copyable code block. */
-export function CodeBlock({ title, code }: CodeBlockProps) {
+export function CodeBlock({ title, code, language, action }: CodeBlockProps) {
   const { state, copy } = useClipboardCopy(code);
 
   return (
     <div className="min-w-0 border border-line bg-canvas">
       <div className="flex h-8 items-center justify-between border-line border-b bg-panel px-3 text-ink-2">
         <span className="type-caption font-mono">{title}</span>
-        <Button variant="text" onPress={copy}>
-          {COPY_LABEL_BY_STATE[state]}
-        </Button>
+        {action ? (
+          <Button variant="text" href={action.href} target="_blank" rel="noopener noreferrer">
+            {action.label}
+          </Button>
+        ) : (
+          <Button variant="text" onPress={copy}>
+            {COPY_LABEL_BY_STATE[state]}
+          </Button>
+        )}
       </div>
       <section aria-label={title}>
-        <pre className="type-code whitespace-pre-wrap break-words px-3 py-3 text-ink">{code}</pre>
+        <pre className="type-code whitespace-pre-wrap break-words px-3 py-3 text-ink">
+          {highlight(code, language)}
+        </pre>
       </section>
     </div>
   );

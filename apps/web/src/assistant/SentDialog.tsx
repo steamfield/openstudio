@@ -39,7 +39,7 @@ export function SentDialog({
       {preview.body === undefined ? (
         <p>Connect a provider to see the request body.</p>
       ) : (
-        <CodeBlock title="Request body" code={preview.body} />
+        <CodeBlock title="Request body" code={preview.body} language="json" />
       )}
     </Dialog>
   );

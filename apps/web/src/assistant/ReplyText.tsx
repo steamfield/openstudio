@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react';
 import { Group } from 'react-aria-components';
 import ReactMarkdown, { type Components } from 'react-markdown';
+import { highlight } from '../ui/highlight';
 
 const CodeBlockContext = createContext(false);
 
@@ -10,9 +11,10 @@ function isHexColor(text: string): boolean {
   return /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(text);
 }
 
-/** Keeps fenced code plain and adds a preview only to complete inline colors. */
-const ReplyCode: Components['code'] = ({ children }) => {
+/** Highlights tagged fenced code and adds a preview only to complete inline colors. */
+const ReplyCode: Components['code'] = ({ children, className }) => {
   const block = useContext(CodeBlockContext);
+  const language = className?.match(/(?:^|\s)language-([^\s]+)/)?.[1];
   const color = !block && typeof children === 'string' && isHexColor(children) ? children : null;
   return (
     <code className={block ? 'type-code' : 'type-code bg-panel px-1'}>
@@ -23,7 +25,7 @@ const ReplyCode: Components['code'] = ({ children }) => {
           style={{ backgroundColor: color }}
         />
       )}
-      {children}
+      {block && typeof children === 'string' ? highlight(children, language) : children}
     </code>
   );
 };

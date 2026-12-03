@@ -44,6 +44,10 @@
   --accent-wash: #e1eff1;
   --danger: #b42318;
   --warning: #8a5a00;
+  /* Syntax: color only, separate from actions and notices. */
+  --syntax-keyword: #655080;
+  --syntax-string: #386444;
+  --syntax-literal: #3f5982;
   /* A color swatch's edge: translucent ink, so it shows on light and dark chart colors alike. */
   --swatch-edge: color-mix(in oklab, var(--ink) 28%, transparent);
   /* The flat ink a modal dialog lays over the page. */
@@ -137,6 +141,9 @@
   --accent: #22d3ee;
   --accent-ink: #0e0f10;
   --accent-wash: #112e34;
+  --syntax-keyword: #b9a5d1;
+  --syntax-string: #9cbea3;
+  --syntax-literal: #a0b6d9;
   --danger: #ff9a8f;
   --warning: #f0bf5f;
   --brand-bar: #6591e1;

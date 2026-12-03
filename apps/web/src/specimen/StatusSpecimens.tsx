@@ -147,7 +147,7 @@ export function StatusSpecimens() {
       </SpecimenSection>
 
       <SpecimenSection title="CodeBlock">
-        <CodeBlock title="Embed code" code={embed} />
+        <CodeBlock title="Embed code" code={embed} language="xml" />
       </SpecimenSection>
       {/* Keep these noninteractive samples after the keyboard specimens. */}
       <SpecimenSection title="Working indicator">

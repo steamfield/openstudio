@@ -38,6 +38,15 @@ function previews(code: Element) {
   }));
 }
 
+function tokenColor(name: string) {
+  const probe = document.createElement('span');
+  probe.style.color = `var(--${name})`;
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
+
 it('formats a paragraph, bold, a complete bulleted list, inline code and a fenced block', async () => {
   const answer = await reply(
     'A **bold** paragraph with `value`.\n\n- First\n- Second\n\n```js\nconst total = 3;\n```',
@@ -212,4 +221,72 @@ it('scrolls long fenced code inside its frame without widening the conversation'
   const block = answer.getByRole('group', { name: 'Code block', exact: true }).element();
   expect(block.scrollWidth).toBeGreaterThan(block.clientWidth);
   expect(answer.element().scrollWidth).toBe(answer.element().clientWidth);
+});
+
+it('highlights tagged reply code while untagged and text fences keep every character in ink', async () => {
+  const sql = "SELECT State FROM rents WHERE State = 'Illinois'";
+  const answer = await reply(
+    `\`\`\`sql\n${sql}\n\`\`\`\n\n\`\`\`\n${sql}\n\`\`\`\n\n\`\`\`text\n${sql}\n\`\`\``,
+  );
+  const blocks = answer.getByRole('group', { name: 'Code block', exact: true });
+  expect(blocks.elements().map((block) => block.textContent)).toEqual([
+    `${sql}\n`,
+    `${sql}\n`,
+    `${sql}\n`,
+  ]);
+
+  expect(getComputedStyle(blocks.nth(0).getByText('SELECT', { exact: true }).element()).color).toBe(
+    tokenColor('syntax-keyword'),
+  );
+  expect(
+    getComputedStyle(blocks.nth(0).getByText("'Illinois'", { exact: true }).element()).color,
+  ).toBe(tokenColor('syntax-string'));
+  for (const block of blocks.elements().slice(1)) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const characters = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.parentElement) throw new Error('Code text has no element.');
+      const color = getComputedStyle(node.parentElement).color;
+      characters.push(...Array.from(node.textContent ?? '', (text) => ({ text, color })));
+    }
+    expect(characters).toEqual(
+      Array.from(`${sql}\n`, (text) => ({ text, color: tokenColor('ink') })),
+    );
+  }
+});
+
+it('highlights JavaScript and CSS reply code with color only', async () => {
+  const javascript = '// Comment\nfunction label(value) { return "rent"; }\nlabel(2);';
+  const css = '/* Comment */\narticle { color: inherit; opacity: 0.5; }';
+  const answer = await reply(
+    `\`\`\`javascript\n${javascript}\n\`\`\`\n\n\`\`\`css\n${css}\n\`\`\``,
+  );
+  const blocks = answer.getByRole('group', { name: 'Code block', exact: true });
+  expect(blocks.elements().map((block) => block.textContent)).toEqual([
+    `${javascript}\n`,
+    `${css}\n`,
+  ]);
+  const script = blocks.nth(0);
+  const sheet = blocks.nth(1);
+  const samples: [typeof script, string, string][] = [
+    [script, 'function', 'syntax-keyword'],
+    [script, 'label', 'ink'],
+    [script, '"rent"', 'syntax-string'],
+    [script, '2', 'syntax-literal'],
+    [script, '// Comment', 'muted'],
+    [sheet, 'article', 'ink'],
+    [sheet, 'color', 'ink'],
+    [sheet, '0.5', 'syntax-literal'],
+    [sheet, '/* Comment */', 'muted'],
+  ];
+  for (const [block, text, token] of samples) {
+    const element = block.getByText(text, { exact: true }).first().element();
+    const style = getComputedStyle(element);
+    expect({ color: style.color, weight: style.fontWeight, style: style.fontStyle }).toEqual({
+      color: tokenColor(token),
+      weight: '400',
+      style: 'normal',
+    });
+  }
 });
