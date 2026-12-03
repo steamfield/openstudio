@@ -77,6 +77,8 @@ export interface DatasetSummary {
   agency?: string;
   /** The period the data covers, as OpenData words it. */
   period?: string;
+  /** The first and last covered years, present exactly when `period` is. */
+  periodYears?: [number, number];
   /** When OpenData last updated the dataset, as an ISO date or timestamp. */
   lastUpdated?: string;
   columns: DatasetColumn[];
@@ -272,10 +274,17 @@ function utcYear(value: unknown): number | undefined {
 
 /** The covered years from OpenData's coverage timestamps: "1990–2024", one year, or nothing. */
 function periodOf(start: unknown, end: unknown): string | undefined {
+  const years = periodYearsOf(start, end);
+  if (!years) return undefined;
+  const [first, last] = years;
+  return first === last ? String(first) : `${first}–${last}`;
+}
+
+/** The first and last covered years, or nothing when either end is missing. */
+function periodYearsOf(start: unknown, end: unknown): [number, number] | undefined {
   const first = utcYear(start);
   const last = utcYear(end);
-  if (first === undefined || last === undefined) return undefined;
-  return first === last ? String(first) : `${first}–${last}`;
+  return first === undefined || last === undefined ? undefined : [first, last];
 }
 
 function summaryOf(value: unknown): DatasetSummary | null {
@@ -293,6 +302,7 @@ function summaryOf(value: unknown): DatasetSummary | null {
     geographicScope: text(dataset.geographic_scope),
     agency: text(dataset.provider_name),
     period: periodOf(dataset.temporal_coverage_start, dataset.temporal_coverage_end),
+    periodYears: periodYearsOf(dataset.temporal_coverage_start, dataset.temporal_coverage_end),
     lastUpdated: text(dataset.last_synced_at),
   };
   return {

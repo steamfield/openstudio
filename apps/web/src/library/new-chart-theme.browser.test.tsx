@@ -12,6 +12,7 @@ import { openThemeStore } from '../store/open-theme-store';
 import { paste } from '../test/clipboard';
 import { goToStep, type Studio } from '../test/data-step';
 import { RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../test/document-menu';
+import { drag, fileTransfer } from '../test/drag';
 import { renderStudio } from '../test/studio';
 import { workbookFile } from '../test/xlsx-fixture';
 
@@ -74,13 +75,10 @@ async function expectTheme(
 }
 
 async function drop(studio: Studio, file: File) {
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  const chooser = await studio
-    .getByRole('button', { name: 'Choose a file', exact: true })
-    .findElement();
-  chooser.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file', exact: true }),
+    'drop',
+    fileTransfer(file),
   );
 }
 
@@ -95,7 +93,7 @@ test.each([
   if (source === 'sample')
     await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
   else if (source === 'paste field') {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   } else if (source === 'page paste') await paste(document.body, csv);
   else if (source === 'CSV file')
@@ -133,7 +131,7 @@ test.each([
   'paste field',
 ])('a default changed after opening New chart applies to the %s at birth', async (source) => {
   const studio = await renderStudio({ hash: '#/new' });
-  const field = studio.getByRole('textbox', { name: 'Or paste data' });
+  const field = studio.getByRole('textbox', { name: 'Your data' });
   await expect.element(field).toBeVisible();
   const { themes } = await openThemeStore();
   await themes.setDefaultId('broadsheet');
@@ -187,7 +185,7 @@ test.each([
     );
   else if (source === 'page paste') await paste(document.body, JSON.stringify(project.spec));
   else {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(JSON.stringify(project.spec));
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(project.spec));
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);
@@ -228,7 +226,7 @@ test.each([
   const text = JSON.stringify(revenueSpec);
   if (source === 'page paste') await paste(document.body, text);
   else {
-    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
+    await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);

@@ -179,7 +179,7 @@ test('a deletion finishing after navigation can still be undone', async () => {
   await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
   await deletion.completed;
   await studio.getByRole('link', { name: 'New chart', exact: true }).click();
-  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toBeVisible();
   deletion.resume();
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
@@ -210,7 +210,7 @@ test('a purged deletion no longer offers Undo when revisiting its library entry'
   await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
   await expect.element(undo).toBeVisible();
   await studio.getByRole('link', { name: 'New chart', exact: true }).click();
-  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toBeVisible();
   const { store } = await openStore();
   await store.purge(Date.now() + 1);
   history.back();

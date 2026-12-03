@@ -116,15 +116,27 @@ test.each([
 });
 
 test.each([
-  { key: OD_KEY, email: 1 },
   { key: 'bad', email: 'author@example.com' },
+  { email: 'author@example.com' },
   null,
-])('invalid exchange response %j gets a typed refusal', async (body) => {
+])('exchange response %j without a usable key gets a typed refusal', async (body) => {
   savedOpenDataReturn();
   stubOpenData({ '/v1/auth/app-keys': () => Response.json(body, { status: 201 }) });
   await expect(finishConnectInThisTab()).rejects.toThrow(
-    new ConnectError('OpenData returned no usable key or account email. Connect again.'),
+    new ConnectError('OpenData returned no usable key. Connect again.'),
   );
+});
+
+// OpenData sends "" for an account whose sign-in carries no email address.
+test.each([
+  { key: OD_KEY, email: '' },
+  { key: OD_KEY, email: '  ' },
+  { key: OD_KEY, email: 1 },
+  { key: OD_KEY },
+])('exchange response %j without an account email still connects', async (body) => {
+  savedOpenDataReturn();
+  stubOpenData({ '/v1/auth/app-keys': () => Response.json(body, { status: 201 }) });
+  expect(await finishConnectInThisTab()).toEqual({ key: OD_KEY, email: '' });
 });
 
 test('foreign return URLs are refused before storing a handshake', async () => {

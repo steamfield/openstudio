@@ -1,0 +1,215 @@
+/** Verifies markdown replies through the real editor and assistant session. */
+import { afterEach, beforeAll, expect, it } from 'vitest';
+import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { modelText, stubFindDataModel } from '../test/find-data';
+import { renderStudio } from '../test/studio';
+import { forgetKey } from './keys/vault';
+
+beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
+afterEach(() => forgetKey('custom'));
+
+/** Sends model prose through the visible composer and waits for the settled reply. */
+async function reply(text: string) {
+  stubFindDataModel([() => modelText(text)]);
+  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  await connectEndpoint(studio);
+  await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Explain the chart');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const log = studio.getByRole('log', { name: 'Conversation', exact: true });
+  const answer = log.getByRole('article', { name: 'Assistant reply', exact: true });
+  await expect.element(answer).toBeInTheDocument();
+  await expect.element(log).toHaveAttribute('aria-busy', 'false');
+  return answer;
+}
+
+/** Normalizes layout whitespace for exact assertions on a reply's complete text. */
+function visibleText(element: Element) {
+  return element.textContent?.replace(/\s+/g, ' ').trim();
+}
+
+/** Reads previews relative to their visible code value, including their placement and size. */
+function previews(code: Element) {
+  return Array.from(code.children).map((swatch) => ({
+    background: getComputedStyle(swatch).backgroundColor,
+    hidden: swatch.getAttribute('aria-hidden'),
+    width: swatch.getBoundingClientRect().width,
+    height: swatch.getBoundingClientRect().height,
+    followingText: swatch.nextSibling?.textContent,
+  }));
+}
+
+it('formats a paragraph, bold, a complete bulleted list, inline code and a fenced block', async () => {
+  const answer = await reply(
+    'A **bold** paragraph with `value`.\n\n- First\n- Second\n\n```js\nconst total = 3;\n```',
+  );
+  expect(visibleText(answer.element())).toBe(
+    'A bold paragraph with value. First Second const total = 3;',
+  );
+  await expect
+    .element(answer.getByRole('paragraph'))
+    .toHaveTextContent('A bold paragraph with value.');
+  await expect.element(answer.getByRole('strong')).toHaveTextContent('bold');
+  expect(
+    answer
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['First', 'Second']);
+  expect(
+    answer
+      .getByRole('code')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['value', 'const total = 3;\n']);
+  await expect
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
+    .toHaveTextContent('const total = 3;');
+});
+
+it('previews complete inline hex colors and preserves their written values', async () => {
+  const colors = [
+    ['#fff', 'rgb(255, 255, 255)'],
+    ['#ffff', 'rgb(255, 255, 255)'],
+    ['#0f766e', 'rgb(15, 118, 110)'],
+    ['#0f766e80', 'rgba(15, 118, 110, 0.5)'],
+    ['#FFF', 'rgb(255, 255, 255)'],
+    ['#0F766E', 'rgb(15, 118, 110)'],
+  ];
+  const answer = await reply(colors.map(([color]) => `\`${color}\``).join(' '));
+  expect(visibleText(answer.element())).toBe(colors.map(([color]) => color).join(' '));
+  for (const [color, background] of colors) {
+    const code = answer.getByText(color, { exact: true });
+    expect(previews(code.element())).toEqual([
+      { background, hidden: 'true', width: 12, height: 12, followingText: color },
+    ]);
+  }
+});
+
+it('keeps prose colors and malformed inline colors free of swatches', async () => {
+  const values = ['#12', '#ggg', '#12345', 'color: #fff'];
+  const answer = await reply(`#123\n\n${values.map((value) => `\`${value}\``).join(' ')}`);
+  expect(visibleText(answer.element())).toBe('#123 #12 #ggg #12345 color: #fff');
+  expect(
+    answer
+      .getByRole('code')
+      .elements()
+      .map((code) => ({ text: code.textContent, previews: previews(code) })),
+  ).toEqual(values.map((text) => ({ text, previews: [] })));
+  expect(previews(answer.getByText('#123', { exact: true }).element())).toEqual([]);
+});
+
+it('shows raw HTML as complete literal text without creating script or image elements', async () => {
+  const text = '<script>alert(1)</script>\n<img src=x onerror=alert(1)>';
+  const answer = await reply(text);
+  expect(Array.from(answer.element().getElementsByTagName('script'))).toEqual([]);
+  expect(visibleText(answer.element())).toBe(text.replace('\n', ' '));
+  expect(Array.from(answer.element().getElementsByTagName('img'))).toEqual([]);
+});
+
+it('opens safe links in a new tab, makes javascript and data links inert and drops images', async () => {
+  const answer = await reply(
+    '[Docs](https://example.com/docs) [x](javascript:alert(1)) [data](data:text/html,hello) ![Chart](https://example.com/chart.png)',
+  );
+  expect(visibleText(answer.element())).toBe('Docs x data');
+  const link = answer.getByRole('link', { name: 'Docs', exact: true });
+  expect(link.element().getAttribute('href')).toBe('https://example.com/docs');
+  expect(link.element().getAttribute('target')).toBe('_blank');
+  expect(link.element().getAttribute('rel')).toBe('noopener noreferrer');
+  for (const label of ['x', 'data']) {
+    await expect.element(answer.getByText(label, { exact: true })).not.toHaveAttribute('href');
+    await expect
+      .element(answer.getByRole('link', { name: label, exact: true }))
+      .not.toBeInTheDocument();
+  }
+  expect(Array.from(answer.element().getElementsByTagName('img'))).toEqual([]);
+});
+
+it('keeps unclosed bold literal and an unclosed fence readable', async () => {
+  const answer = await reply('An **unfinished reply\n\n```\nopen code');
+  expect(visibleText(answer.element())).toBe('An **unfinished reply open code');
+  await expect.element(answer.getByRole('strong')).not.toBeInTheDocument();
+  await expect
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
+    .toHaveTextContent('open code');
+});
+
+it('sets every heading level as strong body text without a heading role', async () => {
+  const values = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  const answer = await reply(
+    values.map((text, index) => `${'#'.repeat(index + 1)} ${text}`).join('\n\n'),
+  );
+  expect(visibleText(answer.element())).toBe(values.join(' '));
+  expect(
+    answer
+      .getByRole('strong')
+      .elements()
+      .map((strong) => ({
+        text: strong.textContent,
+        weight: getComputedStyle(strong).fontWeight,
+        size: getComputedStyle(strong).fontSize,
+      })),
+  ).toEqual(values.map((text) => ({ text, weight: '600', size: '13px' })));
+  await expect.element(answer.getByRole('heading')).not.toBeInTheDocument();
+});
+
+it('renders an empty reply without any text or content', async () => {
+  const answer = await reply('');
+  expect(visibleText(answer.element())).toBe('');
+  expect(Array.from(answer.element().children)).toEqual([]);
+});
+
+it('keeps a fenced hex color plain without an inline swatch', async () => {
+  const answer = await reply('```\n#fff\n```');
+  expect(visibleText(answer.element())).toBe('#fff');
+  const block = answer.getByRole('group', { name: 'Code block', exact: true });
+  await expect.element(block).toHaveTextContent('#fff');
+  expect(previews(block.getByRole('code').element())).toEqual([]);
+});
+
+it('renders CRLF list items and a fenced code block', async () => {
+  const answer = await reply('- First\r\n- Second\r\n\r\n```\r\ncode\r\n```');
+  expect(visibleText(answer.element())).toBe('First Second code');
+  expect(
+    answer
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['First', 'Second']);
+  await expect
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
+    .toHaveTextContent('code');
+});
+
+it('keeps a markdown table readable as literal text', async () => {
+  const text = '| Name | Value |\n| --- | --- |\n| Apple | 3 |';
+  const answer = await reply(text);
+  expect(visibleText(answer.element())).toBe(text.replaceAll('\n', ' '));
+  await expect.element(answer.getByRole('table')).not.toBeInTheDocument();
+});
+
+it('sets emphasis in italic, numbers ordered lists and rules block quotes', async () => {
+  const answer = await reply('*Emphasis*\n\n1. First\n2. Second\n\n> Quoted text');
+  expect(visibleText(answer.element())).toBe('Emphasis First Second Quoted text');
+  const emphasis = answer.getByRole('emphasis');
+  await expect.element(emphasis).toHaveTextContent('Emphasis');
+  expect(getComputedStyle(emphasis.element()).fontStyle).toBe('italic');
+  expect(
+    answer
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['First', 'Second']);
+  expect(getComputedStyle(answer.getByRole('list').element()).listStyleType).toBe('decimal');
+  const quote = answer.getByRole('blockquote');
+  await expect.element(quote).toHaveTextContent('Quoted text');
+  expect(getComputedStyle(quote.element()).borderLeftWidth).toBe('1px');
+});
+
+it('scrolls long fenced code inside its frame without widening the conversation', async () => {
+  const text = 'x'.repeat(2000);
+  const answer = await reply(`\`\`\`\n${text}\n\`\`\``);
+  expect(visibleText(answer.element())).toBe(text);
+  const block = answer.getByRole('group', { name: 'Code block', exact: true }).element();
+  expect(block.scrollWidth).toBeGreaterThan(block.clientWidth);
+  expect(answer.element().scrollWidth).toBe(answer.element().clientWidth);
+});

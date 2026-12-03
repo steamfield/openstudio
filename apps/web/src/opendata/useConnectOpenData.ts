@@ -49,6 +49,7 @@ function metadataFor(kept: OpenDataKeyLine | null): OpenDataKeyLine | null {
 
 interface ConnectOptions {
   resume?: ConnectResume;
+  returnHash?: string;
   save?(): Promise<boolean>;
   onConnected(resume?: ConnectResume): void | Promise<void>;
   onReturn?(resume: ConnectResume): void;
@@ -102,7 +103,9 @@ export function useConnectOpenData(options: ConnectOptions) {
       if (refusal) await showError(refusal);
       if (!mounted.current) return;
       setLine(metadataFor(kept));
-      setSuccess(`Connected to OpenData as ${result.email}`);
+      setSuccess(
+        result.email ? `Connected to OpenData as ${result.email}` : 'Connected to OpenData',
+      );
       await latest.current.onConnected(resume);
     },
     [showError],
@@ -192,7 +195,9 @@ export function useConnectOpenData(options: ConnectOptions) {
         throw new ConnectError('The chart could not be saved. Try connecting in the popup again.');
       if (latest.current.resume)
         sessionStorage.setItem(CONNECT_RESUME, JSON.stringify(latest.current.resume));
-      await connectInThisTab(location.href);
+      const destination = new URL(location.href);
+      if (latest.current.returnHash) destination.hash = latest.current.returnHash;
+      await connectInThisTab(destination.href);
     } catch (cause) {
       removeSessionItem(CONNECT_RESUME);
       removeSessionItem(CONNECT_SESSION);

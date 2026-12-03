@@ -5,6 +5,7 @@ import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
 import { Button, classes, Disclosure, Notice } from '../ui';
 import { ReplyChanges } from './ReplyChanges';
+import { ReplyText } from './ReplyText';
 
 /** Inputs to the transcript log, with undo availability decided by the session. */
 export interface ConversationProps {
@@ -127,7 +128,7 @@ const Entry = memo(function Entry({
       aria-label="Assistant reply"
       className={classes('flex flex-col gap-2', fresh && 'fade-in')}
     >
-      {entry.text && <p className="type-body whitespace-pre-wrap text-ink">{entry.text}</p>}
+      <ReplyText text={entry.text} />
       {entry.changes.length > 0 && (
         <ReplyChanges
           changes={entry.changes}

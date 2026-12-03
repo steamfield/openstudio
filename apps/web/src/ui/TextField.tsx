@@ -31,6 +31,8 @@ export interface TextFieldProps {
   isMono?: boolean;
   /** `full` (default) fills the row; `short` is sized for a prefix or suffix such as "%". */
   width?: 'full' | 'short';
+  /** Maximum number of characters the browser accepts. */
+  maxLength?: number;
   /** Disables the field. */
   isDisabled?: boolean;
 }
@@ -47,6 +49,7 @@ export function TextField({
   isMono,
   width = 'full',
   isDisabled,
+  maxLength,
 }: TextFieldProps) {
   const field = useFieldContext();
   const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
@@ -65,6 +68,7 @@ export function TextField({
       <Input
         ref={inputRef}
         type={type}
+        maxLength={maxLength}
         autoComplete={type === 'password' ? 'off' : undefined}
         placeholder={placeholder}
         className={classes(

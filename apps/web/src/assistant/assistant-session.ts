@@ -79,7 +79,9 @@ import {
   keepOpenDataKey,
   keyLines,
 } from './keys/vault';
+import { readModelChoice, writeModelChoice } from './model-choice';
 
+/** A finished chart candidate built without editing the chart. */
 export type { ChartCandidate } from './candidate-builder';
 
 /** Whether the panel can send, and with which key and model. */
@@ -111,7 +113,7 @@ export interface FindDataView {
   /** A successful reply ended without a data plan, so the author can ask again. */
   completed?: boolean;
   error?: string;
-  needs?: 'opendata' | 'model';
+  needs?: 'opendata' | 'model' | 'send';
 }
 
 /** Everything the panel renders. */
@@ -165,6 +167,10 @@ export interface SendContext {
 /** The session's commands, used by the panel through `useAssistant`. */
 export interface AssistantSession {
   findData(request: FindDataRequest): void;
+  /** Sends the waiting request with the text the author supplied. */
+  sendFindData(question: string): void;
+  /** Runs the current data request again after an explicit Retry press. */
+  retryFindData(): void;
   useProposal(): Promise<boolean>;
   reviseProposal(text: string): void;
   connectOpenData(key: string, remember: boolean): Promise<void>;
@@ -349,16 +355,20 @@ function mergeModels(
   listed: readonly ModelInfo[],
   preferred?: string,
 ): { models: ModelInfo[]; model: string } {
+  const choice =
+    preferred ||
+    (lastChoice?.provider === provider ? lastChoice.model : undefined) ||
+    readModelChoice(provider);
   const models = [...listed];
-  if (preferred && !models.some((entry) => entry.id === preferred)) {
-    models.unshift({ id: preferred, label: preferred, tested: false });
+  if (provider === 'custom' && choice && !models.some((entry) => entry.id === choice)) {
+    models.unshift({ id: choice, label: choice, tested: false });
   }
   if (!models.length) {
     for (const id of PROVIDERS[provider].testedModels) {
       models.push({ id, label: id, tested: true });
     }
   }
-  return { models, model: preferred ?? models[0]?.id ?? '' };
+  return { models, model: models.some((entry) => entry.id === choice) ? (choice ?? '') : '' };
 }
 
 async function resolveRestoreModels(
@@ -373,7 +383,7 @@ async function resolveRestoreModels(
     if (signal.aborted) throw error;
     if (error instanceof ProviderError && error.kind === 'auth') throw error;
     const fallback = mergeModels(kept.provider, [], preferred);
-    if (fallback.model) return fallback;
+    if (fallback.models.length) return fallback;
     throw error;
   }
 }
@@ -770,12 +780,17 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         conversationModel !== null &&
         (conversationModel.provider !== input.provider || conversationModel.model !== model)
       ) {
-        resetConversationForSwitch(input.provider, model, transcript.entries.length > 0);
+        resetConversationForSwitch(
+          input.provider,
+          model,
+          Boolean(model) && transcript.entries.length > 0,
+        );
       }
       activeClient = client;
       connection = { state: 'connected', key: keyLine, models, model };
       connectError = undefined;
       lastChoice = { provider: input.provider, model };
+      if (input.provider === 'custom' && model) writeModelChoice(input.provider, model);
       conversationModel = { provider: input.provider, model };
       await announceVaultSessionState();
       notify();
@@ -844,7 +859,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     connection = { ...connection, models, model: trimmed };
     lastChoice = { provider: connection.key.provider, model: trimmed };
     conversationModel = { provider: connection.key.provider, model: trimmed };
-    resetConversationForSwitch(connection.key.provider, trimmed, true);
+    writeModelChoice(connection.key.provider, trimmed);
+    resetConversationForSwitch(connection.key.provider, trimmed, transcript.entries.length > 0);
     notify();
   }
 
@@ -995,7 +1011,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function send(request: string, context?: SendContext): void {
     const trimmed = request.trim();
-    if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
+    if (
+      disposed ||
+      !trimmed ||
+      running ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      !activeClient
+    )
       return;
     const startState = deps.commands.getState();
     if (startState.access === 'viewer') return;
@@ -1127,6 +1150,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       disposed ||
       running ||
       connection.state !== 'connected' ||
+      !connection.model ||
       !activeClient ||
       deps.commands.getState().access === 'viewer'
     )
@@ -1144,7 +1168,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function applySuggestion(option: string): void {
-    if (disposed || !suggestions || deps.commands.getState().access === 'viewer') return;
+    if (
+      disposed ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      !suggestions ||
+      deps.commands.getState().access === 'viewer'
+    )
+      return;
     if (applyWithNotice(deps.commands, suggestionOperation(suggestions.field, option))) {
       suggestions = undefined;
       notify();
@@ -1198,7 +1229,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function suggestCharts(request: string, withRows = sendRows): void {
     const trimmed = request.trim();
-    if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
+    if (
+      disposed ||
+      !trimmed ||
+      running ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      !activeClient
+    )
       return;
     const startState = deps.commands.getState();
     if (startState.access === 'viewer') return;
@@ -1322,10 +1360,46 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       void runFindData();
   }
 
-  async function runFindData(revision?: string): Promise<void> {
+  function sendFindData(question: string): void {
+    if (
+      disposed ||
+      running ||
+      findDataView?.needs !== 'send' ||
+      !question.trim() ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      deps.commands.getState().access === 'viewer'
+    )
+      return;
+    findDataRun = undefined;
+    findDataView = {
+      request: { ...findDataView.request, question: question.trim() },
+      steps: [],
+      running: false,
+      needs: 'send',
+    };
+    void runFindData(undefined, true);
+  }
+
+  function retryFindData(): void {
+    if (
+      disposed ||
+      running ||
+      !findDataView ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      deps.commands.getState().access === 'viewer'
+    )
+      return;
+    findDataRun = undefined;
+    void runFindData(undefined, true);
+  }
+
+  async function runFindData(revision?: string, pressed = false): Promise<void> {
     if (disposed || running || !findDataView) return;
     const pending = findDataView;
-    updateFindData({ completed: undefined });
+    if (pressed) findDataWaitingForOwner = false;
+    updateFindData({ completed: undefined, ...(pressed ? { needs: undefined } : {}) });
     const epoch = ++findingEpoch;
     const current = () => !disposed && findingEpoch === epoch;
     try {
@@ -1339,9 +1413,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         updateFindData({ needs: 'model', error: undefined, running: false });
         return;
       }
-      if (deps.commands.getState().access === 'viewer') {
-        findDataWaitingForOwner = true;
-        updateFindData({ needs: undefined, error: undefined });
+      if (!pressed || !connection.model || deps.commands.getState().access === 'viewer') {
+        findDataWaitingForOwner = deps.commands.getState().access === 'viewer';
+        updateFindData({
+          needs: findDataRun || pending.proposal ? undefined : 'send',
+          error: undefined,
+          running: false,
+        });
         return;
       }
       findDataWaitingForOwner = false;
@@ -1473,8 +1551,18 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function reviseProposal(text: string): void {
     const trimmed = text.trim();
-    if (!trimmed || !findDataView || !findDataRun || running || disposed) return;
-    void runFindData(trimmed);
+    if (
+      !trimmed ||
+      !findDataView ||
+      !findDataRun ||
+      running ||
+      disposed ||
+      connection.state !== 'connected' ||
+      !connection.model ||
+      deps.commands.getState().access === 'viewer'
+    )
+      return;
+    void runFindData(trimmed, true);
   }
 
   async function useProposal(): Promise<boolean> {
@@ -1515,15 +1603,22 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     findingEpoch += 1;
     clearConversation();
     deps.commands.dispatch({ type: 'imported' });
-    persistRecord();
     deps.commands.navigate({ name: 'data' });
-    suggestCharts(pending.request.question, false);
+    sendRows = false;
+    persistRecord();
+    deps.commands.dispatch({
+      type: 'assistantRequested',
+      text: pending.request.question,
+      checks: [],
+    });
     notify();
     return true;
   }
 
   const session: AssistantSession = {
     findData,
+    sendFindData,
+    retryFindData,
     useProposal,
     reviseProposal,
     connectOpenData,

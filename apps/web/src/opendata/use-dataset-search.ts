@@ -13,9 +13,9 @@ import {
 import { OPENDATA_EXPIRED_COPY, UNREACHABLE_COPY } from './copy';
 
 /** How many datasets a search asks for and shows. */
-const RESULT_LIMIT = 3;
+const RESULT_LIMIT = 10;
 
-/** Where the latest search stands, apart from the cards it left. */
+/** Where the latest search stands, apart from the results it left. */
 export type SearchStatus =
   | { kind: 'idle' }
   | { kind: 'searching' }
@@ -24,11 +24,14 @@ export type SearchStatus =
   | { kind: 'signupRequired' }
   | { kind: 'failed'; message: string };
 
-/** The cards on show and the search text that found them. */
+/** The datasets on show and the search text that found them. */
 interface ShownResults {
   question: string;
   datasets: DatasetSummary[];
 }
+
+/** Finished answers retained while this app is open, including their visible status. */
+export type DatasetSearchCache = Map<string, { shown: ShownResults; status: SearchStatus }>;
 
 /**
  * The stored OpenData key, or undefined when there is none. The vault is imported on demand so
@@ -112,10 +115,10 @@ function useHasOpenDataKey() {
 /**
  * Runs searches against `client` and tracks whether a key is stored. A new search aborts the one
  * in flight, so only the latest answer is shown; leaving the page aborts it too. A failed search
- * keeps the earlier cards. A stored key OpenData rejects is forgotten, so the next search goes
+ * keeps the earlier results. A stored key OpenData rejects is forgotten, so the next search goes
  * out anonymously; the failed search is not retried.
  */
-export function useDatasetSearch(client: OpenDataClient) {
+export function useDatasetSearch(client: OpenDataClient, cache: DatasetSearchCache) {
   const [hasKey, setHasKey] = useHasOpenDataKey();
   const [status, setStatus] = useState<SearchStatus>({ kind: 'idle' });
   const [shown, setShown] = useState<ShownResults>({ question: '', datasets: [] });
@@ -139,25 +142,66 @@ export function useDatasetSearch(client: OpenDataClient) {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      setShown({ question, datasets: found.datasets.slice(0, RESULT_LIMIT) });
-      setStatus(foundStatus(found, key !== undefined));
+      const next = {
+        shown: { question, datasets: found.datasets.slice(0, RESULT_LIMIT) },
+        status: foundStatus(found, key !== undefined),
+      };
+      cache.set(question, next);
+      setShown(next.shown);
+      setStatus(next.status);
     } catch (cause) {
       // A superseded search ends in its abort error, which is expected and not shown.
       if (controller.signal.aborted) return;
       if (isRejectedKey(cause, key !== undefined)) {
         await forgetRejectedKey();
         setHasKey(false);
-        if (!controller.signal.aborted)
-          setStatus({ kind: 'failed', message: OPENDATA_EXPIRED_COPY });
+        if (!controller.signal.aborted) {
+          const failed: SearchStatus = { kind: 'failed', message: OPENDATA_EXPIRED_COPY };
+          cache.set(question, { shown, status: failed });
+          setStatus(failed);
+        }
         return;
       }
       if (!(cause instanceof OpenDataError))
         console.error('OpenData search failed.', {
           errorClass: cause instanceof Error ? cause.name : typeof cause,
         });
-      setStatus(failureStatus(cause));
+      const failed = failureStatus(cause);
+      cache.set(question, { shown, status: failed });
+      setStatus(failed);
     }
   }
 
-  return { hasKey, status, shown, search, lastQuestion, connected: () => setHasKey(true) };
+  function restore(text: string) {
+    const question = text.trim();
+    if (lastQuestion.current === question && inFlight.current && !inFlight.current.signal.aborted)
+      return;
+    const saved = cache.get(question);
+    if (!saved) {
+      void search(question);
+      return;
+    }
+    inFlight.current?.abort();
+    lastQuestion.current = question;
+    setShown(saved.shown);
+    setStatus(saved.status);
+  }
+
+  function reset() {
+    inFlight.current?.abort();
+    lastQuestion.current = '';
+    setShown({ question: '', datasets: [] });
+    setStatus({ kind: 'idle' });
+  }
+
+  return {
+    hasKey,
+    status,
+    shown,
+    search,
+    restore,
+    reset,
+    lastQuestion,
+    connected: () => setHasKey(true),
+  };
 }

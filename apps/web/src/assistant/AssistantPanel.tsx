@@ -10,14 +10,13 @@ import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
-import { Button, Field, Menu, Notice, TextField } from '../ui';
+import { Button, Menu, Notice } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { connectedBefore, markConnected } from './connected-before';
 import { FindDataPanel } from './FindDataPanel';
-import { useKeyPresent } from './key-present';
 import type { KeyLine } from './keys/vault';
-import { ModelPicker } from './ModelPicker';
+import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
 import { useAssistant } from './useAssistant';
@@ -43,7 +42,6 @@ export default function AssistantPanel({
 }: AssistantPanelProps) {
   const { view, session } = useAssistant();
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
-  const keyPresent = useKeyPresent();
   const editor = useEditor();
   const openData = useConnectOpenData({
     resume: view.findData
@@ -81,41 +79,21 @@ export default function AssistantPanel({
       setRequestFocusKey(request.key);
     }
   }, [request]);
-  const [showSent, setShowSent] = useState(false);
-  // The kind of the run going or last ended, fixed when it starts (a suggestion's own flag
-  // clears a render before `running` does). Read while rendering the end of a run.
-  const lastRun = useRef<{
-    running: boolean;
-    kind: 'reply' | 'suggestion' | 'findData' | null;
-  }>({
-    running: false,
-    kind: null,
-  });
-  if (view.running && !lastRun.current.running)
-    lastRun.current.kind = view.candidates?.running
-      ? 'suggestion'
-      : view.findData?.running
-        ? 'findData'
-        : 'reply';
-  lastRun.current.running = view.running;
-  const panelRef = useRef<HTMLElement>(null);
-  const focusCandidates = useRef(false);
+  const filledFindRequest = useRef<object | null>(null);
+  const waiting = view.findData?.needs === 'send' ? view.findData.request : undefined;
   useEffect(() => {
-    if (!focusCandidates.current || !view.candidates) return;
-    const panel = panelRef.current;
-    if (!panel) return;
-    const focus = () => {
-      const group = panel.querySelector<HTMLElement>('[aria-label="Suggested charts"]');
-      if (!group) return;
-      group.tabIndex = -1;
-      group.focus();
-      focusCandidates.current = false;
-    };
-    const observer = new MutationObserver(focus);
-    observer.observe(panel, { childList: true, subtree: true });
-    focus();
-    return () => observer.disconnect();
-  }, [view.candidates]);
+    if (!waiting) {
+      filledFindRequest.current = null;
+      return;
+    }
+    if (filledFindRequest.current === waiting) return;
+    filledFindRequest.current = waiting;
+    setDraft(waiting.question);
+    setChecks(undefined);
+    setRequestFocusKey(crypto.randomUUID());
+  }, [waiting]);
+  const [showSent, setShowSent] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
   const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
@@ -143,7 +121,12 @@ export default function AssistantPanel({
     setChangeFrom(undefined);
   }
   const showingSetup = !connecting && !view.findData && (!connected || changing);
-  const showingChat = !connecting && !changing && !view.findData && (connected || hasTranscript);
+  const showingComposer =
+    !connecting && !changing && Boolean(connected || hasTranscript || view.findData);
+  const showingChat = showingComposer && !view.findData;
+  const canSuggest = Boolean(
+    connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
+  );
   useEffect(() => {
     if (connected) markConnected();
   }, [connected]);
@@ -165,7 +148,9 @@ export default function AssistantPanel({
     checks,
   };
   function send() {
-    session.send(draft.trim(), context);
+    if (view.findData?.needs === 'send') session.sendFindData(draft);
+    else if (view.findData) session.reviseProposal(draft.trim());
+    else session.send(draft.trim(), context);
     setDraft('');
     setChecks(undefined);
     void bottom.scrollToBottom({ animation: 'instant' });
@@ -238,22 +223,16 @@ export default function AssistantPanel({
                   },
                 ]
               : []),
-            ...(connected && !changing && !view.readOnly && !view.running
-              ? [
-                  {
-                    id: 'connection',
-                    items: [
-                      {
-                        id: 'change-provider',
-                        label: 'Change provider',
-                        onAction: () => startChange(connected.key),
-                      },
-                    ],
-                  },
-                ]
-              : []),
           ]}
         />
+        {connected && !changing && (
+          <ProviderMenu
+            view={view}
+            connected={connected}
+            session={session}
+            onChange={() => startChange(connected.key)}
+          />
+        )}
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
@@ -279,9 +258,6 @@ export default function AssistantPanel({
           onSignInStart={signIn.clearError}
           onRememberError={signIn.setRememberError}
           save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
-          onUsed={() => {
-            focusCandidates.current = true;
-          }}
         />
       )}
       {showingSetup && (
@@ -307,13 +283,18 @@ export default function AssistantPanel({
       {!connecting &&
         !changing &&
         !view.findData &&
-        (keyPresent || Boolean(view.candidates)) &&
+        Boolean(view.candidates) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
         editor.hasData && (
           <LazySurface
             load={loadNewChartSuggest}
-            props={{ view, session, onPicked: () => setRequestFocusKey(crypto.randomUUID()) }}
+            props={{
+              view,
+              session,
+              onPicked: () => setRequestFocusKey(crypto.randomUUID()),
+              onClear: () => setRequestFocusKey(crypto.randomUUID()),
+            }}
             fallback={<p className="type-caption p-3 text-muted">Loading</p>}
           />
         )}
@@ -353,9 +334,11 @@ export default function AssistantPanel({
           ))}
         </div>
       )}
-      {showingChat && (
+      {showingComposer && (
         <Composer
           panelRef={panelRef}
+          connected={connected}
+          onModel={session.chooseModel}
           requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
           selected={
@@ -364,9 +347,29 @@ export default function AssistantPanel({
               : undefined
           }
           onChange={setDraft}
-          disabled={!connected || view.readOnly}
+          placeholder={
+            view.findData && !waiting
+              ? view.findData.proposal
+                ? 'Change something'
+                : 'Ask differently'
+              : undefined
+          }
+          onSuggest={
+            canSuggest
+              ? () => {
+                  session.suggestCharts(draft.trim());
+                  setDraft('');
+                  setChecks(undefined);
+                }
+              : undefined
+          }
+          blocked={
+            !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined
+          }
+          context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
+          disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}
-          refocusAfterRun={lastRun.current.kind === 'reply'}
+          refocusAfterRun={!findingData && !view.candidates}
           sendRows={view.sendRows}
           onSend={send}
           onStop={session.stop}
@@ -374,39 +377,7 @@ export default function AssistantPanel({
           onPreview={() => setShowSent(true)}
         />
       )}
-      {!connecting && connected && !changing && (
-        <footer className="flex flex-col gap-1 border-t border-line px-3 py-2">
-          {connected.key.provider === 'custom' ? (
-            <CustomModel
-              key={connected.model}
-              model={connected.model}
-              onChoose={session.chooseModel}
-              disabled={view.readOnly || view.running}
-            />
-          ) : (
-            <ModelPicker
-              models={connected.models}
-              value={connected.model}
-              onChange={session.chooseModel}
-              isDisabled={view.readOnly || view.running}
-              suggestedOrder={PROVIDERS[connected.key.provider].suggestedModels}
-            />
-          )}
-          {view.costUsd !== undefined && (
-            <p className="type-caption text-muted">This conversation: ${view.costUsd.toFixed(3)}</p>
-          )}
-          <div className="flex items-center gap-2">
-            <p className="type-caption flex-1 text-muted">
-              {PROVIDERS[connected.key.provider].label}
-              {connected.key.label ? ` key ${connected.key.label}` : ''},{' '}
-              {connected.key.remembered ? 'remembered on this device' : 'this tab only'}
-            </p>
-            <Button variant="text" onPress={() => void session.forget()} isDisabled={view.readOnly}>
-              Forget key
-            </Button>
-          </div>
-        </footer>
-      )}
+
       {showSent && (
         <SentDialog
           preview={session.preview(draft.trim(), context)}
@@ -415,32 +386,5 @@ export default function AssistantPanel({
         />
       )}
     </section>
-  );
-}
-
-/** Commits an endpoint model on blur so typing does not start a conversation per keystroke. */
-function CustomModel({
-  model,
-  onChoose,
-  disabled,
-}: {
-  model: string;
-  onChoose(model: string): void;
-  disabled: boolean;
-}) {
-  const [draft, setDraft] = useState(model);
-  return (
-    <Field label="Model" layout="stack" help="Untested. The model must support tool calls.">
-      <TextField
-        label="Model"
-        value={draft}
-        onChange={setDraft}
-        isDisabled={disabled}
-        onBlur={() => {
-          if (draft.trim()) onChoose(draft.trim());
-          else setDraft(model);
-        }}
-      />
-    </Field>
   );
 }

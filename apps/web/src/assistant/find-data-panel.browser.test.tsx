@@ -4,7 +4,7 @@ import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
 import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/connect-names';
 import { openStore } from '../store/open-store';
-import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { changeProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { paste } from '../test/clipboard';
@@ -22,6 +22,7 @@ import {
   QUESTION,
   RESULT,
   SQL,
+  sendFindData,
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
@@ -43,7 +44,6 @@ import {
   OPENDATA_PASTE_COPY,
   OPENDATA_SETUP_COPY,
   REMEMBER_DEVICE_COPY,
-  REVISE_DATA_COPY,
   SHOW_QUERY_COPY,
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
@@ -115,7 +115,8 @@ it('marks OpenData done after pasting its key and names both services in the pri
   await panel.getByLabelText(OPENDATA_KEY_COPY, { exact: true }).fill(OD_KEY);
   await panel.getByRole('button', { name: 'Use this key', exact: true }).click();
   await expect.element(step.getByText('Connected to OpenData', { exact: true })).toBeVisible();
-  await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toHaveFocus();
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
+  await sendFindData(studio);
   await expect
     .element(step.getByRole('link', { name: OPENDATA_SETUP_COPY }))
     .not.toBeInTheDocument();
@@ -132,6 +133,7 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   stubFindDataModel(proposalAnswers());
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const plan = panel.getByRole('region', { name: 'Data plan', exact: true });
   await expect.element(plan.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
@@ -207,6 +209,7 @@ it('makes Use this data primary and sends a revision', async () => {
   const model = stubFindDataModel(answers);
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const use = panel.getByRole('button', { name: USE_DATA_COPY, exact: true });
   await expect.element(use).toBeEnabled();
@@ -214,17 +217,15 @@ it('makes Use this data primary and sends a revision', async () => {
     .poll(() => getComputedStyle(use.element()).backgroundColor)
     .toBe(tokenColor('--accent'));
   await expect.poll(() => getComputedStyle(use.element()).color).toBe(tokenColor('--accent-ink'));
-  await panel.getByRole('textbox', { name: REVISE_DATA_COPY }).fill('Only show 2025');
-  await panel
-    .getByRole('region', { name: 'Data plan' })
-    .getByRole('button', { name: 'Send', exact: true })
-    .click();
-  const steps = panel.getByRole('region', { name: 'Find data steps' });
-  await expect.element(steps).toHaveFocus();
-  // The revision's run ending must not pull focus to the composer.
+  await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveFocus();
+  // A revision started in the composer returns focus there.
   await expect.poll(() => model.bodies.length).toBe(answers.length);
   await expect.element(use).toBeEnabled();
-  await expect.element(steps).toHaveFocus();
+  await expect.element(request).toHaveFocus();
+  expect(model.bodies[3].messages.at(-1)).toEqual({ role: 'user', content: 'Only show 2025' });
 });
 
 it('keeps a pending run alive while the panel closes and reopens from the toolbar', async () => {
@@ -241,11 +242,15 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
     },
   });
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText('Checking rent by state.', { exact: true })).toBeVisible();
-  expect(
-    getComputedStyle(studio.getByRole('button', { name: 'Proceed' }).element()).backgroundColor,
-  ).toBe(tokenColor('--accent'));
+  await expect
+    .poll(
+      () =>
+        getComputedStyle(studio.getByRole('button', { name: 'Proceed' }).element()).backgroundColor,
+    )
+    .toBe(tokenColor('--accent'));
   await expect
     .element(
       panel
@@ -267,7 +272,7 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
   ]);
 });
 
-it('Use this data keeps the panel open and lands on three candidates', async () => {
+it('Use this data keeps the panel open and waits before suggesting three candidates', async () => {
   await findDataKeys();
   const candidates = ['Rent comparison', 'Rent ranking', 'Rent table'];
   const captions = ['Compares states', 'Ranks rents', 'Lists state rents'];
@@ -284,11 +289,18 @@ it('Use this data keeps the panel open and lands on three candidates', async () 
   ]);
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: USE_DATA_COPY, exact: true }).click();
   await expect.element(panel).toBeVisible();
   const choices = panel.getByRole('group', { name: 'Suggested charts', exact: true });
-  await expect.element(choices).toHaveFocus();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
+  await expect.element(choices).not.toBeInTheDocument();
+  await panel.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await expect
     .element(choices.getByRole('button', { name: candidates[2], exact: true }))
     .toBeEnabled();
@@ -308,6 +320,7 @@ it('shows a run error and retries the original find-data request', async () => {
   ]);
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect
@@ -325,6 +338,7 @@ it('never echoes an OpenData key in the conversation or any sent model request',
   await panel.getByRole('button', { name: 'Paste a key instead', exact: true }).click();
   await panel.getByLabelText(OPENDATA_KEY_COPY, { exact: true }).fill(OD_KEY);
   await panel.getByRole('button', { name: 'Use this key', exact: true }).click();
+  await sendFindData(studio);
   await expect
     .element(panel.getByRole('button', { name: USE_DATA_COPY, exact: true }))
     .toBeEnabled();
@@ -397,10 +411,10 @@ it('lets a connected user change provider and cancel inside step two', async () 
   stubFindDataModel(proposalAnswers());
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-  await panel.getByRole('button', { name: 'Assistant options' }).click();
-  await studio.getByRole('menuitem', { name: 'Change provider' }).click();
+  await changeProvider(studio);
   const modelStep = panel.getByRole('list').first().getByRole('listitem').nth(1);
   await expect
     .element(modelStep.getByRole('button', { name: 'Sign in with OpenRouter' }))
@@ -434,6 +448,7 @@ it('shows singular counts, a fallback source and an unchanged query outline', as
       }),
   });
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const plan = studio.getByRole('region', { name: 'Data plan' });
   await expect.element(plan.getByText('1 row · 1 column', { exact: true })).toBeVisible();
   await expect.element(plan.getByText('Taken as is', { exact: true })).toBeVisible();
@@ -456,6 +471,7 @@ it('shows parameter values in filter fragments', async () => {
   ]);
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const plan = studio.getByRole('region', { name: 'Data plan' });
   await expect.element(plan.getByText('Year >= 2020', { exact: true })).toBeVisible();
   await expect.element(plan.getByText("State = 'Iowa'", { exact: true })).toBeVisible();
@@ -480,6 +496,31 @@ it('explains the viewer tab without marking OpenData done', async () => {
   await expect.element(step.getByText('Done', { exact: true })).not.toBeInTheDocument();
 });
 
+it('connects an account that has no email address and names no account', async () => {
+  await findDataKeys({ openData: false });
+  stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': () =>
+      Response.json(
+        { key: OD_KEY, email: '', expires_at: '2027-03-01T00:00:00Z' },
+        { status: 201 },
+      ),
+    '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const popup = fakeOpenDataPopup();
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+  await popup.reply();
+  await expect.element(panel.getByText('Connected to OpenData', { exact: true })).toBeVisible();
+  expect(await getOpenDataKey()).toEqual({
+    key: OD_KEY,
+    label: `••••${OD_KEY.slice(-4)}`,
+    remembered: true,
+  });
+});
+
 it('connects from step 1, labels the account, resumes the request and keeps the key private', async () => {
   const consoleWatch = watchConnectConsole();
   await findDataKeys({ openData: false });
@@ -495,6 +536,7 @@ it('connects from step 1, labels the account, resumes the request and keeps the 
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
   await expect.element(panel.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
   await popup.reply();
+  await sendFindData(studio);
   await expect
     .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
     .toBeVisible();
@@ -653,10 +695,13 @@ it('Disconnect preserves the plan and does not restart a run when remembered del
   const model = stubFindDataModel(proposalAnswers());
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect
     .element(panel.getByRole('heading', { name: 'Rent by state', exact: true }))
     .toBeVisible();
+  // The plan shows after the second of the run's three requests; wait for the run's last one.
+  await expect.poll(() => model.bodies.length).toBe(proposalAnswers().length);
   const before = structuredClone(model.bodies);
   const deletion = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
     throw new DOMException('Storage unavailable', 'UnknownError');
@@ -748,6 +793,7 @@ it('Disconnect aborts an active data request and returns to OpenData setup', asy
   ]);
   openDataNetwork();
   const studio = await buildFindDataChart();
+  await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await started.promise;
   await expect
@@ -916,11 +962,11 @@ it('a pasted key clears an earlier denied handoff outcome', async () => {
     .not.toBeInTheDocument();
 });
 
-it('the Data step says the assistant is finding the data until the author pastes their own', async () => {
+it('the Data step waits for the data until the author pastes their own', async () => {
   openDataNetwork();
   const studio = await buildFindDataChart();
   const finding = studio.getByRole('heading', {
-    name: 'The assistant is finding this data',
+    name: 'This chart is waiting for its data',
     exact: true,
   });
   await expect.element(finding).toBeVisible();

@@ -1,7 +1,3 @@
-import { expect, test } from '@playwright/test';
-import { workbookBytes } from '../apps/web/src/test/xlsx-fixture';
-import { cell, expectCell } from './support/grid';
-
 /**
  * Boundary: a real file chooser upload on the built app, under the base path CI serves it from,
  * which loads the lazy Excel reader chunk. Vitest browser mode cannot see either: it drops a
@@ -9,6 +5,10 @@ import { cell, expectCell } from './support/grid';
  *
  * The workbook is built from the fixture builder at test time, so no binary file is committed.
  */
+
+import { expect, test } from '@playwright/test';
+import { workbookBytes } from '../apps/web/src/test/xlsx-fixture';
+import { cell, expectCell } from './support/grid';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -27,7 +27,7 @@ test('choosing a workbook through "Choose a file" opens the Data step with its r
   ]);
   await page.goto('./#/new');
   await expect(
-    page.getByRole('heading', { name: 'Paste a table or drop a file', exact: true }),
+    page.getByRole('group', { name: 'Paste a table or drop a file', exact: true }),
   ).toBeAttached();
 
   const chooser = page.waitForEvent('filechooser');

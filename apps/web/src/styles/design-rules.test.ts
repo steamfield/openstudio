@@ -122,6 +122,8 @@ const rules: Rule[] = [
       'apps/web/src/ui/PalettePicker.tsx',
       // theme swatch chips read theme colors at runtime
       'apps/web/src/ui/ColorChips.tsx',
+      // Reply swatches preview colors supplied in model-written inline code.
+      'apps/web/src/assistant/ReplyText.tsx',
       // Panel widths the author drags and the grid columns they produce (DESIGN.md, Layout).
       'apps/web/src/editor/Shell.tsx',
       'apps/web/src/ui/Splitter.tsx',

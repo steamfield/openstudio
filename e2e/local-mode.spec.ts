@@ -27,7 +27,7 @@ test('a chart created in the editor survives reload as a complete pretty file', 
   await page.goto('/#/');
   await page.getByRole('link', { name: 'New chart', exact: true }).click();
   await page
-    .getByRole('textbox', { name: 'Or paste data', exact: true })
+    .getByRole('textbox', { name: 'Your data', exact: true })
     .fill(JSON.stringify(project));
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expectChartTitle(page, 'Amazon pulls away from its peers');

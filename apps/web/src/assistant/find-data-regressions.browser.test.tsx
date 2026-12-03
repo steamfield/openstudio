@@ -17,6 +17,7 @@ import {
   QUESTION,
   RESULT,
   renderFindDataSession,
+  sendSessionFindData,
   stubFindDataModel,
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
@@ -26,6 +27,7 @@ import { keepOpenDataKey } from './keys/vault';
 async function readyPlan() {
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect
     .poll(() => studio.read().view.findData?.proposal?.proposal)
     .toEqual(proposedData().proposal);
@@ -38,6 +40,7 @@ it('a regular data import retires the earlier public-data plan', async () => {
   const model = stubFindDataModel(proposalAnswers());
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
   const studio = await renderFindDataImportSession(pendingTableProject('Rent'));
+  await sendSessionFindData(studio);
   await expect
     .poll(() => studio.read().view.findData?.proposal?.proposal)
     .toEqual(proposedData().proposal);
@@ -93,6 +96,8 @@ it('acceptance builds three complete candidates without adding edits to the impo
   expect(await studio.read().session.useProposal()).toBe(true);
   const history = studio.read().editor.commandDeps.getState().history;
   const imported = history.present;
+  expect(studio.read().view.candidates).toBeUndefined();
+  studio.read().session.suggestCharts(QUESTION);
   await expect
     .poll(() => studio.read().view.candidates)
     .toEqual({
@@ -123,6 +128,7 @@ it('importing other data aborts a held public-data query and leaves only the rep
     },
   });
   const studio = await renderFindDataImportSession(pendingTableProject('Rent'));
+  await sendSessionFindData(studio);
   await expect.poll(() => signal !== undefined).toBe(true);
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
@@ -160,6 +166,7 @@ it('a revised plan uses the current OpenData key and retains its conversation an
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
   });
   const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
   await expect.poll(() => studio.read().view.findData?.running).toBe(false);
   await expect
     .poll(() => studio.read().view.findData?.proposal?.proposal)
@@ -195,7 +202,7 @@ it.each([
   'reply',
   'suggestions',
   'data',
-] as const)('a dataset request arriving during %s starts after that run stops', async (kind) => {
+] as const)('a dataset request arriving during %s waits after that run stops', async (kind) => {
   await findDataKeys();
   let signal: AbortSignal | undefined;
   const model = stubFindDataModel([
@@ -208,8 +215,12 @@ it.each([
   const studio = await renderFindDataSession({ flagged: false });
   if (kind === 'reply') studio.read().session.send('Change the chart title');
   else if (kind === 'suggestions') studio.read().session.suggestCharts('Compare rents');
-  else studio.read().session.findData({ ...FIND_REQUEST, question: 'Earlier question' });
+  else {
+    studio.read().session.findData({ ...FIND_REQUEST, question: 'Earlier question' });
+    await sendSessionFindData(studio);
+  }
   await expect.poll(() => signal !== undefined).toBe(true);
+  const sent = structuredClone(model.bodies);
   studio.read().editor.dispatch({ type: 'findDataRequested', request: FIND_REQUEST });
   await expect
     .poll(() => studio.read().view.findData)
@@ -217,10 +228,12 @@ it.each([
       request: FIND_REQUEST,
       steps: [],
       running: false,
-      reply: 'Try a state-level question.',
-      completed: true,
+      needs: 'send',
     });
   expect(signal?.aborted).toBe(true);
+  expect(model.bodies).toEqual(sent);
+  await sendSessionFindData(studio);
+  await expect.poll(() => studio.read().view.findData?.completed).toBe(true);
   expect(model.bodies[1].messages).toEqual([
     { role: 'system', content: FIND_DATA_PROMPT },
     {

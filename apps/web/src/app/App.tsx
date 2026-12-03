@@ -3,9 +3,11 @@ import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
 import { Shell } from '../editor/Shell';
+import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
 import { openLibraryChart } from '../library/useLibraryActions';
+import type { DatasetSearchCache } from '../opendata/use-dataset-search';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
 import { requestLeave } from './leave-guard';
@@ -116,14 +118,24 @@ function FolderPresence({ route }: { route: AppRoute }) {
   return null;
 }
 
-function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }> }) {
+function LibraryRoute({
+  route,
+  searchCache,
+}: {
+  route: Exclude<AppRoute, { name: 'specimen' }>;
+  searchCache: DatasetSearchCache;
+}) {
   switch (route.name) {
     case 'library':
       return <LibraryScreen />;
     case 'themes':
       return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
-      return <NewChartScreen />;
+      return route.view === 'find' ? (
+        <FindDataScreen query={route.q} cache={searchCache} />
+      ) : (
+        <NewChartScreen />
+      );
     case 'legacy':
       return <LegacyRoute route={route.route} />;
     case 'chart':
@@ -140,6 +152,7 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
 /** Opens the requested library screen, chart, or specimen. */
 export function App() {
   const route = useRoute();
+  const searchCache = useRef<DatasetSearchCache>(new Map());
   if (route.name === 'specimen') {
     return (
       <RouteBoundary key={route.name}>
@@ -150,8 +163,8 @@ export function App() {
   return (
     <StoreProvider>
       <FolderPresence route={route} />
-      <RouteBoundary key={route.name}>
-        <LibraryRoute route={route} />
+      <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+        <LibraryRoute route={route} searchCache={searchCache.current} />
       </RouteBoundary>
     </StoreProvider>
   );
