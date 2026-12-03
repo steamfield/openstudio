@@ -12,7 +12,7 @@ import type {
 import type { Timing } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
 import type { SessionBody } from './agent-session';
-import { USE_DATA_TOOL } from './agent-session';
+import { PICK_CHART_TOOL, USE_DATA_TOOL } from './agent-session';
 
 /**
  * Quicker tool calls and pauses than the chat preset: the reader is watching the
@@ -35,7 +35,7 @@ export const AGENTS_LABELS: Partial<AgentDemoLabels> = {
 };
 
 /**
- * Card labels for the search tools and the reader's press. The assistant's
+ * Card labels for the search tools, the suggestions and the reader's presses. The assistant's
  * chart tools keep the names the model calls them by, such as `text_set`.
  */
 export const AGENTS_TOOLS: ToolRegistry = {
@@ -43,7 +43,8 @@ export const AGENTS_TOOLS: ToolRegistry = {
   preview_query: { label: 'Previewed the query', runningLabel: 'Previewing the query' },
   propose_data: { label: 'Data plan', runningLabel: 'Checking the data plan' },
   [USE_DATA_TOOL]: { label: 'Used this data', runningLabel: 'Using this data' },
-  start_candidate: { label: 'Suggested charts', runningLabel: 'Suggesting charts' },
+  start_candidate: { label: 'Suggested a chart', runningLabel: 'Suggesting a chart' },
+  [PICK_CHART_TOOL]: { label: 'Picked this chart', runningLabel: 'Picking this chart' },
   chartType_choose: { label: 'chartType_choose' },
   annotation_add: { label: 'annotation_add' },
   colors_setHighlight: { label: 'colors_setHighlight' },

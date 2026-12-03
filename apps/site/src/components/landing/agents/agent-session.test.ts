@@ -10,8 +10,7 @@ import { AGENTS_SQL, agentsResult, findDataTurn, titleTurn } from '../../../land
 import { OPENDATA_SOURCE, worldEnergyShare } from '../../../landing/opendata';
 import {
   assistantToolName,
-  type OperationName,
-  openDataImportCall,
+  importedResult,
   pendingChart,
   WONT_EXPOSE,
 } from '../../../lib/studio-agents';
@@ -26,16 +25,36 @@ import { changeInView } from './session-view';
 import { AGENTS_TIMING } from './transcript-parts';
 
 const TITLE = 'Renewables grew from 10% to 14.8% of the world’s energy';
+const DATASET_PAGE = 'https://tryopendata.ai/datasets/eia/electricity-generation';
 
 /** The turns as the plan lists them: who acts, the calls, and the Undo label each leaves. */
 const LISTED: { by: SessionTurn['by']; calls: OperationCall[]; undo: string }[] = [
   {
     by: 'reader',
-    calls: [openDataImportCall({ ...findDataTurn.plan, sql: AGENTS_SQL, result: agentsResult })],
+    calls: [
+      {
+        name: 'data.importOpenData',
+        input: {
+          imported: importedResult(agentsResult),
+          mapping: {},
+          origin: {
+            kind: 'opendata',
+            title: 'World energy mix, 2015 to 2024',
+            datasets: ['eia/electricity-generation'],
+            sql: AGENTS_SQL,
+            params: [],
+            retrievedAt: '2026-12-03T00:00:00.000Z',
+            url: DATASET_PAGE,
+          },
+          // With no agency from a search, the editor credits the provider in capitals.
+          credit: { text: 'EIA', href: DATASET_PAGE },
+        },
+      },
+    ],
     undo: 'Use OpenData data',
   },
   {
-    by: 'assistant',
+    by: 'reader',
     calls: [
       {
         name: 'chartType.choose',
@@ -84,8 +103,8 @@ const LISTED: { by: SessionTurn['by']; calls: OperationCall[]; undo: string }[] 
 
 /** Runs the listed turns from the empty search chart, one call after another. */
 function playListed(): SessionTurn[] {
-  const context = demoContext('agents', () => Date.parse(findDataTurn.plan.retrievedAt));
-  let project: StudioProject = pendingChart(findDataTurn.plan.title);
+  const context = demoContext('agents', () => Date.parse(findDataTurn.retrievedAt));
+  let project: StudioProject = pendingChart(findDataTurn.proposal.title);
   return LISTED.map(({ by, calls, undo }) => {
     for (const call of calls) {
       const result = runOperation(project, call, context);
@@ -112,16 +131,15 @@ describe('the agents session', () => {
     expect(imported).toEqual(worldEnergyShare);
   });
 
-  it('gives the assistant only operations it may call, and leaves the import to the reader', () => {
-    const [reader, ...assistant] = session.turns;
-    expect(reader?.by).toBe('reader');
-    expect(reader?.calls.map(({ name }) => name)).toEqual(['data.importOpenData']);
-    expect(assistant.map(({ by }) => by)).toEqual([
-      'assistant',
-      'assistant',
-      'assistant',
-      'assistant',
+  it('gives the assistant only operations it may call, and leaves the import and the pick to the reader', () => {
+    const [imported, picked, ...assistant] = session.turns;
+    expect(
+      [imported, picked].map((turn) => [turn?.by, turn?.calls.map(({ name }) => name)]),
+    ).toEqual([
+      ['reader', ['data.importOpenData']],
+      ['reader', ['chartType.choose']],
     ]);
+    expect(assistant.map(({ by }) => by)).toEqual(['assistant', 'assistant', 'assistant']);
     const assistantOperations = assistant.flatMap(({ calls }) => calls.map(({ name }) => name));
     expect(assistantOperations.filter((name) => WONT_EXPOSE.includes(name))).toEqual([]);
     // The transcript names each assistant change by the tool the model calls.
@@ -130,8 +148,36 @@ describe('the agents session', () => {
     );
     expect(changeTools).toEqual([
       'use_data',
-      ...assistantOperations.map((name) => assistantToolName(name as OperationName)),
+      'pick_chart',
+      ...assistantOperations.map((name) => assistantToolName(name)),
     ]);
+  });
+
+  it('offers each suggestion as its own candidate before the reader picks the first', () => {
+    const turn2 = session.script.steps.slice(
+      session.script.steps.findIndex(
+        (step) => step.kind === 'user' && step.text === 'Suggest a chart for this.',
+      ),
+    );
+    const steps = turn2.slice(
+      0,
+      turn2.findIndex((step, index) => index > 0 && step.kind === 'user'),
+    );
+    expect(
+      steps.map((step) =>
+        step.kind === 'tool-call' ? [step.name, step.args, step.output] : [step.kind],
+      ),
+    ).toEqual([
+      ['user'],
+      ['start_candidate', 'Each source as a line', ['How each share moved']],
+      ['start_candidate', 'The mix as a stacked area', ['How the whole mix splits']],
+      ['agent-text'],
+      ['pick_chart', 'Each source as a line', undefined],
+    ]);
+  });
+
+  it('counts the plan’s rows, sources and years from the stored rows', () => {
+    expect(findDataTurn.reply).toBe('The plan has 50 rows: 5 sources over 10 years.');
   });
 
   it('titles the chart with the change the rows show', () => {

@@ -20,6 +20,13 @@ import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
+import {
+  findDataTurn,
+  highlightTurn,
+  rangeTurn,
+  suggestTurn,
+  titleTurn,
+} from '../src/landing/agents';
 import { landingCopy } from '../src/landing/copy';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
@@ -300,6 +307,54 @@ describe('the whole site', () => {
       absolute('/og-image.png'),
     );
     expect(readFileSync('dist/og-image.png').subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('shows the finished agents session and its final chart to a reader without JavaScript', () => {
+    const agents = page('dist', 'index.html').querySelector('#agents');
+    const text = (node: Element | null | undefined) =>
+      (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const transcript = agents?.querySelector('[role="group"][aria-label="Assistant session"]');
+    expect(
+      [...(transcript?.querySelectorAll('p') ?? [])]
+        .map(text)
+        .filter((line) => line.startsWith('You: ')),
+    ).toEqual(
+      [
+        findDataTurn.question,
+        suggestTurn.request,
+        rangeTurn.request,
+        highlightTurn.request,
+        titleTurn.request,
+      ].map((request) => `You: ${request}`),
+    );
+    const title = 'Renewables grew from 10% to 14.8% of the world’s energy';
+    expect(
+      [...(transcript?.querySelectorAll('ul[aria-label="What changed"]') ?? [])].map((list) =>
+        [...list.querySelectorAll('li')].map(text),
+      ),
+    ).toEqual([
+      ['Use OpenData data'],
+      ['Change chart type to Line'],
+      ['Add the range “Pandemic”'],
+      ['Highlight Renewables'],
+      [`Set the title to “${title}”`],
+      ['Set the source to “Our World in Data via OpenData (eia/electricity-generation)”'],
+    ]);
+    expect(
+      [...(agents?.querySelectorAll('p') ?? [])]
+        .map(text)
+        .filter((line) => line.startsWith('Undo')),
+    ).toEqual([`Undo: Assistant: Set the title to “${title}”`]);
+    const chart = agents?.querySelector('figure[aria-label="Chart the assistant is changing"]');
+    expect(
+      [...(chart?.querySelectorAll('svg[role="img"]') ?? [])].map((svg) =>
+        svg.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        new RegExp(`^Line chart showing ${title} across 10 categories with 5 series`),
+      ),
+    ]);
   });
 
   it('builds an unknown path into a 404 page that search engines skip', () => {
