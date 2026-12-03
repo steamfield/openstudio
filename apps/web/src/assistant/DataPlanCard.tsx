@@ -1,8 +1,8 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
 import { datasetPageUrl } from '../opendata/client';
-import { updatedLine } from '../opendata/DatasetCard';
 import type { ProposedData } from '../opendata/tools';
+import { updatedDate } from '../opendata/updated-date';
 import { Button, DataTable } from '../ui';
 import {
   DATA_LIMITATION_COPY,
@@ -74,7 +74,7 @@ export function DataPlanCard({
         </p>
         <p>{dataset?.name ?? proposal.dataset}</p>
         {dataset?.period && <p>{dataset.period}</p>}
-        {dataset?.lastUpdated && <p>{updatedLine(dataset.lastUpdated)}</p>}
+        {dataset?.lastUpdated && <p>Updated {updatedDate(dataset.lastUpdated)}</p>}
         <div>
           <Button
             variant="text"

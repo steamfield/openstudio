@@ -3,6 +3,7 @@
 import { Button } from '../ui';
 import { CoverageBar } from './CoverageBar';
 import type { DatasetSummary } from './client';
+import { updatedDate } from './updated-date';
 
 /** Props for {@link DatasetDetail}. */
 export interface DatasetDetailProps {
@@ -43,11 +44,7 @@ function typeLabel(type: string): string {
 
 /** Renders the selected dataset and its chart action. */
 export function DatasetDetail({ dataset, pending, disabled, onUse }: DatasetDetailProps) {
-  const date = dataset.lastUpdated && new Date(dataset.lastUpdated);
-  const updated =
-    date && !Number.isNaN(date.getTime())
-      ? date.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
-      : dataset.lastUpdated;
+  const updated = dataset.lastUpdated && updatedDate(dataset.lastUpdated);
   const facts = [
     ['Rows', dataset.rows?.toLocaleString('en-US')],
     ['Period', dataset.period],
