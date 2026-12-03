@@ -61,7 +61,7 @@ function galleryTiles(types: readonly GalleryTypeId[], profile: ColumnProfile) {
           {
             id: type,
             name: def.name,
-            thumbnail: <ChartThumbnail kind={type} />,
+            thumbnail: <ChartThumbnail kind={type} colored />,
             disabledReason: def.fits(profile),
           },
         ]

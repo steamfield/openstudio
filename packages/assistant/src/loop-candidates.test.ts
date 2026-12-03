@@ -42,6 +42,8 @@ const setTitle = (id: string, text: string): TurnEvent =>
   call(id, 'text_set', { key: 'title', text });
 // Letters, not numbers, so titles pass the figure check.
 const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEF';
+/** A distinct all-letter word for each index below 1024. */
+const word = (index: number) => `${LETTERS[index % 32]}${LETTERS[Math.floor(index / 32)]}`;
 const titleChange = (text: string) => ({
   operation: 'text.set',
   label: `Set the title to “${text}”`,
@@ -100,7 +102,7 @@ function toolResultsAfter(s: ReturnType<typeof setup>, turn: number): ToolResult
 
 describe('candidates-mode reply loop', () => {
   it('sends start_candidate instead of suggest_text, the candidates prompt and its limits', async () => {
-    expect(CANDIDATE_LIMITS).toEqual({ toolCalls: 30, turns: 8, maxTokens: 4096 });
+    expect(CANDIDATE_LIMITS).toEqual({ toolCalls: 60, turns: 24, maxTokens: 4096 });
     const s = setup([[done(1)]], 'candidates');
     expect(await runReply(s.options)).toEqual({
       ending: { kind: 'done' },
@@ -422,8 +424,8 @@ describe('candidates-mode reply loop', () => {
     ]);
   });
 
-  it('ends with the toolCalls limit after the thirtieth call', async () => {
-    const titles = Array.from({ length: 30 }, (_, index) => `Title ${LETTERS[index]}`);
+  it('ends with the toolCalls limit after the sixtieth call', async () => {
+    const titles = Array.from({ length: 60 }, (_, index) => `Title ${word(index)}`);
     const s = setup(
       [
         [
@@ -436,22 +438,45 @@ describe('candidates-mode reply loop', () => {
     );
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'limit', which: 'toolCalls' });
-    expect(result.changes).toEqual(titles.slice(0, 29).map(titleChange));
+    expect(result.changes).toEqual(titles.slice(0, 59).map(titleChange));
   });
 
-  it('ends with the turns limit on the eighth tool turn', async () => {
-    const turns = Array.from({ length: 8 }, (_, index) => [
+  it('finishes three charts built one call per round, seven rounds each', async () => {
+    const charts = ['Revenue by company', 'Revenue trend', 'Revenue share'];
+    const turns = charts.flatMap((title, chart) =>
+      Array.from({ length: 7 }, (_, step) => [
+        step === 0
+          ? start(`c${chart}`, title)
+          : setTitle(`o${chart}-${step}`, `Chart ${word(chart)} step ${word(step)}`),
+        done(chart * 7 + step + 1, 'toolCalls'),
+      ]),
+    );
+    const s = setup([...turns, [done(22)]], 'candidates');
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(s.client.requests).toHaveLength(22);
+    expect(result.changes).toEqual(
+      charts.flatMap((_, chart) =>
+        Array.from({ length: 6 }, (_, step) =>
+          titleChange(`Chart ${word(chart)} step ${word(step + 1)}`),
+        ),
+      ),
+    );
+  });
+
+  it('ends with the turns limit on the twenty-fourth tool turn', async () => {
+    const turns = Array.from({ length: 24 }, (_, index) => [
       index === 0
         ? start('c1', 'Revenue by company')
-        : setTitle(`o${index}`, `Turn ${LETTERS[index]}`),
+        : setTitle(`o${index}`, `Turn ${word(index)}`),
       done(index + 1, 'toolCalls'),
     ]);
     const s = setup(turns, 'candidates');
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'limit', which: 'turns' });
-    expect(s.client.requests).toHaveLength(8);
+    expect(s.client.requests).toHaveLength(24);
     expect(result.changes).toEqual(
-      Array.from({ length: 7 }, (_, index) => titleChange(`Turn ${LETTERS[index + 1]}`)),
+      Array.from({ length: 23 }, (_, index) => titleChange(`Turn ${word(index + 1)}`)),
     );
   });
 

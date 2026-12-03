@@ -12,8 +12,10 @@ import {
 import {
   callInput,
   defineOperation,
+  type FieldPath,
   type RefInput,
   readBoolean,
+  readNumber,
   readObject,
   readOneOf,
   readOptional,
@@ -35,6 +37,29 @@ interface AnnotationChanges {
   y2?: string;
   connector?: boolean;
   phone?: 'show' | 'notes' | 'hide';
+  /** A hex color, or empty to go back to the theme's: a range's band, a line's rule, a note's text. */
+  color?: string;
+  /** From 0 to 1. */
+  opacity?: number;
+}
+
+function readNoteColor(value: unknown, field: FieldPath): string {
+  const color = readString(value, field);
+  if (color === '') return color;
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color))
+    throw new OperationInputError(
+      '“changes.color” must be a hex color (# and three or six hex digits), or empty for the theme’s color.',
+    );
+  return (
+    color.length === 4 ? `#${[...color.slice(1)].map((digit) => digit + digit).join('')}` : color
+  ).toLowerCase();
+}
+
+function readOpacity(value: unknown, field: FieldPath): number {
+  const opacity = readNumber(value, field);
+  if (opacity < 0 || opacity > 1)
+    throw new OperationInputError('“changes.opacity” must be from 0 to 1.');
+  return opacity;
 }
 function readChanges(input: unknown): AnnotationChanges {
   readObject(input, 'changes');
@@ -49,6 +74,10 @@ function readChanges(input: unknown): AnnotationChanges {
     readOneOf(value, field, ['show', 'notes', 'hide']),
   );
   if (phone !== undefined) changes.phone = phone;
+  const color = readOptional(input, ['changes', 'color'], readNoteColor);
+  if (color !== undefined) changes.color = color;
+  const opacity = readOptional(input, ['changes', 'opacity'], readOpacity);
+  if (opacity !== undefined) changes.opacity = opacity;
   if (!Object.keys(changes).length)
     throw new OperationInputError('“changes” must name at least one field to change.');
   return changes;
@@ -100,6 +129,12 @@ function applyChanges(chart: ChartSpec, note: Annotation, changes: AnnotationCha
     )
       delete updated.connector;
   } else if (changes.label !== undefined) updated.label = changes.label;
+  if (changes.color !== undefined) {
+    const paint = updated.type === 'refline' ? 'stroke' : 'fill';
+    if (changes.color === '') delete updated[paint];
+    else updated[paint] = changes.color;
+  }
+  if (changes.opacity !== undefined) updated.opacity = changes.opacity;
   if (changes.phone === 'show') updated.responsive = false;
   else if (changes.phone === 'notes') delete updated.responsive;
   else if (changes.phone === 'hide') updated.responsive = 'hide';
@@ -118,6 +153,10 @@ function updateLabel(changes: AnnotationChanges, before: StudioProject, id: stri
   if (changes.phone === 'notes') return `Let ${name} move below the chart on phones`;
   if (changes.connector === true) return `Draw a connector for ${name}`;
   if (changes.connector === false) return `Remove the connector from ${name}`;
+  if (changes.color === '') return `Use the theme color for ${name}`;
+  if (changes.color !== undefined) return `Color ${name} ${changes.color}`;
+  if (changes.opacity !== undefined)
+    return `Set the opacity of ${name} to ${Math.round(changes.opacity * 100)}%`;
   return `Edit ${name}`;
 }
 /** Operations for note settings. @throws Through each operation's parse and run. */

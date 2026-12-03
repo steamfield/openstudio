@@ -37,7 +37,7 @@ function CandidateThumbnail({ candidate }: { candidate: ChartCandidate }) {
       aria-label={`${kind} chart type sketch`}
       className="block h-20 [&_svg]:size-full"
     >
-      <ChartThumbnail kind={kind === 'custom' ? 'arc' : kind} />
+      <ChartThumbnail kind={kind === 'custom' ? 'arc' : kind} colored />
     </span>
   );
 }

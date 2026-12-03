@@ -311,6 +311,11 @@
     &[data-disabled],
     &[aria-disabled="true"] {
       @apply cursor-not-allowed border-line bg-panel text-muted;
+
+      /* A colored thumbnail goes gray with the rest of an unavailable tile. */
+      & svg {
+        @apply opacity-50 grayscale;
+      }
     }
 
     @apply data-focus-visible:focus-ring;

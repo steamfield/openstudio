@@ -225,7 +225,7 @@ function TileGridSpecimen() {
               return {
                 id,
                 name: definition.name,
-                thumbnail: <ChartThumbnail kind={id} />,
+                thumbnail: <ChartThumbnail kind={id} colored />,
                 disabledReason: id === 'point' ? 'Needs two numeric columns' : undefined,
               };
             })}

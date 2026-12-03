@@ -60,6 +60,10 @@ const REF = {
     kind: 'annotation',
     id: 'note-2',
   },
+  annotation_recession: {
+    kind: 'annotation',
+    id: 'recession',
+  },
   chrome_source: {
     kind: 'chrome',
     key: 'source',
@@ -147,7 +151,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'annotation.add': [REF.annotation_new_note, REF.annotation_new_note],
   'annotation.remove': [REF.annotation_note_1, REF.annotation_note_2],
   'text.setAltText': [undefined, undefined],
-  'annotation.update': [REF.annotation_note_1, REF.annotation_note_2],
+  'annotation.update': [REF.annotation_note_1, REF.annotation_note_2, REF.annotation_recession],
   'tooltip.set': [undefined, undefined],
   'text.setSourceLink': [REF.chrome_source, REF.chrome_source],
   'layout.setMotion': [undefined, undefined],

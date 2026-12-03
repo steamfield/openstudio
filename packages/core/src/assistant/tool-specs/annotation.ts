@@ -39,6 +39,19 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
     description:
       'On phones, show keeps the note on the chart, notes lets it move below, and hide omits it.',
   },
+  color: {
+    type: 'string',
+    pattern: '^(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}))?$',
+    description:
+      'A hex color for the band of a range, the rule of a line or the text of a note; empty returns to the theme color. Pick from the chart palette to fit the theme.',
+  },
+  opacity: {
+    type: 'number',
+    minimum: 0,
+    maximum: 1,
+    description:
+      'From 0 to 1. Ranges default to a faint band, so keep a range low (about 0.1 to 0.2).',
+  },
 };
 
 /** Assistant tool specifications for annotation operations. */
@@ -95,7 +108,7 @@ export const annotationToolSpecs: ToolSpecs = {
   },
   'annotation.update': {
     description:
-      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide.',
+      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide; color and opacity style any note.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -117,8 +130,14 @@ export const annotationToolSpecs: ToolSpecs = {
       accepted: [
         { ref: 'annotation:note-1', changes: { text: 'Peak', x: '2024', connector: false } },
         { ref: { kind: 'annotation', id: 'note-2' }, changes: { phone: 'hide' } },
+        { ref: 'annotation:recession', changes: { color: '#3d6fe0', opacity: 0.12 } },
       ],
-      rejected: [{ ref: 'annotation:note-1', changes: 'Peak' }, { ref: 'annotation:note-1' }],
+      rejected: [
+        { ref: 'annotation:note-1', changes: 'Peak' },
+        { ref: 'annotation:note-1' },
+        { ref: 'annotation:note-1', changes: { color: 'blue' } },
+        { ref: 'annotation:note-1', changes: { opacity: 2 } },
+      ],
     },
   },
 };
