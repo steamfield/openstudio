@@ -2,9 +2,11 @@
 
 import { OPENDATA_SITE } from './client';
 
+/** Names the service that receives the search. */
+export const SEARCH_SENT_TO_OPENDATA_COPY = 'Your search is sent to OpenData.';
+
 /** Under the search field, before anything is searched. */
-export const SEARCH_SENT_COPY =
-  'Searches tables from agencies like the Census Bureau, BLS and the Fed, via OpenData. Your search is sent to OpenData.';
+export const SEARCH_SENT_COPY = `Searches tables from agencies like the Census Bureau, BLS and the Fed, via OpenData. ${SEARCH_SENT_TO_OPENDATA_COPY}`;
 
 /** Searches that show the kind of question that works, checked against OpenData's catalog. */
 export const EXAMPLE_SEARCHES: readonly string[] = [
@@ -36,7 +38,7 @@ export const REQUEST_DATASET_URL = `${OPENDATA_SITE}/request`;
 
 /** When OpenData can't be reached or failed. */
 export const UNREACHABLE_COPY =
-  'Couldn’t reach OpenData. Paste or drop your own data below, or try again.';
+  'Couldn’t reach OpenData. Try again, or go back to New chart to use your own data.';
 
 /** When OpenData rejects the stored key, which is then forgotten. */
 export const OPENDATA_EXPIRED_COPY = 'Your OpenData connection expired.';

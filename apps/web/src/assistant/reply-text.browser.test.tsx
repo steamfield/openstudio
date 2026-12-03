@@ -62,7 +62,7 @@ it('formats a paragraph, bold, a complete bulleted list, inline code and a fence
       .map((item) => item.textContent),
   ).toEqual(['value', 'const total = 3;\n']);
   await expect
-    .element(answer.getByRole('region', { name: 'Code block', exact: true }))
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
     .toHaveTextContent('const total = 3;');
 });
 
@@ -129,7 +129,7 @@ it('keeps unclosed bold literal and an unclosed fence readable', async () => {
   expect(visibleText(answer.element())).toBe('An **unfinished reply open code');
   await expect.element(answer.getByRole('strong')).not.toBeInTheDocument();
   await expect
-    .element(answer.getByRole('region', { name: 'Code block', exact: true }))
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
     .toHaveTextContent('open code');
 });
 
@@ -161,7 +161,7 @@ it('renders an empty reply without any text or content', async () => {
 it('keeps a fenced hex color plain without an inline swatch', async () => {
   const answer = await reply('```\n#fff\n```');
   expect(visibleText(answer.element())).toBe('#fff');
-  const block = answer.getByRole('region', { name: 'Code block', exact: true });
+  const block = answer.getByRole('group', { name: 'Code block', exact: true });
   await expect.element(block).toHaveTextContent('#fff');
   expect(previews(block.getByRole('code').element())).toEqual([]);
 });
@@ -176,7 +176,7 @@ it('renders CRLF list items and a fenced code block', async () => {
       .map((item) => item.textContent),
   ).toEqual(['First', 'Second']);
   await expect
-    .element(answer.getByRole('region', { name: 'Code block', exact: true }))
+    .element(answer.getByRole('group', { name: 'Code block', exact: true }))
     .toHaveTextContent('code');
 });
 
@@ -209,7 +209,7 @@ it('scrolls long fenced code inside its frame without widening the conversation'
   const text = 'x'.repeat(2000);
   const answer = await reply(`\`\`\`\n${text}\n\`\`\``);
   expect(visibleText(answer.element())).toBe(text);
-  const block = answer.getByRole('region', { name: 'Code block', exact: true }).element();
+  const block = answer.getByRole('group', { name: 'Code block', exact: true }).element();
   expect(block.scrollWidth).toBeGreaterThan(block.clientWidth);
   expect(answer.element().scrollWidth).toBe(answer.element().clientWidth);
 });

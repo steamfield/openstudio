@@ -133,3 +133,50 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     );
   });
 });
+
+// Boundary: the search page survives an external same-tab redirect and built callback.
+test('a blocked search popup offers same-tab connection and returns to the current question', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  const searches: unknown[] = [];
+  await page.route('https://api.tryopendata.ai/v1/discover/batch', (route) => {
+    searches.push(route.request().postDataJSON());
+    return route.request().headers().authorization
+      ? route.fulfill({ json: { datasets: [dataset], join_hints: [] } })
+      : route.fulfill({ status: 429, json: { reason: 'signup_required' } });
+  });
+  await page.route('https://tryopendata.ai/connect?**', async (route) => {
+    const url = new URL(route.request().url());
+    const callback = new URL(url.searchParams.get('callback_url') ?? '');
+    callback.search = new URLSearchParams({
+      code: 'search-code',
+      state: url.searchParams.get('state') ?? '',
+    }).toString();
+    await route.fulfill({ status: 302, headers: { location: callback.href } });
+  });
+  const exchanges: unknown[] = [];
+  await page.route('https://api.tryopendata.ai/v1/auth/app-keys', (route) => {
+    exchanges.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { key, email } });
+  });
+  await page.goto('./#/new/find?q=rent%20by%20state');
+  await page.getByRole('button', { name: 'Sign up free', exact: true }).click();
+  const sameTab = page.getByRole('button', { name: 'Connect in this tab', exact: true });
+  await expect(sameTab).toBeVisible();
+  await sameTab.click();
+  await expect(page.getByRole('option', { name: dataset.name, exact: true })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/new/find?q=rent%20by%20state');
+  await expect(
+    page.getByRole('textbox', { name: 'Search public data', exact: true }),
+  ).toHaveValue('rent by state');
+  expect(searches).toEqual([
+    { queries: ['rent by state'], limit_per_query: 10 },
+    { queries: ['rent by state'], limit_per_query: 10 },
+  ]);
+  expect(exchanges).toEqual([
+    { code: 'search-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) },
+  ]);
+});

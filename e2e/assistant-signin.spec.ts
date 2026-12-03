@@ -158,7 +158,9 @@ test('same-tab sign-in saves and returns to the actual chart, then exchanges onc
   await expect(page).toHaveURL(returnTo);
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
   await expect(page.getByText(/remembered on this device/)).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
   expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({});
   expect(exchanges).toEqual([
@@ -281,7 +283,9 @@ test('an in-flight same-tab exchange keeps its key after leaving the chart', asy
   await page.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
   await expect(page.getByText(/remembered on this device/)).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(exchanges).toEqual([
     {
       code: 'held-code',
@@ -331,6 +335,7 @@ test('failed same-tab cryptography leaves a later callback key in this tab only'
   );
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
   await expect(
     page.getByText('OpenRouter key ••••0000, this tab only', { exact: true }),
   ).toBeVisible();
@@ -366,9 +371,11 @@ test('a remembered sign-in falls back to this tab and explains unavailable key s
   );
   await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
   await expect(
     page.getByText('OpenRouter key ••••0000, this tab only', { exact: true }),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('alert')).toHaveText(
     'This browser can’t remember keys here. Keep the key for this tab only.',
   );

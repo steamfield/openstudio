@@ -1,7 +1,6 @@
 /** Owns cancellable connect UI and finishes same-tab callbacks on their original surface. */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatAppRoute } from '../app/routes';
 import type { OpenDataKeyLine } from '../assistant/keys/vault';
 import { readSessionItem, removeSessionItem } from '../shared/session-storage';
 import {
@@ -50,6 +49,7 @@ function metadataFor(kept: OpenDataKeyLine | null): OpenDataKeyLine | null {
 
 interface ConnectOptions {
   resume?: ConnectResume;
+  returnHash?: string;
   save?(): Promise<boolean>;
   onConnected(resume?: ConnectResume): void | Promise<void>;
   onReturn?(resume: ConnectResume): void;
@@ -196,12 +196,7 @@ export function useConnectOpenData(options: ConnectOptions) {
       if (latest.current.resume)
         sessionStorage.setItem(CONNECT_RESUME, JSON.stringify(latest.current.resume));
       const destination = new URL(location.href);
-      if (latest.current.resume?.surface === 'search')
-        destination.hash = formatAppRoute({
-          name: 'new',
-          view: 'find',
-          q: latest.current.resume.question,
-        });
+      if (latest.current.returnHash) destination.hash = latest.current.returnHash;
       await connectInThisTab(destination.href);
     } catch (cause) {
       removeSessionItem(CONNECT_RESUME);

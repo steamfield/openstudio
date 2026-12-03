@@ -1,7 +1,7 @@
 /** Discloses row sharing and opens the exact request preview from the composer. */
 import { useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
-import { AssistantAction } from './ProviderMenu';
+import { AssistantAction } from './AssistantAction';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({

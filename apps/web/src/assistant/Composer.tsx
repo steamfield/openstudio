@@ -17,9 +17,9 @@ import {
   TextArea,
 } from 'react-aria-components';
 import { Field, Icon, Popover, type TextAreaProps, TextField } from '../ui';
+import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ModelPicker } from './ModelPicker';
-import { AssistantAction } from './ProviderMenu';
 import { SentPopover } from './SentPopover';
 
 /** Inputs and actions for the request region. */

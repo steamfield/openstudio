@@ -3,45 +3,22 @@
  * outside a text field creates the chart from the pasted text.
  */
 
-import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
-import { useEffect, useEffectEvent } from 'react';
-import { STEP_LABELS } from '../app/routes';
 import { useThemeStore } from '../app/StoreProvider';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
-import { isTextEntry } from '../shared/text-entry';
 import type { ThemeStore } from '../store/theme-types';
 import { defaultTheme } from '../themes/theme-library';
 import { Notice } from '../ui';
 import { ImportBox } from './ImportBox';
-import { LibraryTopBar } from './LibraryTopBar';
+import { NewChartTopBar } from './NewChartTopBar';
 import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
 import { PublicDataCard } from './PublicDataCard';
 import { SampleTiles } from './SampleTiles';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
+import { usePagePaste } from './use-page-paste';
 import { useStartChart } from './use-start-chart';
-
-/** The document title and the three authoring steps above intake. */
-function NewChartTopBar() {
-  const step = 'type-body-strong inline-flex min-h-topbar items-center border-b-2';
-  return (
-    <LibraryTopBar>
-      <span className="type-body-strong text-ink">Untitled chart</span>
-      <nav aria-label="Steps" className="-my-1 flex gap-6 self-stretch sm:mx-auto">
-        <a
-          href="#/new"
-          aria-current="step"
-          className={`${step} border-accent text-ink no-underline focus-visible:focus-ring`}
-        >
-          {STEP_LABELS.data}
-        </a>
-        <span className={`${step} border-transparent text-muted`}>{STEP_LABELS.visualize}</span>
-        <span className={`${step} border-transparent text-muted`}>{STEP_LABELS.publish}</span>
-      </nav>
-    </LibraryTopBar>
-  );
-}
+import { useStartFromPaste } from './use-start-from-paste';
 
 /**
  * The project a dropped or chosen file opens. A workbook with several sheets asks which one
@@ -59,35 +36,12 @@ async function fileProject(
   return sheet && sheetProject(sheet, themes);
 }
 
-/**
- * Calls `onText` with the plain text of a paste anywhere on the page, while mounted. A paste into
- * a text field, such as "Your data" or the search field, is left to the browser.
- */
-function usePagePaste(onText: (text: string) => void) {
-  const onPaste = useEffectEvent((event: ClipboardEvent) => {
-    if (isTextEntry(event.target)) return;
-    const text = event.clipboardData?.getData('text/plain') ?? '';
-    if (!text.trim()) return;
-    event.preventDefault();
-    onText(text);
-  });
-  useEffect(() => {
-    document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
-  }, []);
-}
-
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
   const { themes } = useThemeStore();
-  const fromText = async (pasted: string) =>
-    isJsonDocument(pasted)
-      ? newChartFromText(pasted)
-      : newChartFromText(pasted, (await defaultTheme(themes)) ?? undefined);
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
-  const startFromPaste = (pasted: string) =>
-    void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) });
+  const startFromPaste = useStartFromPaste(start);
   usePagePaste(startFromPaste);
   return (
     <>

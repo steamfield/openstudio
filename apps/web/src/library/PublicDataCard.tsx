@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { formatAppRoute } from '../app/routes';
-import { EXAMPLE_SEARCHES, SEARCH_SENT_COPY } from '../opendata/copy';
+import { FIND_QUERY_LIMIT, formatAppRoute } from '../app/routes';
+import { EXAMPLE_SEARCHES, SEARCH_SENT_TO_OPENDATA_COPY } from '../opendata/copy';
 import { Button, TextField } from '../ui';
 
 /** Props for {@link PublicDataCard}. */
@@ -45,6 +45,7 @@ export function PublicDataCard({ disabled }: PublicDataCardProps) {
         >
           <TextField
             label="Search public data"
+            maxLength={FIND_QUERY_LIMIT}
             placeholder="Rent by state since 2015"
             value={query}
             onChange={setQuery}
@@ -67,7 +68,7 @@ export function PublicDataCard({ disabled }: PublicDataCardProps) {
             </li>
           ))}
         </ul>
-        <p className="type-caption text-muted">{SEARCH_SENT_COPY.split('. ').at(-1)}</p>
+        <p className="type-caption text-muted">{SEARCH_SENT_TO_OPENDATA_COPY}</p>
       </div>
     </aside>
   );

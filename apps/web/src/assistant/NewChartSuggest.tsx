@@ -138,20 +138,16 @@ export default function NewChartSuggest({
       {view.connection.state !== 'connected' && (
         <p className="type-body text-muted">Connect a provider to suggest charts.</p>
       )}
-      {candidates && (
-        <CandidateChoices
-          items={candidates.items}
-          disabled={view.readOnly || view.running}
-          onPick={pick}
-        />
-      )}
+      <CandidateChoices
+        items={candidates.items}
+        disabled={view.readOnly || view.running}
+        onPick={pick}
+      />
       {candidates.items.length > 0 && (
         <p className="type-caption text-muted">Pick a chart to open it in the editor.</p>
       )}
-      {candidates?.running && (
-        <output className="type-caption text-muted">Suggesting charts</output>
-      )}
-      {candidates?.error && <Notice tone="danger" title={candidates.error} />}
+      {candidates.running && <output className="type-caption text-muted">Suggesting charts</output>}
+      {candidates.error && <Notice tone="danger" title={candidates.error} />}
     </section>
   );
 }

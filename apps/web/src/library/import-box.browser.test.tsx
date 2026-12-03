@@ -4,10 +4,11 @@ import { newProject, parseProject, serializeProject } from '@openstudio/core/pro
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import zipCodesUrl from '@openstudio/core/test/fixtures/spreadsheets/zip-codes.csv?url';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { cdp, type Locator } from 'vitest/browser';
+import { cdp } from 'vitest/browser';
 import { parseAppRoute } from '../app/routes';
 import { EXAMPLE_SEARCHES } from '../opendata/copy';
 import { openStore } from '../store/open-store';
+import { drag, fileTransfer as transfer } from '../test/drag';
 import { expectCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 import { workbookFile } from '../test/xlsx-fixture';
@@ -16,20 +17,6 @@ type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const TITLE = 'Paste a table or drop a file';
 const COPY = 'Copy cells from a spreadsheet and paste them here, or anywhere on this page.';
 const FOOT = 'Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chart';
-
-/** A script-built transfer still contains real browser Files. */
-function transfer(...files: File[]): DataTransfer {
-  const data = new DataTransfer();
-  for (const file of files) data.items.add(file);
-  return data;
-}
-
-/** Delivers a browser drag event to a named control or the entire box. */
-async function drag(target: Locator, type: string, data: DataTransfer) {
-  (await target.findElement()).dispatchEvent(
-    new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }),
-  );
-}
 
 /** Drops a real file on the chooser, outside the text field. */
 async function dropImport(studio: Studio, file: File) {
@@ -324,5 +311,22 @@ test('pending creation disables the box, public data and every sample, including
   if (!(second instanceof HTMLButtonElement)) throw new Error('Expected a sample button.');
   second.click();
   read.resolve('region,value\nWest,2\nEast,3');
+  await expectTable(studio, ['region', 'value'], ['West', '2', 'East', '3']);
+});
+
+test('the keyboard drop target imports a pasted file', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const target = studio.getByRole('button', { name: 'DropZone', exact: true });
+  const element = await target.findElement();
+  element.focus();
+  element.dispatchEvent(
+    new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: transfer(
+        new File(['region,value\nWest,2\nEast,3'], 'data.csv', { type: 'text/csv' }),
+      ),
+    }),
+  );
   await expectTable(studio, ['region', 'value'], ['West', '2', 'East', '3']);
 });

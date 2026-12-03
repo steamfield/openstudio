@@ -39,7 +39,8 @@ const TYPE_LABELS: Record<string, string> = {
 
 /** A column type as a reader names it; unknown types are shown as OpenData sends them. */
 function typeLabel(type: string): string {
-  return TYPE_LABELS[type.toLowerCase()] ?? type;
+  const key = type.toLowerCase();
+  return Object.hasOwn(TYPE_LABELS, key) ? TYPE_LABELS[key] : type;
 }
 
 /** Renders the selected dataset and its chart action. */
