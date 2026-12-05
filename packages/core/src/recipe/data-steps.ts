@@ -106,8 +106,13 @@ export function dataStepsView(recipe: readonly RecipeStep[]): Preparation {
   if (filter) preparation.filter = { field: filter.column, value: filter.value };
   const summary = recipe.find((step) => step.kind === 'summarize' && step.owner === 'data');
   if (summary?.kind === 'summarize') {
-    const { groupby, field, op } = summary;
-    preparation.summary = { groupby: [...groupby], field, op };
+    const { groupby, field, op, period } = summary;
+    preparation.summary = {
+      groupby: [...groupby],
+      field,
+      op,
+      ...(period && { period: { ...period } }),
+    };
   }
   return preparation;
 }
@@ -159,6 +164,8 @@ export function withDataSteps(
     const unchanged =
       existingSummary?.field === summary.field &&
       existingSummary.op === summary.op &&
+      existingSummary.period?.field === summary.period?.field &&
+      existingSummary.period?.unit === summary.period?.unit &&
       existingSummary.groupby.length === summary.groupby.length &&
       existingSummary.groupby.every((field, index) => field === summary.groupby[index]);
     if (unchanged) return next;

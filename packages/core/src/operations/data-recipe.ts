@@ -63,9 +63,11 @@ export function filterLabel(filter?: Preparation['filter']): string {
 /** Names the summary being set or removed. */
 export function summaryLabel(summary?: Preparation['summary']): string {
   if (!summary) return 'Remove the summary';
-  const { groupby, field, op } = summary;
+  const { groupby, field, op, period } = summary;
   const measure = op === 'count' ? 'count of rows' : `${op} of ${field}`;
-  return `Summarize: ${measure} by ${groupby.join(', ')}`;
+  const groups = groupby.map((key) => (key === period?.field ? `${key} (${period.unit})` : key));
+  const last = period && groups.length > 1 ? groups.pop() : undefined;
+  return `Summarize: ${measure} by ${groups.join(', ')}${last !== undefined ? ` and ${last}` : ''}`;
 }
 
 /** Names a restoration, a single displayed step change, or the whole preparation. */
@@ -82,6 +84,8 @@ export function preparationLabel(
   const filterChanged =
     current.filter?.field !== filter?.field || current.filter?.value !== filter?.value;
   const summaryChanged =
+    current.summary?.period?.field !== summary?.period?.field ||
+    current.summary?.period?.unit !== summary?.period?.unit ||
     current.summary?.op !== summary?.op ||
     current.summary?.field !== summary?.field ||
     JSON.stringify(current.summary?.groupby) !== JSON.stringify(summary?.groupby);

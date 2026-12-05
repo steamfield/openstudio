@@ -105,16 +105,18 @@ describe('recipe: filter and summarize steps', () => {
     expect(
       summarizeTransform({ ...step, groupby: ['place'], field: 'value', op: 'max' }, [...source]),
     ).toEqual({
-      transform: { aggregate: [{ field: 'value', op: 'max', as: 'value' }], groupby: ['place'] },
+      transforms: [{ aggregate: [{ field: 'value', op: 'max', as: 'value' }], groupby: ['place'] }],
       outputField: 'value',
     });
     expect(
       summarizeTransform({ ...step, groupby: ['place'], field: 'value', op: 'count' }, [...source]),
     ).toEqual({
-      transform: {
-        aggregate: [{ field: 'value', op: 'count', as: 'Row count' }],
-        groupby: ['place'],
-      },
+      transforms: [
+        {
+          aggregate: [{ field: 'value', op: 'count', as: 'Row count' }],
+          groupby: ['place'],
+        },
+      ],
       outputField: 'Row count',
     });
   });
