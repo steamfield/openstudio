@@ -5,12 +5,13 @@ import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
-import { fieldType } from './document';
 import { ProjectFormatError } from './errors';
 import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
+import { kindOf } from './recipe/kinds';
+import type { StepShape } from './recipe/kinds/types';
+import { groupsRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
-import { stackedColumns, stackedFields } from './recipe/stack';
 import { checkRecipeFields } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
@@ -34,11 +35,7 @@ function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
  * The columns, field metadata and row identity the recipe's stacks leave for its summary and the
  * chart. Without a stack these are the source's columns and fields, and no identity.
  */
-interface StackedShape {
-  columns: Set<string>;
-  fields: Record<string, FieldMetadata> | undefined;
-  /** The last stack's identity field, which replaces the source key as each row's identity. */
-  identity?: string;
+interface StackedShape extends StepShape {
   /** The key and value columns the stacks write, in recipe order. */
   written: string[];
 }
@@ -50,13 +47,16 @@ function stackedShape(project: StudioProjectV2, recipe: readonly RecipeStep[]): 
     fields: project.sourceFields,
     written: [],
   };
+  const context = {
+    source: project.source,
+    sourceKey: project.sourceKey,
+    stackKeys: new Set<string>(),
+  };
   for (const step of recipe) {
-    if (step.kind === 'summarize') break;
-    if (step.kind !== 'stack') continue;
-    const { columns, identity } = stackedColumns(shape.columns, step);
-    const valueType = fieldType(project.source, step.columns[0] ?? '', shape.fields);
-    const fields = stackedFields(shape.fields ?? {}, step, identity, valueType);
-    shape = { columns, fields, identity, written: [...shape.written, step.key, step.value] };
+    if (groupsRows(step)) break;
+    const kind = kindOf(step);
+    const after = kind.after(step, shape, context);
+    shape = { ...after, written: [...shape.written, ...kind.writes(step, context)] };
   }
   return shape;
 }
@@ -176,7 +176,7 @@ function checkVisualization(
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   if (keepsBrokenSteps(project, recipe))
     return { ...project.spec, data: lastGoodRows(project, recipe) };
-  checkRecipeFields(project.source, recipe);
+  checkRecipeFields(project.source, recipe, project.sourceFields);
   const step = summaryOf(recipe);
   const summary = step && {
     step,

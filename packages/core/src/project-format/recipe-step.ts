@@ -3,59 +3,10 @@
  * kind's own fields. Whole-recipe rules (one summary) stay with the envelope check in `parse.ts`.
  */
 
+import { STEP_KINDS } from '../recipe/kinds';
+import { isStepKind } from '../recipe/kinds/types';
 import type { RecipeStep } from '../recipe/types';
-import { isPlainObject, isPlainObjectList, isStringList } from './fields';
-
-const SINGLE_VALUE_OPS: readonly unknown[] = ['equals', 'notEquals', 'gt', 'gte', 'lt', 'lte'];
-const EMPTINESS_OPS: readonly unknown[] = ['isEmpty', 'isNotEmpty'];
-const SUMMARY_OPS: readonly unknown[] = ['sum', 'mean', 'min', 'max', 'count'];
-const SORT_DIRECTIONS: readonly unknown[] = ['ascending', 'descending'];
-
-/** Whether `condition` is a filter condition: a column and an operator with the value it needs. */
-function isFilterCondition(condition: Record<string, unknown>): boolean {
-  if (typeof condition.column !== 'string') return false;
-  if (SINGLE_VALUE_OPS.includes(condition.op)) return typeof condition.value === 'string';
-  if (condition.op === 'oneOf') return isStringList(condition.values);
-  return EMPTINESS_OPS.includes(condition.op);
-}
-
-function isFilterFields(step: Record<string, unknown>): boolean {
-  return (
-    (step.match === 'all' || step.match === 'any') &&
-    isPlainObjectList(step.conditions) &&
-    step.conditions.every(isFilterCondition)
-  );
-}
-
-function isSummarizeFields(step: Record<string, unknown>): boolean {
-  return (
-    isStringList(step.groupby) &&
-    step.groupby.length > 0 &&
-    typeof step.field === 'string' &&
-    SUMMARY_OPS.includes(step.op)
-  );
-}
-
-function isSortFields(step: Record<string, unknown>): boolean {
-  return (
-    isPlainObjectList(step.by) &&
-    step.by.length > 0 &&
-    step.by.every(
-      (key) => typeof key.column === 'string' && SORT_DIRECTIONS.includes(key.direction),
-    )
-  );
-}
-
-function isStackFields(step: Record<string, unknown>): boolean {
-  return (
-    isStringList(step.columns) &&
-    step.columns.length >= 2 &&
-    typeof step.key === 'string' &&
-    step.key !== '' &&
-    typeof step.value === 'string' &&
-    step.value !== ''
-  );
-}
+import { isPlainObject } from './fields';
 
 /**
  * Whether `value` is one recipe step as a saved file holds it: an id, an owner (`data` or
@@ -70,9 +21,5 @@ export function isRecipeStep(value: unknown): value is RecipeStep {
     (value.owner !== 'data' && value.owner !== 'columns')
   )
     return false;
-  if (value.kind === 'filter') return isFilterFields(value);
-  if (value.kind === 'summarize') return isSummarizeFields(value);
-  if (value.kind === 'sort') return isSortFields(value);
-  if (value.kind === 'stack') return isStackFields(value);
-  return false;
+  return isStepKind(value.kind) && STEP_KINDS[value.kind].isFields(value);
 }

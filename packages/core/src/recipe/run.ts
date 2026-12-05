@@ -1,12 +1,8 @@
 /** Runs ordered recipe steps over the source rows. */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { runTransforms } from '@opendata-ai/openchart-engine';
-import { ProjectFormatError } from '../errors';
-import { filterPredicate } from './filter';
-import { sortRows } from './sort';
-import { stackRows } from './stack';
-import { groupIdentityField, type SummarizeRecipeStep, summarizeTransform } from './summarize';
+import { kindOf } from './kinds';
+import { checkStepOrder } from './order';
 import type { RecipeStep } from './types';
 
 /**
@@ -21,38 +17,9 @@ export function runRecipe(
   steps: readonly RecipeStep[],
   sourceKey?: string,
 ): DataRow[] {
+  checkStepOrder(steps);
+  const context = { source, sourceKey, stackKeys: new Set<string>() };
   let rows = source;
-  let summarized = false;
-  for (const step of steps) {
-    switch (step.kind) {
-      case 'filter':
-        rows = rows.filter(filterPredicate(step));
-        break;
-      case 'sort':
-        rows = sortRows(rows, step);
-        break;
-      case 'stack':
-        rows = stackRows(rows, step, sourceKey);
-        break;
-      case 'summarize':
-        if (summarized) throw new ProjectFormatError('A recipe can have only one summarize step.');
-        rows = summarizeRows(rows, step, source);
-        summarized = true;
-        break;
-    }
-  }
+  for (const step of steps) rows = kindOf(step).run(rows, step, context);
   return rows;
-}
-
-function summarizeRows(rows: DataRow[], step: SummarizeRecipeStep, source: DataRow[]): DataRow[] {
-  // A filter can hide rows that contain reserved names. Use the full source to name the fields.
-  const { transform } = summarizeTransform(step, source);
-  const identityField = groupIdentityField(source);
-  return runTransforms(rows, [transform]).map((row) => ({
-    ...row,
-    [identityField]: JSON.stringify([
-      transform,
-      step.groupby.map((key) => [typeof row[key], row[key] ?? null]),
-    ]),
-  }));
 }

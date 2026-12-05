@@ -7,7 +7,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { StudioProjectV2 } from './project-format/types';
 import { brokenSteps } from './recipe/broken';
-import { summaryField } from './recipe/summarize';
+import { kindOf } from './recipe/kinds';
 import type { RecipeStep } from './recipe/types';
 import { chartColumns } from './shipped-data';
 import type { SupportedSpec } from './spec-kind';
@@ -36,10 +36,8 @@ function identityField(spec: SupportedSpec): string | undefined {
 
 /** The columns the steps of `recipe` write: a stack's key and value, a summary's measure. */
 function writtenColumns(source: DataRow[], recipe: readonly RecipeStep[]): string[] {
-  return recipe.flatMap((step) => {
-    if (step.kind === 'stack') return [step.key, step.value];
-    return step.kind === 'summarize' ? [summaryField(source, step)] : [];
-  });
+  const context = { source, stackKeys: new Set<string>() };
+  return recipe.flatMap((step) => kindOf(step).writes(step, context));
 }
 
 /**
