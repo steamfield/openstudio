@@ -1,6 +1,6 @@
 /**
  * Where each part the refine demo edits sits on the drawn chart, as a box in
- * the stage: the title's text, an axis's tick labels, a series' area. Read
+ * the stage: the title's text, an axis's tick labels, a series' line. Read
  * from what OpenChart drew, after each draw.
  */
 
@@ -20,7 +20,7 @@ function unionOf(elements: readonly Element[]): DOMRect | null {
   return new DOMRect(left, top, right - left, bottom - top);
 }
 
-/** The drawn elements of `part`: an axis by its labels, so its box leaves the plot to the areas. */
+/** The drawn elements of `part`: an axis by its labels, so its box leaves the plot to the lines. */
 function elementsOf(svg: SVGSVGElement, part: Part): Element[] {
   if (part.kind === 'title')
     return [...svg.querySelectorAll('[data-chrome-key="title"]')].slice(0, 1);

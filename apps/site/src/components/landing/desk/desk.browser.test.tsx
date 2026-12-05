@@ -21,10 +21,10 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
-import { staticSvg } from '../../../lib/studio-demo';
-import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
+import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
+import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
-import { endDesk } from './desk-state';
+import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
 
 /**
@@ -54,11 +54,9 @@ const TARGETS = DESK_SCRIPT.flatMap((step) => ('target' in step ? [step.target] 
 
 /** The build-time stills, as Desk.astro draws them. */
 function stillsHtml(): string {
-  const { project } = endDesk();
-  return DESK_STILLS.map(
-    ({ id, width, height }) =>
-      `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `desk-${id}` })}</div>`,
-  ).join('');
+  return deskStills()
+    .map(({ state, id, svg }) => `<div data-state="${state}" data-still="${id}">${svg}</div>`)
+    .join('');
 }
 
 /** The sample's colors, or the highlight's when `highlighted` names a series, as the browser computes them. */
@@ -83,11 +81,11 @@ function Desk({ label, timing }: { label: string; timing?: Partial<DemoTiming> }
 }
 
 /** The island's server markup with the build-time SVG in its slot, as Desk.astro renders it, unhydrated. */
-function showServerRender(label: string): Locator {
+function showServerRender(label: string, width?: number): Locator {
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
-    <section aria-label={label} className="desk-frame">
+    <section aria-label={label} className="desk-frame" style={{ width }}>
       <HeroDesk>{slot}</HeroDesk>
     </section>,
   ).replace(slot, stillsHtml());
@@ -103,6 +101,12 @@ function region(label: string): Locator {
 /** The chart on the desk's paper: the live one once drawn, the build-time one before. */
 function chart(desk: Locator): Locator {
   return desk.getByRole('img', { name: /^\w[\w ]* chart showing / });
+}
+
+/** The whole drawn title, allowing SVG line breaks between words to omit a space. */
+function drawnTitle(desk: Locator, title: string): Locator {
+  const words = title.split(' ').map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return chart(desk).getByText(new RegExp(`^${words.join('\\s*')}$`));
 }
 
 /** `color` as the browser computes it, so a hex and an rgb() of one color compare equal. */
@@ -197,6 +201,21 @@ async function playUntil(locator: Locator) {
     .toBe(true);
 }
 
+/** A reader who starts the demo with Play rather than the auto player. */
+function coarsePointer() {
+  const original = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    original(query === COARSE_POINTER_QUERY ? 'all' : query),
+  );
+}
+
+/** Stop the real chart before it creates an SVG by failing browser text measurement. */
+function failChartMeasurement() {
+  return vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText').mockImplementation(() => {
+    throw new Error('Chart text measurement is unavailable');
+  });
+}
+
 /** Renders a live desk and waits until its script has played to the end. */
 async function playedDesk(label = 'Hero desk') {
   holdClock();
@@ -265,7 +284,7 @@ describe('the hero desk', () => {
     expect([...resolved].sort((a, b) => a - b)).toEqual(TARGETS.map((_, index) => index));
   });
 
-  test('a press during the typing stops the script with the typed text in the field and the chart title unchanged', async () => {
+  test('the script draws each partial title and a reader can stop it mid-word', async () => {
     holdClock();
     await render(<Desk label="Pressed desk" timing={SLOW_TYPING} />);
     const desk = region('Pressed desk');
@@ -277,6 +296,13 @@ describe('the hero desk', () => {
       })
       .toBe('Am');
 
+    await expect
+      .element(chart(desk))
+      .toHaveAccessibleName(
+        'Line chart showing Am from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
+      );
+    await expect.element(chart(desk).getByText('Am', { exact: true })).toBeVisible();
+
     await userEvent.click(chart(desk));
     const typed = (field.element() as HTMLInputElement).value;
     await vi.advanceTimersByTimeAsync(20_000);
@@ -286,7 +312,7 @@ describe('the hero desk', () => {
     expect(DESK_TITLE.startsWith(typed)).toBe(true);
     await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(seen(desk)).toEqual({
-      chart: `Line chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      chart: `Line chart showing ${typed} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
       colors: colorMap(),
       endLabels: ['Amazon: 638', 'Apple: 396', 'Alphabet: 350', 'Microsoft: 262', 'Meta: 164'],
       tab: 'Refine',
@@ -337,7 +363,7 @@ describe('the hero desk', () => {
     await expect.element(chart(desk)).toHaveAccessibleName(/^Area chart showing /);
     expect(seen(desk).chartType).toBe('Stacked area');
   });
-  test('Undo while a title is being typed takes the typed text back without ever drawing it, as the editor does', async () => {
+  test('Undo drops a drawn title draft and preserves the last committed step', async () => {
     const desk = await playedDesk();
     await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
     const field = desk.getByRole('textbox', { name: 'Title' });
@@ -347,16 +373,7 @@ describe('the hero desk', () => {
     const undoTyping = desk.getByRole('button', { name: `Undo: Set the title to “${typed}”` });
     await expect.element(undoTyping).toBeVisible();
 
-    const names: string[] = [];
-    const watch = new MutationObserver(() =>
-      names.push(chart(desk).element().getAttribute('aria-label') ?? ''),
-    );
-    watch.observe(desk.element(), {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['aria-label'],
-    });
-    onTestFinished(() => watch.disconnect());
+    await expect.element(drawnTitle(desk, typed)).toBeVisible();
     await userEvent.click(undoTyping);
 
     await expect
@@ -373,7 +390,7 @@ describe('the hero desk', () => {
       highlighted: ['Amazon'],
       undo: 'Undo: Highlight Amazon',
     });
-    expect(names.filter((name) => name.includes('today'))).toEqual([]);
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
   });
 
   test('the arrow keys, Home and End move between the inspector tabs and take focus with them', async () => {
@@ -398,42 +415,134 @@ describe('the hero desk', () => {
     }
   });
 
-  test("the live chart waits for the desk's entrance to end before it draws", async () => {
-    document.documentElement.setAttribute('data-motion-ready', '');
-    const styles = document.createElement('style');
-    styles.textContent = `
-      [data-reveal]:not([data-revealed]) [data-test-entering] { opacity: 0.2; }
-      [data-test-entering] { transition: opacity 600ms linear; }
-    `;
-    document.head.append(styles);
-    onTestFinished(() => {
-      document.documentElement.removeAttribute('data-motion-ready');
-      styles.remove();
-    });
+  test.each([
+    'Enter',
+    'blur',
+  ])('reader typing redraws each partial title and %s commits one Undo step', async (commit) => {
+    const desk = await playedDesk();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.fill(field, '');
+    await expect.element(field).toHaveValue('');
+    await expect
+      .element(chart(desk))
+      .toHaveAccessibleName(
+        'Line chart showing from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
+      );
+    await userEvent.fill(field, 'A');
+    await expect.element(chart(desk).getByText('A', { exact: true })).toBeVisible();
+    await userEvent.keyboard(' new title');
+    await expect.element(field).toHaveValue('A new title');
+    await expect.element(chart(desk).getByText('A new title', { exact: true })).toBeVisible();
+    if (commit === 'Enter') await userEvent.keyboard('{Enter}');
+    else await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    const undo = desk.getByRole('button', { name: 'Undo: Set the title to “A new title”' });
+    await expect.element(undo).toBeVisible();
+    await userEvent.click(undo);
+    await expect.element(field).toHaveValue(DESK_TITLE);
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+    await expect
+      .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
+      .toBeVisible();
+  });
+
+  test('a failed chart keeps a still matching the script’s start and completed inspector', async () => {
+    holdClock();
+    coarsePointer();
+    const stills = stillsHtml();
+    failChartMeasurement();
     await render(
-      <>
-        <Desk label="Settled desk" timing={QUICK} />
-        <section aria-label="Entering desk" className="desk-frame" data-reveal>
-          <div data-test-entering>
-            <HeroDesk timing={QUICK} />
-          </div>
-        </section>
-      </>,
+      <section aria-label="Failed desk" className="desk-frame">
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stills }} />
+        </HeroDesk>
+      </section>,
+    );
+    const desk = region('Failed desk');
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+    await userEvent.click(desk.getByRole('button', { name: 'Play demo' }));
+    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+    await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
+    await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+    expect(seen(desk)).toEqual({
+      chart: `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      colors: colorMap('Amazon'),
+      endLabels: END_LABELS,
+      tab: 'Refine',
+      chartType: 'Line',
+      title: DESK_TITLE,
+      highlighted: ['Amazon'],
+      undo: 'Undo: Highlight Amazon',
+    });
+  });
+
+  test.each([
+    { id: 'wide', frameWidth: 900, width: 600, height: DESK_STILLS[0].height },
+    { id: 'middle', frameWidth: 500, width: 448, height: DESK_STILLS[1].height },
+  ])('the $id paper keeps a chart at full height across reset and draws before the entrance ends', async (size) => {
+    await page.viewport(size.id === 'wide' ? 1280 : 390, 900);
+    holdClock();
+    document.documentElement.setAttribute('data-motion-ready', '');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    const { frameWidth } = size;
+    const server = showServerRender('Server desk', frameWidth);
+    expect(chartSize(server)).toEqual({ width: size.width, height: size.height });
+    server.element().remove();
+    coarsePointer();
+    const stills = stillsHtml();
+    const measurement = failChartMeasurement();
+    const frames: { chart: boolean; height: number }[] = [];
+    const sample = () => {
+      const desk = region('Entering desk');
+      if (!desk.query()) return;
+      const visible = chart(desk).query();
+      frames.push({
+        chart: visible !== null,
+        height: visible ? chartSize(desk).height : 0,
+      });
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    onTestFinished(() => observer.disconnect());
+    await render(
+      <section
+        aria-label="Entering desk"
+        className="desk-frame"
+        style={{ width: frameWidth }}
+        data-reveal
+      >
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stills }} />
+        </HeroDesk>
+      </section>,
     );
     const desk = region('Entering desk');
-    const anyChart = desk.getByRole('img', { name: /chart showing/, includeHidden: true });
-    // A desk with no entrance has drawn: the time the entering one had, had it not waited.
-    await expect.element(chart(region('Settled desk'))).toBeVisible();
-    expect(anyChart.query()).toBeNull();
-
-    let atTransitionEnd: Element | null | undefined;
-    const frame = desk.element().querySelector('[data-test-entering]') as HTMLElement;
-    frame.addEventListener('transitionend', () => {
-      atTransitionEnd = anyChart.query();
-    });
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    await userEvent.click(desk.getByRole('button', { name: 'Play demo' }));
+    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+    await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
+    // Play reset the desk while the browser dependency still prevents any live draw.
+    expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
+    measurement.mockRestore();
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await expect
+      .element(
+        desk.getByRole('table', {
+          name: `Data table: Bar chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+        }),
+      )
+      .toBeInTheDocument();
+    expect(desk.element().hasAttribute('data-revealed')).toBe(false);
+    expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
+    expect(frames.length).toBeGreaterThan(0);
+    expect([...new Map(frames.map((frame) => [JSON.stringify(frame), frame])).values()]).toEqual([
+      { chart: true, height: size.height },
+    ]);
     desk.element().setAttribute('data-revealed', 'true');
-
-    await expect.element(chart(desk)).toBeVisible();
-    expect(atTransitionEnd).toBeNull();
+    await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
   });
 });

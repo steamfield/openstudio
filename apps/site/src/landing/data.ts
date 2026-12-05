@@ -24,19 +24,33 @@ Independents,8
  * live chart takes the room the still held; data.browser.test.tsx checks both.
  */
 export const DATA_STILLS = [
-  { id: 'wide', width: 600, height: 523 },
-  { id: 'narrow', width: 316, height: 516 },
+  { id: 'wide', width: 600, height: 551 },
+  { id: 'narrow', width: 316, height: 574 },
 ] as const;
 
-/** The chart type the script picks: core's first suggestion for a text and a number column. */
-export const DATA_PICK = { type: 'bar', name: 'Bar' } as const;
+/** The two seats cells the pointer replaces, one typed value at a time. */
+export const DATA_EDITS = [
+  { party: 'Conservatives', seats: '86' },
+  { party: 'Greens', seats: '53' },
+] as const;
+
+/** The sample after the edits; the total remains 300. */
+export const DATA_EDITED_CSV = DATA_EDITS.reduce(
+  (text, { party, seats }) => text.replace(new RegExp(`${party},\\d+`), `${party},${seats}`),
+  DATA_SAMPLE_CSV,
+);
+
+/** The final pick; Bar and Column draw before it. All three come from core's suggestions. */
+export const DATA_PICK = { type: 'donut', name: 'Donut' } as const;
 
 /**
- * The title the script types once Bar is drawn: what the sample shows. The
+ * The title the script types once Donut is drawn: what the sample shows. The
  * largest party's 112 of the sample's 300 seats is short of the 151 a
  * majority needs; change it with the sample.
  */
 export const DATA_TITLE = 'Social Democrats won 112 of 300 seats, short of a majority';
+export const DATA_SUBTITLE = 'Seats by party, fictional 300-seat parliament';
+export const DATA_SOURCE = 'Made-up data for the OpenStudio demo';
 
 /** Searches the editor's own find screen offers, checked against OpenData's catalog. */
 export const DATA_EXAMPLE_SEARCHES: readonly string[] = [
@@ -61,6 +75,8 @@ export const dataCopy = {
     'No chart type fits these columns yet. Charts need at least one column of numbers.',
   chartEmpty: 'Pick a suggestion to draw it.',
   titleLabel: 'Title',
+  subtitleLabel: 'Subtitle',
+  sourceLabel: 'Source',
   readFailed: 'This table could not be read. Check it and try again.',
   searchLabel: 'Search public data',
   searchText:
@@ -124,17 +140,39 @@ export function findDataUrl(query: string): string {
 }
 
 /**
- * The sample lands in the box as a paste does, the suggestions arrive, the
- * pointer picks Bar, then types a title the data backs.
+ * Paste the sample, draw Bar, replace two seats cells, then try Column and
+ * Donut. Type a title, subtitle and source, redrawing with every character.
+ * Each textarea type step replaces one DATA_EDITS cell, rather than the table.
+ * About 29 seconds plus the chart's settles at the landing page's pace.
  */
 export const DATA_SCRIPT: readonly DemoStep[] = [
   click({ role: 'button', name: dataCopy.useSample }),
   wait(1800),
+  click({ role: 'button', name: 'Bar' }),
+  settle(),
+  wait(900),
+  ...DATA_EDITS.flatMap(({ seats }) => [
+    click({ role: 'textbox', name: dataCopy.pasteLabel }),
+    wait(350),
+    type({ role: 'textbox', name: dataCopy.pasteLabel }, seats),
+    settle(),
+    wait(700),
+  ]),
+  click({ role: 'button', name: 'Column' }),
+  settle(),
+  wait(1000),
   click({ role: 'button', name: DATA_PICK.name }),
   settle(),
-  wait(1200),
-  click({ role: 'textbox', name: dataCopy.titleLabel }),
-  wait(350),
-  type({ role: 'textbox', name: dataCopy.titleLabel }, DATA_TITLE),
-  settle(),
+  wait(1000),
+  ...[
+    { name: dataCopy.titleLabel, text: DATA_TITLE },
+    { name: dataCopy.subtitleLabel, text: DATA_SUBTITLE },
+    { name: dataCopy.sourceLabel, text: DATA_SOURCE },
+  ].flatMap(({ name, text }) => [
+    click({ role: 'textbox', name }),
+    wait(350),
+    type({ role: 'textbox', name }, text),
+    settle(),
+    wait(650),
+  ]),
 ];

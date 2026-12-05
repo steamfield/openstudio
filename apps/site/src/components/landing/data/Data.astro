@@ -4,9 +4,9 @@
  * a paste box holding a sample table (election seats by party, made up for the
  * demo), the column types and suggested charts core gives it, and the picked
  * chart; and a tab with the editor's public-data search. The server render is
- * the script's end state, with the titled Bar chart drawn here at build time
- * by `staticSvg` at both of the paper's widths (DATA_STILLS), so readers
- * without JavaScript see what the script ends on. The demo frame enters as
+ * the script's end state: the edited Donut with title, subtitle and source,
+ * drawn here at build time by `staticSvg` at both paper widths (DATA_STILLS),
+ * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
 import { DATA_STILLS, dataCopy } from '../../../landing/data';
@@ -20,7 +20,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 
 const end = endData();
-const chart = pickedChart(readPaste(end.text), end.picked, end.title);
+const chart = pickedChart(readPaste(end.text), end.picked, end);
 if (!chart?.ok) throw new Error(`The data demo's sample does not make its chart: ${chart?.message ?? 'nothing was picked'}`);
 const { project } = chart;
 const stills = DATA_STILLS.map(({ id, width, height }) => ({

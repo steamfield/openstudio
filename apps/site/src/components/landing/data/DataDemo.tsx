@@ -8,8 +8,9 @@
  *
  * The pointer player plays the data script once the section has entered
  * (src/landing/data.ts): the sample lands in the box at once, the suggestions
- * follow each other in, the pointer picks Bar and types a title the sample
- * backs, committed through `text.set`. The server render, and the
+ * follow each other in, the pointer picks Bar, edits two cells, tries Column
+ * and Donut, then types a title, subtitle and source through `text.set` on every
+ * keystroke. The server render, and the
  * island under reduced motion, on a coarse pointer and before GSAP loads, is
  * that end state, with the build-time SVG (children) until the live chart draws.
  */
@@ -22,7 +23,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
+import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
@@ -44,6 +45,8 @@ import {
   pickedChart,
   readPaste,
   startData,
+  TEXT_FIELDS,
+  type TextKey,
 } from './data-state';
 import { PastePanel } from './PastePanel';
 import { SearchPanel } from './SearchPanel';
@@ -70,26 +73,62 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const panelId = (tab: DataTab) => `${ids}-panel-${tab}`;
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);
   const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
   const chart = useMemo(
-    () => pickedChart(reading, picked, state.title),
-    [reading, picked, state.title],
+    () =>
+      pickedChart(reading, picked, {
+        title: state.title,
+        subtitle: state.subtitle,
+        source: state.source,
+      }),
+    [reading, picked, state.title, state.subtitle, state.source],
   );
   const spec = useMemo(() => (chart?.ok ? specFor(chart.project) : null), [chart]);
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
   const update = (change: Partial<DataState>) => setState((before) => ({ ...before, ...change }));
-  // New text is a new table, so the chart it makes starts without the old title.
-  const setText = (text: string) => update({ text, title: '', draft: '' });
-  const commitTitle = (title: string) => update({ title, draft: title });
+  // Keep text during cell edits, including temporarily nonnumeric cells.
+  // Different column names in a readable paste start a new chart.
+  const setText = (text: string) => {
+    const next = readPaste(text);
+    const fields = next.kind === 'read' ? next.columns.map(({ field }) => field) : null;
+    setState((before) => {
+      const changedColumns =
+        fields !== null && JSON.stringify(before.lastFields) !== JSON.stringify(fields);
+      return {
+        ...before,
+        text,
+        lastFields: fields ?? before.lastFields,
+        ...(changedColumns ? { picked: null, title: '', subtitle: '', source: '' } : {}),
+      };
+    });
+  };
+  const setChartText = (key: TextKey, text: string) => update({ [key]: text });
   const handlers: DemoHandlers = {
-    reset: () => setState(startData()),
+    reset: () => {
+      editCell.current = 0;
+      setState(startData());
+    },
     showEnd: () => setState(endData()),
-    type: ({ text, complete }) => {
-      if (complete) commitTitle(text);
-      else update({ draft: text });
+    type: ({ element, text, complete }) => {
+      if (element instanceof HTMLTextAreaElement) {
+        const cell = DATA_EDITS[editCell.current];
+        if (!cell) return;
+        setState((before) => ({
+          ...before,
+          text: before.text
+            .split('\n')
+            .map((row) => (row.startsWith(`${cell.party},`) ? `${cell.party},${text}` : row))
+            .join('\n'),
+        }));
+        if (complete) editCell.current += 1;
+      } else if (element instanceof HTMLInputElement) {
+        const field = TEXT_FIELDS.find(({ key }) => element.name === key);
+        if (field) setChartText(field.key, text);
+      }
     },
     settle: live.settle,
   };
@@ -160,13 +199,12 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           reading={reading}
           picked={picked}
           refusal={chart && !chart.ok ? chart.message : null}
-          title={chart?.ok ? state.draft : null}
+          fields={chart?.ok ? state : null}
           chart={paper}
           onText={setText}
           onSample={() => setText(DATA_SAMPLE_CSV)}
           onPick={(next) => update({ picked: next })}
-          onDraft={(draft) => update({ draft })}
-          onCommitTitle={() => commitTitle(state.draft)}
+          onField={setChartText}
         />
         <SearchPanel
           id={panelId('search')}
