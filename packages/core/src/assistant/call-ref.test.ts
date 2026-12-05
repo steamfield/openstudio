@@ -74,7 +74,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'data.setColumnType': [undefined, undefined],
   'data.setFilter': [undefined, undefined],
   'data.clearFilter': [undefined, undefined],
-  'data.setSummary': [undefined, undefined],
+  'data.setSummary': [undefined, undefined, undefined],
   'data.clearSummary': [undefined, undefined],
   'data.renameColumn': [undefined, undefined],
   'data.setColumnHidden': [undefined, undefined],

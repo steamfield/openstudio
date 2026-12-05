@@ -19,6 +19,7 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'recipe.setSort': { route: { name: 'data' } },
   'recipe.removeStep': { route: { name: 'data' } },
   'recipe.moveStep': { route: { name: 'data' } },
+  'recipe.derive': { route: { name: 'data' } },
   'chartType.choose': { route: { name: 'visualize', tab: 'chart-type' } },
   'chartType.applyFirstSuggestion': { route: { name: 'visualize', tab: 'chart-type' } },
   'columns.set': { route: { name: 'visualize', tab: 'chart-type' } },

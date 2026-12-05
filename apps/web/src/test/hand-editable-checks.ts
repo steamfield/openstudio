@@ -49,7 +49,7 @@ export const dataChecks: Partial<Record<OperationName, Check[]>> = {
   'recipe.clearFilter': [
     {
       role: 'text',
-      name: 'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.',
+      name: 'Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed.',
       value: '',
     },
   ],
@@ -58,11 +58,12 @@ export const dataChecks: Partial<Record<OperationName, Check[]>> = {
   'recipe.removeStep': [
     {
       role: 'text',
-      name: 'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.',
+      name: 'Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed.',
       value: '',
     },
   ],
   'recipe.moveStep': [{ role: 'text', name: 'Filtered: Region = North', value: '' }],
+  'recipe.derive': [{ role: 'text', name: 'Derived: Ratio = Rate ÷ 100', value: '' }],
 };
 
 /** The table destination control cases. */

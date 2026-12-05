@@ -166,6 +166,7 @@ export const dataToolSpecs: ToolSpecs = {
     },
     examples: {
       accepted: [
+        { groupby: ['Region'], field: 'Rate', op: 'mean' },
         {
           groupby: ['Date'],
           field: 'Rate',
