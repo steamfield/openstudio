@@ -7,8 +7,7 @@ import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
-import { setColumnHidden } from './source-columns';
-import { type OperationName, OperationRefusedError } from './types';
+import type { OperationName } from './types';
 
 /** Row identities row-1, row-2 and on, so rows can be compared in full. */
 function counter(): () => string {
@@ -196,6 +195,51 @@ describe('data.setColumnHidden', () => {
     });
   });
 
+  describe('with a derived column', () => {
+    /** An imported chart with a derived salary and an unused source column. */
+    function derivedSalary(): StudioProject {
+      const data = importDelimited(
+        'Year,Rate,Salary,Note\n2023,2,50000,a\n2024,3,60000,b',
+        counter(),
+      );
+      const table = tableProject(data);
+      const chart = applied(table, 'chartType.choose', {
+        type: 'line',
+        assignment: { labels: ['Year'], values: ['Rate'] },
+      }).project;
+      const derive: RecipeStep = {
+        id: 'derive',
+        owner: 'data',
+        kind: 'derive',
+        transform: { calculate: { op: '+', field: 'Salary', value: 1 }, as: 'adjusted' },
+      };
+      return prepareProject(chart, [derive]);
+    }
+
+    it('refuses hiding a source column a derive step reads', () => {
+      expect(
+        run(derivedSalary(), 'data.setColumnHidden', { column: 'Salary', hidden: true }),
+      ).toEqual({
+        ok: false,
+        reason: 'refused',
+        message:
+          'Salary is used by the recipe step “Derived: adjusted = Salary + 1”. Remove that step first.',
+      });
+    });
+
+    it('hides a source column that the derive does not read', () => {
+      const result = applied(derivedSalary(), 'data.setColumnHidden', {
+        column: 'Note',
+        hidden: true,
+      });
+      expect(result.label).toBe('Hide Note from the chart and from readers');
+      expect(result.project.spec.data).toEqual([
+        { Year: 2023, Rate: 2, Salary: 50000, adjusted: 50001, _rowId: 'row-1' },
+        { Year: 2024, Rate: 3, Salary: 60000, adjusted: 60001, _rowId: 'row-2' },
+      ]);
+    });
+  });
+
   describe('with a stack step folding the column', () => {
     /** A line chart of revenue by year over `year,Apple,Meta` stacked into company / revenue. */
     function stackedRevenue(owner: 'data' | 'columns'): StudioProject {
@@ -275,22 +319,4 @@ describe('data.deleteColumn', () => {
         'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
     });
   });
-});
-
-it('refuses hiding a source column a derive step reads', () => {
-  const base = filteredPublication();
-  const project = { ...base, source: base.source.map((row) => ({ ...row, Salary: 50000 })) };
-  const derive: RecipeStep = {
-    id: 'derive',
-    owner: 'data',
-    kind: 'derive',
-    transform: { calculate: { op: '+', field: 'Salary', value: 1 }, as: 'adjusted' },
-  };
-  expect(() =>
-    setColumnHidden({ ...project, recipe: [derive] }, { column: 'Salary', hidden: true }),
-  ).toThrowError(
-    new OperationRefusedError(
-      'Salary is used by the recipe step “Derived: adjusted = Salary + 1”. Remove that step first.',
-    ),
-  );
 });

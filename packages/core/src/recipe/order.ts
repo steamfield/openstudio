@@ -106,8 +106,7 @@ export function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
     tailStart(recipe),
     indexAfterLast(
       recipe,
-      (step) =>
-        !groupsRows(step) && !isDerive(step) && (step.owner === 'data' || step.kind === 'stack'),
+      (step) => !groupsRows(step) && (step.owner === 'data' || step.kind === 'stack'),
     ),
   );
 }
@@ -121,7 +120,7 @@ export function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
 export function filterInsertIndex(recipe: readonly RecipeStep[]): number {
   return Math.min(
     tailStart(recipe),
-    indexAfterLast(recipe, (step) => !groupsRows(step) && !isDerive(step) && step.owner === 'data'),
+    indexAfterLast(recipe, (step) => !groupsRows(step) && step.owner === 'data'),
   );
 }
 
@@ -182,17 +181,16 @@ export function moveRefusal(
 ): string | undefined {
   const from = recipe.findIndex((step) => step.id === id);
   if (from < 0 || to < 0 || to >= recipe.length) return undefined;
-  if (isDerive(recipe[from]) && to < tailStart(recipe)) return DERIVE_TAIL;
+  const originalTail = tailStart(recipe);
   const moved = recipe.toSpliced(from, 1).toSpliced(to, 0, recipe[from]);
-  const previousTail = recipe.slice(tailStart(recipe));
+  const movedTail = tailStart(moved);
+  const previousTail = recipe.slice(originalTail);
   if (
     !validTail(moved) ||
-    (isDerive(recipe[from]) &&
-      previousTail.some(
-        (step) =>
-          step.kind === 'sort' &&
-          moved.findIndex((candidate) => candidate.id === step.id) < tailStart(moved),
-      ))
+    (from < originalTail && to >= movedTail) ||
+    previousTail.some(
+      (step) => moved.findIndex((candidate) => candidate.id === step.id) < movedTail,
+    )
   )
     return DERIVE_TAIL;
   const stackAt = moved.findIndex(isColumnsStack);
@@ -200,9 +198,7 @@ export function moveRefusal(
   const misplaced = moved.some(
     (step, index) =>
       index !== stackAt &&
-      (groupsRows(step) ||
-        isDerive(step) ||
-        (step.kind === 'sort' && index >= tailStart(moved))) !==
+      (groupsRows(step) || isDerive(step) || (step.kind === 'sort' && index >= movedTail)) !==
         index > stackAt,
   );
   return misplaced ? MANAGED_IN_COLUMNS : undefined;

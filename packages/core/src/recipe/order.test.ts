@@ -16,6 +16,7 @@ import {
   dataStackInsertIndex,
   deriveInsertIndex,
   filterInsertIndex,
+  MANAGED_IN_COLUMNS,
   moveRefusal,
   reshapesRows,
   sortInsertIndex,
@@ -83,7 +84,11 @@ const derive: RecipeStep = {
   kind: 'derive',
   transform: { calculate: { op: '+', field: 'amount', value: 1 }, as: 'adjusted' },
 };
-const derive2: RecipeStep = { ...derive, id: 'derive2' };
+const derive2: RecipeStep = {
+  ...derive,
+  id: 'derive2',
+  transform: { calculate: { op: '+', field: 'amount', value: 2 }, as: 'adjusted2' },
+};
 const derivedSort: RecipeStep = {
   id: 'sort',
   owner: 'data',
@@ -101,8 +106,8 @@ it('places each insertion before a derive tail except a sort on its output', () 
       (index) => ids(tail, index(tail)),
     ),
   ).toEqual([
-    ['filter', 'columns-stack', 'new', 'summary', 'derive'],
-    ['filter', 'new', 'columns-stack', 'summary', 'derive'],
+    ['filter', 'columns-stack', 'summary', 'new', 'derive'],
+    ['filter', 'columns-stack', 'summary', 'new', 'derive'],
     ['filter', 'columns-stack', 'new', 'summary', 'derive'],
     ['filter', 'new', 'columns-stack', 'summary', 'derive'],
   ]);
@@ -146,10 +151,18 @@ it('allows derive moves within the tail after a Columns stack', () => {
 it('refuses moves crossing the derive boundary but allows a sort on an earlier output', () => {
   expect(moveRefusal([filter, derive, derive2], 'filter', 2)).toBe(DERIVE_TAIL);
   expect(moveRefusal([filter, derive, derive2], 'derive', 0)).toBe(DERIVE_TAIL);
-  expect(moveRefusal([derivedSort, derive], 'sort', 1)).toBeUndefined();
-  expect(moveRefusal([derivedSort, derive], 'derive', 0)).toBe(DERIVE_TAIL);
-  expect(moveRefusal([derive, derivedSort], 'sort', 0)).toBeUndefined();
+  expect(moveRefusal([filter, derive, derivedSort], 'filter', 1)).toBe(DERIVE_TAIL);
+  expect(moveRefusal([derive, derivedSort], 'sort', 0)).toBe(DERIVE_TAIL);
   expect(moveRefusal([derive, derivedSort], 'derive', 1)).toBe(DERIVE_TAIL);
+  expect(moveRefusal([summary, derive], 'summary', 1)).toBe(DERIVE_TAIL);
+  expect(moveRefusal([derive, derive2, derivedSort], 'derive', 2)).toBe(DERIVE_TAIL);
+  expect(
+    moveRefusal([columnsStack, summary, derive, derive2, derivedSort], 'sort', 3),
+  ).toBeUndefined();
+  expect(moveRefusal([columnsStack, summary, derive, derive2, derivedSort], 'sort', 2)).toBe(
+    DERIVE_TAIL,
+  );
+  expect(moveRefusal([filter, columnsStack, derive], 'filter', 1)).toBe(MANAGED_IN_COLUMNS);
 });
 
 it('checks the entire tail and recognizes derive as reshaping rows', () => {
@@ -185,11 +198,6 @@ it('keeps each insert ahead of a tail when no summary or Columns stack exists', 
   ]);
 });
 
-it('treats a derive as reshaping without a summary or stack', () => {
-  expect(reshapesRows([filter, derive])).toBe(true);
-  expect(reshapesRows([filter])).toBe(false);
-});
-
 it('places sort and Columns stack callers before the tail', () => {
   expect(
     withSortStep(
@@ -206,4 +214,61 @@ it('places sort and Columns stack callers before the tail', () => {
     'columns-stack',
     'derive',
   ]);
+});
+
+it('keeps every insertion before a tail containing a sort', () => {
+  const recipe = [filter, derive, derivedSort];
+  const indexes = [
+    summaryInsertIndex,
+    filterInsertIndex,
+    columnsStackInsertIndex,
+    dataStackInsertIndex,
+  ];
+  expect(
+    indexes.map((index) =>
+      recipe.toSpliced(index(recipe), 0, { ...filter, id: 'new' }).map((step) => step.id),
+    ),
+  ).toEqual([
+    ['filter', 'new', 'derive', 'sort'],
+    ['filter', 'new', 'derive', 'sort'],
+    ['filter', 'new', 'derive', 'sort'],
+    ['filter', 'new', 'derive', 'sort'],
+  ]);
+});
+
+it.each<[string, RecipeStep[], string[]]>([
+  ['summary output', [summary, derive], ['summary', 'sort', 'derive']],
+  [
+    'a source column before a Columns stack',
+    [filter, columnsStack, derive],
+    ['filter', 'sort', 'columns-stack', 'derive'],
+  ],
+])('places a sort on %s before the tail', (_name, recipe, expected) => {
+  const by = [{ column: 'Region', direction: 'ascending' as const }];
+  expect(
+    recipe.toSpliced(sortInsertIndex(recipe, by, []), 0, derivedSort).map((step) => step.id),
+  ).toEqual(expected);
+});
+
+const sourceSort: RecipeStep = {
+  ...derivedSort,
+  by: [{ column: 'Region', direction: 'ascending' }],
+};
+it.each([
+  ['a derive output', [sourceSort, derive], derivedSort.by, ['derive', 'sort']],
+  ['a source column', [derive, derivedSort], sourceSort.by, ['sort', 'derive']],
+])('repositions an existing sort on %s across the tail', (_name, recipe, by, expected) => {
+  expect(withSortStep(recipe, by, () => 'new').map((step) => step.id)).toEqual(expected);
+});
+
+it.each([
+  ['before the tail', [sourceSort, filter, derive], sourceSort.by, ['sort', 'filter', 'derive']],
+  [
+    'inside the tail',
+    [derive, derivedSort, derive2],
+    derivedSort.by,
+    ['derive', 'sort', 'derive2'],
+  ],
+])('keeps an existing sort %s when its new keys stay on that side', (_name, recipe, by, expected) => {
+  expect(withSortStep(recipe, by, () => 'new').map((step) => step.id)).toEqual(expected);
 });

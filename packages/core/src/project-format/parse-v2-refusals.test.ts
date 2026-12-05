@@ -128,22 +128,24 @@ it('re-derives an inherited name stored as chartType', () => {
   expect(parseEnvelope(saved)).toEqual({ ...saved, chartType: 'line' });
 });
 
-it('enforces derive tail order in saved files', () => {
-  const derive = {
-    id: 'derive',
-    owner: 'data',
-    kind: 'derive',
-    transform: { calculate: { op: '+', field: 'revenue', value: 1 }, as: 'adjusted' },
-  };
+const deriveStep = {
+  id: 'derive',
+  owner: 'data',
+  kind: 'derive',
+  transform: { calculate: { op: '+', field: 'revenue', value: 1 }, as: 'adjusted' },
+};
+
+it.each([
+  ['a filter after a derive', [deriveStep, filterStep]],
+  ['a source-column sort after a derive', [deriveStep, sortStep]],
+])('refuses %s in a saved recipe', (_name, recipe) => {
+  expect(() => parseEnvelope(withFields({ recipe }))).toThrowError(
+    new ProjectFormatError('Derived steps come last in the recipe.'),
+  );
+});
+
+it('reads a saved sort on an earlier derive output', () => {
   const onOutput = { ...sortStep, by: [{ column: 'adjusted', direction: 'ascending' }] };
-  for (const recipe of [
-    [derive, filterStep],
-    [derive, sortStep],
-  ]) {
-    expect(() => parseEnvelope(withFields({ recipe }))).toThrowError(
-      new ProjectFormatError('Derived steps come last in the recipe.'),
-    );
-  }
-  const recipe = [filterStep, derive, onOutput];
-  expect(parseEnvelope(withFields({ recipe })).recipe).toEqual(recipe);
+  const saved = withFields({ recipe: [filterStep, deriveStep, onOutput] });
+  expect(parseEnvelope(saved)).toEqual(saved);
 });
