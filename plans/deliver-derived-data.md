@@ -386,6 +386,8 @@ Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly 
 
 ## Log
 
+- Phase 3 lane b review: a derive output becomes taken when the source gains a column of that name through Add column or a saved/outside-changed file. Replace data maps only onto existing headings and drops new ones (`replace-source.ts`), so the RFC's "a later Replace data adds a column" route does not occur today; the `taken` handling stays for the routes that do. The Data step blocks Apply when its draft would break a derive step, with the kind's sentence.
+
 - Phase 3 lane a review: `recipe.derive` surfaces the derive kind's `ProjectFormatError` for unknown columns and taken names instead of converting to `OperationRefusedError` (the brief allowed it; matches `recipe.stack`). Error model updated. Blank and reserved output names are refused in the kind's `after`, so saved files refuse them too. Lane b removed the Data step preview fallback (boundary item 12): no user path makes the preview's `runRecipe` throw.
 
 - Phase 2 (2026-12-04): lanes a to d merged after one opus review and one fix turn each. Integration fixes on the landing branch: an unchanged summary keeps the authored identity (the shape walk had dropped `preparedIdentity`), the derive hide-column test expects imported years as text, and the glyph design rule allows arithmetic signs in derive labels. Decisions: unknown step-level keys on a derive step follow the newer-writer rule like other kinds; frame labels say which rows they use (engine default frame is `[null, 0]`); stack keys stay text. Gate green; tagged derived-data-phase-2.
