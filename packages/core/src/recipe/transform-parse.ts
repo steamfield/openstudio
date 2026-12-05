@@ -74,8 +74,7 @@ export const TIME_UNITS = [
   'monthdate',
   'hoursminutes',
 ] as const;
-/** Relative offsets accepted by ordered comparisons and range bounds. */
-export const RELATIVE_TIME_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export { RELATIVE_TIME_UNITS } from './predicate-parse';
 
 // Keys of an object, not a string list: core's boundary check reads that quoted key as the browser global.
 const TRANSFORMS = {
@@ -229,11 +228,14 @@ export function parseTransform(
   keys: readonly TransformKey[],
 ): ParsedTransform {
   const input = at(value, path, readObject);
-  const matched = keys.filter((key) => Object.hasOwn(input, key));
+  const matched = TRANSFORM_KEYS.filter((key) => Object.hasOwn(input, key));
   if (matched.length !== 1)
     throw new OperationInputError(`“${path}” must contain exactly one supported transform key.`);
-  if (matched[0] === 'filter')
-    return { filter: predicate(input.filter, `${path}.filter`, RELATIVE_TIME_UNITS) };
+  if (!keys.includes(matched[0]))
+    throw new OperationInputError(
+      `“${path}” has unsupported transform key “${matched[0]}”. Allowed keys: ${keys.join(', ')}.`,
+    );
+  if (matched[0] === 'filter') return { filter: predicate(input.filter, `${path}.filter`) };
   if (matched[0] === 'calculate')
     return {
       calculate: calculate(input.calculate, `${path}.calculate`),

@@ -62,21 +62,21 @@ function columnsAfter(
   rows: DataRow[],
 ): Map<string, Column> {
   const names = columnsAfterTransform(new Set(columns.keys()), step);
-  const next = new Map(
-    [...names].flatMap((name) => {
-      const column = columns.get(name);
-      return column ? [[name, column] as const] : [];
-    }),
-  );
+  const written = new Map<string, Column>();
   for (const output of transformWrites(step)) {
     const parent = output.field === undefined ? undefined : columns.get(output.field);
     const type =
       output.type ?? (rows.length ? fieldType(rows, output.name) : (parent?.type ?? 'text'));
-    next.set(output.name, {
+    written.set(output.name, {
       type,
       computed: true,
       ...(parent?.source === undefined ? {} : { source: parent.source }),
     });
+  }
+  const next = new Map<string, Column>();
+  for (const name of names) {
+    const column = written.get(name) ?? columns.get(name);
+    if (column) next.set(name, column);
   }
   return next;
 }

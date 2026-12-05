@@ -350,3 +350,53 @@ it('refuses filtering on the revenue identity column', () => {
     ),
   );
 });
+
+it('places rewritten aggregate columns after earlier aggregate outputs', () => {
+  const project = withRows([
+    { Month: 'Jan', Visits: 4, R: 'East' },
+    { Month: 'Feb', Visits: 6, R: 'East' },
+  ]);
+  expect(
+    computeRows(
+      project,
+      {
+        transforms: [
+          {
+            aggregate: [
+              { op: 'count', field: 'Visits', as: 'n' },
+              { op: 'sum', field: 'Visits', as: 'Visits' },
+            ],
+            groupby: ['R'],
+          },
+        ],
+      },
+      { sendRows: true },
+    ),
+  ).toEqual({
+    columns: ['R', 'n', 'Visits'],
+    rows: [{ R: 'East', n: 2, Visits: 10 }],
+    totalRows: 1,
+    truncated: false,
+    sources: { Visits: 'Visits' },
+  });
+});
+
+it('places rewritten fold columns after earlier fold outputs', () => {
+  const project = withRows([{ Month: 'Jan', Visits: 4, R: 'East' }]);
+  expect(
+    computeRows(
+      project,
+      { transforms: [{ fold: ['Month', 'R'], as: ['key', 'R'] }] },
+      { sendRows: true },
+    ),
+  ).toEqual({
+    columns: ['Visits', 'key', 'R'],
+    rows: [
+      { Visits: 4, key: 'Month', R: 'Jan' },
+      { Visits: 4, key: 'R', R: 'East' },
+    ],
+    totalRows: 2,
+    truncated: false,
+    sources: { key: 'Month', R: 'Month' },
+  });
+});

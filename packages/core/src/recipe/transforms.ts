@@ -44,7 +44,14 @@ export function transformReads(transform: Transform, path: string): TransformRea
     return transform.fold.map((field, i) => read(field, `${path}.fold[${i}]`));
   if ('density' in transform)
     return [read(transform.density, `${path}.density`), ...groupReads(transform.groupby, path)];
-  if ('field' in transform) return [read(transform.field, `${path}.field`, 'bin' in transform)];
+  if ('bin' in transform || 'timeUnit' in transform)
+    return [read(transform.field, `${path}.field`, 'bin' in transform)];
+  if (
+    !('aggregate' in transform) &&
+    !('joinaggregate' in transform) &&
+    !(ANALYTIC_KEY in transform)
+  )
+    return [];
   const kind =
     'aggregate' in transform
       ? 'aggregate'
@@ -113,12 +120,18 @@ export function transformWrites(transform: Transform): TransformWrite[] {
     ['yearmonth', 'yearmonthdate', 'monthdate', 'hoursminutes'].includes(transform.timeUnit)
   )
     return [{ name: transform.as, field: transform.field }];
-  if ('field' in transform)
+  if ('bin' in transform || 'timeUnit' in transform)
     return (typeof transform.as === 'string' ? [transform.as] : transform.as).map((name) => ({
       name,
       field: transform.field,
       type: 'number',
     }));
+  if (
+    !('aggregate' in transform) &&
+    !('joinaggregate' in transform) &&
+    !(ANALYTIC_KEY in transform)
+  )
+    return [];
   const summaries =
     'aggregate' in transform
       ? transform.aggregate

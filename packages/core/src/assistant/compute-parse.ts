@@ -1,47 +1,9 @@
 /** Parses model computations into safe OpenChart transforms with complete field paths. */
-import {
-  type FieldPath,
-  readNumber,
-  readObject,
-  readOneOf,
-  readString,
-} from '../operations/define';
+import { readObject } from '../operations/define';
 import { OperationInputError } from '../operations/types';
 import { parseTransform, TRANSFORM_KEYS } from '../recipe/transform-parse';
+import { at, choice, list, names, number, optional, text } from '../recipe/transform-readers';
 import type { ComputeInput } from './compute';
-
-function at<T>(value: unknown, path: string, reader: (input: unknown, field: FieldPath) => T): T {
-  return reader({ [path]: value }, path);
-}
-
-function choice<const T extends string>(value: unknown, path: string, values: readonly T[]): T {
-  return readOneOf({ [path]: value }, path, values);
-}
-
-function list(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new OperationInputError(`“${path}” must be an array.`);
-  return value;
-}
-
-function names(value: unknown, path: string): string[] {
-  return list(value, path).map((name, index) => at(name, `${path}[${index}]`, readString));
-}
-
-function optional<T>(
-  value: unknown,
-  path: string,
-  reader: (value: unknown, path: string) => T,
-): T | undefined {
-  return value === undefined ? undefined : reader(value, path);
-}
-
-function number(value: unknown, path: string): number {
-  return at(value, path, readNumber);
-}
-
-function text(value: unknown, path: string): string {
-  return at(value, path, readString);
-}
 
 /** Parses a computation without needing the project. @throws {OperationInputError} Naming the full invalid field path. */
 export function parseComputeInput(value: unknown): ComputeInput {

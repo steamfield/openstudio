@@ -134,7 +134,9 @@ it('accepts exactly one key from the requested parser subset', () => {
   expect(() =>
     parseTransform({ filter: { field: 'x', equal: 1 } }, 'derive', ROW_PRESERVING_KEYS),
   ).toThrowError(
-    new OperationInputError('“derive” must contain exactly one supported transform key.'),
+    new OperationInputError(
+      '“derive” has unsupported transform key “filter”. Allowed keys: calculate, window, joinaggregate, bin.',
+    ),
   );
   expect(() =>
     parseTransform(
@@ -145,4 +147,23 @@ it('accepts exactly one key from the requested parser subset', () => {
   ).toThrowError(
     new OperationInputError('“derive” must contain exactly one supported transform key.'),
   );
+});
+
+it('refuses a transform with both an allowed and a disallowed key', () => {
+  expect(() =>
+    parseTransform(
+      { calculate: { op: 'abs', field: 'x' }, as: 'a', filter: { field: 'x', equal: 1 } },
+      'derive',
+      ROW_PRESERVING_KEYS,
+    ),
+  ).toThrowError(
+    new OperationInputError('“derive” must contain exactly one supported transform key.'),
+  );
+});
+
+it('leaves columns unchanged for an unknown transform even with field and as properties', () => {
+  const step = JSON.parse('{"sample":3,"field":"x","as":"other"}');
+  expect(transformReads(step, 'step')).toEqual([]);
+  expect(transformWrites(step)).toEqual([]);
+  expect([...columnsAfterTransform(columns, step)]).toEqual(['group', 'x', 'y', 'dummy']);
 });
