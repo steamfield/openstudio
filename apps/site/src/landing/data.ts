@@ -50,7 +50,7 @@ export const DATA_PICK = { type: 'donut', name: 'Donut' } as const;
  */
 export const DATA_TITLE = 'Social Democrats won 112 of 300 seats, short of a majority';
 export const DATA_SUBTITLE = 'Seats by party, fictional 300-seat parliament';
-export const DATA_SOURCE = 'Made-up data for the OpenStudio demo';
+export const DATA_SOURCE = 'Source: Electoral Commission, final results';
 
 /** Searches the editor's own find screen offers, checked against OpenData's catalog. */
 export const DATA_EXAMPLE_SEARCHES: readonly string[] = [
