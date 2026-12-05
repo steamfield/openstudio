@@ -2,6 +2,8 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
+import { parseProject } from '@openstudio/core/project';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createApp } from '../src/app';
@@ -267,11 +269,22 @@ test('MCP takes the bearer from the site origin and links charts at the public o
     }),
   );
   expect(read.status).toBe(200);
-  const lines = ((await read.json()) as { result: { content: { text: string }[] } }).result.content
-    .map((part) => part.text)
-    .join('\n')
-    .split('\n');
-  expect(lines.at(-1)).toBe(`Editor: ${ORIGIN}/#/chart/public-chart`);
+  expect(await read.json()).toEqual({
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      content: [
+        {
+          type: 'text',
+          text: [
+            renderContext(buildAssistantContext(parseProject(chart.body), { sendRows: true })),
+            'Revision: 1',
+            `Editor: ${ORIGIN}/#/chart/public-chart`,
+          ].join('\n\n'),
+        },
+      ],
+    },
+  });
 });
 
 test('with trust proxy a forwarded plain-http request is sent to the https origin', async () => {
@@ -345,10 +358,64 @@ test('refusal warnings behind a trusted proxy are kept per forwarded client', as
     await send('/', { headers: { host: 'evil.test', 'x-forwarded-for': client } }, PROXY);
   expect(
     records
-      .filter((record) => record.msg === 'local request refused')
+      .filter((record) => record.msg === 'request refused')
       .map((record) => [record.remoteAddress, record.status]),
   ).toEqual([
     ['198.51.100.1', 421],
     ['198.51.100.2', 421],
   ]);
+});
+
+test('public sign-in refusals and lockouts are each warned once for the same address', async () => {
+  const { send, records } = await publicApp();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const host = await send('/', { headers: { host: 'evil.test' } });
+    expect([host.status, await host.text()]).toEqual([421, wrongHost('evil.test')]);
+    const api = await send('/_studio/v1/charts');
+    expect([api.status, await api.text()]).toEqual([403, '']);
+  }
+  for (let attempt = 0; attempt < 10; attempt++)
+    expect(await summary(await send('/sign-in', signIn('wrong')))).toEqual([
+      401,
+      null,
+      null,
+      MISMATCH,
+    ]);
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect(await summary(await send('/sign-in', signIn(TOKEN)))).toEqual([
+      429,
+      null,
+      null,
+      LIMITED,
+    ]);
+  expect(
+    records
+      .filter((record) => record.level === 'warn')
+      .map(({ msg, remoteAddress, status }) => ({ msg, remoteAddress, status })),
+  ).toEqual([
+    { msg: 'request refused', remoteAddress: CLIENT, status: 421 },
+    { msg: 'request refused', remoteAddress: CLIENT, status: 401 },
+    { msg: 'request refused', remoteAddress: CLIENT, status: 429 },
+  ]);
+});
+
+test('local refusal warnings keep one shared host and API budget and omit sign-in refusals', async () => {
+  const { send, records } = await publicApp(null);
+  const host = '127.0.0.1:6170';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const editor = await send('/', { headers: { host } });
+    expect([editor.status, await editor.text()]).toEqual([
+      401,
+      '<!doctype html><html lang="en"><title>OpenStudio</title><p>Open the link the terminal printed to use OpenStudio.</p></html>',
+    ]);
+    const api = await send('/_studio/v1/charts', { headers: { host } });
+    expect([api.status, await api.text()]).toEqual([403, '']);
+    const refusedHost = await send('/');
+    expect([refusedHost.status, await refusedHost.text()]).toEqual([421, '']);
+  }
+  expect(
+    records
+      .filter((record) => record.level === 'warn')
+      .map(({ msg, remoteAddress, status }) => ({ msg, remoteAddress, status })),
+  ).toEqual([{ msg: 'local request refused', remoteAddress: CLIENT, status: 403 }]);
 });

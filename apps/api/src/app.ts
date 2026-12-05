@@ -81,16 +81,23 @@ export function createApp(options: AppOptions) {
   return app;
 }
 
+/** Warns once per client for host/API refusals and each public sign-in refusal status. */
 function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   const warned = new Set<string>();
   return async (c, next) => {
     await next();
-    if (c.res.status !== 421 && c.res.status !== 403) return;
+    const status = c.res.status;
+    const signInRefusal = site && (status === 401 || status === 429);
+    if (status !== 421 && status !== 403 && !signInRefusal) return;
     const address = clientAddress(c, site);
-    if (warned.has(address)) return;
+    const key = `${signInRefusal ? status : 'host-api'}:${address}`;
+    if (warned.has(key)) return;
     if (warned.size >= 1024) warned.clear();
-    warned.add(address);
-    logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
+    warned.add(key);
+    logger.warn(
+      { remoteAddress: address, status },
+      site ? 'request refused' : 'local request refused',
+    );
   };
 }
 

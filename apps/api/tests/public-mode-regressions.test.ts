@@ -73,6 +73,31 @@ async function response(response: Response) {
 
 const wrong = '/?token=wrong';
 
+test('public API roots and descendants keep API refusals while similar editor paths require sign-in', async () => {
+  const { send } = fixture();
+  const results = [];
+  for (const path of ['/_studio', '/_studio/unknown', '/mcp', '/mcp/unknown']) {
+    const result = await send(path);
+    results.push([path, ...(await response(result))]);
+  }
+  for (const path of ['/_studioish', '/mcpish']) {
+    const result = await send(path);
+    results.push([path, ...(await response(result))]);
+  }
+  const health = await send('/_studio/v1/health');
+  expect([results, [health.status, await health.json()]]).toEqual([
+    [
+      ['/_studio', 403, null, 'no-referrer', null, ''],
+      ['/_studio/unknown', 403, null, 'no-referrer', null, ''],
+      ['/mcp', 403, null, 'no-referrer', null, ''],
+      ['/mcp/unknown', 403, null, 'no-referrer', null, ''],
+      ['/_studioish', 401, null, 'same-origin', 'no-store', SIGN_IN],
+      ['/mcpish', 401, null, 'same-origin', 'no-store', SIGN_IN],
+    ],
+    [200, { version: 'test' }],
+  ]);
+});
+
 test('missing and invalid loopback Hosts receive the exact public 421 page', async () => {
   const { send, missingHost } = fixture();
   for (const host of ['', '127.0.0.1:65536', '[::1]:99999', 'localhost:abc']) {

@@ -1,13 +1,11 @@
 /** Host, credential, CSRF and response-header rules for local and public editors. */
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { apiPath, HEALTH_PATH, mcpPath, studioPath } from './paths';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
 import { signInPage } from './sign-in';
 import { clientAddress, type TokenLimit } from './token-limit';
-
-const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
-const mcpPath = (path: string) => path === '/mcp' || path.startsWith('/mcp/');
 
 function loopbackHost(host: string | undefined) {
   const match = host?.match(/^(127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?$/i);
@@ -29,12 +27,7 @@ export function hostGuard(site?: Site): MiddlewareHandler {
   return async (c, next) => {
     const match = loopbackHost(c.req.header('host'));
     if (!match) return c.body(null, 421);
-    if (
-      c.req.method === 'GET' &&
-      !studioPath(c.req.path) &&
-      !mcpPath(c.req.path) &&
-      match[1] !== '127.0.0.1'
-    ) {
+    if (c.req.method === 'GET' && !apiPath(c.req.path) && match[1] !== '127.0.0.1') {
       const url = new URL(c.req.url);
       return c.redirect(
         `http://127.0.0.1${match[2] ? `:${match[2]}` : ''}${url.pathname}${url.search}`,
@@ -65,9 +58,9 @@ function publicHostGuard(site: Site): MiddlewareHandler {
 export function limitGuard(options: { site: Site; limit: TokenLimit }): MiddlewareHandler<AppEnv> {
   const { site, limit } = options;
   return async (c, next) => {
-    if (c.req.path === '/_studio/v1/health') return next();
+    if (c.req.path === HEALTH_PATH) return next();
     if (!limit.blocked(clientAddress(c, site))) return next();
-    if (studioPath(c.req.path) || mcpPath(c.req.path)) return c.body(null, 429);
+    if (apiPath(c.req.path)) return c.body(null, 429);
     return signInPage(c, 'limited');
   };
 }
@@ -85,8 +78,8 @@ export function tokenGuard(options: TokenGuardOptions): MiddlewareHandler<AppEnv
   const editor = editorTokenGuard(checkToken);
   const api = apiTokenGuard(options);
   return async (c, next) => {
-    if (c.req.path === '/_studio/v1/health') return next();
-    if (studioPath(c.req.path) || mcpPath(c.req.path)) return api(c, next);
+    if (c.req.path === HEALTH_PATH) return next();
+    if (apiPath(c.req.path)) return api(c, next);
     if (publicSite || !tokenRequired) return next();
     return editor(c, next);
   };

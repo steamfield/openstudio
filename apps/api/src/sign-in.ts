@@ -1,9 +1,18 @@
 /** Shared-token sign-in pages, cookie attributes and form handling for a public site. */
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { apiPath } from './paths';
 import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
 import { clientAddress, type TokenLimit } from './token-limit';
+
+/** Shared credentials, site and failure budget for public editor sign-in. */
+export interface SignInOptions {
+  token: string;
+  checkToken: (value: string | undefined) => boolean;
+  site: Site;
+  limit: TokenLimit;
+}
 
 /** Names the remembered token cookie for the site's transport security. */
 function tokenCookieName(site: Site): string {
@@ -61,15 +70,10 @@ async function formToken(c: Context): Promise<string | undefined> {
 }
 
 /** Checks public editor links and cookies, leaving API credentials to their own guard. */
-export function signInGuard(options: {
-  token: string;
-  checkToken: (value: string | undefined) => boolean;
-  site: Site;
-  limit: TokenLimit;
-}): MiddlewareHandler<AppEnv> {
+export function signInGuard(options: SignInOptions): MiddlewareHandler<AppEnv> {
   const { token, checkToken, site, limit } = options;
   return async (c, next) => {
-    if (/^\/(?:_studio|mcp)(?:\/|$)/.test(c.req.path)) return next();
+    if (apiPath(c.req.path)) return next();
     if (c.req.path === '/sign-in' && c.req.method === 'POST') return next();
     c.header('Cache-Control', 'no-store');
     const query = c.req.query('token');
@@ -95,12 +99,7 @@ export function signInGuard(options: {
  * Creates the public sign-in POST; signInGuard serves unsigned editor requests.
  * @throws Unexpected body-reading errors from the POST handler.
  */
-export function signInRoutes(options: {
-  token: string;
-  checkToken: (value: string | undefined) => boolean;
-  site: Site;
-  limit: TokenLimit;
-}) {
+export function signInRoutes(options: SignInOptions) {
   const { token, checkToken, site, limit } = options;
   const app = createRouter();
   app.post('/sign-in', async (c: Context<AppEnv>) => {
