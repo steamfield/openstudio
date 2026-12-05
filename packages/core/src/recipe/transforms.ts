@@ -4,12 +4,8 @@
  * read transforms through this module.
  */
 
-import type { Transform } from '@opendata-ai/openchart-core';
+import type { FilterPredicate, Transform } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../import/types';
-
-function notImplemented(..._inputs: unknown[]): never {
-  throw new Error('not implemented');
-}
 
 /** One column a transform reads. */
 export interface TransformRead {
@@ -36,12 +32,104 @@ export interface TransformWrite {
  * @param path - The parser path of the transform itself; each read's `path` extends it.
  */
 export function transformReads(transform: Transform, path: string): TransformRead[] {
-  return notImplemented(transform, path);
+  if ('filter' in transform) return predicateReads(transform.filter, `${path}.filter`);
+  if ('calculate' in transform) {
+    const { field, field2 } = transform.calculate;
+    return [
+      read(field, `${path}.calculate.field`, true),
+      ...(field2 === undefined ? [] : [read(field2, `${path}.calculate.field2`, true)]),
+    ];
+  }
+  if ('fold' in transform)
+    return transform.fold.map((field, i) => read(field, `${path}.fold[${i}]`));
+  if ('density' in transform)
+    return [read(transform.density, `${path}.density`), ...groupReads(transform.groupby, path)];
+  if ('field' in transform) return [read(transform.field, `${path}.field`, 'bin' in transform)];
+  const kind =
+    'aggregate' in transform
+      ? 'aggregate'
+      : 'joinaggregate' in transform
+        ? 'joinaggregate'
+        : ANALYTIC_KEY;
+  const summaries =
+    'aggregate' in transform
+      ? transform.aggregate
+      : 'joinaggregate' in transform
+        ? transform.joinaggregate
+        : transform.window;
+  return [
+    ...summaries.map((item, i) =>
+      read(
+        item.field,
+        `${path}.${kind}[${i}].field`,
+        'aggregate' in transform || 'joinaggregate' in transform
+          ? !['count', 'distinct'].includes(item.op)
+          : ['diff', 'pct_change', 'cumsum'].includes(item.op),
+        !['count', 'rank'].includes(item.op),
+      ),
+    ),
+    ...groupReads(transform.groupby, path),
+    ...('sort' in transform
+      ? transform.sort.map((key, i) => read(key.field, `${path}.sort[${i}].field`))
+      : []),
+  ];
+}
+
+const ANALYTIC_KEY = Object.keys({ window: true })[0];
+
+function read(field: string, path: string, numeric = false, used = true): TransformRead {
+  return { field, path, numeric, used };
+}
+
+function predicateReads(predicate: FilterPredicate, path: string): TransformRead[] {
+  if ('and' in predicate)
+    return predicate.and.flatMap((child, i) => predicateReads(child, `${path}.and[${i}]`));
+  if ('or' in predicate)
+    return predicate.or.flatMap((child, i) => predicateReads(child, `${path}.or[${i}]`));
+  if ('not' in predicate) return predicateReads(predicate.not, `${path}.not`);
+  return [read(predicate.field, `${path}.field`)];
+}
+
+function groupReads(groupby: string[] | undefined, path: string): TransformRead[] {
+  return (groupby ?? []).map((field, i) => read(field, `${path}.groupby[${i}]`));
 }
 
 /** The columns `transform` writes, in the order it names them. */
 export function transformWrites(transform: Transform): TransformWrite[] {
-  return notImplemented(transform);
+  if ('filter' in transform) return [];
+  if ('density' in transform)
+    return (transform.as ?? ['value', 'density']).map((name) => ({ name }));
+  if ('fold' in transform) {
+    const [key, value] = transform.as ?? ['key', 'value'];
+    return [
+      { name: key, field: transform.fold[0], type: 'text' },
+      { name: value, field: transform.fold[0] },
+    ];
+  }
+  if ('calculate' in transform)
+    return [{ name: transform.as, field: transform.calculate.field, type: 'number' }];
+  if (
+    'timeUnit' in transform &&
+    ['yearmonth', 'yearmonthdate', 'monthdate', 'hoursminutes'].includes(transform.timeUnit)
+  )
+    return [{ name: transform.as, field: transform.field }];
+  if ('field' in transform)
+    return (typeof transform.as === 'string' ? [transform.as] : transform.as).map((name) => ({
+      name,
+      field: transform.field,
+      type: 'number',
+    }));
+  const summaries =
+    'aggregate' in transform
+      ? transform.aggregate
+      : 'joinaggregate' in transform
+        ? transform.joinaggregate
+        : transform.window;
+  return summaries.map((item) => ({
+    name: item.as,
+    field: ['count', 'distinct', 'rank'].includes(item.op) ? undefined : item.field,
+    type: ['lag', 'lead', 'first_value'].includes(item.op) ? undefined : 'number',
+  }));
 }
 
 /**
@@ -52,5 +140,10 @@ export function columnsAfterTransform(
   columns: ReadonlySet<string>,
   transform: Transform,
 ): Set<string> {
-  return notImplemented(columns, transform);
+  const next = new Set(
+    'aggregate' in transform ? transform.groupby.filter((name) => columns.has(name)) : columns,
+  );
+  if ('fold' in transform) for (const name of transform.fold) next.delete(name);
+  for (const { name } of transformWrites(transform)) next.add(name);
+  return next;
 }

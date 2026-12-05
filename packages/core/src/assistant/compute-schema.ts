@@ -5,11 +5,11 @@ import {
   RELATIVE_TIME_UNITS,
   TIME_UNITS,
   type TRANSFORM_KEYS,
-} from './compute-parse';
+} from '../recipe/transform-parse';
 import type { JsonSchema } from './json-schema';
 
 /** Parser vocabulary retained for callers of the schema module. */
-export { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS } from './compute-parse';
+export { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS } from '../recipe/transform-parse';
 
 const TEXT: JsonSchema = { type: 'string' };
 const NAMES: JsonSchema = { type: 'array', items: TEXT };

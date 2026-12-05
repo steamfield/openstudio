@@ -1,7 +1,6 @@
 /** Resolves the columns and prepared rows that leave with a published chart. */
 
 import {
-  type AggregateOp,
   type ChartSpec,
   type DataRow,
   inferFieldType,
@@ -9,10 +8,10 @@ import {
   MARK_ENCODING_RULES,
   resolveMarkType,
   type TableSpec,
-  type Transform,
 } from '@opendata-ai/openchart-core';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
+import { transformReads, transformWrites } from './recipe/transforms';
 import type { SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
@@ -66,43 +65,6 @@ function tooltipColumns(tooltip: unknown, drawnOnly: boolean): string[] {
   return (Array.isArray(tooltip) ? tooltip : [tooltip]).flatMap((channel) =>
     channelColumns(channel, drawnOnly),
   );
-}
-
-function summaryInputs(operations: { op: AggregateOp; field: string }[]): string[] {
-  return operations.filter(({ op }) => op !== 'count').map(({ field }) => field);
-}
-
-function transformInputs(transform: Transform): string[] {
-  if ('filter' in transform) return predicateColumns(transform.filter);
-  if ('calculate' in transform) {
-    const { field, field2 } = transform.calculate;
-    return field2 === undefined ? [field] : [field, field2];
-  }
-  if ('bin' in transform || 'timeUnit' in transform) return [transform.field];
-  if ('fold' in transform) return transform.fold;
-
-  const groupby = transform.groupby ?? [];
-  if ('density' in transform) return [transform.density, ...groupby];
-  if ('aggregate' in transform) return [...groupby, ...summaryInputs(transform.aggregate)];
-  if ('joinaggregate' in transform) return [...groupby, ...summaryInputs(transform.joinaggregate)];
-  return transform.window
-    ? [
-        ...groupby,
-        ...transform.window.filter(({ op }) => op !== 'rank').map(({ field }) => field),
-        ...transform.sort.map(({ field }) => field),
-      ]
-    : [];
-}
-
-function transformOutputs(transform: Transform): string[] {
-  if ('fold' in transform) return transform.as ?? ['key', 'value'];
-  if ('density' in transform) return transform.as ?? ['value', 'density'];
-  if ('bin' in transform || 'timeUnit' in transform || 'calculate' in transform)
-    return Array.isArray(transform.as) ? transform.as : [transform.as];
-  if ('aggregate' in transform) return transform.aggregate.map(({ as }) => as);
-  if ('joinaggregate' in transform) return transform.joinaggregate.map(({ as }) => as);
-  if ('filter' in transform) return [];
-  return transform.window?.map(({ as }) => as) ?? [];
 }
 
 function tableColumns(spec: TableSpec, drawnOnly: boolean): string[] {
@@ -164,10 +126,12 @@ function chartSourceColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
   const derived = new Set<string>();
   const inputs = new Set<string>();
   for (const transform of spec.transform ?? []) {
-    for (const field of transformInputs(transform)) {
+    for (const field of transformReads(transform, 'transform')
+      .filter(({ used }) => used)
+      .map(({ field }) => field)) {
       if (!derived.has(field)) inputs.add(field);
     }
-    for (const field of transformOutputs(transform)) derived.add(field);
+    for (const field of transformWrites(transform).map(({ name }) => name)) derived.add(field);
   }
   // A transform can overwrite a same-named source column before encodings read it.
   const columns = [...encoded, ...labelColumns(spec)].filter((field) => !derived.has(field));

@@ -1,21 +1,12 @@
 /** Executes read-only computations while tracking each step's columns, types and source lineage. */
-import type {
-  AggregateTransform,
-  BinTransform,
-  CalculateTransform,
-  DataRow,
-  FilterPredicate,
-  FilterTransform,
-  FoldTransform,
-  JoinAggregateTransform,
-  TimeUnitTransform,
-  WindowTransform,
-} from '@opendata-ai/openchart-core';
+import type { DataRow } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { type FieldType, fieldType } from '../document';
 import { OperationInputError } from '../operations/types';
 import type { StudioProject } from '../project';
 import { sortRows } from '../recipe/sort';
+import type { ParsedTransform } from '../recipe/transform-parse';
+import { columnsAfterTransform, transformReads, transformWrites } from '../recipe/transforms';
 import { mapOf } from '../spec-kind';
 import { parseComputeInput } from './compute-parse';
 import { withheldColumns } from './withheld';
@@ -26,15 +17,7 @@ export { parseComputeInput } from './compute-parse';
 export { COMPUTE_TOOL } from './compute-schema';
 
 /** OpenChart transform kinds accepted by `compute_rows`. */
-export type ComputeTransform =
-  | FilterTransform
-  | CalculateTransform
-  | AggregateTransform
-  | JoinAggregateTransform
-  | WindowTransform
-  | TimeUnitTransform
-  | BinTransform
-  | FoldTransform;
+export type ComputeTransform = ParsedTransform;
 
 /** Validated input to `computeRows`. */
 export interface ComputeInput {
@@ -66,113 +49,26 @@ interface Column {
   source?: string;
   computed?: true;
 }
+const AVAILABLE_LIMIT = 12;
+
 interface Reference {
   field: string;
   path: string;
   numeric?: boolean;
 }
-interface Output {
-  name: string;
-  field?: string;
-  type?: FieldType;
-}
-const ANALYTIC_KEY = Object.keys({ window: true })[0];
-const AVAILABLE_LIMIT = 12;
-
-function predicateReferences(predicate: FilterPredicate, path: string): Reference[] {
-  if ('and' in predicate)
-    return predicate.and.flatMap((child, i) => predicateReferences(child, `${path}.and[${i}]`));
-  if ('or' in predicate)
-    return predicate.or.flatMap((child, i) => predicateReferences(child, `${path}.or[${i}]`));
-  if ('not' in predicate) return predicateReferences(predicate.not, `${path}.not`);
-  return [{ field: predicate.field, path: `${path}.field` }];
-}
-
-function references(step: ComputeTransform, path: string): Reference[] {
-  if ('filter' in step) return predicateReferences(step.filter, `${path}.filter`);
-  if ('calculate' in step)
-    return [
-      { field: step.calculate.field, path: `${path}.calculate.field`, numeric: true },
-      ...(step.calculate.field2 === undefined
-        ? []
-        : [{ field: step.calculate.field2, path: `${path}.calculate.field2`, numeric: true }]),
-    ];
-  if ('fold' in step) return step.fold.map((field, i) => ({ field, path: `${path}.fold[${i}]` }));
-  if ('field' in step)
-    return [{ field: step.field, path: `${path}.field`, numeric: 'bin' in step }];
-  const kind =
-    'aggregate' in step ? 'aggregate' : 'joinaggregate' in step ? 'joinaggregate' : ANALYTIC_KEY;
-  const summaries =
-    'aggregate' in step
-      ? step.aggregate
-      : 'joinaggregate' in step
-        ? step.joinaggregate
-        : step.window;
-  return [
-    ...summaries.map((item, i) => ({
-      field: item.field,
-      path: `${path}.${kind}[${i}].field`,
-      numeric:
-        'aggregate' in step || 'joinaggregate' in step
-          ? !['count', 'distinct'].includes(item.op)
-          : ['diff', 'pct_change', 'cumsum'].includes(item.op),
-    })),
-    ...(step.groupby ?? []).map((field, i) => ({ field, path: `${path}.groupby[${i}]` })),
-    ...('sort' in step
-      ? step.sort.map((key, i) => ({ field: key.field, path: `${path}.sort[${i}].field` }))
-      : []),
-  ];
-}
-
-function outputs(step: ComputeTransform): Output[] {
-  if ('filter' in step) return [];
-  if ('fold' in step) {
-    const [key, value] = step.as ?? ['key', 'value'];
-    return [
-      { name: key, field: step.fold[0], type: 'text' },
-      { name: value, field: step.fold[0] },
-    ];
-  }
-  if ('calculate' in step) return [{ name: step.as, field: step.calculate.field, type: 'number' }];
-  if (
-    'timeUnit' in step &&
-    ['yearmonth', 'yearmonthdate', 'monthdate', 'hoursminutes'].includes(step.timeUnit)
-  )
-    return [{ name: step.as, field: step.field }];
-  if ('field' in step)
-    return (typeof step.as === 'string' ? [step.as] : step.as).map((name) => ({
-      name,
-      field: step.field,
-      type: 'number',
-    }));
-  const summaries =
-    'aggregate' in step
-      ? step.aggregate
-      : 'joinaggregate' in step
-        ? step.joinaggregate
-        : step.window;
-  return summaries.map((item) => ({
-    name: item.as,
-    field: ['count', 'distinct', 'rank'].includes(item.op) ? undefined : item.field,
-    type: ['lag', 'lead', 'first_value'].includes(item.op) ? undefined : 'number',
-  }));
-}
-
 function columnsAfter(
   columns: Map<string, Column>,
   step: ComputeTransform,
   rows: DataRow[],
 ): Map<string, Column> {
-  const next = new Map(columns);
-  if ('aggregate' in step) {
-    next.clear();
-    for (const field of step.groupby) {
-      const column = columns.get(field);
-      if (column) next.set(field, column);
-    }
-  }
-  if ('fold' in step) for (const field of step.fold) next.delete(field);
-  for (const output of outputs(step)) {
+  const names = columnsAfterTransform(new Set(columns.keys()), step);
+  const next = new Map(
+    [...names].flatMap((name) => {
+      const column = columns.get(name);
+      return column ? [[name, column] as const] : [];
+    }),
+  );
+  for (const output of transformWrites(step)) {
     const parent = output.field === undefined ? undefined : columns.get(output.field);
     const type =
       output.type ?? (rows.length ? fieldType(rows, output.name) : (parent?.type ?? 'text'));
@@ -197,7 +93,7 @@ function smallestGroup(rows: DataRow[], groupby: readonly string[]): number {
 }
 
 function checkOutputs(step: ComputeTransform, path: string, withheld: Set<string>): void {
-  for (const { name } of outputs(step))
+  for (const { name } of transformWrites(step))
     if (withheld.has(name))
       throw new OperationInputError(
         `“${path}” writes column “${name}”, which is not sent to the assistant. Choose another name.`,
@@ -273,7 +169,7 @@ export function computeRows(
   );
   let combined = options.sendRows;
   for (const [index, step] of parsed.transforms.entries()) {
-    checkReferences(references(step, `transforms[${index}]`), available, withheld);
+    checkReferences(transformReads(step, `transforms[${index}]`), available, withheld);
     checkOutputs(step, `transforms[${index}]`, withheld);
     if (!combined && 'fold' in step)
       throw new OperationInputError(
