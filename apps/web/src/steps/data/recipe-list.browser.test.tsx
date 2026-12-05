@@ -120,7 +120,7 @@ test('sorting largest first, then smallest first, leaves one sort step', async (
 test('with no steps the recipe says how steps are added, and a step replaces that help', async () => {
   const studio = await renderStudio({ hash: '#/data', project: sales });
   const help = recipe(studio).getByText(
-    'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.',
+    'Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed.',
     { exact: true },
   );
   await expect.element(help).toBeVisible();
@@ -221,4 +221,53 @@ test('Summarize rows still works under the list and its step is listed', async (
     ['South', 5],
     ['West', 30],
   ]);
+});
+
+test('derive steps move within the tail and removing thinning restores the source rows', async () => {
+  const thin: RecipeStep = {
+    id: 'thin',
+    owner: 'data',
+    kind: 'derive',
+    transform: { downsample: { x: 'year', y: 'value', points: 3 } },
+  };
+  const calculate: RecipeStep = {
+    id: 'calculate',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'value', value: 1 }, as: 'adjusted' },
+  };
+  const source = newProject({
+    ...sales.spec,
+    data: [...sales.source, { id: 'e', region: 'North', year: 2026, value: 50 }],
+  });
+  const project = prepareProject(source, [filterOn('north', 'region', 'North'), thin, calculate]);
+  const studio = await renderStudio({ hash: '#/data', project });
+  const thinning = 'Derived: thinned to 3 points';
+  const calculated = 'Derived: adjusted = value + 1';
+  await expectListed(studio, [NORTH, thinning, calculated]);
+  await expect
+    .element(recipeStep(studio, NORTH).getByRole('button', { name: `Move “${NORTH}” down` }))
+    .toBeDisabled();
+  await expect
+    .element(recipeStep(studio, thinning).getByRole('button', { name: `Move “${thinning}” up` }))
+    .toBeDisabled();
+  await expect
+    .element(recipeStep(studio, thinning).getByRole('button', { name: `Move “${thinning}” down` }))
+    .toBeEnabled();
+  await moveStep(studio, thinning, 'down');
+  await expectListed(studio, [NORTH, calculated, thinning]);
+  await moveStep(studio, thinning, 'up');
+  await expectListed(studio, [NORTH, thinning, calculated]);
+  await expect
+    .element(studio.getByText('5 source rows, 3 prepared rows', { exact: true }))
+    .toBeVisible();
+  await removeStep(studio, thinning);
+  await expect
+    .element(studio.getByText('5 source rows, 4 prepared rows', { exact: true }))
+    .toBeVisible();
+  await expectListed(studio, [NORTH, calculated]);
+  await removeStep(studio, NORTH);
+  await expect
+    .element(studio.getByText('5 source rows, 5 prepared rows', { exact: true }))
+    .toBeVisible();
 });

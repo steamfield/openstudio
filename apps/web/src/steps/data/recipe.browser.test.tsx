@@ -1,3 +1,4 @@
+import { newProject, prepareProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
 import {
   applyButton,
@@ -221,4 +222,40 @@ test('starting a new document clears its unfinished recipe choices', async () =>
   await importData(studio, 'region,value\nNew,10');
   await expect.element(select(recipe(studio), 'Filter field')).toHaveTextContent('All rows');
   await expect.element(select(recipe(studio), 'Keep value')).not.toBeInTheDocument();
+});
+
+test('a draft summary that drops a derive input is refused on apply', async () => {
+  const base = newProject({
+    type: 'table',
+    columns: [{ key: 'region' }, { key: 'value' }],
+    data: [
+      { region: 'North', value: 2 },
+      { region: 'North', value: 3 },
+    ],
+  });
+  const project = prepareProject(base, [
+    {
+      id: 'derive',
+      owner: 'data',
+      kind: 'derive',
+      transform: { calculate: { op: '+', field: 'value', value: 1 }, as: 'adjusted' },
+    },
+  ]);
+  const studio = await renderStudio({ hash: '#/data', project });
+  await choose(studio, 'Summary', 'Count of rows', recipe(studio));
+  await groupBy(studio, 'region');
+  await expect
+    .element(studio.getByText('2 source rows, 1 prepared rows, count of rows', { exact: true }))
+    .toBeVisible();
+  await applyButton(studio).click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText(
+          'value is missing. Derived steps read only columns that exist at their place in the recipe.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
 });

@@ -96,6 +96,58 @@ describe('data preparation', () => {
     expect(withGroupBy({}, 'region', true)).toEqual({});
   });
 
+  it('keeps a period when changing the summary operation', () => {
+    const draft: Preparation = {
+      summary: {
+        op: 'sum',
+        field: 'value',
+        groupby: ['year', 'region'],
+        period: { field: 'year', unit: 'quarter' },
+      },
+    };
+    expect(withSummaryOp(draft, 'count', ['value'])).toEqual({
+      summary: {
+        op: 'count',
+        field: '',
+        groupby: ['year', 'region'],
+        period: { field: 'year', unit: 'quarter' },
+      },
+    });
+  });
+
+  it('drops a period only when its field leaves the grouping', () => {
+    const draft: Preparation = {
+      summary: {
+        op: 'sum',
+        field: 'value',
+        groupby: ['year', 'region'],
+        period: { field: 'year', unit: 'quarter' },
+      },
+    };
+    expect(withGroupBy(draft, 'year', false)).toEqual({
+      summary: { op: 'sum', field: 'value', groupby: ['region'] },
+    });
+    expect(withGroupBy(draft, 'region', false)).toEqual({
+      summary: {
+        op: 'sum',
+        field: 'value',
+        groupby: ['year'],
+        period: { field: 'year', unit: 'quarter' },
+      },
+    });
+    expect(withSummaryField(draft, 'year')).toEqual({
+      summary: { op: 'sum', field: 'year', groupby: ['region'] },
+    });
+    expect(withSummaryField(draft, 'region')).toEqual({
+      summary: {
+        op: 'sum',
+        field: 'region',
+        groupby: ['year'],
+        period: { field: 'year', unit: 'quarter' },
+      },
+    });
+  });
+
   it('waits for a grouping field and a summarized field before applying', () => {
     expect(applyBlocker({ summary: { op: 'mean', field: 'value', groupby: [] } })).toBe(
       'Choose at least one grouping field.',

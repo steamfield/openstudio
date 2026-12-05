@@ -7,7 +7,7 @@
 
 import { importDelimited } from '@openstudio/core/document';
 import { tableProject } from '@openstudio/core/new-chart';
-import { prepareProject, type StudioProject } from '@openstudio/core/project';
+import { newProject, prepareProject, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { after, brokenFilterChart, counter } from '@openstudio/core/test/fixtures/broken-recipe';
 import { expect, test } from 'vitest';
@@ -133,4 +133,70 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
     ['2025', 8],
     ['2026', 9],
   ]);
+});
+
+test('a derive step names missing reads and taken output names', async () => {
+  const base = newProject({
+    type: 'table',
+    columns: [{ key: 'Apple' }, { key: 'Cost' }],
+    data: [{ Apple: 4, Cost: 2 }],
+  });
+  const step: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'Apple', field2: 'Cost' }, as: 'Margin' },
+  };
+  const prepared = prepareProject(base, [step]);
+  const replacement = newProject({
+    type: 'table',
+    columns: [{ key: 'Cost' }, { key: 'Margin' }],
+    data: [{ Cost: 2, Margin: 5 }],
+  });
+  const project = {
+    ...prepared,
+    source: replacement.source,
+    sourceColumns: replacement.sourceColumns,
+    sourceFields: replacement.sourceFields,
+    sourceKey: replacement.sourceKey,
+  };
+  const studio = await renderStudio({ hash: '#/data', project });
+  await expect
+    .element(
+      studio.getByText('Broken: Apple is missing; Margin is now a source column', { exact: true }),
+    )
+    .toBeVisible();
+});
+
+test('a derive step lists multiple taken output names', async () => {
+  const base = newProject({ type: 'table', columns: [{ key: 'value' }], data: [{ value: 2 }] });
+  const step: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: {
+      window: [
+        { op: 'sum', field: 'value', as: 'Margin' },
+        { op: 'mean', field: 'value', as: 'Cost' },
+      ],
+      sort: [],
+    },
+  };
+  const prepared = prepareProject(base, [step]);
+  const replacement = newProject({
+    type: 'table',
+    columns: [{ key: 'value' }, { key: 'Margin' }, { key: 'Cost' }],
+    data: [{ value: 2, Margin: 5, Cost: 3 }],
+  });
+  const project = {
+    ...prepared,
+    source: replacement.source,
+    sourceColumns: replacement.sourceColumns,
+    sourceFields: replacement.sourceFields,
+    sourceKey: replacement.sourceKey,
+  };
+  const studio = await renderStudio({ hash: '#/data', project });
+  await expect
+    .element(studio.getByText('Broken: Margin and Cost are now source columns', { exact: true }))
+    .toBeVisible();
 });
