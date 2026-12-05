@@ -11,7 +11,7 @@ interface Props {
 }
 const { prev, next } = Astro.props;
 const linkClass =
-  'group flex flex-col gap-1 py-5 no-underline [&>span:last-child]:transition-colors [&>span:last-child]:duration-150';
+  'group flex flex-col gap-1 py-5 no-underline [&>span:last-child]:transition-chrome';
 ---
 
 {(prev || next) && (
@@ -20,13 +20,13 @@ const linkClass =
     <div class="grid gap-x-8 sm:grid-cols-2">
       {prev && (
         <a href={prev.href} rel="prev" class={linkClass}>
-          <span class="text-muted text-[13px]">Previous</span>
+          <span class="text-muted text-caption">Previous</span>
           <span class="text-ink group-hover:text-accent text-base font-semibold">{prev.label}</span>
         </a>
       )}
       {next && (
         <a href={next.href} rel="next" class:list={[linkClass, "sm:col-start-2 sm:text-right"]}>
-          <span class="text-muted text-[13px]">Next</span>
+          <span class="text-muted text-caption">Next</span>
           <span class="text-ink group-hover:text-accent text-base font-semibold">{next.label}</span>
         </a>
       )}

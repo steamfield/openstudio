@@ -21,7 +21,7 @@ const { areas, current, class: className } = Astro.props;
         <a
           href={area.href}
           aria-current={area.id === current ? "page" : undefined}
-          class="text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent block py-1.5 text-[13px] font-medium no-underline transition-colors duration-150 aria-[current=page]:underline aria-[current=page]:decoration-2 lg:text-sm"
+          class="text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent block py-1.5 text-caption font-medium no-underline transition-chrome aria-[current=page]:underline aria-[current=page]:decoration-2 lg:text-sm"
         >
           {area.label}
         </a>
