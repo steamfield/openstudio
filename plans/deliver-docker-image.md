@@ -114,7 +114,7 @@ Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsin
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/main.ts, apps/api/tests/public-config-regressions.test.ts | contracts, apps/api/src/token.ts | apps/api/tests/public-config.test.ts, apps/api/tests/cli.test.ts | gpt-6.1-sol | running | foreman/docker-1a | config tests and cli tests pass |
+| a | M | apps/api/src/main.ts, apps/api/tests/public-config-regressions.test.ts | contracts, apps/api/src/token.ts | apps/api/tests/public-config.test.ts, apps/api/tests/cli.test.ts | gpt-6.1-sol | merged | foreman/docker-1a | config tests and cli tests pass |
 | b | M | apps/api/src/guards.ts, apps/api/src/sign-in.ts, apps/api/src/token-limit.ts, apps/api/src/app.ts, apps/api/tests/public-mode-regressions.test.ts | contracts, apps/api/src/assets.ts | apps/api/tests/public-mode.test.ts, apps/api/tests/token-flag.test.ts | gpt-6.1-sol | running | foreman/docker-1b | public-mode and token-flag tests pass |
 
 #### Lane a brief
@@ -191,3 +191,5 @@ The phase 2 scaffold commits `deploy/compose.yaml` and `deploy/Caddyfile` (small
 ## Log
 
 - 2026-12-05 plan critique (devil's-advocate, opus), 8 findings, all applied: optional LocalArgs fields; sign-in Referrer-Policy and Sec-Fetch-Site; Lax 30-day cookie; one limiter over every token check with a bounded map and compose trust-proxy wiring; env token redaction and MCP line; 421 Host escaping and refusal-log key; app.ts owns the MCP origin and public mode turns token mode on in Docker; public mode outside Docker stays loopback-bound.
+- Lane 1a (gpt-6.1-sol): accepted choices: a flag replaces an invalid env value of the same setting before validation; `UsageError`s from parseArgs now keep their cause. Trimmed doc blocks it added to functions the lane didn't change. Lane review (opus), 3 findings, all fixed: an env token printed in local mode, a wrong `localToken` doc block, trust proxy without a public URL now refused (scaffold test updated to match).
+- Lane 1b (gpt-6.1-sol): found two scaffold test bugs (the local-mode case fell into the `SECURE` default; the editor fixture's trailing newline), fixed in the scaffold.
