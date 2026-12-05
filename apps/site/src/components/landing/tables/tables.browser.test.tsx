@@ -10,7 +10,12 @@ import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { TABLES_SCRIPT } from '../../../landing/tables';
 import { staticSvg } from '../../../lib/studio-demo';
-import { browserMatches, preferReducedMotion, walkScript } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  preferReducedMotion,
+  region,
+  walkScript,
+} from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
@@ -43,10 +48,6 @@ function Island({ label }: { label: string }) {
       </TablesDemo>
     </section>
   );
-}
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label, exact: true });
 }
 
 /** The live table's body rows, each as its cells' text. */

@@ -26,6 +26,7 @@ import {
   DATA_TITLE,
 } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
+import { holdClock, playUntil, region } from '../../../test/landing-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { DataDemo } from './DataDemo';
 import { endData, pickedChart, readPaste } from './data-state';
@@ -47,10 +48,6 @@ const SAMPLE_SUGGESTIONS = [
   { name: 'Column', reason: 'Compares seats by party in upright columns' },
   { name: 'Donut', reason: 'Shows each party’s share of all seats' },
 ];
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label });
-}
 
 /** The chart on the paper: the live one once drawn, the build-time one before. */
 function chart(demo: Locator): Locator {
@@ -150,23 +147,6 @@ function categoryDirection(demo: Locator): 'horizontal' | 'vertical' {
 function chartSize(demo: Locator) {
   const { width, height } = shownChart(demo)?.getBoundingClientRect() ?? { width: 0, height: 0 };
   return { width, height: Math.round(height) };
-}
-
-function holdClock() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-}
-
-/** Moves the held clock on in steps until `locator` is on the page. */
-async function playUntil(locator: Locator) {
-  await expect
-    .poll(async () => {
-      await vi.advanceTimersByTimeAsync(500);
-      return locator.query() !== null;
-    })
-    .toBe(true);
 }
 
 /** Renders a live demo and waits until its script has played to the end and the chart has drawn. */

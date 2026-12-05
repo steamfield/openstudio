@@ -17,7 +17,12 @@ import {
 } from '../../../landing/refine';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
-import { browserMatches, preferReducedMotion, walkScript } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  preferReducedMotion,
+  region,
+  walkScript,
+} from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
@@ -53,10 +58,6 @@ function Island({ label }: { label: string }) {
       </RefineDemo>
     </section>
   );
-}
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label, exact: true });
 }
 
 /** The live chart, named by OpenChart from its title. */

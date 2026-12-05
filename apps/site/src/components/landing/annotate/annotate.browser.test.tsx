@@ -17,7 +17,12 @@ import {
 } from '../../../landing/annotate';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
-import { browserMatches, preferReducedMotion, walkScript } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  preferReducedMotion,
+  region,
+  walkScript,
+} from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { AnnotateDemo } from './AnnotateDemo';
@@ -42,10 +47,6 @@ function Island({ label }: { label: string }) {
       </AnnotateDemo>
     </section>
   );
-}
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label, exact: true });
 }
 
 function undoButton(island: Locator): Locator {

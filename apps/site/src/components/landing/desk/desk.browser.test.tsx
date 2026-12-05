@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
+import { browserMatches, holdClock, playUntil, region } from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
@@ -92,10 +93,6 @@ function showServerRender(label: string, width?: number): Locator {
   document.body.append(host);
   onTestFinished(() => host.remove());
   return region(label);
-}
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label });
 }
 
 /** The chart on the desk's paper: the live one once drawn, the build-time one before. */
@@ -181,32 +178,6 @@ function seen(desk: Locator) {
     ),
     undo: desk.getByRole('button', { name: /^(Undo: |Nothing to undo)/ }).element().textContent,
   };
-}
-
-/** Freezes timeouts, so the player's clock moves only when a condition wait advances it. */
-function holdClock() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-}
-
-/** Moves the held clock on in steps until `locator` is on the page. */
-async function playUntil(locator: Locator) {
-  await expect
-    .poll(async () => {
-      await vi.advanceTimersByTimeAsync(500);
-      return locator.query() !== null;
-    })
-    .toBe(true);
-}
-
-/** A reader who starts the demo with Play rather than the auto player. */
-function coarsePointer() {
-  const original = window.matchMedia.bind(window);
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
-    original(query === COARSE_POINTER_QUERY ? 'all' : query),
-  );
 }
 
 /** Stop the real chart before it creates an SVG by failing browser text measurement. */
@@ -447,7 +418,7 @@ describe('the hero desk', () => {
 
   test('a failed chart keeps a still matching the script’s start and completed inspector', async () => {
     holdClock();
-    coarsePointer();
+    browserMatches(COARSE_POINTER_QUERY, true);
     const stills = stillsHtml();
     failChartMeasurement();
     await render(
@@ -490,7 +461,7 @@ describe('the hero desk', () => {
     const server = showServerRender('Server desk', frameWidth);
     expect(chartSize(server)).toEqual({ width: size.width, height: size.height });
     server.element().remove();
-    coarsePointer();
+    browserMatches(COARSE_POINTER_QUERY, true);
     const stills = stillsHtml();
     const measurement = failChartMeasurement();
     const frames: { chart: boolean; height: number }[] = [];
