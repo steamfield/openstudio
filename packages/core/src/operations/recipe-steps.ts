@@ -7,7 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
-import { moveRefusal, sortInsertIndex } from '../recipe/order';
+import { MANAGED_IN_COLUMNS, moveRefusal, sortInsertIndex } from '../recipe/order';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import {
   callInput,
@@ -51,8 +51,6 @@ export interface MoveStepInput {
   /** The index the step takes in the recipe. */
   to: number;
 }
-
-const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
 
 /** @throws {OperationInputError} When `by` is not a list of `{ column, direction }` keys. */
 function readSetSort(input: unknown): SetSortInput {

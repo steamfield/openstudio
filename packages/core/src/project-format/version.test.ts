@@ -1,0 +1,88 @@
+/** Version comparisons and saved recipe kind refusals at the project boundary. */
+
+import { describe, expect, it } from 'vitest';
+import { v1Fixture } from '../../test/fixtures/v1-fixtures';
+import { ProjectFormatError } from '../errors';
+import { parseEnvelope } from './parse';
+import { APP_VERSION, isNewerVersion } from './version';
+
+const line = v1Fixture('line').value;
+
+function savedRecipe(recipe: unknown, writtenBy: unknown = APP_VERSION): unknown {
+  return {
+    ...line,
+    version: 2,
+    writtenBy,
+    recipe,
+  };
+}
+
+function refusal(value: unknown): Error {
+  try {
+    parseEnvelope(value);
+  } catch (error) {
+    if (error instanceof Error) return error;
+    throw error;
+  }
+  throw new Error('parseEnvelope accepted the value.');
+}
+
+describe('writer versions for unknown recipe kinds', () => {
+  it.each([
+    ['0.10.0', '0.9.0', true],
+    ['0.9.0', '0.10.0', false],
+    ['2.0.0', '1.99.99', true],
+    ['1.0.10', '1.0.9', true],
+    ['1.2.3', '1.2.3', false],
+    ['1.2.4-alpha.1+build', '1.2.3+build', true],
+    ['1.2.3-alpha', '1.2.3+build', false],
+    ['dev', '1.2.3', false],
+    ['1.2.3', 'dev', false],
+    ['1.2', '1.2.3', false],
+    ['1.2.3', '1.2', false],
+    ['1.2.3.4', '1.2.3', false],
+  ])('treats %s as newer than %s: %s', (writtenBy, current, expected) => {
+    expect(isNewerVersion(writtenBy, current)).toBe(expected);
+  });
+});
+
+describe('saved recipe kind refusals', () => {
+  it.each([
+    [{ id: 'later', owner: 'data' }, 'undefined'],
+    [{ kind: null }, 'null'],
+    [{ kind: 7 }, '7'],
+    [{ kind: false }, 'false'],
+  ])('names the unrecognized kind in %j', (step, kind) => {
+    const error = refusal(savedRecipe([step]));
+    expect(error.constructor).toBe(ProjectFormatError);
+    expect(error.message).toBe(`The recipe has a step of unknown kind “${kind}”.`);
+  });
+
+  it('names the first unknown kind in recipe order', () => {
+    const error = refusal(savedRecipe([{ kind: 'future' }, { kind: 'later' }], 'dev'));
+    expect(error.constructor).toBe(ProjectFormatError);
+    expect(error.message).toBe('The recipe has a step of unknown kind “future”.');
+  });
+
+  it.each([
+    { step: null },
+    { step: 'sort' },
+    { step: 7 },
+    { step: [] },
+  ])('keeps the invalid recipe sentence for a non-object step $step', ({ step }) => {
+    const error = refusal(savedRecipe([step], '99.0.0'));
+    expect(error.constructor).toBe(ProjectFormatError);
+    expect(error.message).toBe(`The project's "recipe" field must be a list of recipe steps.`);
+  });
+
+  it('refuses missing writer metadata before checking unknown kinds', () => {
+    const error = refusal({
+      ...line,
+      version: 2,
+      writtenBy: undefined,
+      recipe: [{ kind: 'future' }],
+    });
+    expect(error.constructor).toBe(ProjectFormatError);
+    expect(error.message).toBe(`The project's "writtenBy" field must be text.`);
+  });
+});

@@ -9,7 +9,8 @@ import { ProjectFormatError } from '../errors';
 import { summaryField } from './summarize';
 import type { RecipeStep, SortKey } from './types';
 
-const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
+/** The refusal for a step managed in Columns or a move across its stack. */
+export const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
 
 /** The index just after the last step `isAnchor` accepts, or 0 when none does. */
 function indexAfterLast(recipe: readonly RecipeStep[], isAnchor: (step: RecipeStep) => boolean) {

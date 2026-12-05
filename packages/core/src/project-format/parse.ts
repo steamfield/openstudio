@@ -9,6 +9,7 @@ import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
+import type { RecipeStep } from '../recipe/types';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
@@ -18,6 +19,11 @@ import { isRecipeStep } from './recipe-step';
 import type { StudioProjectV2 } from './types';
 import { validateProjectSpec } from './validate-spec';
 import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
+
+/** Whether every recipe entry is present and has a saved step's shape. */
+function isRecipe(recipe: unknown): recipe is RecipeStep[] {
+  return isPlainObjectList(recipe) && recipe.every(isRecipeStep);
+}
 
 /**
  * Checks saved step kinds before their fields and cross-step order.
@@ -32,7 +38,7 @@ function checkRecipe(recipe: unknown, writtenBy: string): void {
       throw new ProjectFormatError(`The recipe has a step of unknown kind “${String(step.kind)}”.`);
     }
   }
-  if (!Array.isArray(recipe) || !recipe.every(isRecipeStep))
+  if (!isRecipe(recipe))
     throw new ProjectFormatError(`The project's "recipe" field must be a list of recipe steps.`);
   checkStepOrder(recipe);
 }

@@ -20,7 +20,7 @@ export function isNewerVersion(writtenBy: string, current: string): boolean {
   return false;
 }
 
-/** A project whose format version is newer than this build reads. */
+/** A project with a newer format version or an unknown step kind saved by a newer `writtenBy`. */
 export class NewerProjectError extends ProjectFormatError {
   override name = 'NewerProjectError';
   /** The `writtenBy` of the file, when it has one. */
