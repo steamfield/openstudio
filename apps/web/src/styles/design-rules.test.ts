@@ -74,7 +74,10 @@ const rules: Rule[] = [
     pattern: /[↗→←↶↷↻×]/,
     extensions: ['.ts', '.tsx'],
     // Arithmetic signs in derive step labels ("Derived: Cost = Price × Units") are text.
-    allow: ['packages/core/src/recipe/kinds/derive.ts'],
+    allow: [
+      'packages/core/src/recipe/kinds/derive.ts',
+      'packages/core/src/operations/recipe-derive.ts',
+    ],
   },
   {
     name: 'an uppercase label',
