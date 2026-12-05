@@ -114,13 +114,14 @@ test.each([
 });
 
 test('trust proxy comes from OPENSTUDIO_TRUST_PROXY=1 or the flag, and the flag wins', () => {
-  expect(parseLocalArgs(['local'], { ...HOME, OPENSTUDIO_TRUST_PROXY: '1' })).toEqual({
-    ...today,
-    trustProxy: true,
-  });
+  const url = { OPENSTUDIO_PUBLIC_URL: 'https://charts.localtest.me' };
+  const proxied = { ...today, token: true, publicUrl: site, trustProxy: true };
+  expect(parseLocalArgs(['local'], { ...HOME, ...url, OPENSTUDIO_TRUST_PROXY: '1' })).toEqual(
+    proxied,
+  );
   expect(
-    parseLocalArgs(['local', '--trust-proxy'], { ...HOME, OPENSTUDIO_TRUST_PROXY: '0' }),
-  ).toEqual({ ...today, trustProxy: true });
+    parseLocalArgs(['local', '--trust-proxy'], { ...HOME, ...url, OPENSTUDIO_TRUST_PROXY: '0' }),
+  ).toEqual(proxied);
 });
 
 test.each(['yes', 'true', '2'])('OPENSTUDIO_TRUST_PROXY=%p is refused', (value) => {
