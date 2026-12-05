@@ -45,7 +45,7 @@
   }
 
   .landing-hero-license {
-    @apply text-muted mt-6 max-w-[34rem] text-[13px] leading-relaxed;
+    @apply text-muted mt-6 text-caption max-w-[34rem] leading-relaxed;
   }
 
   .landing-hero-license a {

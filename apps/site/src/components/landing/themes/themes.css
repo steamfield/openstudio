@@ -18,11 +18,11 @@
     --themes-glide: cubic-bezier(0.32, 0.72, 0, 1);
     --themes-move: 700ms;
     --themes-caption: 3.625rem;
-    container-type: inline-size;
+    @apply @container;
   }
 
   .themes-stage {
-    @apply m-0 flex list-none flex-col p-0;
+    @apply flex flex-col;
   }
 
   .themes-slide {
@@ -30,18 +30,17 @@
   }
 
   .themes-render {
-    @apply m-0 flex flex-col;
+    @apply flex flex-col;
   }
 
   /* Stacked: each row opens and closes its chart. */
   .themes-chart-frame {
-    display: grid;
-    grid-template-rows: 0fr;
+    @apply grid grid-rows-[0fr];
     transition: grid-template-rows var(--themes-move) var(--themes-glide);
   }
 
   .themes-slide[data-focused] .themes-chart-frame {
-    grid-template-rows: 1fr;
+    @apply grid-rows-[1fr];
   }
 
   .themes-chart {
@@ -67,18 +66,15 @@
 
   /* One line at any width, so every progress line sits at the same height; a narrow preview cuts its note short. */
   .themes-caption {
-    @apply order-first flex flex-wrap items-baseline gap-x-3 pt-4 pb-4 text-[15px];
+    @apply order-first flex flex-wrap items-baseline gap-x-3 text-ui pt-4 pb-4;
   }
 
   .themes-progress {
-    @apply bg-line relative block h-0.5 w-full basis-full overflow-hidden;
-    margin-bottom: 0.75rem;
+    @apply bg-line relative mb-3 block h-0.5 w-full basis-full overflow-hidden;
   }
 
   .themes-progress-fill {
-    @apply bg-ink absolute inset-0 block;
-    transform-origin: left;
-    transform: scaleX(0);
+    @apply bg-ink absolute inset-0 block origin-left scale-x-0;
     animation: themes-progress var(--themes-interval) linear forwards;
     animation-play-state: paused;
   }
@@ -99,7 +95,7 @@
   }
 
   .themes-name {
-    @apply text-muted hover:text-ink shrink-0 cursor-pointer border-0 bg-transparent p-0 font-medium transition-colors;
+    @apply text-muted hover:text-ink transition-chrome shrink-0 cursor-pointer font-medium;
   }
 
   .themes-name[aria-pressed="true"] {
@@ -107,7 +103,7 @@
   }
 
   .themes-note {
-    @apply text-muted min-w-0 flex-1 truncate font-mono text-[13px];
+    @apply text-muted text-caption min-w-0 flex-1 truncate font-mono;
   }
 
   .themes-controls {
@@ -116,7 +112,7 @@
 
   @media (pointer: coarse) {
     .btn.themes-pause {
-      height: 44px;
+      @apply h-11;
     }
   }
 
@@ -129,16 +125,16 @@
     }
 
     .themes-slide {
-      flex: 1 1 0;
+      @apply flex-1;
       transition: flex-grow var(--themes-move) var(--themes-glide);
     }
 
     .themes-slide[data-focused] {
-      flex-grow: 2.6;
+      @apply grow-[2.6];
     }
 
     .themes-chart-frame {
-      display: block;
+      @apply block;
     }
 
     .themes-chart,
@@ -153,30 +149,29 @@
     }
 
     .themes-chart [data-render] svg {
-      max-width: none;
+      @apply max-w-none;
     }
 
     .themes-caption {
-      order: 0;
-      height: var(--themes-caption);
-      @apply pb-0;
+      @apply order-none h-(--themes-caption) pb-0;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .themes-chart-frame,
     .themes-slide {
-      transition: none;
+      @apply transition-none;
     }
 
     .themes-progress-fill {
-      animation: none;
+      @apply animate-none;
     }
   }
 
+  /* Grows the fill's `scale-x-0` to full width. */
   @keyframes themes-progress {
     to {
-      transform: scaleX(1);
+      scale: 1;
     }
   }
 }

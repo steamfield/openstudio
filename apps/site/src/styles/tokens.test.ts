@@ -13,16 +13,18 @@ const css = readFileSync(fileURLToPath(new URL('./global.css', import.meta.url))
 
 type Tokens = Record<string, string>;
 
-/** The `--color-*` declarations inside the first block that `opener` matches. */
+/**
+ * The `--color-*` and `--brand-*` declarations inside the first block that `opener`
+ * matches, keyed without the `color-` prefix (`ink`, `brand-bar`).
+ */
 function tokensIn(opener: RegExp): Tokens {
   const start = css.search(opener);
   if (start < 0) throw new Error(`global.css has no block matching ${opener}`);
   const body = css.slice(start, css.indexOf('}', start));
   return Object.fromEntries(
-    [...body.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(([, name, hex]) => [
-      name ?? '',
-      hex ?? '',
-    ]),
+    [...body.matchAll(/--(?:color-|(?=brand-))([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(
+      ([, name, hex]) => [name ?? '', hex ?? ''],
+    ),
   );
 }
 
@@ -89,6 +91,7 @@ const editorCss = readFileSync(
   'utf8',
 );
 const SHARED = [
+  'accent-wash',
   'canvas',
   'panel',
   'ink',

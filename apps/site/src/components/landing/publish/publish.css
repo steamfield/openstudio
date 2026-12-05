@@ -13,12 +13,12 @@
   }
 
   .publish-widths {
-    @apply border-line-strong flex gap-6 border-b text-[15px];
+    @apply border-line-strong flex gap-6 border-b text-ui;
   }
 
   /* A label around a visually hidden radio, as the editor's Segmented control works. */
   .publish-width {
-    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-colors duration-150;
+    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-chrome;
   }
 
   .publish-width:has(input:checked) {
@@ -26,11 +26,11 @@
   }
 
   .publish-width:has(input:focus-visible) {
-    @apply outline-accent outline-2 outline-offset-2;
+    @apply focus-ring;
   }
 
   .publish-readout {
-    @apply text-muted flex flex-wrap gap-x-4 font-mono text-[13px] tabular-nums;
+    @apply text-muted flex flex-wrap gap-x-4 text-caption font-mono tabular-nums;
   }
 
   .publish-hint {
@@ -62,17 +62,7 @@
   }
 
   .publish-frame .still-note {
-    @apply text-muted mt-3 hidden text-[13px];
-  }
-
-  .publish-frame .still-note[data-still-note="failed"] {
-    @apply block;
-  }
-
-  @media (scripting: none) {
-    .publish-frame .still-note {
-      @apply block;
-    }
+    @apply mt-3;
   }
 
   .publish-after {
@@ -101,15 +91,15 @@
   }
 
   .publish-folder {
-    @apply text-ink mt-5 font-mono text-[13.5px];
+    @apply text-ink text-code mt-5 font-mono;
   }
 
   .publish-files {
-    @apply border-line mt-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 border-t pt-3 text-[15px];
+    @apply border-line mt-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 border-t pt-3 text-ui;
   }
 
   .publish-file {
-    @apply text-ink font-mono text-[13.5px];
+    @apply text-ink text-code font-mono;
   }
 
   .publish-purpose {
@@ -121,7 +111,7 @@
   }
 
   .publish-not-yet {
-    @apply text-muted mt-4 text-[15px];
+    @apply text-muted text-ui mt-4;
   }
 
   /* 44px press targets wherever the pointer is a finger. */

@@ -32,7 +32,7 @@
   }
 
   .data-tab {
-    @apply text-muted hover:text-ink -mb-px h-11 cursor-pointer border-b-2 border-transparent text-[15px] transition-colors duration-150;
+    @apply text-muted hover:text-ink -mb-px h-11 cursor-pointer transition-chrome text-ui border-b-2 border-transparent;
   }
 
   .data-tab[aria-selected="true"] {
@@ -60,11 +60,11 @@
   }
 
   .data-label {
-    @apply text-ink-2 mb-2 block text-[13px] font-semibold;
+    @apply text-ink-2 text-caption mb-2 block font-semibold;
   }
 
   .data-box {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y rounded-xs border p-3 font-mono text-[13px] leading-6;
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y text-caption rounded-xs border p-3 font-mono leading-6;
   }
 
   .data-sample {
@@ -72,15 +72,15 @@
   }
 
   .data-button {
-    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-9 cursor-pointer rounded-xs border px-3 text-[14px] font-medium transition-colors duration-150;
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-9 cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
   }
 
   .data-note {
-    @apply text-muted text-[13px] leading-snug;
+    @apply text-muted text-caption leading-snug;
   }
 
   .data-columns {
-    @apply text-ink font-mono text-[13px] leading-6;
+    @apply text-ink text-caption font-mono leading-6;
   }
 
   .data-suggestions {
@@ -92,7 +92,7 @@
   }
 
   .data-pick {
-    @apply text-ink-2 hover:bg-panel h-9 w-full cursor-pointer rounded-xs border border-transparent px-2 text-left text-[15px] font-medium transition-colors duration-150;
+    @apply text-ink-2 hover:bg-panel h-9 w-full cursor-pointer rounded-xs border transition-chrome text-ui border-transparent px-2 text-left font-medium;
   }
 
   .data-pick[aria-pressed="true"],
@@ -101,11 +101,11 @@
   }
 
   .data-reason {
-    @apply text-muted mt-1 px-2 text-[13px] leading-snug;
+    @apply text-muted text-caption mt-1 px-2 leading-snug;
   }
 
   .data-refusal {
-    @apply text-danger text-[13px] empty:hidden;
+    @apply text-danger text-caption empty:hidden;
   }
 
   .data-title {
@@ -159,17 +159,7 @@
   }
 
   .data-paper .still-note {
-    @apply text-muted mt-2 hidden text-[13px];
-  }
-
-  .data-paper .still-note[data-still-note="failed"] {
-    @apply block;
-  }
-
-  @media (scripting: none) {
-    .data-paper .still-note {
-      @apply block;
-    }
+    @apply mt-2;
   }
 
   .data-search {
@@ -185,7 +175,7 @@
   }
 
   .data-field {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-11 min-w-0 flex-1 rounded-xs border px-3 text-[15px];
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-11 min-w-0 flex-1 text-ui rounded-xs border px-3;
   }
 
   .data-examples {
@@ -193,23 +183,17 @@
   }
 
   .data-example {
-    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex min-h-11 items-center border-t px-2 text-[15px] transition-colors duration-150;
+    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex min-h-11 transition-chrome text-ui items-center border-t px-2;
   }
 
   :is(.data-tab, .data-box, .data-button, .data-pick, .data-field, .data-example):focus-visible {
-    @apply outline-accent outline-2 outline-offset-2;
+    @apply focus-ring;
   }
 
   /* Phones and touch screens: every control a 44px press target, as on the desk. */
   @media (max-width: 640px), (pointer: coarse) {
     :is(.data-button, .data-pick) {
       @apply h-11;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :is(.data-tab, .data-button, .data-pick, .data-example) {
-      @apply transition-none;
     }
   }
 }

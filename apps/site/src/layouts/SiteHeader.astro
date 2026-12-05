@@ -24,21 +24,21 @@ const isCurrent = (href: string) => href.startsWith('/') && path.startsWith(href
 ---
 
 <header class="border-line border-b">
-  <div class="mx-auto flex h-14 max-w-[90rem] items-center gap-4 px-5 sm:gap-6 sm:px-6 lg:px-8">
+  <div class="page-container flex h-14 items-center gap-4 sm:gap-6">
     <a
       href="/"
       aria-label={`${site.name} home`}
       class="text-ink flex shrink-0 items-center gap-2 no-underline"
     >
       <BrandMarkAnimated class="size-5" />
-      <span class="text-[17px] font-bold tracking-tight max-[480px]:sr-only">{site.name}</span>
+      <span class="text-lead font-bold tracking-tight max-[480px]:sr-only">{site.name}</span>
     </a>
     <nav aria-label="Main" class="ml-auto flex items-center gap-3 text-sm sm:gap-6">
       {links.map((link) => (
         <a
           href={link.href}
           aria-current={isCurrent(link.href) ? "page" : undefined}
-          class="text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent no-underline transition-colors duration-150 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]"
+          class="text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-accent transition-chrome no-underline aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]"
         >
           {link.label}
         </a>
@@ -49,14 +49,14 @@ const isCurrent = (href: string) => href.startsWith('/') && path.startsWith(href
         stars={stars}
         className="max-sm:hidden"
       />
-      <a href={site.editorUrl} class="btn btn-secondary btn-sm max-[480px]:hidden">Open the editor</a>
+      <a href={site.editorUrl} class="btn btn-sm max-[480px]:hidden">Open the editor</a>
     </nav>
     <Search />
     <button
       type="button"
       data-theme-toggle
       aria-pressed="false"
-      class="border-line-control text-ink-2 hover:border-line-strong hover:text-ink grid size-8 shrink-0 place-items-center rounded-xs border transition-colors duration-150 pointer-coarse:size-11"
+      class="border-line-control text-ink-2 hover:border-line-strong hover:text-ink grid size-8 shrink-0 place-items-center rounded-xs border transition-chrome pointer-coarse:size-11"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4">
         <circle

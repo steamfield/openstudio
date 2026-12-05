@@ -4,35 +4,28 @@
  * only while motion is on). The control is the site's .btn .btn-sm; this
  * file only makes it 44px tall on a coarse pointer.
  */
+@reference "../../../styles/global.css";
+
 @layer components {
+  /* Shown by the player when the script starts, so it never sits still on the island before.
+     The arrow's tip is the point it aims with. */
   .demo-pointer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 2;
-    pointer-events: none;
-    /* Shown by the player when the script starts, so it never sits still on the island before. */
-    visibility: hidden;
-    /* The arrow's tip is the point it aims with. */
-    transform-origin: 1px 1px;
+    @apply pointer-events-none invisible absolute top-0 left-0 z-2 origin-[1px_1px];
   }
 
   .demo-pointer svg {
-    display: block;
-    overflow: visible;
+    @apply block overflow-visible;
   }
 
   .demo-pointer path {
-    fill: var(--color-ink);
-    stroke: var(--color-canvas);
-    stroke-width: 1.25px;
+    @apply fill-ink stroke-canvas stroke-[1.25px];
     stroke-linejoin: round;
   }
 
   /* The header's small outlined button (.btn .btn-sm in global.css), a touch target on a coarse pointer. */
   @media (pointer: coarse) {
     .btn.demo-control {
-      height: 44px;
+      @apply min-h-11;
     }
   }
 }

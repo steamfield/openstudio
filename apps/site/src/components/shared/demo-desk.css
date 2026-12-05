@@ -4,18 +4,12 @@
  * that. Controls are the editor's: 28px, square, `line-control` edges, the
  * pressed option filled with ink; 44px where the pointer is a finger. Nothing
  * here styles what OpenChart draws. The stage and its stills are demo-still.css.
- *
- * Layout the islands depend on (the chart host's fixed height, which keeps
- * OpenChart from sizing the chart to a host it is itself growing, and the
- * positioned root) is written as plain declarations, so it holds wherever the
- * file loads, Tailwind or not.
  */
 @reference "../../styles/global.css";
 
 @layer components {
   .demo-desk {
-    position: relative;
-    @apply grid gap-8 lg:grid-cols-12 lg:gap-0;
+    @apply relative grid gap-8 lg:grid-cols-12 lg:gap-0;
   }
 
   /*
@@ -32,25 +26,15 @@
    * tall enough for its chart's chrome above a readable plot, and the height
    * the live chart draws at. The still's box is the drawn height, so the
    * stage keeps its height when the chart replaces it; the stills are drawn
-   * at it too (`demoStills`).
+   * at it too (`demoStills`). The host's fixed height keeps OpenChart from
+   * sizing the chart to a host it is itself growing.
    */
   .demo-chart {
-    width: 100%;
-    height: var(--demo-host-narrow);
+    @apply h-(--demo-host-narrow) w-full sm:h-(--demo-host-wide);
   }
 
   .demo-desk .demo-fallback {
-    height: var(--demo-drawn-narrow);
-  }
-
-  @media (min-width: 40rem) {
-    .demo-chart {
-      height: var(--demo-host-wide);
-    }
-
-    .demo-desk .demo-fallback {
-      height: var(--demo-drawn-wide);
-    }
+    @apply h-(--demo-drawn-narrow) sm:h-(--demo-drawn-wide);
   }
 
   .demo-panel {
@@ -58,7 +42,7 @@
   }
 
   .demo-part {
-    @apply text-ink font-sans text-[15px] font-semibold;
+    @apply text-ink text-ui font-sans font-semibold;
   }
 
   .demo-fields {
@@ -71,25 +55,19 @@
 
   /* A group of options named by its legend; the legend sits outside the flex flow, so it keeps its own gap. */
   .demo-fieldset {
-    @apply m-0 min-w-0 border-0 p-0;
+    @apply min-w-0;
   }
 
   .demo-fieldset > legend {
-    @apply mb-1.5 p-0;
+    @apply mb-1.5;
   }
 
   .demo-label {
-    @apply text-ink-2 text-[13px] font-medium;
+    @apply text-ink-2 text-caption font-medium;
   }
 
   .demo-input {
-    @apply border-line-control bg-canvas text-ink h-7 w-full rounded-xs border px-2 text-[14px] disabled:opacity-100;
-  }
-
-  .demo-input:focus-visible,
-  .demo-option:focus-visible,
-  .demo-undo:focus-visible {
-    @apply outline-accent outline-2 outline-offset-2;
+    @apply border-line-control bg-canvas text-ink h-7 w-full rounded-xs border px-2 text-sm disabled:opacity-100;
   }
 
   .demo-input[aria-invalid="true"] {
@@ -97,11 +75,11 @@
   }
 
   .demo-error {
-    @apply text-danger text-[13px];
+    @apply text-danger text-caption;
   }
 
   .demo-hint {
-    @apply text-muted text-[15px];
+    @apply text-muted text-ui;
   }
 
   .demo-options {
@@ -109,7 +87,7 @@
   }
 
   .demo-option {
-    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-7 items-center rounded-xs border px-3 text-[14px] transition-colors duration-150 disabled:hover:bg-canvas motion-reduce:transition-none;
+    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-7 items-center transition-chrome rounded-xs border px-3 text-sm disabled:hover:bg-canvas;
   }
 
   .demo-option[aria-pressed="true"],
@@ -123,7 +101,7 @@
 
   /* At least 32px; a long label wraps inside it rather than out of it. */
   .demo-undo {
-    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center rounded-xs border px-3 py-1 text-left text-[13px] font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center text-caption rounded-xs border px-3 py-1 text-left font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
   }
 
   @media (pointer: coarse) {

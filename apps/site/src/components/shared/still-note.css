@@ -1,0 +1,22 @@
+/*
+ * The still note (StillNote.tsx): in the server HTML but hidden, so it takes no
+ * space while the live chart loads. It shows without JavaScript, and once the
+ * island marks the live chart failed. Each section sets its own margin above it.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .still-note {
+    @apply text-muted text-caption hidden;
+  }
+
+  .still-note[data-still-note="failed"] {
+    @apply block;
+  }
+
+  @media (scripting: none) {
+    .still-note {
+      @apply block;
+    }
+  }
+}
