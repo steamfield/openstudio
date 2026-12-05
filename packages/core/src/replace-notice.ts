@@ -1,4 +1,4 @@
-/** The notice a replace gives about the columns the new data lacks. */
+/** The notice a replace gives about missing columns and taken derived output names. */
 
 import type { StudioProjectV2 } from './project-format/types';
 import { type BrokenStep, brokenSteps } from './recipe/broken';
@@ -19,8 +19,21 @@ function missedColumns(steps: readonly BrokenStep[]): string[] {
 /** "The new data has no Region column. 1 recipe step is broken: remap or remove it." */
 function brokenStepsSentence(steps: readonly BrokenStep[]): string | null {
   const columns = missedColumns(steps);
-  if (!columns.length) return null;
-  const lacking = `The new data has no ${namesText(columns)} ${columns.length === 1 ? 'column' : 'columns'}.`;
+  const taken = [...new Set(steps.flatMap((step) => step.taken))];
+  if (!columns.length && !taken.length) return null;
+  const problems = [
+    ...(columns.length
+      ? [
+          `The new data has no ${namesText(columns)} ${columns.length === 1 ? 'column' : 'columns'}.`,
+        ]
+      : []),
+    ...(taken.length
+      ? [
+          `${namesText(taken)} ${taken.length === 1 ? 'is now a source column' : 'are now source columns'}.`,
+        ]
+      : []),
+  ];
+  const lacking = problems.join(' ');
   return steps.length === 1
     ? `${lacking} 1 recipe step is broken: remap or remove it.`
     : `${lacking} ${steps.length} recipe steps are broken: remap or remove them.`;
@@ -43,9 +56,8 @@ function removedSentence(columns: readonly string[]): string | null {
 }
 
 /**
- * What a replace says about the columns it found `missing`: the recipe steps they broke (Data
- * steps, then Columns steps), then the columns nothing read, which were removed. Undefined when
- * nothing was missing.
+ * Describes missing source columns and taken derived outputs: broken Data steps, broken Columns
+ * steps, then removed columns nothing read. Undefined when no notice is needed.
  */
 export function replaceNotice(next: StudioProject, missing: readonly string[]): string | undefined {
   const broken = brokenSteps(next.source, next.recipe);

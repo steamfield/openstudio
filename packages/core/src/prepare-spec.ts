@@ -6,13 +6,18 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
-import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
+import {
+  hiddenColumns,
+  keepsBrokenSteps,
+  lastGoodRows,
+  withoutColumns,
+  writtenColumns,
+} from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
-import { kindOf } from './recipe/kinds';
 import type { StepShape } from './recipe/kinds/types';
-import { groupsRows } from './recipe/order';
+import { checkStepOrder, isDerive } from './recipe/order';
 import { runRecipe } from './recipe/run';
-import { checkRecipeFields } from './recipe/step-fields';
+import { recipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
 import type { SupportedSpec } from './spec-kind';
@@ -31,77 +36,32 @@ function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
   return period ? { kind, groupby, field, op, period } : { kind, groupby, field, op };
 }
 
-/**
- * The columns, field metadata and row identity the recipe's stacks leave for its summary and the
- * chart. Without a stack these are the source's columns and fields, and no identity.
- */
-interface StackedShape extends StepShape {
-  /** The key and value columns the stacks write, in recipe order. */
-  written: string[];
-}
-
-/** What the stacks before the summary leave, walking them in recipe order. */
-function stackedShape(project: StudioProjectV2, recipe: readonly RecipeStep[]): StackedShape {
-  let shape: StackedShape = {
-    columns: new Set(project.source.flatMap(Object.keys)),
-    fields: project.sourceFields,
-    written: [],
-  };
-  const context = {
-    source: project.source,
-    sourceKey: project.sourceKey,
-    stackKeys: new Set<string>(),
-  };
-  for (const step of recipe) {
-    if (groupsRows(step)) break;
-    const kind = kindOf(step);
-    const after = kind.after(step, shape, context);
-    shape = { ...after, written: [...shape.written, ...kind.writes(step, context)] };
-  }
-  return shape;
-}
-
+/** Preserve authored summary metadata, discarding old derived outputs before adding current ones. */
 function preparedFields(
   project: StudioProjectV2,
+  recipe: readonly RecipeStep[],
   summary: PreparedSummary | undefined,
-  stacked: StackedShape,
+  shape: StepShape,
 ): Record<string, FieldMetadata> | undefined {
-  if (!summary) return stacked.fields;
-  // Deliberate edits keep their meaning until the author changes the aggregation.
-  if (summary.unchanged) return project.spec.fields;
-  const { step, outputField, groupKey } = summary;
-  const measure: FieldMetadata =
-    step.op === 'count'
-      ? { type: 'number', unit: 'rows', measure: 'row-count' }
-      : { ...stacked.fields?.[step.field], type: 'number' };
+  if (!summary?.unchanged) return shape.fields;
+  const previous = new Set(writtenColumns(project.source, project.recipe.filter(isDerive)));
+  const derived = writtenColumns(project.source, recipe.filter(isDerive));
+  if (!previous.size && !derived.length) return project.spec.fields;
   return Object.fromEntries([
-    ...step.groupby.map((key) => [key, stacked.fields?.[key] ?? {}]),
-    [outputField, measure],
-    [groupKey, { type: 'text', role: 'identity' }],
+    ...Object.entries(project.spec.fields ?? {}).filter(([name]) => !previous.has(name)),
+    ...derived.map((name) => [name, shape.fields?.[name] ?? { type: 'number' }]),
   ]);
-}
-
-function preparedIdentity(
-  { spec, sourceKey }: StudioProjectV2,
-  summary: PreparedSummary | undefined,
-  stacked: StackedShape,
-): string | undefined {
-  // A stack repeats the source key once per folded column, so its own identity takes over.
-  if (!summary) return stacked.identity ?? sourceKey;
-  if (!summary.unchanged) return summary.groupKey;
-  if (!('type' in spec)) return spec.encoding.key?.field;
-  return spec.type === 'table' ? spec.rowKey : undefined;
 }
 
 function withPreparedRows(
   project: StudioProjectV2,
   data: DataRow[],
-  summary: PreparedSummary | undefined,
   available: ReadonlySet<string>,
-  stacked: StackedShape,
+  shape: StepShape,
+  written: readonly string[],
 ): SupportedSpec {
-  const spec = { ...project.spec, data, fields: preparedFields(project, summary, stacked) };
-  const identity = preparedIdentity(project, summary, stacked);
+  const spec = { ...project.spec, data, fields: shape.fields };
+  const identity = shape.identity;
   if (!('type' in spec)) {
     spec.encoding = { ...spec.encoding };
     if (identity && !columnsFold(spec)) spec.encoding.key = { field: identity, type: 'nominal' };
@@ -110,13 +70,9 @@ function withPreparedRows(
   }
   if (spec.type !== 'table') return spec;
   const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
-  for (const key of stacked.written)
+  for (const key of written)
     if (available.has(key) && !columns.some((column) => column.key === key))
       columns.push({ key, label: key, sortable: true });
-  if (summary && !columns.some(({ key }) => key === summary.outputField)) {
-    const key = summary.outputField;
-    columns.push({ key, label: key, sortable: true });
-  }
   return { ...spec, rowKey: identity, columns };
 }
 
@@ -174,9 +130,10 @@ function checkVisualization(
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
+  checkStepOrder(recipe);
   if (keepsBrokenSteps(project, recipe))
     return { ...project.spec, data: lastGoodRows(project, recipe) };
-  checkRecipeFields(project.source, recipe, project.sourceFields);
+
   const step = summaryOf(recipe);
   const summary = step && {
     step,
@@ -184,15 +141,18 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     outputField: summaryField(project.source, step),
     unchanged: JSON.stringify(step) === JSON.stringify(summaryOf(project.recipe)),
   };
+  const { final } = recipeShape(project.source, recipe, project.sourceFields, project.sourceKey);
   const hidden = hiddenColumns(project);
   const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
-  const stacked = stackedShape(project, recipe);
-  const available = new Set(
-    (summary ? [...summary.step.groupby, summary.outputField] : [...stacked.columns]).filter(
-      (column) => !hidden.has(column),
-    ),
+  const shape = { ...final, fields: preparedFields(project, recipe, summary, final) };
+  const available = new Set([...final.columns].filter((column) => !hidden.has(column)));
+  const spec = withPreparedRows(
+    project,
+    data,
+    available,
+    shape,
+    writtenColumns(project.source, recipe),
   );
-  const spec = withPreparedRows(project, data, summary, available, stacked);
   checkVisualization(project, spec, summary, available);
   return spec;
 }

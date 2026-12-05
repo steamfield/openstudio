@@ -10,19 +10,39 @@ import type { FieldMeta, StepShape } from './kinds/types';
 import type { RecipeStep } from './types';
 
 /**
- * Checks that each step of `recipe` reads columns available at its point in the recipe.
- * @throws {ProjectFormatError} With the step's sentence: "The filter field is missing from the
- *   source.", "The sort field is missing from the source.", "The stacked columns are missing
- *   from the source.", the heading sentence for a stack's names, or the summary's grouping
- *   sentence.
- * @throws TypeError when a stacked column has no type metadata and a cell cannot be converted to text.
+ * Walks the recipe once, returning the shape after each step and at its end.
+ * @throws ProjectFormatError when a step reads a missing column or writes a taken name.
+ * @throws TypeError when a stacked cell cannot be converted to text to infer its type.
+ */
+export function recipeShape(
+  source: DataRow[],
+  recipe: readonly RecipeStep[],
+  fields?: FieldMeta,
+  sourceKey?: string,
+): { shapes: StepShape[]; final: StepShape } {
+  let final: StepShape = {
+    columns: new Set(source.flatMap(Object.keys)),
+    fields,
+    identity: sourceKey,
+  };
+  const shapes: StepShape[] = [];
+  const context = { source, sourceKey, stackKeys: new Set<string>() };
+  for (const step of recipe) {
+    final = kindOf(step).after(step, final, context);
+    shapes.push(final);
+  }
+  return { shapes, final };
+}
+
+/**
+ * Checks that each recipe step reads available columns and writes allowed names.
+ * @throws ProjectFormatError with the step kind's refusal sentence.
+ * @throws TypeError when a stacked cell cannot be converted to text to infer its type.
  */
 export function checkRecipeFields(
   source: DataRow[],
   recipe: readonly RecipeStep[],
   fields?: FieldMeta,
 ): void {
-  let shape: StepShape = { columns: new Set(source.flatMap(Object.keys)), fields };
-  const context = { source, stackKeys: new Set<string>() };
-  for (const step of recipe) shape = kindOf(step).after(step, shape, context);
+  recipeShape(source, recipe, fields);
 }
