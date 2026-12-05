@@ -1,6 +1,7 @@
 /** Derive operations through the registry, preparation, refusals and named undo history. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { after } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
 import { ProjectFormatError } from '../errors';
 import { recordOperation, undoHistory, undoLabel } from '../history';
@@ -40,7 +41,7 @@ function expectDerived(
   data: DataRow[],
   label: string,
   options: { id?: string; notice?: string } = {},
-): void {
+): StudioProject {
   const result = run(start, 'recipe.derive', {
     transform,
     ...(options.id === undefined ? {} : { id: options.id }),
@@ -61,6 +62,7 @@ function expectDerived(
   );
   expect(undoLabel(history)).toBe(label);
   expect(undoHistory(history)).toEqual({ past: [], present: start, future: [{ project, label }] });
+  return result.project;
 }
 
 it.each<[string, DeriveTransform, string, DataRow[]]>([
@@ -189,7 +191,7 @@ it('keeps a chart encoding that reads the edited derived column', () => {
     calculate: { op: '+', field: 'Rate', value: 1 },
     as: 'Margin',
   };
-  expectDerived(
+  const result = expectDerived(
     chosen.project,
     transform,
     [{ ...first, transform }],
@@ -197,7 +199,7 @@ it('keeps a chart encoding that reads the edited derived column', () => {
     'Edit the step “Derived: Margin = Rate + 1”',
     { id: 'first' },
   );
-  expect(chartOf(chosen.project.spec)?.encoding.y).toEqual({
+  expect(chartOf(result.spec)?.encoding.y).toEqual({
     field: 'Margin',
     type: 'quantitative',
   });
@@ -210,18 +212,22 @@ it.each([
   const input = { id, transform: calculation };
   expect(() =>
     operations['recipe.derive'].run(start, input, { now: () => 0, newId: () => 'unused' }),
-  ).toThrow(new OperationRefusedError('That derived step is no longer in the recipe.'));
+  ).toThrow(new OperationRefusedError(`There is no derived step “${id}” in the recipe.`));
   const result = run(start, 'recipe.derive', input);
   expect(result.ok ? undefined : result.cause).toBeInstanceOf(OperationRefusedError);
   expect(result).toEqual({
     ok: false,
     reason: 'refused',
-    message: 'That derived step is no longer in the recipe.',
+    message: `There is no derived step “${id}” in the recipe.`,
   });
 });
 
 it('refuses reading a hidden column before preparation even when the output name is taken', () => {
-  const start = { ...table, columns: { Rate: { hidden: true } } };
+  const chart = after(table, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Cost'] },
+  });
+  const start = after(chart, 'data.setColumnHidden', { column: 'Rate', hidden: true });
   const input = { transform: { calculate: { op: '+', field: 'Rate', value: 1 }, as: 'Cost' } };
   const message = 'Rate is hidden. Show it before deriving from it.';
   expect(() =>
@@ -295,7 +301,11 @@ it('parses only the optional id and the supported transform', () => {
 });
 
 it('allows an unread hidden column and a similar untaken output name', () => {
-  const start = { ...table, columns: { Cost: { hidden: true } } };
+  const chart = after(table, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Rate'] },
+  });
+  const start = after(chart, 'data.setColumnHidden', { column: 'Cost', hidden: true });
   const transform: DeriveTransform = {
     calculate: { op: '+', field: 'Rate', value: 1 },
     as: 'Rates',
@@ -304,7 +314,7 @@ it('allows an unread hidden column and a similar untaken output name', () => {
     start,
     transform,
     [{ id: 'phase-3-id', owner: 'data', kind: 'derive', transform }],
-    rows.map(({ Cost: _cost, ...row }) => ({ ...row, Rates: row.Rate + 1 })),
+    start.spec.data.map((row) => ({ ...row, Rates: Number(row.Rate) + 1 })),
     'Add the step “Derived: Rates = Rate + 1”',
   );
 });
@@ -389,5 +399,127 @@ it('formats thousands in the prepared row notice', () => {
     [data[0], data[1], data[1000]],
     'Add the step “Derived: thinned to 3 points”',
     { notice: '1,001 → 3 prepared rows' },
+  );
+});
+
+it('makes a newly derived column available to chart encodings', () => {
+  const derived = after(table, 'recipe.derive', { transform: calculation });
+  const result = after(derived, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Margin'] },
+  });
+  expect(chartOf(result.spec)?.encoding.y).toEqual({ field: 'Margin', type: 'quantitative' });
+  expect(result.spec.data).toEqual(
+    rows.map((row, index) => ({ ...row, Margin: [8, 24, 16][index] })),
+  );
+  expect(result.recipe).toEqual([{ ...first, id: 'phase-3-id' }]);
+});
+
+it('refuses changing an output name used by the chart before preparation', () => {
+  const derived = prepareProject(table, [first]);
+  const chart = after(derived, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Margin'] },
+  });
+  const input = { id: 'first', transform: { ...calculation, as: 'Rate' } };
+  const result = run(chart, 'recipe.derive', input);
+  expect(result.ok ? undefined : result.cause).toBeInstanceOf(OperationRefusedError);
+  expect(result).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Margin is used by the chart. Keep the name, or choose another field first.',
+  });
+});
+
+it('allows renaming a derived output the chart does not encode', () => {
+  const chart = after(prepareProject(table, [first]), 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Rate'] },
+  });
+  const transform: DeriveTransform = { ...calculation, as: 'Profit' };
+  expectDerived(
+    chart,
+    transform,
+    [{ ...first, transform }],
+    rows.map((row, index) => ({ ...row, Profit: [8, 24, 16][index] })),
+    'Edit the step “Derived: Profit = Rate − Cost”',
+    { id: 'first' },
+  );
+});
+
+it.each([
+  ['', 'Name the new column.'],
+  [' ', 'Name the new column.'],
+  ['__proto__', 'Choose another name for the new column.'],
+])('refuses invalid output name %j through the operation', (name, message) => {
+  const result = run(table, 'recipe.derive', { transform: { ...calculation, as: name } });
+  expect(result.ok ? undefined : result.cause).toBeInstanceOf(ProjectFormatError);
+  expect(result).toEqual({ ok: false, reason: 'refused', message });
+});
+
+/** A chart holding d after the source loses Cost, with an optional later step to edit. */
+function brokenDeriveChart(withLater = false): StudioProject {
+  const later: RecipeStep = {
+    id: 'later',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: 'abs', field: 'Rate' }, as: 'More' },
+  };
+  const prepared = prepareProject(table, [{ ...first, id: 'd' }, ...(withLater ? [later] : [])]);
+  const chart = after(prepared, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Date'], values: ['Rate'] },
+  });
+  return after(chart, 'data.replaceData', {
+    imported: {
+      rows: rows.map(({ Cost: _cost, ...row }, index) => ({ ...row, _rowId: `r${index}` })),
+      fields: { Date: 'date', Region: 'text', Rate: 'number' },
+      key: '_rowId',
+    },
+    mapping: {},
+  });
+}
+
+it.each<[string, boolean, DeriveTransform, string]>([
+  [
+    'new numeric read',
+    false,
+    { calculate: { op: 'abs', field: 'Region' }, as: 'More' },
+    'Region must be a number column for this derived step.',
+  ],
+  [
+    'new taken name',
+    false,
+    { calculate: { op: 'abs', field: 'Rate' }, as: 'Rate' },
+    'Rate is already a column. Choose another name.',
+  ],
+  [
+    'edited numeric read',
+    true,
+    { calculate: { op: 'abs', field: 'Region' }, as: 'More' },
+    'Region must be a number column for this derived step.',
+  ],
+  [
+    'edited taken name',
+    true,
+    { calculate: { op: 'abs', field: 'Rate' }, as: 'Rate' },
+    'Rate is already a column. Choose another name.',
+  ],
+])('checks the %s while a held derive step lacks Cost', (_name, edit, transform, message) => {
+  const start = brokenDeriveChart(edit);
+  const result = run(start, 'recipe.derive', { transform, ...(edit ? { id: 'later' } : {}) });
+  expect(result.ok ? undefined : result.cause).toBeInstanceOf(ProjectFormatError);
+  expect(result).toEqual({ ok: false, reason: 'refused', message });
+});
+
+it('records a valid derive beside a held broken step and keeps last good rows', () => {
+  const start = brokenDeriveChart();
+  const transform: DeriveTransform = { calculate: { op: 'abs', field: 'Rate' }, as: 'More' };
+  expectDerived(
+    start,
+    transform,
+    [...start.recipe, { id: 'phase-3-id', owner: 'data', kind: 'derive', transform }],
+    rows.map(({ Cost: _cost, ...row }, index) => ({ ...row, Margin: [8, 24, 16][index] })),
+    'Add the step “Derived: More = abs(Rate)”',
   );
 });

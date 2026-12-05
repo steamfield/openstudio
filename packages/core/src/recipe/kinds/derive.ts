@@ -8,6 +8,7 @@ import type {
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { fieldType } from '../../document';
 import { ProjectFormatError } from '../../errors';
+import { RESERVED_HEADINGS } from '../../import/table';
 import { OperationInputError } from '../../operations/types';
 import { parseTransform, ROW_PRESERVING_KEYS } from '../transform-parse';
 import {
@@ -200,7 +201,7 @@ function checkReads(reads: TransformRead[], before: StepShape, context: StepCont
 
 /**
  * The derive step kind.
- * @throws ProjectFormatError from after when a read is missing, its type is incompatible or an output name is taken.
+ * @throws ProjectFormatError from after when a read is missing, its type is incompatible or an output name is blank, reserved or taken.
  * @throws TypeError from after when a cell cannot be converted to text to infer its type.
  * @throws Error from run when OpenChart cannot run the transform.
  */
@@ -218,6 +219,9 @@ export const deriveKind: StepKind<StepOf<'derive'>> = {
     const writes = transformWrites(step.transform);
     const taken = new Set(before.columns);
     for (const { name } of writes) {
+      if (!name.trim()) throw new ProjectFormatError('Name the new column.');
+      if (RESERVED_HEADINGS.has(name))
+        throw new ProjectFormatError('Choose another name for the new column.');
       if (taken.has(name))
         throw new ProjectFormatError(`${name} is already a column. Choose another name.`);
       taken.add(name);
