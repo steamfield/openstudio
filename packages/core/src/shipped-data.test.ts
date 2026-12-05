@@ -120,3 +120,19 @@ it('describes offered columns separately from those staying in the project', () 
     text: 'the Year and Rate columns, 2 rows. The Note column stays in this project. Get the data also offers the Region column.',
   });
 });
+
+it('ships chart columns and rows when a transform key is unknown', () => {
+  const project = filteredPublication();
+  const spec = { ...project.spec, transform: JSON.parse('[{"sample":3}]') };
+  expect(chartColumns(spec)).toEqual(['Year', 'Rate']);
+  expect(shippedData({ ...project, spec })).toEqual({
+    columns: ['Year', 'Rate'],
+    offerableColumns: ['Year', 'Rate', 'Region', 'Note'],
+    rows: [
+      { Year: '2023', Rate: 0.2 },
+      { Year: '2025', Rate: 0.3 },
+    ],
+    withheld: ['Region', 'Note'],
+    getTheData: null,
+  });
+});
