@@ -264,6 +264,36 @@ function holdClock() {
 }
 
 /**
+ * Presses `target` from the keyboard, as a keyboard reader would. Under a held
+ * clock a click won't do: Vitest moves fake timers on in real time while a
+ * click waits for its element, so the script would type on during the press.
+ * A key press acts at once.
+ */
+async function pressByKeyboard(target: Locator): Promise<void> {
+  (target.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
+}
+
+/**
+ * Moves the held clock on 10 ms at a time, letting each step's render land
+ * before the next, until `field` shows `text`. The clock then stands on that
+ * keystroke. A condition wait would move it 50 ms per check whether or not the
+ * last keystroke had rendered yet, so on a slow host it could pass the next one.
+ */
+async function typedUpTo(field: Locator, text: string): Promise<void> {
+  const input = field.element() as HTMLInputElement;
+  const deadline = performance.now() + 5_000;
+  while (input.value !== text) {
+    if (performance.now() > deadline)
+      throw new Error(`The field reads "${input.value}", never "${text}".`);
+    await vi.advanceTimersByTimeAsync(10);
+    // Two frames: the keystroke's state update commits before the next step.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+/**
  * Resolves once the browser reports `element` entering or leaving the
  * viewport. Observers are told in the order they were made, so the player's
  * own observer has heard of the change by then.
@@ -398,7 +428,7 @@ describe('the demo pointer player', () => {
     await render(<Fixture label="Fresh" timing={TYPING} fresh />);
     const fresh = island('Fresh');
     // Every scripted step re-renders the island; the script carries on through them, typing as it goes.
-    await expect.element(fresh.getByRole('textbox', { name: 'Title' })).toHaveValue('R');
+    await typedUpTo(fresh.getByRole('textbox', { name: 'Title' }), 'R');
     expect(seen(fresh)).toEqual(view(FIRST_LETTER));
     await vi.advanceTimersByTimeAsync(10_000);
     await expect.element(control(fresh, 'Replay demo')).toBeVisible();
@@ -430,9 +460,9 @@ describe('the demo pointer player', () => {
     await render(<Fixture label="Pressed" timing={TYPING} />);
     const pressed = island('Pressed');
     const field = pressed.getByRole('textbox', { name: 'Title' });
-    await expect.element(field).toHaveValue('R');
+    await typedUpTo(field, 'R');
 
-    await userEvent.click(pressed.getByRole('button', { name: 'Line' }));
+    await pressByKeyboard(pressed.getByRole('button', { name: 'Line' }));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(seen(pressed)).toEqual(view({ ...FIRST_LETTER, chartType: 'Line' }));
     await expect.element(control(pressed, 'Replay demo')).toBeVisible();
@@ -454,7 +484,7 @@ describe('the demo pointer player', () => {
     const swiped = island('Swiped');
     await userEvent.click(control(swiped, 'Play demo'));
     const field = swiped.getByRole('textbox', { name: 'Title' });
-    await expect.element(field).toHaveValue('R');
+    await typedUpTo(field, 'R');
 
     await touch(swiped.getByRole('button', { name: 'Line' }).element(), 80);
     await vi.advanceTimersByTimeAsync(200);
@@ -584,7 +614,7 @@ describe('the demo pointer player', () => {
       </>,
     );
     const scrolled = island('Scrolled');
-    await expect.element(scrolled.getByRole('textbox', { name: 'Title' })).toHaveValue('R');
+    await typedUpTo(scrolled.getByRole('textbox', { name: 'Title' }), 'R');
 
     const gone = whenInViewport(scrolled.element(), false);
     window.scrollTo(0, 2500);
@@ -604,7 +634,7 @@ describe('the demo pointer player', () => {
     holdClock();
     await render(<Fixture label="Backgrounded" timing={TYPING} />);
     const backgrounded = island('Backgrounded');
-    await expect.element(backgrounded.getByRole('textbox', { name: 'Title' })).toHaveValue('R');
+    await typedUpTo(backgrounded.getByRole('textbox', { name: 'Title' }), 'R');
 
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
@@ -670,9 +700,9 @@ describe('the demo pointer player', () => {
     await render(<Fixture label="Paused" timing={TYPING} />);
     const paused = island('Paused');
     const field = paused.getByRole('textbox', { name: 'Title' });
-    await expect.element(field).toHaveValue('R');
+    await typedUpTo(field, 'R');
 
-    await userEvent.click(control(paused, 'Pause demo'));
+    await pressByKeyboard(control(paused, 'Pause demo'));
     await expect.element(control(paused, 'Play demo')).toBeVisible();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(seen(paused)).toEqual(view(FIRST_LETTER));
