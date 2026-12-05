@@ -16,7 +16,15 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { DATA_SAMPLE_CSV, DATA_SCRIPT, DATA_STILLS, DATA_TITLE } from '../../../landing/data';
+import {
+  DATA_EDITED_CSV,
+  DATA_SAMPLE_CSV,
+  DATA_SCRIPT,
+  DATA_SOURCE,
+  DATA_STILLS,
+  DATA_SUBTITLE,
+  DATA_TITLE,
+} from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { DataDemo } from './DataDemo';
@@ -34,7 +42,6 @@ const QUICK: Partial<DemoTiming> = {
   settleTimeoutMs: 600_000,
 };
 const TARGETS = DATA_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
-const WIDE = DATA_STILLS[0];
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
   { name: 'Column', reason: 'Compares seats by party in upright columns' },
@@ -95,6 +102,18 @@ function seen(demo: Locator) {
           .getByRole('textbox', { name: 'Title', includeHidden: true })
           .query() as HTMLInputElement | null
       )?.value ?? null,
+    subtitle:
+      (
+        demo
+          .getByRole('textbox', { name: 'Subtitle', includeHidden: true })
+          .query() as HTMLInputElement | null
+      )?.value ?? null,
+    source:
+      (
+        demo
+          .getByRole('textbox', { name: 'Source', includeHidden: true })
+          .query() as HTMLInputElement | null
+      )?.value ?? null,
     chart: shownChart(demo)?.getAttribute('aria-label') ?? null,
   };
 }
@@ -103,9 +122,28 @@ function seen(demo: Locator) {
 function chartText(demo: Locator): string {
   const texts = [...(shownChart(demo)?.querySelectorAll('text') ?? [])];
   return texts
-    .map((text) => text.textContent)
+    .map((text) =>
+      text.querySelector('tspan')
+        ? [...text.querySelectorAll('tspan')].map((line) => line.textContent).join(' ')
+        : text.textContent,
+    )
     .join(' ')
     .replace(/\s+/g, ' ');
+}
+
+/** Categories run down the page in Bar and across the page in Column. */
+function categoryDirection(demo: Locator): 'horizontal' | 'vertical' {
+  const first = chart(demo)
+    .getByText('Social Democrats', { exact: true })
+    .element()
+    .getBoundingClientRect();
+  const last = chart(demo)
+    .getByText('Independents', { exact: true })
+    .element()
+    .getBoundingClientRect();
+  const dx = (last.left + last.right - first.left - first.right) / 2;
+  const dy = (last.top + last.bottom - first.top - first.bottom) / 2;
+  return Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
 }
 
 /** The chart's drawn size in CSS pixels, its height rounded to the still's whole pixels. */
@@ -135,7 +173,7 @@ async function playUntil(locator: Locator) {
 async function playedDemo(label = 'Data demo') {
   holdClock();
   await render(
-    <section aria-label={label}>
+    <section aria-label={label} style={{ paddingInline: 20 }}>
       <DataDemo timing={QUICK} />
     </section>,
   );
@@ -148,7 +186,7 @@ async function playedDemo(label = 'Data demo') {
 /** The island's server markup with the build-time chart in its slot, as Data.astro renders it, unhydrated. */
 function showServerRender(label: string): Locator {
   const end = endData();
-  const picked = pickedChart(readPaste(end.text), end.picked, end.title);
+  const picked = pickedChart(readPaste(end.text), end.picked, end);
   if (!picked?.ok) throw new Error('The sample makes no chart.');
   const { project } = picked;
   const stills = DATA_STILLS.map(
@@ -158,7 +196,7 @@ function showServerRender(label: string): Locator {
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
-    <section aria-label={label}>
+    <section aria-label={label} style={{ paddingInline: 20 }}>
       <DataDemo>{slot}</DataDemo>
     </section>,
   ).replace(slot, stills);
@@ -176,18 +214,98 @@ afterEach(() => {
 });
 
 describe('the data demo', () => {
-  test("after a full play the sample's column types and core's three suggestions show, and Bar is drawn under the title the script typed", async () => {
+  test('after a full play the edited sample draws as Donut with its title, subtitle and source', async () => {
     const error = vi.spyOn(console, 'error');
-    const demo = await playedDemo();
+    holdClock();
+    await render(
+      <section aria-label="Data beats">
+        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+      </section>,
+    );
+    const demo = region('Data beats');
+    const advanceUntil = async (ready: () => boolean, ms = 100) => {
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(ms);
+          return ready();
+        })
+        .toBe(true);
+    };
+    await advanceUntil(() => seen(demo).text === DATA_SAMPLE_CSV);
+    expect(seen(demo).columns).toBe('party is text, seats is a number');
+    expect(seen(demo).suggestions).toEqual(
+      SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: false })),
+    );
+    await advanceUntil(
+      () => shownChart(demo)?.getAttribute('aria-label')?.startsWith('Bar chart showing ') ?? false,
+    );
+    await expect
+      .element(chart(demo))
+      .toHaveAccessibleName('Bar chart showing What does your data show? (6 data points)');
+    await expect
+      .element(chart(demo).getByText('What does your data show?', { exact: true }))
+      .toBeVisible();
+    await expect.poll(() => categoryDirection(demo)).toBe('vertical');
+    for (const [party, partial, full] of [
+      ['Conservatives', '8', '86'],
+      ['Greens', '5', '53'],
+    ]) {
+      await advanceUntil(() => seen(demo).text.includes(`${party},${partial}\n`), 25);
+      await expect
+        .element(chart(demo).getByLabelText(`${party}: ${partial}`, { exact: true }))
+        .toBeInTheDocument();
+      await advanceUntil(() => seen(demo).text.includes(`${party},${full}\n`), 25);
+      await expect
+        .element(chart(demo).getByLabelText(`${party}: ${full}`, { exact: true }))
+        .toBeInTheDocument();
+    }
+    await advanceUntil(
+      () =>
+        demo
+          .getByRole('button', { name: 'Column', exact: true })
+          .element()
+          .getAttribute('aria-pressed') === 'true',
+    );
+    await expect.poll(() => categoryDirection(demo)).toBe('horizontal');
+    await expect.element(chart(demo)).toHaveAccessibleName(/^Bar chart showing /);
+    await expect
+      .element(chart(demo).getByLabelText('Conservatives: 86', { exact: true }))
+      .toBeInTheDocument();
+    await expect
+      .element(chart(demo).getByLabelText('Greens: 53', { exact: true }))
+      .toBeInTheDocument();
+    await advanceUntil(
+      () => shownChart(demo)?.getAttribute('aria-label')?.startsWith('Pie chart showing ') ?? false,
+    );
+    for (const [key, full] of [
+      ['title', DATA_TITLE],
+      ['subtitle', DATA_SUBTITLE],
+      ['source', DATA_SOURCE],
+    ] as const) {
+      await advanceUntil(() => (seen(demo)[key]?.length ?? 0) > 3);
+      const partial = seen(demo)[key];
+      expect(partial).not.toBe(full);
+      await expect.element(chart(demo).getByText(partial ?? '', { exact: true })).toBeVisible();
+      await advanceUntil(() => seen(demo)[key] === full);
+      await expect.poll(() => chartText(demo)).toContain(full);
+    }
+    await playUntil(demo.getByRole('button', { name: 'Replay demo' }));
 
     expect(seen(demo)).toEqual({
       tab: 'Paste a table',
-      text: DATA_SAMPLE_CSV,
+      text: DATA_EDITED_CSV,
       columns: 'party is text, seats is a number',
-      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: entry.name === 'Bar' })),
+      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({
+        ...entry,
+        picked: entry.name === 'Donut',
+      })),
       title: DATA_TITLE,
-      chart: `Bar chart showing ${DATA_TITLE} (6 data points)`,
+      subtitle: DATA_SUBTITLE,
+      source: DATA_SOURCE,
+      chart: `Pie chart showing ${DATA_TITLE} with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)`,
     });
+    await expect.poll(() => chartText(demo)).toContain(DATA_SUBTITLE);
+    await expect.poll(() => chartText(demo)).toContain(DATA_SOURCE);
     expect(error).not.toHaveBeenCalled();
   });
 
@@ -196,8 +314,17 @@ describe('the data demo', () => {
     const server = showServerRender('Server data');
     expect(seen(demo)).toEqual(seen(server));
     expect(chartText(demo)).toBe(chartText(server));
-    expect(chartSize(demo)).toEqual({ width: WIDE.width, height: WIDE.height });
-    expect(chartSize(server)).toEqual({ width: WIDE.width, height: WIDE.height });
+    for (const still of DATA_STILLS) {
+      await page.viewport(still.id === 'wide' ? 1280 : 390, 900);
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(500);
+          return chartSize(demo);
+        })
+        .toEqual({ width: still.width, height: still.height });
+      expect(chartSize(server)).toEqual({ width: still.width, height: still.height });
+      expect(chartText(demo)).toBe(chartText(server));
+    }
 
     const root = demo.element();
     for (const target of TARGETS) {
@@ -206,13 +333,61 @@ describe('the data demo', () => {
     }
   });
 
+  test('text input draws immediately and cell edits retain every chart field', async () => {
+    const error = vi.spyOn(console, 'error');
+    const demo = await playedDemo();
+    for (const [name, partial, full] of [
+      ['Title', 'Seats', 'Seats by party'],
+      ['Subtitle', 'Fictional', 'Fictional parliament'],
+      ['Source', 'Demo', 'Demo data only'],
+    ]) {
+      const field = demo.getByRole('textbox', { name, exact: true });
+      await userEvent.fill(field, partial);
+      await expect.element(chart(demo).getByText(partial, { exact: true })).toBeVisible();
+      await userEvent.fill(field, full);
+      await userEvent.keyboard('{Enter}');
+      await userEvent.click(demo.getByRole('textbox', { name: 'Paste a table' }));
+      await expect.poll(() => chartText(demo)).toContain(full);
+    }
+    const box = demo.getByRole('textbox', { name: 'Paste a table' });
+    await userEvent.fill(box, DATA_EDITED_CSV.replace('Conservatives,86', 'Conservatives,'));
+    await expect
+      .element(chart(demo))
+      .toHaveAccessibleName(
+        'Pie chart showing Seats by party with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)',
+      );
+    await userEvent.fill(box, DATA_EDITED_CSV.replace('Conservatives,86', 'Conservatives,invalid'));
+    await expect.element(demo.getByText('party is text, seats is text')).toBeVisible();
+    await expect
+      .element(
+        demo.getByText(
+          'No chart type fits these columns yet. Charts need at least one column of numbers.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(chart(demo)).not.toBeInTheDocument();
+    await userEvent.fill(box, DATA_EDITED_CSV.replace('Conservatives,86', 'Conservatives,80'));
+    await expect.poll(() => chartText(demo)).toContain('Seats by party Fictional parliament');
+    await expect.poll(() => chartText(demo)).toContain('Demo data only');
+    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual([
+      'Seats by party',
+      'Fictional parliament',
+      'Demo data only',
+    ]);
+    for (const name of ['Subtitle', 'Source'])
+      await userEvent.fill(demo.getByRole('textbox', { name, exact: true }), '');
+    await expect.poll(() => chartText(demo)).not.toContain('Fictional parliament');
+    await expect.poll(() => chartText(demo)).not.toContain('Demo data only');
+    expect(error).not.toHaveBeenCalled();
+  });
+
   test('picking another suggestion draws that chart type, and a new paste brings its own suggestions', async () => {
     const demo = await playedDemo();
     const suggestions = demo.getByRole('list', { name: 'Suggested for your data' });
 
-    await userEvent.click(suggestions.getByRole('button', { name: 'Donut' }));
-    await expect.element(chart(demo)).toHaveAccessibleName(/^Pie chart showing /);
-    expect(seen(demo).suggestions.map((entry) => entry.picked)).toEqual([false, false, true]);
+    await userEvent.click(suggestions.getByRole('button', { name: 'Bar' }));
+    await expect.element(chart(demo)).toHaveAccessibleName(/^Bar chart showing /);
+    expect(seen(demo).suggestions.map((entry) => entry.picked)).toEqual([true, false, false]);
 
     const box = demo.getByRole('textbox', { name: 'Paste a table' });
     await userEvent.fill(box, 'month,visitors\n2024-01-01,120\n2024-02-01,180\n2024-03-01,150');
@@ -226,6 +401,48 @@ describe('the data demo', () => {
 
     await userEvent.click(suggestions.getByRole('button', { name: 'Line' }));
     await expect.element(chart(demo)).toHaveAccessibleName(/^Line chart showing /);
+    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual(['', '', '']);
+  });
+
+  test.each([
+    { kind: 'empty', text: '' },
+    { kind: 'refused', text: 'party,seats\nGreens,41,extra' },
+  ])('an unrelated table replaces the old pick and chart text after the box is $kind', async ({
+    kind,
+    text,
+  }) => {
+    const demo = await playedDemo();
+    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual([
+      DATA_TITLE,
+      DATA_SUBTITLE,
+      DATA_SOURCE,
+    ]);
+    // Column fits both tables, so a stale pick would stay pressed after the paste.
+    await userEvent.click(demo.getByRole('button', { name: 'Column', exact: true }));
+    await expect.poll(() => categoryDirection(demo)).toBe('horizontal');
+    const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
+    await userEvent.fill(box, text);
+    await expect
+      .element(
+        demo.getByText(
+          kind === 'empty'
+            ? 'Paste a table to see how each column reads.'
+            : 'Row 2 has 3 values and the header has 2 columns.',
+        ),
+      )
+      .toBeVisible();
+    await userEvent.fill(box, 'month,visitors\n2024-01-01,120\n2024-02-01,180\n2024-03-01,150');
+    await expect.element(demo.getByText('month is a date, visitors is a number')).toBeVisible();
+    expect(seen(demo).suggestions).toEqual([
+      { name: 'Line', reason: 'Follows visitors over month', picked: false },
+      { name: 'Area', reason: 'Fills the area under visitors over month', picked: false },
+      { name: 'Column', reason: 'Compares visitors by month in upright columns', picked: false },
+    ]);
+    await userEvent.click(demo.getByRole('button', { name: 'Line', exact: true }));
+    await expect
+      .element(chart(demo))
+      .toHaveAccessibleName('Line chart showing What does your data show? (3 data points)');
+    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual(['', '', '']);
   });
 
   test('a paste no chart fits says so and does not ask for a pick', async () => {
