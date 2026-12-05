@@ -1,7 +1,8 @@
 /**
  * The recipe's steps in order: each with its label, "Remove", "Move up" and "Move down" buttons
- * named with that label (`Remove “Filtered: year ≥ 2019”`), a "Broken: Apple and Meta are
- * missing" line when the source lacks columns it reads, and "Managed in Columns" instead of
+ * named with that label (`Remove “Filtered: year ≥ 2019”`), a "Broken: Apple is missing" or
+ * "Broken: Margin is now a source column" line when a read is missing or an output name is taken,
+ * and "Managed in Columns" instead of
  * buttons for a step the Columns control owns. With no steps it says how steps are added.
  */
 

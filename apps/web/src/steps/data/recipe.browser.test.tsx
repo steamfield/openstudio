@@ -21,6 +21,7 @@ import {
   showData,
   summarize,
 } from '../../test/data-step';
+import { recipeSteps } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
@@ -224,7 +225,7 @@ test('starting a new document clears its unfinished recipe choices', async () =>
   await expect.element(select(recipe(studio), 'Keep value')).not.toBeInTheDocument();
 });
 
-test('a draft summary that drops a derive input is refused on apply', async () => {
+test('a draft summary that drops a derive input blocks apply', async () => {
   const base = newProject({
     type: 'table',
     columns: [{ key: 'region' }, { key: 'value' }],
@@ -244,18 +245,19 @@ test('a draft summary that drops a derive input is refused on apply', async () =
   const studio = await renderStudio({ hash: '#/data', project });
   await choose(studio, 'Summary', 'Count of rows', recipe(studio));
   await groupBy(studio, 'region');
-  await expect
-    .element(studio.getByText('2 source rows, 1 prepared rows, count of rows', { exact: true }))
-    .toBeVisible();
-  await applyButton(studio).click();
+  await expect.element(applyButton(studio)).toBeDisabled();
   await expect
     .element(
-      studio
-        .getByRole('region', { name: 'Notification', exact: true })
-        .getByText(
-          'value is missing. Derived steps read only columns that exist at their place in the recipe.',
-          { exact: true },
-        ),
+      recipe(studio).getByText(
+        'value is missing. Derived steps read only columns that exist at their place in the recipe.',
+        { exact: true },
+      ),
     )
     .toBeVisible();
+  expect(
+    recipeSteps(studio)
+      .getByRole('listitem')
+      .elements()
+      .map((item) => (item.textContent ?? '').replace('Move upMove downRemove', '')),
+  ).toEqual(['Derived: adjusted = value + 1']);
 });
