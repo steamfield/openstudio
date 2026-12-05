@@ -399,3 +399,31 @@ it('refuses an inferred text numeric read instead of coercing it', () => {
     new ProjectFormatError('Revenue must be a number column for this derived step.'),
   );
 });
+
+it.each([
+  ['', 'Name the new column.'],
+  [' ', 'Name the new column.'],
+  ['__proto__', 'Choose another name for the new column.'],
+])('refuses invalid derived output name %j in shapes and saved projects', (name, message) => {
+  const step = derive({ ...calculation, as: name });
+  const check = () => deriveKind.after(step, before, context);
+  expect(check).toThrow(ProjectFormatError);
+  expect(check).toThrow(new ProjectFormatError(message));
+  const project = tableProject({
+    rows: context.source,
+    fields: { Revenue: 'number', Cost: 'number' },
+    key: '_rowId',
+  });
+  const saved = JSON.stringify({ ...project, recipe: [step] });
+  expect(() => parseProject(saved)).toThrow(ProjectFormatError);
+  expect(() => parseProject(saved)).toThrow(new ProjectFormatError(message));
+});
+
+it('accepts a nonempty output name that only begins with a reserved heading', () => {
+  const step = derive({ ...calculation, as: '__proto__value' });
+  expect(deriveKind.after(step, before, context)).toEqual({
+    ...before,
+    columns: new Set(['Revenue', 'Cost', '__proto__value']),
+    fields: { ...before.fields, __proto__value: { type: 'number' } },
+  });
+});

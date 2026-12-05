@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { newProject, prepareProject } from '../project';
 import type { SummarizeRecipeStep } from '../recipe/summarize';
+import type { RecipeStep } from '../recipe/types';
 import { operations } from './registry';
 import { OperationInputError } from './types';
 
@@ -188,5 +189,49 @@ describe('Data summary operations', () => {
       reason: 'input',
       message,
     });
+  });
+});
+
+describe('Restoring Data preparation', () => {
+  it.each([
+    { name: 'Restore all source rows clears the filter and derive steps', withColumns: false },
+    {
+      name: 'Clear Data preparation keeps the Columns sort and clears Data steps',
+      withColumns: true,
+    },
+  ])('$name', ({ withColumns }) => {
+    const columnsStep = {
+      id: 'columns-sort',
+      owner: 'columns',
+      kind: 'sort',
+      by: [{ column: 'Date', direction: 'ascending' }],
+    } satisfies RecipeStep;
+    const kept = withColumns ? [columnsStep] : [];
+    const derive = {
+      id: 'derived',
+      owner: 'data',
+      kind: 'derive',
+      transform: { calculate: { op: '+', field: 'Rate', value: 1 }, as: 'More' },
+    } satisfies RecipeStep;
+    const filter = {
+      id: 'filter',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'Region', op: 'equals', value: 'West' }],
+    } satisfies RecipeStep;
+    const start = prepareProject(original, [filter, ...kept, derive]);
+    expect(start.spec.data).toEqual([
+      { Date: '2024-04-01', Region: 'West', Rate: 10, More: 11 },
+      { Date: '2024-05-01', Region: 'West', Rate: 20, More: 21 },
+    ]);
+    const expected = prepareProject(original, kept);
+    expect(expected.spec.data).toEqual(original.source);
+    expectEdit(
+      start,
+      { name: 'data.setPreparation', input: { restore: true } },
+      expected,
+      withColumns ? 'Clear Data preparation' : 'Restore all source rows',
+    );
   });
 });
