@@ -14,6 +14,7 @@ import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { createPresence, type Presence } from './presence';
+import type { Site } from './public-url';
 import { createRouter } from './router';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
@@ -36,6 +37,8 @@ export interface AppOptions {
   /** Which editor tab has which chart open; one per server. */
   presence?: Presence;
   mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen'>;
+  /** Public mode: the one host to answer besides loopback, and the origin for every generated URL. */
+  site?: Site;
 }
 
 export function createApp(options: AppOptions) {

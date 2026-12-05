@@ -22,6 +22,7 @@ import { FONT_FACES } from './fonts';
 import { openLogFiles } from './log-files';
 import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging';
 import { createRenderDeps } from './mcp/render';
+import type { PublicSite, Site } from './public-url';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
@@ -34,6 +35,12 @@ export interface LocalArgs {
   devProxy?: string;
   logLevel?: LogLevel;
   logMcpArgs?: boolean;
+  /** Public mode's site, from --public-url or OPENSTUDIO_PUBLIC_URL; omitted in local mode. */
+  publicUrl?: PublicSite;
+  /** Present only when --trust-proxy or OPENSTUDIO_TRUST_PROXY=1 asks to believe forwarded headers. */
+  trustProxy?: true;
+  /** The token from OPENSTUDIO_TOKEN; omitted when the folder's token file is used. */
+  tokenValue?: string;
 }
 
 export class UsageError extends Error {
@@ -143,6 +150,8 @@ export function startLines(args: {
   token?: string;
   folderLabel?: string;
   docker?: boolean;
+  site?: Site;
+  tokenSource?: 'env' | 'file';
 }): string[] {
   return [
     `OpenStudio ${args.version}, local mode`,
