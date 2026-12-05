@@ -3,6 +3,103 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { startEventsStream } from './events-stream';
 import { onLibraryChange, onStoreReconnect } from './library-events';
 
+it('stops requesting events and releases the lock when a refused token cannot be refreshed', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const requests: { path: string; token: string | null }[] = [];
+  const refreshes: string[] = [];
+  const refreshed = Promise.withResolvers<void>();
+  const stop = startEventsStream({
+    location: { kind: 'folder', path: '/charts' },
+    token: {
+      currentToken: () => 'expired',
+      refreshToken: async (rejected) => {
+        refreshes.push(rejected);
+        refreshed.resolve();
+        return null;
+      },
+    },
+    fetch: async (input, init) => {
+      requests.push({
+        path: String(input),
+        token: new Headers(init?.headers).get('X-OpenStudio-Token'),
+      });
+      return new Response(null, { status: 403 });
+    },
+  });
+  onTestFinished(stop);
+  await refreshed.promise;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect({ requests, refreshes, locks: await navigator.locks.query() }).toEqual({
+    requests: [{ path: '/_studio/v1/events', token: 'expired' }],
+    refreshes: ['expired'],
+    locks: { held: [], pending: [] },
+  });
+});
+
+it('reconnects after the backoff with a refreshed token and delivers events', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const started = Date.now();
+  const requests: { at: number; path: string; token: string | null }[] = [];
+  const refreshes: string[] = [];
+  const events: { id: string; revision: number | null }[] = [];
+  const reconnects: number[] = [];
+  const refreshed = Promise.withResolvers<void>();
+  let token = 'expired';
+  onTestFinished(onLibraryChange((id, revision) => events.push({ id, revision })));
+  onTestFinished(onStoreReconnect(() => reconnects.push(Date.now() - started)));
+  const stop = startEventsStream({
+    location: { kind: 'folder', path: '/charts' },
+    token: {
+      currentToken: () => token,
+      refreshToken: async (rejected) => {
+        refreshes.push(rejected);
+        token = 'fresh';
+        refreshed.resolve();
+        return token;
+      },
+    },
+    fetch: async (input, init) => {
+      const credential = new Headers(init?.headers).get('X-OpenStudio-Token');
+      requests.push({ at: Date.now() - started, path: String(input), token: credential });
+      if (credential !== 'fresh') return new Response(null, { status: 403 });
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 4 })),
+            );
+            init?.signal?.addEventListener(
+              'abort',
+              () => controller.error(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          },
+        }),
+      );
+    },
+  });
+  onTestFinished(stop);
+  await refreshed.promise;
+  await vi.advanceTimersByTimeAsync(999);
+  expect(requests).toEqual([{ at: 0, path: '/_studio/v1/events', token: 'expired' }]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect({ requests, refreshes, events, reconnects }).toEqual({
+    requests: [
+      { at: 0, path: '/_studio/v1/events', token: 'expired' },
+      { at: 1_000, path: '/_studio/v1/events', token: 'fresh' },
+    ],
+    refreshes: ['expired'],
+    events: [{ id: 'chart-1', revision: 4 }],
+    reconnects: [1_000],
+  });
+});
+
 it('retries at capped delays, delivers events locally, and announces each successful reconnect once', async () => {
   vi.useFakeTimers();
   onTestFinished(() => {
