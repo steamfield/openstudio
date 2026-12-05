@@ -17,8 +17,8 @@ const NO_ROWS_SENTENCE = 'No rows match this filter. Change a condition or match
  * Refuses `step` in the recipe `next` when it reads a missing column or keeps no row. Steps the
  * project already holds may be broken: the Error model records edits beside them and keeps the
  * last good rows, so the check retains their outputs without validating their fields.
- * @throws ProjectFormatError With the filter sentence when its column is missing.
- * @throws OperationRefusedError When no row is kept and no held step is broken.
+ * @throws {ProjectFormatError} With the filter sentence when its column is missing.
+ * @throws {OperationRefusedError} When no row is kept and no held step is broken.
  */
 export function checkNewFilter(
   project: StudioProject,

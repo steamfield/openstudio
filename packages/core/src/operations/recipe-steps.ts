@@ -54,7 +54,7 @@ export interface MoveStepInput {
   to: number;
 }
 
-/** @throws OperationInputError When `by` is not a list of `{ column, direction }` keys. */
+/** @throws {OperationInputError} When `by` is not a list of `{ column, direction }` keys. */
 function readSetSort(input: unknown): SetSortInput {
   const { by } = readObject(input, []);
   if (!isPlainObjectList(by)) throw new OperationInputError('“by” must be a list of sort keys.');
@@ -107,7 +107,7 @@ export function withSortStep(
 
 /**
  * The project with its one sort step set, or removed when `by` is empty.
- * @throws ProjectFormatError With the sort sentence when a key's column is not in the data there.
+ * @throws {ProjectFormatError} With the sort sentence when a key's column is not in the data there.
  */
 function setSort(
   project: StudioProject,
@@ -123,7 +123,7 @@ function setSort(
 
 /**
  * The step called `id` with its place in the recipe.
- * @throws OperationRefusedError When no step has the id, or it is managed in Columns.
+ * @throws {OperationRefusedError} When no step has the id, or it is managed in Columns.
  */
 function findStep(project: StudioProject, id: string): { step: RecipeStep; index: number } {
   const index = project.recipe.findIndex((step) => step.id === id);
@@ -156,8 +156,8 @@ function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProj
 }
 
 /**
- * @throws OperationRefusedError As `findStep`, or when `to` is not a place in the recipe.
- * @throws ProjectFormatError With the missing-column sentence of a step the new order breaks.
+ * @throws {OperationRefusedError} As `findStep`, or when `to` is not a place in the recipe.
+ * @throws {ProjectFormatError} With the missing-column sentence of a step the new order breaks.
  */
 function moveStep(project: StudioProject, { id, to }: MoveStepInput): StudioProject {
   const { step, index } = findStep(project, id);
