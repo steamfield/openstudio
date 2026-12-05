@@ -1,7 +1,7 @@
 /**
  * The refine section's island: the energy-mix chart, mounted in select mode,
  * beside the fields for whichever part is selected on it. Clicking the title,
- * an axis or an area selects it through OpenChart's own selection, and the
+ * an axis or a line selects it through OpenChart's own selection, and the
  * fields change to that part's. The demo pointer plays REFINE_SCRIPT once.
  *
  * Server render, without JavaScript, under reduced motion and on a coarse
@@ -21,11 +21,10 @@ import { flushSync } from 'react-dom';
 import {
   partTargetName,
   REFINE_CHART_SIZES,
-  REFINE_SAMPLE,
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
-import { sampleProject, specFor } from '../../../lib/studio-demo';
+import { specFor } from '../../../lib/studio-demo';
 import { seriesOf } from '../../shared/chart-series';
 import { undoLabel } from '../../shared/demo-history';
 import {
@@ -42,18 +41,18 @@ import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
-import { elementFor, type Part, partFrom, partKey } from './refine-states';
+import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
 import { measureParts } from './refine-targets';
 import { useRefineState } from './use-refine-state';
 import '../../shared/demo-still.css';
 import '../../shared/demo-desk.css';
 
-/** Every part the demo has fields for: the title, both axes and each area. */
+/** Every part the demo has fields for: the title, both axes and each line. */
 const PARTS: readonly Part[] = [
   { kind: 'title' },
   { kind: 'axis', axis: 'y' },
   { kind: 'axis', axis: 'x' },
-  ...seriesOf(sampleProject(REFINE_SAMPLE)).map((name): Part => ({ kind: 'series', name })),
+  ...seriesOf(refineStart().history.project).map((name): Part => ({ kind: 'series', name })),
 ];
 
 /** The accessible name of a part's press target. */
@@ -70,7 +69,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const hydrated = useHydrated();
   const refine = useRefineState();
   const { history, selected, draft, refusal } = refine.state;
-  const spec = useMemo(() => specFor(history.project), [history.project]);
+  const spec = useMemo(() => specFor(refine.project), [refine.project]);
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(null);
 

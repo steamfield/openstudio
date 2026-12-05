@@ -2,18 +2,24 @@
  * The refine section's data: the sample it draws, the edits its script makes
  * (as the operations the editor would record), the pointer's script, and the
  * words beside the chart. The island and the server render both build the end
- * state from `REFINE_END_CALLS`, so they can't drift apart.
+ * state from the shared setup and `REFINE_END_CALLS`, so they cannot drift apart.
  */
 import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
 import type { ChartSizes } from '../components/shared/demo-stills';
 import type { OperationCall } from '../lib/studio-demo';
 
-/** Core's sample the section draws: the energy-mix stacked area. */
+/** Core's energy-mix sample, redrawn as lines by the setup below. */
 export const REFINE_SAMPLE = 'composition';
+
+/** Chart setup, shared by the still and island, before the script's Undo history starts. */
+export const REFINE_SETUP_CALLS: readonly OperationCall[] = [
+  { name: 'chartType.choose', input: { type: 'line' } },
+  { name: 'colors.setHighlight', input: { values: ['Renewables'] } },
+];
 
 /**
  * The chart host's height on a phone and from 40rem: room for a two-line
- * title and the legend above the plot. OpenChart draws this chart exactly as
+ * title above a readable plot. OpenChart draws this chart exactly as
  * tall as its host.
  */
 export const REFINE_CHART_SIZES: ChartSizes = {
@@ -44,9 +50,9 @@ export const REFINE_SOURCE = {
 
 /** The section's words: the lede and the panel beside the chart, in the editor's own labels. */
 export const refineCopy = {
-  lede: 'Click the title, an axis or an area, and the fields for that part appear. Each change is one step you can undo.',
+  lede: 'Click the title, an axis or a line, and the fields for that part appear. Each change is one step you can undo.',
   panelLabel: 'Fields for the selected part',
-  nothingSelected: 'Click the title, an axis or an area on the chart.',
+  nothingSelected: 'Click the title, an axis or a line on the chart.',
   titleField: 'Title',
   axisTitleField: (axis: 'x' | 'y') => `${axis.toUpperCase()} axis title`,
   highlight: (series: string) => `Highlight ${series}`,
