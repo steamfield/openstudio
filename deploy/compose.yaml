@@ -1,0 +1,40 @@
+# OpenStudio on one machine. Put your settings in a .env file next to this one;
+# the self-hosting docs list every variable. Start it with `docker compose up -d`,
+# or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
+services:
+  openstudio:
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.1}
+    restart: unless-stopped
+    # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
+    user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"
+    ports:
+      - "127.0.0.1:${OPENSTUDIO_PORT:-6170}:6170"
+    volumes:
+      - ./data:/data
+    environment:
+      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
+      OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
+      OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
+      OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
+
+  caddy:
+    image: caddy:2
+    profiles: [proxy]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      openstudio:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
