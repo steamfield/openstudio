@@ -11,6 +11,7 @@
  */
 import { DATA_STILLS, dataCopy } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
+import { DemoScriptError } from '../../shared/demo-history';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endData, pickedChart, readPaste } from './data-state';
 import { DataDemo } from './DataDemo';
@@ -21,7 +22,10 @@ import '@fontsource/inter/latin-700.css';
 
 const end = endData();
 const chart = pickedChart(readPaste(end.text), end.picked, end);
-if (!chart?.ok) throw new Error(`The data demo's sample does not make its chart: ${chart?.message ?? 'nothing was picked'}`);
+if (!chart?.ok)
+  throw new DemoScriptError(
+    `The data demo's sample does not make its chart (${chart?.message ?? 'nothing was picked'}). Update DATA_EDITS or DATA_PICK in src/landing/data.ts to match core.`,
+  );
 const { project } = chart;
 const stills = DATA_STILLS.map(({ id, width, height }) => ({
   id,

@@ -4,10 +4,10 @@
  * axis, and Highlight for a series. The island owns every value.
  */
 import { refineCopy } from '../../../landing/refine';
+import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import type { StudioProject } from '../../../lib/studio-demo';
-import { highlightOf } from '../../shared/chart-series';
 import { DraftField } from '../../shared/DraftField';
-import { axisTitleOf, type Draft, type Part, titleOf } from './refine-states';
+import { axisTitleOf, type Draft, type Part } from './refine-states';
 
 /** The field id of a part's text field: the title, or one axis's title. */
 export function textFieldOf(part: Part): string | null {
@@ -70,7 +70,7 @@ export function RefineFields({
         <button
           type="button"
           className="demo-option"
-          aria-pressed={highlightOf(project).includes(selected.name)}
+          aria-pressed={highlightedSeries(project).includes(selected.name)}
           disabled={disabled}
           onClick={() => onHighlight(selected.name)}
         >

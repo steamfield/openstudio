@@ -87,12 +87,6 @@ export function partFrom(element: ElementRef): Part | null {
   return null;
 }
 
-/** The text of the chart's title. */
-export function titleOf(project: StudioProject): string {
-  const title = project.spec.chrome?.title;
-  return typeof title === 'string' ? title : (title?.text ?? '');
-}
-
 /** The title authored on an axis, or an empty string when it has none. */
 export function axisTitleOf(project: StudioProject, axis: 'x' | 'y'): string {
   const spec = project.spec;

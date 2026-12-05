@@ -5,8 +5,8 @@
  * history, so the Undo button names it with the operation's own label.
  */
 import { useMemo, useRef, useState } from 'react';
+import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import { type OperationCall, runOperation } from '../../../lib/studio-demo';
-import { highlightOf } from '../../shared/chart-series';
 import { record, undo } from '../../shared/demo-history';
 import {
   axisTitleOf,
@@ -15,7 +15,6 @@ import {
   refineContext,
   refineEnd,
   refineStart,
-  titleOf,
 } from './refine-states';
 
 /** The operation a text field commits with, and the value it holds now. */
@@ -71,7 +70,7 @@ export function useRefineState() {
       ),
     toggleHighlight: (series: string) =>
       setState((current) => {
-        const on = highlightOf(current.history.project).includes(series);
+        const on = highlightedSeries(current.history.project).includes(series);
         return apply(current, {
           name: 'colors.setHighlight',
           input: { values: on ? [] : [series] },

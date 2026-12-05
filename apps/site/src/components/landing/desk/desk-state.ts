@@ -1,11 +1,12 @@
 /**
- * The hero desk's state apart from React: the project, the steps Undo walks
- * back through, the inspector's tab, the Title field's draft and the last
- * refusal. Every change to the project is an operation run through
- * studio-demo's `runOperation`, so each step carries the label the editor's
- * Undo button would name.
+ * The hero desk's state apart from React: the demo history (the project and
+ * the steps Undo walks back through), the inspector's tab, the Title field's
+ * draft and the last refusal. Every change to the project is recorded through
+ * the shared demo history, so each step carries the label the editor's Undo
+ * button would name.
  */
 import { DESK_SAMPLE, DESK_SCRIPT_CALLS, type DeskTabId } from '../../../landing/desk';
+import { titleOf } from '../../../lib/studio-data';
 import {
   demoContext,
   type OperationCall,
@@ -13,14 +14,21 @@ import {
   type StudioProject,
   sampleProject,
 } from '../../../lib/studio-demo';
+import {
+  type DemoHistory,
+  undoLabel as lastStepLabel,
+  type OperationContext,
+  playCalls,
+  record,
+  startHistory,
+  undo,
+} from '../../shared/demo-history';
 
-/** One change Undo can step back over: the project before it and the change's label. */
-export type DeskStep = { before: StudioProject; label: string };
+// The desk island reads the title through this module, beside the rules that use it.
+export { titleOf };
 
-export type DeskState = {
-  project: StudioProject;
-  /** Earlier steps first; Undo takes the last. */
-  history: readonly DeskStep[];
+/** The demo history, with its project at the top level, and what only the desk shows. */
+export type DeskState = DemoHistory & {
   tab: DeskTabId;
   /** What the Title field and live preview hold; only a commit records history. */
   draft: string;
@@ -29,23 +37,27 @@ export type DeskState = {
   /** The last refusal's own message, until the next change. */
   refusal: string | null;
   /** Ids and time for the operations; a fresh one per run, so every run makes the same ids. */
-  context: ReturnType<typeof demoContext>;
+  context: OperationContext;
 };
 
-/** The chart's title, or an empty string. */
-export function titleOf(project: StudioProject): string {
-  const title = project.spec.chrome?.title;
-  return typeof title === 'string' ? title : (title?.text ?? '');
+/** `state` moved to `history`, with the Title field back on that chart's title and no refusal. */
+function moveTo(state: DeskState, history: DemoHistory): DeskState {
+  return {
+    ...state,
+    ...history,
+    draft: titleOf(history.project),
+    selecting: false,
+    refusal: null,
+  };
 }
 
 /** The desk as the script starts it: the sample line chart, nothing to undo, the Chart type tab. */
 export function startDesk(): DeskState {
-  const project = sampleProject(DESK_SAMPLE);
+  const history = startHistory(sampleProject(DESK_SAMPLE));
   return {
-    project,
-    history: [],
+    ...history,
     tab: 'chart-type',
-    draft: titleOf(project),
+    draft: titleOf(history.project),
     selecting: false,
     refusal: null,
     context: demoContext('desk'),
@@ -63,31 +75,10 @@ export function isStartDesk(project: StudioProject): boolean {
  * (choosing the type already shown) adds no step.
  */
 export function applyCall(state: DeskState, call: OperationCall): DeskState {
-  const result = runOperation(state.project, call, state.context);
+  const result = record(state, call, state.context);
   if (!result.ok) return { ...state, refusal: result.message };
-  if (result.project === state.project) return { ...state, refusal: null };
-  return {
-    ...state,
-    project: result.project,
-    history: [...state.history, { before: state.project, label: result.label }],
-    draft: titleOf(result.project),
-    selecting: false,
-    refusal: null,
-  };
-}
-
-/** `state` with its last step undone; unchanged when there is nothing to undo. */
-function undo(state: DeskState): DeskState {
-  const last = state.history.at(-1);
-  if (!last) return state;
-  return {
-    ...state,
-    project: last.before,
-    history: state.history.slice(0, -1),
-    draft: titleOf(last.before),
-    selecting: false,
-    refusal: null,
-  };
+  if (result.history.project === state.project) return { ...state, refusal: null };
+  return moveTo(state, result.history);
 }
 
 /** The operation that commits `text` as the chart's title. */
@@ -97,7 +88,7 @@ export function titleCall(text: string): OperationCall {
 
 /** Whether Undo has anything to take back: a title being typed or a change. */
 export function canUndo(state: DeskState): boolean {
-  return hasTitleDraft(state) || state.history.length > 0;
+  return hasTitleDraft(state) || state.past.length > 0;
 }
 
 /** True when the Title field holds text that is not yet the chart's title. */
@@ -108,11 +99,12 @@ export function hasTitleDraft(state: DeskState): boolean {
 /**
  * What Undo does: with an uncommitted title it drops that text, as the editor's
  * Undo takes back a title still being typed as one step; otherwise it undoes
- * the last change.
+ * the last change, and with none it leaves the desk as it is.
  */
 export function undoPress(state: DeskState): DeskState {
   if (hasTitleDraft(state)) return { ...state, draft: titleOf(state.project), selecting: false };
-  return undo(state);
+  if (state.past.length === 0) return state;
+  return moveTo(state, undo(state));
 }
 
 /**
@@ -124,7 +116,7 @@ export function undoLabel(state: DeskState): string | null {
     const typing = runOperation(state.project, titleCall(state.draft), state.context);
     if (typing.ok) return typing.label;
   }
-  return state.history.at(-1)?.label ?? null;
+  return lastStepLabel(state);
 }
 
 let end: DeskState | null = null;
@@ -133,16 +125,13 @@ let end: DeskState | null = null;
  * The desk as the script leaves it, which is also what the server renders:
  * the script's operations run in order on the sample, on the Refine tab. The
  * project is built once, so a desk can tell the end state by identity.
- * @throws {Error} When an operation refuses, which means the script no longer fits core.
+ * @throws {DemoScriptError} When an operation refuses, which means the script no longer fits core.
  */
 export function endDesk(): DeskState {
   if (!end) {
-    let state = startDesk();
-    for (const call of DESK_SCRIPT_CALLS) {
-      state = applyCall(state, call);
-      if (state.refusal) throw new Error(`The hero desk's script was refused: ${state.refusal}`);
-    }
-    end = { ...state, tab: 'refine' };
+    const start = startDesk();
+    const history = playCalls(start.project, DESK_SCRIPT_CALLS, start.context);
+    end = { ...moveTo(start, history), tab: 'refine' };
   }
   return { ...end, context: demoContext('desk') };
 }

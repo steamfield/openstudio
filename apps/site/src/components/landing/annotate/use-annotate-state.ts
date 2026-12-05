@@ -8,8 +8,8 @@
 import type { EditTransaction } from '@opendata-ai/openchart-core';
 import { useRef, useState } from 'react';
 import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
+import { highlightedSeries } from '../../../lib/studio-data';
 import type { OperationCall } from '../../../lib/studio-demo';
-import { highlightOf } from '../../shared/chart-series';
 import { record, undo } from '../../shared/demo-history';
 import {
   ADD_NOTE_CALL,
@@ -44,14 +44,14 @@ export function useAnnotateState() {
     /** Highlights `series` alone, or turns the highlight off when it already is. */
     toggleHighlight: (series: string) =>
       apply((current) => {
-        const highlighted = highlightOf(current.history.project);
+        const highlighted = highlightedSeries(current.history.project);
         const alone = highlighted.length === 1 && highlighted[0] === series;
         return highlightCall(alone ? null : series);
       }),
     /** Highlights `series` alone, unless it already is: a click on its line. */
     highlight: (series: string) =>
       apply((current) => {
-        const highlighted = highlightOf(current.history.project);
+        const highlighted = highlightedSeries(current.history.project);
         return highlighted.length === 1 && highlighted[0] === series ? null : highlightCall(series);
       }),
     addNote: () => apply((current) => (noteOf(current.history.project) ? null : ADD_NOTE_CALL)),
