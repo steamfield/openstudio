@@ -1,8 +1,9 @@
 /**
  * The tables section's island: the world energy table, drawn by OpenChart
  * through `mountVisualization`, with OpenChart's own search box and sortable
- * headers, which the reader uses directly. Its rows enter in OpenChart's
- * staggered entrance once the frame has finished its own. The demo pointer
+ * headers, which the reader uses directly. It mounts as soon as the island
+ * hydrates, so its rows' staggered entrance plays as the frame fades in and the
+ * table already fills the figure's width when it shows. The demo pointer
  * plays TABLES_SCRIPT once: it types "fossil" into the search, then sorts by
  * 2024 high to low.
  *
@@ -41,7 +42,9 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
   const hydrated = useHydrated();
   const [phase, setPhase] = useState<Phase>('end');
   const spec = useMemo(() => specFor(phase === 'start' ? START_PROJECT : END_PROJECT), [phase]);
-  const live = useLiveChart(hostRef, spec, { label: 'tables' });
+  // Drawn before the figure's entrance, so the reader never sees the still: it
+  // is drawn at a fixed width, and the live table fills the figure at any width.
+  const live = useLiveChart(hostRef, spec, { label: 'tables', waitForEntrance: false });
   const { chart } = live;
   // The input the script last typed into, until OpenChart's filter has landed.
   const typedInto = useRef<HTMLInputElement | null>(null);
