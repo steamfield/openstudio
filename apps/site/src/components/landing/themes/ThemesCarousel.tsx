@@ -18,12 +18,26 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
 import { useMediaQuery } from '../../shared/use-media-query';
 import './themes.css';
+
+/** How many slots the carousel has (`slide0` to `slide2`); Themes.astro checks its themes against it. */
+export const THEME_SLOT_COUNT = 3;
+
+/** Thrown at build time when the section offers more or fewer themes than the carousel has slots. */
+export class ThemeSlotCountError extends Error {
+  constructor(themes: number) {
+    super(
+      `src/landing/themes.ts lists ${themes} themes, but ThemesCarousel has ${THEME_SLOT_COUNT} slots (slide0 to slide${THEME_SLOT_COUNT - 1}). Add or remove slots in ThemesCarousel.tsx and Themes.astro to match.`,
+    );
+    this.name = 'ThemeSlotCountError';
+  }
+}
 
 /** One theme's name and the note beside it, such as its file name. */
 export type ThemeLabel = { id: string; name: string; note: string };
@@ -68,6 +82,8 @@ export function ThemesCarousel({
 }: Props) {
   const slides = [slide0, slide1, slide2];
   const rootRef = useRef<HTMLDivElement>(null);
+  const idBase = useId();
+  const nameId = (themeId: string) => `${idBase}-${themeId}-name`;
   const [focus, setFocus] = useState(0);
   // Bumped on every focus change, so the progress line restarts even when focus lands where it was.
   const [round, setRound] = useState(0);
@@ -99,11 +115,7 @@ export function ThemesCarousel({
           const focused = index === focus;
           return (
             <li key={theme.id} className="themes-slide" data-focused={focused ? '' : undefined}>
-              <figure
-                className="themes-render"
-                aria-labelledby={`theme-${theme.id}-name`}
-                data-motion-part
-              >
+              <figure className="themes-render" aria-labelledby={nameId(theme.id)} data-motion-part>
                 <div className="themes-chart-frame">
                   <div className="themes-chart">{slides[index]}</div>
                 </div>
@@ -115,7 +127,7 @@ export function ThemesCarousel({
                   </span>
                   <button
                     type="button"
-                    id={`theme-${theme.id}-name`}
+                    id={nameId(theme.id)}
                     className="themes-name"
                     aria-pressed={focused}
                     onClick={() => show(index)}
