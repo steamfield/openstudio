@@ -163,6 +163,7 @@ Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsin
 
 ### Phase 2: the published image, compose file and docs
 
+Scaffold: 95dbc5bf04c6cf107c7fd162df9c792c6943aeb0
 Demo: `docker compose -f deploy/compose.yaml up` with a locally built image tagged `ghcr.io/steamfield/openstudio:<tag>`, the editor at `http://127.0.0.1:6170`; then public URL mode with `--profile proxy` and Caddy's internal TLS on `charts.localtest.me`.
 Depends on: phase 1
 
@@ -175,7 +176,7 @@ Only the docs remain as a lane.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/site/src/content/docs/self-hosting/docker.mdx, docs/local-mode.md, docs/agents.md, docs/releasing.md, README.md | deploy/compose.yaml, deploy/Caddyfile, plans/26-docker-image-and-self-hosting.md | | gpt-6.1-terra | pending | | `cd apps/site && bun run check` passes |
+| a | M | apps/site/src/content/docs/self-hosting/docker.mdx, docs/local-mode.md, docs/agents.md, docs/releasing.md, README.md | deploy/compose.yaml, deploy/Caddyfile, plans/26-docker-image-and-self-hosting.md | | gpt-6.1-terra | running | foreman/docker-2a | `cd apps/site && bun run check` passes |
 
 #### Lane a brief
 
