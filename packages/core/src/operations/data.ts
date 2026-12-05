@@ -6,6 +6,7 @@ import type { FieldType, ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
 import { type Preparation, prepareProject, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
+import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import type { ColumnFormat } from '../reading/types';
 import {
@@ -27,6 +28,7 @@ import {
   callInput,
   defineOperation,
   type FieldPath,
+  nameOf,
   readBoolean,
   readColumnNames,
   readObject,
@@ -40,6 +42,7 @@ import { type AnyOperationDef, OperationInputError, OperationRefusedError } from
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
+const PERIOD_UNITS = ['year', 'quarter', 'month', 'week', 'day'] as const;
 
 function readSourceFields(input: unknown, field: FieldPath): StudioProject['sourceFields'] {
   const fields = readObject(input, field);
@@ -96,17 +99,53 @@ function readReplacement(input: unknown) {
   };
 }
 
-/** The summary at `at` in the input; an empty path reads it from the input itself. */
+/** The input value as text without invoking an object's string conversion. */
+function periodValue(value: unknown): string {
+  return value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+/**
+ * Reads the optional calendar grouping with paths and values in refusal messages.
+ * @throws OperationInputError when the period has unknown keys, a non-grouping field or an unsupported unit.
+ */
+function readPeriod(value: unknown, at: readonly string[], groupby: string[]) {
+  const path = nameOf(at);
+  if (!isPlainObject(value))
+    throw new OperationInputError(`“${path}” must be an object; received ${periodValue(value)}.`);
+  const extra = Object.keys(value).find((key) => key !== 'field' && key !== 'unit');
+  if (extra !== undefined)
+    throw new OperationInputError(
+      `“${path}.${extra}” is not supported; received ${periodValue(value[extra])}.`,
+    );
+  if (typeof value.field !== 'string' || !groupby.includes(value.field))
+    throw new OperationInputError(
+      `“${path}.field” must name a field in groupby; received ${periodValue(value.field)}.`,
+    );
+  const unit = PERIOD_UNITS.find((unit) => unit === value.unit);
+  if (!unit)
+    throw new OperationInputError(
+      `“${path}.unit” must be one of ${PERIOD_UNITS.join(', ')}; received ${periodValue(value.unit)}.`,
+    );
+  return { field: value.field, unit };
+}
+
+/**
+ * Reads the summary at a path, or the input itself for an empty path.
+ * @throws OperationInputError when a summary field or period is invalid.
+ */
 function readSummary(
   input: unknown,
   at: readonly string[] = [],
 ): NonNullable<Preparation['summary']> {
-  readObject(input, at);
-  return {
+  const value = readObject(input, at);
+  const summary: NonNullable<Preparation['summary']> = {
     groupby: readColumnNames(input, [...at, 'groupby']),
     field: readString(input, [...at, 'field']),
     op: readOneOf(input, [...at, 'op'], SUMMARY_OPS),
   };
+  if (value.period !== undefined)
+    summary.period = readPeriod(value.period, [...at, 'period'], summary.groupby);
+  return summary;
 }
 
 /** The filter at `at` in the input, whose column is named by `columnField`. */

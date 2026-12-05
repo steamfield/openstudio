@@ -2,40 +2,73 @@
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
+import { inferField } from '../../document';
 import { ProjectFormatError } from '../../errors';
-import { isStringList } from '../../project-format/fields';
+import { isPlainObject, isStringList } from '../../project-format/fields';
 import { groupIdentityField, summarizeTransform, summaryField } from '../summarize';
 import type { SummarizeStep } from '../types';
-import { renamedName, type StepKind, type StepOf } from './types';
+import { type FieldMeta, renamedName, type StepKind, type StepOf } from './types';
 
 const SUMMARY_OPS: readonly unknown[] = ['sum', 'mean', 'min', 'max', 'count'];
+const PERIOD_UNITS: readonly unknown[] = ['year', 'quarter', 'month', 'week', 'day'];
+
+/** Whether an optional period names a grouping field and a supported calendar unit. */
+function isPeriod(period: unknown, groupby: string[]): boolean {
+  if (period === undefined) return true;
+  return (
+    isPlainObject(period) &&
+    Object.keys(period).every((key) => key === 'field' || key === 'unit') &&
+    typeof period.field === 'string' &&
+    groupby.includes(period.field) &&
+    PERIOD_UNITS.includes(period.unit)
+  );
+}
 
 /** "sum of value by Region, year", or "count of rows by Region" for a count. */
-function summaryText({ op, field, groupby }: SummarizeStep): string {
+function summaryText({ op, field, groupby, period }: SummarizeStep): string {
   const measure = op === 'count' ? 'count of rows' : `${op} of ${field}`;
-  return `${measure} by ${groupby.join(', ')}`;
+  const groups = groupby.map((key) => (key === period?.field ? `${key} (${period.unit})` : key));
+  const last = period && groups.length > 1 ? groups.pop() : undefined;
+  return `${measure} by ${groups.join(', ')}${last ? ` and ${last}` : ''}`;
 }
 
 /**
- * The grouped rows with an identity derived from the transform and grouping values.
+ * The grouped rows with the legacy transform identity, or the period pipeline identity.
  * @throws TypeError when a grouping value cannot be serialized as JSON.
  */
 function summarizeRows(rows: DataRow[], step: StepOf<'summarize'>, source: DataRow[]): DataRow[] {
   // A filter can hide rows that contain reserved names. Use the full source to name the fields.
-  const { transform } = summarizeTransform(step, source);
+  const { transforms } = summarizeTransform(step, source);
   const identityField = groupIdentityField(source);
-  return runTransforms(rows, [transform]).map((row) => ({
+  return runTransforms(rows, transforms).map((row) => ({
     ...row,
     [identityField]: JSON.stringify([
-      transform,
+      step.period ? transforms : transforms[0],
       step.groupby.map((key) => [typeof row[key], row[key] ?? null]),
     ]),
   }));
 }
 
+/** The grouped field metadata, summary measure and row identity. */
+function summaryFields(step: SummarizeStep, before: FieldMeta, source: DataRow[]) {
+  const { groupby, field, op, period } = step;
+  const measure: FieldMetadata =
+    op === 'count'
+      ? { type: 'number', unit: 'rows', measure: 'row-count' }
+      : { ...before?.[field], type: 'number' };
+  return Object.fromEntries([
+    ...groupby.map((key) => [
+      key,
+      key === period?.field ? { ...before?.[key], type: 'date' } : (before?.[key] ?? {}),
+    ]),
+    [summaryField(source, step), measure],
+    [groupIdentityField(source), { type: 'text', role: 'identity' }],
+  ]);
+}
+
 /**
  * The `summarize` step kind.
- * @throws ProjectFormatError from `after` when grouping fields are empty, repeated or missing, or the measure is missing or grouped.
+ * @throws ProjectFormatError from `after` when grouping fields are empty, repeated or missing, the measure is missing or grouped, or a period field is not a date.
  * @throws Error from `run` when the aggregate transform fails.
  * @throws TypeError from `run` when a grouping value cannot be serialized as JSON.
  */
@@ -47,7 +80,8 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
       isStringList(step.groupby) &&
       step.groupby.length > 0 &&
       typeof step.field === 'string' &&
-      SUMMARY_OPS.includes(step.op)
+      SUMMARY_OPS.includes(step.op) &&
+      isPeriod(step.period, step.groupby)
     );
   },
   reads: (step) => [...new Set(step.op === 'count' ? step.groupby : [...step.groupby, step.field])],
@@ -56,7 +90,7 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
     new Set([...step.groupby, summaryField(source, step), groupIdentityField(source)]),
   after(step, before, context) {
     const { source } = context;
-    const { groupby, field, op } = step;
+    const { groupby, field, op, period } = step;
     if (
       !groupby.length ||
       new Set(groupby).size !== groupby.length ||
@@ -66,18 +100,17 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
       throw new ProjectFormatError(
         'Choose distinct, available grouping fields and a separate summary field.',
       );
-    const outputField = summaryField(source, step);
-    const identity = groupIdentityField(source);
-    const measure: FieldMetadata =
-      op === 'count'
-        ? { type: 'number', unit: 'rows', measure: 'row-count' }
-        : { ...before.fields?.[field], type: 'number' };
-    const fields = Object.fromEntries([
-      ...groupby.map((key) => [key, before.fields?.[key] ?? {}]),
-      [outputField, measure],
-      [identity, { type: 'text', role: 'identity' }],
-    ]);
-    return { columns: summarizeKind.columns(step, before.columns, context), fields, identity };
+    if (
+      period &&
+      (before.fields?.[period.field]?.type ??
+        inferField(source.map((row) => row[period.field]))) !== 'date'
+    )
+      throw new ProjectFormatError('Group by a period only on a date column.');
+    return {
+      columns: summarizeKind.columns(step, before.columns, context),
+      fields: summaryFields(step, before.fields, source),
+      identity: groupIdentityField(source),
+    };
   },
   run: (rows, step, context) => summarizeRows(rows, step, context.source),
   label: (step) => `Summarized: ${summaryText(step)}`,
@@ -85,5 +118,8 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
     ...step,
     groupby: step.groupby.map((column) => renamedName(column, rename)),
     field: renamedName(step.field, rename),
+    ...(step.period && {
+      period: { ...step.period, field: renamedName(step.period.field, rename) },
+    }),
   }),
 };
