@@ -6,6 +6,7 @@
  * faked, since the browser owns it. Astro renders the component only in the
  * node environment, so the DOM is a happy-dom Window installed as the globals.
  */
+import { within } from '@testing-library/dom';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -81,17 +82,19 @@ function mount() {
   return { first, second };
 }
 
-const tab = (root: HTMLElement, label: string) =>
-  [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-    (node) => node.textContent?.trim() === label,
-  );
+const tab = (root: HTMLElement, label: string) => within(root).getByRole('tab', { name: label });
 
-/** The text of the panel on show: its command, or its link text. */
+/** The one panel on show; the others are hidden. */
+const shownPanel = (root: HTMLElement) => within(root).getByRole('tabpanel');
+
+/** The text of the panel on show, line by line: its link or its prompt, command and Copy, then its note. */
 const shown = (root: HTMLElement) =>
-  root.querySelector('[role="tabpanel"]:not([hidden]) .install-command-text')?.textContent?.trim();
+  within(shownPanel(root))
+    .getAllByText(/\S/)
+    .map((text) => text.textContent?.trim());
 
 const copyButton = (root: HTMLElement) =>
-  root.querySelector<HTMLButtonElement>('[role="tabpanel"]:not([hidden]) [data-copy-command]');
+  within(shownPanel(root)).getByRole('button', { name: 'Copy command' });
 
 function stubClipboard(writeText: (text: string) => Promise<void>) {
   const fake = vi.fn(writeText);
@@ -107,28 +110,26 @@ afterEach(() => {
 describe('RunOptions', () => {
   it('switches each set of options on its own', () => {
     const { first, second } = mount();
-    expect([shown(first), shown(second)]).toEqual([
-      'studio.steamfield.io/app',
-      'studio.steamfield.io/app',
-    ]);
-    tab(first, 'Command 3')?.click();
-    expect(tab(first, 'Command 3')?.getAttribute('aria-selected')).toBe('true');
-    expect([shown(first), shown(second)]).toEqual([COMMANDS[2], 'studio.steamfield.io/app']);
+    const browser = ['studio.steamfield.io/app', 'Your charts are saved in this browser.'];
+    expect([shown(first), shown(second)]).toEqual([browser, browser]);
+    tab(first, 'Command 3').click();
+    expect(tab(first, 'Command 3').getAttribute('aria-selected')).toBe('true');
+    expect([shown(first), shown(second)]).toEqual([['$', COMMANDS[2], 'Copy', 'Note 3.'], browser]);
   });
 
   it('gives only command options a copy status line', () => {
     const { first } = mount();
-    const panels = [...first.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
-    expect(panels.map((panel) => panel.querySelectorAll('[role="status"]').length)).toEqual([
-      0, 1, 1, 1,
-    ]);
+    const panels = within(first).getAllByRole('tabpanel', { hidden: true });
+    expect(
+      panels.map((panel) => within(panel).queryAllByRole('status', { hidden: true }).length),
+    ).toEqual([0, 1, 1, 1]);
   });
 
   it('copies the command on show', async () => {
     const { first } = mount();
     const writeText = stubClipboard(async () => {});
-    tab(first, 'Command 2')?.click();
-    copyButton(first)?.click();
+    tab(first, 'Command 2').click();
+    copyButton(first).click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText).toHaveBeenCalledWith(COMMANDS[1]);
   });
@@ -140,14 +141,15 @@ describe('RunOptions', () => {
     });
     // The library falls back to execCommand, which happy-dom lacks; make it fail too.
     document.execCommand = () => false;
-    tab(first, 'Command 1')?.click();
-    copyButton(first)?.click();
-    const result = () =>
-      first.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) [data-copy-result]');
-    await vi.waitFor(() => expect(result()?.dataset.state).toBe('failed'));
-    const failedPanel = result();
-    tab(first, 'Command 2')?.click();
-    expect(failedPanel?.dataset.state).toBeUndefined();
-    expect(failedPanel?.textContent).toBe('');
+    tab(first, 'Command 1').click();
+    copyButton(first).click();
+    const failed = within(shownPanel(first)).getByRole('status');
+    await vi.waitFor(() =>
+      expect(failed.textContent).toBe(
+        'Copy failed. The command is selected; press Cmd+C or Ctrl+C.',
+      ),
+    );
+    tab(first, 'Command 2').click();
+    expect(failed.textContent).toBe('');
   });
 });

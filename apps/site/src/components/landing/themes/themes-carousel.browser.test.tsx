@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { preferReducedMotion } from '../../../test/landing-demo';
+import { preferReducedMotion, region } from '../../../test/landing-demo';
 import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
 import '../../../styles/global.css';
 
@@ -56,10 +56,6 @@ function Island({ label, interval = INTERVAL }: { label: string; interval?: numb
       />
     </section>
   );
-}
-
-function region(label: string): Locator {
-  return page.getByRole('region', { name: label, exact: true });
 }
 
 /** The theme names, each with whether it is the one in focus. */

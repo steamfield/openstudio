@@ -11,6 +11,15 @@ describe('placePolicyFirst', () => {
     );
   });
 
+  it('moves a policy holding replacement patterns such as $& unchanged', () => {
+    const policy = `<meta http-equiv="content-security-policy" content="script-src 'sha256-a$&b$1c$$d='">`;
+    const built = `<html><head><meta charset="utf-8"><script>go()</script>${policy}</head></html>`;
+
+    expect(placePolicyFirst(built, 'index.html')).toBe(
+      `<html><head><meta charset="utf-8">${policy}<script>go()</script></head></html>`,
+    );
+  });
+
   it('refuses a page without a policy, naming it', () => {
     expect(() =>
       placePolicyFirst('<html><head><meta charset="utf-8"></head></html>', 'docs/index.html'),

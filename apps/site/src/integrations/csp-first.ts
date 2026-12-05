@@ -33,7 +33,8 @@ export function placePolicyFirst(html: string, file: string): string {
       `${file} has no <meta charset="utf-8"> to put the CSP meta tag after.`,
     );
   }
-  return rest.replace(charset, `${charset}${policy}`);
+  // A function replacement keeps `$&` and other patterns in the policy literal.
+  return rest.replace(charset, () => `${charset}${policy}`);
 }
 
 /** The Astro integration: rewrites every `.html` file in the build output. */

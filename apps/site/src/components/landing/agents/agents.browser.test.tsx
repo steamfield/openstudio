@@ -8,7 +8,7 @@
 
 import '@steamfield/ui/reveal/styles.css';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -19,6 +19,7 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
+import { browserMatches, holdClock } from '../../../test/landing-demo';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
@@ -114,25 +115,6 @@ function seriesColors(chart: Locator): Record<(typeof SERIES)[number], string> {
 }
 
 /**
- * Holds the player's clock (animation frames, `performance` and timeouts), so
- * the session moves only when `playUntil` advances it.
- */
-function holdClock() {
-  vi.useFakeTimers({
-    toFake: [
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'performance',
-      'setTimeout',
-      'clearTimeout',
-    ],
-  });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-}
-
-/**
  * Moves the held clock on in steps until `locator` is on the page. A step is
  * far shorter than the gap between one turn's change and the next turn's.
  */
@@ -183,7 +165,7 @@ describe('the agents demo', () => {
   it.each([
     1, 2, 3, 4,
   ])('jumping to turn %i shows its transcript, chart and Undo line', async (turn) => {
-    holdClock();
+    holdClock({ frames: true });
     const screen = await renderDemo();
     await jumpTo(screen, turn);
     await expectTurn(screen, turn);
@@ -193,7 +175,7 @@ describe('the agents demo', () => {
   });
 
   it('jumping to turn 5 shows its result, and jumping back to turn 2 restores the plain line chart', async () => {
-    holdClock();
+    holdClock({ frames: true });
     const screen = await renderDemo();
     await jumpTo(screen, 2);
     const plain = seriesColors(screen.chart);
@@ -240,7 +222,7 @@ describe('the agents demo', () => {
   });
 
   it('waits for its frame to finish entering before it mounts the chart', async () => {
-    holdClock();
+    holdClock({ frames: true });
     document.documentElement.setAttribute('data-motion-ready', 'true');
     const screen = await renderDemo((demo) => (
       <div data-reveal="">
@@ -267,13 +249,7 @@ describe('the agents demo', () => {
   });
 
   it('shows the finished session with no clock under reduced motion', async () => {
-    const original = window.matchMedia.bind(window);
-    const reduced = vi
-      .spyOn(window, 'matchMedia')
-      .mockImplementation((query) =>
-        original(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
-      );
-    onTestFinished(() => reduced.mockRestore());
+    browserMatches('(prefers-reduced-motion: reduce)', true);
     const screen = await renderDemo();
     await expectTurn(screen, 5);
     await expect.element(screen.jumps).not.toBeInTheDocument();

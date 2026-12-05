@@ -1,12 +1,18 @@
 /**
- * Shared steps for the landing demos' browser tests (refine, annotate,
- * tables): browser preferences answered through `matchMedia`, and a walk
- * through a script that resolves each target the way the player does, at
- * the moment the script reaches it, and acts on it as a reader would.
+ * Shared steps for the landing demos' browser tests: an island found by its
+ * region name, browser preferences answered through `matchMedia`, the player's
+ * clock held and moved on by hand, and a walk through a script that resolves
+ * each target the way the player does, at the moment the script reaches it,
+ * and acts on it as a reader would.
  */
 import { expect, onTestFinished, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
+
+/** The island (or any landmark) the page names `label`, matched exactly. */
+export function region(label: string): Locator {
+  return page.getByRole('region', { name: label, exact: true });
+}
 
 /** Answers `matchMedia` for `query` as if the browser matched it (or not). */
 export function browserMatches(query: string, matches: boolean): void {
@@ -24,6 +30,31 @@ export function preferReducedMotion(): void {
   browserMatches('(prefers-reduced-motion: no-preference)', false);
 }
 
+/**
+ * Holds the player's clock for the rest of the test: timeouts, and with
+ * `frames` also animation frames and `performance`, for a player that paces
+ * itself by frame. The clock then moves only when the test advances it, as
+ * `playUntil` does.
+ */
+export function holdClock({ frames = false }: { frames?: boolean } = {}): void {
+  const timeouts = ['setTimeout', 'clearTimeout'] as const;
+  const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
+  vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+/** Moves the held clock on in steps until `locator` is on the page. */
+export async function playUntil(locator: Locator): Promise<void> {
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+      return locator.query() !== null;
+    })
+    .toBe(true);
+}
+
 /** The one element in `root` the target names, once it is there. */
 async function resolved(root: HTMLElement, target: DemoTarget): Promise<HTMLElement> {
   await expect
@@ -39,9 +70,31 @@ async function resolved(root: HTMLElement, target: DemoTarget): Promise<HTMLElem
   return resolveTarget(root, target);
 }
 
+/** True when a mouse pointed at the middle of `element` would land on it. */
+function underTheMouse(element: HTMLElement): boolean {
+  element.scrollIntoView({ block: 'center' });
+  const box = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return hit !== null && element.contains(hit);
+}
+
+/**
+ * Presses `element` as a reader would: a click where the mouse reaches it,
+ * otherwise focus and Enter, as a keyboard reader presses a part target that
+ * lets the mouse through to the chart.
+ */
+async function press(element: HTMLElement): Promise<void> {
+  if (underTheMouse(element)) {
+    await userEvent.click(element);
+    return;
+  }
+  element.focus();
+  await userEvent.keyboard('{Enter}');
+}
+
 /**
  * Plays `steps` by hand inside `root`: each target is resolved with the
- * player's own `resolveTarget` when the script reaches it, then clicked, or
+ * player's own `resolveTarget` when the script reaches it, then pressed, or
  * filled and committed with Enter (a move only resolves). Returns each
  * target's element as it was resolved, in script order.
  */
@@ -56,7 +109,7 @@ export async function walkScript(
     } else if (step.kind === 'click') {
       const element = await resolved(root, step.target);
       elements.push(element);
-      element.click();
+      await press(element);
     } else if (step.kind === 'type') {
       const element = await resolved(root, step.target);
       elements.push(element);
