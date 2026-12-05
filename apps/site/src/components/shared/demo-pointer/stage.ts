@@ -8,7 +8,7 @@
  * section to finish, so the pointer never moves while the frame is still
  * arriving. Without a reveal ancestor, or when the reveal gate is off
  * (`data-motion-ready` missing on `<html>`, so nothing starts hidden), being in
- * view is enough.
+ * view is enough, including when the gate comes off while the island waits.
  */
 
 /** What the island's surroundings allow right now. */
@@ -39,16 +39,40 @@ function nextFrame(): Promise<void> {
   );
 }
 
-/** Resolves once `section` has `data-revealed`, or never if `signal` aborts first. */
-function whenRevealed(section: Element, signal: AbortSignal): Promise<void> {
+/** True while the reveal gate is on, so a section starts hidden until it is revealed. */
+function gateOn(): boolean {
+  return document.documentElement.hasAttribute('data-motion-ready');
+}
+
+/**
+ * Resolves with `'revealed'` once `section` has `data-revealed`, or with
+ * `'ungated'` once the reveal gate comes off `<html>`: the gate script drops it
+ * when the reveal module never loads, and the reveal module drops it when
+ * reduced motion turns on, so no reveal will come. Never resolves if `signal`
+ * aborts first.
+ */
+function whenRevealedOrUngated(
+  section: Element,
+  signal: AbortSignal,
+): Promise<'revealed' | 'ungated'> {
   return new Promise((resolve) => {
-    if (section.hasAttribute('data-revealed')) return resolve();
+    const outcome = (): 'revealed' | 'ungated' | null => {
+      if (section.hasAttribute('data-revealed')) return 'revealed';
+      return gateOn() ? null : 'ungated';
+    };
+    const already = outcome();
+    if (already) return resolve(already);
     const observer = new MutationObserver(() => {
-      if (!section.hasAttribute('data-revealed')) return;
+      const settled = outcome();
+      if (!settled) return;
       observer.disconnect();
-      resolve();
+      resolve(settled);
     });
     observer.observe(section, { attributes: true, attributeFilter: ['data-revealed'] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-motion-ready'],
+    });
     signal.addEventListener('abort', () => observer.disconnect(), { once: true });
   });
 }
@@ -56,8 +80,9 @@ function whenRevealed(section: Element, signal: AbortSignal): Promise<void> {
 /** Resolves once the entrance around `island` has finished, or at once when there is none to wait for. */
 export async function whenEntranceEnded(island: Element, signal: AbortSignal): Promise<void> {
   const section = island.closest('[data-reveal]');
-  if (!section || !document.documentElement.hasAttribute('data-motion-ready')) return;
-  await whenRevealed(section, signal);
+  if (!section || !gateOn()) return;
+  // Without the gate nothing is hidden, so there is no entrance left to wait for.
+  if ((await whenRevealedOrUngated(section, signal)) === 'ungated') return;
   // The transitions start on the style pass after the attribute lands.
   await nextFrame();
   const entrances = section
