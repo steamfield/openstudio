@@ -69,7 +69,7 @@ export function endData(): DataState {
   return {
     ...startData(),
     text: DATA_EDITED_CSV,
-    lastFields: ['party', 'seats'],
+    lastFields: fieldsOf(readPaste(DATA_EDITED_CSV)) ?? [],
     picked: DATA_PICK.type,
     title: DATA_TITLE,
     subtitle: DATA_SUBTITLE,
@@ -94,6 +94,11 @@ export function livePick(
 ): GalleryTypeId | null {
   if (picked === null || reading.kind !== 'read') return null;
   return reading.suggestions.some((entry) => entry.type === picked) ? picked : null;
+}
+
+/** The column names a readable paste has, or null when it has none to read. */
+function fieldsOf(reading: PasteReading): string[] | null {
+  return reading.kind === 'read' ? reading.columns.map(({ field }) => field) : null;
 }
 
 /**

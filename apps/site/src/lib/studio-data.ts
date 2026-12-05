@@ -1,8 +1,8 @@
 /**
  * What the landing demos read from a project or a pasted table, through core's
  * own code: the import reader the editor's paste box runs, the column types it
- * finds, the chart types core suggests for them, and a chart's series and
- * highlight. Changes still go through `runOperation` in studio-demo.ts; this
+ * finds, the chart types core suggests for them, and a chart's title, series
+ * and highlight. Changes still go through `runOperation` in studio-demo.ts; this
  * module only reads. Part of the site's one seam to `@openstudio/*`.
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
@@ -70,6 +70,12 @@ export function seriesNames(project: StudioProject): string[] {
   const field = color.field;
   const names = (chart.data as Record<string, unknown>[]).map((row) => String(row[field]));
   return [...new Set(names)];
+}
+
+/** The text of the chart's title; empty when it has none. */
+export function titleOf(project: StudioProject): string {
+  const title = project.spec.chrome?.title;
+  return typeof title === 'string' ? title : (title?.text ?? '');
 }
 
 /** The series the chart highlights; empty when it highlights none. */
