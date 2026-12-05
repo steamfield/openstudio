@@ -25,7 +25,7 @@ C: replace the stacked area with a chart where the renewables change reads at a 
 
 ## Progress
 
-- [ ] A hero
-- [ ] B data
-- [ ] C refine
-- [ ] Gate, browser check, merge to main, push, live check
+- [x] A hero (97bbf7d), plus settle waits for the first draw (pre-existing race that broke refine and annotate scripts)
+- [x] B data (b24d624)
+- [x] C refine (c49bdc2), line chart with Renewables highlighted
+- [x] Gate (lint, typecheck, site and site-browser Vitest, build:deploy, routes and site Playwright) and browser check on the built site
