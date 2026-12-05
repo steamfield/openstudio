@@ -58,7 +58,7 @@ the names keep two running servers from overwriting each other's session.
 
 ## Agents
 
-Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available when the container has a public URL or starts with `--token`.
+Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
 
 ## Public URL mode
 
