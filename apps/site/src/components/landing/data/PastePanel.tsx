@@ -1,8 +1,10 @@
 /**
  * The data demo's Paste tab: the paste box with its sample button, the column
  * types core read from it, the chart types core suggests with a reason each,
- * the picked chart's text fields, and the paper the chart draws on (`chart`,
- * the island's live host). It owns no state; the island reads the paste and
+ * the paper the chart draws on (`chart`, the island's live host), and the
+ * picked chart's text fields, in that order: the order a phone reads them in,
+ * so the chart follows the pick. From 1024px the paper takes its own column
+ * beside the rest (data.css). It owns no state; the island reads the paste and
  * runs the pick and the text operations.
  */
 import { type ReactNode, useId } from 'react';
@@ -72,7 +74,7 @@ export function PastePanel(props: PastePanelProps) {
           {columnsLine(reading)}
         </p>
       </div>
-      <div className="data-output">
+      <div className="data-picks">
         <h3 className="data-label">{dataCopy.suggestionsHeading}</h3>
         {read && suggestions.length === 0 ? (
           <p className="data-note">{dataCopy.suggestionsEmpty}</p>
@@ -101,22 +103,24 @@ export function PastePanel(props: PastePanelProps) {
           ))}
         </ul>
         <output className="data-refusal">{props.refusal}</output>
-        {props.fields === null
-          ? null
-          : TEXT_FIELDS.map(({ key, label }) => (
-              <label key={key} className="data-title">
-                <span className="data-label">{label}</span>
-                <input
-                  type="text"
-                  name={key}
-                  className="data-field"
-                  value={props.fields?.[key] ?? ''}
-                  onChange={(event) => props.onField(key, event.target.value)}
-                />
-              </label>
-            ))}
-        {props.chart}
       </div>
+      <div className="data-output">{props.chart}</div>
+      {props.fields === null ? null : (
+        <div className="data-fields">
+          {TEXT_FIELDS.map(({ key, label }) => (
+            <label key={key} className="data-title">
+              <span className="data-label">{label}</span>
+              <input
+                type="text"
+                name={key}
+                className="data-field"
+                value={props.fields?.[key] ?? ''}
+                onChange={(event) => props.onField(key, event.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

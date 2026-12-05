@@ -1,8 +1,12 @@
 /*
  * The data demo: tabs on an ink rule (the current one takes the 2px accent
- * rule, DESIGN.md Tabs), then the paste box beside the suggestions and the
- * chart's paper from 1024px, stacked below that. Suggestions are hairline
- * rows; the picked one is a selected toggle (panel fill, line-strong edge).
+ * rule, DESIGN.md Tabs), then the controls (paste box, suggestions, text
+ * fields) in one column with the chart's paper beside them from 1024px, its
+ * top level with the paste box, as the desks put the stage first. Below
+ * 1024px they stack in reading order, the paper right after the suggestions.
+ * Suggestions are three columns where their column has 28rem, else rows with
+ * the reason beside the button; the picked one is a selected toggle (panel
+ * fill, line-strong edge).
  * Nothing here styles what OpenChart draws.
  *
  * The paper's chart area is 37.5rem wherever the output column has room
@@ -44,11 +48,23 @@
   }
 
   .data-paste {
-    @apply grid grid-cols-[minmax(0,1fr)] gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_39.625rem];
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 pt-6 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,39.625rem)] lg:grid-rows-[auto_auto_1fr];
+  }
+
+  /* From 1024px the paper spans the controls' rows, so it starts level with the paste box,
+     and stays in view while the reader scrolls down to the text fields. */
+  .data-input,
+  .data-picks,
+  .data-fields {
+    @apply min-w-0 lg:col-start-1;
+  }
+
+  .data-picks {
+    @apply @container;
   }
 
   .data-output {
-    @apply @container min-w-0;
+    @apply @container min-w-0 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start;
   }
 
   /* A tab's panel hides only where scripts run: readers without JavaScript can't
@@ -84,11 +100,11 @@
   }
 
   .data-suggestions {
-    @apply border-line mb-4 grid border-t sm:grid-cols-3;
+    @apply border-line grid border-t @md:grid-cols-3;
   }
 
   .data-suggestion {
-    @apply border-line border-b py-2 sm:border-r sm:border-b-0 sm:px-3 sm:first:pl-0 sm:last:border-r-0;
+    @apply border-line grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 border-b py-2 @md:block @md:border-r @md:border-b-0 @md:px-3 @md:first:pl-0 @md:last:border-r-0;
   }
 
   .data-pick {
@@ -101,15 +117,19 @@
   }
 
   .data-reason {
-    @apply text-muted text-caption mt-1 px-2 leading-snug;
+    @apply text-muted text-caption leading-snug @md:mt-1 @md:px-2;
   }
 
   .data-refusal {
-    @apply text-danger text-caption empty:hidden;
+    @apply text-danger text-caption mt-3 empty:hidden;
+  }
+
+  .data-fields {
+    @apply grid gap-4 self-start;
   }
 
   .data-title {
-    @apply mb-4 block;
+    @apply block;
   }
 
   .data-title .data-field {

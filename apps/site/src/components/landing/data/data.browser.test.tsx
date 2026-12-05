@@ -313,6 +313,26 @@ describe('the data demo', () => {
     }
   });
 
+  test('the chart sits beside the paste box on a laptop, and between the suggestions and the text fields on a phone', async () => {
+    const demo = await playedDemo();
+    const box = () =>
+      demo.getByRole('textbox', { name: 'Paste a table' }).element().getBoundingClientRect();
+    const list = () =>
+      demo.getByRole('list', { name: 'Suggested for your data' }).element().getBoundingClientRect();
+    const title = () =>
+      demo.getByRole('textbox', { name: 'Title' }).element().getBoundingClientRect();
+    const drawn = () => chart(demo).element().getBoundingClientRect();
+
+    expect(drawn().left).toBeGreaterThanOrEqual(box().right);
+    expect(drawn().top).toBeLessThan(box().bottom);
+    expect(title().top).toBeGreaterThan(list().bottom);
+
+    await page.viewport(390, 900);
+    await expect.poll(() => drawn().left).toBeLessThan(box().right);
+    expect(drawn().top).toBeGreaterThan(list().bottom);
+    expect(drawn().bottom).toBeLessThan(title().top);
+  });
+
   test('text input draws immediately and cell edits retain every chart field', async () => {
     const error = vi.spyOn(console, 'error');
     const demo = await playedDemo();
