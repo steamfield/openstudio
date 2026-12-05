@@ -13,10 +13,7 @@ import SectionHead from '../../shared/SectionHead.astro';
 import { demoStills } from '../../shared/demo-stills';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
+import '../../shared/chart-fonts';
 
 const { project } = annotateEnd().history;
 const stills = demoStills(ANNOTATE_CHART_SIZES.drawn).map(({ id, width, height }) => ({

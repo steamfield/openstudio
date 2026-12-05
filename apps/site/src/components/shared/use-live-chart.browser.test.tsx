@@ -11,6 +11,7 @@ import {
   specFor,
 } from '../../lib/studio-demo';
 import { useLiveChart } from './use-live-chart';
+import '../../styles/global.css';
 
 const project = sampleProject('line');
 const retitled = runOperation(
@@ -110,6 +111,55 @@ test('settle waits through the entrance for the latest spec, then returns for an
     settle: `Settled 2: ${LATEST_NAME}`,
     charts: [LATEST_NAME],
   });
+});
+
+/** An interactive chart, as refine and annotate mount one: the reader picks parts on it. */
+function SelectFixture() {
+  const host = useRef<HTMLDivElement>(null);
+  useLiveChart(host, LATEST, {
+    label: 'select fixture',
+    interaction: 'select',
+    waitForEntrance: false,
+  });
+  return (
+    <section aria-label="Select fixture">
+      <div ref={host} style={{ width: 600 }} />
+    </section>
+  );
+}
+
+/** The page's accent in the theme it shows now. */
+function pageAccent(): string {
+  return getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
+}
+
+/** The stroke of each selection outline OpenChart draws; its overlay has no role or name. */
+function selectionStrokes(screen: Locator): (string | null)[] {
+  return [...screen.element().querySelectorAll('.oc-selection-overlay rect')].map((outline) =>
+    outline.getAttribute('stroke'),
+  );
+}
+
+test('a theme toggle redraws the selection outline in the new accent and keeps the selection', async () => {
+  document.documentElement.classList.add('light');
+  onTestFinished(() => document.documentElement.classList.remove('light', 'dark'));
+  await render(<SelectFixture />);
+  const screen = page.getByRole('region', { name: 'Select fixture' });
+  const light = pageAccent();
+  await userEvent.click(screen.getByText('Latest requested chart'));
+  await expect.poll(() => selectionStrokes(screen)).toEqual([light]);
+
+  // What the theme toggle does.
+  document.documentElement.classList.replace('light', 'dark');
+  const dark = pageAccent();
+  expect(dark).not.toBe(light);
+  await expect.poll(() => selectionStrokes(screen)).toEqual([dark]);
+  expect(
+    screen
+      .getByRole('img')
+      .elements()
+      .map((chart) => chart.getAttribute('aria-label')),
+  ).toEqual([LATEST_NAME]);
 });
 
 test('removing a spec releases a pending settle before the entrance ends, and a null spec settles promptly', async () => {

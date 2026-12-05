@@ -10,7 +10,7 @@
  * pointer before Play: the script's end state, with the build-time SVG
  * (children) standing in for the chart until the live one draws.
  */
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   ANNOTATE_CHART_SIZES,
@@ -22,20 +22,13 @@ import {
 } from '../../../landing/annotate';
 import { sampleProject, specFor } from '../../../lib/studio-demo';
 import { highlightOf, seriesOf } from '../../shared/chart-series';
+import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
-import {
-  COARSE_POINTER_QUERY,
-  DemoControl,
-  type DemoHandlers,
-  DemoPointer,
-  useDemoPointer,
-} from '../../shared/demo-pointer';
-import { chartHeightStyle } from '../../shared/demo-stills';
-import { type PartTarget, PartTargets } from '../../shared/part-targets';
-import { StillNote } from '../../shared/StillNote';
-import { UndoButton } from '../../shared/UndoButton';
+import { COARSE_POINTER_QUERY, type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
+import type { PartTarget } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
+import { useMeasuredStage } from '../../shared/use-measured-stage';
 import { useMediaQuery } from '../../shared/use-media-query';
 import { useMotionTools } from '../../shared/use-motion-tools';
 import { AnnotateFields } from './AnnotateFields';
@@ -43,8 +36,6 @@ import { noteOf } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
 import { useAnnotateState } from './use-annotate-state';
 import { useNoteDrag } from './use-note-drag';
-import '../../shared/demo-still.css';
-import '../../shared/demo-desk.css';
 
 /** The companies, in the sample's order. */
 const SERIES = seriesOf(sampleProject(ANNOTATE_SAMPLE));
@@ -52,7 +43,6 @@ const SERIES = seriesOf(sampleProject(ANNOTATE_SAMPLE));
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const pointSize = pointTargetSize(useMediaQuery(COARSE_POINTER_QUERY, false));
@@ -62,7 +52,9 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const note = noteOf(history.project);
   const spec = useMemo(() => specFor(history.project), [history.project]);
   const latestProject = useRef(history.project);
-  latestProject.current = history.project;
+  useLayoutEffect(() => {
+    latestProject.current = history.project;
+  });
 
   const live = useLiveChart(hostRef, spec, {
     interaction: 'edit',
@@ -74,21 +66,20 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   });
   const { chart, draws } = live;
 
-  const [boxes, setBoxes] = useState<AnnotateBoxes>({});
-  // OpenChart can draw taller than its host (on a phone it adds room for wrapped chrome).
-  const [drawnHeight, setDrawnHeight] = useState(0);
-  const measure = useCallback(() => {
-    const stage = stageRef.current;
-    const svg = hostRef.current?.querySelector('svg') ?? null;
-    if (!stage) return;
-    const noteId = noteOf(latestProject.current)?.id ?? null;
-    const layout = chart.current?.layout ?? null;
-    setBoxes(measureAnnotateTargets(stage, svg, layout, ANNOTATE_SERIES, noteId, pointSize));
-    setDrawnHeight(svg?.getBoundingClientRect().height ?? 0);
-  }, [chart, pointSize]);
-  useLayoutEffect(() => {
-    if (draws > 0) measure();
-  }, [draws, measure]);
+  const readTargets = useCallback(
+    (stage: HTMLElement, svg: SVGSVGElement | null): AnnotateBoxes => {
+      const noteId = noteOf(latestProject.current)?.id ?? null;
+      const layout = chart.current?.layout ?? null;
+      return measureAnnotateTargets(stage, svg, layout, ANNOTATE_SERIES, noteId, pointSize);
+    },
+    [chart, pointSize],
+  );
+  const { stageRef, boxes, drawnHeight, measure } = useMeasuredStage(
+    hostRef,
+    draws,
+    readTargets,
+    {},
+  );
 
   const handlers: DemoHandlers = {
     reset: () => {
@@ -144,21 +135,19 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       onPress: () => drag.start(history.project),
     });
   }
-  const drawn = hydrated && live.state === 'drawn';
 
   return (
-    <div ref={rootRef} className="demo-desk" style={chartHeightStyle(ANNOTATE_CHART_SIZES)}>
-      <div
-        ref={stageRef}
-        className="demo-stage"
-        style={drawn && drawnHeight > 0 ? { minHeight: drawnHeight } : undefined}
-      >
-        {drawn ? null : <div className="demo-fallback">{children}</div>}
-        <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
-        {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
-        <StillNote failed={live.state === 'failed'} />
-      </div>
-      <section className="demo-panel" aria-label={annotateCopy.panelLabel}>
+    <DemoDesk
+      rootRef={rootRef}
+      stageRef={stageRef}
+      hostRef={hostRef}
+      sizes={ANNOTATE_CHART_SIZES}
+      hydrated={hydrated}
+      chartState={live.state}
+      drawnHeight={drawnHeight}
+      targets={targets}
+      panelLabel={annotateCopy.panelLabel}
+      fields={
         <AnnotateFields
           series={SERIES}
           highlighted={highlightOf(history.project)}
@@ -170,16 +159,12 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
           onDraft={annotate.draft}
           onCommit={annotate.commitText}
         />
-        <div className="demo-actions">
-          <UndoButton
-            label={undoLabel(history)}
-            disabled={!hydrated || undoLabel(history) === null}
-            onUndo={annotate.undo}
-          />
-          <DemoControl player={player} />
-        </div>
-      </section>
-      <DemoPointer player={player} />
-    </div>
+      }
+      undoLabel={undoLabel(history)}
+      onUndo={annotate.undo}
+      player={player}
+    >
+      {children}
+    </DemoDesk>
   );
 }

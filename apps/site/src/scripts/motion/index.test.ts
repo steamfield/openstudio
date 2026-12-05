@@ -69,7 +69,7 @@ describe('withMotion', () => {
   it('never loads GSAP or runs setup when the reader prefers reduced motion', async () => {
     fakeMotionPreference(true);
     const setup = vi.fn();
-    const teardown = withMotion(setup);
+    const teardown = withMotion('the test section', setup);
     await Promise.resolve();
     expect(loader).not.toHaveBeenCalled();
     expect(setup).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe('withMotion', () => {
     fakeMotionPreference(false);
     const target = document.createElement('div');
     let cleaned = false;
-    const teardown = withMotion(({ gsap, ScrollTrigger, Flip, Draggable }) => {
+    const teardown = withMotion('the test section', ({ gsap, ScrollTrigger, Flip, Draggable }) => {
       expect([ScrollTrigger, Flip, Draggable].every(Boolean)).toBe(true);
       gsap.set(target, { x: 40 });
       return () => {
@@ -96,7 +96,7 @@ describe('withMotion', () => {
   it('never runs setup when torn down before GSAP has loaded', async () => {
     fakeMotionPreference(false);
     const setup = vi.fn();
-    withMotion(setup)();
+    withMotion('the test section', setup)();
     await loader.mock.results[0]?.value;
     await Promise.resolve();
     expect(setup).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe('withMotion', () => {
     const preference = fakeMotionPreference(false);
     const target = document.createElement('div');
     let cleaned = false;
-    withMotion(({ gsap }) => {
+    withMotion('the test section', ({ gsap }) => {
       gsap.set(target, { x: 40 });
       return () => {
         cleaned = true;
@@ -123,14 +123,15 @@ describe('withMotion', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     loader.mockRejectedValueOnce(new Error('chunk failed to load'));
     const setup = vi.fn();
-    Object.defineProperty(setup, 'name', { value: 'the hero desk' });
-    withMotion(setup);
+    withMotion('the hero desk', setup);
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
-    expect(String(error.mock.calls[0]?.[0])).toContain('the hero desk');
+    expect(error.mock.calls[0]?.[0]).toBe(
+      'withMotion: GSAP failed to load, so the hero desk shows its final state without motion.',
+    );
     expect(setup).not.toHaveBeenCalled();
 
     const retried = vi.fn();
-    withMotion(retried);
+    withMotion('the hero desk', retried);
     await vi.waitFor(() => expect(retried).toHaveBeenCalledTimes(1));
     expect(loader).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledTimes(1);

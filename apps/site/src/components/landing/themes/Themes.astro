@@ -7,12 +7,15 @@
  * phone's width and a wide one, passed in as named slots, so every theme is on
  * the page without JavaScript.
  */
-import { THEME_RENDER_WIDTHS, THEMES_LEDE } from '../../../landing/themes';
+import { THEME_DEMOS, THEME_RENDER_WIDTHS, THEMES_LEDE } from '../../../landing/themes';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
 import { themeRenders } from './theme-renders';
-import { ThemesCarousel } from './ThemesCarousel';
+import { THEME_SLOT_COUNT, ThemeSlotCountError, ThemesCarousel } from './ThemesCarousel';
 import './theme-fonts';
+
+// Astro slot names are static, so the carousel's three slots are written out below.
+if (THEME_DEMOS.length !== THEME_SLOT_COUNT) throw new ThemeSlotCountError(THEME_DEMOS.length);
 
 const [narrow, wide] = await Promise.all([
   themeRenders(THEME_RENDER_WIDTHS.narrow),

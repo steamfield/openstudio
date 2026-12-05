@@ -224,6 +224,26 @@ describe('the themes carousel', () => {
     await expect.poll(() => inFocus(below)).toBe('Quarterly');
   });
 
+  it('names each figure by its own theme button when two carousels share a page', async () => {
+    await render(
+      <>
+        <Island label="One" interval={60_000} />
+        <Island label="Two" interval={60_000} />
+      </>,
+    );
+    const two = region('Two');
+    const labelledBy = two
+      .getByRole('figure', { name: 'Loud' })
+      .element()
+      .getAttribute('aria-labelledby');
+    expect(document.getElementById(labelledBy ?? '')).toBe(
+      two.getByRole('button', { name: 'Loud', exact: true }).element(),
+    );
+    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('under reduced motion has no Pause, and the names still pick a theme', async () => {
     preferReducedMotion();
     await render(<Island label="Still" />);

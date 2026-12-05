@@ -14,15 +14,7 @@
  * island under reduced motion, on a coarse pointer and before GSAP loads, is
  * that end state, with the build-time SVG (children) until the live chart draws.
  */
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
 import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
 import {
@@ -33,7 +25,7 @@ import {
   useDemoPointer,
 } from '../../shared/demo-pointer';
 import { StillNote } from '../../shared/StillNote';
-import { tabForKey } from '../../shared/tab-keys';
+import { type TabEntry, Tabs, useTabIds } from '../../shared/Tabs';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import {
@@ -59,18 +51,15 @@ export type DataDemoProps = {
   timing?: Partial<DemoTiming>;
 };
 
-const TABS: readonly { id: DataTab; name: string }[] = [
+const TABS: readonly TabEntry<DataTab>[] = [
   { id: 'paste', name: dataCopy.pasteTab },
   { id: 'search', name: dataCopy.searchTab },
 ];
-const TAB_IDS = TABS.map((tab) => tab.id);
 
 /** The data demo island. */
 export function DataDemo({ children, timing }: DataDemoProps) {
   const hydrated = useHydrated();
-  const ids = useId();
-  const tabId = (tab: DataTab) => `${ids}-tab-${tab}`;
-  const panelId = (tab: DataTab) => `${ids}-panel-${tab}`;
+  const ids = useTabIds<DataTab>();
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
@@ -132,13 +121,6 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     },
     settle: live.settle,
   };
-  const moveTab = (event: KeyboardEvent) => {
-    const next = tabForKey(TAB_IDS, state.tab, event.key);
-    if (next === null) return;
-    event.preventDefault();
-    update({ tab: next });
-    document.getElementById(tabId(next))?.focus();
-  };
   const player = useDemoPointer(root as RefObject<HTMLElement | null>, DATA_SCRIPT, handlers, {
     label: 'data',
     timing,
@@ -165,34 +147,21 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   return (
     <div ref={root} className="data-demo">
       <div className="data-head">
-        <div
+        <Tabs
+          tabs={TABS}
+          selected={state.tab}
+          onSelect={(tab) => update({ tab })}
+          label={dataCopy.tabsLabel}
+          ids={ids}
           className="data-tabs"
-          role="tablist"
-          aria-label={dataCopy.tabsLabel}
-          onKeyDown={moveTab}
-        >
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              id={tabId(tab.id)}
-              type="button"
-              role="tab"
-              className="data-tab"
-              aria-selected={tab.id === state.tab}
-              aria-controls={panelId(tab.id)}
-              tabIndex={tab.id === state.tab ? 0 : -1}
-              onClick={() => update({ tab: tab.id })}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
+          tabClassName="data-tab"
+        />
         <DemoControl player={player} />
       </div>
       <div className="data-body">
         <PastePanel
-          id={panelId('paste')}
-          labelledBy={tabId('paste')}
+          id={ids.panel('paste')}
+          labelledBy={ids.tab('paste')}
           hidden={state.tab !== 'paste'}
           inert={!hydrated}
           text={state.text}
@@ -207,8 +176,8 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           onField={setChartText}
         />
         <SearchPanel
-          id={panelId('search')}
-          labelledBy={tabId('search')}
+          id={ids.panel('search')}
+          labelledBy={ids.tab('search')}
           hidden={state.tab !== 'search'}
           query={state.query}
           onQuery={(query) => update({ query })}

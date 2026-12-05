@@ -6,6 +6,11 @@
  * chart. A null spec removes the chart; a spec of another kind (a table after
  * a chart) mounts fresh, since the two can't share a renderer.
  *
+ * A theme change recolors a read-only chart in place. A chart the reader
+ * selects or edits on mounts again, without its entrance and keeping the
+ * selected part, because mount reads the selection color (the page's accent)
+ * only when it mounts.
+ *
  * The host's size is the island's: the data demo gives it no height, as the
  * embed runtime does, so OpenChart draws the figure as tall as its chrome
  * needs; the hero desk, refine and annotate give it a fixed one. Either way the
@@ -75,6 +80,11 @@ function kindOf(spec: SupportedSpec): string {
   return 'type' in spec ? spec.type : 'chart';
 }
 
+/** `spec` with OpenChart's entrance off, for a chart mounted again in place. */
+function stillSpec(spec: SupportedSpec): SupportedSpec {
+  return { ...spec, animation: false } as SupportedSpec;
+}
+
 /** The page's accent, for the selection OpenChart draws (mount reads no site CSS). */
 function accentOf(element: HTMLElement): string | undefined {
   return getComputedStyle(element).getPropertyValue('--color-accent').trim() || undefined;
@@ -117,6 +127,54 @@ export function useLiveChart(
     for (const resolve of waiters.current.splice(0)) resolve();
   }, []);
 
+  // The part the chart last reported selected, for an island that doesn't pass `selectedElement`.
+  const chartSelection = useRef<ElementRef | null>(null);
+  // The theme the mounted chart shows.
+  const chartDark = useRef(dark);
+
+  /** Mounts `drawSpec` into `element` in the current theme, accent and selection. */
+  const mountChart = useCallback(
+    (element: HTMLElement, drawSpec: SupportedSpec) => {
+      const { options: mountWith, dark: mountDark } = latest.current;
+      chartDark.current = mountDark;
+      let logged = false;
+      return mountVisualization(element, drawSpec, {
+        darkMode: mountDark ? 'force' : 'off',
+        interaction: mountWith.interaction ?? 'read',
+        reader: false,
+        selectionColor: accentOf(element),
+        selectedElement:
+          mountWith.selectedElement !== undefined
+            ? mountWith.selectedElement
+            : chartSelection.current,
+        onSelect: (selected) => {
+          chartSelection.current = selected;
+          latest.current.options.onSelect?.(selected);
+        },
+        onDeselect: (deselected) => {
+          chartSelection.current = null;
+          latest.current.options.onDeselect?.(deselected);
+        },
+        onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
+        onDrawn: () => {
+          release();
+          setState('drawn');
+          setDraws((count) => count + 1);
+        },
+        onError: (message) => {
+          if (message === null) return;
+          if (!logged)
+            console.error(`The ${latest.current.options.label} chart did not draw: ${message}`);
+          logged = true;
+          // A failed draw ends the wait too; the still stays and the demo carries on.
+          release();
+          setState('failed');
+        },
+      });
+    },
+    [release],
+  );
+
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -136,33 +194,8 @@ export function useLiveChart(
       return;
     }
     chart.current?.destroy();
-    const { options: mountWith, dark: mountDark } = latest.current;
-    let logged = false;
-    chart.current = mountVisualization(element, spec, {
-      darkMode: mountDark ? 'force' : 'off',
-      interaction: mountWith.interaction ?? 'read',
-      reader: false,
-      selectionColor: accentOf(element),
-      selectedElement: mountWith.selectedElement ?? null,
-      onSelect: (selected) => latest.current.options.onSelect?.(selected),
-      onDeselect: (deselected) => latest.current.options.onDeselect?.(deselected),
-      onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
-      onDrawn: () => {
-        release();
-        setState('drawn');
-        setDraws((count) => count + 1);
-      },
-      onError: (message) => {
-        if (message === null) return;
-        if (!logged)
-          console.error(`The ${latest.current.options.label} chart did not draw: ${message}`);
-        logged = true;
-        // A failed draw ends the wait too; the still stays and the demo carries on.
-        release();
-        setState('failed');
-      },
-    });
-  }, [host, ready, spec, release]);
+    chart.current = mountChart(element, spec);
+  }, [host, ready, spec, release, mountChart]);
 
   useEffect(
     () => () => {
@@ -175,8 +208,22 @@ export function useLiveChart(
   );
 
   useEffect(() => {
-    chart.current?.setDarkMode(dark ? 'force' : 'off');
-  }, [dark]);
+    const mounted = chart.current;
+    const element = host.current;
+    const drawn = renderingSpec.current;
+    if (!mounted || chartDark.current === dark) return;
+    chartDark.current = dark;
+    const interactive = (latest.current.options.interaction ?? 'read') !== 'read';
+    if (!interactive || !element || !drawn) {
+      mounted.setDarkMode(dark ? 'force' : 'off');
+      return;
+    }
+    // Mount takes the selection color only when it mounts, so an interactive chart mounts
+    // again to pick up the new theme's accent; without its entrance, which played already.
+    mounted.destroy();
+    drawing.current = true;
+    chart.current = mountChart(element, kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
+  }, [host, dark, mountChart]);
 
   const settle = useCallback(async () => {
     // The change that set a new spec commits its redraw on React's schedule; give it a frame.

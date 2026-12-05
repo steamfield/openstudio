@@ -13,14 +13,13 @@ import { type MotionTools, withMotion } from '../../scripts/motion';
  */
 export function useMotionTools(label = 'an island'): MotionTools | null {
   const [tools, setTools] = useState<MotionTools | null>(null);
-  useEffect(() => {
-    const setup = (loaded: MotionTools) => {
-      setTools(loaded);
-      return () => setTools(null);
-    };
-    // withMotion names the section in its load error by the setup's name.
-    Object.defineProperty(setup, 'name', { value: label });
-    return withMotion(setup);
-  }, [label]);
+  useEffect(
+    () =>
+      withMotion(label, (loaded) => {
+        setTools(loaded);
+        return () => setTools(null);
+      }),
+    [label],
+  );
   return tools;
 }

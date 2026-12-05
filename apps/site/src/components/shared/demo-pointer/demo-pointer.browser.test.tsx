@@ -553,6 +553,28 @@ describe('the demo pointer player', () => {
     expect(seen(entering)).toEqual(view(END));
   });
 
+  test('an island waiting on an entrance plays once the reveal gate is dropped without a reveal', async () => {
+    document.documentElement.setAttribute('data-motion-ready', '');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    await render(
+      <>
+        <Fixture label="First" />
+        <section aria-label="Gated" data-reveal>
+          <Fixture label="Gated island" />
+        </section>
+      </>,
+    );
+    const gated = island('Gated island');
+    // First playing to its end is the time the gated island had to start, had it been allowed.
+    await expect.element(control(island('First'), 'Replay demo')).toBeVisible();
+    expect(seen(gated)).toEqual(view(START));
+
+    // What the reveal gate does when the reveal module never loads, or reduced motion turns on.
+    document.documentElement.removeAttribute('data-motion-ready');
+    await expect.element(control(gated, 'Replay demo')).toBeVisible();
+    expect(seen(gated)).toEqual(view(END));
+  });
+
   test('a script holds while its island is scrolled off screen and continues when it is back', async () => {
     holdClock();
     await render(

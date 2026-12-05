@@ -5,7 +5,7 @@
  * `canvas.edit`. The drag follows the player: it holds while the demo is
  * paused, and a reader who takes over mid-drag drops the note where it is.
  */
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { NOTE_DRAG_MS, NOTE_DROP } from '../../../landing/annotate';
 import type { NoteOffset } from '../../../lib/studio-annotate';
 import {
@@ -44,7 +44,12 @@ export function useNoteDrag({ chart, host, tools, player, onDrop }: NoteDragSetu
   const drag = useRef<NoteDrag | null>(null);
   const running = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef({ onDrop, status: player.status });
-  latest.current = { onDrop, status: player.status };
+  useLayoutEffect(() => {
+    latest.current = { onDrop, status: player.status };
+  });
+
+  // An unmounted island leaves no tween drawing into a destroyed chart.
+  useEffect(() => () => drag.current?.cancel(), []);
 
   useEffect(() => {
     const current = drag.current;

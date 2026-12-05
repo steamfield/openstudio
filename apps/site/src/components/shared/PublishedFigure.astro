@@ -26,6 +26,12 @@ type Props = {
    * false above the fold, where nothing may wait on a module script to show.
    */
   reveal?: boolean;
+  /**
+   * The reveal role the chart's body enters with, for a body that is a frame
+   * around the chart rather than the chart alone (publish's preview frame).
+   * Omit it to leave the chart to the library's own entrance.
+   */
+  bodyMotion?: 'scale-in-media';
 };
 
 const {
@@ -37,6 +43,7 @@ const {
   note,
   class: className,
   reveal = true,
+  bodyMotion,
 } = Astro.props;
 ---
 
@@ -52,7 +59,7 @@ const {
       {deck}
     </p>
   )}
-  <div class="pub-figure-body" data-landing-demo>
+  <div class="pub-figure-body" data-motion={bodyMotion}>
     <slot />
   </div>
   {(note || source || Astro.slots.has('caption')) && (

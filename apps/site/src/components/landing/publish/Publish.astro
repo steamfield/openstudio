@@ -18,12 +18,10 @@ import {
   previewFrames,
   publishDownloads,
 } from '../../../lib/studio-export';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
 import { PublishFrame } from './PublishFrame';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
+import '../../shared/chart-fonts';
 import './publish.css';
 
 const project = sampleProject(PUBLISH_SAMPLE);
@@ -38,21 +36,18 @@ const folder = embedFolderName(project);
 <section id="publish" class="landing-section" aria-labelledby="publish-title">
   <div class="landing-container">
     <SectionHead id="publish">{publishCopy.lede}</SectionHead>
-    <figure class="pub-figure figure-hairline" data-reveal>
-      <div class="rule-axis" data-motion="wipe"></div>
-      <div class="pub-figure-body" data-landing-demo data-motion="scale-in-media">
-        <PublishFrame
-          client:visible
-          project={project}
-          widths={widths}
-          groupLabel={publishCopy.widthGroup}
-          frameLabel={publishCopy.frameLabel}
-          followHint={publishCopy.followHint}
-        >
-          <Fragment set:html={fallback} />
-        </PublishFrame>
-      </div>
-    </figure>
+    <PublishedFigure class="figure-hairline" bodyMotion="scale-in-media">
+      <PublishFrame
+        client:visible
+        project={project}
+        widths={widths}
+        groupLabel={publishCopy.widthGroup}
+        frameLabel={publishCopy.frameLabel}
+        followHint={publishCopy.followHint}
+      >
+        <Fragment set:html={fallback} />
+      </PublishFrame>
+    </PublishedFigure>
     <div class="publish-after" data-reveal>
       <div class="publish-exports" data-motion="lift-sm">
         <h3 class="publish-subhead">{publishCopy.downloadsHeading}</h3>
