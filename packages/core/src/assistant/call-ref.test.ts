@@ -80,6 +80,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'data.setColumnHidden': [undefined, undefined],
   'recipe.setFilter': [undefined, undefined],
   'recipe.clearFilter': [undefined, undefined],
+  'recipe.derive': [undefined, undefined],
   'recipe.stack': [undefined, undefined],
   'recipe.setSort': [undefined, undefined],
   'recipe.removeStep': [undefined, undefined],

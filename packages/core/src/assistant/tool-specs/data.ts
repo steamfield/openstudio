@@ -1,4 +1,5 @@
 /** Describes source column metadata and the Data step's filter and summary. */
+import { PERIOD_UNITS } from '../../recipe/summarize';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const text: JsonSchema = { type: 'string' };
@@ -156,7 +157,7 @@ export const dataToolSpecs: ToolSpecs = {
           description: 'Group a date field in groupby by its UTC calendar period.',
           properties: {
             field: text,
-            unit: { type: 'string', enum: ['year', 'quarter', 'month', 'week', 'day'] },
+            unit: { type: 'string', enum: PERIOD_UNITS },
           },
           required: ['field', 'unit'],
         },
@@ -176,6 +177,7 @@ export const dataToolSpecs: ToolSpecs = {
       rejected: [
         { groupby: 'Region', field: 'Rate', op: 'mean' },
         { groupby: [], op: 'count' },
+        { groupby: ['Date'], field: 'Rate', op: 'mean', period: { field: 'Date', unit: 'decade' } },
       ],
       parseAccepts: [{ groupby: [], field: '', op: 'count' }],
     },

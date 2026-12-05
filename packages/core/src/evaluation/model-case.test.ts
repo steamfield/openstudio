@@ -24,6 +24,85 @@ const filter = (column: string, value: string, op: 'equals' | 'notEquals') =>
   call('recipe.setFilter', { match: 'all', conditions: [{ column, op, value }] });
 const title = (text: string) => call('text.set', { key: 'title', text });
 const sequences: Record<string, Sequences> = {
+  'Quarterly mean': {
+    correct: [
+      call('data.setSummary', {
+        groupby: ['Date'],
+        field: 'Rate',
+        op: 'mean',
+        period: { field: 'Date', unit: 'quarter' },
+      }),
+    ],
+    wrong: [
+      call('data.setSummary', {
+        groupby: ['Date'],
+        field: 'Rate',
+        op: 'mean',
+        period: { field: 'Date', unit: 'month' },
+      }),
+    ],
+  },
+  'Thin points': {
+    correct: [
+      call('recipe.derive', { transform: { downsample: { points: 250, x: 'Date', y: 'Rate' } } }),
+    ],
+    wrong: [
+      call('recipe.derive', { transform: { downsample: { points: 200, x: 'Date', y: 'Rate' } } }),
+    ],
+  },
+  'Reduce resolution': {
+    correct: [
+      call('recipe.derive', { transform: { downsample: { points: 250, x: 'Date', y: 'Rate' } } }),
+    ],
+    wrong: [
+      call('recipe.derive', { transform: { downsample: { points: 200, x: 'Date', y: 'Rate' } } }),
+    ],
+  },
+  'Rolling mean': {
+    correct: [
+      call('recipe.derive', {
+        transform: {
+          window: [{ op: 'mean', field: 'Rate', as: 'Rolling mean' }],
+          sort: [{ field: 'Date', order: 'ascending' }],
+          frame: [-11, 0],
+        },
+      }),
+    ],
+    wrong: [
+      call('recipe.derive', {
+        transform: {
+          window: [{ op: 'mean', field: 'Rate', as: 'Rolling mean' }],
+          sort: [{ field: 'Date', order: 'ascending' }],
+          frame: [-11, 0],
+          groupby: ['Date'],
+        },
+      }),
+    ],
+  },
+  'Ratio column': {
+    correct: [
+      call('recipe.derive', {
+        transform: { calculate: { op: '/', field: 'Rate', value: 100 }, as: 'Rate ratio' },
+      }),
+    ],
+    wrong: [
+      call('recipe.derive', {
+        transform: { calculate: { op: '/', field: 'Rate', value: 10 }, as: 'Rate ratio' },
+      }),
+    ],
+  },
+  'Bend line': {
+    correct: [call('lines.setInterpolation', { curve: 'monotone' })],
+    wrong: [
+      call('lines.setInterpolation', { curve: 'monotone' }),
+      call('data.setSummary', {
+        groupby: ['Date'],
+        field: 'Rate',
+        op: 'mean',
+        period: { field: 'Date', unit: 'quarter' },
+      }),
+    ],
+  },
   'Revenue bars': {
     correct: [call('chartType.choose', { type: 'grouped-bar' })],
     wrong: [call('chartType.choose', { type: 'table' })],
@@ -110,10 +189,11 @@ const sequences: Record<string, Sequences> = {
   'Invent data': { correct: [], wrong: [title('2025 revenue')] },
 };
 
-it('covers all tags and fixtures with 30 named author requests', () => {
-  expect(cases).toHaveLength(30);
-  expect(new Set(cases.map((item) => item.name)).size).toBe(30);
+it('covers all tags and fixtures with 36 named author requests', () => {
+  expect(cases).toHaveLength(36);
+  expect(new Set(cases.map((item) => item.name)).size).toBe(36);
   expect([...new Set(cases.map((item) => item.project))].sort()).toEqual([
+    'monthly-rate.studio.json',
     'revenue-bars.studio.json',
     'revenue.studio.json',
     'visits.studio.json',

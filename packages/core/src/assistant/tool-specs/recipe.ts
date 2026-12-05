@@ -38,7 +38,7 @@ const condition: JsonSchema = {
 export const recipeToolSpecs: ToolSpecs = {
   'recipe.derive': {
     description:
-      'Save one calculate, window, joinaggregate, bin or downsample transform at the recipe end, or edit it by id. Outputs need new names. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Downsample points counts per series.',
+      'Save one calculate, window, joinaggregate, bin or downsample transform at the recipe end, or edit it by id. Outputs need new names. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Downsample points counts per series; y names the value column.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -47,11 +47,11 @@ export const recipeToolSpecs: ToolSpecs = {
         transform: {
           type: 'object',
           oneOf: [
-            TRANSFORM_SHAPES.calculate,
-            TRANSFORM_SHAPES.window,
-            TRANSFORM_SHAPES.joinaggregate,
-            TRANSFORM_SHAPES.bin,
-            TRANSFORM_SHAPES.downsample,
+            { ...TRANSFORM_SHAPES.calculate, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.window, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.joinaggregate, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.bin, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.downsample, additionalProperties: false },
           ],
         },
       },
@@ -62,7 +62,28 @@ export const recipeToolSpecs: ToolSpecs = {
         { transform: { calculate: { op: '/', field: 'Rate', value: 100 }, as: 'Ratio' } },
         { id: 'step-1', transform: { downsample: { points: 250, x: 'Date', y: 'Rate' } } },
       ],
-      rejected: [{ transform: { calculate: 7 } }, { id: 'step-1' }],
+      rejected: [
+        { transform: { calculate: 7 } },
+        { id: 'step-1' },
+        {
+          transform: {
+            calculate: { op: '/', field: 'Rate', value: 100 },
+            as: 'Ratio',
+            filter: { field: 'Rate', gt: 1 },
+          },
+        },
+        {
+          transform: {
+            calculate: { op: '/', field: 'Rate', value: 100 },
+            as: 'Ratio',
+            fold: ['Rate'],
+          },
+        },
+        {
+          transform: { aggregate: [{ op: 'mean', field: 'Rate', as: 'Mean' }], groupby: ['Date'] },
+        },
+        { transform: { fold: ['Rate'] } },
+      ],
     },
   },
   'recipe.setFilter': {

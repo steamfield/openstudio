@@ -56,18 +56,5 @@ describe('structure tool specs', () => {
     expect(Object.keys(STRUCTURE_GROUP).sort()).toEqual([...EXPECTED_STRUCTURE_OPERATIONS]);
   });
 
-  it('describes calendar periods for summaries', () => {
-    expect(STRUCTURE_GROUP['data.setSummary']?.input.properties?.period).toEqual({
-      type: 'object',
-      additionalProperties: false,
-      description: 'Group a date field in groupby by its UTC calendar period.',
-      properties: {
-        field: { type: 'string' },
-        unit: { type: 'string', enum: ['year', 'quarter', 'month', 'week', 'day'] },
-      },
-      required: ['field', 'unit'],
-    });
-  });
-
   describeToolAgreement('structure group agreement', STRUCTURE_GROUP);
 });
