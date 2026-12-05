@@ -1,5 +1,6 @@
 /** Public URL mode's Host check, sign-in, cookie, origins, forwarded headers and token limit. */
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -17,7 +18,7 @@ const CLIENT = '203.0.113.5';
 const SECURE: Site = { origin: ORIGIN, host: HOST, secure: true, trustProxy: false };
 const COOKIE = `__Host-openstudio_token=${TOKEN}`;
 const SET_COOKIE = `${COOKIE}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`;
-const INDEX = '<html lang="en"><head></head><body>API fixture editor</body></html>';
+const INDEX = readFileSync(resolve(import.meta.dirname, 'fixtures/assets/index.html'), 'utf8');
 const EDITOR = INDEX.replace(
   '</head>',
   `${serverTagHtml({ token: TOKEN, folder: '/tmp/example', version: 'test' })}</head>`,
@@ -34,7 +35,7 @@ const wrongHost = (host: string) =>
 
 const chart = chartFixture('public-chart');
 
-async function publicApp(site: Site | undefined = SECURE) {
+async function publicApp(site: Site | null = SECURE) {
   let clock = 1_000;
   const records: LogRecord[] = [];
   const logger = createLogger('debug', {
@@ -150,7 +151,7 @@ test('the 421 page escapes the requested host', async () => {
 });
 
 test('local mode still answers a domain host with an empty 421', async () => {
-  const { send } = await publicApp(undefined);
+  const { send } = await publicApp(null);
   const response = await send('/', { headers: { host: HOST } });
   expect([response.status, await response.text()]).toEqual([421, '']);
 });
