@@ -11,10 +11,17 @@
  * state, with the build-time SVGs (children) on the paper until the live chart
  * draws. The controls work for the reader before, during and after the script.
  */
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
-import { DESK_SCRIPT, type DeskChartType } from '../../../landing/desk';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { DESK_SCRIPT, DESK_STILLS, type DeskChartType } from '../../../landing/desk';
 import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
-import { specFor } from '../../../lib/studio-demo';
+import { runOperation, specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
   type DemoHandlers,
@@ -31,6 +38,8 @@ import {
   canUndo,
   type DeskState,
   endDesk,
+  hasTitleDraft,
+  isStartDesk,
   startDesk,
   titleCall,
   titleOf,
@@ -39,8 +48,16 @@ import {
 } from './desk-state';
 import './desk.css';
 
+const DESK_HEIGHTS: CSSProperties & {
+  '--desk-height-wide': string;
+  '--desk-height-narrow': string;
+} = {
+  '--desk-height-wide': `${DESK_STILLS[0].height}px`,
+  '--desk-height-narrow': `${DESK_STILLS[1].height}px`,
+};
+
 export type HeroDeskProps = {
-  /** The end state drawn at build time at each of the paper's widths, shown until the live chart draws. */
+  /** The start and end states drawn at build time at each paper width, until the live chart draws. */
   children?: ReactNode;
   /** The pointer's pace; the landing page's by default. Keep its identity across renders. */
   timing?: Partial<DemoTiming>;
@@ -52,8 +69,13 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<DeskState>(endDesk);
-  const spec = useMemo(() => specFor(state.project), [state.project]);
-  const chart = useLiveChart(host, spec, { label: 'hero desk' });
+  const { project, draft, context } = state;
+  const drafting = hasTitleDraft(state);
+  const spec = useMemo(() => {
+    const preview = drafting ? runOperation(project, titleCall(draft), context) : null;
+    return specFor(preview?.ok ? preview.project : project, { chromeLayout: 'subtract' });
+  }, [project, draft, context, drafting]);
+  const chart = useLiveChart(host, spec, { label: 'hero desk', waitForEntrance: false });
 
   const commitTitle = (text: string) =>
     setState((before) =>
@@ -78,18 +100,20 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
 
   const series = seriesNames(state.project);
   const highlighted = highlightedSeries(state.project);
-  // The build-time SVG is the end state; any other state waits for the live chart.
-  const showStill = chart.state !== 'drawn' && state.project === endDesk().project;
+  // Keep the paper occupied across the player's reset, until the live chart can replace it.
+  const showStill = chart.state !== 'drawn';
 
   return (
-    <div ref={root} className="desk">
+    <div ref={root} className="desk" style={DESK_HEIGHTS}>
       <div className="desk-paper" data-motion-part>
-        {showStill ? <div className="desk-still">{children}</div> : null}
-        <div
-          ref={host}
-          className="desk-chart"
-          data-drawn={chart.state === 'drawn' ? '' : undefined}
-        />
+        {showStill ? (
+          <div className="desk-still" data-state={isStartDesk(state.project) ? 'start' : 'end'}>
+            {children}
+          </div>
+        ) : null}
+        <div className="desk-chart-slot" data-drawn={chart.state === 'drawn' ? '' : undefined}>
+          <div ref={host} className="desk-chart" />
+        </div>
         <StillNote failed={chart.state === 'failed'} className="desk-still-note" />
       </div>
       <div className="desk-side" inert={!hydrated}>
