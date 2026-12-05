@@ -5,7 +5,7 @@
  * files. The renders are static SVG made at build time (theme-renders.ts), so the
  * section has no island; they enter as staggered parts, left to right.
  */
-import { THEMES_LEDE, THEMES_SOURCE } from '../../../landing/themes';
+import { THEMES_LEDE } from '../../../landing/themes';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
 import { themeRenders } from './theme-renders';
@@ -18,11 +18,7 @@ const renders = await themeRenders();
 <section id="themes" class="landing-section" aria-labelledby="themes-title">
   <div class="landing-container">
     <SectionHead id="themes">{THEMES_LEDE}</SectionHead>
-    <PublishedFigure
-      class="figure-hairline"
-      source={THEMES_SOURCE}
-      note="The same chart and rows in each theme."
-    >
+    <PublishedFigure class="figure-hairline">
       <ul class="themes-grid" aria-label="The chart in three themes">
         {renders.map((render) => (
           <li class="themes-item" data-motion-part>

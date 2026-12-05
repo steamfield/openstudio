@@ -3,5 +3,15 @@
  * mounts one: OpenChart's stylesheet, which pages/index.astro imports once
  * for the page. Without it a live chart lays out as it never would on the
  * page (an auto-height host grows on every draw, the table loses its layout).
+ *
+ * Then pins the one rendering difference between test hosts: the scrollbar.
+ * Headless Chromium hides scrollbars everywhere, but where the system's bars
+ * are classic (Linux CI) `scrollbar-gutter: stable` from global.css still
+ * reserves 15px, which macOS's overlay bars and every phone don't. With no
+ * scrollbars at all, a 390px viewport lays out 390px wide on every host.
  */
 import '@opendata-ai/openchart-vanilla/styles.css';
+
+const noScrollbars = document.createElement('style');
+noScrollbars.textContent = '* { scrollbar-width: none; }';
+document.head.append(noScrollbars);

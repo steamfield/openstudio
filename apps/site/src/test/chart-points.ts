@@ -35,26 +35,3 @@ export function pointAlongLine(chart: Element, mark: Element, along: number): Cl
   const point = shape.getPointAtLength(shape.getTotalLength() * along);
   return relativeTo(chart, shape, new DOMPoint(point.x, point.y));
 }
-
-/**
- * A point well inside the area drawn for `mark`: down the middle of its box,
- * the middle of the longest run of points inside its fill, so the click lands
- * on the area and not on its edge.
- */
-export function pointInsideArea(chart: Element, mark: Element): ClickPosition {
-  const shape = shapeOf(mark);
-  const box = shape.getBBox();
-  const x = box.x + box.width / 2;
-  let best = { from: 0, length: 0 };
-  let run = { from: 0, length: 0 };
-  for (let y = box.y; y <= box.y + box.height; y += 1) {
-    run = shape.isPointInFill(new DOMPoint(x, y))
-      ? { from: run.length === 0 ? y : run.from, length: run.length + 1 }
-      : { from: 0, length: 0 };
-    if (run.length > best.length) best = run;
-  }
-  if (best.length === 0) {
-    throw new Error(`The area "${mark.getAttribute('aria-label')}" has no fill at its middle.`);
-  }
-  return relativeTo(chart, shape, new DOMPoint(x, best.from + best.length / 2));
-}

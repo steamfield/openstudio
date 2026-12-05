@@ -5,7 +5,7 @@
  * player's beats through Play at the page's own pace.
  */
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { TABLES_SCRIPT } from '../../../landing/tables';
@@ -148,6 +148,28 @@ describe('the tables demo', () => {
       expect(stillSvg(width).getAttribute('aria-label')).toMatch(TABLE_NAME);
     }
     server.remove();
+  });
+
+  it('draws the live table across its section before the entrance, so the still never shows', async () => {
+    document.documentElement.setAttribute('data-motion-ready', '');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    await render(
+      <section aria-label="Entering" data-reveal style={{ width: 1100 }}>
+        <TablesDemo>
+          <svg role="img" aria-label="The tables still" />
+        </TablesDemo>
+      </section>,
+    );
+    const island = region('Entering');
+    // The player has reset the table to the script's start: every row by source.
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    await expect
+      .element(island.getByRole('img', { name: 'The tables still' }))
+      .not.toBeInTheDocument();
+    expect(island.element().hasAttribute('data-revealed')).toBe(false);
+    expect(Math.round(island.getByRole('grid').element().getBoundingClientRect().width)).toBe(1100);
   });
 
   it('searching keeps exactly the rows whose text matches, the Kind column included', async () => {

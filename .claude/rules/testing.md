@@ -17,6 +17,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - Wait on a condition (`expect.element`, `expect.poll`, Playwright auto-wait). Never sleep for a fixed time.
 - Leave waits on the browser project's 5 s default (`apps/web/vitest.config.ts`), or use `RENDERED_DOWNLOAD` for image and embed downloads. Never pass a shorter timeout: CI runs the suite in four small Linux runners, and real work (a save, a render) takes longer there than on the rr hosts.
 - When the behavior is about one of the app's own delays, such as autosave's, hold the clock (`holdAutosave()` in `apps/web/src/test/autosave.ts`) and check the state before the delay ends before you await anything. `expect.element` and `expect.poll` advance held timers each time they check, so a held delay still runs during a wait.
+- A result must not depend on the host's platform. When a test passes on macOS and fails on Linux CI (or the reverse), find the environment difference (scrollbars, fonts, device scale, locale, time zone) and pin it once for the whole project, in its browser setup file or provider config, the way `apps/site/src/test/browser-setup.ts` turns scrollbars off. Never resize, restyle or branch inside one test to step around it. Reproduce on the Linux rr host (`rr run --host prod "bun run test -- <path>"`) and show the test failing there without the pin.
 - No test-only exports or branches in product code. Helpers go in `apps/web/src/test/`, `packages/core/test/` or `e2e/support/`.
 
 ## Make it able to fail

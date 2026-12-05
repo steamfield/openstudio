@@ -1,14 +1,14 @@
 /**
  * A landing island's live chart: mounted through `mountVisualization` once the
- * entrance around the island has finished, so OpenChart's own entrance plays
+ * entrance around the island has finished by default, so OpenChart's own entrance plays
  * where the reader can see it, then updated in place with each new spec so
  * OpenChart's transition plays. Nothing here moves, fades or overlays the
  * chart. A null spec removes the chart; a spec of another kind (a table after
  * a chart) mounts fresh, since the two can't share a renderer.
  *
- * The host's size is the island's: the hero desk and the data demo give it no
- * height, as the embed runtime does, so OpenChart draws the figure as tall as
- * its chrome needs; refine and annotate give it a fixed one. Either way the
+ * The host's size is the island's: the data demo gives it no height, as the
+ * embed runtime does, so OpenChart draws the figure as tall as its chrome
+ * needs; the hero desk, refine and annotate give it a fixed one. Either way the
  * island reserves the room up front with a build-time still.
  *
  * `settle` is the island's handler for the pointer player's `settle()` step:
@@ -33,6 +33,8 @@ export type LiveChartState = 'waiting' | 'drawn' | 'failed';
 export type LiveChartOptions = {
   /** Names the island in a logged draw failure: "The <label> chart did not draw". */
   label: string;
+  /** Wait for the reveal entrance by default; false mounts as soon as the host and spec exist. */
+  waitForEntrance?: boolean;
   /** Read by default; refine selects parts and annotate edits them. */
   interaction?: MountOptions['interaction'];
   /** The part drawn as selected when the chart mounts. */
@@ -54,18 +56,18 @@ export type LiveChart = {
 };
 
 /** True once the reveal entrance around `host` has finished; at once when there is none. */
-function useEntranceEnded(host: RefObject<HTMLElement | null>): boolean {
+function useEntranceEnded(host: RefObject<HTMLElement | null>, wait: boolean): boolean {
   const [ended, setEnded] = useState(false);
   useEffect(() => {
     const element = host.current;
-    if (!element) return;
+    if (!wait || !element) return;
     const watching = new AbortController();
     whenEntranceEnded(element, watching.signal).then(() => {
       if (!watching.signal.aborted) setEnded(true);
     });
     return () => watching.abort();
-  }, [host]);
-  return ended;
+  }, [host, wait]);
+  return !wait || ended;
 }
 
 /** The kind of renderer `spec` needs. */
@@ -89,34 +91,45 @@ export function useLiveChart(
   spec: SupportedSpec | null,
   options: LiveChartOptions,
 ): LiveChart {
-  const ready = useEntranceEnded(host);
+  const ready = useEntranceEnded(host, options.waitForEntrance ?? true);
   const dark = usePageDark();
   const [state, setState] = useState<LiveChartState>('waiting');
   const [draws, setDraws] = useState(0);
   const chart = useRef<MountedVisualization | null>(null);
-  const drawing = useRef(false);
+  const drawing = useRef(spec !== null);
+  const renderingSpec = useRef<SupportedSpec | null>(null);
   const waiters = useRef<(() => void)[]>([]);
-  const latest = useRef({ options, dark });
+  const latest = useRef({ options, dark, spec });
   useLayoutEffect(() => {
-    latest.current = { options, dark };
+    latest.current = { options, dark, spec };
   });
 
-  /** Lets every waiting `settle` go: the chart drew, failed or was removed. */
+  // A committed spec is pending even while the entrance or the mount effect is still waiting.
+  useLayoutEffect(() => {
+    drawing.current = spec !== null;
+  }, [spec]);
+
+  /** Lets every waiting `settle` go once the latest spec drew, failed or was removed. */
   const release = useCallback(() => {
+    // An earlier draw can finish between committing a new spec and handing it to the renderer.
+    if (latest.current.spec !== null && latest.current.spec !== renderingSpec.current) return;
     drawing.current = false;
     for (const resolve of waiters.current.splice(0)) resolve();
   }, []);
 
   useEffect(() => {
     const element = host.current;
-    if (!ready || !element) return;
+    if (!element) return;
     if (spec === null) {
+      renderingSpec.current = null;
       chart.current?.destroy();
       chart.current = null;
       release();
       setState('waiting');
       return;
     }
+    if (!ready) return;
+    renderingSpec.current = spec;
     drawing.current = true;
     if (chart.current?.kind === kindOf(spec)) {
       chart.current.update(spec);
@@ -155,8 +168,10 @@ export function useLiveChart(
     () => () => {
       chart.current?.destroy();
       chart.current = null;
+      latest.current.spec = null;
+      release();
     },
-    [],
+    [release],
   );
 
   useEffect(() => {

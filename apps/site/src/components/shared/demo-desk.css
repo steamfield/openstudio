@@ -19,9 +19,9 @@
   }
 
   /*
-   * OpenChart draws a highlighted area's end label past the right edge of its
-   * own SVG, as wide as "Renewables 13.9"; the stage's right padding gives it
-   * that room before the panel's rule.
+   * The desktop desk keeps a gap between the chart and the panel's rule.
+   * Both demos draw line charts with endpoint labels inside their SVGs;
+   * retain this shared padding to preserve annotate's chart width and spacing.
    */
   .demo-desk > .demo-stage {
     @apply lg:col-span-8 lg:pr-28;

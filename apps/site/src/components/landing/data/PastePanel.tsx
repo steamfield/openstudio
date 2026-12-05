@@ -1,14 +1,14 @@
 /**
  * The data demo's Paste tab: the paste box with its sample button, the column
  * types core read from it, the chart types core suggests with a reason each,
- * the picked chart's Title field, and the paper the chart draws on (`chart`,
+ * the picked chart's text fields, and the paper the chart draws on (`chart`,
  * the island's live host). It owns no state; the island reads the paste and
- * runs the pick and the title.
+ * runs the pick and the text operations.
  */
 import { type ReactNode, useId } from 'react';
 import { columnTypesSentence, dataCopy, suggestionReason } from '../../../landing/data';
 import type { GalleryTypeId } from '../../../lib/studio-data';
-import type { PasteReading } from './data-state';
+import { type ChartText, type PasteReading, TEXT_FIELDS, type TextKey } from './data-state';
 import { useRevealAgain } from './use-reveal-again';
 
 export type PastePanelProps = {
@@ -22,15 +22,14 @@ export type PastePanelProps = {
   picked: GalleryTypeId | null;
   /** The pick's refusal, in the operation's own words. */
   refusal: string | null;
-  /** The Title field's text once a chart is drawn; null hides the field. */
-  title: string | null;
+  /** The chart's text once drawn; null hides the fields. */
+  fields: ChartText | null;
   /** The chart's paper: the live host and, until it draws, the build-time still. */
   chart: ReactNode;
   onText: (text: string) => void;
   onSample: () => void;
   onPick: (type: GalleryTypeId) => void;
-  onDraft: (text: string) => void;
-  onCommitTitle: () => void;
+  onField: (key: TextKey, text: string) => void;
 };
 
 /** The Paste tab's panel. */
@@ -102,21 +101,20 @@ export function PastePanel(props: PastePanelProps) {
           ))}
         </ul>
         <output className="data-refusal">{props.refusal}</output>
-        {props.title === null ? null : (
-          <label className="data-title">
-            <span className="data-label">{dataCopy.titleLabel}</span>
-            <input
-              type="text"
-              className="data-field"
-              value={props.title}
-              onChange={(event) => props.onDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') props.onCommitTitle();
-              }}
-              onBlur={props.onCommitTitle}
-            />
-          </label>
-        )}
+        {props.fields === null
+          ? null
+          : TEXT_FIELDS.map(({ key, label }) => (
+              <label key={key} className="data-title">
+                <span className="data-label">{label}</span>
+                <input
+                  type="text"
+                  name={key}
+                  className="data-field"
+                  value={props.fields?.[key] ?? ''}
+                  onChange={(event) => props.onField(key, event.target.value)}
+                />
+              </label>
+            ))}
         {props.chart}
       </div>
     </div>
