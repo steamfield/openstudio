@@ -7,6 +7,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { kindOf } from './kinds';
+import { stackIdentityField } from './stack';
 import type { RecipeStep } from './types';
 
 /** A step the source lacks columns for, with those columns in the order the step names them. */
@@ -38,6 +39,7 @@ export function brokenSteps(source: DataRow[], recipe: readonly RecipeStep[]): B
   for (const step of recipe) {
     const missing = stepColumns(step).filter((column) => !available.has(column));
     if (missing.length) broken.push({ step, missing });
+    if (step.kind === 'stack') available.add(stackIdentityField(available));
     for (const column of kindOf(step).writes(step, context)) available.add(column);
   }
   return broken;

@@ -10,6 +10,7 @@ import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from '.
 import type { StudioProjectV2 } from './project-format/types';
 import { kindOf } from './recipe/kinds';
 import type { StepShape } from './recipe/kinds/types';
+import { groupsRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
 import { checkRecipeFields } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
@@ -52,7 +53,7 @@ function stackedShape(project: StudioProjectV2, recipe: readonly RecipeStep[]): 
     stackKeys: new Set<string>(),
   };
   for (const step of recipe) {
-    if (step.kind === 'summarize') break;
+    if (groupsRows(step)) break;
     const kind = kindOf(step);
     const after = kind.after(step, shape, context);
     shape = { ...after, written: [...shape.written, ...kind.writes(step, context)] };
@@ -175,7 +176,7 @@ function checkVisualization(
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   if (keepsBrokenSteps(project, recipe))
     return { ...project.spec, data: lastGoodRows(project, recipe) };
-  checkRecipeFields(project.source, recipe);
+  checkRecipeFields(project.source, recipe, project.sourceFields);
   const step = summaryOf(recipe);
   const summary = step && {
     step,

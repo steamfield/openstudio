@@ -35,6 +35,7 @@ export function checkNewFilter(
   checkRecipeFields(
     project.source,
     next.filter((candidate) => !heldBroken.has(candidate)),
+    project.sourceFields,
   );
   if (!heldBroken.size && !runRecipe(project.source, next, project.sourceKey).length)
     throw new OperationRefusedError(NO_ROWS_SENTENCE);
