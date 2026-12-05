@@ -137,7 +137,7 @@ export const dataToolSpecs: ToolSpecs = {
   },
   'data.setSummary': {
     description:
-      'Summarize rows using sum, mean, min, max or count, with at least one available groupby column and no repeats. For operations other than count, field must be an available column outside groupby; count counts rows and still requires a field string, which may be empty.',
+      'Summarize rows using sum, mean, min, max or count, with at least one available groupby column and no repeats. For operations other than count, field must be an available column outside groupby; count counts rows and still requires a field string, which may be empty. Period groups a date field in groupby by calendar time.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -150,12 +150,27 @@ export const dataToolSpecs: ToolSpecs = {
         },
         field: text,
         op: { type: 'string', enum: ['sum', 'mean', 'min', 'max', 'count'] },
+        period: {
+          type: 'object',
+          additionalProperties: false,
+          description: 'Group a date field in groupby by its UTC calendar period.',
+          properties: {
+            field: text,
+            unit: { type: 'string', enum: ['year', 'quarter', 'month', 'week', 'day'] },
+          },
+          required: ['field', 'unit'],
+        },
       },
       required: ['groupby', 'field', 'op'],
     },
     examples: {
       accepted: [
-        { groupby: ['Region'], field: 'Rate', op: 'mean' },
+        {
+          groupby: ['Date'],
+          field: 'Rate',
+          op: 'mean',
+          period: { field: 'Date', unit: 'quarter' },
+        },
         { groupby: ['Region'], field: '', op: 'count' },
       ],
       rejected: [

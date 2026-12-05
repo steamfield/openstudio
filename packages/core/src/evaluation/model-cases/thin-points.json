@@ -1,0 +1,16 @@
+{
+  "name": "Thin points",
+  "project": "monthly-rate.studio.json",
+  "request": "Thin the data to 250 points.",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/kind": "derive",
+      "/recipe/0/transform/downsample": {
+        "points": 250,
+        "x": "Date",
+        "y": "Rate"
+      }
+    }
+  }
+}

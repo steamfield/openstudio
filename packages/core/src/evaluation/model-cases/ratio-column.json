@@ -1,0 +1,19 @@
+{
+  "name": "Ratio column",
+  "project": "monthly-rate.studio.json",
+  "request": "Add a column called Rate ratio with Rate divided by 100.",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/kind": "derive",
+      "/recipe/0/transform": {
+        "calculate": {
+          "op": "/",
+          "field": "Rate",
+          "value": 100
+        },
+        "as": "Rate ratio"
+      }
+    }
+  }
+}

@@ -42,6 +42,22 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
 
+## Save derived data
+
+Preview a transform with `compute_rows`, then save it with `change_chart`. For example, thin a line to 250 points per series:
+
+```json
+{"name":"recipe.derive","input":{"transform":{"downsample":{"points":250,"x":"Date","y":"Rate"}}}}
+```
+
+To group a date column by quarter and calculate the mean:
+
+```json
+{"name":"data.setSummary","input":{"groupby":["Date"],"field":"Rate","op":"mean","period":{"field":"Date","unit":"quarter"}}}
+```
+
+Thinning and grouping also reduce the rows in CSV downloads, "Get the data" and embeds. Source rows remain intact.
+
 ## What the agent sees after a write
 
 Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false` or the chart can't be drawn; the change is saved either way. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. A trimmed example, with an illustrative chart id and colors:

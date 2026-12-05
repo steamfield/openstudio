@@ -1,0 +1,25 @@
+{
+  "name": "Rolling mean",
+  "project": "monthly-rate.studio.json",
+  "request": "Add a 12-row rolling mean of Rate called Rolling mean, ordered by Date.",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/kind": "derive",
+      "/recipe/0/transform/window": [
+        {
+          "op": "mean",
+          "field": "Rate",
+          "as": "Rolling mean"
+        }
+      ],
+      "/recipe/0/transform/sort": [
+        {
+          "field": "Date",
+          "order": "ascending"
+        }
+      ],
+      "/recipe/0/transform/frame": [-11, 0]
+    }
+  }
+}
