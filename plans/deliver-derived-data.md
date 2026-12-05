@@ -371,6 +371,7 @@ Test cases (scaffold): none; each lane writes its own.
 ### Phase 4: demo test, performance and the data principle
 
 Depends on: phase 3
+Scaffold: 9e65341 (no scaffold: the phase adds a test, a script and a doc edit)
 
 Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly series; the recipe list shows "Derived: thinned to 250 points", Prepared rows shows 250, the chart redraws, and Remove restores 945.
 
