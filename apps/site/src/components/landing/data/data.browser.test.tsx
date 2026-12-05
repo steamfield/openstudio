@@ -315,11 +315,7 @@ describe('the data demo', () => {
     expect(seen(demo)).toEqual(seen(server));
     expect(chartText(demo)).toBe(chartText(server));
     for (const still of DATA_STILLS) {
-      // As tall as the page, so it never scrolls: Linux Chromium's classic scrollbar
-      // would take 15px of the phone's width, which a phone's overlay scrollbar doesn't.
-      const width = still.id === 'wide' ? 1280 : 390;
-      await page.viewport(width, 900);
-      await page.viewport(width, Math.max(900, document.documentElement.scrollHeight));
+      await page.viewport(still.id === 'wide' ? 1280 : 390, 900);
       await expect
         .poll(async () => {
           await vi.advanceTimersByTimeAsync(500);
