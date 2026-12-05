@@ -411,7 +411,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
             mcp: {
               now: Date.now,
               newId: randomUUID,
-              origin: site?.origin ?? `http://127.0.0.1:${args.port}`,
+              origin: `http://127.0.0.1:${args.port}`,
               render: createRenderDeps(
                 await Promise.all(
                   FONT_FACES.map(async (face) => ({
