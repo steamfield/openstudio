@@ -1,43 +1,182 @@
 /*
- * The themes section: three renders of one chart, shown at the width they
- * were drawn at, four of the 12 columns each from 1280px. Each SVG carries its
- * own pixel height, so it is sized here; nothing else touches what OpenChart
- * draws.
+ * The themes carousel (ThemesCarousel.tsx). From 64rem the three renders stand
+ * side by side on one baseline and the theme in focus takes most of the row;
+ * the frames grow and shrink, and each SVG fills its frame's width, so a
+ * preview is the same drawing smaller. Below 64rem they stack as rows and only
+ * the theme in focus opens its chart. Nothing here styles what OpenChart drew
+ * beyond its width.
+ *
+ * The progress line under the theme in focus is the carousel's clock: its
+ * animation ending moves focus on. It runs only while the island says the
+ * carousel is cycling, and holds while a pointer or keyboard focus is on the
+ * stage.
  */
 @reference "../../../styles/global.css";
 
 @layer components {
-  /* Each render keeps its drawn width (no scaling, so no text under 11px): they
-     wrap below 1280px and sit in four columns each from there. */
-  .themes-grid {
-    @apply flex flex-wrap gap-x-8 gap-y-10 xl:grid xl:grid-cols-12;
+  .themes-carousel {
+    --themes-glide: cubic-bezier(0.32, 0.72, 0, 1);
+    --themes-move: 700ms;
+    --themes-caption: 3.625rem;
+    container-type: inline-size;
   }
 
-  .themes-item {
-    @apply w-[340px] max-w-full min-w-0 xl:col-span-4 xl:w-auto;
+  .themes-stage {
+    @apply m-0 flex list-none flex-col p-0;
+  }
+
+  .themes-slide {
+    @apply min-w-0;
   }
 
   .themes-render {
-    @apply m-0;
+    @apply m-0 flex flex-col;
+  }
+
+  /* Stacked: each row opens and closes its chart. */
+  .themes-chart-frame {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--themes-move) var(--themes-glide);
+  }
+
+  .themes-slide[data-focused] .themes-chart-frame {
+    grid-template-rows: 1fr;
   }
 
   .themes-chart {
-    @apply w-[340px] max-w-full;
+    @apply min-h-0 overflow-hidden;
   }
 
-  .themes-chart svg {
-    @apply block h-auto! w-full;
+  .themes-slide[data-focused] .themes-chart {
+    @apply pb-6;
   }
 
+  .themes-chart [data-render] svg {
+    @apply block h-auto! w-full max-w-[640px];
+  }
+
+  /* The phone's own drawing below 40rem, unscaled; the wide one from there up. */
+  .themes-chart [data-render="wide"] {
+    @apply hidden sm:block;
+  }
+
+  .themes-chart [data-render="narrow"] {
+    @apply sm:hidden;
+  }
+
+  /* One line at any width, so every progress line sits at the same height; a narrow preview cuts its note short. */
   .themes-caption {
-    @apply mt-3 flex flex-wrap items-baseline gap-x-3 text-[15px];
+    @apply order-first flex flex-wrap items-baseline gap-x-3 pt-4 pb-4 text-[15px];
+  }
+
+  .themes-progress {
+    @apply bg-line relative block h-0.5 w-full basis-full overflow-hidden;
+    margin-bottom: 0.75rem;
+  }
+
+  .themes-progress-fill {
+    @apply bg-ink absolute inset-0 block;
+    transform-origin: left;
+    transform: scaleX(0);
+    animation: themes-progress var(--themes-interval) linear forwards;
+    animation-play-state: paused;
+  }
+
+  .themes-carousel[data-cycling] .themes-progress-fill {
+    animation-play-state: running;
+  }
+
+  /* A reader looking at the charts holds them; the Pause and Play button sits outside the stage, so pressing Play resumes. */
+  .themes-stage:has(:focus-visible) .themes-progress-fill {
+    animation-play-state: paused;
+  }
+
+  @media (hover: hover) {
+    .themes-stage:hover .themes-progress-fill {
+      animation-play-state: paused;
+    }
   }
 
   .themes-name {
-    @apply text-ink font-medium;
+    @apply text-muted hover:text-ink shrink-0 cursor-pointer border-0 bg-transparent p-0 font-medium transition-colors;
+  }
+
+  .themes-name[aria-pressed="true"] {
+    @apply text-ink;
   }
 
   .themes-note {
-    @apply text-muted font-mono text-[13px];
+    @apply text-muted min-w-0 flex-1 truncate font-mono text-[13px];
+  }
+
+  .themes-controls {
+    @apply mt-6 flex justify-end;
+  }
+
+  @media (pointer: coarse) {
+    .btn.themes-pause {
+      height: 44px;
+    }
+  }
+
+  /* Side by side: the frames share the row, the one in focus about 2.6 times the others. */
+  @media (min-width: 64rem) {
+    /* As tall as the theme in focus at rest, so the row keeps its height while two frames resize. */
+    .themes-stage {
+      @apply flex-row items-end gap-8;
+      min-height: calc((100cqi - 4rem) * 2.6 / 4.6 * var(--themes-aspect) + var(--themes-caption));
+    }
+
+    .themes-slide {
+      flex: 1 1 0;
+      transition: flex-grow var(--themes-move) var(--themes-glide);
+    }
+
+    .themes-slide[data-focused] {
+      flex-grow: 2.6;
+    }
+
+    .themes-chart-frame {
+      display: block;
+    }
+
+    .themes-chart,
+    .themes-slide[data-focused] .themes-chart {
+      @apply flex items-end p-0;
+      aspect-ratio: 1 / var(--themes-aspect);
+    }
+
+    /* Each theme's slot, which holds both drawings, fills the frame. */
+    .themes-drawings {
+      @apply w-full;
+    }
+
+    .themes-chart [data-render] svg {
+      max-width: none;
+    }
+
+    .themes-caption {
+      order: 0;
+      height: var(--themes-caption);
+      @apply pb-0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .themes-chart-frame,
+    .themes-slide {
+      transition: none;
+    }
+
+    .themes-progress-fill {
+      animation: none;
+    }
+  }
+
+  @keyframes themes-progress {
+    to {
+      transform: scaleX(1);
+    }
   }
 }

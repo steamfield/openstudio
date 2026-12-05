@@ -61,6 +61,7 @@ export const site = {
     'RefineDemo',
     'AnnotateDemo',
     'TablesDemo',
+    'ThemesCarousel',
     'AgentsDemo',
     'PublishFrame',
   ] as string[],
