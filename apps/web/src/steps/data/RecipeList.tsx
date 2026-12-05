@@ -1,12 +1,13 @@
 /**
  * The recipe's steps in order: each with its label, "Remove", "Move up" and "Move down" buttons
- * named with that label (`Remove “Filtered: year ≥ 2019”`), a "Broken: Apple and Meta are
- * missing" line when the source lacks columns it reads, and "Managed in Columns" instead of
+ * named with that label (`Remove “Filtered: year ≥ 2019”`), a "Broken: Apple is missing" or
+ * "Broken: Margin is now a source column" line when a read is missing or an output name is taken,
+ * and "Managed in Columns" instead of
  * buttons for a step the Columns control owns. With no steps it says how steps are added.
  */
 
 import { filterValueText } from '@openstudio/core/operations/recipe-filter';
-import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { type BrokenStep, brokenSteps } from '@openstudio/core/recipe/broken';
 import { KIND_NAMES, stepLabel } from '@openstudio/core/recipe/labels';
 import { moveRefusal } from '@openstudio/core/recipe/order';
 import { namesText } from '@openstudio/core/replace-notice';
@@ -15,11 +16,18 @@ import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
 
 const EMPTY_HELP =
-  'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.';
+  'Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed.';
 
-/** "Broken: Apple is missing", or "Broken: Apple and Meta are missing" for several columns. */
-function brokenText(missing: readonly string[]): string {
-  return `Broken: ${namesText(missing)} ${missing.length === 1 ? 'is' : 'are'} missing`;
+/** Describes the missing reads and taken output names of a broken step. */
+function brokenText({ missing, taken }: BrokenStep): string {
+  const parts = [];
+  if (missing.length)
+    parts.push(`${namesText(missing)} ${missing.length === 1 ? 'is' : 'are'} missing`);
+  if (taken.length)
+    parts.push(
+      `${namesText(taken)} ${taken.length === 1 ? 'is now a source column' : 'are now source columns'}`,
+    );
+  return `Broken: ${parts.join('; ')}`;
 }
 
 /** The Recipe section's step list, or the help text when the recipe is empty. */
@@ -30,8 +38,8 @@ export function RecipeList(): JSX.Element {
   if (!recipe.length) return <p className="type-caption text-muted">{EMPTY_HELP}</p>;
 
   const valueText = (column: string, value: string) => filterValueText(project, column, value);
-  const missingByStep = new Map(
-    brokenSteps(project.source, recipe).map(({ step, missing }) => [step.id, missing]),
+  const brokenByStep = new Map(
+    brokenSteps(project.source, recipe).map((broken) => [broken.step.id, broken]),
   );
   const canMove = (id: string, to: number) =>
     to >= 0 && to < recipe.length && !moveRefusal(recipe, id, to);
@@ -40,12 +48,12 @@ export function RecipeList(): JSX.Element {
   return (
     <ul aria-label="Recipe steps" className="grid">
       {recipe.map((step, index) => {
-        const missing = missingByStep.get(step.id);
+        const broken = brokenByStep.get(step.id);
         const label = stepLabel(step, valueText);
         return (
           <li key={step.id} className="grid gap-1 border-b border-line py-2 last:border-b-0">
             <span className="type-body wrap-anywhere">{label}</span>
-            {missing && <span className="type-caption text-danger">{brokenText(missing)}</span>}
+            {broken && <span className="type-caption text-danger">{brokenText(broken)}</span>}
             {step.owner === 'columns' ? (
               <span className="type-caption text-muted">
                 {KIND_NAMES[step.kind]} · Managed in Columns

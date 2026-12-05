@@ -64,6 +64,7 @@ export function withSummaryOp(
     summary: {
       op,
       groupby: draft.summary?.groupby ?? [],
+      ...(draft.summary?.period ? { period: draft.summary.period } : {}),
       field: op === 'count' ? '' : draft.summary?.field || numbers[0] || '',
     },
   };
@@ -73,9 +74,16 @@ export function withSummaryOp(
 export function withSummaryField(draft: Preparation, field: string): Preparation {
   const { summary } = draft;
   if (!summary) return draft;
+  const groupby = summary.groupby.filter((key) => key !== field);
+  const { period, ...rest } = summary;
   return {
     ...draft,
-    summary: { ...summary, field, groupby: summary.groupby.filter((key) => key !== field) },
+    summary: {
+      ...rest,
+      field,
+      groupby,
+      ...(period && groupby.includes(period.field) ? { period } : {}),
+    },
   };
 }
 
@@ -86,7 +94,11 @@ export function withGroupBy(draft: Preparation, field: string, on: boolean): Pre
   const groupby = on
     ? [...new Set([...summary.groupby, field])]
     : summary.groupby.filter((key) => key !== field);
-  return { ...draft, summary: { ...summary, groupby } };
+  const { period, ...rest } = summary;
+  return {
+    ...draft,
+    summary: { ...rest, groupby, ...(period && groupby.includes(period.field) ? { period } : {}) },
+  };
 }
 
 /** The reason a draft cannot be applied, if any. */

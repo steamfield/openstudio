@@ -1,3 +1,4 @@
+import { newProject, prepareProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
 import {
   applyButton,
@@ -20,6 +21,7 @@ import {
   showData,
   summarize,
 } from '../../test/data-step';
+import { recipeSteps } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
@@ -221,4 +223,41 @@ test('starting a new document clears its unfinished recipe choices', async () =>
   await importData(studio, 'region,value\nNew,10');
   await expect.element(select(recipe(studio), 'Filter field')).toHaveTextContent('All rows');
   await expect.element(select(recipe(studio), 'Keep value')).not.toBeInTheDocument();
+});
+
+test('a draft summary that drops a derive input blocks apply', async () => {
+  const base = newProject({
+    type: 'table',
+    columns: [{ key: 'region' }, { key: 'value' }],
+    data: [
+      { region: 'North', value: 2 },
+      { region: 'North', value: 3 },
+    ],
+  });
+  const project = prepareProject(base, [
+    {
+      id: 'derive',
+      owner: 'data',
+      kind: 'derive',
+      transform: { calculate: { op: '+', field: 'value', value: 1 }, as: 'adjusted' },
+    },
+  ]);
+  const studio = await renderStudio({ hash: '#/data', project });
+  await choose(studio, 'Summary', 'Count of rows', recipe(studio));
+  await groupBy(studio, 'region');
+  await expect.element(applyButton(studio)).toBeDisabled();
+  await expect
+    .element(
+      recipe(studio).getByText(
+        'value is missing. Derived steps read only columns that exist at their place in the recipe.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  expect(
+    recipeSteps(studio)
+      .getByRole('listitem')
+      .elements()
+      .map((item) => (item.textContent ?? '').replace('Move upMove downRemove', '')),
+  ).toEqual(['Derived: adjusted = value + 1']);
 });

@@ -134,3 +134,92 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
     ['2026', 9],
   ]);
 });
+
+test('replacing data that drops a derive input keeps the last good rows', async () => {
+  const base = tableProject(importDelimited('year,Apple,Cost\n2019,10,4\n2020,20,6', counter()));
+  const step: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'Apple', field2: 'Cost' }, as: 'Margin' },
+  };
+  const project = after(prepareProject(base, [step]), 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['year'], values: ['Cost'] },
+  });
+  const studio = await renderStudio({ hash: '#/data', project });
+  const before = await downloadProject(studio);
+  await importData(studio, 'year,Cost\n2021,8', {});
+  await expect
+    .element(
+      notification(studio).getByText(
+        'The new data has no Apple column. 1 recipe step is broken: remap or remove it.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(recipeStep(studio, 'Derived: Margin = Apple + Cost'))
+    .toMatchTextContent('Broken: Apple is missing');
+  expect((await downloadProject(studio)).spec.data).toEqual(
+    before.spec.data.map(({ Apple: _missing, ...row }: Record<string, unknown>) => row),
+  );
+});
+
+test('a saved derive step lists multiple taken output names', async () => {
+  const base = tableProject(importDelimited('value\n2', counter()));
+  const step: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: {
+      window: [
+        { op: 'sum', field: 'value', as: 'Margin' },
+        { op: 'mean', field: 'value', as: 'Cost' },
+      ],
+      sort: [],
+    },
+  };
+  const prepared = prepareProject(base, [step]);
+  const withColumns = after(
+    after(prepared, 'data.addColumn', { name: 'Margin' }),
+    'data.addColumn',
+    { name: 'Cost' },
+  );
+  const project = after(withColumns, 'document.rename', { title: 'Taken outputs' });
+  // Add column has no name input in the Data step; reopen the saved result from the library.
+  const studio = await renderStudio({ hash: '#/', project });
+  await studio.getByRole('link', { name: 'Taken outputs', exact: true }).click();
+  await goToStep(studio, 'Data');
+  await expect
+    .element(recipeStep(studio, 'Derived: running sum of value; running mean of value'))
+    .toMatchTextContent('Broken: Margin and Cost are now source columns');
+  await expect.element(studio.getByRole('button', { name: 'Apply preparation' })).toBeEnabled();
+});
+
+test('a taken derive output remains marked when replacement also drops an input', async () => {
+  const base = tableProject(importDelimited('year,Apple,Cost\n2019,10,4\n2020,20,6', counter()));
+  const step: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'Apple', field2: 'Cost' }, as: 'Margin' },
+  };
+  const line = after(prepareProject(base, [step]), 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['year'], values: ['Cost'] },
+  });
+  const project = after(after(line, 'data.addColumn', { name: 'Margin' }), 'document.rename', {
+    title: 'Taken margin',
+  });
+  // The Data step cannot name an added column; reopen the saved operation result.
+  const studio = await renderStudio({ hash: '#/', project });
+  await studio.getByRole('link', { name: 'Taken margin', exact: true }).click();
+  await goToStep(studio, 'Data');
+  const item = recipeStep(studio, 'Derived: Margin = Apple + Cost');
+  await expect.element(item).toMatchTextContent('Broken: Margin is now a source column');
+  await importData(studio, 'year,Cost,Margin\n2021,8,12', {});
+  await expect
+    .element(item)
+    .toMatchTextContent('Broken: Apple is missing; Margin is now a source column');
+});
