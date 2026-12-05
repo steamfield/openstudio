@@ -21,6 +21,7 @@ const EXPECTED_STRUCTURE_OPERATIONS = [
   'layout.setMotion',
   'layout.setWatermark',
   'recipe.clearFilter',
+  'recipe.derive',
   'recipe.moveStep',
   'recipe.removeStep',
   'recipe.setFilter',
@@ -51,7 +52,7 @@ const EXPECTED_STRUCTURE_OPERATIONS = [
 ] as const;
 
 describe('structure tool specs', () => {
-  it('exposes the exact allowlist of 45 structure operations', () => {
+  it('exposes the exact allowlist of 46 structure operations', () => {
     expect(Object.keys(STRUCTURE_GROUP).sort()).toEqual([...EXPECTED_STRUCTURE_OPERATIONS]);
   });
 

@@ -1,0 +1,14 @@
+{
+  "name": "Bend line",
+  "project": "monthly-rate.studio.json",
+  "request": "Make the line bend between points",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/mark": {
+        "type": "line"
+      },
+      "/recipe": []
+    }
+  }
+}

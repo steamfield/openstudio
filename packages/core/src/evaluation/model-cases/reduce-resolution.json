@@ -1,0 +1,16 @@
+{
+  "name": "Reduce resolution",
+  "project": "monthly-rate.studio.json",
+  "request": "Reduce the data resolution. We only need about 250 points",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/kind": "derive",
+      "/recipe/0/transform/downsample": {
+        "points": 250,
+        "x": "Date",
+        "y": "Rate"
+      }
+    }
+  }
+}

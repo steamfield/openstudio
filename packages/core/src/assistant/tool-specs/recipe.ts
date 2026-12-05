@@ -1,4 +1,5 @@
 /** Describes row filters, sorting, stacking and recipe step order. */
+import { TRANSFORM_SHAPES } from '../compute-schema';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const text: JsonSchema = { type: 'string' };
@@ -35,6 +36,56 @@ const condition: JsonSchema = {
 
 /** Assistant tool specifications for recipe operations. */
 export const recipeToolSpecs: ToolSpecs = {
+  'recipe.derive': {
+    description:
+      'Save one calculate, window, joinaggregate, bin or downsample transform at the recipe end, or edit it by id. Outputs need new names. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Downsample points counts per series; y names the value column.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: stepId,
+        transform: {
+          type: 'object',
+          oneOf: [
+            { ...TRANSFORM_SHAPES.calculate, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.window, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.joinaggregate, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.bin, additionalProperties: false },
+            { ...TRANSFORM_SHAPES.downsample, additionalProperties: false },
+          ],
+        },
+      },
+      required: ['transform'],
+    },
+    examples: {
+      accepted: [
+        { transform: { calculate: { op: '/', field: 'Rate', value: 100 }, as: 'Ratio' } },
+        { id: 'step-1', transform: { downsample: { points: 250, x: 'Date', y: 'Rate' } } },
+      ],
+      rejected: [
+        { transform: { calculate: 7 } },
+        { id: 'step-1' },
+        {
+          transform: {
+            calculate: { op: '/', field: 'Rate', value: 100 },
+            as: 'Ratio',
+            filter: { field: 'Rate', gt: 1 },
+          },
+        },
+        {
+          transform: {
+            calculate: { op: '/', field: 'Rate', value: 100 },
+            as: 'Ratio',
+            fold: ['Rate'],
+          },
+        },
+        {
+          transform: { aggregate: [{ op: 'mean', field: 'Rate', as: 'Mean' }], groupby: ['Date'] },
+        },
+        { transform: { fold: ['Rate'] } },
+      ],
+    },
+  },
   'recipe.setFilter': {
     description:
       'Add a filter or edit one using a step id from the recipe list in the context, matching all or any of 1 to 10 conditions; values use the column’s display format, such as 1.234,5 for a decimal-comma column, unlike data.setFilter’s canonical text. equals/notEquals/gt/gte/lt/lte take value, oneOf takes a nonempty values list, isEmpty/isNotEmpty take neither; empty equality matches empty cells, but gt/gte/lt/lte with an empty value are refused.',
