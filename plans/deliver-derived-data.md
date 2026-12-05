@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phase 1 tagged derived-data-phase-1; OpenChart 9.11.0 released with E1 to E4. Phase 2 (4 lanes) next: scaffold, then dispatch.
+Progress: phase 1 tagged; phase 2 scaffold b93f706, lanes a to d running.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -205,6 +205,8 @@ Test cases (scaffold, read-only to lanes):
 
 ### Phase 2: summary period and the derive step in core
 
+Scaffold: b93f706
+
 Depends on: phase 1
 Demo: `bun run test -- --project core packages/core/src/recipe packages/core/src/prepare-derive.test.ts packages/core/src/operations/data-recipe.test.ts`: a 945-row monthly project whose recipe ends in a derive step thinning to 250 points prepares 250 rows with the derived fields in `spec.fields`; "Summarized: mean of Rate by Date (quarter)" groups by UTC quarter starts. The `recipe.derive` operation lands in phase 3 (it needs the kind, the order rules and prepared fields together).
 
@@ -226,10 +228,10 @@ Test cases (scaffold, read-only to lanes):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/recipe/summarize.ts, packages/core/src/recipe/kinds/summarize.ts, packages/core/src/recipe/data-steps.ts, packages/core/src/operations/data-recipe.ts, packages/core/src/operations/data.ts, packages/core/src/recipe/summarize-period.test.ts, packages/core/src/operations/data-recipe.test.ts, packages/core/src/recipe/data-steps.test.ts | contracts, packages/core/src/recipe/legacy.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | pending | | period tests, the summarize kind cases and the existing data-step tests pass |
-| b | L | packages/core/src/recipe/kinds/derive.ts, packages/core/src/recipe/broken.ts, packages/core/src/recipe/kinds/stack.ts, packages/core/src/prepare-spec.ts, packages/core/src/project.ts, packages/core/src/last-good-rows.ts, packages/core/src/recipe/step-fields.ts, packages/core/src/operations/source-reading.ts, packages/core/src/replace-notice.ts, packages/core/src/recipe/kinds/derive.test.ts, packages/core/src/prepare-derive.test.ts | contracts, packages/core/src/recipe/order.ts, packages/core/src/recipe/transforms.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | pending | | derive kind cases (downsample ones after lane d), prepare-derive tests and the existing prepare, broken and shipped-data tests pass |
-| c | M | packages/core/src/recipe/order.ts, packages/core/src/operations/recipe-steps.ts, packages/core/src/operations/recipe-stack.ts, packages/core/src/operations/source-columns.ts, packages/core/src/recipe/columns-stack.ts, packages/core/src/project-format/parse.ts, packages/core/src/recipe/order.test.ts, packages/core/src/operations/source-columns.test.ts, packages/core/src/project-format/parse-v2-refusals.test.ts | contracts | | gpt-6.1-terra | pending | | order tests and the existing order, operation, source-column and format tests pass |
-| d | M | packages/core/src/recipe/transforms.ts, packages/core/src/recipe/transform-parse.ts, packages/core/src/assistant/compute.ts, packages/core/src/assistant/compute-parse.ts, packages/core/src/assistant/compute-schema.ts, packages/core/src/assistant/compute.test.ts, packages/core/src/recipe/transforms.test.ts, packages/core/src/shipped-data.test.ts | contracts | | gpt-6.1-terra | pending | | transforms and compute tests and the existing shipped-data tests pass |
+| a | M | packages/core/src/recipe/summarize.ts, packages/core/src/recipe/kinds/summarize.ts, packages/core/src/recipe/data-steps.ts, packages/core/src/operations/data-recipe.ts, packages/core/src/operations/data.ts, packages/core/src/recipe/summarize-period.test.ts, packages/core/src/operations/data-recipe.test.ts, packages/core/src/recipe/data-steps.test.ts | contracts, packages/core/src/recipe/legacy.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | running | foreman/ds-2a | period tests, the summarize kind cases and the existing data-step tests pass |
+| b | L | packages/core/src/recipe/kinds/derive.ts, packages/core/src/recipe/broken.ts, packages/core/src/recipe/kinds/stack.ts, packages/core/src/prepare-spec.ts, packages/core/src/project.ts, packages/core/src/last-good-rows.ts, packages/core/src/recipe/step-fields.ts, packages/core/src/operations/source-reading.ts, packages/core/src/replace-notice.ts, packages/core/src/recipe/kinds/derive.test.ts, packages/core/src/prepare-derive.test.ts | contracts, packages/core/src/recipe/order.ts, packages/core/src/recipe/transforms.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | running | foreman/ds-2b | derive kind cases (downsample ones after lane d), prepare-derive tests and the existing prepare, broken and shipped-data tests pass |
+| c | M | packages/core/src/recipe/order.ts, packages/core/src/operations/recipe-steps.ts, packages/core/src/operations/recipe-stack.ts, packages/core/src/operations/source-columns.ts, packages/core/src/recipe/columns-stack.ts, packages/core/src/project-format/parse.ts, packages/core/src/recipe/order.test.ts, packages/core/src/operations/source-columns.test.ts, packages/core/src/project-format/parse-v2-refusals.test.ts | contracts | | gpt-6.1-terra | running | foreman/ds-2c | order tests and the existing order, operation, source-column and format tests pass |
+| d | M | packages/core/src/recipe/transforms.ts, packages/core/src/recipe/transform-parse.ts, packages/core/src/assistant/compute.ts, packages/core/src/assistant/compute-parse.ts, packages/core/src/assistant/compute-schema.ts, packages/core/src/assistant/compute.test.ts, packages/core/src/recipe/transforms.test.ts, packages/core/src/shipped-data.test.ts | contracts | | gpt-6.1-terra | running | foreman/ds-2d | transforms and compute tests and the existing shipped-data tests pass |
 
 #### Lane a brief (phase 2)
 
