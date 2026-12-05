@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phase 1 scaffolded; engine track E3+E4 in review, E1+E2 running.
+Progress: phase 1 lanes a, b, c running; engine E3+E4 committed on foreman/oc-window, E1+E2 review fixes running.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -120,12 +120,14 @@ Runs through foreman in `~/Projects/openchart` alongside phase 1; phase 2 waits 
 
 | Run | Items | Model | Status |
 | --- | --- | --- | --- |
-| oc-time | E1, E2 | gpt-6.1-sol | running |
-| oc-window | E3, E4 | gpt-6.1-terra | review fixes running |
+| oc-time | E1, E2 | gpt-6.1-sol | review fixes running |
+| oc-window | E3, E4 | gpt-6.1-terra | reviewed, fixed, gate green, committed 641530a2 |
 
 ## Phases
 
 ### Phase 1: step-kind registry, order rules, shared transform model (behavior-neutral)
+
+Scaffold: 0dd1ce3
 
 Demo: `bun run test -- --project core packages/core/src/recipe packages/core/src/project-format` and the full gate are green with no behavior change; `packages/core/src/recipe/kinds/` holds one module per kind and no file outside it switches over step kinds.
 
@@ -139,9 +141,9 @@ Test cases (scaffold, read-only to lanes):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/recipe/kinds/filter.ts, packages/core/src/recipe/kinds/summarize.ts, packages/core/src/recipe/kinds/sort.ts, packages/core/src/recipe/kinds/stack.ts, packages/core/src/recipe/kinds/index.ts, packages/core/src/recipe/run.ts, packages/core/src/recipe/labels.ts, packages/core/src/recipe/broken.ts, packages/core/src/recipe/step-fields.ts, packages/core/src/last-good-rows.ts, packages/core/src/rename-column.ts, packages/core/src/project-format/recipe-step.ts, packages/core/src/prepare-spec.ts, packages/core/src/recipe/kinds/kinds-regressions.test.ts | contracts, packages/core/src/recipe/stack.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | pending | | kinds tests and the existing recipe, prepare, rename and format tests pass |
-| b | M | packages/core/src/recipe/order.ts, packages/core/src/recipe/data-steps.ts, packages/core/src/recipe/columns-stack.ts, packages/core/src/project.ts, packages/core/src/operations/recipe-steps.ts, packages/core/src/operations/recipe-stack.ts, packages/core/src/operations/source-columns.ts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/version.ts, apps/web/src/steps/data/RecipeList.tsx, apps/web/src/steps/data/preparation.ts, apps/web/src/steps/data/Recipe.tsx, apps/web/src/steps/data/FilterRows.tsx, packages/core/src/operations/recipe-filter.ts, packages/core/src/recipe/order.test.ts, packages/core/src/recipe/columns-stack.test.ts, packages/core/src/recipe/data-steps.test.ts, packages/core/src/operations/recipe-steps.test.ts, packages/core/src/operations/recipe-steps-regressions.test.ts | contracts, packages/core/src/project-format/version.ts | packages/core/src/project-format/unknown-step-kind.test.ts | gpt-6.1-sol | pending | | unknown-kind tests and the existing order, operation, format and web recipe tests pass |
-| c | M | packages/core/src/recipe/transforms.ts, packages/core/src/recipe/transform-parse.ts, packages/core/src/shipped-data.ts, packages/core/src/assistant/compute.ts, packages/core/src/assistant/compute-parse.ts, packages/core/src/assistant/compute-schema.ts, packages/core/src/recipe/transforms.test.ts | contracts, packages/core/src/assistant/compute.ts | | gpt-6.1-terra | pending | | the existing shipped-data and compute tests pass unchanged, plus transforms.test.ts |
+| a | M | packages/core/src/recipe/kinds/filter.ts, packages/core/src/recipe/kinds/summarize.ts, packages/core/src/recipe/kinds/sort.ts, packages/core/src/recipe/kinds/stack.ts, packages/core/src/recipe/kinds/index.ts, packages/core/src/recipe/run.ts, packages/core/src/recipe/labels.ts, packages/core/src/recipe/broken.ts, packages/core/src/recipe/step-fields.ts, packages/core/src/last-good-rows.ts, packages/core/src/rename-column.ts, packages/core/src/project-format/recipe-step.ts, packages/core/src/prepare-spec.ts, packages/core/src/recipe/kinds/kinds-regressions.test.ts | contracts, packages/core/src/recipe/stack.ts | packages/core/src/recipe/kinds/kinds.test.ts | gpt-6.1-sol | running | foreman/ds-1a | kinds tests and the existing recipe, prepare, rename and format tests pass |
+| b | M | packages/core/src/recipe/order.ts, packages/core/src/recipe/data-steps.ts, packages/core/src/recipe/columns-stack.ts, packages/core/src/project.ts, packages/core/src/operations/recipe-steps.ts, packages/core/src/operations/recipe-stack.ts, packages/core/src/operations/source-columns.ts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/version.ts, apps/web/src/steps/data/RecipeList.tsx, apps/web/src/steps/data/preparation.ts, apps/web/src/steps/data/Recipe.tsx, apps/web/src/steps/data/FilterRows.tsx, packages/core/src/operations/recipe-filter.ts, packages/core/src/recipe/order.test.ts, packages/core/src/recipe/columns-stack.test.ts, packages/core/src/recipe/data-steps.test.ts, packages/core/src/operations/recipe-steps.test.ts, packages/core/src/operations/recipe-steps-regressions.test.ts | contracts, packages/core/src/project-format/version.ts | packages/core/src/project-format/unknown-step-kind.test.ts | gpt-6.1-sol | running | foreman/ds-1b | unknown-kind tests and the existing order, operation, format and web recipe tests pass |
+| c | M | packages/core/src/recipe/transforms.ts, packages/core/src/recipe/transform-parse.ts, packages/core/src/shipped-data.ts, packages/core/src/assistant/compute.ts, packages/core/src/assistant/compute-parse.ts, packages/core/src/assistant/compute-schema.ts, packages/core/src/recipe/transforms.test.ts | contracts, packages/core/src/assistant/compute.ts | | gpt-6.1-terra | running | foreman/ds-1c | the existing shipped-data and compute tests pass unchanged, plus transforms.test.ts |
 
 #### Lane a brief
 
@@ -217,3 +219,4 @@ Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly 
 - 2026-12-04: plan critique skipped (RFC reviewed by devil's-advocate 2026-12-03 and folded in).
 - oc-window turn 1: rank changed to an adjacent-row rule broke today's results for mixed null/0 columns; sent back to keep the first-earlier-String-equal rule via a Map. Date-precedence mutation was uncaught; test added.
 - oc-window lane review: five findings accepted (non-finite sum/mean, split `frameAggregate`, `Spec error:` wording with the bad value, doc blocks, tie keys only with a rank op); fixes running.
+- oc-time lane review: five findings accepted (negative numeric text read as dates by downsample, a contract wording error; `transform[i]` validation wording; quarter-start test gap shown by a surviving mutation; `extractTimeUnit` split; doc blocks); fixes running.
