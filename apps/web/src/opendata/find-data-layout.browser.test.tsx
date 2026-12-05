@@ -68,10 +68,13 @@ test('loading replaces stale results until the new full option list arrives', as
   const studio = await renderStudio({ hash: '#/new/find?q=rent' });
   const detail = studio.getByRole('region', { name: 'Dataset detail' });
   await expect.element(detail).toBeVisible();
-  expect(optionText(studio)).toEqual([
-    'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
-    'Census Median Household IncomeNo periodU.S. Census Bureau · 612 rowsThe middle household income in each state, year by year.',
-  ]);
+  // React Aria's ListBox fills its options in a pass after the detail beside it appears.
+  await expect
+    .poll(() => optionText(studio))
+    .toEqual([
+      'BLS Consumer Price IndexNo periodBureau of Labor Statistics · 3,000 rowsHow much more or less things cost each month than they did in 1982 to 1984.',
+      'Census Median Household IncomeNo periodU.S. Census Bureau · 612 rowsThe middle household income in each state, year by year.',
+    ]);
   await studio.getByRole('textbox', { name: 'Search public data' }).fill('jobs');
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   const searching = studio.getByRole('status', { name: 'Search status', exact: true });

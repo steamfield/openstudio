@@ -24,9 +24,13 @@ export const projects = [
         include: ['src/**/*.browser.test.tsx'],
         // expect.poll and expect.element give up after 1 s by default. CI runs the suite in
         // six shards on small Linux runners, where an autosave or a render behind a wait
-        // passes that while the rr hosts never do. 5 s stays well inside the 15 s test
-        // timeout; only a failing wait is slower.
+        // passes that while the rr hosts never do. A failing wait still fails at 5 s.
         expect: { poll: { timeout: 5_000 } },
+        // A whole test on CI's runners takes about three times what it does on the rr hosts:
+        // the assistant's reply-limit tests make 41 edits, 8 to 9 s on rr and 10 to 13 s on
+        // CI, and a busy runner pushed them past the 15 s default (2026-12-05). 30 s is room
+        // for that work, not for a wait.
+        testTimeout: 30_000,
         browser: {
           enabled: true,
           commands: localServerCommands,
