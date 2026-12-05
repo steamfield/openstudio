@@ -6,6 +6,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
+import { kindOf } from '../recipe/kinds';
 import { stepLabel } from '../recipe/labels';
 import { MANAGED_IN_COLUMNS, moveRefusal, sortInsertIndex, tailStart } from '../recipe/order';
 import type { RecipeStep, SortKey } from '../recipe/types';
@@ -18,6 +19,7 @@ import {
   readString,
 } from './define';
 import { filterValueText } from './recipe-filter';
+import { refuseIfStepReads } from './source-columns';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -52,7 +54,7 @@ export interface MoveStepInput {
   to: number;
 }
 
-/** @throws {OperationInputError} When `by` is not a list of `{ column, direction }` keys. */
+/** @throws OperationInputError When `by` is not a list of `{ column, direction }` keys. */
 function readSetSort(input: unknown): SetSortInput {
   const { by } = readObject(input, []);
   if (!isPlainObjectList(by)) throw new OperationInputError('“by” must be a list of sort keys.');
@@ -105,7 +107,7 @@ export function withSortStep(
 
 /**
  * The project with its one sort step set, or removed when `by` is empty.
- * @throws {ProjectFormatError} With the sort sentence when a key's column is not in the data there.
+ * @throws ProjectFormatError With the sort sentence when a key's column is not in the data there.
  */
 function setSort(
   project: StudioProject,
@@ -121,7 +123,7 @@ function setSort(
 
 /**
  * The step called `id` with its place in the recipe.
- * @throws {OperationRefusedError} When no step has the id, or it is managed in Columns.
+ * @throws OperationRefusedError When no step has the id, or it is managed in Columns.
  */
 function findStep(project: StudioProject, id: string): { step: RecipeStep; index: number } {
   const index = project.recipe.findIndex((step) => step.id === id);
@@ -131,9 +133,22 @@ function findStep(project: StudioProject, id: string): { step: RecipeStep; index
   return { step, index };
 }
 
-/** @throws {OperationRefusedError} As `findStep`. */
+/**
+ * Removes a step after refusing outputs a later step reads.
+ * @throws OperationRefusedError when the step is missing, managed in Columns or has a later reader.
+ * @throws ProjectFormatError when preparation refuses the remaining recipe.
+ * @throws Error when the recipe engine cannot run.
+ * @throws TypeError when a recipe cell cannot be converted or serialized.
+ */
 function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProject {
-  const { index } = findStep(project, id);
+  const { step, index } = findStep(project, id);
+  if (step.kind === 'derive') {
+    const outputs = kindOf(step).writes(step, {
+      source: project.source,
+      stackKeys: new Set<string>(),
+    });
+    for (const name of outputs) refuseIfStepReads(project.recipe.slice(index + 1), name);
+  }
   return prepareProject(
     project,
     project.recipe.filter((_step, at) => at !== index),
@@ -141,8 +156,8 @@ function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProj
 }
 
 /**
- * @throws {OperationRefusedError} As `findStep`, or when `to` is not a place in the recipe.
- * @throws {ProjectFormatError} With the missing-column sentence of a step the new order breaks.
+ * @throws OperationRefusedError As `findStep`, or when `to` is not a place in the recipe.
+ * @throws ProjectFormatError With the missing-column sentence of a step the new order breaks.
  */
 function moveStep(project: StudioProject, { id, to }: MoveStepInput): StudioProject {
   const { step, index } = findStep(project, id);

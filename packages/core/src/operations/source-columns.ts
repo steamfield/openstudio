@@ -9,6 +9,7 @@ import { RESERVED_HEADINGS } from '../import/table';
 import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
+import { kindOf } from '../recipe/kinds';
 import { stepLabel } from '../recipe/labels';
 import { isDerive } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
@@ -68,7 +69,7 @@ function dataColumns(project: StudioProject): string[] {
 
 /**
  * `column`, when it is a data column of the source.
- * @throws {OperationRefusedError} When it is missing or is the row identity.
+ * @throws OperationRefusedError When it is missing or is the row identity.
  */
 function checkedColumn(project: StudioProject, column: string): string {
   if (dataColumns(project).includes(column)) return column;
@@ -76,20 +77,29 @@ function checkedColumn(project: StudioProject, column: string): string {
 }
 
 /**
- * `name` trimmed, when no other source key has it and it is not reserved.
- * @throws {OperationRefusedError} With the heading sentence or the reserved-heading sentence.
+ * `name` trimmed, when no source key or recipe output has it and it is not reserved.
+ * @throws OperationRefusedError With the heading, reserved-heading or recipe-writer sentence.
  */
 function checkedHeading(project: StudioProject, name: string, renaming?: string): string {
   const heading = name.trim();
   const taken = sourceKeys(project.source).filter((key) => key !== renaming);
   if (!heading || taken.includes(heading)) throw new OperationRefusedError(HEADING_SENTENCE);
   if (RESERVED_HEADINGS.has(heading)) throw new OperationRefusedError(RESERVED_SENTENCE);
+  const writer = project.recipe.find((step) =>
+    kindOf(step)
+      .writes(step, { source: project.source, stackKeys: new Set<string>() })
+      .includes(heading),
+  );
+  if (writer)
+    throw new OperationRefusedError(
+      `${heading} is written by the recipe step “${stepLabel(writer)}”. Choose another name.`,
+    );
   return heading;
 }
 
 /**
  * Refuses when the chart reads `column`.
- * @throws {OperationRefusedError} "Rate is used by the chart. Choose another field first."
+ * @throws OperationRefusedError "Rate is used by the chart. Choose another field first."
  */
 function refuseIfChartReads(project: StudioProject, column: string): void {
   if (chartColumns(project.spec).includes(column))
@@ -98,10 +108,10 @@ function refuseIfChartReads(project: StudioProject, column: string): void {
 
 /**
  * Refuses when one of `steps` reads `column`, naming the first such step.
- * @throws {OperationRefusedError} The Columns sentence for a step RFC 05's Columns owns, else
+ * @throws OperationRefusedError The Columns sentence for a step RFC 05's Columns owns, else
  * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first."
  */
-function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
+export function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
   const step = steps.find((candidate) => stepColumns(candidate).includes(column));
   if (!step) return;
   if (step.owner === 'columns')
@@ -144,7 +154,7 @@ function rowWithColumn(row: DataRow, name: string, before: string | undefined): 
 
 /**
  * Parses a `data.addColumn` input.
- * @throws {OperationInputError} Naming “at” when it is not a whole number of 0 or more, or
+ * @throws OperationInputError Naming “at” when it is not a whole number of 0 or more, or
  * “name” when it is not text.
  */
 function readAddColumn(input: unknown): AddColumnInput {
@@ -159,8 +169,8 @@ function readAddColumn(input: unknown): AddColumnInput {
 /**
  * The project with an empty text column added before the data column at `at`, or at the end.
  * Every row gets null for it.
- * @throws {OperationRefusedError} With the heading sentences for an empty, duplicate or reserved name.
- * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
+ * @throws OperationRefusedError With the heading sentences for an empty, duplicate, reserved or recipe-written name.
+ * @throws ProjectFormatError When the recipe or chart no longer prepares.
  */
 export function addColumn(project: StudioProject, input: AddColumnInput): StudioProject {
   const name = checkedHeading(project, addedColumnName(project, input));
@@ -177,11 +187,11 @@ export function addColumn(project: StudioProject, input: AddColumnInput): Studio
 /**
  * The project with `column` renamed everywhere it is named, through `renameColumn` in
  * `src/core/rename-column.ts`, keeping `columns[name].importedAs`.
- * @throws {OperationRefusedError} "Give every column a unique, nonempty heading." for an empty
+ * @throws OperationRefusedError "Give every column a unique, nonempty heading." for an empty
  * name or one another column (the row identity included) has; "Rename the reserved column
  * heading before importing." for a reserved name; "“Rate” is not an editable source column."
- * for an unknown column or the row identity.
- * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
+ * for an unknown column or the row identity; the recipe-writer sentence for a name a step writes.
+ * @throws ProjectFormatError When the renamed recipe or chart does not prepare.
  */
 export function renameSourceColumn(
   project: StudioProject,
@@ -209,11 +219,11 @@ function policyWithout(policy: PublishedDataPolicy, column: string): PublishedDa
 /**
  * The project without `column` in the source, its field and column metadata, a table's source
  * columns or the published policy's lists.
- * @throws {OperationRefusedError} "Rate is used by the chart. Choose another field first.";
+ * @throws OperationRefusedError "Rate is used by the chart. Choose another field first.";
  * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first." (named with
  * `stepLabel`, found with `stepColumns`); "Rate is a value in Columns. Remove it there first."
  * for a Columns-owned step; "Keep at least one column." for the last column.
- * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
+ * @throws ProjectFormatError When the recipe or chart no longer prepares.
  */
 export function deleteSourceColumn(
   project: StudioProject,
@@ -240,10 +250,10 @@ export function deleteSourceColumn(
  * The project with `columns[column].hidden` set, so the column stays in the source and the grid
  * but leaves the prepared rows. Showing removes the flag. A Data step's filter may still read a
  * hidden column, since hidden columns leave after the recipe runs.
- * @throws {OperationRefusedError} When hiding a column the chart, a Columns-owned step, a derive or a stack
+ * @throws OperationRefusedError When hiding a column the chart, a Columns-owned step, a derive or a stack
  * step reads (the stack moves its values into the value column, past where hidden columns are
  * dropped), with the sentences of `data.deleteColumn`.
- * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
+ * @throws ProjectFormatError When the recipe or chart no longer prepares.
  */
 export function setColumnHidden(
   project: StudioProject,

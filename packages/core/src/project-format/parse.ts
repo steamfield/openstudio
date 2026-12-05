@@ -48,7 +48,12 @@ function quotedKind(kind: unknown): string {
 function checkRecipe(recipe: unknown, writtenBy: string): void {
   if (Array.isArray(recipe)) {
     for (const step of recipe) {
-      if (!isPlainObject(step) || isStepKind(step.kind)) continue;
+      if (!isPlainObject(step)) continue;
+      if (isStepKind(step.kind)) {
+        if (isNewerVersion(writtenBy, APP_VERSION) && !STEP_KINDS[step.kind].isFields(step))
+          throw new NewerProjectError(writtenBy);
+        continue;
+      }
       if (isNewerVersion(writtenBy, APP_VERSION)) throw new NewerProjectError(writtenBy);
       throw new ProjectFormatError(
         `The recipe has a step of unknown kind “${quotedKind(step.kind)}”.`,
@@ -79,7 +84,7 @@ function checkedSpec(validation: ValidationResult): SupportedSpec {
 
 /**
  * Checks every source row and its metadata before a project can be opened.
- * @throws {ProjectFormatError} When the source rows, identity field or metadata are invalid.
+ * @throws ProjectFormatError When the source rows, identity field or metadata are invalid.
  */
 export function checkSource(
   project: Partial<Record<'source' | 'sourceKey' | 'sourceColumns' | 'sourceFields', unknown>>,
@@ -153,9 +158,9 @@ function readEnvelope(value: unknown): StudioProjectV2 {
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
  * its breakpoint overrides comes back with a usable id.
- * @throws NewerProjectError when `version` is above 2 or a newer writer saved an unknown step kind.
- * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
- * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
+ * @throws NewerProjectError when `version` is above 2 or a newer writer saved unsupported recipe kinds or fields.
+ * @throws ProjectUpgradeError When a version 1 envelope fails to migrate.
+ * @throws ProjectFormatError When the version, spec, or a project field is invalid.
  */
 export function parseEnvelope(value: unknown): StudioProjectV2 {
   const project = readEnvelope(value);

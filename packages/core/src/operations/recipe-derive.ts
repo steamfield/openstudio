@@ -1,10 +1,9 @@
 /** Adds or edits a derive step, checks hidden reads and reports prepared row count changes. */
 
 import { prepareProject, type StudioProject } from '../project';
-import { brokenSteps } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
 import { deriveInsertIndex } from '../recipe/order';
-import { recipeShape } from '../recipe/step-fields';
+import { proposedRecipeShape } from '../recipe/step-fields';
 import {
   type ParsedTransform,
   parseTransform,
@@ -14,6 +13,7 @@ import { transformReads, transformWrites } from '../recipe/transforms';
 import type { DeriveTransform, RecipeStep } from '../recipe/types';
 import { chartColumns } from '../shipped-data';
 import { callInput, defineOperation, readObject, readOptional, readString } from './define';
+import { refuseIfStepReads } from './source-columns';
 import {
   type AnyOperationDef,
   type NoticedProject,
@@ -54,7 +54,9 @@ function parseDerive(input: unknown): DeriveInput {
       );
   }
   const id = readOptional(fields, 'id', readString);
-  const transform = parseTransform(fields.transform, 'transform', ROW_PRESERVING_KEYS);
+  const parsed = parseTransform(fields.transform, 'transform', ROW_PRESERVING_KEYS);
+  if (!parsed.ok) throw new OperationInputError(parsed.message, { cause: parsed.cause });
+  const transform = parsed.value;
   if (!isDeriveTransform(transform))
     throw new Error('parseTransform returned a non-derive transform');
   return { ...(id === undefined ? {} : { id }), transform };
@@ -100,23 +102,21 @@ function refuseEncodedRename(project: StudioProject, { id, transform }: DeriveIn
 }
 
 /**
- * Checks the proposed recipe without the broken steps already held by the project.
- * @throws ProjectFormatError when the proposed step reads incompatible fields or writes an invalid name.
- * @throws TypeError when a cell cannot be converted to text to infer its type.
+ * Refuses dropping an edited output that a later recipe step reads.
+ * @throws OperationRefusedError when a removed output has a later reader.
  */
-function checkNewDerive(project: StudioProject, next: RecipeStep[]): void {
-  const heldBroken = new Set(brokenSteps(project.source, project.recipe).map(({ step }) => step));
-  recipeShape(
-    project.source,
-    next.filter((step) => !heldBroken.has(step)),
-    project.sourceFields,
-    project.sourceKey,
-  );
+function refuseReadRename(project: StudioProject, { id, transform }: DeriveInput): void {
+  const index = project.recipe.findIndex((step) => step.id === id);
+  const current = project.recipe[index];
+  if (current?.kind !== 'derive') return;
+  const kept = new Set(transformWrites(transform).map(({ name }) => name));
+  for (const { name } of transformWrites(current.transform))
+    if (!kept.has(name)) refuseIfStepReads(project.recipe.slice(index + 1), name);
 }
 
 /**
  * Prepares derived rows after refusing reads of hidden columns.
- * @throws OperationRefusedError when a read is hidden, an encoded output is removed or the id names no derive step.
+ * @throws OperationRefusedError when a read is hidden, a used output is removed or the id names no derive step.
  * @throws ProjectFormatError when preparation refuses the recipe's fields or order.
  * @throws Error when id allocation or the transform engine fails.
  * @throws TypeError when preparation cannot convert or serialize a cell.
@@ -127,12 +127,13 @@ function runDerive(
   context: OperationContext,
 ): StudioProject | NoticedProject {
   const recipe = derivedRecipe(project.recipe, input, context);
+  refuseReadRename(project, input);
   refuseEncodedRename(project, input);
   for (const { field } of transformReads(input.transform, 'transform')) {
     if (project.columns?.[field]?.hidden === true)
       throw new OperationRefusedError(`${field} is hidden. Show it before deriving from it.`);
   }
-  checkNewDerive(project, recipe);
+  proposedRecipeShape(project, recipe);
   const next = prepareProject(project, recipe);
   const before = project.spec.data.length;
   const after = next.spec.data.length;
@@ -145,7 +146,7 @@ function runDerive(
 
 /** The derive operation, in the registry through `AREA_OPERATIONS`.
  * @throws OperationInputError from parse when input is malformed.
- * @throws OperationRefusedError from run when an id, hidden read or encoded output removal is refused.
+ * @throws OperationRefusedError from run when an id, hidden read or removal of a used output is refused.
  * @throws ProjectFormatError from run when preparation refuses the recipe.
  * @throws Error from parse when the parser violates its allowed kinds, or from run when id allocation or the transform engine fails.
  * @throws TypeError from run when preparation cannot convert or serialize a cell.

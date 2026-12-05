@@ -245,15 +245,10 @@ test('derive steps move within the tail and removing thinning restores the sourc
   const thinning = 'Derived: thinned to 3 points';
   const calculated = 'Derived: adjusted = value + 1';
   await expectListed(studio, [NORTH, thinning, calculated]);
-  expect(
-    (await downloadProject(studio)).spec.data.map(({ id, adjusted }: Record<string, unknown>) => [
-      id,
-      adjusted,
-    ]),
-  ).toEqual([
-    ['a', 11],
-    ['d', 41],
-    ['e', 51],
+  expect((await downloadProject(studio)).spec.data).toEqual([
+    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
   ]);
   await expect
     .element(recipeStep(studio, NORTH).getByRole('button', { name: `Move “${NORTH}” down` }))
@@ -266,27 +261,17 @@ test('derive steps move within the tail and removing thinning restores the sourc
     .toBeEnabled();
   await moveStep(studio, thinning, 'down');
   await expectListed(studio, [NORTH, calculated, thinning]);
-  expect(
-    (await downloadProject(studio)).spec.data.map(({ id, adjusted }: Record<string, unknown>) => [
-      id,
-      adjusted,
-    ]),
-  ).toEqual([
-    ['a', 11],
-    ['d', 41],
-    ['e', 51],
+  expect((await downloadProject(studio)).spec.data).toEqual([
+    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
   ]);
   await moveStep(studio, thinning, 'up');
   await expectListed(studio, [NORTH, thinning, calculated]);
-  expect(
-    (await downloadProject(studio)).spec.data.map(({ id, adjusted }: Record<string, unknown>) => [
-      id,
-      adjusted,
-    ]),
-  ).toEqual([
-    ['a', 11],
-    ['d', 41],
-    ['e', 51],
+  expect((await downloadProject(studio)).spec.data).toEqual([
+    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
   ]);
   await expect
     .element(studio.getByText('5 source rows, 3 prepared rows', { exact: true }))
@@ -296,29 +281,19 @@ test('derive steps move within the tail and removing thinning restores the sourc
     .element(studio.getByText('5 source rows, 4 prepared rows', { exact: true }))
     .toBeVisible();
   await expectListed(studio, [NORTH, calculated]);
-  expect(
-    (await downloadProject(studio)).spec.data.map(({ id, adjusted }: Record<string, unknown>) => [
-      id,
-      adjusted,
-    ]),
-  ).toEqual([
-    ['a', 11],
-    ['c', 31],
-    ['d', 41],
-    ['e', 51],
+  expect((await downloadProject(studio)).spec.data).toEqual([
+    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+    { id: 'c', region: 'North', year: 2025, value: 30, adjusted: 31 },
+    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
   ]);
   await removeStep(studio, NORTH);
-  expect(
-    (await downloadProject(studio)).spec.data.map(({ id, adjusted }: Record<string, unknown>) => [
-      id,
-      adjusted,
-    ]),
-  ).toEqual([
-    ['a', 11],
-    ['b', 21],
-    ['c', 31],
-    ['d', 41],
-    ['e', 51],
+  expect((await downloadProject(studio)).spec.data).toEqual([
+    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+    { id: 'b', region: 'South', year: 2024, value: 20, adjusted: 21 },
+    { id: 'c', region: 'North', year: 2025, value: 30, adjusted: 31 },
+    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
   ]);
   await expect
     .element(studio.getByText('5 source rows, 5 prepared rows', { exact: true }))

@@ -164,19 +164,12 @@ it('does not mark an output taken when the summary dropped that source column', 
 it('keeps last good rows when Replace data feeds a source column that takes a derived output name', () => {
   const good = prepareProject(table, [margin]);
   const context = { now: () => 0, newId: () => 'new' };
-  const added = applyOperation(
-    good,
-    { name: 'data.addColumn', input: { name: 'Margin' } },
-    context,
-  );
   const withColumn = {
     ...good,
     source: source.map((row) => ({ ...row, Margin: null })),
     sourceFields: { ...fields, Margin: { type: 'text' as const } },
     columns: { ...good.columns, Margin: {} },
   };
-  expect(added).toEqual({ ok: true, label: 'Add the column “Margin”', project: withColumn });
-  if (!added.ok) throw new Error(added.message);
   const imported = {
     key: '_rowId',
     fields: {
@@ -193,7 +186,7 @@ it('keeps last good rows when Replace data feeds a source column that takes a de
     sourceFields: { ...fields, Margin: { type: 'number' as const } },
   };
   const replaced = applyOperation(
-    added.project,
+    withColumn,
     { name: 'data.replaceData', input: { imported, mapping: {} } },
     context,
   );
@@ -213,9 +206,13 @@ it('reports missing reads and a taken write after Replace data and keeps last go
   const good = prepareProject(table, [margin]);
   const context = { now: () => 0, newId: () => 'new' };
   const ready = applyOperations(
-    good,
+    {
+      ...good,
+      source: source.map((row) => ({ ...row, Margin: null })),
+      sourceFields: { ...fields, Margin: { type: 'text' as const } },
+      columns: { ...good.columns, Margin: {} },
+    },
     [
-      { name: 'data.addColumn', input: { name: 'Margin' } },
       { name: 'tableColumn.hide', input: { ref: 'column:Revenue' } },
       { name: 'tableColumn.hide', input: { ref: 'column:Cost' } },
     ],

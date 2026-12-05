@@ -6,18 +6,13 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
-import {
-  hiddenColumns,
-  keepsBrokenSteps,
-  lastGoodRows,
-  withoutColumns,
-  writtenColumns,
-} from './last-good-rows';
+import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
+import { brokenSteps, stepColumns } from './recipe/broken';
 import type { StepShape } from './recipe/kinds/types';
 import { checkStepOrder, isDerive } from './recipe/order';
 import { runRecipe } from './recipe/run';
-import { recipeShape } from './recipe/step-fields';
+import { proposedRecipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
 import type { SupportedSpec } from './spec-kind';
@@ -131,9 +126,21 @@ function checkVisualization(
 }
 
 /**
+ * Refuses derive reads that could copy hidden values into published outputs.
+ * @throws ProjectFormatError when a derive step reads a hidden column.
+ */
+function checkHiddenDeriveReads(project: StudioProjectV2, recipe: readonly RecipeStep[]): void {
+  const hidden = hiddenColumns(project);
+  for (const step of recipe.filter(isDerive)) {
+    const field = stepColumns(step).find((name) => hidden.has(name));
+    if (field) throw new ProjectFormatError(`${field} is hidden. Show it before deriving from it.`);
+  }
+}
+
+/**
  * Rebuilds the spec with prepared rows, metadata, and identity fields. Hidden columns are left out
- * of the prepared rows after the recipe runs, so a step may still read them. While a step the
- * project already holds is broken (it reads a column the source no longer has), the recipe does
+ * of the prepared rows after the recipe runs, so filters and summaries may still read them. While a
+ * step the project already holds is broken (it reads a column the source no longer has), the recipe does
  * not run and the current spec comes back with its last good rows in `spec.data`, less the
  * columns now hidden or gone from the source.
  * @throws Error when steps, output fields, transforms, or chart observations are incompatible,
@@ -141,8 +148,10 @@ function checkVisualization(
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
+  checkHiddenDeriveReads(project, recipe);
   checkStepOrder(recipe);
-  if (keepsBrokenSteps(project, recipe))
+  const { final } = proposedRecipeShape(project, recipe);
+  if (brokenSteps(project.source, recipe).length)
     return { ...project.spec, data: lastGoodRows(project, recipe) };
 
   const step = summaryOf(recipe);
@@ -152,7 +161,6 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     outputField: summaryField(project.source, step),
     unchanged: JSON.stringify(step) === JSON.stringify(summaryOf(project.recipe)),
   };
-  const { final } = recipeShape(project.source, recipe, project.sourceFields, project.sourceKey);
   const hidden = hiddenColumns(project);
   const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
   const shape = {

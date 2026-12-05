@@ -7,7 +7,7 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
-import { downloadProject, openImport } from '../test/data-step';
+import { downloadProject, goToStep, openImport } from '../test/data-step';
 import { drag, fileTransfer } from '../test/drag';
 import { recipeStep, removeStep } from '../test/recipe-controls';
 import { renderStudio } from '../test/studio';
@@ -68,6 +68,11 @@ test('the assistant thins an imported series and removing the step restores its 
         return { _rowId: expect.any(String), Date: date, Revenue: Number(revenue) };
       }),
   );
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(studio.getByLabelText('Line with 945 data points', { exact: true }))
+    .toBeVisible();
+  await goToStep(studio, 'Data');
   const thinned = runTransforms(imported.source, [
     { downsample: { points: 250, x: 'Date', y: 'Revenue' } },
   ]);
@@ -77,11 +82,21 @@ test('the assistant thins an imported series and removing the step restores its 
     .fill('Reduce the data resolution. We only need about 250 points');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(recipeStep(studio, LABEL)).toBeVisible();
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(studio.getByLabelText('Line with 250 data points', { exact: true }))
+    .toBeVisible();
+  await goToStep(studio, 'Data');
   await expect
     .element(studio.getByText('945 source rows, 250 prepared rows', { exact: true }))
     .toBeVisible();
   expect((await downloadProject(studio)).spec.data).toEqual(thinned);
   await removeStep(studio, LABEL);
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(studio.getByLabelText('Line with 945 data points', { exact: true }))
+    .toBeVisible();
+  await goToStep(studio, 'Data');
   await expect
     .element(studio.getByText('945 source rows, 945 prepared rows', { exact: true }))
     .toBeVisible();

@@ -15,11 +15,20 @@ import type {
   TimeUnitTransform,
   WindowTransform,
 } from '@opendata-ai/openchart-core';
-
-import { readBoolean, readObject } from '../operations/define';
-import { OperationInputError } from '../operations/types';
+import type { Result } from '../errors';
 import { predicate } from './predicate-parse';
-import { at, choice, list, names, number, optional, pair, text } from './transform-readers';
+import {
+  at,
+  choice,
+  list,
+  names,
+  number,
+  optional,
+  pair,
+  readBoolean,
+  readObject,
+  text,
+} from './transform-readers';
 /** Accepted computation arithmetic. */
 export const ARITHMETIC = [
   '+',
@@ -82,6 +91,7 @@ export const TIME_UNITS = [
   'monthdate',
   'hoursminutes',
 ] as const;
+/** Relative offsets accepted by comparison predicates. */
 export { RELATIVE_TIME_UNITS } from './predicate-parse';
 
 // Keys of an object, not a string list: core's boundary check reads that quoted key as the browser global.
@@ -103,7 +113,7 @@ export type TransformKey = keyof typeof TRANSFORMS;
 /** Every transform key the parser reads, in the order the tool schema lists them. */
 export const TRANSFORM_KEYS = Object.keys(TRANSFORMS) as TransformKey[];
 
-/** The keys whose transform keeps every row and adds columns: what a derive step may hold. */
+/** The transform keys a derive step may hold. */
 export const ROW_PRESERVING_KEYS: readonly TransformKey[] = Object.keys({
   calculate: true,
   window: true,
@@ -133,17 +143,15 @@ function calculate(value: unknown, path: string): CalculateTransform['calculate'
   const constant = optional(input.value, `${path}.value`, number);
   const operands = Number(field2 !== undefined) + Number(constant !== undefined);
   if (['+', '-', '*', '/'].includes(op) && operands === 0)
-    throw new OperationInputError(
+    throw new SyntaxError(
       `“${path}” uses ${op} and needs one of field2 or value; it has neither. Add field2 for another column or value for a number.`,
     );
   if (['+', '-', '*', '/'].includes(op) && operands === 2)
-    throw new OperationInputError(
+    throw new SyntaxError(
       `“${path}” uses ${op} and needs one of field2 or value; it has both. Keep only field2 for another column, or only value for a number.`,
     );
   if (!['+', '-', '*', '/'].includes(op) && operands !== 0)
-    throw new OperationInputError(
-      `“${path}” uses ${op}, which reads only field. Remove field2 and value.`,
-    );
+    throw new SyntaxError(`“${path}” uses ${op}, which reads only field. Remove field2 and value.`);
   return {
     op,
     field,
@@ -182,10 +190,9 @@ function binParameters(value: unknown, path: string): BinTransform['bin'] {
   const input = at(value, path, readObject);
   const step = optional(input.step, `${path}.step`, number);
   const maxbins = optional(input.maxbins, `${path}.maxbins`, number);
-  if (step !== undefined && step <= 0)
-    throw new OperationInputError(`“${path}.step” must be positive.`);
+  if (step !== undefined && step <= 0) throw new SyntaxError(`“${path}.step” must be positive.`);
   if (maxbins !== undefined && (!Number.isInteger(maxbins) || maxbins < 1))
-    throw new OperationInputError(`“${path}.maxbins” must be a positive integer.`);
+    throw new SyntaxError(`“${path}.maxbins” must be a positive integer.`);
   const nice = input.nice === undefined ? undefined : at(input.nice, `${path}.nice`, readBoolean);
   const scaleType =
     input.scaleType === undefined
@@ -199,11 +206,9 @@ function binParameters(value: unknown, path: string): BinTransform['bin'] {
   };
   if (input.extent !== undefined) {
     const extent = list(input.extent, `${path}.extent`);
-    if (extent.length !== 2)
-      throw new OperationInputError(`“${path}.extent” must contain two numbers.`);
+    if (extent.length !== 2) throw new SyntaxError(`“${path}.extent” must contain two numbers.`);
     bin.extent = [number(extent[0], `${path}.extent[0]`), number(extent[1], `${path}.extent[1]`)];
-    if (bin.extent[0] >= bin.extent[1])
-      throw new OperationInputError(`“${path}.extent” must increase.`);
+    if (bin.extent[0] >= bin.extent[1]) throw new SyntaxError(`“${path}.extent” must increase.`);
   }
   return bin;
 }
@@ -216,9 +221,9 @@ function frame(value: unknown, path: string): NonNullable<WindowTransform['frame
   const bounds = list(value, path);
   const [start, end] = bounds;
   if (bounds.length !== 2 || !frameBound(start) || !frameBound(end))
-    throw new OperationInputError(`“${path}” must contain two integers or nulls.`);
+    throw new SyntaxError(`“${path}” must contain two integers or nulls.`);
   if (start !== null && end !== null && start > end)
-    throw new OperationInputError(`“${path}” must start at or before its end.`);
+    throw new SyntaxError(`“${path}” must start at or before its end.`);
   return [start, end];
 }
 
@@ -226,19 +231,19 @@ function downsample(value: unknown, path: string): DownsampleTransform {
   const input = at(value, path, readObject);
   const points = number(input.points, `${path}.points`);
   if (!Number.isInteger(points) || points < 3)
-    throw new OperationInputError(`“${path}.points” must be an integer of at least 3.`);
+    throw new SyntaxError(`“${path}.points” must be an integer of at least 3.`);
   const x = text(input.x, `${path}.x`);
   if (typeof input.y !== 'string' && !Array.isArray(input.y))
-    throw new OperationInputError(
+    throw new SyntaxError(
       `“${path}.y” must be a nonempty string or a nonempty list of nonempty strings.`,
     );
   const y = typeof input.y === 'string' ? input.y : names(input.y, `${path}.y`);
-  if (!x.trim()) throw new OperationInputError(`“${path}.x” must be a nonempty string.`);
+  if (!x.trim()) throw new SyntaxError(`“${path}.x” must be a nonempty string.`);
   if (
     (typeof y === 'string' ? [y] : y).length === 0 ||
     (typeof y === 'string' ? [y] : y).some((name) => !name.trim())
   )
-    throw new OperationInputError(
+    throw new SyntaxError(
       `“${path}.y” must be a nonempty string or a nonempty list of nonempty strings.`,
     );
   const groupby = optional(input.groupby, `${path}.groupby`, names);
@@ -251,7 +256,7 @@ function analytic(input: Record<string, unknown>, path: string): WindowTransform
     const value = at(item, itemPath, readObject);
     const offset = optional(value.offset, `${itemPath}.offset`, number);
     if (offset !== undefined && (!Number.isInteger(offset) || offset < 0))
-      throw new OperationInputError(`“${itemPath}.offset” must be a nonnegative integer.`);
+      throw new SyntaxError(`“${itemPath}.offset” must be a nonnegative integer.`);
     return {
       op: choice(value.op, `${itemPath}.op`, ANALYTICS),
       field: text(value.field, `${itemPath}.field`),
@@ -265,7 +270,7 @@ function analytic(input: Record<string, unknown>, path: string): WindowTransform
     bounds !== undefined &&
     !operations.some(({ op }) => ['mean', 'sum', 'min', 'max', 'count'].includes(op))
   )
-    throw new OperationInputError(`“${path}.frame” applies only to mean, sum, min, max and count.`);
+    throw new SyntaxError(`“${path}.frame” applies only to mean, sum, min, max and count.`);
   return {
     window: operations,
     sort: sort(input.sort, `${path}.sort`),
@@ -278,10 +283,10 @@ function analytic(input: Record<string, unknown>, path: string): WindowTransform
  * Parses `value` as exactly one transform whose key is in `keys`.
  * @param path - Where `value` sits in the caller's input ("transforms[0]", "transform"); every
  *   error names the full path under it.
- * @throws {OperationInputError} Naming the full path of the first invalid field, or saying the
+ * @throws SyntaxError Naming the full path of the first invalid field, or saying the
  *   value must contain exactly one of `keys`.
  */
-export function parseTransform(
+function parsedTransform(
   value: unknown,
   path: string,
   keys: readonly TransformKey[],
@@ -289,9 +294,9 @@ export function parseTransform(
   const input = at(value, path, readObject);
   const matched = TRANSFORM_KEYS.filter((key) => Object.hasOwn(input, key));
   if (matched.length !== 1)
-    throw new OperationInputError(`“${path}” must contain exactly one supported transform key.`);
+    throw new SyntaxError(`“${path}” must contain exactly one supported transform key.`);
   if (!keys.includes(matched[0]))
-    throw new OperationInputError(
+    throw new SyntaxError(
       `“${path}” has unsupported transform key “${matched[0]}”. Allowed keys: ${keys.join(', ')}.`,
     );
   if (matched[0] === 'filter') return { filter: predicate(input.filter, `${path}.filter`) };
@@ -324,9 +329,7 @@ export function parseTransform(
       output === 'start' &&
       !['year', 'yearquarter', 'yearmonth', 'yearweek', 'yearmonthdate'].includes(timeUnit)
     )
-      throw new OperationInputError(
-        `“${path}.output” needs a truncating time unit when set to start.`,
-      );
+      throw new SyntaxError(`“${path}.output” needs a truncating time unit when set to start.`);
     return {
       timeUnit,
       field: text(input.field, `${path}.field`),
@@ -345,4 +348,22 @@ export function parseTransform(
   if (matched[0] === ANALYTIC_KEY) return analytic(input, path);
   const exhausted: never = matched[0];
   return exhausted;
+}
+
+/**
+ * Returns a checked transform or its parse failure without throwing expected input errors.
+ * @param path - The input field path each failure names, such as "transforms[0]" or "transform".
+ * @throws Error when parsing encounters an unexpected failure.
+ */
+export function parseTransform(
+  value: unknown,
+  path: string,
+  keys: readonly TransformKey[],
+): Result<ParsedTransform> {
+  try {
+    return { ok: true, value: parsedTransform(value, path, keys) };
+  } catch (cause) {
+    if (cause instanceof SyntaxError) return { ok: false, message: cause.message, cause };
+    throw cause;
+  }
 }

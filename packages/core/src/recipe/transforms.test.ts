@@ -1,7 +1,6 @@
 /** Verifies transform column dependencies, outputs and remaining names. */
 import type { Transform } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
-import { OperationInputError } from '../operations/types';
 import { parseTransform, ROW_PRESERVING_KEYS } from './transform-parse';
 import { columnsAfterTransform, transformReads, transformWrites } from './transforms';
 
@@ -167,35 +166,31 @@ it('accepts exactly one key from the requested parser subset', () => {
       'derive',
       ROW_PRESERVING_KEYS,
     ),
-  ).toEqual({ calculate: { op: 'abs', field: 'x' }, as: 'absolute' });
-  expect(() =>
+  ).toEqual({ ok: true, value: { calculate: { op: 'abs', field: 'x' }, as: 'absolute' } });
+  const message =
+    '“derive” has unsupported transform key “filter”. Allowed keys: calculate, window, joinaggregate, bin, downsample.';
+  expect(
     parseTransform({ filter: { field: 'x', equal: 1 } }, 'derive', ROW_PRESERVING_KEYS),
-  ).toThrowError(
-    new OperationInputError(
-      '“derive” has unsupported transform key “filter”. Allowed keys: calculate, window, joinaggregate, bin, downsample.',
-    ),
-  );
-  expect(() =>
+  ).toEqual({ ok: false, message, cause: new SyntaxError(message) });
+  const multiple = '“derive” must contain exactly one supported transform key.';
+  expect(
     parseTransform(
       { calculate: { op: 'abs', field: 'x' }, as: 'absolute', bin: true },
       'derive',
       ROW_PRESERVING_KEYS,
     ),
-  ).toThrowError(
-    new OperationInputError('“derive” must contain exactly one supported transform key.'),
-  );
+  ).toEqual({ ok: false, message: multiple, cause: new SyntaxError(multiple) });
 });
 
 it('refuses a transform with both an allowed and a disallowed key', () => {
-  expect(() =>
+  const message = '“derive” must contain exactly one supported transform key.';
+  expect(
     parseTransform(
       { calculate: { op: 'abs', field: 'x' }, as: 'a', filter: { field: 'x', equal: 1 } },
       'derive',
       ROW_PRESERVING_KEYS,
     ),
-  ).toThrowError(
-    new OperationInputError('“derive” must contain exactly one supported transform key.'),
-  );
+  ).toEqual({ ok: false, message, cause: new SyntaxError(message) });
 });
 
 it('leaves columns unchanged for an unknown transform even with field and as properties', () => {
