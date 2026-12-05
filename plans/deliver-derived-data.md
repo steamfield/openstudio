@@ -311,6 +311,8 @@ Carry-in from the lane 2/a review: in `apps/web/src/steps/data/preparation.ts`, 
 
 Demo: `bun run test -- --project core packages/core/src/operations/recipe-derive.test.ts`: `recipe.derive` thins a 945-row monthly project to 250 prepared rows with the notice "945 → 250 prepared rows"; the Data step's recipe list shows "Derived: thinned to 250 points" with Move and Remove (`recipe-list.browser.test.tsx`).
 
+Scaffold: b69718d
+
 Scaffold (orchestrator, after the phase 2 tag):
 - `operations/recipe-derive.ts`: `DeriveInput { id?: string; transform: DeriveTransform }` and `recipeDeriveOperations` with one `recipe.derive` definition whose `parse`, `label` and `run` throw `notImplemented`; registered in `operations/registry.ts`.
 
