@@ -306,6 +306,7 @@ Test cases (scaffold, read-only to lanes):
 
 Depends on: phase 2
 Carry-in from the phase 1 boundary review: the Data step runs `runRecipe` during render with no catch (`apps/web/src/steps/data/Recipe.tsx:72-77`); once `runRecipe` can throw `DERIVE_TAIL` or a derive read error, the preview must check the recipe first and fall back to `project.spec.data` on a typed refusal (item 12). The web `brokenText` must read `taken`.
+Carry-in from the lane 2/a review: in `apps/web/src/steps/data/preparation.ts`, `withSummaryOp` must keep `summary.period`, and `withGroupBy`/`withSummaryField` drop `period` when its field leaves `groupby`; `data.setSummary`'s assistant spec (`assistant/tool-specs/data.ts`) gains `period`. Stack keys stay typed text, so a period over a stacked date-header key keeps the "date column" refusal (decided, not in this RFC).
 
 Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly series; the recipe list shows "Derived: thinned to 250 points", Prepared rows shows 250, and Remove restores 945.
 
