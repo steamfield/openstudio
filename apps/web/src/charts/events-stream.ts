@@ -38,7 +38,11 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
         });
         if (response.status === 403) {
           await response.body?.cancel();
-          await options.token.refreshToken(rejected, signal);
+          const refreshed = await options.token.refreshToken(rejected, signal);
+          if (refreshed === null) {
+            stop();
+            return;
+          }
           throw new Error('OpenStudio refused the events token; retrying after refreshing it.');
         }
         if (!response.ok || !response.body) {
