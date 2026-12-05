@@ -1,8 +1,8 @@
 /**
  * Which theme the page is in, for islands that mount charts. The head script and
  * the theme toggle put `dark` or `light` on `<html>`; with neither, the system
- * preference decides, as in global.css. A mounted chart has no theme setter, so
- * charts re-create when this changes. The server renders light, like the static
+ * preference decides, as in global.css. A mounted chart follows a change in place
+ * through `setDarkMode` (see use-live-chart.ts). The server renders light, like the static
  * SVG's default. Every island reads the theme through this module.
  */
 import { useSyncExternalStore } from 'react';
