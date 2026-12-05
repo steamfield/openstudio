@@ -1,15 +1,141 @@
 ---
 title: Docker
-description: Build the local mode image from a clone and run it with a folder of charts mounted from the host.
+description: Run the published OpenStudio image on your computer or behind an HTTPS proxy.
 section: self-hosting
 order: 2
 ---
 
-The repository's `Dockerfile` builds an image of [local mode](/docs/local-mode/overview/): the editor and its file server, saving each chart as a file in a folder you mount. There's no published image yet, so you build it from a clone.
+The published image runs the editor and file server with charts in a mounted folder. In public URL mode, anyone with the shared token can read and change every chart. It suits one person or a small trusted group. Accounts are planned.
 
-## Build the image
+## Try it on this computer
 
-The Dockerfile requires `BUN_VERSION`, and the version to pass is the one in the root `package.json`'s `packageManager` field. With `jq` installed:
+Create a folder and run the image:
+
+```sh
+mkdir -p "$HOME/OpenStudio"
+docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.1
+```
+
+Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder and remain there after the container stops. Press Ctrl+C to stop it. Keep the `127.0.0.1` port binding so the server stays on this computer.
+
+## Run it on a server
+
+Point DNS for your domain at the server, and allow inbound ports 80 and 443 for Caddy to obtain a certificate and serve HTTPS. In a directory on the server, save the following as `compose.yaml` and save the repository's [Caddyfile](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) beside it. The [compose file](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) is:
+
+```yaml
+# OpenStudio on one machine. Put your settings in a .env file next to this one;
+# the self-hosting docs list every variable. Start it with `docker compose up -d`,
+# or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
+services:
+  openstudio:
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.1}
+    restart: unless-stopped
+    # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
+    user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"
+    ports:
+      - "127.0.0.1:${OPENSTUDIO_PORT:-6170}:6170"
+    volumes:
+      - ./data:/data
+    environment:
+      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
+      OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
+      OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
+      OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
+
+  caddy:
+    image: caddy:2
+    profiles: [proxy]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      openstudio:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+```
+
+Create `.env` beside those files, replacing the URL and token with your own. Use a private token of at least 32 characters with no spaces. You can omit `OPENSTUDIO_TOKEN` to use a generated token stored in `./data/.openstudio/token`.
+
+```dotenv
+OPENSTUDIO_PUBLIC_URL=https://charts.example.org
+OPENSTUDIO_TOKEN=replace-with-a-private-token-at-least-32-characters-long
+OPENSTUDIO_TRUST_PROXY=1
+```
+
+Keep `OPENSTUDIO_TRUST_PROXY=1` with the proxy profile so OpenStudio uses visitors' addresses for the wrong-token limit and redirects HTTP requests to HTTPS; otherwise all visitors share Caddy's address and its token budget.
+
+Create the data directory. It must be owned by the UID and GID the container runs as, both `1000` by default. Set `OPENSTUDIO_UID` and `OPENSTUDIO_GID` in `.env` if using another owner.
+
+```sh
+mkdir data
+sudo chown 1000:1000 data
+docker compose --profile proxy up -d
+```
+
+Open your public URL and sign in with `OPENSTUDIO_TOKEN`. If you omitted it, get the generated sign-in link from `docker compose logs openstudio`. The browser remembers the token for 30 days. Ten wrong tokens from one address lock that address out for the rest of the minute measured from its first failure. Clients behind one NAT share that budget.
+
+To rotate the shared token, set a new `OPENSTUDIO_TOKEN` in `.env` and run `docker compose up -d`. Give the new token to trusted users and update agent connections. Each browser is asked to sign in again; on a busy shared network, wait a minute if sign-in reports too many wrong tokens. Keep `.env`, the data folder and logs private: a generated token appears in the start-up log and token file.
+
+## Connect an agent
+
+Replace the host and token with yours:
+
+```sh
+claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
+```
+
+[Working with an agent](/docs/agents/working-with-an-agent/) describes the tools and other clients.
+
+## Behind your own proxy
+
+For nginx or another proxy, forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` to OpenStudio, set `OPENSTUDIO_TRUST_PROXY=1`, and keep the app port bound to `127.0.0.1`. Start without the `proxy` profile. Configure the proxy for HTTPS and the same public URL. Trust forwarded headers only when requests reach the app through your proxy.
+
+## Update and back up
+
+The default `0.1` tag follows the latest 0.1.x release; a tag such as `0.1.0` pins one version. Set `OPENSTUDIO_VERSION` in `.env` to the tag you want, then pull it and recreate the service:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Back up by copying `./data`, which contains the charts and the generated token if one is used.
+
+## Variables
+
+Flags take precedence over the corresponding server variables. An empty variable counts as unset. The compose file passes the first four variables to the server; the others configure Compose or can be passed to the image as noted.
+
+| Variable | Effect |
+| --- | --- |
+| `OPENSTUDIO_PUBLIC_URL` | Public HTTP or HTTPS origin, with no path, credentials, query or fragment. Enables token mode. |
+| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters with no spaces. Enables token mode even without a public URL; in that case the start lines print no sign-in link, so open `http://127.0.0.1:<port>/?token=<your token>` once. If unset, the folder token is used or generated. |
+| `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
+| `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
+| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.1`. |
+| `OPENSTUDIO_PORT` | Host port in Compose; defaults to `6170`. The container still uses `6170`. |
+| `OPENSTUDIO_UID` / `OPENSTUDIO_GID` | Compose container user and group; each defaults to `1000`. |
+| `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines. Pass it to the image environment; Compose does not pass it by default. |
+
+## Troubleshooting
+
+A 421 page says the request's Host does not match the configured public URL. Open the configured URL and check that the proxy forwards its Host header.
+
+The server refuses a short token with `OPENSTUDIO_TOKEN needs at least 32 characters and no spaces.` A malformed public URL is refused with `Choose an http or https address with no path for --public-url (OPENSTUDIO_PUBLIC_URL).` Proxy trust without a public URL is refused with `--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).`
+
+## Build from source
+
+To build the image from a clone, use the Bun version in the root `package.json`. This command needs `jq`:
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -17,39 +143,4 @@ cd openstudio
 docker build --build-arg BUN_VERSION="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)" -t openstudio:local .
 ```
 
-The build installs the workspace, builds the editor and bundles the server. The final image holds only the server, its fonts and the built editor.
-
-## Run it
-
-Create the host folder first, then mount it at `/data`:
-
-```sh
-mkdir -p "$HOME/OpenStudio"
-docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local
-```
-
-Open `http://127.0.0.1:6170/`. Charts are written to `charts/` inside the folder, owned by your user because of `--user`, and the folder outlives the container. The container needs no writable home directory or account for that user. `OPENSTUDIO_FOLDER_LABEL` only changes how the editor and the server's start-up lines name the folder, so they show your host path instead of `/data`.
-
-The image's default command is `local /data --host 0.0.0.0 --no-open`. The server listens on port `6170` inside the container, and the image's health check calls `/_studio/v1/health` on that port every 10 seconds.
-
-## Ports and the network
-
-To use another host port, change only the left side of the mapping, as in `-p 127.0.0.1:8080:6170`. Don't pass `--port`: the health check expects `6170` inside the container. The editor link the server prints uses the container's port, so replace it with yours.
-
-Keep the `127.0.0.1` binding. Publishing the port on every interface puts the server on your network, and the server's Host check doesn't stop clients that aren't browsers.
-
-## Tokens and agents
-
-On a shared machine, start the container with `--token`. Arguments after the image name replace the default command, so give the whole command:
-
-```sh
-docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local local /data --host 0.0.0.0 --no-open --token
-```
-
-Open the token link from the container's output; with `-d --name studio`, read it with `docker logs studio`. The first visit sets an HttpOnly, SameSite=Strict session cookie for `127.0.0.1` and drops the token from the address. After restarting the browser, open the token link again. The cookie is named `openstudio_token_<port>` after the host port in the address, so two containers on different ports keep separate sessions. Anyone who can read the folder's token file can use it.
-
-The MCP endpoint at `/mcp`, which agents connect to, is on in Docker only when the container starts with `--token`. [Working with an agent](/docs/agents/working-with-an-agent/) covers connecting one.
-
-## Update
-
-Pull the repository and build the image again. The charts live in the mounted folder, so a new container picks them up.
+Use `openstudio:local` in place of the published image in the `docker run` command above.

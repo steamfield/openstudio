@@ -21,7 +21,15 @@ bun apps/api/dist/main.js local ./charts
 claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp
 ```
 
-Use the printed line rather than typing it, since it carries the port you chose. Under `--token` it also carries `--header "Authorization: Bearer <token>"`; the token is in `.openstudio/token` inside the chart folder. In Docker, `/mcp` only answers when the container starts with `--token`, because anything that can reach the published port could otherwise write to your charts.
+Use the printed line rather than typing it, since it carries the port you chose. Under `--token` it also carries `--header "Authorization: Bearer <token>"`; the token comes from `OPENSTUDIO_TOKEN` when set, or `.openstudio/token` inside the chart folder otherwise. In Docker, `/mcp` answers when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
+
+For a public URL, connect with the shared token:
+
+```sh
+claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
+```
+
+Replace the host and token with your own. Anyone with the token can read and change every chart. [Docker](https://studio.steamfield.io/docs/self-hosting/docker/) covers public setup and token rotation.
 
 Other MCP clients connect to the same URL with the HTTP transport. Clients built for both the current and the 2025 versions of the protocol work.
 
@@ -107,8 +115,8 @@ PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, b
 | --- | --- |
 | "No chart is open in the editor. Name one with id." | No visible editor tab has a chart open. Open one, or have the agent pass an id from `list_charts`. |
 | "No editor tab is open to show it" after `create_chart` | The chart was made, but there was no visible tab to open it in. Follow the Editor link in the result. |
-| 403 on `/mcp` | The server runs with `--token` and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |
-| 404 on `/mcp` in Docker | The container started without `--token`. |
+| 403 on `/mcp` | Token mode is enabled and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |
+| 404 on `/mcp` in Docker | The container started without a public URL, `OPENSTUDIO_TOKEN` or `--token`. |
 | "OpenStudio could not finish that. The server log has the details." | An unexpected failure. Look in `.openstudio/logs/errors.log` in the chart folder. |
 
 Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, client, chart, revisions, outcome and timing. Arguments aren't logged unless the server starts with `--log-mcp-args`, which keeps up to 4 KB of them per call. Developing or debugging the endpoint itself is covered in [MCP development](../apps/api/docs/mcp.md).
