@@ -42,14 +42,10 @@ function brokenStepsSentence(steps: readonly BrokenStep[]): string | null {
 /** RFC 05's "1 column in Columns is missing: Rate. Choose its values again in Chart type." */
 function columnsStepSentence(steps: readonly BrokenStep[]): string | null {
   const columns = missedColumns(steps);
-  const takenSteps = steps.filter(({ taken }) => taken.length);
-  const taken = brokenStepsSentence(takenSteps.map((step) => ({ ...step, missing: [] })));
-  if (!columns.length) return taken;
-  const missing =
-    columns.length === 1
-      ? `1 column in Columns is missing: ${columns[0]}. Choose its values again in Chart type.`
-      : `${columns.length} columns in Columns are missing: ${columns.join(', ')}. Choose their values again in Chart type.`;
-  return taken ? `${missing} ${taken}` : missing;
+  if (!columns.length) return null;
+  return columns.length === 1
+    ? `1 column in Columns is missing: ${columns[0]}. Choose its values again in Chart type.`
+    : `${columns.length} columns in Columns are missing: ${columns.join(', ')}. Choose their values again in Chart type.`;
 }
 
 /** "Note was not in the new data and was removed." */

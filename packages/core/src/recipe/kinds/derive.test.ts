@@ -1,6 +1,9 @@
 /** Derive labels, saved-field boundaries, shapes and read-only renaming. */
 import { expect, it } from 'vitest';
 import { ProjectFormatError } from '../../errors';
+import { tableProject } from '../../new-chart';
+import { parseProject } from '../../project';
+import { APP_VERSION, NewerProjectError } from '../../project-format/version';
 import { stepLabel } from '../labels';
 import type { DeriveTransform } from '../types';
 import { deriveKind } from './derive';
@@ -78,6 +81,49 @@ it.each<[DeriveTransform, string]>([
     'Derived: thinned to 250 points per Company',
   ],
   [{ downsample: { points: 250, x: 'Date', y: 'Sales' } }, 'Derived: thinned to 250 points'],
+  [
+    {
+      window: [
+        { op: 'lag', field: 'Sales', as: 'Previous' },
+        { op: 'mean', field: 'Sales', as: 'Average' },
+      ],
+      sort: [],
+      frame: [-11, 0],
+    },
+    'Derived: lag of Sales; 12-row rolling mean of Sales',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [] },
+    'Derived: running mean of Sales',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [null, 0] },
+    'Derived: running mean of Sales',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [null, null] },
+    'Derived: mean of Sales',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [-11, null] },
+    'Derived: mean of Sales over rows -11 to last',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [null, 2] },
+    'Derived: mean of Sales over rows first to +2',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [-3, -1] },
+    'Derived: mean of Sales over rows -3 to -1',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [1, 3] },
+    'Derived: mean of Sales over rows +1 to +3',
+  ],
+  [
+    { window: [{ op: 'mean', field: 'Sales', as: 'Average' }], sort: [], frame: [0, 0] },
+    'Derived: 1-row rolling mean of Sales',
+  ],
 ])('labels %j as %s', (transform, expected) => {
   expect(stepLabel(derive(transform))).toBe(expected);
 });
@@ -94,12 +140,13 @@ it('adds numeric output metadata without inheriting its operand format or changi
   expect(context.source).toEqual([{ Revenue: 12, Cost: 5 }]);
 });
 
-it('gives analytic outputs numeric metadata when the column model has no fixed type', () => {
+it('takes analytic output types from their read columns without carrying formats', () => {
   const step = derive({ window: [{ op: 'lag', field: 'Revenue', as: 'Previous' }], sort: [] });
-  expect(deriveKind.after(step, before, context)).toEqual({
-    ...before,
+  const shape = { ...before, fields: { ...before.fields, Revenue: { type: 'text' as const } } };
+  expect(deriveKind.after(step, shape, context)).toEqual({
+    ...shape,
     columns: new Set(['Revenue', 'Cost', 'Previous']),
-    fields: { ...before.fields, Previous: { type: 'number' } },
+    fields: { ...shape.fields, Previous: { type: 'text' } },
   });
   expect(deriveKind.writes(step, context)).toEqual(['Previous']);
 });
@@ -185,14 +232,56 @@ it.each<[string, unknown]>([
   expect(deriveKind.isFields({ transform })).toBe(false);
 });
 
-it('accepts reordered saved keys and refuses unknown step keys', () => {
+it('accepts reordered saved transform keys', () => {
   expect(
     deriveKind.isFields({
       transform: { as: 'Margin', calculate: { field2: 'Cost', field: 'Revenue', op: '-' } },
     }),
   ).toBe(true);
-  expect(deriveKind.isFields({ ...derive(calculation), extra: true })).toBe(false);
   expect(deriveKind.fieldNames).toEqual(['transform']);
+});
+
+it('asks for an update for an unknown derive step key from a newer writer', () => {
+  const project = tableProject({
+    rows: context.source,
+    fields: { Revenue: 'number', Cost: 'number' },
+    key: '_rowId',
+  });
+  const saved = JSON.stringify({
+    ...project,
+    writtenBy: '99.0.0',
+    recipe: [{ ...derive(calculation), extra: true }],
+  });
+  expect(() => parseProject(saved)).toThrow(NewerProjectError);
+  expect(() => parseProject(saved)).toThrow(new NewerProjectError('99.0.0'));
+});
+
+it.each([
+  APP_VERSION,
+  '0.0.1',
+  'dev',
+])('keeps unknown derive step keys from writer %s', (writtenBy) => {
+  const project = tableProject({
+    rows: context.source,
+    fields: { Revenue: 'number', Cost: 'number' },
+    key: '_rowId',
+  });
+  const recipe = [{ ...derive(calculation), extra: true }];
+  expect(parseProject(JSON.stringify({ ...project, writtenBy, recipe })).recipe).toEqual(recipe);
+});
+
+it('refuses a saved derive step owned by Columns', () => {
+  const project = tableProject({
+    rows: context.source,
+    fields: { Revenue: 'number', Cost: 'number' },
+    key: '_rowId',
+  });
+  const recipe = [{ ...derive(calculation), owner: 'columns' }];
+  expect(deriveKind.isFields(recipe[0])).toBe(false);
+  expect(() => parseProject(JSON.stringify({ ...project, recipe }))).toThrow(ProjectFormatError);
+  expect(() => parseProject(JSON.stringify({ ...project, recipe }))).toThrow(
+    new ProjectFormatError(`The project's "recipe" field must be a list of recipe steps.`),
+  );
 });
 
 const rename = { from: 'Revenue', to: 'Sales' };
@@ -239,4 +328,74 @@ it.each<[DeriveTransform, DeriveTransform]>([
 it('does not rename a field whose name only contains the old heading', () => {
   const step = derive({ calculate: { op: 'abs', field: 'Revenue total' }, as: 'Revenue' });
   expect(deriveKind.renamed(step, rename, context)).toEqual(step);
+});
+
+it.each<[DeriveTransform, string]>([
+  [
+    {
+      window: [
+        { op: 'lag', field: 'Revenue', as: 'M' },
+        { op: 'lead', field: 'Revenue', as: 'M' },
+      ],
+      sort: [],
+    },
+    'M',
+  ],
+  [{ bin: true, field: 'Revenue', as: ['A', 'A'] }, 'A'],
+])('refuses repeated output names in %j', (transform, name) => {
+  const run = () => deriveKind.after(derive(transform), before, context);
+  expect(run).toThrow(ProjectFormatError);
+  expect(run).toThrow(new ProjectFormatError(`${name} is already a column. Choose another name.`));
+});
+
+it('accepts distinct output names from one analytic transform', () => {
+  const step = derive({
+    window: [
+      { op: 'lag', field: 'Revenue', as: 'M' },
+      { op: 'lead', field: 'Revenue', as: 'N' },
+    ],
+    sort: [],
+  });
+  expect(deriveKind.after(step, before, context)).toEqual({
+    ...before,
+    columns: new Set(['Revenue', 'Cost', 'M', 'N']),
+    fields: { ...before.fields, M: { type: 'number' }, N: { type: 'number' } },
+  });
+});
+
+it.each<[DeriveTransform, string, string]>([
+  [calculation, 'Revenue', 'number'],
+  [{ calculate: { op: '-', field: 'Cost', field2: 'Revenue' }, as: 'M' }, 'Revenue', 'number'],
+  [{ window: [{ op: 'cumsum', field: 'Revenue', as: 'M' }], sort: [] }, 'Revenue', 'number'],
+  [{ joinaggregate: [{ op: 'sum', field: 'Revenue', as: 'M' }] }, 'Revenue', 'number'],
+  [{ bin: true, field: 'Revenue', as: 'M' }, 'Revenue', 'number'],
+  [{ downsample: { points: 3, x: 'Revenue', y: 'Cost' } }, 'Revenue', 'number or date'],
+  [{ downsample: { points: 3, x: 'Cost', y: 'Revenue' } }, 'Revenue', 'number'],
+])('refuses incompatible read types in %j', (transform, field, allowed) => {
+  const shape = { ...before, fields: { ...before.fields, Revenue: { type: 'text' as const } } };
+  const run = () => deriveKind.after(derive(transform), shape, context);
+  expect(run).toThrow(ProjectFormatError);
+  expect(run).toThrow(
+    new ProjectFormatError(`${field} must be a ${allowed} column for this derived step.`),
+  );
+});
+
+it('infers missing read metadata and accepts a date x with numeric y', () => {
+  const source = [
+    { Day: '2024-01-01', Sales: 4 },
+    { Day: '2024-02-01', Sales: 5 },
+  ];
+  const shape = { columns: new Set(['Day', 'Sales']), fields: undefined };
+  const step = derive({ downsample: { points: 3, x: 'Day', y: 'Sales' } });
+  expect(deriveKind.after(step, shape, { ...context, source })).toEqual(shape);
+});
+
+it('refuses an inferred text numeric read instead of coercing it', () => {
+  const source = [{ Revenue: 'not numeric', Cost: 5 }];
+  const run = () =>
+    deriveKind.after(derive(calculation), { ...before, fields: undefined }, { ...context, source });
+  expect(run).toThrow(ProjectFormatError);
+  expect(run).toThrow(
+    new ProjectFormatError('Revenue must be a number column for this derived step.'),
+  );
 });

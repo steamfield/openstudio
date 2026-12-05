@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { importDelimited } from './document';
 import { ProjectFormatError } from './errors';
 import { tableProject } from './new-chart';
-import { applyOperation } from './operations/apply';
+import { applyOperation, applyOperations } from './operations/apply';
 import { parseProject, prepareProject, serializeProject } from './project';
 import { brokenSteps } from './recipe/broken';
 import { recipeShape } from './recipe/step-fields';
@@ -161,41 +161,108 @@ it('does not mark an output taken when the summary dropped that source column', 
   });
 });
 
-it('keeps last good rows when replacement source takes a derived output name', () => {
+it('keeps last good rows when Replace data feeds a source column that takes a derived output name', () => {
   const good = prepareProject(table, [margin]);
-  const replaced = {
+  const context = { now: () => 0, newId: () => 'new' };
+  const added = applyOperation(
+    good,
+    { name: 'data.addColumn', input: { name: 'Margin' } },
+    context,
+  );
+  const withColumn = {
     ...good,
-    source: source.map((row) => ({ ...row, Revenue: 100, Margin: 99 })),
+    source: source.map((row) => ({ ...row, Margin: null })),
+    sourceFields: { ...fields, Margin: { type: 'text' as const } },
+    columns: { ...good.columns, Margin: {} },
+  };
+  expect(added).toEqual({ ok: true, label: 'Add the column “Margin”', project: withColumn });
+  if (!added.ok) throw new Error(added.message);
+  const imported = {
+    key: '_rowId',
+    fields: {
+      Region: 'text' as const,
+      Revenue: 'number' as const,
+      Cost: 'number' as const,
+      Margin: 'number' as const,
+    },
+    rows: source.map((row) => ({ ...row, Revenue: 100, Margin: 99 })),
+  };
+  const expected = {
+    ...withColumn,
+    source: imported.rows,
     sourceFields: { ...fields, Margin: { type: 'number' as const } },
   };
-  expect(brokenSteps(replaced.source, replaced.recipe)).toEqual([
+  const replaced = applyOperation(
+    added.project,
+    { name: 'data.replaceData', input: { imported, mapping: {} } },
+    context,
+  );
+  expect(replaced).toEqual({
+    ok: true,
+    label: 'Replace data',
+    project: expected,
+    notice: 'Margin is now a source column. 1 recipe step is broken: remap or remove it.',
+  });
+  expect(brokenSteps(expected.source, expected.recipe)).toEqual([
     { step: margin, missing: [], taken: ['Margin'] },
   ]);
-  expect(prepareProject(replaced, replaced.recipe)).toEqual(replaced);
-  expect(parseProject(serializeProject(replaced)).spec).toEqual(good.spec);
-  expect(replaceNotice(replaced, [])).toBe(
-    'Margin is now a source column. 1 recipe step is broken: remap or remove it.',
-  );
+  expect(parseProject(serializeProject(expected)).spec).toEqual(good.spec);
 });
 
-it('reports both missing reads and taken writes', () => {
+it('reports missing reads and a taken write after Replace data and keeps last good derived values', () => {
   const good = prepareProject(table, [margin]);
-  const replaced = {
-    ...good,
-    source: [{ _rowId: 'n', Region: 'North', Margin: 100 }],
+  const context = { now: () => 0, newId: () => 'new' };
+  const ready = applyOperations(
+    good,
+    [
+      { name: 'data.addColumn', input: { name: 'Margin' } },
+      { name: 'tableColumn.hide', input: { ref: 'column:Revenue' } },
+      { name: 'tableColumn.hide', input: { ref: 'column:Cost' } },
+    ],
+    context,
+  );
+  if (!ready.ok) throw new Error(ready.message);
+  const imported = {
+    key: '_rowId',
+    fields: { Region: 'text' as const, Margin: 'number' as const },
+    rows: [{ _rowId: 'n', Region: 'North', Margin: 100 }],
+  };
+  const expected = {
+    ...ready.project,
+    source: imported.rows,
     sourceFields: {
       _rowId: fields._rowId,
       Region: fields.Region,
       Margin: { type: 'number' as const },
     },
+    sourceColumns: ready.project.sourceColumns?.filter(
+      ({ key }) => !['Revenue', 'Cost'].includes(key),
+    ),
+    spec: {
+      ...ready.project.spec,
+      data: source.map(({ _rowId, Region, Revenue, Cost }) => ({
+        _rowId,
+        Region,
+        Margin: Revenue - Cost,
+      })),
+    },
   };
-  expect(brokenSteps(replaced.source, replaced.recipe)).toEqual([
+  expect(
+    applyOperation(
+      ready.project,
+      { name: 'data.replaceData', input: { imported, mapping: {} } },
+      context,
+    ),
+  ).toEqual({
+    ok: true,
+    label: 'Replace data',
+    project: expected,
+    notice:
+      'The new data has no Revenue and Cost columns. Margin is now a source column. 1 recipe step is broken: remap or remove it.',
+  });
+  expect(brokenSteps(expected.source, expected.recipe)).toEqual([
     { step: margin, missing: ['Revenue', 'Cost'], taken: ['Margin'] },
   ]);
-  expect(prepareProject(replaced, replaced.recipe).spec.data).toEqual(good.spec.data);
-  expect(replaceNotice(replaced, ['Revenue', 'Cost'])).toBe(
-    'The new data has no Revenue and Cost columns. Margin is now a source column. 1 recipe step is broken: remap or remove it.',
-  );
 });
 
 it('keeps a derived output that neither the replacement source nor table columns carry', () => {
@@ -211,18 +278,6 @@ it('keeps a derived output that neither the replacement source nor table columns
     sourceFields: { _rowId: fields._rowId, Region: fields.Region, Cost: fields.Cost },
   };
   expect(prepareProject(replaced, replaced.recipe).spec.data).toEqual(uncharted.spec.data);
-});
-
-it('reports taken outputs for a Columns-owned saved derive step without an empty missing list', () => {
-  const step: RecipeStep = { ...margin, owner: 'columns' };
-  const project = {
-    ...table,
-    source: source.map((row) => ({ ...row, Margin: 99 })),
-    recipe: [step],
-  };
-  expect(replaceNotice(project, [])).toBe(
-    'Margin is now a source column. 1 recipe step is broken: remap or remove it.',
-  );
 });
 
 it('lists multiple taken outputs in their transform order', () => {
@@ -281,7 +336,7 @@ it('names a taken output when changing source reading would break a derive step'
     ok: false,
     reason: 'refused',
     message:
-      'Margin is now a source column, used by the recipe step “Derived: Margin = Revenue − Cost”. Remove that step first.',
+      'Margin is now a source column, and the recipe step “Derived: Margin = Revenue − Cost” writes it. Remove that step first.',
   });
 });
 
@@ -344,4 +399,68 @@ it('prepares all 250 selected monthly rows from 945 rows and ships exactly their
       ),
     ].join('\n'),
   );
+});
+
+it.each([
+  'edit',
+  'remove',
+])('refuses a derive collision introduced by an earlier summary %s', (change) => {
+  const cost: RecipeStep = {
+    ...double,
+    transform: { calculate: { op: '*', field: 'Revenue', value: 2 }, as: 'Cost' },
+  };
+  const good = prepareProject(table, [summary, cost]);
+  const recipe = change === 'edit' ? [{ ...summary, groupby: ['Region', 'Cost'] }, cost] : [cost];
+  const run = () => prepareProject(good, recipe);
+  expect(run).toThrow(ProjectFormatError);
+  expect(run).toThrow(new ProjectFormatError('Cost is already a column. Choose another name.'));
+});
+
+it('keeps text lag output metadata and values through preparation', () => {
+  const step: RecipeStep = {
+    ...margin,
+    transform: { window: [{ op: 'lag', field: 'Region', as: 'Previous' }], sort: [] },
+  };
+  const prepared = prepareProject(table, [step]);
+  expect(prepared.spec.fields).toEqual({ ...fields, Previous: { type: 'text' } });
+  expect(prepared.spec.data).toEqual([
+    { ...source[0], Previous: null },
+    { ...source[1], Previous: 'West' },
+    { ...source[2], Previous: 'West' },
+  ]);
+});
+
+it('keeps missing authored fields undefined for an unchanged summary without derive outputs', () => {
+  const good = prepareProject(table, [summary]);
+  const withoutFields = { ...good, spec: { ...good.spec, fields: undefined } };
+  expect(prepareProject(withoutFields, [summary]).spec.fields).toBeUndefined();
+});
+
+it('carries inferred period date metadata through the summary shape and a derived lag', () => {
+  const dated = tableProject({
+    rows: [
+      { _rowId: 'a', Date: '2024-01-15', Revenue: 12 },
+      { _rowId: 'b', Date: '2024-04-15', Revenue: 15 },
+    ],
+    fields: { Date: 'date', Revenue: 'number' },
+    key: '_rowId',
+  });
+  const undeclared = { ...dated, sourceFields: { _rowId: fields._rowId, Revenue: fields.Revenue } };
+  const month: RecipeStep = {
+    ...summary,
+    groupby: ['Date'],
+    period: { field: 'Date', unit: 'month' },
+  };
+  const quarter: RecipeStep = { ...month, period: { field: 'Date', unit: 'quarter' } };
+  const lag: RecipeStep = {
+    ...margin,
+    transform: { window: [{ op: 'lag', field: 'Date', as: 'Previous' }], sort: [] },
+  };
+  const good = prepareProject(undeclared, [month]);
+  expect(prepareProject(good, [quarter, lag]).spec.fields).toEqual({
+    Date: { type: 'date' },
+    Revenue: { type: 'number' },
+    _studioGroup: { type: 'text', role: 'identity' },
+    Previous: { type: 'date' },
+  });
 });

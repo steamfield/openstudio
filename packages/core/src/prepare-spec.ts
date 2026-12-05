@@ -6,11 +6,16 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
-import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
+import {
+  hiddenColumns,
+  keepsBrokenSteps,
+  lastGoodRows,
+  withoutColumns,
+  writtenColumns,
+} from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
-import { kindOf } from './recipe/kinds';
 import type { StepShape } from './recipe/kinds/types';
-import { checkStepOrder } from './recipe/order';
+import { checkStepOrder, isDerive } from './recipe/order';
 import { runRecipe } from './recipe/run';
 import { recipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
@@ -31,16 +36,6 @@ function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
   return period ? { kind, groupby, field, op, period } : { kind, groupby, field, op };
 }
 
-/** The outputs written by every recipe step, in recipe order. */
-function writtenColumns(project: StudioProjectV2, recipe: readonly RecipeStep[]): string[] {
-  const context = {
-    source: project.source,
-    sourceKey: project.sourceKey,
-    stackKeys: new Set<string>(),
-  };
-  return recipe.flatMap((step) => kindOf(step).writes(step, context));
-}
-
 /** Preserve authored summary metadata, discarding old derived outputs before adding current ones. */
 function preparedFields(
   project: StudioProjectV2,
@@ -49,16 +44,9 @@ function preparedFields(
   shape: StepShape,
 ): Record<string, FieldMetadata> | undefined {
   if (!summary?.unchanged) return shape.fields;
-  const previous = new Set(
-    writtenColumns(
-      project,
-      project.recipe.filter((step) => step.kind === 'derive'),
-    ),
-  );
-  const derived = writtenColumns(
-    project,
-    recipe.filter((step) => step.kind === 'derive'),
-  );
+  const previous = new Set(writtenColumns(project.source, project.recipe.filter(isDerive)));
+  const derived = writtenColumns(project.source, recipe.filter(isDerive));
+  if (!previous.size && !derived.length) return project.spec.fields;
   return Object.fromEntries([
     ...Object.entries(project.spec.fields ?? {}).filter(([name]) => !previous.has(name)),
     ...derived.map((name) => [name, shape.fields?.[name] ?? { type: 'number' }]),
@@ -158,7 +146,13 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
   const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
   const shape = { ...final, fields: preparedFields(project, recipe, summary, final) };
   const available = new Set([...final.columns].filter((column) => !hidden.has(column)));
-  const spec = withPreparedRows(project, data, available, shape, writtenColumns(project, recipe));
+  const spec = withPreparedRows(
+    project,
+    data,
+    available,
+    shape,
+    writtenColumns(project.source, recipe),
+  );
   checkVisualization(project, spec, summary, available);
   return spec;
 }

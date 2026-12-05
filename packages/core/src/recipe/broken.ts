@@ -1,12 +1,13 @@
 /**
  * Which source columns each recipe step reads, and the steps a source no longer has the columns
  * for. A step is broken when a column it reads is neither in the source nor written by an
- * earlier step, or when a derive output name is already available; a column that is there but of the wrong type is not broken (the recipe checks
- * refuse it as before). Steps owned by Columns are checked like any other.
+ * earlier step, or when a derive output name is already available. A column of the wrong type is
+ * not broken; the recipe checks refuse it. Steps owned by Columns are checked like any other.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { kindOf } from './kinds';
+import { isDerive } from './order';
 import type { RecipeStep } from './types';
 
 /**
@@ -44,12 +45,11 @@ export function brokenSteps(source: DataRow[], recipe: readonly RecipeStep[]): B
   const context = { source, stackKeys: new Set<string>() };
   for (const step of recipe) {
     const missing = stepColumns(step).filter((column) => !available.has(column));
-    const taken =
-      step.kind === 'derive'
-        ? kindOf(step)
-            .writes(step, context)
-            .filter((name) => available.has(name))
-        : [];
+    const taken = isDerive(step)
+      ? kindOf(step)
+          .writes(step, context)
+          .filter((name) => available.has(name))
+      : [];
     if (missing.length || taken.length) broken.push({ step, missing, taken });
     available = kindOf(step).columns(step, available, context);
   }

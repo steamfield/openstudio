@@ -35,7 +35,7 @@ function identityField(spec: SupportedSpec): string | undefined {
 }
 
 /** Every step's outputs, including stack columns, summary measures and derived columns. */
-function writtenColumns(source: DataRow[], recipe: readonly RecipeStep[]): string[] {
+export function writtenColumns(source: DataRow[], recipe: readonly RecipeStep[]): string[] {
   const context = { source, stackKeys: new Set<string>() };
   return recipe.flatMap((step) => kindOf(step).writes(step, context));
 }
@@ -69,13 +69,14 @@ export function lastGoodRows(project: StudioProjectV2, recipe: readonly RecipeSt
 }
 
 /**
- * Whether `recipe` has broken steps (missing reads or taken derived output names) and each is a step
- * the project already holds unchanged. That is the state a replace, a reload or a source edit
- * leaves; a new or edited step that reads a missing column is refused instead.
+ * Whether each broken step and its preceding recipe are held unchanged by the project.
+ * Source changes can keep last good rows; recipe edits that break a later step are refused.
  */
 export function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[]): boolean {
   const broken = brokenSteps(project.source, recipe);
   if (!broken.length) return false;
-  const held = new Set(project.recipe.map((step) => JSON.stringify(step)));
-  return broken.every(({ step }) => held.has(JSON.stringify(step)));
+  return broken.every(({ step }) => {
+    const end = recipe.indexOf(step) + 1;
+    return JSON.stringify(recipe.slice(0, end)) === JSON.stringify(project.recipe.slice(0, end));
+  });
 }

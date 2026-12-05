@@ -76,7 +76,7 @@ function checkSteps(project: StudioProject): void {
   if (broken.taken.length) {
     const [name] = broken.taken;
     throw new OperationRefusedError(
-      `${name} is now a source column, used by the recipe step “${stepLabel(broken.step)}”. Remove that step first.`,
+      `${name} is now a source column, and the recipe step “${stepLabel(broken.step)}” writes it. Remove that step first.`,
     );
   }
   const [column] = broken.missing;
