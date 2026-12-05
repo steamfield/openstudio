@@ -96,29 +96,40 @@ export function useLiveChart(
   const [state, setState] = useState<LiveChartState>('waiting');
   const [draws, setDraws] = useState(0);
   const chart = useRef<MountedVisualization | null>(null);
-  const drawing = useRef(false);
+  const drawing = useRef(spec !== null);
+  const renderingSpec = useRef<SupportedSpec | null>(null);
   const waiters = useRef<(() => void)[]>([]);
-  const latest = useRef({ options, dark });
+  const latest = useRef({ options, dark, spec });
   useLayoutEffect(() => {
-    latest.current = { options, dark };
+    latest.current = { options, dark, spec };
   });
 
-  /** Lets every waiting `settle` go: the chart drew, failed or was removed. */
+  // A committed spec is pending even while the entrance or the mount effect is still waiting.
+  useLayoutEffect(() => {
+    drawing.current = spec !== null;
+  }, [spec]);
+
+  /** Lets every waiting `settle` go once the latest spec drew, failed or was removed. */
   const release = useCallback(() => {
+    // An earlier draw can finish between committing a new spec and handing it to the renderer.
+    if (latest.current.spec !== null && latest.current.spec !== renderingSpec.current) return;
     drawing.current = false;
     for (const resolve of waiters.current.splice(0)) resolve();
   }, []);
 
   useEffect(() => {
     const element = host.current;
-    if (!ready || !element) return;
+    if (!element) return;
     if (spec === null) {
+      renderingSpec.current = null;
       chart.current?.destroy();
       chart.current = null;
       release();
       setState('waiting');
       return;
     }
+    if (!ready) return;
+    renderingSpec.current = spec;
     drawing.current = true;
     if (chart.current?.kind === kindOf(spec)) {
       chart.current.update(spec);
@@ -157,8 +168,10 @@ export function useLiveChart(
     () => () => {
       chart.current?.destroy();
       chart.current = null;
+      latest.current.spec = null;
+      release();
     },
-    [],
+    [release],
   );
 
   useEffect(() => {
