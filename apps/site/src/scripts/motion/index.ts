@@ -32,10 +32,14 @@ export type MotionTools = {
 
 /**
  * Runs `setup` only when the reader has not asked for reduced motion, with GSAP's plugins registered once. Returns a function that reverts everything `setup` created.
- * If GSAP fails to load, one console error names the section by `setup.name`.
+ *
+ * @param label Names the section in the one console error logged if GSAP fails to load, such as "the hero desk".
  */
-// biome-ignore lint/suspicious/noConfusingVoidType: the plan's contract lets setup return nothing or its own teardown, and a void arrow body must type-check.
-export function withMotion(setup: (tools: MotionTools) => void | (() => void)): () => void {
+export function withMotion(
+  label: string,
+  // biome-ignore lint/suspicious/noConfusingVoidType: the plan's contract lets setup return nothing or its own teardown, and a void arrow body must type-check.
+  setup: (tools: MotionTools) => void | (() => void),
+): () => void {
   if (prefersReducedMotion()) return () => {};
   let reverted = false;
   let revert = () => {};
@@ -50,7 +54,7 @@ export function withMotion(setup: (tools: MotionTools) => void | (() => void)): 
     (error: unknown) => {
       // Motion is decoration: the page already shows its final state, so report and go on.
       console.error(
-        `withMotion: GSAP failed to load, so ${setup.name || 'a section'} shows its final state without motion.`,
+        `withMotion: GSAP failed to load, so ${label} shows its final state without motion.`,
         error,
       );
     },
