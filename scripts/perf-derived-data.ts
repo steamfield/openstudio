@@ -54,6 +54,12 @@ const recipe: RecipeStep[] = [
   },
 ];
 const prepared = prepareProject(project, recipe);
+const first = prepared.spec.data[0] ?? {};
+if (
+  prepared.spec.data.length !== 250 ||
+  !['Adjusted', 'Running', 'Rolling'].every((field) => field in first)
+)
+  throw new Error('The derived recipe did not prepare 250 rows with every derived column.');
 const serialized = serializeProject(prepared);
 
 /** Prints median and maximum elapsed milliseconds over the configured runs. */

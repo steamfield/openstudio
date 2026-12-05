@@ -59,34 +59,31 @@ test('the assistant thins an imported series and removing the step restores its 
   await dialog.getByRole('button', { name: 'Preview your data' }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   const imported = await downloadProject(studio);
-  const sourceDates = csv
-    .split('\n')
-    .slice(1)
-    .map((row) => row.split(',')[0]);
-  expect(imported.spec.data.map((row: { Date: string }) => row.Date)).toEqual(sourceDates);
-  const thinnedDates = runTransforms(imported.source, [
+  expect(imported.spec.data).toEqual(
+    csv
+      .split('\n')
+      .slice(1)
+      .map((row) => {
+        const [date, revenue] = row.split(',');
+        return { _rowId: expect.any(String), Date: date, Revenue: Number(revenue) };
+      }),
+  );
+  const thinned = runTransforms(imported.source, [
     { downsample: { points: 250, x: 'Date', y: 'Revenue' } },
-  ]).map((row) => row.Date);
+  ]);
   await connectEndpoint(studio);
   await studio
     .getByRole('textbox', { name: 'Request', exact: true })
     .fill('Reduce the data resolution. We only need about 250 points');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect
-    .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
-    .toHaveAttribute('aria-busy', 'false');
-  expect(
-    (await downloadProject(studio)).spec.data.map((row: { Date: string }) => row.Date),
-  ).toEqual(thinnedDates);
   await expect.element(recipeStep(studio, LABEL)).toBeVisible();
   await expect
     .element(studio.getByText('945 source rows, 250 prepared rows', { exact: true }))
     .toBeVisible();
+  expect((await downloadProject(studio)).spec.data).toEqual(thinned);
   await removeStep(studio, LABEL);
   await expect
     .element(studio.getByText('945 source rows, 945 prepared rows', { exact: true }))
     .toBeVisible();
-  expect(
-    (await downloadProject(studio)).spec.data.map((row: { Date: string }) => row.Date),
-  ).toEqual(sourceDates);
+  expect((await downloadProject(studio)).spec.data).toEqual(imported.spec.data);
 }, 60_000);
