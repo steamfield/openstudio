@@ -8,15 +8,7 @@
  * pointer before Play: the script's end state, with the build-time SVG
  * (children) standing in for the chart until the live one draws.
  */
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   partTargetName,
@@ -26,26 +18,18 @@ import {
 } from '../../../landing/refine';
 import { specFor } from '../../../lib/studio-demo';
 import { seriesOf } from '../../shared/chart-series';
+import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
-import {
-  DemoControl,
-  type DemoHandlers,
-  DemoPointer,
-  useDemoPointer,
-} from '../../shared/demo-pointer';
-import { chartHeightStyle } from '../../shared/demo-stills';
-import { type PartTarget, PartTargets, type TargetBox } from '../../shared/part-targets';
-import { StillNote } from '../../shared/StillNote';
-import { UndoButton } from '../../shared/UndoButton';
+import { type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
+import type { PartTarget, TargetBox } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
+import { useMeasuredStage } from '../../shared/use-measured-stage';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
 import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
 import { measureParts } from './refine-targets';
 import { useRefineState } from './use-refine-state';
-import '../../shared/demo-still.css';
-import '../../shared/demo-desk.css';
 
 /** Every part the demo has fields for: the title, both axes and each line. */
 const PARTS: readonly Part[] = [
@@ -61,10 +45,14 @@ function targetName(part: Part): string {
   return part.kind === 'axis' ? partTargetName.axis(part.axis) : partTargetName.series(part.name);
 }
 
+/** Each part's press target box on the drawn chart. */
+function readParts(stage: HTMLElement, svg: SVGSVGElement | null): Record<string, TargetBox> {
+  return measureParts(stage, svg, PARTS);
+}
+
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const refine = useRefineState();
@@ -99,19 +87,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     withoutFocusMove(() => mounted.select(selected ? elementFor(selected) : null));
   }, [chart, selected, chartState]);
 
-  const [boxes, setBoxes] = useState<Record<string, TargetBox>>({});
-  // OpenChart can draw taller than its host (on a phone it adds room for wrapped chrome).
-  const [drawnHeight, setDrawnHeight] = useState(0);
-  const measure = useCallback(() => {
-    const stage = stageRef.current;
-    const svg = hostRef.current?.querySelector('svg') ?? null;
-    if (!stage) return;
-    setBoxes(measureParts(stage, svg, PARTS));
-    setDrawnHeight(svg?.getBoundingClientRect().height ?? 0);
-  }, []);
-  useLayoutEffect(() => {
-    if (draws > 0) measure();
-  }, [draws, measure]);
+  const { stageRef, boxes, drawnHeight, measure } = useMeasuredStage(hostRef, draws, readParts, {});
 
   const handlers: DemoHandlers = {
     reset: refine.reset,
@@ -135,21 +111,19 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       ? [{ id: partKey(part), name: targetName(part), box, onPress: () => refine.select(part) }]
       : [];
   });
-  const drawn = hydrated && live.state === 'drawn';
 
   return (
-    <div ref={rootRef} className="demo-desk" style={chartHeightStyle(REFINE_CHART_SIZES)}>
-      <div
-        ref={stageRef}
-        className="demo-stage"
-        style={drawn && drawnHeight > 0 ? { minHeight: drawnHeight } : undefined}
-      >
-        {drawn ? null : <div className="demo-fallback">{children}</div>}
-        <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
-        {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
-        <StillNote failed={live.state === 'failed'} />
-      </div>
-      <section className="demo-panel" aria-label={refineCopy.panelLabel}>
+    <DemoDesk
+      rootRef={rootRef}
+      stageRef={stageRef}
+      hostRef={hostRef}
+      sizes={REFINE_CHART_SIZES}
+      hydrated={hydrated}
+      chartState={live.state}
+      drawnHeight={drawnHeight}
+      targets={targets}
+      panelLabel={refineCopy.panelLabel}
+      fields={
         <RefineFields
           project={history.project}
           selected={selected}
@@ -160,16 +134,12 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
           onCommit={refine.commit}
           onHighlight={refine.toggleHighlight}
         />
-        <div className="demo-actions">
-          <UndoButton
-            label={undoLabel(history)}
-            disabled={!hydrated || undoLabel(history) === null}
-            onUndo={refine.undo}
-          />
-          <DemoControl player={player} />
-        </div>
-      </section>
-      <DemoPointer player={player} />
-    </div>
+      }
+      undoLabel={undoLabel(history)}
+      onUndo={refine.undo}
+      player={player}
+    >
+      {children}
+    </DemoDesk>
   );
 }
