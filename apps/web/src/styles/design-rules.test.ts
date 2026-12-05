@@ -73,6 +73,8 @@ const rules: Rule[] = [
     name: 'an arrow or other unicode glyph used as an icon',
     pattern: /[↗→←↶↷↻×]/,
     extensions: ['.ts', '.tsx'],
+    // Arithmetic signs in derive step labels ("Derived: Cost = Price × Units") are text.
+    allow: ['packages/core/src/recipe/kinds/derive.ts'],
   },
   {
     name: 'an uppercase label',
