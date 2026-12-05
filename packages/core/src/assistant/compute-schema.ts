@@ -142,12 +142,30 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
       },
       sort: { type: 'array', items: SORT },
       groupby: NAMES,
+      frame: {
+        type: 'array',
+        items: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        minItems: 2,
+        maxItems: 2,
+        description:
+          'Row offsets [start, end] for mean, sum, min, max, count; null is unbounded; omitted is [null, 0]. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Count counts rows in the frame.',
+      },
     },
     required: [...Object.keys({ window: true }), 'sort'],
   },
   timeUnit: {
     type: 'object',
-    properties: { timeUnit: { enum: TIME_UNITS }, field: TEXT, as: TEXT },
+    properties: {
+      timeUnit: { enum: TIME_UNITS },
+      field: TEXT,
+      as: TEXT,
+      utc: { type: 'boolean', description: 'Reads dates as UTC.' },
+      output: {
+        enum: ['value', 'start'],
+        description:
+          'Start returns the period’s first date as YYYY-MM-DD; only with year, yearquarter, yearmonth, yearweek, yearmonthdate.',
+      },
+    },
     required: ['timeUnit', 'field', 'as'],
   },
   bin: {
@@ -178,10 +196,27 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
     required: ['bin', 'field', 'as'],
   },
   fold: { type: 'object', properties: { fold: NAMES, as: PAIR }, required: ['fold'] },
-  // Phase 2 lane d completes this shape.
   downsample: {
     type: 'object',
-    properties: { downsample: { type: 'object' } },
+    properties: {
+      downsample: {
+        type: 'object',
+        description:
+          'Thins each series to points rows with LTTB, keeping whole rows and the first, last and peak points; writes no columns. Points counts per groupby series and per y field.',
+        properties: {
+          points: { type: 'integer', minimum: 3 },
+          x: { type: 'string', minLength: 1, description: 'A number or ISO date column.' },
+          y: {
+            anyOf: [
+              { type: 'string', minLength: 1 },
+              { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
+            ],
+          },
+          groupby: NAMES,
+        },
+        required: ['points', 'x', 'y'],
+      },
+    },
     required: ['downsample'],
   },
 };
