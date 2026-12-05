@@ -87,7 +87,7 @@ describe('withMotion', () => {
         cleaned = true;
       };
     });
-    await vi.waitFor(() => expect(target.style.transform).toContain('40px'));
+    await expect.poll(() => target.style.transform).toContain('40px');
     teardown();
     expect(cleaned).toBe(true);
     expect(target.style.transform).not.toContain('40px');
@@ -112,9 +112,9 @@ describe('withMotion', () => {
         cleaned = true;
       };
     });
-    await vi.waitFor(() => expect(target.style.transform).toContain('40px'));
+    await expect.poll(() => target.style.transform).toContain('40px');
     preference.flip(true);
-    await vi.waitFor(() => expect(cleaned).toBe(true));
+    await expect.poll(() => cleaned).toBe(true);
     expect(target.style.transform).not.toContain('40px');
   });
 
@@ -124,7 +124,7 @@ describe('withMotion', () => {
     loader.mockRejectedValueOnce(new Error('chunk failed to load'));
     const setup = vi.fn();
     withMotion('the hero desk', setup);
-    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+    await expect.poll(() => error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0]?.[0]).toBe(
       'withMotion: GSAP failed to load, so the hero desk shows its final state without motion.',
     );
@@ -132,7 +132,7 @@ describe('withMotion', () => {
 
     const retried = vi.fn();
     withMotion('the hero desk', retried);
-    await vi.waitFor(() => expect(retried).toHaveBeenCalledTimes(1));
+    await expect.poll(() => retried).toHaveBeenCalledTimes(1);
     expect(loader).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledTimes(1);
   });

@@ -16,6 +16,8 @@ export const projects = [
       exclude: ['src/**/*.browser.test.tsx'],
       setupFiles: ['./tests/setup.ts'],
       env: { PUBLIC_POSTHOG_KEY: '' },
+      // The same 5 s condition waits as site-browser: a first GSAP import on a loaded runner takes over 1 s.
+      expect: { poll: { timeout: 5_000 } },
       coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'] },
     },
   }),
