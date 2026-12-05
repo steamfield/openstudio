@@ -172,7 +172,7 @@ test('a short OPENSTUDIO_TOKEN stops the container at start with the fix', async
   expect([result.status, result.stdout, result.stderr]).toEqual([
     1,
     '',
-    'OPENSTUDIO_TOKEN needs at least 32 characters and no spaces.\n',
+    'OPENSTUDIO_TOKEN needs at least 32 letters, digits or . _ ~ + / = - characters.\n',
   ]);
 }, 60_000);
 
