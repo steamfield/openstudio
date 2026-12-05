@@ -1,18 +1,17 @@
 /** Shared-token sign-in pages, cookie attributes and form handling for a public site. */
-import type { Context } from 'hono';
-import { setCookie } from 'hono/cookie';
+import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
-import { matchesToken } from './token';
 import { clientAddress, type TokenLimit } from './token-limit';
 
 /** Names the remembered token cookie for the site's transport security. */
-export function tokenCookieName(site: Site): string {
+function tokenCookieName(site: Site): string {
   return site.secure ? '__Host-openstudio_token' : 'openstudio_token';
 }
 
 /** Writes or clears a remembered token with the same path and security attributes. */
-export function writeTokenCookie(c: Context, site: Site, token: string, clear = false): void {
+function writeTokenCookie(c: Context, site: Site, token: string, clear = false): void {
   setCookie(c, tokenCookieName(site), token, {
     maxAge: clear ? 0 : 2592000,
     path: '/',
@@ -61,15 +60,52 @@ async function formToken(c: Context): Promise<string | undefined> {
   return typeof token === 'string' ? token : undefined;
 }
 
-/** Creates the public sign-in POST; the editor guard serves unsigned GET requests. */
-export function signInRoutes(options: { token: string; site: Site; limit: TokenLimit }) {
-  const { token, site, limit } = options;
-  const expected = Buffer.from(token);
+/** Checks public editor links and cookies, leaving API credentials to their own guard. */
+export function signInGuard(options: {
+  token: string;
+  checkToken: (value: string | undefined) => boolean;
+  site: Site;
+  limit: TokenLimit;
+}): MiddlewareHandler<AppEnv> {
+  const { token, checkToken, site, limit } = options;
+  return async (c, next) => {
+    if (/^\/(?:_studio|mcp)(?:\/|$)/.test(c.req.path)) return next();
+    if (c.req.path === '/sign-in' && c.req.method === 'POST') return next();
+    c.header('Cache-Control', 'no-store');
+    const query = c.req.query('token');
+    if (query !== undefined) {
+      if (!checkToken(query)) {
+        limit.failed(clientAddress(c, site));
+        return signInPage(c, 'mismatch');
+      }
+      writeTokenCookie(c, site, token);
+      return c.redirect(`${site.origin}${new URL(c.req.url).pathname}`, 303);
+    }
+    const cookie = getCookie(c, tokenCookieName(site));
+    if (checkToken(cookie)) return next();
+    if (cookie !== undefined) {
+      limit.failed(clientAddress(c, site));
+      writeTokenCookie(c, site, '', true);
+    }
+    return signInPage(c);
+  };
+}
+
+/**
+ * Creates the public sign-in POST; signInGuard serves unsigned editor requests.
+ * @throws Unexpected body-reading errors from the POST handler.
+ */
+export function signInRoutes(options: {
+  token: string;
+  checkToken: (value: string | undefined) => boolean;
+  site: Site;
+  limit: TokenLimit;
+}) {
+  const { token, checkToken, site, limit } = options;
   const app = createRouter();
   app.post('/sign-in', async (c: Context<AppEnv>) => {
-    if (limit.blocked(clientAddress(c, site))) return signInPage(c, 'limited');
     if (!sameOriginForm(c, site)) return c.body(null, 403);
-    if (!matchesToken(await formToken(c), expected)) {
+    if (!checkToken(await formToken(c))) {
       limit.failed(clientAddress(c, site));
       return signInPage(c, 'mismatch');
     }

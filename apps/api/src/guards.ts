@@ -3,9 +3,8 @@ import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
-import { signInPage, tokenCookieName, writeTokenCookie } from './sign-in';
-import { matchesToken } from './token';
-import { clientAddress, createTokenLimit, type TokenLimit } from './token-limit';
+import { signInPage } from './sign-in';
+import { clientAddress, type TokenLimit } from './token-limit';
 
 const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
 const mcpPath = (path: string) => path === '/mcp' || path.startsWith('/mcp/');
@@ -63,7 +62,8 @@ function publicHostGuard(site: Site): MiddlewareHandler {
 }
 
 /** Refuses blocked public clients before origin and credential checks, except for health. */
-export function limitGuard(site: Site, limit: TokenLimit): MiddlewareHandler<AppEnv> {
+export function limitGuard(options: { site: Site; limit: TokenLimit }): MiddlewareHandler<AppEnv> {
+  const { site, limit } = options;
   return async (c, next) => {
     if (c.req.path === '/_studio/v1/health') return next();
     if (!limit.blocked(clientAddress(c, site))) return next();
@@ -72,95 +72,61 @@ export function limitGuard(site: Site, limit: TokenLimit): MiddlewareHandler<App
   };
 }
 
-/** Enforces independent API credentials and the editor cookie, sharing the public budget. */
-export function tokenGuard(
-  token: string,
-  requireEditorToken = false,
-  site?: Site,
-  limit = createTokenLimit(Date.now),
-): MiddlewareHandler<AppEnv> {
-  const expected = Buffer.from(token);
-  const editor = editorTokenGuard(token, expected, site, limit);
-  const api = apiTokenGuard(expected, Boolean(site || requireEditorToken), site, limit);
+/** Credential policy with a required shared budget for a public site. */
+interface TokenGuardOptions {
+  checkToken: (value: string | undefined) => boolean;
+  tokenRequired: boolean;
+  public?: { site: Site; limit: TokenLimit };
+}
+
+/** Enforces API credentials and the local editor cookie with the supplied public budget. */
+export function tokenGuard(options: TokenGuardOptions): MiddlewareHandler<AppEnv> {
+  const { checkToken, tokenRequired, public: publicSite } = options;
+  const editor = editorTokenGuard(checkToken);
+  const api = apiTokenGuard(options);
   return async (c, next) => {
     if (c.req.path === '/_studio/v1/health') return next();
-    const isApi = studioPath(c.req.path) || mcpPath(c.req.path);
-    if (isApi) return api(c, next);
-    if (!site && !requireEditorToken) return next();
+    if (studioPath(c.req.path) || mcpPath(c.req.path)) return api(c, next);
+    if (publicSite || !tokenRequired) return next();
     return editor(c, next);
   };
 }
 
-function apiTokenGuard(
-  expected: Buffer,
-  requireBearer: boolean,
-  site: Site | undefined,
-  limit: TokenLimit,
-): MiddlewareHandler<AppEnv> {
+function apiTokenGuard(options: TokenGuardOptions): MiddlewareHandler<AppEnv> {
+  const { checkToken, tokenRequired, public: publicSite } = options;
   return async (c, next) => {
     const mcp = mcpPath(c.req.path);
-    if (mcp && !requireBearer) return next();
+    if (mcp && !tokenRequired) return next();
     const credential = mcp
       ? c.req.header('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
       : c.req.header('x-openstudio-token');
-    if (matchesToken(credential, expected)) return next();
-    if (site && credential !== undefined) limit.failed(clientAddress(c, site));
+    if (checkToken(credential)) return next();
+    if (publicSite && credential !== undefined)
+      publicSite.limit.failed(clientAddress(c, publicSite.site));
     return c.body(null, 403);
   };
 }
 
 function editorTokenGuard(
-  token: string,
-  expected: Buffer,
-  site: Site | undefined,
-  limit: TokenLimit,
+  checkToken: (value: string | undefined) => boolean,
 ): MiddlewareHandler<AppEnv> {
-  if (site) return publicEditorTokenGuard(token, expected, site, limit);
   return async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const port = new URL(`http://${c.req.header('host')}`).port || '80';
     const cookieName = `openstudio_token_${port}`;
     const query = c.req.query('token');
-    if (query !== undefined && matchesToken(query, expected)) {
-      setCookie(c, cookieName, token, { httpOnly: true, sameSite: 'Strict', path: '/' });
+    if (query !== undefined && checkToken(query)) {
+      setCookie(c, cookieName, query, { httpOnly: true, sameSite: 'Strict', path: '/' });
       const url = new URL(c.req.url);
       url.search = '';
       return c.redirect(url.href, 303);
     }
-    if (query !== undefined || !matchesToken(getCookie(c, cookieName), expected))
+    if (query !== undefined || !checkToken(getCookie(c, cookieName)))
       return c.html(
         '<!doctype html><html lang="en"><title>OpenStudio</title><p>Open the link the terminal printed to use OpenStudio.</p></html>',
         401,
       );
     await next();
-  };
-}
-
-function publicEditorTokenGuard(
-  token: string,
-  expected: Buffer,
-  site: Site,
-  limit: TokenLimit,
-): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    if (c.req.path === '/sign-in' && c.req.method === 'POST') return next();
-    c.header('Cache-Control', 'no-store');
-    const query = c.req.query('token');
-    if (query !== undefined) {
-      if (!matchesToken(query, expected)) {
-        limit.failed(clientAddress(c, site));
-        return signInPage(c, 'mismatch');
-      }
-      writeTokenCookie(c, site, token);
-      return c.redirect(`${site.origin}${new URL(c.req.url).pathname}`, 303);
-    }
-    const cookie = getCookie(c, tokenCookieName(site));
-    if (matchesToken(cookie, expected)) return next();
-    if (cookie !== undefined) {
-      limit.failed(clientAddress(c, site));
-      writeTokenCookie(c, site, '', true);
-    }
-    return signInPage(c);
   };
 }
 
