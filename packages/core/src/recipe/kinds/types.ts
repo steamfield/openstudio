@@ -58,12 +58,19 @@ export interface StepKind<S extends RecipeStep> {
    * the envelope (`id`, `owner`, `kind`). Never throws.
    */
   isFields(step: Record<string, unknown>): boolean;
+  /** The step's saved kind fields, besides the envelope (`id`, `owner`, `kind`). */
+  fieldNames: readonly string[];
   /** The columns the step reads, each once, in the order the step names them. */
   reads(step: S): string[];
   /** The columns the step's output rows hold that the step itself produced (a stack's key and value, a summary's measure). */
   writes(step: S, context: StepContext): string[];
   /**
-   * The columns, field metadata and identity after the step.
+   * The columns after the step, as `after` names them, without its checks: a step that reads a
+   * missing column still names what it would leave. `brokenSteps` walks this. Never throws.
+   */
+  columns(step: S, before: ColumnSet, context: StepContext): ColumnSet;
+  /**
+   * The columns, field metadata and identity after the step; its columns are `columns`'.
    * @throws {ProjectFormatError} With the kind's sentence when the step reads a column missing
    *   from `before.columns` or writes a name it may not (the sentences `checkRecipeFields` gives today).
    */
@@ -88,6 +95,7 @@ export const STEP_KIND_NAMES = [
   'summarize',
   'sort',
   'stack',
+  'derive',
 ] as const satisfies readonly RecipeStep['kind'][];
 
 /** Whether `kind` names a step kind this build reads. Never throws. */

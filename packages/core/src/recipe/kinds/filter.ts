@@ -48,6 +48,7 @@ function renamedCondition(
  */
 export const filterKind: StepKind<StepOf<'filter'>> = {
   kind: 'filter',
+  fieldNames: ['match', 'conditions'],
   isFields(step) {
     return (
       (step.match === 'all' || step.match === 'any') &&
@@ -57,6 +58,7 @@ export const filterKind: StepKind<StepOf<'filter'>> = {
   },
   reads: (step) => [...new Set(step.conditions.map(({ column }) => column))],
   writes: () => [],
+  columns: (_step, before) => before,
   after(step, before) {
     if (step.conditions.some(({ column }) => !before.columns.has(column)))
       throw new ProjectFormatError('The filter field is missing from the source.');

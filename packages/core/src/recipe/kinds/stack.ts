@@ -16,6 +16,7 @@ const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
  */
 export const stackKind: StepKind<StepOf<'stack'>> = {
   kind: 'stack',
+  fieldNames: ['columns', 'key', 'value'],
   isFields(step) {
     return (
       isStringList(step.columns) &&
@@ -28,6 +29,7 @@ export const stackKind: StepKind<StepOf<'stack'>> = {
   },
   reads: (step) => [...new Set(step.columns)],
   writes: (step) => [step.key, step.value],
+  columns: (step, before) => stackedColumns(before, step).columns,
   after(step, before, context) {
     if (step.columns.some((column) => !before.columns.has(column)))
       throw new ProjectFormatError('The stacked columns are missing from the source.');

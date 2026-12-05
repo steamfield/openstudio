@@ -3,6 +3,14 @@
  * rows the chart plots. Types only.
  */
 
+import type {
+  BinTransform,
+  CalculateTransform,
+  DownsampleTransform,
+  JoinAggregateTransform,
+  WindowTransform,
+} from '@opendata-ai/openchart-core';
+
 /** Who manages a step: the Data step, or a Visualize control (RFC 05's Columns). */
 export type StepOwner = 'data' | 'columns';
 
@@ -28,6 +36,9 @@ export type FilterCondition = { column: string } & (
   | { op: EmptinessOp }
 );
 
+/** The calendar periods a summary can group a date column by, read as UTC. */
+export type SummaryPeriodUnit = 'year' | 'quarter' | 'month' | 'week' | 'day';
+
 /** The summaries a summarize step can compute. */
 export type SummaryOp = 'sum' | 'mean' | 'min' | 'max' | 'count';
 
@@ -46,6 +57,11 @@ export interface SummarizeStep {
   /** The summarized column; ignored by `count`. */
   field: string;
   op: SummaryOp;
+  /**
+   * Groups `field` (a date column in `groupby`) by calendar period: each date becomes its
+   * period's first day, read as UTC, before grouping. Absent groups by exact value.
+   */
+  period?: { field: string; unit: SummaryPeriodUnit };
 }
 
 /** One sort key: a column and which way it runs. Empty values sort last both ways. */
@@ -75,6 +91,23 @@ export interface StackStep {
   value: string;
 }
 
+/** The row-preserving OpenChart transforms a derive step can hold: one per step. */
+export type DeriveTransform =
+  | CalculateTransform
+  | WindowTransform
+  | JoinAggregateTransform
+  | BinTransform
+  | DownsampleTransform;
+
+/**
+ * A derive step: one row-preserving OpenChart transform run over the rows the steps before it
+ * leave. Derive steps form the recipe's tail and write only new column names.
+ */
+export interface DeriveStep {
+  kind: 'derive';
+  transform: DeriveTransform;
+}
+
 /**
  * One step of the recipe. Ids are stable: `v1-filter` and `v1-summary` for
  * migrated steps, `OperationContext.newId()` for new ones. At most one step is
@@ -86,4 +119,5 @@ export type RecipeStep = { id: string; owner: StepOwner } & (
   | SummarizeStep
   | SortStep
   | StackStep
+  | DeriveStep
 );

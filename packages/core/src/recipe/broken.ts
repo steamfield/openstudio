@@ -7,14 +7,19 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { kindOf } from './kinds';
-import { stackIdentityField } from './stack';
 import type { RecipeStep } from './types';
 
-/** A step the source lacks columns for, with those columns in the order the step names them. */
+/**
+ * A step the source no longer fits: columns it reads are missing, in the order the step names
+ * them, or names it writes are taken by columns already there. `missing` and `taken` are never
+ * both empty.
+ */
 export interface BrokenStep {
   step: RecipeStep;
-  /** The columns the step reads that are missing, never empty. */
+  /** The columns the step reads that are missing. */
   missing: string[];
+  /** The names the step writes that a column at its place already has (a derive step's outputs). */
+  taken: string[];
 }
 
 /**
@@ -33,14 +38,13 @@ export function stepColumns(step: RecipeStep): string[] {
  * @throws Never.
  */
 export function brokenSteps(source: DataRow[], recipe: readonly RecipeStep[]): BrokenStep[] {
-  const available = new Set(source.flatMap(Object.keys));
+  let available: ReadonlySet<string> = new Set(source.flatMap(Object.keys));
   const broken: BrokenStep[] = [];
   const context = { source, stackKeys: new Set<string>() };
   for (const step of recipe) {
     const missing = stepColumns(step).filter((column) => !available.has(column));
-    if (missing.length) broken.push({ step, missing });
-    if (step.kind === 'stack') available.add(stackIdentityField(available));
-    for (const column of kindOf(step).writes(step, context)) available.add(column);
+    if (missing.length) broken.push({ step, missing, taken: [] });
+    available = kindOf(step).columns(step, available, context);
   }
   return broken;
 }

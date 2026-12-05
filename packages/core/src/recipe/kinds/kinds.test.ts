@@ -59,9 +59,77 @@ describeStepKind('filter', [
     source: SOURCE,
   },
 ]);
+/** Dated rows for the summary period and derive cases. */
+const DATED: DataRow[] = [
+  { Date: '2024-01-15', Region: 'West', Sales: 10, Cost: 4, Age: 23 },
+  { Date: '2024-02-15', Region: 'East', Sales: 12, Cost: 5, Age: 37 },
+  { Date: '2024-04-15', Region: 'West', Sales: 8, Cost: 3, Age: 41 },
+  { Date: '2024-05-15', Region: 'East', Sales: 15, Cost: 6, Age: 58 },
+  { Date: '2024-07-15', Region: 'West', Sales: 9, Cost: 2, Age: 30 },
+];
+
+function derived(transform: StepOf<'derive'>['transform']): StepOf<'derive'> {
+  return { id: 'd', owner: 'data', kind: 'derive', transform };
+}
+
 describeStepKind('summarize', [
   { name: 'a sum', step: sumByRegion, source: SOURCE },
   { name: 'a count', step: countByYear, source: SOURCE },
+  {
+    name: 'a mean by quarter',
+    step: {
+      ...sumByRegion,
+      groupby: ['Date', 'Region'],
+      field: 'Sales',
+      op: 'mean',
+      period: { field: 'Date', unit: 'quarter' },
+    },
+    source: DATED,
+    optional: ['period'],
+  },
+]);
+describeStepKind('derive', [
+  {
+    name: 'a calculated difference',
+    step: derived({ calculate: { op: '-', field: 'Sales', field2: 'Cost' }, as: 'Margin' }),
+    source: DATED,
+  },
+  {
+    name: 'a running total by region',
+    step: derived({
+      window: [{ op: 'cumsum', field: 'Sales', as: 'Running' }],
+      sort: [{ field: 'Date' }],
+      groupby: ['Region'],
+    }),
+    source: DATED,
+  },
+  {
+    name: 'a 3-row rolling mean',
+    step: derived({
+      window: [{ op: 'mean', field: 'Sales', as: 'Rolling' }],
+      sort: [{ field: 'Date' }],
+      frame: [-2, 0],
+    }),
+    source: DATED,
+  },
+  {
+    name: 'a regional total on every row',
+    step: derived({
+      joinaggregate: [{ op: 'sum', field: 'Sales', as: 'Region total' }],
+      groupby: ['Region'],
+    }),
+    source: DATED,
+  },
+  {
+    name: 'ages in bins',
+    step: derived({ bin: { maxbins: 4 }, field: 'Age', as: ['Age start', 'Age end'] }),
+    source: DATED,
+  },
+  {
+    name: 'thinned to 3 points',
+    step: derived({ downsample: { points: 3, x: 'Date', y: 'Sales' } }),
+    source: DATED,
+  },
 ]);
 describeStepKind('sort', [{ name: 'one key', step: byApple, source: SOURCE }]);
 describeStepKind('stack', [{ name: 'two columns', step: companies, source: SOURCE }]);

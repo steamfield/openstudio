@@ -7,6 +7,7 @@ import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engi
 import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
+import { STEP_KINDS } from '../recipe/kinds';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
@@ -25,6 +26,14 @@ function isRecipe(recipe: unknown): recipe is RecipeStep[] {
   return isPlainObjectList(recipe) && recipe.every(isRecipeStep);
 }
 
+const ENVELOPE_FIELDS = ['id', 'owner', 'kind'];
+
+/** Whether a saved step carries a field its kind does not name. Never throws. */
+function hasUnknownField(step: RecipeStep): boolean {
+  const known = STEP_KINDS[step.kind].fieldNames;
+  return Object.keys(step).some((key) => !ENVELOPE_FIELDS.includes(key) && !known.includes(key));
+}
+
 /** The saved kind as text, cut to 40 characters so a long value from a file stays readable. */
 function quotedKind(kind: unknown): string {
   const text = String(kind);
@@ -33,7 +42,7 @@ function quotedKind(kind: unknown): string {
 
 /**
  * Checks saved step kinds before their fields and cross-step order.
- * @throws NewerProjectError when a newer writer saved a kind this build does not read.
+ * @throws NewerProjectError when a newer writer saved a kind or a step field this build does not read.
  * @throws ProjectFormatError when a kind, step shape or step order is invalid.
  */
 function checkRecipe(recipe: unknown, writtenBy: string): void {
@@ -48,6 +57,9 @@ function checkRecipe(recipe: unknown, writtenBy: string): void {
   }
   if (!isRecipe(recipe))
     throw new ProjectFormatError(`The project's "recipe" field must be a list of recipe steps.`);
+  // A newer writer's field on a known kind would be dropped silently; older builds ignore extras.
+  if (isNewerVersion(writtenBy, APP_VERSION) && recipe.some(hasUnknownField))
+    throw new NewerProjectError(writtenBy);
   checkStepOrder(recipe);
 }
 

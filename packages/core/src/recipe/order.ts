@@ -9,6 +9,14 @@ import { ProjectFormatError } from '../errors';
 import { summaryField } from './summarize';
 import type { RecipeStep, SortKey } from './types';
 
+/** The refusal for a step placed before a derive step, or a derive step moved out of the tail. */
+export const DERIVE_TAIL = 'Derived steps come last in the recipe.';
+
+/** Phase 2 lane c implements the stubs below. */
+function notImplemented(..._inputs: unknown[]): never {
+  throw new Error('The derive tail rules are not implemented yet.');
+}
+
 /** The refusal for a step managed in Columns or a move across its stack. */
 export const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
 
@@ -24,6 +32,21 @@ function indexAfterLast(recipe: readonly RecipeStep[], isAnchor: (step: RecipeSt
 /** Whether `step` collapses rows into groups: only a summary does. Never throws. */
 export function groupsRows(step: RecipeStep): boolean {
   return step.kind === 'summarize';
+}
+
+/** Whether `step` is a derive step, part of the recipe's tail. Never throws. */
+export function isDerive(step: RecipeStep): boolean {
+  return step.kind === 'derive';
+}
+
+/** The index of the first derive step, where the tail starts, or the recipe's length. Never throws. */
+export function tailStart(recipe: readonly RecipeStep[]): number {
+  return notImplemented(recipe);
+}
+
+/** Where a new derive step goes: the end of the recipe. Never throws. */
+export function deriveInsertIndex(recipe: readonly RecipeStep[]): number {
+  return notImplemented(recipe);
 }
 
 /**

@@ -1,6 +1,7 @@
 /** The step-kind registry: every kind's module, looked up by `step.kind`. */
 
 import type { RecipeStep } from '../types';
+import { deriveKind } from './derive';
 import { filterKind } from './filter';
 import { sortKind } from './sort';
 import { stackKind } from './stack';
@@ -13,6 +14,7 @@ export const STEP_KINDS: StepKinds = {
   summarize: summarizeKind,
   sort: sortKind,
   stack: stackKind,
+  derive: deriveKind,
 };
 
 /** The module for `step`'s kind, typed for that step. Never throws for a typed step. */

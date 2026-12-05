@@ -27,8 +27,8 @@ interface PreparedSummary {
 function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
   const step = recipe.find((step) => step.kind === 'summarize');
   if (!step) return undefined;
-  const { kind, groupby, field, op } = step;
-  return { kind, groupby, field, op };
+  const { kind, groupby, field, op, period } = step;
+  return period ? { kind, groupby, field, op, period } : { kind, groupby, field, op };
 }
 
 /**

@@ -73,9 +73,9 @@ describe('brokenSteps', () => {
   it('marks each step that reads a missing column, with the columns it misses', () => {
     const source = SOURCE.map(({ _rowId, year }) => ({ _rowId, year }));
     expect(brokenSteps(source, [westOnly, sumByYear, countByRegion])).toEqual([
-      { step: westOnly, missing: ['Region'] },
-      { step: sumByYear, missing: ['value'] },
-      { step: countByRegion, missing: ['Region'] },
+      { step: westOnly, missing: ['Region'], taken: [] },
+      { step: sumByYear, missing: ['value'], taken: [] },
+      { step: countByRegion, missing: ['Region'], taken: [] },
     ]);
   });
 
@@ -89,15 +89,15 @@ describe('brokenSteps', () => {
     };
     expect(brokenSteps(SOURCE, [countByRegion, onCount])).toEqual([]);
     expect(brokenSteps(SOURCE, [onCount, countByRegion])).toEqual([
-      { step: onCount, missing: ['Row count'] },
+      { step: onCount, missing: ['Row count'], taken: [] },
     ]);
   });
 
   it('marks a sort and a Columns stack that read missing columns', () => {
     const source = SOURCE.map(({ _rowId, Region }) => ({ _rowId, Region }));
     expect(brokenSteps(source, [byRevenue, stackYears])).toEqual([
-      { step: byRevenue, missing: ['value'] },
-      { step: stackYears, missing: ['year', 'value'] },
+      { step: byRevenue, missing: ['value'], taken: [] },
+      { step: stackYears, missing: ['year', 'value'], taken: [] },
     ]);
   });
 
@@ -108,7 +108,18 @@ describe('brokenSteps', () => {
     };
     expect(brokenSteps(SOURCE, [stackYears, onAmount])).toEqual([]);
     expect(brokenSteps(SOURCE, [onAmount, stackYears])).toEqual([
-      { step: onAmount, missing: ['amount'] },
+      { step: onAmount, missing: ['amount'], taken: [] },
     ]);
+  });
+
+  it('marks a step that reads a column the summary before it dropped, and its stack identity as available', () => {
+    expect(brokenSteps(SOURCE, [sumByYear, westOnly])).toEqual([
+      { step: westOnly, missing: ['Region'], taken: [] },
+    ]);
+    const onIdentity: RecipeStep = {
+      ...byRevenue,
+      by: [{ column: '_studioStack', direction: 'ascending' }],
+    };
+    expect(brokenSteps(SOURCE, [stackYears, onIdentity])).toEqual([]);
   });
 });

@@ -135,7 +135,7 @@ it('accepts exactly one key from the requested parser subset', () => {
     parseTransform({ filter: { field: 'x', equal: 1 } }, 'derive', ROW_PRESERVING_KEYS),
   ).toThrowError(
     new OperationInputError(
-      '“derive” has unsupported transform key “filter”. Allowed keys: calculate, window, joinaggregate, bin.',
+      '“derive” has unsupported transform key “filter”. Allowed keys: calculate, window, joinaggregate, bin, downsample.',
     ),
   );
   expect(() =>

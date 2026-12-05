@@ -8,7 +8,7 @@ import { APP_VERSION, NewerProjectError } from './version';
 
 const line = v1Fixture('line').value;
 
-const unknownStep = { id: 'later', owner: 'data', kind: 'derive', transform: {} };
+const unknownStep = { id: 'later', owner: 'data', kind: 'pivot', pivot: 'x' };
 
 function savedBy(writtenBy: string): unknown {
   return {
@@ -46,14 +46,14 @@ describe('project format: a step kind this build does not read', () => {
       const error = refusal(savedBy(writtenBy));
       expect(error).not.toBeInstanceOf(NewerProjectError);
       expect(error).toBeInstanceOf(ProjectFormatError);
-      expect(error.message).toBe('The recipe has a step of unknown kind “derive”.');
+      expect(error.message).toBe('The recipe has a step of unknown kind “pivot”.');
     }
   });
 
   it('names the kind when the writer is not a version number', () => {
     const error = refusal(savedBy('dev'));
     expect(error).not.toBeInstanceOf(NewerProjectError);
-    expect(error.message).toBe('The recipe has a step of unknown kind “derive”.');
+    expect(error.message).toBe('The recipe has a step of unknown kind “pivot”.');
   });
 
   it('compares versions by number, so 0.10.0 is newer than 0.9.0', () => {

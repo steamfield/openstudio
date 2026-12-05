@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Fixture } from '../../test/fixtures/v1-fixtures';
 import { ProjectFormatError } from '../errors';
 import { parseEnvelope } from './parse';
-import { APP_VERSION, isNewerVersion } from './version';
+import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
 
 const line = v1Fixture('line').value;
 
@@ -70,6 +70,41 @@ describe('saved recipe kind refusals', () => {
     expect(refusal(savedRecipe([{ kind }])).message).toBe(
       `The recipe has a step of unknown kind “${kind}”.`,
     );
+  });
+
+  it('asks for an update when a newer writer saved a field this build does not read on a known kind', () => {
+    const sort = {
+      id: 'o',
+      owner: 'data',
+      kind: 'sort',
+      by: [{ column: 'year', direction: 'ascending' }],
+    };
+    const error = refusal(savedRecipe([{ ...sort, nulls: 'first' }], '99.0.0'));
+    expect(error.constructor).toBe(NewerProjectError);
+    expect(error).toMatchObject({ writtenBy: '99.0.0' });
+  });
+
+  it('ignores an extra field on a known kind from this build or an older one', () => {
+    const sort = {
+      id: 'o',
+      owner: 'data',
+      kind: 'sort',
+      by: [{ column: 'year', direction: 'ascending' }],
+    };
+    for (const writtenBy of [APP_VERSION, '0.0.1', 'dev']) {
+      const project = parseEnvelope(savedRecipe([{ ...sort, nulls: 'first' }], writtenBy));
+      expect(project.recipe).toEqual([{ ...sort, nulls: 'first' }]);
+    }
+  });
+
+  it('accepts a newer writer whose known-kind steps carry only fields this build reads', () => {
+    const sort = {
+      id: 'o',
+      owner: 'data',
+      kind: 'sort',
+      by: [{ column: 'year', direction: 'ascending' }],
+    };
+    expect(parseEnvelope(savedRecipe([sort], '99.0.0')).recipe).toEqual([sort]);
   });
 
   it('names the first unknown kind in recipe order', () => {

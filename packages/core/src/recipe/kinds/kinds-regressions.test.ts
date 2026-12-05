@@ -142,10 +142,12 @@ describe('registry callers', () => {
 
   it('reports a broken sum once and recognizes its measure only after that step', () => {
     const missingMeasure = [{ Region: 'West' }];
-    expect(brokenSteps(missingMeasure, [sum, filter])).toEqual([{ step: sum, missing: ['Apple'] }]);
+    expect(brokenSteps(missingMeasure, [sum, filter])).toEqual([
+      { step: sum, missing: ['Apple'], taken: [] },
+    ]);
     expect(brokenSteps(missingMeasure, [filter, sum])).toEqual([
-      { step: filter, missing: ['Apple'] },
-      { step: sum, missing: ['Apple'] },
+      { step: filter, missing: ['Apple'], taken: [] },
+      { step: sum, missing: ['Apple'], taken: [] },
     ]);
     expect(brokenSteps(missingMeasure, [{ ...sum, op: 'count' }])).toEqual([]);
   });
@@ -160,7 +162,7 @@ describe('registry callers', () => {
 
   it('refuses unknown saved kinds, including object property names, while accepting a filter', () => {
     expect(
-      ['derive', 'constructor', '__proto__', null, filter.kind].map((kind) =>
+      ['pivot', 'constructor', '__proto__', null, filter.kind].map((kind) =>
         isRecipeStep({ ...filter, kind }),
       ),
     ).toEqual([false, false, false, false, true]);

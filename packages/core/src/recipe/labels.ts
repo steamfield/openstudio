@@ -18,6 +18,7 @@ export const KIND_NAMES: Record<RecipeStep['kind'], string> = {
   summarize: 'Summary',
   sort: 'Sort',
   stack: 'Stack',
+  derive: 'Derived',
 };
 
 /**

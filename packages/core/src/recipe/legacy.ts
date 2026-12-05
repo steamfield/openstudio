@@ -7,12 +7,17 @@
 import { ProjectFormatError } from '../errors';
 import type { FilterRecipeStep } from './filter';
 import type { SummarizeRecipeStep } from './summarize';
-import type { RecipeStep, SummaryOp } from './types';
+import type { RecipeStep, SummaryOp, SummaryPeriodUnit } from './types';
 
 /** The filter and summary used by version 1 files and the Data step draft. */
 export interface Preparation {
   filter?: { field: string; value: string };
-  summary?: { groupby: string[]; field: string; op: SummaryOp };
+  summary?: {
+    groupby: string[];
+    field: string;
+    op: SummaryOp;
+    period?: { field: string; unit: SummaryPeriodUnit };
+  };
 }
 
 /** The id a migrated filter step gets. */

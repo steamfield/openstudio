@@ -41,6 +41,7 @@ function summarizeRows(rows: DataRow[], step: StepOf<'summarize'>, source: DataR
  */
 export const summarizeKind: StepKind<StepOf<'summarize'>> = {
   kind: 'summarize',
+  fieldNames: ['groupby', 'field', 'op', 'period'],
   isFields(step) {
     return (
       isStringList(step.groupby) &&
@@ -51,7 +52,10 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
   },
   reads: (step) => [...new Set(step.op === 'count' ? step.groupby : [...step.groupby, step.field])],
   writes: (step, context) => [summaryField(context.source, step)],
-  after(step, before, { source }) {
+  columns: (step, _before, { source }) =>
+    new Set([...step.groupby, summaryField(source, step), groupIdentityField(source)]),
+  after(step, before, context) {
+    const { source } = context;
     const { groupby, field, op } = step;
     if (
       !groupby.length ||
@@ -73,7 +77,7 @@ export const summarizeKind: StepKind<StepOf<'summarize'>> = {
       [outputField, measure],
       [identity, { type: 'text', role: 'identity' }],
     ]);
-    return { columns: new Set([...groupby, outputField, identity]), fields, identity };
+    return { columns: summarizeKind.columns(step, before.columns, context), fields, identity };
   },
   run: (rows, step, context) => summarizeRows(rows, step, context.source),
   label: (step) => `Summarized: ${summaryText(step)}`,

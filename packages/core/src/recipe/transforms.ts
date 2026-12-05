@@ -46,6 +46,8 @@ export function transformReads(transform: Transform, path: string): TransformRea
     return [read(transform.density, `${path}.density`), ...groupReads(transform.groupby, path)];
   if ('bin' in transform || 'timeUnit' in transform)
     return [read(transform.field, `${path}.field`, 'bin' in transform)];
+  // Phase 2 lane d models downsample; until then it reads and writes nothing here.
+  if ('downsample' in transform) return [];
   if (
     !('aggregate' in transform) &&
     !('joinaggregate' in transform) &&
@@ -126,6 +128,8 @@ export function transformWrites(transform: Transform): TransformWrite[] {
       field: transform.field,
       type: 'number',
     }));
+  // Phase 2 lane d models downsample; until then it reads and writes nothing here.
+  if ('downsample' in transform) return [];
   if (
     !('aggregate' in transform) &&
     !('joinaggregate' in transform) &&

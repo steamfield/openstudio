@@ -8,6 +8,7 @@ import type {
   AggregateTransform,
   BinTransform,
   CalculateTransform,
+  DownsampleTransform,
   FilterTransform,
   FoldTransform,
   JoinAggregateTransform,
@@ -86,6 +87,7 @@ const TRANSFORMS = {
   timeUnit: true,
   bin: true,
   fold: true,
+  downsample: true,
 } as const;
 
 /** A transform key the parser reads. */
@@ -100,6 +102,7 @@ export const ROW_PRESERVING_KEYS: readonly TransformKey[] = Object.keys({
   window: true,
   joinaggregate: true,
   bin: true,
+  downsample: true,
 } satisfies Partial<Record<TransformKey, true>>) as TransformKey[];
 
 /** A transform the parser returns. */
@@ -111,7 +114,8 @@ export type ParsedTransform =
   | WindowTransform
   | TimeUnitTransform
   | BinTransform
-  | FoldTransform;
+  | FoldTransform
+  | DownsampleTransform;
 
 const ANALYTIC_KEY = Object.keys({ window: true })[0];
 function calculate(value: unknown, path: string): CalculateTransform['calculate'] {
@@ -265,5 +269,7 @@ export function parseTransform(
       field: text(input.field, `${path}.field`),
       as: typeof input.as === 'string' ? input.as : pair(input.as, `${path}.as`),
     };
+  // Phase 2 lane d parses downsample.
+  if (matched[0] === 'downsample') throw new Error('Parsing downsample is not implemented yet.');
   return analytic(input, path);
 }

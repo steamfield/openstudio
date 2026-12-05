@@ -178,6 +178,12 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
     required: ['bin', 'field', 'as'],
   },
   fold: { type: 'object', properties: { fold: NAMES, as: PAIR }, required: ['fold'] },
+  // Phase 2 lane d completes this shape.
+  downsample: {
+    type: 'object',
+    properties: { downsample: { type: 'object' } },
+    required: ['downsample'],
+  },
 };
 
 /** Tool descriptor for read-only transforms, sorting and projection. */

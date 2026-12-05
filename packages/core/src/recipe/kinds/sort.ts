@@ -20,6 +20,7 @@ function sortKeyText({ column, direction }: SortKey): string {
  */
 export const sortKind: StepKind<StepOf<'sort'>> = {
   kind: 'sort',
+  fieldNames: ['by'],
   isFields(step) {
     return (
       isPlainObjectList(step.by) &&
@@ -31,6 +32,7 @@ export const sortKind: StepKind<StepOf<'sort'>> = {
   },
   reads: (step) => [...new Set(step.by.map(({ column }) => column))],
   writes: () => [],
+  columns: (_step, before) => before,
   after(step, before) {
     if (step.by.some(({ column }) => !before.columns.has(column)))
       throw new ProjectFormatError('The sort field is missing from the source.');
