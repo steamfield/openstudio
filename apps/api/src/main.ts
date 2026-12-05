@@ -22,7 +22,7 @@ import { FONT_FACES } from './fonts';
 import { openLogFiles } from './log-files';
 import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging';
 import { createRenderDeps } from './mcp/render';
-import type { PublicSite, Site } from './public-url';
+import { type PublicSite, PublicUrlError, parsePublicUrl, type Site } from './public-url';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
@@ -50,6 +50,10 @@ export class UsageError extends Error {
 const USAGE_HINT = 'Use openstudio local [folder] [--port 6170].';
 const HOST_REFUSAL = 'Local mode listens on this computer only. Use --host 127.0.0.1.';
 
+/**
+ * Resolves local and public settings without touching the filesystem.
+ * @throws {UsageError} When a command, flag or environment setting is invalid.
+ */
 export function parseLocalArgs(argv: string[], env: Record<string, string | undefined>): LocalArgs {
   if (argv[0] !== 'local') throw new UsageError(`Choose the local command. ${USAGE_HINT}`);
   let parsed: ReturnType<typeof localOptions>;
@@ -66,26 +70,69 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
   const host = parseHost(values.host ?? '127.0.0.1', env.OPENSTUDIO_DOCKER);
   const devProxy = values['dev-proxy'];
   if (devProxy !== undefined) validateProxy(devProxy);
+  const publicSettings = publicOptions(values, env);
   return {
     folder: resolve(positionals[0] ?? join(env.HOME || homedir(), 'OpenStudio')),
     port,
     open: !values['no-open'],
-    token: values.token ?? false,
+    token: !!(values.token || publicSettings.publicUrl || publicSettings.tokenValue),
     host,
-    ...logOptions(values),
+    ...publicSettings,
+    ...logOptions(values, env.OPENSTUDIO_LOG_LEVEL),
     ...(devProxy === undefined ? {} : { devProxy }),
   };
+}
+
+/**
+ * Resolves optional public settings, with flags taking precedence over the environment.
+ * @throws {UsageError} When a public URL, token or proxy setting is invalid.
+ */
+function publicOptions(
+  values: { 'public-url'?: string; 'trust-proxy'?: boolean },
+  env: Record<string, string | undefined>,
+): Pick<LocalArgs, 'publicUrl' | 'trustProxy' | 'tokenValue'> {
+  const url = values['public-url'] ?? (env.OPENSTUDIO_PUBLIC_URL || undefined);
+  const tokenValue = env.OPENSTUDIO_TOKEN || undefined;
+  if (tokenValue !== undefined && !/^\S{32,}$/.test(tokenValue))
+    throw new UsageError('OPENSTUDIO_TOKEN needs at least 32 characters and no spaces.');
+  const proxy = values['trust-proxy'] ? '1' : env.OPENSTUDIO_TRUST_PROXY || undefined;
+  if (proxy !== undefined && proxy !== '1' && proxy !== '0')
+    throw new UsageError('Set OPENSTUDIO_TRUST_PROXY to 1 or 0.');
+  if (proxy === '1' && url === undefined)
+    throw new UsageError('--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).');
+  return {
+    ...(url === undefined ? {} : { publicUrl: publicUrlSetting(url) }),
+    ...(proxy === '1' ? { trustProxy: true } : {}),
+    ...(tokenValue === undefined ? {} : { tokenValue }),
+  };
+}
+
+/**
+ * Maps a public URL refusal to the command's fixed usage sentence.
+ * @throws {UsageError} When the setting is not an http or https origin.
+ */
+function publicUrlSetting(text: string): PublicSite {
+  try {
+    return parsePublicUrl(text);
+  } catch (error) {
+    if (!(error instanceof PublicUrlError)) throw error;
+    throw new UsageError(
+      'Choose an http or https address with no path for --public-url (OPENSTUDIO_PUBLIC_URL).',
+      { cause: error },
+    );
+  }
 }
 
 function argumentError(error: Error): UsageError {
   const option = error.message.match(/'(\S+?)(?:[ '])/u)?.[1] ?? 'unknown';
   if ('code' in error && error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION')
-    return new UsageError(`Unknown option ${option}. ${USAGE_HINT}`);
+    return new UsageError(`Unknown option ${option}. ${USAGE_HINT}`, { cause: error });
   if ('code' in error && error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE')
     return new UsageError(
-      `Option ${option} ${['--no-open', '--token', '--log-mcp-args'].includes(option) ? 'does not take' : 'needs'} a value. ${USAGE_HINT}`,
+      `Option ${option} ${['--no-open', '--token', '--log-mcp-args', '--trust-proxy'].includes(option) ? 'does not take' : 'needs'} a value. ${USAGE_HINT}`,
+      { cause: error },
     );
-  return new UsageError(`Invalid arguments. ${USAGE_HINT}`);
+  return new UsageError(`Invalid arguments. ${USAGE_HINT}`, { cause: error });
 }
 
 function parsePort(text: string): number {
@@ -113,12 +160,18 @@ function localOptions(args: string[]) {
       'dev-proxy': { type: 'string' },
       'log-level': { type: 'string' },
       'log-mcp-args': { type: 'boolean' },
+      'public-url': { type: 'string' },
+      'trust-proxy': { type: 'boolean' },
     },
   });
 }
 
-function logOptions(values: { 'log-level'?: string; 'log-mcp-args'?: boolean }) {
-  const level = values['log-level'];
+/**
+ * Resolves logging flags and the optional environment level.
+ * @throws {UsageError} When the selected log level is unknown.
+ */
+function logOptions(values: { 'log-level'?: string; 'log-mcp-args'?: boolean }, envLevel?: string) {
+  const level = values['log-level'] ?? (envLevel || undefined);
   if (level !== undefined && !isLogLevel(level))
     throw new UsageError(`Choose --log-level ${LOG_LEVELS.join('|')}. ${USAGE_HINT}`);
   return {
@@ -142,6 +195,7 @@ function validateProxy(value: string): void {
   throw new UsageError(`Choose an http or https origin with --dev-proxy. ${USAGE_HINT}`);
 }
 
+/** Builds the complete startup message for the selected mode and token source. */
 export function startLines(args: {
   version: string;
   folder: string;
@@ -153,15 +207,18 @@ export function startLines(args: {
   site?: Site;
   tokenSource?: 'env' | 'file';
 }): string[] {
+  if (args.site) return publicStartLines(args, args.site);
+  const editorToken = args.tokenSource === 'env' ? undefined : args.token;
+  const bearer = args.tokenSource === 'env' ? '$OPENSTUDIO_TOKEN' : args.token;
   return [
     `OpenStudio ${args.version}, local mode`,
     `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
-    `Editor   ${editorUrl(args.port, args.token)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    `Editor   ${editorUrl(args.port, editorToken)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
     ...(args.docker && !args.token
       ? ['MCP needs --token in Docker.']
       : [
           `MCP      http://127.0.0.1:${args.port}/mcp`,
-          `claude mcp add --transport http openstudio http://127.0.0.1:${args.port}/mcp${args.token ? ` --header "Authorization: Bearer ${args.token}"` : ''}`,
+          `claude mcp add --transport http openstudio http://127.0.0.1:${args.port}/mcp${args.token ? ` --header "Authorization: Bearer ${bearer}"` : ''}`,
         ]),
     `Logs     ${join(args.docker ? (args.folderLabel ?? args.folder) : args.folder, '.openstudio/logs')}`,
     args.docker
@@ -170,8 +227,29 @@ export function startLines(args: {
   ];
 }
 
-function editorUrl(port: number, token?: string): string {
-  return `http://127.0.0.1:${port}/${token === undefined ? '' : `?token=${encodeURIComponent(token)}`}`;
+/** Builds public startup lines without exposing a token supplied through the environment. */
+function publicStartLines(args: Parameters<typeof startLines>[0], site: Site): string[] {
+  const bearer = args.tokenSource === 'env' ? '$OPENSTUDIO_TOKEN' : args.token;
+  return [
+    `OpenStudio ${args.version}, public mode`,
+    `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
+    `Editor   ${editorUrl(args.port, undefined, site)}`,
+    `Sign in  ${args.tokenSource === 'env' ? 'with the token in OPENSTUDIO_TOKEN' : editorUrl(args.port, args.token, site)}`,
+    `MCP      ${site.origin}/mcp`,
+    `claude mcp add --transport http openstudio ${site.origin}/mcp --header "Authorization: Bearer ${bearer}"`,
+    `Logs     ${join(args.docker ? (args.folderLabel ?? args.folder) : args.folder, '.openstudio/logs')}`,
+    ...(site.secure && !site.trustProxy
+      ? [
+          "The sign-in cookie needs HTTPS. Put a TLS proxy in front, such as the compose file's proxy profile, and set OPENSTUDIO_TRUST_PROXY=1.",
+        ]
+      : []),
+    'Anyone with the token can use this server. Press Ctrl+C to stop.',
+  ];
+}
+
+/** Builds an editor address, optionally carrying the folder token for sign-in. */
+function editorUrl(port: number, token?: string, site?: Site): string {
+  return `${site?.origin ?? `http://127.0.0.1:${port}`}/${token === undefined ? '' : `?token=${encodeURIComponent(token)}`}`;
 }
 
 export function folderFailure(path: string, error: unknown): never {
@@ -230,6 +308,42 @@ function openEditor(url: string): void {
   child.unref();
 }
 
+/**
+ * Returns OPENSTUDIO_TOKEN when set, leaving the token file untouched; otherwise reads or
+ * creates the folder's token file.
+ * @throws {UsageError} When the folder token cannot be read or created.
+ */
+async function localToken(args: LocalArgs, folder: string): Promise<string> {
+  return (
+    args.tokenValue ??
+    (await readOrCreateToken(folder).catch((error: unknown) => {
+      throw new UsageError(
+        `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
+        { cause: error },
+      );
+    }))
+  );
+}
+
+/** Prints the listening server's addresses and opens the editor only in local mode. */
+function announceStart(
+  args: LocalArgs,
+  server: { folder: string; charts: number; port: number; token: string; site?: Site },
+): void {
+  const token = args.token ? server.token : undefined;
+  process.stdout.write(
+    `${startLines({
+      ...server,
+      version: APP_VERSION,
+      token,
+      folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
+      docker: process.env.OPENSTUDIO_DOCKER === '1',
+      tokenSource: args.tokenValue === undefined ? 'file' : 'env',
+    }).join('\n')}\n`,
+  );
+  if (args.open && !server.site) openEditor(editorUrl(server.port, token));
+}
+
 async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
 
@@ -271,13 +385,11 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
-    const token = await readOrCreateToken(folder).catch((error: unknown) => {
-      throw new UsageError(
-        `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
-        { cause: error },
-      );
-    });
+    const token = await localToken(args, folder);
     secret = token;
+    const site = args.publicUrl
+      ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
+      : undefined;
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
@@ -287,6 +399,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
       requireEditorToken: args.token,
+      site,
       version: APP_VERSION,
       assets,
       store,
@@ -298,7 +411,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
             mcp: {
               now: Date.now,
               newId: randomUUID,
-              origin: `http://127.0.0.1:${args.port}`,
+              origin: site?.origin ?? `http://127.0.0.1:${args.port}`,
               render: createRenderDeps(
                 await Promise.all(
                   FONT_FACES.map(async (face) => ({
@@ -382,10 +495,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
           );
       });
     }
-    process.stdout.write(
-      `${startLines({ version: APP_VERSION, folder, charts, port: server.port, token: args.token ? token : undefined, folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL, docker: process.env.OPENSTUDIO_DOCKER === '1' }).join('\n')}\n`,
-    );
-    if (args.open) openEditor(editorUrl(server.port, args.token ? token : undefined));
+    announceStart(args, { folder, charts, port: server.port, token, site });
   } catch (error) {
     watcher?.close();
     events.abort();
