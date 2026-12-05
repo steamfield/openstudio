@@ -84,8 +84,10 @@ export const THEMES_LEDE =
   'A theme sets the fonts, colors and spacing of every chart that uses it. Themes are saved in each browser, so you share one as a file that everyone on the desk imports.';
 
 /**
- * The width each render is drawn at and shown at, never scaled: it fits a
- * 390px phone's column and four of the twelve columns from 1280px, so the
- * charts' smallest text stays at its 11px.
+ * The widths each theme is drawn at. `narrow` fits a 390px phone's column and
+ * is shown unscaled there, so the charts' smallest text stays at its 11px.
+ * `wide` is the theme in focus from 40rem up; from 64rem the carousel shows all
+ * three side by side, the one in focus at about this width and the other two
+ * as smaller previews of the same drawing.
  */
-export const THEME_RENDER_WIDTH = 340;
+export const THEME_RENDER_WIDTHS = { narrow: 340, wide: 640 } as const;

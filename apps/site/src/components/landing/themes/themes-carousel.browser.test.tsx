@@ -1,0 +1,242 @@
+/**
+ * The themes carousel in Chromium, with stand-ins for the build-time renders.
+ * Where a test needs time to pass to show something didn't move, a second,
+ * running carousel beside it is the clock: once that one has moved on twice,
+ * the first has had two intervals to move and didn't.
+ */
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { type Locator, page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { preferReducedMotion } from '../../../test/landing-demo';
+import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
+import '../../../styles/global.css';
+
+const THEMES: ThemeLabel[] = [
+  { id: 'broadsheet', name: 'Broadsheet', note: 'Built into the editor' },
+  { id: 'quarterly', name: 'Quarterly', note: 'quarterly.theme.json' },
+  { id: 'loud', name: 'Loud', note: 'loud.theme.json' },
+];
+
+/** Long enough for the frames to settle between moves on CI, short enough to watch three. */
+const INTERVAL = 600;
+
+function Island({ label, interval = INTERVAL }: { label: string; interval?: number }) {
+  // As Themes.astro passes each slot: the theme drawn narrow and wide, one shown at a time.
+  const stand = (name: string) => (
+    <div className="themes-drawings">
+      <div data-render="narrow">
+        <svg
+          role="img"
+          aria-label={`${name} render`}
+          viewBox="0 0 340 400"
+          width="340"
+          height="400"
+        />
+      </div>
+      <div data-render="wide">
+        <svg
+          role="img"
+          aria-label={`${name} render`}
+          viewBox="0 0 640 420"
+          width="640"
+          height="420"
+        />
+      </div>
+    </div>
+  );
+  return (
+    <section aria-label={label}>
+      <ThemesCarousel
+        themes={THEMES}
+        aspect={420 / 640}
+        interval={interval}
+        slide0={stand('Broadsheet')}
+        slide1={stand('Quarterly')}
+        slide2={stand('Loud')}
+      />
+    </section>
+  );
+}
+
+function region(label: string): Locator {
+  return page.getByRole('region', { name: label, exact: true });
+}
+
+/** The theme names, each with whether it is the one in focus. */
+function names(carousel: Locator): [string, boolean][] {
+  return carousel
+    .getByRole('button', { name: /^(Broadsheet|Quarterly|Loud)$/ })
+    .elements()
+    .map((button) => [button.textContent ?? '', button.getAttribute('aria-pressed') === 'true']);
+}
+
+/** The name of the theme in focus. */
+function inFocus(carousel: Locator): string | undefined {
+  return names(carousel).find(([, focused]) => focused)?.[0];
+}
+
+/** Waits until `clock` has moved focus twice from where it is now. */
+async function twoMovesOf(clock: Locator): Promise<void> {
+  const order = THEMES.map((theme) => theme.name);
+  const start = order.indexOf(inFocus(clock) ?? '');
+  await expect.poll(() => inFocus(clock)).toBe(order[(start + 1) % order.length]);
+  await expect.poll(() => inFocus(clock)).toBe(order[(start + 2) % order.length]);
+}
+
+/** Moves the pointer off every carousel, as a reader does once they've looked. */
+async function pointerAway(): Promise<void> {
+  await userEvent.hover(page.getByText('Elsewhere', { exact: true }));
+}
+
+/** A spot outside the carousels for the pointer to rest on. */
+function Elsewhere() {
+  return <p>Elsewhere</p>;
+}
+
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
+describe('the themes carousel', () => {
+  it('moves focus to the next theme each interval, back to the first after the last, at one height', async () => {
+    await render(
+      <>
+        <Island label="Cycling" />
+        <Elsewhere />
+      </>,
+    );
+    await pointerAway();
+    const carousel = region('Cycling');
+    const stage = carousel.getByRole('list', { name: 'The chart in three themes' });
+    expect(names(carousel)).toEqual([
+      ['Broadsheet', true],
+      ['Quarterly', false],
+      ['Loud', false],
+    ]);
+    const heights = new Set<number>();
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) heights.add(Math.round(entry.target.getBoundingClientRect().height));
+    });
+    onTestFinished(() => observer.disconnect());
+    observer.observe(stage.element());
+    for (const name of ['Quarterly', 'Loud', 'Broadsheet']) {
+      await expect.poll(() => inFocus(carousel)).toBe(name);
+    }
+    expect(heights.size).toBe(1);
+  });
+
+  it('gives the theme in focus most of the row from 64rem, and only it an open chart below', async () => {
+    await render(<Island label="Sizes" interval={60_000} />);
+    const carousel = region('Sizes');
+    const width = (name: string) =>
+      Math.round(
+        carousel
+          .getByRole('img', { name: `${name} render` })
+          .element()
+          .getBoundingClientRect().width,
+      );
+    expect(width('Broadsheet')).toBeGreaterThan(2 * width('Quarterly'));
+    expect(width('Quarterly')).toBe(width('Loud'));
+
+    await page.viewport(390, 900);
+    // Stacked: the theme in focus is a row with its chart open, the others only their captions.
+    const rows = () =>
+      carousel
+        .getByRole('listitem')
+        .elements()
+        .map((row) => Math.round(row.getBoundingClientRect().height));
+    await expect.poll(() => rows()[0]).toBeGreaterThan(200);
+    const [open, ...closed] = rows();
+    expect({ open: (open ?? 0) > 200, closed: closed.map((height) => height < 80) }).toEqual({
+      open: true,
+      closed: [true, true],
+    });
+  });
+
+  it('Pause holds the theme in focus, and Play moves on from it', async () => {
+    await render(
+      <>
+        <Island label="Paused" />
+        <Island label="Clock" />
+      </>,
+    );
+    const paused = region('Paused');
+    await paused.getByRole('button', { name: 'Pause the themes' }).click();
+    expect(inFocus(paused)).toBe('Broadsheet');
+
+    await twoMovesOf(region('Clock'));
+    expect(inFocus(paused)).toBe('Broadsheet');
+    await paused.getByRole('button', { name: 'Play the themes' }).click();
+    await expect.poll(() => inFocus(paused)).toBe('Quarterly');
+    await expect.element(paused.getByRole('button', { name: 'Pause the themes' })).toBeVisible();
+  });
+
+  it('a reader picks a theme by its name, and focus moves on from there', async () => {
+    await render(
+      <>
+        <Island label="Picked" />
+        <Elsewhere />
+      </>,
+    );
+    const carousel = region('Picked');
+    const loud = carousel.getByRole('button', { name: 'Loud', exact: true });
+    await loud.click();
+    // A pointer resting on the stage holds it; the reader moves on.
+    await pointerAway();
+    expect(names(carousel)).toEqual([
+      ['Broadsheet', false],
+      ['Quarterly', false],
+      ['Loud', true],
+    ]);
+    await expect.poll(() => inFocus(carousel)).toBe('Broadsheet');
+  });
+
+  it('holds while keyboard focus is inside it', async () => {
+    await render(
+      <>
+        <Island label="Focused" />
+        <Island label="Clock" />
+        <Elsewhere />
+      </>,
+    );
+    await pointerAway();
+    const focused = region('Focused');
+    await userEvent.tab();
+    await expect
+      .element(focused.getByRole('button', { name: 'Broadsheet', exact: true }))
+      .toHaveFocus();
+
+    await twoMovesOf(region('Clock'));
+    expect(inFocus(focused)).toBe('Broadsheet');
+  });
+
+  it('waits until it is on screen', async () => {
+    await render(
+      <>
+        <Island label="Clock" />
+        <div style={{ height: 3000 }} />
+        <Island label="Below" />
+        <Elsewhere />
+      </>,
+    );
+    const below = region('Below');
+    await twoMovesOf(region('Clock'));
+    expect(inFocus(below)).toBe('Broadsheet');
+
+    below.element().scrollIntoView();
+    await pointerAway();
+    await expect.poll(() => inFocus(below)).toBe('Quarterly');
+  });
+
+  it('under reduced motion has no Pause, and the names still pick a theme', async () => {
+    preferReducedMotion();
+    await render(<Island label="Still" />);
+    const carousel = region('Still');
+    await expect
+      .element(carousel.getByRole('button', { name: 'Broadsheet', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(carousel.getByRole('button', { name: /the themes$/ }).elements()).toEqual([]);
+    await carousel.getByRole('button', { name: 'Quarterly', exact: true }).click();
+    expect(inFocus(carousel)).toBe('Quarterly');
+  });
+});

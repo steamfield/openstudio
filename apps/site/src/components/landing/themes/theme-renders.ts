@@ -6,7 +6,7 @@
  */
 import {
   THEME_DEMOS,
-  THEME_RENDER_WIDTH,
+  THEME_RENDER_WIDTHS,
   type ThemeDemo,
   themesChart,
 } from '../../../landing/themes';
@@ -27,10 +27,12 @@ function themeInputFor(demo: ThemeDemo): unknown {
 }
 
 /**
- * The chart in each theme of THEME_DEMOS, left to right.
+ * The chart in each theme of THEME_DEMOS, left to right, drawn `width` wide.
  * @throws {ThemeRefusedError} When `theme.apply` refuses a theme, naming it.
  */
-export async function themeRenders(): Promise<ThemeRender[]> {
+export async function themeRenders(
+  width: number = THEME_RENDER_WIDTHS.narrow,
+): Promise<ThemeRender[]> {
   const chart = sampleProject(themesChart);
   return Promise.all(
     THEME_DEMOS.map(async (demo) => {
@@ -45,8 +47,8 @@ export async function themeRenders(): Promise<ThemeRender[]> {
       }
       const id = demo.kind === 'built-in' ? demo.id : demo.file.id;
       const svg = await measuredSvg(result.project, {
-        width: THEME_RENDER_WIDTH,
-        idPrefix: `theme-${id}`,
+        width,
+        idPrefix: `theme-${id}-${width}`,
       });
       return { id, name: demo.name, note: demo.note, svg };
     }),
