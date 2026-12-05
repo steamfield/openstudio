@@ -24,7 +24,7 @@
   }
 
   .landing-start-heading {
-    @apply text-ink font-display text-[2.5rem] leading-[1.05] font-medium tracking-[-0.02em] text-balance sm:text-[3.5rem];
+    @apply text-ink font-display text-section sm:text-title leading-[1.05] font-medium tracking-[-0.02em] text-balance;
   }
 
   .landing-start-lede {
@@ -36,7 +36,7 @@
   }
 
   .landing-start-docs {
-    @apply text-ink-2 hover:text-ink text-[15px] underline;
+    @apply text-ink-2 hover:text-ink text-ui underline;
   }
 
   /* One landing section: the same space above every section's rule, and room
@@ -60,7 +60,7 @@
 
   /* The 12-column page container, aligned with the header's edges. */
   .landing-container {
-    @apply mx-auto w-full max-w-[90rem] px-5 sm:px-6 lg:px-8;
+    @apply page-container w-full;
   }
 
   /* With scroll-driven motion, the section rule draws as it enters the viewport.
@@ -86,7 +86,7 @@
 
   /* The page's one h1, in the hero. */
   .landing-display {
-    @apply text-ink font-display text-[2.75rem] leading-[1.04] font-medium tracking-[-0.02em] text-balance sm:text-6xl lg:text-[4.25rem] lg:leading-[4.375rem];
+    @apply text-ink font-display text-headline lg:text-display leading-[1.04] font-medium tracking-[-0.02em] text-balance sm:text-6xl lg:leading-[4.375rem];
   }
 
   .landing-lede {
@@ -95,7 +95,7 @@
 
   /* A section's h2. */
   .landing-heading {
-    @apply text-ink font-display max-w-[24ch] text-3xl leading-[1.12] font-medium tracking-[-0.015em] text-balance sm:text-[2.5rem] sm:leading-[2.75rem];
+    @apply text-ink font-display max-w-[24ch] sm:text-section text-3xl leading-[1.12] font-medium tracking-[-0.015em] text-balance sm:leading-[2.75rem];
   }
 
   /* A section's head (SectionHead.astro): the h2 in seven of the twelve columns,
@@ -129,7 +129,7 @@
   }
 
   .section-head[data-layout="feature"] > .section-head-lede {
-    @apply text-[17px] lg:self-end;
+    @apply text-lead lg:self-end;
   }
 
   /* A published figure (PublishedFigure.astro): rule, headline, deck, chart, source. */
@@ -138,11 +138,11 @@
   }
 
   .pub-figure-title {
-    @apply text-ink font-display mt-5 text-2xl leading-tight font-medium tracking-[-0.01em] text-balance sm:text-[1.75rem];
+    @apply text-ink font-display mt-5 sm:text-heading text-2xl leading-tight font-medium tracking-[-0.01em] text-balance;
   }
 
   .pub-figure-deck {
-    @apply text-ink-2 mt-2 max-w-[60ch] text-[15px] leading-snug;
+    @apply text-ink-2 text-ui mt-2 max-w-[60ch] leading-snug;
   }
 
   .pub-figure-body {
@@ -154,7 +154,7 @@
   }
 
   .pub-figure-caption a {
-    @apply text-muted hover:text-ink underline decoration-1 underline-offset-2 transition-colors duration-150;
+    @apply text-muted hover:text-ink transition-chrome underline decoration-1 underline-offset-2;
   }
 }
 
@@ -165,12 +165,6 @@
   to {
     clip-path: inset(0 0 0 0);
   }
-}
-
-:root {
-  /* The sections' shared transition curve. Soft and decisive: fast out of the
-     gate, a long settle, no overshoot (close to GSAP's expo.out). */
-  --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* The start band meets the footer directly. Unlayered, so it outranks the footer's

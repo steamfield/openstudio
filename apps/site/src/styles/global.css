@@ -43,6 +43,8 @@
   /* A notice's title only: a warning, and a caution (DESIGN.md, Inline notice). */
   --color-warning: #8a5a00;
   --color-danger: #b42318;
+  /* Selected text, and the desk demo's field while its script selects it (DESIGN.md, Color). */
+  --color-accent-wash: #e1eff1;
   /* The logo's four hues (brand/README.md). */
   --brand-bar: #3d6fe0;
   --brand-point: #e8a23a;
@@ -50,6 +52,50 @@
   --brand-area: #0a9cb5;
 
   --radius-xs: 2px;
+
+  /*
+   * The site's type scale (DESIGN.md, Site), named by role. None carries a line
+   * height, so each takes its element's leading. Tailwind's own sizes cover the
+   * rest: text-xs, text-sm, text-base, text-lg, text-xl and up.
+   */
+  --text-label: 0.75rem; /* 12px: a demo's field label */
+  --text-caption: 0.8125rem; /* 13px: captions, notes, metadata, errors, small buttons */
+  --text-code: 0.84375rem; /* 13.5px: commands, code blocks, file names */
+  --text-ui: 0.9375rem; /* 15px: buttons, tabs, link lists, one-line supporting text */
+  --text-lead: 1.0625rem; /* 17px: the wordmark, the feature section's lede, a post's h3 */
+  --text-reading: 1.1875rem; /* 19px: a post's body on phones, a docs h3 */
+  --text-standfirst: 1.4375rem; /* 23px: a post's standfirst from 640px */
+  --text-entry: 1.625rem; /* 26px: a post's title in the blog list on phones */
+  --text-heading: 1.75rem; /* 28px: a docs h2, a figure's headline from 640px */
+  --text-page-title: 2.125rem; /* 34px: a docs page's title on phones */
+  --text-section: 2.5rem; /* 40px: a landing section's h2; closing and 404 titles on phones */
+  --text-headline: 2.75rem; /* 44px: the hero h1 on phones, a docs page's title from 640px */
+  --text-title: 3.5rem; /* 56px: the closing band's heading and the 404 title from 640px */
+  --text-display: 4.25rem; /* 68px: the hero h1 from 1024px */
+  /* The body's leading, for text that sets its own size but keeps the page's line height. */
+  --leading-body: 1.6;
+}
+
+/* The 2px accent focus outline, offset by 2px (DESIGN.md, Styling). */
+@utility focus-ring {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The one hover transition: color, fill and edge at 150ms, off under reduced motion. */
+@utility transition-chrome {
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The page's 90rem column with the header's side margins. */
+@utility page-container {
+  @apply mx-auto max-w-[90rem] px-5 sm:px-6 lg:px-8;
 }
 
 @layer base {
@@ -67,6 +113,7 @@
     --color-accent-ink: #0e0f10;
     --color-warning: #f0bf5f;
     --color-danger: #ff9a8f;
+    --color-accent-wash: #112e34;
     --brand-bar: #6591e1;
     --brand-point: #f9be78;
     --brand-arc: #d771a4;
@@ -89,6 +136,7 @@
       --color-accent-ink: #0e0f10;
       --color-warning: #f0bf5f;
       --color-danger: #ff9a8f;
+      --color-accent-wash: #112e34;
       --brand-bar: #6591e1;
       --brand-point: #f9be78;
       --brand-arc: #d771a4;
@@ -150,8 +198,7 @@
   }
 
   body {
-    @apply bg-canvas text-ink font-sans text-base antialiased;
-    line-height: 1.6;
+    @apply bg-canvas text-ink leading-body font-sans text-base antialiased;
   }
 
   a {
@@ -159,8 +206,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    @apply focus-ring;
   }
 
   code,
@@ -171,7 +217,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    @apply bg-accent-wash;
   }
 }
 
@@ -188,16 +234,13 @@
 
   /* A chart's caption and "Source:" line, set the way a newspaper sets them. */
   .figure-caption {
-    @apply text-muted mt-3 text-[13px] leading-snug;
+    @apply text-muted text-caption mt-3 leading-snug;
   }
 
   /* Secondary by default: canvas with a line-strong edge. The primary is filled with
      ink, one per screen (DESIGN.md, Site). */
   .btn {
-    @apply border-line-strong text-ink bg-canvas inline-flex h-11 items-center gap-2 rounded-xs border px-5 text-[15px] font-medium no-underline;
-    transition:
-      background-color 150ms ease-out,
-      color 150ms ease-out;
+    @apply border-line-strong text-ink bg-canvas text-ui transition-chrome inline-flex h-11 items-center gap-2 rounded-xs border px-5 font-medium no-underline;
   }
 
   .btn:hover {
@@ -213,7 +256,7 @@
   }
 
   .btn-sm {
-    @apply h-8 px-3.5 text-[13px];
+    @apply text-caption h-8 px-3.5;
   }
 
   /* The consent banner's Accept and Decline carry equal weight, so both are the
@@ -248,7 +291,7 @@
 }
 
 .prose :where(h2) {
-  @apply font-display mt-14 text-[1.75rem] leading-tight font-medium tracking-[-0.01em];
+  @apply font-display text-heading mt-14 leading-tight font-medium tracking-[-0.01em];
 }
 
 /* Page titles are headlines: the serif, with its optical size following the type size. */
@@ -258,7 +301,7 @@ h1 {
 }
 
 .prose :where(h3) {
-  @apply mt-10 text-[1.1875rem];
+  @apply text-reading mt-10;
 }
 
 .prose :where(a):not(:where(.heading-anchor)) {
@@ -292,9 +335,7 @@ h1 {
 
 /* Click to copy, once site.ts has marked the article. */
 [data-copy-inline] :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code)) {
-  position: relative;
-  cursor: copy;
-  transition: border-color 150ms ease-out;
+  @apply transition-chrome relative cursor-copy;
 }
 
 [data-copy-inline] :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code)):hover {
@@ -350,15 +391,14 @@ h1 {
 }
 
 .code-frame pre {
-  @apply m-0 rounded-none px-4 py-3.5 text-[13.5px] leading-relaxed;
+  @apply text-code m-0 rounded-none px-4 py-3.5 leading-relaxed;
 }
 
 /* The one copy button on docs pages, on prose code blocks and in demo toolbars:
    a small text button in the sans. Scripts add or reveal it, so there is no dead
    button without them; scripts/copy-button.ts wires it. */
 .copy-button {
-  @apply text-muted hover:text-ink inline-flex h-9 min-w-[4.5rem] cursor-pointer items-center justify-end font-sans text-sm;
-  transition: color 120ms ease-out;
+  @apply text-muted hover:text-ink transition-chrome inline-flex h-9 min-w-[4.5rem] cursor-pointer items-center justify-end font-sans text-sm;
 }
 
 /* On a prose code block it sits in the top right corner, in the title bar when there is one. */
@@ -368,12 +408,6 @@ h1 {
 
 .code-frame:has(figcaption) > .copy-button {
   @apply bg-panel h-[33px];
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .copy-button {
-    transition: none;
-  }
 }
 
 /* The first block under the title rule needs no space of its own above it. */
@@ -406,8 +440,7 @@ h1 {
 }
 
 .heading-anchor {
-  @apply text-muted ml-2 font-normal no-underline opacity-0;
-  transition: opacity 150ms ease-out;
+  @apply text-muted ml-2 font-normal no-underline opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none;
 }
 
 .heading-anchor:focus-visible,
@@ -438,8 +471,7 @@ h1 {
    no leading accent rule marks a selection (DESIGN.md, Site). The current page's
    outline hangs from a hairline, and the heading being read is set in ink. */
 .docs-link {
-  @apply text-ink-2 block py-1 text-[14px] leading-snug no-underline;
-  transition: color 150ms ease-out;
+  @apply text-ink-2 transition-chrome block py-1 text-sm leading-snug no-underline;
 }
 
 .docs-link:hover {
@@ -455,8 +487,7 @@ h1 {
 }
 
 .outline-list a {
-  @apply text-muted block py-1 text-[13px] leading-snug no-underline;
-  transition: color 150ms ease-out;
+  @apply text-muted text-caption transition-chrome block py-1 leading-snug no-underline;
 }
 
 .outline-list a:hover {

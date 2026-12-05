@@ -1,17 +1,15 @@
 /*
  * The agents section: the chat in the first five of the twelve columns and the
  * chart in the last seven from 1024px, the chart under the chat below that.
- * Plain CSS over the site's tokens, so the island's browser tests load the same
- * layout the page does. Text sizes read the Tailwind type scale (`--text-sm`)
- * that global.css emits. The package's rules sit in `@layer sf`; these sit in
- * `components`, after it, so they win.
+ * The package's rules sit in `@layer sf`; these sit in `components`, after it,
+ * so they win. The `--sf-*` properties theme the package with the site's tokens.
  */
-@layer theme, base, sf, components, utilities;
 @import "@steamfield/ui/agent-demo/styles.css";
+@reference "../../../styles/global.css";
 
 @layer components {
   .agents-demo {
-    margin-top: 2.5rem;
+    @apply mt-10 lg:mt-14;
     --sf-demo-height: 26rem;
     --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
@@ -28,53 +26,42 @@
   }
 
   .agents-demo [data-part="submit"] {
-    background: var(--color-ink-2);
+    @apply bg-ink-2;
   }
 
   /* The live demo's root is the grid, so its controls, transcript and composer
      line up in the chat column and its stage takes the chart column. */
   .agents-session {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    row-gap: 0;
+    @apply grid grid-cols-[minmax(0,1fr)] items-start gap-y-0 lg:grid-cols-12 lg:gap-x-8;
   }
 
   .agents-session[data-part="agent-demo"]:not([data-static]) {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    overflow: visible;
+    @apply overflow-visible rounded-none border-0 bg-transparent;
   }
 
   .agents-session[data-part="agent-demo"]:not([data-static])
     > :is([data-part="header"], [data-part="transcript"], [data-part="composer"]) {
-    border-inline: 1px solid var(--color-line);
+    @apply border-line border-x;
   }
 
   .agents-session[data-part="agent-demo"]:not([data-static]) > :first-child {
-    border-top: 1px solid var(--color-line);
+    @apply border-line border-t;
   }
 
   .agents-session[data-part="agent-demo"]:not([data-static]) > [data-part="composer"] {
-    border-bottom: 1px solid var(--color-line);
+    @apply border-line border-b;
   }
 
   .agents-session > [data-part="stage"] {
-    margin-top: 2rem;
+    @apply mt-8 lg:mt-0;
   }
 
   @media (min-width: 64rem) {
     .agents-demo {
-      margin-top: 3.5rem;
       --sf-demo-height: 30rem;
     }
 
-    .agents-session {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      column-gap: 2rem;
-    }
-
+    /* Grid placement by the package's parts, which carry no classes of their own. */
     .agents-session > :not([data-part="stage"]) {
       grid-column: 1 / span 5;
     }
@@ -82,7 +69,6 @@
     .agents-session > [data-part="stage"] {
       grid-column: 6 / span 7;
       grid-row: 1;
-      margin-top: 0;
     }
 
     /* Live, the chat column is three rows: controls, transcript, composer. */
@@ -91,73 +77,41 @@
     }
   }
 
-  .agents-figure {
-    margin: 0;
-  }
-
   .agents-chart {
-    height: 26rem;
-    min-width: 0;
+    @apply h-104 min-w-0;
   }
 
   .agents-chart > svg {
-    display: block;
-    width: 100%;
-    height: 100%;
+    @apply block size-full;
   }
 
   .agents-waiting {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 26rem;
-    border: 1px solid var(--color-line);
-    color: var(--color-muted);
-    font-size: var(--text-sm);
+    @apply border-line text-muted flex h-104 items-center justify-center border text-sm;
   }
 
   .agents-undo {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--color-line);
-    color: var(--color-ink-2);
-    font-size: var(--text-sm);
+    @apply border-line text-ink-2 leading-body mt-3 border-t pt-3 text-sm;
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */
   .agents-plan,
   .agents-changes {
-    display: grid;
-    gap: 0.25rem;
-    color: var(--color-ink-2);
-    font-family: var(--font-sans);
+    @apply text-ink-2 grid gap-1 font-sans;
   }
 
   .agents-plan-title {
-    color: var(--color-ink);
-    font-weight: 600;
+    @apply text-ink font-semibold;
   }
 
   .agents-plan-size {
-    color: var(--color-muted);
-  }
-
-  .agents-changes {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    @apply text-muted;
   }
 
   .agents-link {
-    margin-top: 1.5rem;
-    font-size: var(--text-sm);
+    @apply leading-body mt-6 text-sm;
   }
 
   .agents-link a {
-    color: var(--color-accent);
-  }
-
-  .agents-link a:hover {
-    text-decoration: underline;
+    @apply text-accent hover:underline;
   }
 }

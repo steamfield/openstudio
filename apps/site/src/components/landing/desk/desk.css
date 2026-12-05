@@ -66,17 +66,7 @@
   }
 
   .desk-paper .still-note {
-    @apply text-muted mt-2 hidden text-[13px];
-  }
-
-  .desk-paper .still-note[data-still-note="failed"] {
-    @apply block;
-  }
-
-  @media (scripting: none) {
-    .desk-paper .still-note {
-      @apply block;
-    }
+    @apply mt-2;
   }
 
   .desk-side {
@@ -117,7 +107,7 @@
   }
 
   .desk-tab {
-    @apply text-muted hover:text-ink -mb-px h-10 cursor-pointer border-b-2 border-transparent text-[14px] transition-colors duration-150;
+    @apply text-muted hover:text-ink -mb-px h-10 cursor-pointer transition-chrome border-b-2 border-transparent text-sm;
   }
 
   .desk-tab[aria-selected="true"] {
@@ -129,7 +119,7 @@
   }
 
   .desk-label {
-    @apply text-ink-2 mb-1.5 block text-[12px] font-semibold;
+    @apply text-ink-2 text-label mb-1.5 block font-semibold;
   }
 
   .desk-types {
@@ -137,7 +127,7 @@
   }
 
   .desk-type {
-    @apply text-ink-2 hover:bg-panel h-8 cursor-pointer rounded-xs border border-transparent px-2.5 text-left text-[14px] transition-colors duration-150;
+    @apply text-ink-2 hover:bg-panel h-8 cursor-pointer rounded-xs transition-chrome border border-transparent px-2.5 text-left text-sm;
   }
 
   .desk-type[aria-pressed="true"] {
@@ -149,12 +139,12 @@
   }
 
   .desk-input {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-8 w-full rounded-xs border px-2 text-[14px];
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-8 w-full rounded-xs border px-2 text-sm;
   }
 
   /* The script's selection of the field's text, in the page's selection color, before it types over it. */
   .desk-input[data-selecting] {
-    @apply bg-accent/20;
+    @apply bg-accent-wash;
   }
 
   .desk-highlight {
@@ -162,7 +152,7 @@
   }
 
   .desk-series {
-    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-[14px] first-of-type:border-t-0;
+    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
   }
 
   .desk-series[data-on] {
@@ -174,7 +164,7 @@
   }
 
   .desk-refusal {
-    @apply text-danger px-3 text-[13px] empty:hidden;
+    @apply text-danger text-caption px-3 empty:hidden;
   }
 
   .desk-foot {
@@ -182,7 +172,7 @@
   }
 
   .desk-undo {
-    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-8 max-w-full cursor-pointer truncate rounded-xs border px-3 text-left text-[13px] font-medium transition-colors duration-150;
+    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-8 max-w-full cursor-pointer transition-chrome text-caption truncate rounded-xs border px-3 text-left font-medium;
   }
 
   .desk-undo:disabled {
@@ -190,7 +180,7 @@
   }
 
   :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series input):focus-visible {
-    @apply outline-accent outline-2 outline-offset-2;
+    @apply focus-ring;
   }
 
   [data-demo-pressed]:is(.desk-type, .desk-undo, .desk-tab) {
@@ -201,12 +191,6 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :is(.desk-tab, .desk-type, .desk-undo) {
-      @apply transition-none;
     }
   }
 }

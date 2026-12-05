@@ -12,13 +12,13 @@ const stars = await starCount(site.repoName);
 ---
 
 <footer class="mt-24 text-sm">
-  <div class="mx-auto max-w-[90rem] px-5 sm:px-6 lg:px-8">
+  <div class="page-container">
     <div class="rule-axis"></div>
     <div class="grid grid-cols-2 gap-10 pt-10 pb-12 sm:grid-cols-12">
       <div class="col-span-2 flex flex-col gap-3 sm:col-span-6 lg:col-span-4">
         <span class="text-ink flex items-center gap-2">
           <BrandMark class="size-5" />
-          <span class="text-[17px] font-bold tracking-tight">{site.name}</span>
+          <span class="text-lead font-bold tracking-tight">{site.name}</span>
         </span>
         <p class="text-muted max-w-xs leading-relaxed">{site.tagline}</p>
       </div>
@@ -39,7 +39,7 @@ const stars = await starCount(site.repoName);
             ) : (
               <a
                 href={link.href}
-                class="text-ink-2 hover:text-ink w-fit no-underline transition-colors duration-150 hover:underline"
+                class="text-ink-2 hover:text-ink transition-chrome w-fit no-underline hover:underline"
               >
                 {link.label}
               </a>

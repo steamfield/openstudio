@@ -30,7 +30,7 @@ const sectionLabel = nav.find((section) => section.id === page.section)?.label ?
   image={`/og/docs/${page.id}.png`}
   markdown={page.markdown}
 >
-  <div class="mx-auto grid max-w-[90rem] px-5 sm:px-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:px-8">
+  <div class="page-container grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
     <!-- Plain divs, not asides: each wraps a named nav, and two unnamed complementary
          landmarks would fail axe's landmark-unique rule. -->
     <div
@@ -67,7 +67,7 @@ const sectionLabel = nav.find((section) => section.id === page.section)?.label ?
     >
       <header class="flex max-w-[44rem] flex-col gap-4">
         {area && <Breadcrumb area={area} section={sectionLabel} />}
-        <h1 class="text-ink text-[2.125rem] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[2.75rem]">
+        <h1 class="text-ink text-page-title sm:text-headline leading-[1.1] font-medium tracking-[-0.02em]">
           {page.title}
         </h1>
         <p class="text-ink-2 text-lg leading-relaxed">{page.description}</p>

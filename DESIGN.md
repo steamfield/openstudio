@@ -235,9 +235,30 @@ The marketing and docs site in `apps/site` follows the six rules and the Do not 
 | Theme | Follows `prefers-color-scheme`, with a toggle that remembers the choice. The editor stays light until its dark mode ships |
 | Axis rule | Opens every landing section, once per section (the editor allows it once per page) |
 | Motion | Only the `@steamfield/ui/reveal` roles (`lift-xs` to `lift-xl`, `wipe`, `quiet`, `scale-in-media`, `blur-in-soft`, `slide-in-chip`, and staggered `data-motion-part` rows), plus the landing demos' scripted pointer and the themes carousel, whose frames grow and shrink around static renders every 3 seconds behind a Pause button, with no crossfade. An entrance or a carousel moves the frame around a chart, never its marks. Nothing starts hidden without JavaScript or under reduced motion |
-| Selection | The docs sidebar marks the current page with ink at weight 600 and the outline's current heading with ink at weight 500. The search dialog's active result takes a `panel` fill and an ink title at weight 600. Never a leading accent rule |
+| Selection | The docs sidebar marks the current page with ink at weight 600 and the outline's current heading with ink at weight 500. The search dialog's active result takes a `panel` fill and an ink title at weight 600. Never a leading accent rule. Selected text, and the desk demo's field while its script selects it, take `accent-wash` |
 | Links | Prose links and text links may be `accent`, underlined on hover. Any other link may turn `accent` on hover, such as the docs pager's next and previous links |
 | Docs menu | On phones the docs navigation is a native `<details>`, so it opens without JavaScript. It is the only `<details>` on the site |
+
+The site's type scale is in `@theme` in `apps/site/src/styles/global.css`, named by role. None of these tokens carries a line height, so each takes its element's leading; `leading-body` (1.6) is the page's own. Tailwind's `text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl` and larger cover the other sizes, and bring their own line height.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `text-label` | 12px | A demo's field label |
+| `text-caption` | 13px | Figure captions and source lines, notes, metadata, errors, small buttons, the docs outline |
+| `text-code` | 13.5px | Commands, code blocks and file names |
+| `text-ui` | 15px | Buttons, tabs, link lists, and one-line supporting text such as a figure's deck |
+| `text-lead` | 17px | The wordmark, the feature section's lede, a post's h3 |
+| `text-reading` | 19px | A post's body on phones, a docs h3 |
+| `text-standfirst` | 23px | A post's standfirst from 640px |
+| `text-entry` | 26px | A post's title in the blog list on phones |
+| `text-heading` | 28px | A docs h2, a figure's headline from 640px |
+| `text-page-title` | 34px | A docs page's title on phones |
+| `text-section` | 40px | A landing section's h2 from 640px; the closing band's heading and the 404 title on phones |
+| `text-headline` | 44px | The hero h1 on phones, a docs page's title from 640px |
+| `text-title` | 56px | The closing band's heading and the 404 title from 640px |
+| `text-display` | 68px | The hero h1 from 1024px |
+
+The site's shared recipes are `@utility` rules in the same file, for markup and for `@apply` in component stylesheets: `focus-ring` (the 2px `accent` outline offset by 2px, which the base `:focus-visible` rule applies to every control), `transition-chrome` (color, fill and edge at 150ms ease-out, off under reduced motion, for every hover transition) and `page-container` (the 90rem column with the header's side margins).
 
 ## Do not
 

@@ -15,11 +15,11 @@
   /* ---- Shared: headline and standfirst ---------------------------------- */
 
   .blog-headline {
-    @apply text-ink font-display text-[2.25rem] leading-[1.08] font-medium tracking-[-0.02em] text-balance sm:text-[3rem];
+    @apply text-ink font-display text-4xl leading-[1.08] font-medium tracking-[-0.02em] text-balance sm:text-5xl;
   }
 
   .blog-standfirst {
-    @apply text-ink-2 font-display text-[1.25rem] leading-[1.45] text-pretty sm:text-[1.4375rem];
+    @apply text-ink-2 font-display sm:text-standfirst text-xl leading-[1.45] text-pretty;
   }
 
   /* ---- Index and tag pages ------------------------------------------------ */
@@ -51,13 +51,13 @@
   }
 
   .blog-entry-title {
-    @apply text-ink font-display m-0 text-[1.625rem] leading-[1.15] font-medium tracking-[-0.01em] text-balance sm:text-[1.875rem];
+    @apply text-ink font-display m-0 text-entry leading-[1.15] font-medium tracking-[-0.01em] text-balance sm:text-3xl;
   }
 
   /* A hairline underline in the rule color that darkens to the text's on hover. */
   .blog-entry-title a {
-    @apply decoration-line underline decoration-1 underline-offset-[5px];
     transition: text-decoration-color 150ms ease-out;
+    @apply decoration-line underline decoration-1 underline-offset-[5px] motion-reduce:transition-none;
   }
 
   .blog-entry-title a:hover {
@@ -69,7 +69,7 @@
   }
 
   .blog-entry-meta {
-    @apply text-muted m-0 flex flex-wrap gap-x-2 text-[13px] leading-6;
+    @apply text-muted m-0 flex flex-wrap gap-x-2 text-caption leading-6;
   }
 
   .blog-entry-meta > * + *::before {
@@ -83,7 +83,7 @@
   }
 
   .blog-empty {
-    @apply text-ink-2 font-display m-0 py-10 text-[1.25rem];
+    @apply text-ink-2 font-display m-0 py-10 text-xl leading-body;
   }
 
   /* The lead picture beside the text, at most 360px wide. It repeats the post's title
@@ -154,7 +154,7 @@
   }
 
   .blog-endnotes-list {
-    @apply m-0 flex list-none flex-col gap-2 p-0 text-[15px];
+    @apply m-0 flex list-none flex-col gap-2 p-0 text-ui;
   }
 
   .blog-endnotes-list a {
@@ -173,7 +173,7 @@
 
 /* The body in the display serif at reading size; lists and quotes follow it. */
 .prose.blog-prose > :where(p, ul, ol, blockquote) {
-  @apply font-display text-[1.1875rem] leading-[1.6] sm:text-[1.25rem];
+  @apply font-display text-reading leading-[1.6] sm:text-xl;
   font-optical-sizing: auto;
 }
 
@@ -191,7 +191,7 @@
 
 /* A subhead under an h2: the sans, so it reads as a label rather than a second headline. */
 .prose.blog-prose > :where(h3) {
-  @apply mt-10 mb-3 font-sans text-[1.0625rem] font-semibold;
+  @apply mt-10 mb-3 font-sans text-lead font-semibold;
 }
 
 /* Inline code set smaller than in the sans docs: Plex Mono at the serif's size looks heavy

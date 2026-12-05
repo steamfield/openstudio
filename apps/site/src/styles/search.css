@@ -49,8 +49,7 @@
   }
 
   .search-input {
-    @apply border-line-control bg-canvas text-ink h-11 w-full rounded-xs border pr-3 pl-9 text-base;
-    transition: border-color 150ms ease-out;
+    @apply border-line-control bg-canvas text-ink h-11 w-full rounded-xs border pr-3 pl-9 text-base transition-chrome;
   }
 
   .search-input::placeholder {
@@ -65,8 +64,7 @@
   }
 
   .search-close {
-    @apply text-muted hover:text-ink h-11 shrink-0 cursor-pointer px-1 text-sm;
-    transition: color 150ms ease-out;
+    @apply text-muted hover:text-ink transition-chrome h-11 shrink-0 cursor-pointer px-1 text-sm;
   }
 
   /* The body takes room only once it has results or a message to show. */
@@ -115,11 +113,11 @@
   }
 
   .search-option-title {
-    @apply text-ink block text-[15px] leading-snug font-medium;
+    @apply text-ink text-ui block leading-snug font-medium;
   }
 
   .search-option-excerpt {
-    @apply mt-0.5 line-clamp-2 text-[13px] leading-snug;
+    @apply text-caption mt-0.5 line-clamp-2 leading-snug;
   }
 
   .search-option-excerpt mark {
@@ -132,7 +130,7 @@
 
   /* "Show all n" is an option that loads more, not a link, so it stays ink. */
   .search-option-more {
-    @apply text-ink text-[13px] font-medium;
+    @apply text-ink text-caption font-medium;
   }
 
   /* Forced colours drop the panel background, so the active option needs an outline. */
@@ -150,13 +148,6 @@
 
     .search-dialog[open]::backdrop {
       animation: search-fade var(--search-enter-duration, 0s) var(--search-enter-easing, ease-out);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .search-input,
-    .search-close {
-      transition: none;
     }
   }
 }

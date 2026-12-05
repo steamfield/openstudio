@@ -2,9 +2,11 @@
  * The line a landing figure shows when its lede promises a live chart the
  * reader is not getting: without JavaScript, or when the live code failed to
  * load and the build-time still stays. It is in the server HTML but hidden
- * (demo.css) until `@media (scripting: none)` matches or the island marks it
- * failed, so it takes no space when the live chart loads.
+ * (still-note.css) until `@media (scripting: none)` matches or the island marks
+ * it failed, so it takes no space when the live chart loads.
  */
+
+import './still-note.css';
 
 /** The line when the live chart's code did not load. Same wording family as Publish's status line. */
 export const LIVE_UNAVAILABLE_TEXT =
