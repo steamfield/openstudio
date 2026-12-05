@@ -48,8 +48,10 @@
     @apply border-line border-t;
   }
 
+  /* The composer closes the chat's frame, so the chat and the chart's card
+     end on one line. */
   .agents-session[data-part="agent-demo"]:not([data-static]) > [data-part="composer"] {
-    @apply border-line border-b;
+    @apply border-line m-0 border-b;
   }
 
   .agents-session > [data-part="stage"] {
@@ -69,6 +71,8 @@
     .agents-session > [data-part="stage"] {
       grid-column: 6 / span 7;
       grid-row: 1;
+      align-self: stretch;
+      position: relative;
     }
 
     /* Live, the chat column is three rows: controls, transcript, composer. */
@@ -77,8 +81,23 @@
     }
   }
 
+  /* The chart and its Undo line share one hairline card, the chat's edge, so
+     the chart reads as a page beside the conversation. Beside the chat it takes
+     the chat's height, so the two share a top and bottom edge, and the chart
+     fills what the Undo line leaves. */
+  .agents-stage {
+    @apply border-line bg-canvas flex flex-col border lg:absolute lg:inset-0;
+  }
+
+  .agents-figure {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+
+  /* A step that shows a table (the import's ten rows and pager) is taller
+     than the chart, so it scrolls inside the card rather than spilling over
+     the Undo line. */
   .agents-chart {
-    @apply h-104 min-w-0;
+    @apply h-104 min-w-0 overflow-y-auto lg:h-auto lg:min-h-0 lg:flex-1;
   }
 
   .agents-chart > svg {
@@ -86,11 +105,11 @@
   }
 
   .agents-waiting {
-    @apply border-line text-muted flex h-104 items-center justify-center border text-sm;
+    @apply text-muted flex h-104 items-center justify-center text-sm lg:h-auto lg:flex-1;
   }
 
   .agents-undo {
-    @apply border-line text-ink-2 leading-body mt-3 border-t pt-3 text-sm;
+    @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm;
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */

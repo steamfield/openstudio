@@ -174,6 +174,39 @@ describe('the agents demo', () => {
     else await expect.element(pandemic).not.toBeInTheDocument();
   });
 
+  it("turn 1's table, taller than the chart, stays above the Undo line", async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo();
+    await jumpTo(screen, 1);
+    const table = screen.chart.getByRole('grid', { name: `Table: ${PLAN_TITLE}` });
+    await expect.element(table).toBeVisible();
+    const undoTop = screen.screen
+      .getByText(TURNS[0].undo, { exact: true })
+      .element()
+      .getBoundingClientRect().top;
+    const grid = table.element();
+    // Where the reader can see or press a part of the table: every cell's center that hit-tests to it.
+    const reachable = (cells: Element[]) =>
+      cells
+        .map((cell) => cell.getBoundingClientRect())
+        .filter((box) => {
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit !== null && grid.contains(hit);
+        })
+        .map((box) => Math.round(box.top + box.height / 2));
+    const cells = table.getByRole('gridcell').elements();
+    expect(cells.length).toBeGreaterThan(0);
+    const shown = reachable(cells);
+    // Some cells are in reach, and none at or below the Undo line, where the rows used to spill.
+    expect({
+      some: shown.length > 0,
+      belowUndo: shown.filter((center) => center >= undoTop),
+    }).toEqual({
+      some: true,
+      belowUndo: [],
+    });
+  });
+
   it('jumping to turn 5 shows its result, and jumping back to turn 2 restores the plain line chart', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo();
