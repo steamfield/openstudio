@@ -1,10 +1,10 @@
 /** Host, credential, CSRF and response-header rules for local and public editors. */
-import { timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
 import { signInPage, tokenCookieName, writeTokenCookie } from './sign-in';
+import { matchesToken } from './token';
 import { clientAddress, createTokenLimit, type TokenLimit } from './token-limit';
 
 const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
@@ -62,11 +62,14 @@ function publicHostGuard(site: Site): MiddlewareHandler {
   };
 }
 
-/** Compares credentials without comparing the contents of unequal-length buffers. */
-export function matchesToken(value: string | undefined, expected: Buffer): boolean {
-  if (value === undefined) return false;
-  const actual = Buffer.from(value);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+/** Refuses blocked public clients before origin and credential checks, except for health. */
+export function limitGuard(site: Site, limit: TokenLimit): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (c.req.path === '/_studio/v1/health') return next();
+    if (!limit.blocked(clientAddress(c, site))) return next();
+    if (studioPath(c.req.path) || mcpPath(c.req.path)) return c.body(null, 429);
+    return signInPage(c, 'limited');
+  };
 }
 
 /** Enforces independent API credentials and the editor cookie, sharing the public budget. */
@@ -82,8 +85,6 @@ export function tokenGuard(
   return async (c, next) => {
     if (c.req.path === '/_studio/v1/health') return next();
     const isApi = studioPath(c.req.path) || mcpPath(c.req.path);
-    if (site && limit.blocked(clientAddress(c, site)))
-      return isApi ? c.body(null, 429) : signInPage(c, 'limited');
     if (isApi) return api(c, next);
     if (!site && !requireEditorToken) return next();
     return editor(c, next);
@@ -151,7 +152,7 @@ function publicEditorTokenGuard(
         return signInPage(c, 'mismatch');
       }
       writeTokenCookie(c, site, token);
-      return c.redirect(`${site.origin}${c.req.path}`, 303);
+      return c.redirect(`${site.origin}${new URL(c.req.url).pathname}`, 303);
     }
     const cookie = getCookie(c, tokenCookieName(site));
     if (matchesToken(cookie, expected)) return next();

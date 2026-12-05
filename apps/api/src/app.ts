@@ -10,7 +10,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
-import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
+import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { createPresence, type Presence } from './presence';
@@ -65,10 +65,9 @@ export function createApp(options: AppOptions) {
     logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
   });
   app.use(hostGuard(options.site));
-  const authenticate = tokenGuard(options.token, options.requireEditorToken, options.site, limit);
-  if (options.site) app.use(authenticate);
+  if (options.site) app.use(limitGuard(options.site, limit));
   app.use(originGuard(options.site));
-  if (!options.site) app.use(authenticate);
+  app.use(tokenGuard(options.token, options.requireEditorToken, options.site, limit));
   app.use(
     bodyLimit({
       maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,

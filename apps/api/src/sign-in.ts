@@ -1,9 +1,9 @@
 /** Shared-token sign-in pages, cookie attributes and form handling for a public site. */
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
-import { matchesToken } from './guards';
 import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
+import { matchesToken } from './token';
 import { clientAddress, type TokenLimit } from './token-limit';
 
 /** Names the remembered token cookie for the site's transport security. */

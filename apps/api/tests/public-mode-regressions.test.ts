@@ -209,8 +209,13 @@ test('an app without a site keeps the local empty 421 for a domain Host', async 
   expect([result.status, await result.text()]).toEqual([421, '']);
 });
 
-test('blocked public APIs return 429 before checking origins and content types', async () => {
+test('public preflights stay 405 while blocked APIs precede origin checks', async () => {
   const { send } = fixture();
+  const results = [];
+  for (const path of ['/mcp', '/nested/editor']) {
+    const result = await send(path, {}, { method: 'OPTIONS' });
+    results.push([result.status, await result.text()]);
+  }
   for (let attempt = 0; attempt < 10; attempt++) await send(wrong);
   for (const path of ['/mcp', '/_studio/v1/presence']) {
     const result = await send(
@@ -221,6 +226,40 @@ test('blocked public APIs return 429 before checking origins and content types',
         body: 'wrong',
       },
     );
-    expect([result.status, await result.text()]).toEqual([429, '']);
+    results.push([result.status, await result.text()]);
   }
+  expect(results).toEqual([
+    [405, ''],
+    [405, ''],
+    [429, ''],
+    [429, ''],
+  ]);
+});
+
+test.each([
+  '/a%0d%0aX:%20y',
+  '/caf%C3%A9',
+])('public token and proxy redirects preserve the encoded path %s', async (path) => {
+  const { send } = fixture();
+  const exchanged = await send(`${path}?token=${TOKEN}&extra=removed`);
+  const forwarded = await send(`${path}?x=1`, { 'x-forwarded-proto': 'http' });
+  expect([
+    [exchanged.status, exchanged.headers.get('location'), ...(await response(exchanged)).slice(1)],
+    [
+      forwarded.status,
+      forwarded.headers.get('location'),
+      forwarded.headers.get('set-cookie'),
+      await forwarded.text(),
+    ],
+  ]).toEqual([
+    [
+      303,
+      `${SITE.origin}${path}`,
+      `__Host-openstudio_token=${TOKEN}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      'no-referrer',
+      'no-store',
+      '',
+    ],
+    [308, `${SITE.origin}${path}?x=1`, null, ''],
+  ]);
 });

@@ -1,5 +1,5 @@
-/** Persists 32 random bytes as 64 lowercase hex characters with owner-only permissions. */
-import { randomBytes } from 'node:crypto';
+/** The editor token: kept in the folder as 64 hex characters, and compared in constant time. */
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -25,4 +25,11 @@ export async function readOrCreateToken(folder: string): Promise<string> {
     await rm(temporary, { force: true });
   }
   return token;
+}
+
+/** Compares a presented token with the expected one without leaking where they differ. */
+export function matchesToken(value: string | undefined, expected: Buffer): boolean {
+  if (value === undefined) return false;
+  const actual = Buffer.from(value);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
