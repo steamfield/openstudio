@@ -1,17 +1,18 @@
 /**
- * The hover style the page's CSP allows by hash is exactly what OpenChart
- * writes into the charts the refine (select) and annotate (edit) demos mount.
- * If an OpenChart upgrade changes the rule, this fails, and the page would
+ * The page's CSP hashes no OpenChart style, so the charts the refine (select)
+ * and annotate (edit) demos mount must write none inline: the hover rule comes
+ * from OpenChart's stylesheet (tryopendata/openchart#169). If an OpenChart
+ * upgrade writes a style element again, this fails, and the page would
  * otherwise log a blocked inline style.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import {
   type MountedVisualization,
   mountVisualization,
   sampleProject,
   specFor,
 } from '../../lib/studio-demo';
-import { openchartHoverStyle } from './openchart-hover';
 
 let mounted: MountedVisualization | null = null;
 let host: HTMLElement | null = null;
@@ -23,11 +24,11 @@ afterEach(() => {
   host = null;
 });
 
-describe("OpenChart's inline hover style", () => {
+describe('an editable OpenChart chart', () => {
   it.each([
     'select',
     'edit',
-  ] as const)('is the allowed text in a chart in %s mode', async (mode) => {
+  ] as const)('writes no inline style element in %s mode', async (mode) => {
     host = document.createElement('div');
     host.style.width = '640px';
     host.style.height = '400px';
@@ -39,7 +40,7 @@ describe("OpenChart's inline hover style", () => {
     });
     await mounted.whenDrawn();
 
-    const inline = [...host.querySelectorAll('style')].map((style) => style.textContent);
-    expect(inline).toEqual([openchartHoverStyle]);
+    await expect.element(page.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    expect([...host.querySelectorAll('style')].map((style) => style.textContent)).toEqual([]);
   });
 });

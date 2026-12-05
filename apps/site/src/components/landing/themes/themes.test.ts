@@ -26,7 +26,7 @@ const TITLE = 'France runs on nuclear, India on coal';
 function drawn(render: ThemeRender) {
   const { document } = new Window();
   document.body.innerHTML = render.svg;
-  const chart = document.querySelector('svg[role="img"]');
+  const chart = document.querySelector('[role="img"]')?.closest('svg');
   const legend = chart?.querySelector('[role="group"][aria-label="Chart legend"]');
   return {
     name: render.name,
@@ -81,7 +81,7 @@ function labelWidth(id: string): number {
 function labelInset(render: ThemeRender, width: number): number {
   const { document } = new Window();
   document.body.innerHTML = render.svg;
-  const label = [...document.querySelectorAll('svg[role="img"] text')].find(
+  const label = [...document.querySelectorAll('[role="img"] text')].find(
     (text) => text.textContent === LONGEST_LABEL,
   );
   return Number(label?.getAttribute('x')) - width;

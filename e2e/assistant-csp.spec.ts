@@ -121,10 +121,12 @@ test('Test locally draws the complete chart with inherited styles and blob fonts
   await setPreviewWidth(page, 768);
   await goToStep(page, 'Publish');
   const editorChart = paper(page)
-    .getByRole('img', { name: /chart showing/ })
-    .and(page.locator('svg'));
+    .locator('svg')
+    .filter({ has: page.getByRole('img', { name: /chart showing/ }) });
   await expect(editorChart).toBeVisible();
-  const alt = await editorChart.getAttribute('aria-label');
+  const alt = await editorChart
+    .getByRole('img', { name: /chart showing/ })
+    .getAttribute('aria-label');
   if (!alt) throw new Error('Editor chart has no accessible name.');
   const expected = await drawingOf(editorChart);
   expect(expected.texts.length).toBeGreaterThan(0);

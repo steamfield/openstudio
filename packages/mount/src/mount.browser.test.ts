@@ -285,7 +285,7 @@ const pairedTheme = { colors: { background: { light: '#ffffff', dark: '#111111' 
 
 function background(container: HTMLElement) {
   const svg = container.querySelector('svg');
-  const rect = svg?.querySelector('rect');
+  const rect = svg?.querySelector(':scope > rect');
   if (!rect) throw new Error('Missing SVG background');
   return rect.getAttribute('fill');
 }
@@ -351,9 +351,8 @@ test('a table keeps its reader sort when dark mode changes', async () => {
   };
   expect(rows()).toEqual(['namevalue', 'A10', 'B20']);
   expect(fill()).toBe('#ffffff');
+  // The column is already shown sorted ascending, so one press flips it.
   (await page.getByRole('columnheader', { name: /name/ }).element()).focus();
-  await userEvent.keyboard('{Enter}');
-  await expect.poll(rows).toEqual(['namevalue', 'A10', 'B20']);
   await userEvent.keyboard('{Enter}');
   await expect.poll(rows).toEqual(['namevalue', 'B20', 'A10']);
   mounted.setDarkMode('force');

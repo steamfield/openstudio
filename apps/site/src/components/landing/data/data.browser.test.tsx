@@ -26,6 +26,7 @@ import {
   DATA_TITLE,
 } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
+import { chartSvg } from '../../../test/chart-svg';
 import { holdClock, playUntil, region } from '../../../test/landing-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { DataDemo } from './DataDemo';
@@ -64,7 +65,7 @@ function shownChart(demo: Locator): Element | null {
     demo
       .getByRole('img', { name: /^\w[\w ]* chart showing /, includeHidden: true })
       .elements()
-      .find((svg) => svg.getBoundingClientRect().width > 0) ?? null
+      .find((drawing) => chartSvg(drawing).getBoundingClientRect().width > 0) ?? null
   );
 }
 
@@ -116,16 +117,27 @@ function seen(demo: Locator) {
 }
 
 /** Every piece of text the chart on the paper draws, in document order, with spacing evened out. */
+function chartTexts(demo: Locator): string[] {
+  const drawing = shownChart(demo);
+  return [...(drawing ? chartSvg(drawing).querySelectorAll('text') : [])].map((text) =>
+    (text.querySelector('tspan')
+      ? [...text.querySelectorAll('tspan')].map((line) => line.textContent).join(' ')
+      : (text.textContent ?? '')
+    ).replace(/\s+/g, ' '),
+  );
+}
+
+/** The chart's text as one string, in document order. */
 function chartText(demo: Locator): string {
-  const texts = [...(shownChart(demo)?.querySelectorAll('text') ?? [])];
-  return texts
-    .map((text) =>
-      text.querySelector('tspan')
-        ? [...text.querySelectorAll('tspan')].map((line) => line.textContent).join(' ')
-        : text.textContent,
-    )
-    .join(' ')
-    .replace(/\s+/g, ' ');
+  return chartTexts(demo).join(' ').replace(/\s+/g, ' ');
+}
+
+/**
+ * The chart's text pieces, sorted: a live chart moves its clickable legend out of the
+ * artwork, after it, while a still draws the legend in place.
+ */
+function drawnTexts(demo: Locator): string[] {
+  return chartTexts(demo).sort();
 }
 
 /** Categories run down the page in Bar and across the page in Column. */
@@ -145,7 +157,10 @@ function categoryDirection(demo: Locator): 'horizontal' | 'vertical' {
 
 /** The chart's drawn size in CSS pixels, its height rounded to the still's whole pixels. */
 function chartSize(demo: Locator) {
-  const { width, height } = shownChart(demo)?.getBoundingClientRect() ?? { width: 0, height: 0 };
+  const drawing = shownChart(demo);
+  const { width, height } = drawing
+    ? chartSvg(drawing).getBoundingClientRect()
+    : { width: 0, height: 0 };
   return { width, height: Math.round(height) };
 }
 
@@ -293,7 +308,7 @@ describe('the data demo', () => {
     const demo = await playedDemo('Live data');
     const server = showServerRender('Server data');
     expect(seen(demo)).toEqual(seen(server));
-    expect(chartText(demo)).toBe(chartText(server));
+    expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     for (const still of DATA_STILLS) {
       await page.viewport(still.id === 'wide' ? 1280 : 390, 900);
       await expect
@@ -303,7 +318,7 @@ describe('the data demo', () => {
         })
         .toEqual({ width: still.width, height: still.height });
       expect(chartSize(server)).toEqual({ width: still.width, height: still.height });
-      expect(chartText(demo)).toBe(chartText(server));
+      expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     }
 
     const root = demo.element();
@@ -321,7 +336,7 @@ describe('the data demo', () => {
       demo.getByRole('list', { name: 'Suggested for your data' }).element().getBoundingClientRect();
     const title = () =>
       demo.getByRole('textbox', { name: 'Title' }).element().getBoundingClientRect();
-    const drawn = () => chart(demo).element().getBoundingClientRect();
+    const drawn = () => chartSvg(chart(demo).element()).getBoundingClientRect();
 
     expect(drawn().left).toBeGreaterThanOrEqual(box().right);
     expect(drawn().top).toBeLessThan(box().bottom);

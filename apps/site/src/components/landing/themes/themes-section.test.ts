@@ -12,9 +12,9 @@ const THEME_NAMES = ['Broadsheet', 'Quarterly', 'Loud'];
 /** The name OpenChart gives each drawing of the themes chart. */
 const CHART_NAME = `Bar chart showing France runs on nuclear, India on coal with 5 series (${ELECTRICITY_SOURCES.join(', ')}) (35 data points)`;
 
-/** The width in a drawing's viewBox, the width it was drawn at. */
+/** The width in the viewBox of a drawing's SVG, the width it was drawn at. */
 function drawnWidth(drawing: HTMLElement): string | undefined {
-  return drawing.getAttribute('viewBox')?.split(' ')[2];
+  return drawing.closest('svg')?.getAttribute('viewBox')?.split(' ')[2];
 }
 
 it('server-renders every theme at both widths, Broadsheet in focus, with no figure caption', async () => {

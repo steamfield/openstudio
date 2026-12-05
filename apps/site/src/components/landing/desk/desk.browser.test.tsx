@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
+import { chartSvg } from '../../../test/chart-svg';
 import { browserMatches, holdClock, playUntil, region } from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
@@ -151,7 +152,7 @@ function chartText(desk: Locator): string {
 
 /** The chart's drawn size in CSS pixels, its height rounded to the still's whole pixels. */
 function chartSize(desk: Locator) {
-  const { width, height } = chart(desk).element().getBoundingClientRect();
+  const { width, height } = chartSvg(chart(desk).element()).getBoundingClientRect();
   return { width, height: Math.round(height) };
 }
 

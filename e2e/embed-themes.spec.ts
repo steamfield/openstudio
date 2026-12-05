@@ -76,8 +76,8 @@ test('Dark embed serves its uploaded font and retains the editor drawing', async
   await page.getByRole('row', { name: /Copy of Clarity/ }).click();
   await setPreviewWidth(page, 768);
   const editor = paper(page)
-    .getByRole('img', { name: /chart showing/ })
-    .and(page.locator('svg'));
+    .locator('svg')
+    .filter({ has: page.getByRole('img', { name: /chart showing/ }) });
   await expect(editor).toBeVisible();
   const lightBackground = await chartBackground(editor);
   await choose(page, 'Dark mode', 'Dark');
@@ -93,7 +93,9 @@ test('Dark embed serves its uploaded font and retains the editor drawing', async
       RENDERED_DOWNLOAD,
     )
     .toEqual(['loaded']);
-  const alt = await editor.getAttribute('aria-label');
+  const alt = await editor
+    .getByRole('img', { name: /chart showing/ })
+    .getAttribute('aria-label');
   if (!alt) throw new Error('Editor chart has no accessible name.');
   const background = await chartBackground(editor);
   const drawing = await drawingOf(editor);
@@ -147,10 +149,12 @@ test('Reader’s device embed follows changes between dark and light', async ({
   await startChart(page);
   await setPreviewWidth(page, 768);
   const editor = paper(page)
-    .getByRole('img', { name: /chart showing/ })
-    .and(page.locator('svg'));
+    .locator('svg')
+    .filter({ has: page.getByRole('img', { name: /chart showing/ }) });
   await expect(editor).toBeVisible();
-  const alt = await editor.getAttribute('aria-label');
+  const alt = await editor
+    .getByRole('img', { name: /chart showing/ })
+    .getAttribute('aria-label');
   if (!alt) throw new Error('Editor chart has no accessible name.');
   const lightBackground = await chartBackground(editor);
   const drawing = await drawingOf(editor);

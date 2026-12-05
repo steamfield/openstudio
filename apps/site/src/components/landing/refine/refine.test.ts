@@ -18,7 +18,7 @@ it('server-renders the end-state line chart at both still sizes with its axis ti
     expect(
       charts.map((chart) => ({
         name: chart.getAttribute('aria-label'),
-        box: chart.getAttribute('viewBox'),
+        box: chart.closest('svg')?.getAttribute('viewBox'),
       })),
     ).toEqual([
       { name, box: '0 0 335 400' },

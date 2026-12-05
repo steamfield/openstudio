@@ -86,10 +86,12 @@ export async function downloadedEmbed(page: Page, directory: string, getTheData 
     await expect(embed.getByRole('switch', { name: 'Get the data', exact: true })).toBeChecked();
   }
   const chart = paper(page)
-    .getByRole('img', { name: /chart showing/ })
-    .and(page.locator('svg'));
+    .locator('svg')
+    .filter({ has: page.getByRole('img', { name: /chart showing/ }) });
   await expect(chart).toBeVisible();
-  const alt = await chart.getAttribute('aria-label');
+  const alt = await chart
+    .getByRole('img', { name: /chart showing/ })
+    .getAttribute('aria-label');
   if (!alt) throw new Error('Editor chart has no accessible name.');
   const text = await chart.locator('text').allTextContents();
   const snippet = await page.getByRole('region', { name: 'Embed code', exact: true }).innerText();
@@ -126,9 +128,12 @@ export function hostPage(snippet: string, site: string): Files {
   ]);
 }
 
-/** The accessible OpenChart drawing, rather than its fallback or the keyboard reader. */
+/**
+ * The SVG of the accessible OpenChart drawing, rather than its fallback or the keyboard reader.
+ * The name is on the drawing's artwork, a group inside the SVG.
+ */
 export function embedChart(scope: Page | FrameLocator, alt: string) {
-  return scope.getByRole('img', { name: alt, exact: true }).and(scope.locator('svg'));
+  return scope.locator('svg').filter({ has: scope.getByRole('img', { name: alt, exact: true }) });
 }
 
 /** The filled SVG rectangle spanning the chart's viewBox. */

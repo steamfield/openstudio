@@ -218,7 +218,7 @@ test('auto dark mode follows changes in the reader system preference', async () 
   onTestFinished(() => commands.setEmbedColorScheme('light'));
   const { host } = inline(revenueSpec, 'auto');
   await boot();
-  const background = () => host.querySelector('svg rect')?.getAttribute('fill');
+  const background = () => host.querySelector('svg > rect')?.getAttribute('fill');
   await expect.poll(background).toBe('#ffffff');
   await commands.setEmbedColorScheme('dark');
   await expect.poll(background).not.toBe('#ffffff');
@@ -342,7 +342,7 @@ test('transparent clears the page and chart background', async () => {
   expect([
     getComputedStyle(document.documentElement).backgroundColor,
     getComputedStyle(document.body).backgroundColor,
-    host.querySelector('svg rect')?.getAttribute('fill'),
+    host.querySelector('svg > rect')?.getAttribute('fill'),
     getComputedStyle(page.getByRole('link', { name: 'Get the data' }).element()).backgroundColor,
   ]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'transparent', 'rgba(0, 0, 0, 0)']);
 });
@@ -360,7 +360,7 @@ test.each([
   expect([css.color, css.backgroundColor]).toEqual(
     dark ? ['rgb(208, 214, 224)', 'rgb(9, 9, 11)'] : ['rgb(63, 63, 70)', 'rgb(255, 255, 255)'],
   );
-  expect(host.querySelector('svg rect')?.getAttribute('fill')).toBe(dark ? '#09090b' : '#ffffff');
+  expect(host.querySelector('svg > rect')?.getAttribute('fill')).toBe(dark ? '#09090b' : '#ffffff');
   expect(css.textDecorationLine).toBe('underline');
   const source = page
     .getByText('Source: Company annual reports (SEC 10-K filings)', { exact: true })

@@ -451,8 +451,8 @@ describe('the whole site', () => {
     ).toEqual([`Undo: Assistant: Set the title to “${title}”`]);
     const chart = agents?.querySelector('figure[aria-label="Chart the assistant is changing"]');
     expect(
-      [...(chart?.querySelectorAll('svg[role="img"]') ?? [])].map((svg) =>
-        svg.getAttribute('aria-label'),
+      [...(chart?.querySelectorAll('[role="img"]') ?? [])].map((drawing) =>
+        drawing.getAttribute('aria-label'),
       ),
     ).toEqual([
       expect.stringMatching(

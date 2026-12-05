@@ -146,7 +146,9 @@ describe('the tables demo', () => {
       .toBeInTheDocument();
     for (const { width } of demoStills()) {
       expect({ width, rows: stillRows(width) }).toEqual({ width, rows: LOADED_ROWS });
-      expect(stillSvg(width).getAttribute('aria-label')).toMatch(TABLE_NAME);
+      expect(stillSvg(width).querySelector('[role="img"]')?.getAttribute('aria-label')).toMatch(
+        TABLE_NAME,
+      );
     }
     server.remove();
   });

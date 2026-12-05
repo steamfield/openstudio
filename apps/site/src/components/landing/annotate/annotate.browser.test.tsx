@@ -17,6 +17,7 @@ import {
 } from '../../../landing/annotate';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
+import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
   preferReducedMotion,
@@ -148,7 +149,7 @@ describe('the annotate demo', () => {
     // a note left where it was added, or dropped part way, is tens of pixels off.
     const chart = liveChart(played);
     await expect.element(chart).toBeVisible();
-    const svg = chart.element();
+    const svg = chartSvg(chart.element());
     const { width, height } = svg.getBoundingClientRect();
     const still = document.createElement('div');
     still.style.width = `${width}px`;
@@ -159,7 +160,10 @@ describe('the annotate demo', () => {
     });
     document.body.append(still);
     const live = notePlace(svg, NOTE_TEXT);
-    const server = notePlace(page.elementLocator(still).getByRole('img').element(), NOTE_TEXT);
+    const server = notePlace(
+      chartSvg(page.elementLocator(still).getByRole('img').element()),
+      NOTE_TEXT,
+    );
     expect({
       dx: Math.abs(live.left - server.left) <= 4,
       dy: Math.abs(live.top - server.top) <= 4,
@@ -182,7 +186,7 @@ describe('the annotate demo', () => {
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     const chart = liveChart(island);
     await expect.element(chart).toBeVisible();
-    const svg = chart.element();
+    const svg = chartSvg(chart.element());
     const before = notePlace(svg, NOTE_TEXT);
     const note = chart.getByText(NOTE_TEXT, { exact: true }).element();
     const noteBox = note.getBoundingClientRect();
@@ -257,8 +261,9 @@ describe('the annotate demo', () => {
     // ended, so the reader clicks until it does; a click on a highlighted line adds no step.
     await expect
       .poll(async () => {
-        await userEvent.click(chart, {
-          position: pointAlongLine(chart.element(), apple.element(), 1),
+        const svg = chartSvg(chart.element());
+        await userEvent.click(page.elementLocator(svg), {
+          position: pointAlongLine(svg, apple.element(), 1),
         });
         return undoButton(island).element().textContent;
       })

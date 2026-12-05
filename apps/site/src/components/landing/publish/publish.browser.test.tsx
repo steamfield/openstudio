@@ -19,6 +19,7 @@ import { render } from 'vitest-browser-react';
 import { PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
 import { loadMotionTools } from '../../../scripts/motion/register';
+import { chartSvg } from '../../../test/chart-svg';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { type FrameWidth, PublishFrame } from './PublishFrame';
 
@@ -78,7 +79,7 @@ function frame(label = MAIN) {
 
 /** The width the live chart was laid out at, from its viewBox. */
 async function chartWidth(label = MAIN): Promise<number> {
-  const viewBox = frame(label).chart.element().getAttribute('viewBox') ?? '';
+  const viewBox = chartSvg(frame(label).chart.element()).getAttribute('viewBox') ?? '';
   return Number(viewBox.split(' ')[2]);
 }
 
@@ -229,7 +230,7 @@ describe('the publish frame', () => {
     await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
     await expect.element(hint).not.toBeInTheDocument();
     // Drawn at zoom 1: the chart takes the 320 px it was laid out at.
-    expect(chart.element().getBoundingClientRect().width).toBe(320);
+    expect(chartSvg(chart.element()).getBoundingClientRect().width).toBe(320);
   });
 
   it('shows the static fallback until the section’s entrance ends, then draws the chart', async () => {

@@ -79,7 +79,7 @@ describe('the publish downloads', () => {
     expect(text.startsWith('<svg')).toBe(true);
     const { document } = new Window();
     document.body.innerHTML = text;
-    const chart = document.querySelector('svg[role="img"]');
+    const chart = document.querySelector('[role="img"]')?.closest('svg');
     expect(chart?.getAttribute('viewBox')?.split(' ').slice(0, 3)).toEqual([
       '0',
       '0',

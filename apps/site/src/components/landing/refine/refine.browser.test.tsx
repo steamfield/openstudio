@@ -17,6 +17,7 @@ import {
 } from '../../../landing/refine';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
+import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
   preferReducedMotion,
@@ -450,7 +451,7 @@ describe('the refine demo', () => {
     ).documentElement;
     await expect
       .poll(() => ({
-        live: Math.round(chart.element().getBoundingClientRect().height),
+        live: Math.round(chartSvg(chart.element()).getBoundingClientRect().height),
         still: Number(still.getAttribute('viewBox')?.split(' ')[3]),
       }))
       .toEqual({ live: height, still: height });

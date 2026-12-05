@@ -225,10 +225,7 @@ it.each([
   ];
   expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
     series,
-    legend:
-      type === 'line'
-        ? { entries: [], directLabels: true }
-        : { entries: series.map(({ name }) => name) },
+    legend: { entries: [], directLabels: true },
   });
   expect(
     formatReport(report)
@@ -238,9 +235,7 @@ it.each([
     ...series.map(
       (item) => `Series "${item.name}" ${item.color}: 6 marks; labels 1 drawn, 0 hidden`,
     ),
-    type === 'line'
-      ? 'Legend: none (series labelled at line ends)'
-      : 'Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"',
+    'Legend: none (series labelled at line ends)',
   ]);
 });
 

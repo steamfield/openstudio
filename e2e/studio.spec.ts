@@ -30,14 +30,14 @@ import { exportAs } from './support/publish';
 import { goToTab } from './support/steps';
 
 /**
- * The chart's own SVG: the OpenChart drawing named for the chart. The role and name match the
- * keyboard reader too, so the tag narrows it to the drawing.
+ * The chart's own SVG: the one holding the OpenChart drawing named for the chart. The role and
+ * name match the keyboard reader too, so the tag narrows it to the drawing.
  */
 function chartSvg(page: Page) {
   // The paper stays mounted, hidden, in the Data step, where specs still read the viewBox.
   return paper(page)
-    .getByRole('img', { name: /chart showing/, includeHidden: true })
-    .and(page.locator('svg'));
+    .locator('svg')
+    .filter({ has: page.getByRole('img', { name: /chart showing/, includeHidden: true }) });
 }
 
 test.beforeEach(async ({ page }, info) => {
