@@ -14,7 +14,7 @@ export interface TransformRead {
   path: string;
   /** Whether the transform reads the column as numbers (a calculate operand, a sum, a diff). */
   numeric: boolean;
-  /** False for a name the transform carries but ignores (a window `rank`'s field). */
+  /** False for a name the transform carries but ignores (an analytic `rank`'s field). */
   used: boolean;
 }
 
