@@ -10,6 +10,7 @@ import { prepareProject, type StudioProject, sourceIdentityField } from '../proj
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
+import { isDerive } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
 import { renameColumn } from '../rename-column';
 import { chartColumns } from '../shipped-data';
@@ -113,10 +114,11 @@ function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
 /**
  * Whether hiding a column `step` reads would not keep its values out of the prepared rows. A
  * Columns-owned step reads the column for the chart, and a stack moves the folded values into its
- * value column, where hidden columns are no longer looked for.
+ * value column, where hidden columns are no longer looked for. A derive can copy values into a
+ * new column.
  */
 function dropsHiddenColumnLate(step: RecipeStep): boolean {
-  return step.owner === 'columns' || step.kind === 'stack';
+  return step.owner === 'columns' || step.kind === 'stack' || isDerive(step);
 }
 
 /** "Column N" with the lowest N past the data column count that no source key has. */
@@ -238,7 +240,7 @@ export function deleteSourceColumn(
  * The project with `columns[column].hidden` set, so the column stays in the source and the grid
  * but leaves the prepared rows. Showing removes the flag. A Data step's filter may still read a
  * hidden column, since hidden columns leave after the recipe runs.
- * @throws {OperationRefusedError} When hiding a column the chart, a Columns-owned step or a stack
+ * @throws {OperationRefusedError} When hiding a column the chart, a Columns-owned step, a derive or a stack
  * step reads (the stack moves its values into the value column, past where hidden columns are
  * dropped), with the sentences of `data.deleteColumn`.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.

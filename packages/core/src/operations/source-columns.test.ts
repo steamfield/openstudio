@@ -7,7 +7,8 @@ import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
-import type { OperationName } from './types';
+import { setColumnHidden } from './source-columns';
+import { type OperationName, OperationRefusedError } from './types';
 
 /** Row identities row-1, row-2 and on, so rows can be compared in full. */
 function counter(): () => string {
@@ -274,4 +275,22 @@ describe('data.deleteColumn', () => {
         'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
     });
   });
+});
+
+it('refuses hiding a source column a derive step reads', () => {
+  const base = filteredPublication();
+  const project = { ...base, source: base.source.map((row) => ({ ...row, Salary: 50000 })) };
+  const derive: RecipeStep = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'Salary', value: 1 }, as: 'adjusted' },
+  };
+  expect(() =>
+    setColumnHidden({ ...project, recipe: [derive] }, { column: 'Salary', hidden: true }),
+  ).toThrowError(
+    new OperationRefusedError(
+      'Salary is used by the recipe step “Derived: adjusted = Salary + 1”. Remove that step first.',
+    ),
+  );
 });

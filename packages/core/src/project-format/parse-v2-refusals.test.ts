@@ -127,3 +127,23 @@ it('re-derives an inherited name stored as chartType', () => {
   const saved = withFields({ chartType: 'toString' });
   expect(parseEnvelope(saved)).toEqual({ ...saved, chartType: 'line' });
 });
+
+it('enforces derive tail order in saved files', () => {
+  const derive = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'revenue', value: 1 }, as: 'adjusted' },
+  };
+  const onOutput = { ...sortStep, by: [{ column: 'adjusted', direction: 'ascending' }] };
+  for (const recipe of [
+    [derive, filterStep],
+    [derive, sortStep],
+  ]) {
+    expect(() => parseEnvelope(withFields({ recipe }))).toThrowError(
+      new ProjectFormatError('Derived steps come last in the recipe.'),
+    );
+  }
+  const recipe = [filterStep, derive, onOutput];
+  expect(parseEnvelope(withFields({ recipe })).recipe).toEqual(recipe);
+});
