@@ -124,7 +124,7 @@ export type ParsedTransform =
   | FoldTransform
   | DownsampleTransform;
 
-const ANALYTIC_KEY = Object.keys({ window: true })[0];
+const ANALYTIC_KEY = Object.keys({ window: true })[0] as keyof { window: true };
 function calculate(value: unknown, path: string): CalculateTransform['calculate'] {
   const input = at(value, path, readObject);
   const op = choice(input.op, `${path}.op`, ARITHMETIC);
@@ -186,14 +186,16 @@ function binParameters(value: unknown, path: string): BinTransform['bin'] {
     throw new OperationInputError(`“${path}.step” must be positive.`);
   if (maxbins !== undefined && (!Number.isInteger(maxbins) || maxbins < 1))
     throw new OperationInputError(`“${path}.maxbins” must be a positive integer.`);
+  const nice = input.nice === undefined ? undefined : at(input.nice, `${path}.nice`, readBoolean);
+  const scaleType =
+    input.scaleType === undefined
+      ? undefined
+      : choice(input.scaleType, `${path}.scaleType`, ['linear', 'log']);
   const bin: Exclude<BinTransform['bin'], true> = {
-    step,
-    maxbins,
-    nice: input.nice === undefined ? undefined : at(input.nice, `${path}.nice`, readBoolean),
-    scaleType:
-      input.scaleType === undefined
-        ? undefined
-        : choice(input.scaleType, `${path}.scaleType`, ['linear', 'log']),
+    ...(step === undefined ? {} : { step }),
+    ...(maxbins === undefined ? {} : { maxbins }),
+    ...(nice === undefined ? {} : { nice }),
+    ...(scaleType === undefined ? {} : { scaleType }),
   };
   if (input.extent !== undefined) {
     const extent = list(input.extent, `${path}.extent`);
@@ -206,19 +208,17 @@ function binParameters(value: unknown, path: string): BinTransform['bin'] {
   return bin;
 }
 
+function frameBound(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isInteger(value));
+}
+
 function frame(value: unknown, path: string): NonNullable<WindowTransform['frame']> {
   const bounds = list(value, path);
-  if (
-    bounds.length !== 2 ||
-    bounds.some(
-      (bound) => bound !== null && (typeof bound !== 'number' || !Number.isInteger(bound)),
-    )
-  )
+  const [start, end] = bounds;
+  if (bounds.length !== 2 || !frameBound(start) || !frameBound(end))
     throw new OperationInputError(`“${path}” must contain two integers or nulls.`);
-  const start = bounds[0] === null ? null : number(bounds[0], `${path}[0]`);
-  const end = bounds[1] === null ? null : number(bounds[1], `${path}[1]`);
   if (start !== null && end !== null && start > end)
-    throw new OperationInputError(`“${path}” must increase.`);
+    throw new OperationInputError(`“${path}” must start at or before its end.`);
   return [start, end];
 }
 
@@ -228,7 +228,11 @@ function downsample(value: unknown, path: string): DownsampleTransform {
   if (!Number.isInteger(points) || points < 3)
     throw new OperationInputError(`“${path}.points” must be an integer of at least 3.`);
   const x = text(input.x, `${path}.x`);
-  const y = typeof input.y === 'string' ? text(input.y, `${path}.y`) : names(input.y, `${path}.y`);
+  if (typeof input.y !== 'string' && !Array.isArray(input.y))
+    throw new OperationInputError(
+      `“${path}.y” must be a nonempty string or a nonempty list of nonempty strings.`,
+    );
+  const y = typeof input.y === 'string' ? input.y : names(input.y, `${path}.y`);
   if (!x.trim()) throw new OperationInputError(`“${path}.x” must be a nonempty string.`);
   if (
     (typeof y === 'string' ? [y] : y).length === 0 ||
@@ -242,23 +246,31 @@ function downsample(value: unknown, path: string): DownsampleTransform {
 }
 
 function analytic(input: Record<string, unknown>, path: string): WindowTransform {
+  const operations = list(input.window, `${path}.${ANALYTIC_KEY}`).map((item, index) => {
+    const itemPath = `${path}.${ANALYTIC_KEY}[${index}]`;
+    const value = at(item, itemPath, readObject);
+    const offset = optional(value.offset, `${itemPath}.offset`, number);
+    if (offset !== undefined && (!Number.isInteger(offset) || offset < 0))
+      throw new OperationInputError(`“${itemPath}.offset” must be a nonnegative integer.`);
+    return {
+      op: choice(value.op, `${itemPath}.op`, ANALYTICS),
+      field: text(value.field, `${itemPath}.field`),
+      as: text(value.as, `${itemPath}.as`),
+      ...(offset === undefined ? {} : { offset }),
+    };
+  });
+  const groupby = optional(input.groupby, `${path}.groupby`, names);
+  const bounds = optional(input.frame, `${path}.frame`, frame);
+  if (
+    bounds !== undefined &&
+    !operations.some(({ op }) => ['mean', 'sum', 'min', 'max', 'count'].includes(op))
+  )
+    throw new OperationInputError(`“${path}.frame” applies only to mean, sum, min, max and count.`);
   return {
-    window: list(input.window, `${path}.${ANALYTIC_KEY}`).map((item, index) => {
-      const itemPath = `${path}.${ANALYTIC_KEY}[${index}]`;
-      const value = at(item, itemPath, readObject);
-      const offset = optional(value.offset, `${itemPath}.offset`, number);
-      if (offset !== undefined && (!Number.isInteger(offset) || offset < 0))
-        throw new OperationInputError(`“${itemPath}.offset” must be a nonnegative integer.`);
-      return {
-        op: choice(value.op, `${itemPath}.op`, ANALYTICS),
-        field: text(value.field, `${itemPath}.field`),
-        as: text(value.as, `${itemPath}.as`),
-        ...(offset === undefined ? {} : { offset }),
-      };
-    }),
+    window: operations,
     sort: sort(input.sort, `${path}.sort`),
-    groupby: optional(input.groupby, `${path}.groupby`, names),
-    ...(input.frame === undefined ? {} : { frame: frame(input.frame, `${path}.frame`) }),
+    ...(groupby === undefined ? {} : { groupby }),
+    ...(bounds === undefined ? {} : { frame: bounds }),
   };
 }
 
@@ -293,11 +305,13 @@ export function parseTransform(
       aggregate: summaries(input.aggregate, `${path}.aggregate`),
       groupby: names(input.groupby, `${path}.groupby`),
     };
-  if (matched[0] === 'joinaggregate')
+  if (matched[0] === 'joinaggregate') {
+    const groupby = optional(input.groupby, `${path}.groupby`, names);
     return {
       joinaggregate: summaries(input.joinaggregate, `${path}.joinaggregate`),
-      groupby: optional(input.groupby, `${path}.groupby`, names),
+      ...(groupby === undefined ? {} : { groupby }),
     };
+  }
   if (matched[0] === 'fold')
     return { fold: names(input.fold, `${path}.fold`), as: optional(input.as, `${path}.as`, pair) };
   if (matched[0] === 'timeUnit') {
@@ -328,7 +342,7 @@ export function parseTransform(
       as: typeof input.as === 'string' ? input.as : pair(input.as, `${path}.as`),
     };
   if (matched[0] === 'downsample') return downsample(input.downsample, `${path}.downsample`);
-  if (matched[0] === 'window') return analytic(input, path);
+  if (matched[0] === ANALYTIC_KEY) return analytic(input, path);
   const exhausted: never = matched[0];
   return exhausted;
 }

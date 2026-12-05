@@ -148,7 +148,7 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
         minItems: 2,
         maxItems: 2,
         description:
-          'Row offsets; null is unbounded. A 12-row mean over monthly data with gaps is not a 12-month mean.',
+          'Row offsets [start, end] for mean, sum, min, max, count; null is unbounded; omitted is [null, 0]. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Count counts rows in the frame.',
       },
     },
     required: [...Object.keys({ window: true }), 'sort'],
@@ -159,8 +159,12 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
       timeUnit: { enum: TIME_UNITS },
       field: TEXT,
       as: TEXT,
-      utc: { type: 'boolean' },
-      output: { enum: ['value', 'start'] },
+      utc: { type: 'boolean', description: 'Reads dates as UTC.' },
+      output: {
+        enum: ['value', 'start'],
+        description:
+          'Start returns the period’s first date as YYYY-MM-DD; only with year, yearquarter, yearmonth, yearweek, yearmonthdate.',
+      },
     },
     required: ['timeUnit', 'field', 'as'],
   },
@@ -197,9 +201,11 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
     properties: {
       downsample: {
         type: 'object',
+        description:
+          'Thins each series to points rows with LTTB, keeping whole rows and the first, last and peak points; writes no columns. Points counts per groupby series and per y field.',
         properties: {
           points: { type: 'integer', minimum: 3 },
-          x: { type: 'string', minLength: 1 },
+          x: { type: 'string', minLength: 1, description: 'A number or ISO date column.' },
           y: {
             anyOf: [
               { type: 'string', minLength: 1 },

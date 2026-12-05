@@ -5,11 +5,18 @@ import { OperationInputError } from '../operations/types';
 import { parseTransform, ROW_PRESERVING_KEYS } from './transform-parse';
 import { columnsAfterTransform, transformReads, transformWrites } from './transforms';
 
-const read = (field: string, path: string, numeric = false, used = true) => ({
+const read = (
+  field: string,
+  path: string,
+  numeric = false,
+  used = true,
+  numericOrDate = false,
+) => ({
   field,
   path: `step.${path}`,
   numeric,
   used,
+  numericOrDate,
 });
 const columns = new Set(['group', 'x', 'y', 'dummy']);
 
@@ -114,7 +121,7 @@ it.each<{
     name: 'downsample',
     step: { downsample: { points: 3, x: 'x', y: ['y', 'dummy'], groupby: ['group'] } },
     reads: [
-      read('x', 'downsample.x'),
+      read('x', 'downsample.x', false, true, true),
       read('y', 'downsample.y[0]', true),
       read('dummy', 'downsample.y[1]', true),
       read('group', 'downsample.groupby[0]'),

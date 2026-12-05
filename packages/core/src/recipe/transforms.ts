@@ -19,6 +19,8 @@ export interface TransformRead {
   path: string;
   /** Whether the transform reads the column as numbers (a calculate operand, a sum, a diff). */
   numeric: boolean;
+  /** Whether the column must contain numbers or dates. */
+  numericOrDate: boolean;
   /** False for a name the transform carries but ignores (an analytic `rank`'s field). */
   used: boolean;
 }
@@ -31,6 +33,8 @@ export interface TransformWrite {
   /** The type the written values have when the transform fixes it ('number' for a sum); undefined to infer from the rows. */
   type?: FieldType;
 }
+
+const ANALYTIC_KEY = Object.keys({ window: true })[0] as keyof { window: true };
 
 const OP_INFO: Record<
   WindowOp | AggregateOp,
@@ -79,7 +83,7 @@ export function transformReads(transform: Transform, path: string): TransformRea
     const { x, y, groupby } = transform.downsample;
     const ys = typeof y === 'string' ? [y] : y;
     return [
-      read(x, `${path}.downsample.x`),
+      read(x, `${path}.downsample.x`, false, true, true),
       ...ys.map((field, i) =>
         read(field, `${path}.downsample.y${typeof y === 'string' ? '' : `[${i}]`}`, true),
       ),
@@ -90,9 +94,9 @@ export function transformReads(transform: Transform, path: string): TransformRea
     return summaryReads(transform.aggregate, 'aggregate', transform.groupby, path);
   if ('joinaggregate' in transform)
     return summaryReads(transform.joinaggregate, 'joinaggregate', transform.groupby, path);
-  if ('window' in transform)
+  if (ANALYTIC_KEY in transform)
     return [
-      ...summaryReads(transform.window, 'window', transform.groupby, path),
+      ...summaryReads(transform.window, ANALYTIC_KEY, transform.groupby, path),
       ...transform.sort.map((key, i) => read(key.field, `${path}.sort[${i}].field`)),
     ];
   const exhausted: never = transform;
@@ -115,8 +119,14 @@ function summaryReads(
   ];
 }
 
-function read(field: string, path: string, numeric = false, used = true): TransformRead {
-  return { field, path, numeric, used };
+function read(
+  field: string,
+  path: string,
+  numeric = false,
+  used = true,
+  numericOrDate = false,
+): TransformRead {
+  return { field, path, numeric, used, numericOrDate };
 }
 
 function predicateReads(predicate: FilterPredicate, path: string): TransformRead[] {
@@ -171,7 +181,7 @@ export function transformWrites(transform: Transform): TransformWrite[] {
   if ('downsample' in transform) return [];
   if ('aggregate' in transform) return summaryWrites(transform.aggregate);
   if ('joinaggregate' in transform) return summaryWrites(transform.joinaggregate);
-  if ('window' in transform) return summaryWrites(transform.window);
+  if (ANALYTIC_KEY in transform) return summaryWrites(transform.window);
   const exhausted: never = transform;
   void exhausted;
   return [];

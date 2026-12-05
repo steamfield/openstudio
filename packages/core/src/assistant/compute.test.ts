@@ -439,9 +439,7 @@ it('previews a rolling mean over rows', () => {
       },
     ],
   };
-  expect(parseComputeInput(input)).toEqual({
-    transforms: [{ ...input.transforms[0], groupby: undefined }],
-  });
+  expect(parseComputeInput(input)).toStrictEqual(input);
   expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
   expect(computeRows(project, input, { sendRows: true })).toEqual({
     columns: ['Month', 'Visits', 'Average'],
@@ -471,7 +469,7 @@ it.each([
       sort: [{ field: 'Month' }],
       frame: [1, -1],
     },
-    '“transforms[0].frame” must increase.',
+    '“transforms[0].frame” must start at or before its end.',
   ],
   [
     {
@@ -480,6 +478,46 @@ it.each([
       frame: [0, 1.5],
     },
     '“transforms[0].frame” must contain two integers or nulls.',
+  ],
+  [
+    { timeUnit: 'year', field: 'Month', as: 'Year', utc: 'yes' },
+    '“transforms[0].utc” must be true or false.',
+  ],
+  [
+    { timeUnit: 'year', field: 'Month', as: 'Year', output: 'other' },
+    '“transforms[0].output” must be one of value, start.',
+  ],
+  [
+    { downsample: { points: 2.5, x: 'Month', y: 'Visits' } },
+    '“transforms[0].downsample.points” must be an integer of at least 3.',
+  ],
+  [
+    { downsample: { points: 3, x: '', y: 'Visits' } },
+    '“transforms[0].downsample.x” must be a nonempty string.',
+  ],
+  [
+    { downsample: { points: 3, x: '   ', y: 'Visits' } },
+    '“transforms[0].downsample.x” must be a nonempty string.',
+  ],
+  [
+    { downsample: { points: 3, x: 'Month', y: ['Visits', ' '] } },
+    '“transforms[0].downsample.y” must be a nonempty string or a nonempty list of nonempty strings.',
+  ],
+  [
+    { downsample: { points: 3, x: 'Month', y: 42 } },
+    '“transforms[0].downsample.y” must be a nonempty string or a nonempty list of nonempty strings.',
+  ],
+  [
+    { downsample: { points: 3, x: 'Month', y: 'Visits', groupby: 'Month' } },
+    '“transforms[0].downsample.groupby” must be an array.',
+  ],
+  [
+    {
+      window: [{ op: 'lag', field: 'Visits', as: 'Prior' }],
+      sort: [{ field: 'Month' }],
+      frame: [0, 0],
+    },
+    '“transforms[0].frame” applies only to mean, sum, min, max and count.',
   ],
 ])('refuses invalid transform input %s', (transform, sentence) => {
   expect(() => parseComputeInput({ transforms: [transform] })).toThrowError(
@@ -559,4 +597,67 @@ it('refuses period starts for a non-truncating unit', () => {
       '“transforms[0].output” needs a truncating time unit when set to start.',
     ),
   );
+});
+
+it.each([
+  { window: [{ op: 'lag', field: 'Visits', as: 'Prior' }], sort: [{ field: 'Month' }] },
+  { joinaggregate: [{ op: 'mean', field: 'Visits', as: 'Average' }] },
+  { bin: {}, field: 'Visits', as: 'Bin' },
+  { bin: { step: 2, maxbins: 5, nice: false, scaleType: 'linear' }, field: 'Visits', as: 'Bin' },
+])('preserves the keys of a parsed transform %s', (transform) => {
+  const input = { transforms: [transform] };
+  expect(parseComputeInput(input)).toStrictEqual(input);
+});
+
+it('refuses a text downsample x column', () => {
+  const project = withRows([
+    { Month: 'Jan', Visits: 2 },
+    { Month: 'Feb', Visits: 6 },
+  ]);
+  expect(() =>
+    computeRows(
+      project,
+      { transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }] },
+      { sendRows: true },
+    ),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0].downsample.x” requires a number or date column; “Month” has type text.',
+    ),
+  );
+});
+
+it('accepts a date downsample x column', () => {
+  const project = withRows([
+    { Month: '2024-01-01', Visits: 2 },
+    { Month: '2024-02-01', Visits: 6 },
+  ]);
+  expect(
+    computeRows(
+      project,
+      { transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }] },
+      { sendRows: true },
+    ),
+  ).toEqual({
+    columns: ['Month', 'Visits'],
+    rows: [
+      { Month: '2024-01-01', Visits: 2 },
+      { Month: '2024-02-01', Visits: 6 },
+    ],
+    totalRows: 2,
+    truncated: false,
+  });
+});
+
+it('accepts equal frame bounds for a frame operation', () => {
+  const input = {
+    transforms: [
+      {
+        window: [{ op: 'count', field: 'Visits', as: 'Count' }],
+        sort: [{ field: 'Month' }],
+        frame: [0, 0],
+      },
+    ],
+  };
+  expect(parseComputeInput(input)).toStrictEqual(input);
 });
