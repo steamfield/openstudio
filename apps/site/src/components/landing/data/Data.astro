@@ -14,10 +14,7 @@ import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endData, pickedChart, readPaste } from './data-state';
 import { DataDemo } from './DataDemo';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
+import '../../shared/chart-fonts';
 
 const end = endData();
 const chart = pickedChart(readPaste(end.text), end.picked, end);

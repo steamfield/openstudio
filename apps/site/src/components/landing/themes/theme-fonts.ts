@@ -6,10 +6,7 @@
  * measured with. Each render's first family must be its entry here
  * (themes.test.ts), and each entry must load (themes.browser.test.tsx).
  */
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
+import '../../shared/chart-fonts';
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-500.css';
 import '@fontsource/nunito/latin-600.css';
