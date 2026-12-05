@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phases 1 to 4 tagged; final review fixes running.
+Progress: phases 1 to 4 tagged; final review and fix review fixed; awaiting approval to merge to main.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -413,3 +413,6 @@ Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly 
 - 2/a q1: a summary without a period keeps today's identity (the single aggregate), so saved row identities don't change; the transforms array is the identity only with a period. run.test.ts joins lane a's Owns for the return-shape assertion.
 - 2/c lane review: withSortStep left an existing sort on the wrong side of the tail (both ways); moveRefusal let a tail sort leave the tail and a test pinned it; the tail clamp and the summary-sort branch had no failing tests; test placement and fixtures. Fixes running.
 - 2/d lane review: quoted 'window' failed core-boundary; parser left undefined-valued keys (would break derive isFields' deep-equal); downsample x took text columns (decided: TransformRead gains `numericOrDate`); frame accepted with non-frame ops; schema descriptions; refusal rows. Fixes running. For lane b: an untyped write (lag, lead, first_value) takes the read column's type from `before.fields`, not number.
+- Phase 4 lane review: test compared dates only, downloaded before the step landed, README row missed running windows and group totals, perf script didn't check its output. Fixed in 4ed5c5d.
+- Final review: 9 findings, all fixed (ds-final, merged 2231ff3): colliding renames, held broken chains dropping outputs from checks, removal refusals naming the reader, hidden reads refused for saved files, newer derive fields as NewerProjectError, recipe parser returns Result, three browser tests tightened. The gate then caught the newer-writer check refusing every known kind; narrowed to derive steps (d4f0102), since a damaged sort is not a newer feature.
+- Fix review: a no-op rename of a summarized column was refused, and a held step that the proposed recipe no longer breaks skipped its type checks (and saved a file that wouldn't reopen). Held now means broken in both recipes; the writer check skips names already in the source. Dead `keepsBrokenSteps` and `checkRecipeFields` removed. Each new test seen failing with its fix reverted.

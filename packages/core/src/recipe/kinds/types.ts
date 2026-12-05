@@ -72,7 +72,7 @@ export interface StepKind<S extends RecipeStep> {
   /**
    * The columns, field metadata and identity after the step; its columns are `columns`'.
    * @throws {ProjectFormatError} With the kind's sentence when the step reads a column missing
-   *   from `before.columns` or writes a name it may not (the sentences `checkRecipeFields` gives today).
+   *   from `before.columns` or writes a name it may not (the sentences `recipeShape` gives).
    */
   after(step: S, before: StepShape, context: StepContext): StepShape;
   /**

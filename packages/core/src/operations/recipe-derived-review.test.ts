@@ -191,3 +191,28 @@ it('removes an unread derive output', () => {
     'Remove the step “Derived: Margin = Rate − Cost”',
   );
 });
+
+it('renames a summarized column to its own name', () => {
+  const summarized = run(base, 'data.setSummary', {
+    groupby: ['Region'],
+    field: 'Rate',
+    op: 'sum',
+  });
+  if (!summarized.ok) throw new Error(summarized.message);
+  const result = run(summarized.project, 'data.renameColumn', { column: 'Rate', name: 'Rate ' });
+  expect(result).toEqual({ ok: true, label: 'Rename Rate to Rate', project: summarized.project });
+});
+
+it('checks a step moved above a held step it no longer leaves broken', () => {
+  const start = heldChain();
+  const added = run(start, 'recipe.derive', {
+    transform: { window: [{ op: 'lag', field: 'Region', as: 'Cost' }], sort: [] },
+  });
+  if (!added.ok) throw new Error(added.message);
+  const lag = added.project.recipe.at(-1);
+  expect(run(added.project, 'recipe.moveStep', { id: lag?.id, to: 0 })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Cost must be a number column for this derived step.',
+  });
+});

@@ -53,25 +53,18 @@ export function recipeShape(
 }
 
 /**
- * Checks that each recipe step reads available columns and writes allowed names.
- * @throws ProjectFormatError with the step kind's refusal sentence.
- * @throws TypeError when a stacked cell cannot be converted to text to infer its type.
- */
-export function checkRecipeFields(
-  source: DataRow[],
-  recipe: readonly RecipeStep[],
-  fields?: FieldMeta,
-): void {
-  recipeShape(source, recipe, fields);
-}
-
-/**
- * Checks a proposed recipe while retaining the columns and metadata of held broken steps.
+ * Checks a proposed recipe while retaining the columns and metadata of held broken steps: steps
+ * broken in the project's recipe that the proposed recipe still leaves broken.
  * @throws ProjectFormatError when a new or edited step reads incompatible fields or writes an invalid name.
  * @throws TypeError when a cell cannot be converted to text to infer its type.
  */
 export function proposedRecipeShape(project: StudioProjectV2, recipe: readonly RecipeStep[]) {
-  const held = new Set(brokenSteps(project.source, project.recipe).map(({ step }) => step));
+  const stillBroken = new Set(brokenSteps(project.source, recipe).map(({ step }) => step));
+  const held = new Set(
+    brokenSteps(project.source, project.recipe)
+      .map(({ step }) => step)
+      .filter((step) => stillBroken.has(step)),
+  );
   return recipeShape(
     project.source,
     recipe,

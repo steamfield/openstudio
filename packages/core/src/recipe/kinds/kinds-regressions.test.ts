@@ -8,7 +8,7 @@ import { newProject } from '../../project';
 import { isRecipeStep } from '../../project-format/recipe-step';
 import { brokenSteps } from '../broken';
 import { runRecipe } from '../run';
-import { checkRecipeFields } from '../step-fields';
+import { recipeShape } from '../step-fields';
 import type { RecipeStep } from '../types';
 import type { StepOf } from './types';
 
@@ -65,7 +65,7 @@ describe('registry callers', () => {
         by: [{ column: identity, direction: 'ascending' }],
       },
     ];
-    expect(checkRecipeFields(rows, recipe)).toBeUndefined();
+    expect(() => recipeShape(rows, recipe)).not.toThrow();
     expect(brokenSteps(rows, recipe)).toEqual([]);
     const { Apple: _apple, Meta: _meta, ...kept } = rows[0];
     const expectedRows = [{ ...kept, company: 'Meta', revenue: 7, [identity]: identityValue }];
@@ -137,7 +137,7 @@ describe('registry callers', () => {
         _studioStack: { type: 'text', role: 'identity' },
       },
     });
-    expect(() => checkRecipeFields(rows, recipe)).toThrow(TypeError);
+    expect(() => recipeShape(rows, recipe)).toThrow(TypeError);
   });
 
   it('reports a broken sum once and recognizes its measure only after that step', () => {

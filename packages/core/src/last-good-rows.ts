@@ -6,7 +6,6 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { StudioProjectV2 } from './project-format/types';
-import { brokenSteps } from './recipe/broken';
 import { kindOf } from './recipe/kinds';
 import type { RecipeStep } from './recipe/types';
 import { chartColumns } from './shipped-data';
@@ -66,17 +65,4 @@ function columnsGoneFromSource(project: StudioProjectV2, recipe: readonly Recipe
 export function lastGoodRows(project: StudioProjectV2, recipe: readonly RecipeStep[]): DataRow[] {
   const dropped = new Set([...hiddenColumns(project), ...columnsGoneFromSource(project, recipe)]);
   return withoutColumns(project.spec.data, dropped);
-}
-
-/**
- * Whether each broken step and its preceding recipe are held unchanged by the project.
- * Source changes can keep last good rows; recipe edits that break a later step are refused.
- */
-export function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[]): boolean {
-  const broken = brokenSteps(project.source, recipe);
-  if (!broken.length) return false;
-  return broken.every(({ step }) => {
-    const end = recipe.indexOf(step) + 1;
-    return JSON.stringify(recipe.slice(0, end)) === JSON.stringify(project.recipe.slice(0, end));
-  });
 }

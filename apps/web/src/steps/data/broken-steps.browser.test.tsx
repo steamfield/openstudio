@@ -189,6 +189,7 @@ test('a saved derive step lists multiple taken output names', async () => {
     {
       ...prepared,
       source: prepared.source.map((row) => ({ ...row, Margin: null, Cost: null })),
+      sourceFields: { ...prepared.sourceFields, Margin: { type: 'text' }, Cost: { type: 'text' } },
     },
     'document.rename',
     { title: 'Taken outputs' },
@@ -219,6 +220,7 @@ test('a taken derive output remains marked when replacement also drops an input'
     {
       ...line,
       source: line.source.map((row) => ({ ...row, Margin: null })),
+      sourceFields: { ...line.sourceFields, Margin: { type: 'text' } },
     },
     'document.rename',
     { title: 'Taken margin' },

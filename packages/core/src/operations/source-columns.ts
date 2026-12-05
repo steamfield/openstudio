@@ -85,11 +85,13 @@ function checkedHeading(project: StudioProject, name: string, renaming?: string)
   const taken = sourceKeys(project.source).filter((key) => key !== renaming);
   if (!heading || taken.includes(heading)) throw new OperationRefusedError(HEADING_SENTENCE);
   if (RESERVED_HEADINGS.has(heading)) throw new OperationRefusedError(RESERVED_SENTENCE);
-  const writer = project.recipe.find((step) =>
-    kindOf(step)
-      .writes(step, { source: project.source, stackKeys: new Set<string>() })
-      .includes(heading),
-  );
+  const writer = sourceKeys(project.source).includes(heading)
+    ? undefined
+    : project.recipe.find((step) =>
+        kindOf(step)
+          .writes(step, { source: project.source, stackKeys: new Set<string>() })
+          .includes(heading),
+      );
   if (writer)
     throw new OperationRefusedError(
       `${heading} is written by the recipe step “${stepLabel(writer)}”. Choose another name.`,
