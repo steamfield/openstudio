@@ -87,6 +87,7 @@ export function clientAddress(c: Context, site: Site | undefined): string
 
 ### Phase 1: public URL mode in the server (MVP)
 
+Scaffold: 05f933d2331b6cf5059d0daccfd0f96ef3a1df4b
 Demo: `OPENSTUDIO_PUBLIC_URL=https://charts.localtest.me bun apps/api/src/main.ts local /tmp/os-demo --no-open`, then `curl -H 'Host: charts.localtest.me'` through sign-in, a cookie and a chart write. `curl -H 'Host: evil.test'` gets the 421 page.
 Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsing and start lines, `tests/public-mode.test.ts` covers a real listener through `harness.startLocal`):
 - The env public URL sets the site, and token mode turns on. The `--public-url` flag wins over the env.
@@ -113,8 +114,8 @@ Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsin
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/main.ts, apps/api/tests/public-config-regressions.test.ts | contracts, apps/api/src/token.ts | apps/api/tests/public-config.test.ts, apps/api/tests/cli.test.ts | gpt-6.1-sol | pending | | config tests and cli tests pass |
-| b | M | apps/api/src/guards.ts, apps/api/src/sign-in.ts, apps/api/src/token-limit.ts, apps/api/src/app.ts, apps/api/tests/public-mode-regressions.test.ts | contracts, apps/api/src/assets.ts | apps/api/tests/public-mode.test.ts, apps/api/tests/token-flag.test.ts | gpt-6.1-sol | pending | | public-mode and token-flag tests pass |
+| a | M | apps/api/src/main.ts, apps/api/tests/public-config-regressions.test.ts | contracts, apps/api/src/token.ts | apps/api/tests/public-config.test.ts, apps/api/tests/cli.test.ts | gpt-6.1-sol | running | foreman/docker-1a | config tests and cli tests pass |
+| b | M | apps/api/src/guards.ts, apps/api/src/sign-in.ts, apps/api/src/token-limit.ts, apps/api/src/app.ts, apps/api/tests/public-mode-regressions.test.ts | contracts, apps/api/src/assets.ts | apps/api/tests/public-mode.test.ts, apps/api/tests/token-flag.test.ts | gpt-6.1-sol | running | foreman/docker-1b | public-mode and token-flag tests pass |
 
 #### Lane a brief
 
