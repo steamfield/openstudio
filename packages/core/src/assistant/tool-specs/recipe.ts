@@ -1,4 +1,5 @@
 /** Describes row filters, sorting, stacking and recipe step order. */
+import { ROW_PRESERVING_KEYS } from '../../recipe/transform-parse';
 import { TRANSFORM_SHAPES } from '../compute-schema';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
@@ -38,7 +39,7 @@ const condition: JsonSchema = {
 export const recipeToolSpecs: ToolSpecs = {
   'recipe.derive': {
     description:
-      'Save one calculate, window, joinaggregate, bin or downsample transform at the recipe end, or edit it by id. Outputs need new names. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Downsample points counts per series; y names the value column.',
+      'Save one row-preserving transform (a calculated column, a running or rolling value, a group total, bins or thinning) at the recipe end, or edit it by id. Outputs need new names. Frames count rows: a 12-row mean over monthly data with gaps is not a 12-month mean. Downsample points counts per series; y names the value column.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -46,13 +47,10 @@ export const recipeToolSpecs: ToolSpecs = {
         id: stepId,
         transform: {
           type: 'object',
-          oneOf: [
-            { ...TRANSFORM_SHAPES.calculate, additionalProperties: false },
-            { ...TRANSFORM_SHAPES.window, additionalProperties: false },
-            { ...TRANSFORM_SHAPES.joinaggregate, additionalProperties: false },
-            { ...TRANSFORM_SHAPES.bin, additionalProperties: false },
-            { ...TRANSFORM_SHAPES.downsample, additionalProperties: false },
-          ],
+          oneOf: ROW_PRESERVING_KEYS.map((key) => ({
+            ...TRANSFORM_SHAPES[key],
+            additionalProperties: false,
+          })),
         },
       },
       required: ['transform'],
