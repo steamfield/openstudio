@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phases 1 to 3 tagged; phase 4 lane a running.
+Progress: phases 1 to 4 tagged; final review fixes running.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -372,12 +372,13 @@ Test cases (scaffold): none; each lane writes its own.
 
 Depends on: phase 3
 Scaffold: 9e65341 (no scaffold: the phase adds a test, a script and a doc edit)
+Tag: derived-data-phase-4
 
 Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly series; the recipe list shows "Derived: thinned to 250 points", Prepared rows shows 250, the chart redraws, and Remove restores 945.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | apps/web/src/assistant/derived-data.browser.test.tsx, scripts/perf-derived-data.ts, plans/README.md | contracts, apps/web/src/test/assistant.ts | | gpt-6.1-terra | running | foreman/ds-4a | the browser test passes and the perf script prints its timings |
+| a | S | apps/web/src/assistant/derived-data.browser.test.tsx, scripts/perf-derived-data.ts, plans/README.md | contracts, apps/web/src/test/assistant.ts | | gpt-6.1-terra | merged | foreman/ds-4a | the browser test passes and the perf script prints its timings |
 
 #### Lane a brief (phase 4)
 
