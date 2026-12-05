@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
 import { useMediaQuery } from '../../shared/use-media-query';
 import './themes.css';
 
@@ -37,8 +38,6 @@ type Props = {
   slide1?: ReactNode;
   slide2?: ReactNode;
 };
-
-const MOTION_QUERY = '(prefers-reduced-motion: no-preference)';
 
 /** How long each theme stays in focus before the carousel moves to the next, in milliseconds. */
 const THEMES_INTERVAL = 3000;
@@ -73,7 +72,7 @@ export function ThemesCarousel({
   // Bumped on every focus change, so the progress line restarts even when focus lands where it was.
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
-  const motion = useMediaQuery(MOTION_QUERY, false);
+  const motion = useMediaQuery(MOTION_OK_QUERY, false);
   const onScreen = useOnScreen(rootRef);
   const cycling = motion && !paused && onScreen;
 

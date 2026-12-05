@@ -19,6 +19,7 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
+import { preferReducedMotion } from '../../../test/landing-demo';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
@@ -267,13 +268,7 @@ describe('the agents demo', () => {
   });
 
   it('shows the finished session with no clock under reduced motion', async () => {
-    const original = window.matchMedia.bind(window);
-    const reduced = vi
-      .spyOn(window, 'matchMedia')
-      .mockImplementation((query) =>
-        original(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
-      );
-    onTestFinished(() => reduced.mockRestore());
+    preferReducedMotion();
     const screen = await renderDemo();
     await expectTurn(screen, 5);
     await expect.element(screen.jumps).not.toBeInTheDocument();

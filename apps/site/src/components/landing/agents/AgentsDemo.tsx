@@ -13,6 +13,7 @@
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
+import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useMediaQuery } from '../../shared/use-media-query';
 import { AgentChart } from './AgentChart';
@@ -23,8 +24,6 @@ import './agents.css';
 
 const session = buildAgentSession();
 const lastState = session.turns.at(-1)?.end ?? null;
-
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 type AgentsDemoProps = {
   /** The last turn's chart as build-time SVG (an Astro slot), for the server render. */
@@ -51,11 +50,11 @@ function FinishedSession({ children }: { children?: ReactNode }) {
 /** The chat beside the chart, and the fallback when nothing may play. */
 export function AgentsDemo({ children }: AgentsDemoProps) {
   const hydrated = useHydrated();
-  const reduced = useMediaQuery(REDUCED_MOTION, false);
+  const motionOk = useMediaQuery(MOTION_OK_QUERY, true);
   const stage = (view: DemoView<SessionBody>) => <AgentChart state={changeInView(session, view)} />;
   return (
     <div className="agents-demo">
-      {hydrated && !reduced ? (
+      {hydrated && motionOk ? (
         <AgentDemo
           className="agents-session"
           script={session.script}
