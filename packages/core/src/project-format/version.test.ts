@@ -58,6 +58,20 @@ describe('saved recipe kind refusals', () => {
     expect(error.message).toBe(`The recipe has a step of unknown kind “${kind}”.`);
   });
 
+  it('cuts a long unknown kind to its first 40 characters', () => {
+    const kind = `${'x'.repeat(40)}\n${'y'.repeat(200)}`;
+    const error = refusal(savedRecipe([{ kind }]));
+    expect(error.constructor).toBe(ProjectFormatError);
+    expect(error.message).toBe(`The recipe has a step of unknown kind “${'x'.repeat(40)}…”.`);
+  });
+
+  it('quotes an unknown kind of exactly 40 characters whole', () => {
+    const kind = 'k'.repeat(40);
+    expect(refusal(savedRecipe([{ kind }])).message).toBe(
+      `The recipe has a step of unknown kind “${kind}”.`,
+    );
+  });
+
   it('names the first unknown kind in recipe order', () => {
     const error = refusal(savedRecipe([{ kind: 'future' }, { kind: 'later' }], 'dev'));
     expect(error.constructor).toBe(ProjectFormatError);

@@ -1,6 +1,6 @@
 /**
  * The shape check for one saved recipe step: the shared envelope (id and owner) and each step
- * kind's own fields. Whole-recipe rules (one summary) stay with the envelope check in `parse.ts`.
+ * kind's own fields. Whole-recipe rules (one summary) are `checkStepOrder` in `recipe/order.ts`, which `parse.ts` calls.
  */
 
 import { STEP_KINDS } from '../recipe/kinds';

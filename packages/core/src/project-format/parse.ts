@@ -25,6 +25,12 @@ function isRecipe(recipe: unknown): recipe is RecipeStep[] {
   return isPlainObjectList(recipe) && recipe.every(isRecipeStep);
 }
 
+/** The saved kind as text, cut to 40 characters so a long value from a file stays readable. */
+function quotedKind(kind: unknown): string {
+  const text = String(kind);
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+}
+
 /**
  * Checks saved step kinds before their fields and cross-step order.
  * @throws NewerProjectError when a newer writer saved a kind this build does not read.
@@ -35,7 +41,9 @@ function checkRecipe(recipe: unknown, writtenBy: string): void {
     for (const step of recipe) {
       if (!isPlainObject(step) || isStepKind(step.kind)) continue;
       if (isNewerVersion(writtenBy, APP_VERSION)) throw new NewerProjectError(writtenBy);
-      throw new ProjectFormatError(`The recipe has a step of unknown kind “${String(step.kind)}”.`);
+      throw new ProjectFormatError(
+        `The recipe has a step of unknown kind “${quotedKind(step.kind)}”.`,
+      );
     }
   }
   if (!isRecipe(recipe))

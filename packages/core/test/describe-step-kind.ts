@@ -2,7 +2,7 @@
  * The shared contract test every step kind runs: what `after` says about columns matches what
  * `run` returns, `reads` names every column the step's output depends on, `writes` names columns
  * the output holds, and `isFields` accepts the step's own fields and refuses them with any one
- * field missing.
+ * required field missing.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
@@ -16,6 +16,8 @@ export interface StepKindCase<S extends RecipeStep> {
   name: string;
   step: S;
   source: DataRow[];
+  /** Kind fields the step may leave out (`isFields` still accepts it without each); every other field is required. */
+  optional?: readonly string[];
 }
 
 const ENVELOPE = new Set(['id', 'owner', 'kind']);
@@ -37,7 +39,7 @@ export function describeStepKind<K extends RecipeStep['kind']>(
 ): void {
   const stepKind = STEP_KINDS[kind];
   describe(`the ${kind} step kind`, () => {
-    for (const { name, step, source } of cases) {
+    for (const { name, step, source, optional = [] } of cases) {
       const context: StepContext = { source, stackKeys: new Set() };
       const before = { columns: new Set(source.flatMap(Object.keys)), fields: undefined };
 
@@ -62,14 +64,14 @@ export function describeStepKind<K extends RecipeStep['kind']>(
         for (const column of stepKind.writes(step, context)) expect(output).toContain(column);
       });
 
-      it(`${name}: isFields accepts the step and refuses it with any one field missing`, () => {
+      it(`${name}: isFields accepts the step and refuses it with any one required field missing`, () => {
         const fields = Object.fromEntries(
           Object.entries(step).filter(([key]) => !ENVELOPE.has(key)),
         );
         expect(stepKind.isFields(fields)).toBe(true);
         for (const key of Object.keys(fields)) {
           const { [key]: _dropped, ...missingOne } = fields;
-          expect(stepKind.isFields(missingOne), `without ${key}`).toBe(false);
+          expect(stepKind.isFields(missingOne), `without ${key}`).toBe(optional.includes(key));
         }
       });
     }

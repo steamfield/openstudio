@@ -31,7 +31,7 @@ export function groupsRows(step: RecipeStep): boolean {
  * key are not the source's (a summary or a stack). Never throws.
  */
 export function reshapesRows(recipe: readonly RecipeStep[]): boolean {
-  return recipe.some((step) => step.kind === 'summarize' || step.kind === 'stack');
+  return recipe.some((step) => groupsRows(step) || step.kind === 'stack');
 }
 
 /** Whether `step` is the stack Columns owns (RFC 05's multi-column Values). Never throws. */
@@ -55,7 +55,7 @@ export function checkStepOrder(recipe: readonly RecipeStep[]): void {
 export function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
   return indexAfterLast(
     recipe,
-    (step) => step.kind !== 'summarize' && (step.owner === 'data' || step.kind === 'stack'),
+    (step) => !groupsRows(step) && (step.owner === 'data' || step.kind === 'stack'),
   );
 }
 
@@ -66,20 +66,18 @@ export function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
  * @throws Never.
  */
 export function filterInsertIndex(recipe: readonly RecipeStep[]): number {
-  return indexAfterLast(recipe, (step) => step.kind !== 'summarize' && step.owner === 'data');
+  return indexAfterLast(recipe, (step) => !groupsRows(step) && step.owner === 'data');
 }
 
 /** Where a new Columns stack goes: at the summary, or at the end when there is none. Never throws. */
 export function columnsStackInsertIndex(recipe: readonly RecipeStep[]): number {
-  const summary = recipe.findIndex((step) => step.kind === 'summarize');
+  const summary = recipe.findIndex(groupsRows);
   return summary === -1 ? recipe.length : summary;
 }
 
 /** Where a new Data-owned stack goes: before the summary and the Columns stack, or last. Never throws. */
 export function dataStackInsertIndex(recipe: readonly RecipeStep[]): number {
-  const later = recipe.findIndex(
-    (candidate) => candidate.kind === 'summarize' || isColumnsStack(candidate),
-  );
+  const later = recipe.findIndex((candidate) => groupsRows(candidate) || isColumnsStack(candidate));
   return later === -1 ? recipe.length : later;
 }
 
@@ -110,7 +108,7 @@ export function sortInsertIndex(
   source: DataRow[],
 ): number {
   if (sortsSummaryOutput(recipe, by, source)) return recipe.length;
-  const later = recipe.findIndex((step) => step.kind === 'summarize' || isColumnsStack(step));
+  const later = recipe.findIndex((step) => groupsRows(step) || isColumnsStack(step));
   return later < 0 ? recipe.length : later;
 }
 
@@ -129,7 +127,7 @@ export function moveRefusal(
   const stackAt = moved.findIndex(isColumnsStack);
   if (stackAt < 0) return undefined;
   const misplaced = moved.some(
-    (step, index) => (step.kind === 'summarize') !== index > stackAt && index !== stackAt,
+    (step, index) => groupsRows(step) !== index > stackAt && index !== stackAt,
   );
   return misplaced ? MANAGED_IN_COLUMNS : undefined;
 }
