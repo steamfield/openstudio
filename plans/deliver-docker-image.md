@@ -88,6 +88,7 @@ export function clientAddress(c: Context, site: Site | undefined): string
 ### Phase 1: public URL mode in the server (MVP)
 
 Scaffold: fc154bdde83fbeba05996fc158fab60d7698749b
+Tag: docker-image-phase-1
 Demo: `OPENSTUDIO_PUBLIC_URL=https://charts.localtest.me bun apps/api/src/main.ts local /tmp/os-demo --no-open`, then `curl -H 'Host: charts.localtest.me'` through sign-in, a cookie and a chart write. `curl -H 'Host: evil.test'` gets the 421 page.
 Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsing and start lines, `tests/public-mode.test.ts` covers a real listener through `harness.startLocal`):
 - The env public URL sets the site, and token mode turns on. The `--public-url` flag wins over the env.
