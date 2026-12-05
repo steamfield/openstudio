@@ -7,6 +7,7 @@ import { dataOperations } from './data';
 import { documentOperations } from './document';
 import { layoutOperations } from './layout';
 import { publishOperations } from './publish';
+import { recipeDeriveOperations } from './recipe-derive';
 import { recipeFilterOperations } from './recipe-filter';
 import { recipeStackOperations } from './recipe-stack';
 import { recipeStepOperations } from './recipe-steps';
@@ -44,6 +45,7 @@ const AREA_OPERATIONS = [
   recipeFilterOperations,
   recipeStackOperations,
   recipeStepOperations,
+  recipeDeriveOperations,
   chartTypeOperations,
   columnOperations,
   refineChartOperations,

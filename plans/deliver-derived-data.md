@@ -206,6 +206,7 @@ Test cases (scaffold, read-only to lanes):
 ### Phase 2: summary period and the derive step in core
 
 Scaffold: b93f706
+Tag: derived-data-phase-2
 
 Depends on: phase 1
 Demo: `bun run test -- --project core packages/core/src/recipe packages/core/src/prepare-derive.test.ts packages/core/src/operations/data-recipe.test.ts`: a 945-row monthly project whose recipe ends in a derive step thinning to 250 points prepares 250 rows with the derived fields in `spec.fields`; "Summarized: mean of Rate by Date (quarter)" groups by UTC quarter starts. The `recipe.derive` operation lands in phase 3 (it needs the kind, the order rules and prepared fields together).
