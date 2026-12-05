@@ -9,9 +9,9 @@ import { prepareProject, type StudioProject } from '../project';
 import { isPlainObject, isPlainObjectList } from '../project-format/fields';
 import { cellText, columnFormat, readCell } from '../reading/cells';
 import type { ColumnFormat } from '../reading/types';
+import { conditionText } from '../recipe/condition-text';
 import { filterInsertIndex } from '../recipe/data-steps';
 import type { FilterRecipeStep } from '../recipe/filter';
-import { conditionText } from '../recipe/labels';
 import type { FilterCondition, FilterOp, RecipeStep } from '../recipe/types';
 import {
   callInput,
