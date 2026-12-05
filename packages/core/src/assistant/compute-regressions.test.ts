@@ -134,7 +134,7 @@ it.each([
     field: '“transforms[0].joinaggregate[0].field” must be text.',
     offset: '“transforms[0].window[0].offset” must be a nonnegative integer.',
     timeUnit:
-      '“transforms[0].timeUnit” must be one of year, quarter, month, week, day, dayofyear, date, hours, minutes, seconds, milliseconds, yearmonth, yearmonthdate, monthdate, hoursminutes.',
+      '“transforms[0].timeUnit” must be one of year, quarter, month, week, day, dayofyear, date, hours, minutes, seconds, milliseconds, yearquarter, yearweek, yearmonth, yearmonthdate, monthdate, hoursminutes.',
     'bin.step': '“transforms[0].bin.step” must be positive.',
     as: '“transforms[0].as” must contain two column names.',
   };

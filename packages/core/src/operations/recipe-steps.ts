@@ -7,7 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
-import { MANAGED_IN_COLUMNS, moveRefusal, sortInsertIndex } from '../recipe/order';
+import { MANAGED_IN_COLUMNS, moveRefusal, sortInsertIndex, tailStart } from '../recipe/order';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import {
   callInput,
@@ -75,9 +75,8 @@ function sortLabel({ by }: SetSortInput): string {
 }
 
 /**
- * `recipe` with its one sort step replaced in place, or a new one added: after the summary when
- * every key is in its output, else before the first summary or Columns-owned stack (so it sorts
- * the rows they read), else at the end; removed when `by` is empty.
+ * Replaces or inserts the sort according to `sortInsertIndex`, keeping an existing sort in place
+ * unless its new keys move it across the derive tail boundary. Empty keys remove it.
  * @param source - The source rows, which name a count summary's measure.
  */
 export function withSortStep(
@@ -95,6 +94,12 @@ export function withSortStep(
     by,
   };
   if (at < 0) return recipe.toSpliced(sortInsertIndex(recipe, by, source), 0, step);
+  const rest = recipe.toSpliced(at, 1);
+  const boundary = tailStart(rest);
+  const insertAt = sortInsertIndex(rest, by, source);
+  const wasInTail = at >= tailStart(recipe);
+  const belongsInTail = boundary < rest.length && insertAt > boundary;
+  if (wasInTail !== belongsInTail) return rest.toSpliced(insertAt, 0, step);
   return recipe.map((old, index) => (index === at ? step : old));
 }
 

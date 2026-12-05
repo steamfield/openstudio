@@ -4,7 +4,12 @@
  * read transforms through this module.
  */
 
-import type { FilterPredicate, Transform } from '@opendata-ai/openchart-core';
+import type {
+  AggregateOp,
+  FilterPredicate,
+  Transform,
+  WindowOp,
+} from '@opendata-ai/openchart-core';
 import type { FieldType } from '../import/types';
 
 /** One column a transform reads. */
@@ -14,6 +19,8 @@ export interface TransformRead {
   path: string;
   /** Whether the transform reads the column as numbers (a calculate operand, a sum, a diff). */
   numeric: boolean;
+  /** Whether the column must contain numbers or dates. */
+  numericOrDate: boolean;
   /** False for a name the transform carries but ignores (an analytic `rank`'s field). */
   used: boolean;
 }
@@ -26,6 +33,32 @@ export interface TransformWrite {
   /** The type the written values have when the transform fixes it ('number' for a sum); undefined to infer from the rows. */
   type?: FieldType;
 }
+
+const ANALYTIC_KEY = Object.keys({ window: true })[0] as keyof { window: true };
+
+const OP_INFO: Record<
+  WindowOp | AggregateOp,
+  { numeric: boolean; used: boolean; type?: FieldType }
+> = {
+  count: { numeric: false, used: false, type: 'number' },
+  distinct: { numeric: false, used: true, type: 'number' },
+  rank: { numeric: false, used: false, type: 'number' },
+  lag: { numeric: false, used: true },
+  lead: { numeric: false, used: true },
+  first_value: { numeric: false, used: true },
+  diff: { numeric: true, used: true, type: 'number' },
+  pct_change: { numeric: true, used: true, type: 'number' },
+  cumsum: { numeric: true, used: true, type: 'number' },
+  sum: { numeric: true, used: true, type: 'number' },
+  mean: { numeric: true, used: true, type: 'number' },
+  min: { numeric: true, used: true, type: 'number' },
+  max: { numeric: true, used: true, type: 'number' },
+  median: { numeric: true, used: true, type: 'number' },
+  variance: { numeric: true, used: true, type: 'number' },
+  stdev: { numeric: true, used: true, type: 'number' },
+  q1: { numeric: true, used: true, type: 'number' },
+  q3: { numeric: true, used: true, type: 'number' },
+};
 
 /**
  * The columns `transform` reads, in the order it names them, repeats kept.
@@ -46,48 +79,54 @@ export function transformReads(transform: Transform, path: string): TransformRea
     return [read(transform.density, `${path}.density`), ...groupReads(transform.groupby, path)];
   if ('bin' in transform || 'timeUnit' in transform)
     return [read(transform.field, `${path}.field`, 'bin' in transform)];
-  // Phase 2 lane d models downsample; until then it reads and writes nothing here.
-  if ('downsample' in transform) return [];
-  if (
-    !('aggregate' in transform) &&
-    !('joinaggregate' in transform) &&
-    !(ANALYTIC_KEY in transform)
-  )
-    return [];
-  const kind =
-    'aggregate' in transform
-      ? 'aggregate'
-      : 'joinaggregate' in transform
-        ? 'joinaggregate'
-        : ANALYTIC_KEY;
-  const summaries =
-    'aggregate' in transform
-      ? transform.aggregate
-      : 'joinaggregate' in transform
-        ? transform.joinaggregate
-        : transform.window;
-  return [
-    ...summaries.map((item, i) =>
-      read(
-        item.field,
-        `${path}.${kind}[${i}].field`,
-        'aggregate' in transform || 'joinaggregate' in transform
-          ? !['count', 'distinct'].includes(item.op)
-          : ['diff', 'pct_change', 'cumsum'].includes(item.op),
-        !['count', 'rank'].includes(item.op),
+  if ('downsample' in transform) {
+    const { x, y, groupby } = transform.downsample;
+    const ys = typeof y === 'string' ? [y] : y;
+    return [
+      read(x, `${path}.downsample.x`, false, true, true),
+      ...ys.map((field, i) =>
+        read(field, `${path}.downsample.y${typeof y === 'string' ? '' : `[${i}]`}`, true),
       ),
-    ),
-    ...groupReads(transform.groupby, path),
-    ...('sort' in transform
-      ? transform.sort.map((key, i) => read(key.field, `${path}.sort[${i}].field`))
-      : []),
+      ...(groupby ?? []).map((field, i) => read(field, `${path}.downsample.groupby[${i}]`)),
+    ];
+  }
+  if ('aggregate' in transform)
+    return summaryReads(transform.aggregate, 'aggregate', transform.groupby, path);
+  if ('joinaggregate' in transform)
+    return summaryReads(transform.joinaggregate, 'joinaggregate', transform.groupby, path);
+  if (ANALYTIC_KEY in transform)
+    return [
+      ...summaryReads(transform.window, ANALYTIC_KEY, transform.groupby, path),
+      ...transform.sort.map((key, i) => read(key.field, `${path}.sort[${i}].field`)),
+    ];
+  const exhausted: never = transform;
+  void exhausted;
+  return [];
+}
+
+function summaryReads(
+  items: { op: WindowOp | AggregateOp; field: string }[],
+  kind: string,
+  groupby: string[] | undefined,
+  path: string,
+): TransformRead[] {
+  return [
+    ...items.map((item, i) => {
+      const info = OP_INFO[item.op];
+      return read(item.field, `${path}.${kind}[${i}].field`, info.numeric, info.used);
+    }),
+    ...groupReads(groupby, path),
   ];
 }
 
-const ANALYTIC_KEY = Object.keys({ window: true })[0];
-
-function read(field: string, path: string, numeric = false, used = true): TransformRead {
-  return { field, path, numeric, used };
+function read(
+  field: string,
+  path: string,
+  numeric = false,
+  used = true,
+  numericOrDate = false,
+): TransformRead {
+  return { field, path, numeric, used, numericOrDate };
 }
 
 function predicateReads(predicate: FilterPredicate, path: string): TransformRead[] {
@@ -117,35 +156,44 @@ export function transformWrites(transform: Transform): TransformWrite[] {
   }
   if ('calculate' in transform)
     return [{ name: transform.as, field: transform.calculate.field, type: 'number' }];
-  if (
-    'timeUnit' in transform &&
-    ['yearmonth', 'yearmonthdate', 'monthdate', 'hoursminutes'].includes(transform.timeUnit)
-  )
-    return [{ name: transform.as, field: transform.field }];
-  if ('bin' in transform || 'timeUnit' in transform)
+  if ('timeUnit' in transform) {
+    if (transform.output === 'start')
+      return [{ name: transform.as, field: transform.field, type: 'date' }];
+    if (
+      [
+        'yearquarter',
+        'yearweek',
+        'yearmonth',
+        'yearmonthdate',
+        'monthdate',
+        'hoursminutes',
+      ].includes(transform.timeUnit)
+    )
+      return [{ name: transform.as, field: transform.field }];
+    return [{ name: transform.as, field: transform.field, type: 'number' }];
+  }
+  if ('bin' in transform)
     return (typeof transform.as === 'string' ? [transform.as] : transform.as).map((name) => ({
       name,
       field: transform.field,
       type: 'number',
     }));
-  // Phase 2 lane d models downsample; until then it reads and writes nothing here.
   if ('downsample' in transform) return [];
-  if (
-    !('aggregate' in transform) &&
-    !('joinaggregate' in transform) &&
-    !(ANALYTIC_KEY in transform)
-  )
-    return [];
-  const summaries =
-    'aggregate' in transform
-      ? transform.aggregate
-      : 'joinaggregate' in transform
-        ? transform.joinaggregate
-        : transform.window;
-  return summaries.map((item) => ({
+  if ('aggregate' in transform) return summaryWrites(transform.aggregate);
+  if ('joinaggregate' in transform) return summaryWrites(transform.joinaggregate);
+  if (ANALYTIC_KEY in transform) return summaryWrites(transform.window);
+  const exhausted: never = transform;
+  void exhausted;
+  return [];
+}
+
+function summaryWrites(
+  items: { op: WindowOp | AggregateOp; field: string; as: string }[],
+): TransformWrite[] {
+  return items.map((item) => ({
     name: item.as,
-    field: ['count', 'distinct', 'rank'].includes(item.op) ? undefined : item.field,
-    type: ['lag', 'lead', 'first_value'].includes(item.op) ? undefined : 'number',
+    field: !OP_INFO[item.op].used || item.op === 'distinct' ? undefined : item.field,
+    type: OP_INFO[item.op].type,
   }));
 }
 

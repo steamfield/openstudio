@@ -55,6 +55,7 @@ interface Reference {
   field: string;
   path: string;
   numeric?: boolean;
+  numericOrDate?: boolean;
 }
 function columnsAfter(
   columns: Map<string, Column>,
@@ -105,7 +106,7 @@ function checkReferences(
   columns: Map<string, Column>,
   withheld: Set<string>,
 ): void {
-  for (const { field, path, numeric } of required) {
+  for (const { field, path, numeric, numericOrDate } of required) {
     if (withheld.has(field))
       throw new OperationInputError(
         `“${path}” names column “${field}”, which is not sent to the assistant.`,
@@ -119,6 +120,10 @@ function checkReferences(
         `“${path}” names unknown column “${field}”. Available columns: ${suggestions}${capped}.`,
       );
     }
+    if (numericOrDate && column.type !== 'number' && column.type !== 'date')
+      throw new OperationInputError(
+        `“${path}” requires a number or date column; “${field}” has type ${column.type}.`,
+      );
     if (numeric && column.type !== 'number')
       throw new OperationInputError(
         `“${path}” requires a number column; “${field}” has type ${column.type}.`,
