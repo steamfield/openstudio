@@ -5,7 +5,7 @@
  * every control reports to the island, which runs the operation. Its rows are
  * `[data-motion-part]`, so they follow each other in as the hero enters.
  */
-import { type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from 'react';
+import { type ReactNode, type RefObject, useRef } from 'react';
 import {
   DESK_CHART_TYPES,
   DESK_TABS,
@@ -13,7 +13,7 @@ import {
   type DeskTabId,
   highlightName,
 } from '../../../landing/desk';
-import { tabForKey } from '../../shared/tab-keys';
+import { type TabIds, Tabs, useTabIds } from '../../shared/Tabs';
 import { UndoButton } from '../../shared/UndoButton';
 
 export type DeskInspectorProps = {
@@ -40,53 +40,23 @@ export type DeskInspectorProps = {
   onUndo: () => void;
 };
 
-/** The ids that tie each tab to its panel, unique per desk on the page. */
-type TabIds = { tab: (tab: DeskTabId) => string; panel: (tab: DeskTabId) => string };
-
-function useTabIds(): TabIds {
-  const ids = useId();
-  return { tab: (tab) => `${ids}-tab-${tab}`, panel: (tab) => `${ids}-panel-${tab}` };
-}
-
-const TAB_IDS = DESK_TABS.map((entry) => entry.id);
-
 /** The inspector beside the desk's chart. */
 export function DeskInspector(props: DeskInspectorProps) {
   const { tab, onTab, refusal, undoLabel, canUndo, onUndo, control } = props;
-  const ids = useTabIds();
+  const ids = useTabIds<DeskTabId>();
   const undoButton = useRef<HTMLButtonElement>(null);
-  const moveTab = (event: KeyboardEvent) => {
-    const next = tabForKey(TAB_IDS, tab, event.key);
-    if (next === null) return;
-    event.preventDefault();
-    onTab(next);
-    document.getElementById(ids.tab(next))?.focus();
-  };
   return (
     <div className="desk-inspector">
-      <div
+      <Tabs
+        tabs={DESK_TABS}
+        selected={tab}
+        onSelect={onTab}
+        label="Inspector"
+        ids={ids}
         className="desk-tabs"
-        role="tablist"
-        aria-label="Inspector"
-        data-motion-part
-        onKeyDown={moveTab}
-      >
-        {DESK_TABS.map((entry) => (
-          <button
-            key={entry.id}
-            id={ids.tab(entry.id)}
-            type="button"
-            role="tab"
-            className="desk-tab"
-            aria-selected={entry.id === tab}
-            aria-controls={ids.panel(entry.id)}
-            tabIndex={entry.id === tab ? 0 : -1}
-            onClick={() => onTab(entry.id)}
-          >
-            {entry.name}
-          </button>
-        ))}
-      </div>
+        tabClassName="desk-tab"
+        motionPart
+      />
       <ChartTypePanel {...props} ids={ids} />
       <RefinePanel {...props} ids={ids} undoButton={undoButton} />
       <output className="desk-refusal">{refusal}</output>
@@ -110,7 +80,7 @@ function ChartTypePanel({
   chartType,
   onChartType,
   ids,
-}: DeskInspectorProps & { ids: TabIds }) {
+}: DeskInspectorProps & { ids: TabIds<DeskTabId> }) {
   return (
     <div
       id={ids.panel('chart-type')}
@@ -144,7 +114,10 @@ function ChartTypePanel({
  * back instead, so committing it first would undo the wrong step.
  */
 function RefinePanel(
-  props: DeskInspectorProps & { ids: TabIds; undoButton: RefObject<HTMLButtonElement | null> },
+  props: DeskInspectorProps & {
+    ids: TabIds<DeskTabId>;
+    undoButton: RefObject<HTMLButtonElement | null>;
+  },
 ) {
   const { tab, draft, selecting, series, highlighted, ids } = props;
   return (
