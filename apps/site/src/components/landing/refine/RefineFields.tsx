@@ -1,7 +1,7 @@
 /**
  * The fields beside the refine chart for the part selected on it, in the
  * editor's own labels: the Title field for the title, the axis title for an
- * axis, and Highlight for an area. The island owns every value.
+ * axis, and Highlight for a series. The island owns every value.
  */
 import { refineCopy } from '../../../landing/refine';
 import type { StudioProject } from '../../../lib/studio-demo';

@@ -1,11 +1,11 @@
 /**
  * The refine island's state and the edits a reader (or the pointer) makes:
- * selecting a part, typing in a field, committing it, highlighting an area
+ * selecting a part, typing in a field, committing it, highlighting a series
  * and undoing. Each commit runs the editor's operation through the demo
  * history, so the Undo button names it with the operation's own label.
  */
-import { useRef, useState } from 'react';
-import type { OperationCall } from '../../../lib/studio-demo';
+import { useMemo, useRef, useState } from 'react';
+import { type OperationCall, runOperation } from '../../../lib/studio-demo';
 import { highlightOf } from '../../shared/chart-series';
 import { record, undo } from '../../shared/demo-history';
 import {
@@ -36,6 +36,17 @@ function fieldValue(state: RefineState, field: string): string {
 export function useRefineState() {
   const [state, setState] = useState<RefineState>(refineEnd);
   const context = useRef(refineContext());
+  // Preview the same operation commit uses, without adding a step to history.
+  const project = useMemo(() => {
+    const committed = state.history.project;
+    if (!state.draft) return committed;
+    const result = runOperation(
+      committed,
+      fieldEdit(state.draft.field, state.draft.text),
+      refineContext(),
+    );
+    return result.ok ? result.project : committed;
+  }, [state.history.project, state.draft]);
 
   /** Records `call` as one Undo step, or keeps the refusal's message to show. */
   const apply = (current: RefineState, call: OperationCall): RefineState => {
@@ -47,6 +58,7 @@ export function useRefineState() {
 
   return {
     state,
+    project,
     select: (part: Part | null) =>
       setState((current) => ({ ...current, selected: part, draft: null, refusal: null })),
     draft: (field: string, text: string) =>
