@@ -164,6 +164,7 @@ Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsin
 ### Phase 2: the published image, compose file and docs
 
 Scaffold: 95dbc5bf04c6cf107c7fd162df9c792c6943aeb0
+Tag: docker-image-phase-2
 Demo: `docker compose -f deploy/compose.yaml up` with a locally built image tagged `ghcr.io/steamfield/openstudio:<tag>`, the editor at `http://127.0.0.1:6170`; then public URL mode with `--profile proxy` and Caddy's internal TLS on `charts.localtest.me`.
 Depends on: phase 1
 
