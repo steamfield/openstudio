@@ -56,3 +56,12 @@ test('the compose file pulls the published image by its minor version', async ()
     `ghcr.io/steamfield/openstudio:\${OPENSTUDIO_VERSION:-0.1}`,
   );
 });
+
+test('the Docker docs show the compose file exactly as the repository has it', async () => {
+  const [compose, docs] = await Promise.all([
+    readFile(resolve(root, 'deploy/compose.yaml'), 'utf8'),
+    readFile(resolve(root, 'apps/site/src/content/docs/self-hosting/docker.mdx'), 'utf8'),
+  ]);
+  const shown = /```yaml\n([\s\S]*?)```/.exec(docs)?.[1];
+  expect(shown).toBe(compose);
+});
