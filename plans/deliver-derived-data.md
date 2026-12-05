@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phases 1 and 2 tagged; phase 3 scaffold committed, lanes a to c running.
+Progress: phases 1 to 3 tagged; phase 4 lane a running.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -385,6 +385,8 @@ Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly 
 - Done when: the browser test passes (`--project web-browser`), the script runs, typecheck and lint pass.
 
 ## Log
+
+- Phase 3 (2026-12-04): lanes a to c merged after one opus review and one fix turn each. Integration fixes on the landing branch: the derive schema maps `ROW_PRESERVING_KEYS` (the core boundary check read `TRANSFORM_SHAPES.window` and the word as the browser global); `recipe.derive` added to the web app's assistant destination and hand-editable tables (missing from lane c's brief); the Data step's draft blocker uses core `recipeShape` rather than its own walk. Gate green; tagged derived-data-phase-3.
 
 - Phase 3 lane b review: a derive output becomes taken when the source gains a column of that name through Add column or a saved/outside-changed file. Replace data maps only onto existing headings and drops new ones (`replace-source.ts`), so the RFC's "a later Replace data adds a column" route does not occur today; the `taken` handling stays for the routes that do. The Data step blocks Apply when its draft would break a derive step, with the kind's sentence.
 
