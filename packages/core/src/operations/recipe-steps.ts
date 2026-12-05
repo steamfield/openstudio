@@ -7,7 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
-import { summaryField } from '../recipe/summarize';
+import { moveRefusal, sortInsertIndex } from '../recipe/order';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import {
   callInput,
@@ -77,22 +77,6 @@ function sortLabel({ by }: SetSortInput): string {
 }
 
 /**
- * Whether a new sort belongs after the first summary: there is one, no Columns-owned stack pins
- * the order (RFC 05 keeps every non-summary step before it), and every key is a column the
- * summary writes, so a key the summary drops still sorts the rows it reads.
- */
-function sortsSummaryOutput(
-  recipe: readonly RecipeStep[],
-  by: readonly SortKey[],
-  source: DataRow[],
-): boolean {
-  const summary = recipe.find((step) => step.kind === 'summarize');
-  if (summary?.kind !== 'summarize' || recipe.some(isColumnsStack)) return false;
-  const written = [...summary.groupby, summaryField(source, summary)];
-  return by.every(({ column }) => written.includes(column));
-}
-
-/**
  * `recipe` with its one sort step replaced in place, or a new one added: after the summary when
  * every key is in its output, else before the first summary or Columns-owned stack (so it sorts
  * the rows they read), else at the end; removed when `by` is empty.
@@ -112,11 +96,7 @@ export function withSortStep(
     kind: 'sort',
     by,
   };
-  if (at < 0) {
-    if (sortsSummaryOutput(recipe, by, source)) return [...recipe, step];
-    const later = recipe.findIndex((old) => old.kind === 'summarize' || isColumnsStack(old));
-    return recipe.toSpliced(later < 0 ? recipe.length : later, 0, step);
-  }
+  if (at < 0) return recipe.toSpliced(sortInsertIndex(recipe, by, source), 0, step);
   return recipe.map((old, index) => (index === at ? step : old));
 }
 
@@ -155,29 +135,6 @@ function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProj
     project,
     project.recipe.filter((_step, at) => at !== index),
   );
-}
-
-function isColumnsStack(step: RecipeStep): boolean {
-  return step.kind === 'stack' && step.owner === 'columns';
-}
-
-/**
- * The sentence refusing to move step `id` to index `to`, or undefined when the move is fine.
- */
-export function moveRefusal(
-  recipe: readonly RecipeStep[],
-  id: string,
-  to: number,
-): string | undefined {
-  const from = recipe.findIndex((step) => step.id === id);
-  if (from < 0 || to < 0 || to >= recipe.length) return undefined;
-  const moved = recipe.toSpliced(from, 1).toSpliced(to, 0, recipe[from]);
-  const stackAt = moved.findIndex(isColumnsStack);
-  if (stackAt < 0) return undefined;
-  const misplaced = moved.some(
-    (step, index) => (step.kind === 'summarize') !== index > stackAt && index !== stackAt,
-  );
-  return misplaced ? MANAGED_IN_COLUMNS : undefined;
 }
 
 /**

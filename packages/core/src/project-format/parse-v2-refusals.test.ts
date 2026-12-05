@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { ProjectFormatError } from '../errors';
 import { newProject, serializeProject } from '../project';
 import { parseEnvelope } from './parse';
 
@@ -48,6 +49,14 @@ function refusalOf(value: unknown): string | null {
 }
 
 describe('project format: version 2 field refusals', () => {
+  it('names an unknown kind saved by this build', () => {
+    const value = withFields({ recipe: [{ ...summarizeStep, kind: 'pivot' }] });
+    expect(() => parseEnvelope(value)).toThrowError(ProjectFormatError);
+    expect(() => parseEnvelope(value)).toThrowError(
+      new ProjectFormatError('The recipe has a step of unknown kind “pivot”.'),
+    );
+  });
+
   it.each<[string, Record<string, unknown>, string | null]>([
     ['a numeric writtenBy', { writtenBy: 2 }, WRITTEN_BY],
     ['a missing writtenBy', { writtenBy: undefined }, WRITTEN_BY],
@@ -70,7 +79,6 @@ describe('project format: version 2 field refusals', () => {
     ],
     ['a summary with no groupby', { recipe: [{ ...summarizeStep, groupby: [] }] }, RECIPE],
     ['a summary with an unknown op', { recipe: [{ ...summarizeStep, op: 'median' }] }, RECIPE],
-    ['a step of an unknown kind', { recipe: [{ ...summarizeStep, kind: 'pivot' }] }, RECIPE],
     [
       'two summarize steps',
       { recipe: [summarizeStep, { ...summarizeStep, id: 'step-3' }] },

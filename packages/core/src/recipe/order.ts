@@ -6,10 +6,18 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
+import { summaryField } from './summarize';
 import type { RecipeStep, SortKey } from './types';
 
-function notImplemented(..._inputs: unknown[]): never {
-  throw new Error('not implemented');
+const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
+
+/** The index just after the last step `isAnchor` accepts, or 0 when none does. */
+function indexAfterLast(recipe: readonly RecipeStep[], isAnchor: (step: RecipeStep) => boolean) {
+  for (let index = recipe.length - 1; index >= 0; index--) {
+    const step = recipe[index];
+    if (step && isAnchor(step)) return index + 1;
+  }
+  return 0;
 }
 
 /** Whether `step` collapses rows into groups: only a summary does. Never throws. */
@@ -32,7 +40,7 @@ export function isColumnsStack(step: RecipeStep): boolean {
 
 /**
  * Checks the rules a saved or prepared recipe must keep across its steps.
- * @throws {ProjectFormatError} "A recipe can have only one summarize step." when there is more than one.
+ * @throws ProjectFormatError "A recipe can have only one summarize step." when there is more than one.
  */
 export function checkStepOrder(recipe: readonly RecipeStep[]): void {
   if (recipe.filter(groupsRows).length > 1)
@@ -44,25 +52,50 @@ export function checkStepOrder(recipe: readonly RecipeStep[]): void {
  * stacks, since a Columns-owned stack sits before the summary. Never throws.
  */
 export function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
-  return notImplemented(recipe);
+  return indexAfterLast(
+    recipe,
+    (step) => step.kind !== 'summarize' && (step.owner === 'data' || step.kind === 'stack'),
+  );
 }
 
 /**
  * Where a new filter from the "Filter rows" control goes: after the last non-summary step the
- * Data step owns, and before the summary and any step managed in Columns after it. Never throws.
+ * Data step owns, so it reads what an earlier stack or filter left, and before the summary and
+ * any step managed in Columns after it.
+ * @throws Never.
  */
 export function filterInsertIndex(recipe: readonly RecipeStep[]): number {
-  return notImplemented(recipe);
+  return indexAfterLast(recipe, (step) => step.kind !== 'summarize' && step.owner === 'data');
 }
 
 /** Where a new Columns stack goes: at the summary, or at the end when there is none. Never throws. */
 export function columnsStackInsertIndex(recipe: readonly RecipeStep[]): number {
-  return notImplemented(recipe);
+  const summary = recipe.findIndex((step) => step.kind === 'summarize');
+  return summary === -1 ? recipe.length : summary;
 }
 
 /** Where a new Data-owned stack goes: before the summary and the Columns stack, or last. Never throws. */
 export function dataStackInsertIndex(recipe: readonly RecipeStep[]): number {
-  return notImplemented(recipe);
+  const later = recipe.findIndex(
+    (candidate) => candidate.kind === 'summarize' || isColumnsStack(candidate),
+  );
+  return later === -1 ? recipe.length : later;
+}
+
+/**
+ * Whether a new sort belongs after the first summary: there is one, no Columns-owned stack pins
+ * the order (RFC 05 keeps every non-summary step before it), and every key is a column the
+ * summary writes, so a key the summary drops still sorts the rows it reads.
+ */
+function sortsSummaryOutput(
+  recipe: readonly RecipeStep[],
+  by: readonly SortKey[],
+  source: DataRow[],
+): boolean {
+  const summary = recipe.find((step) => step.kind === 'summarize');
+  if (summary?.kind !== 'summarize' || recipe.some(isColumnsStack)) return false;
+  const written = [...summary.groupby, summaryField(source, summary)];
+  return by.every(({ column }) => written.includes(column));
 }
 
 /**
@@ -75,7 +108,9 @@ export function sortInsertIndex(
   by: readonly SortKey[],
   source: DataRow[],
 ): number {
-  return notImplemented(recipe, by, source);
+  if (sortsSummaryOutput(recipe, by, source)) return recipe.length;
+  const later = recipe.findIndex((step) => step.kind === 'summarize' || isColumnsStack(step));
+  return later < 0 ? recipe.length : later;
 }
 
 /**
@@ -87,5 +122,13 @@ export function moveRefusal(
   id: string,
   to: number,
 ): string | undefined {
-  return notImplemented(recipe, id, to);
+  const from = recipe.findIndex((step) => step.id === id);
+  if (from < 0 || to < 0 || to >= recipe.length) return undefined;
+  const moved = recipe.toSpliced(from, 1).toSpliced(to, 0, recipe[from]);
+  const stackAt = moved.findIndex(isColumnsStack);
+  if (stackAt < 0) return undefined;
+  const misplaced = moved.some(
+    (step, index) => (step.kind === 'summarize') !== index > stackAt && index !== stackAt,
+  );
+  return misplaced ? MANAGED_IN_COLUMNS : undefined;
 }

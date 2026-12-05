@@ -6,10 +6,9 @@
  */
 
 import { filterValueText } from '@openstudio/core/operations/recipe-filter';
-import { moveRefusal } from '@openstudio/core/operations/recipe-steps';
 import { brokenSteps } from '@openstudio/core/recipe/broken';
-import { stepLabel } from '@openstudio/core/recipe/labels';
-import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { KIND_NAMES, stepLabel } from '@openstudio/core/recipe/labels';
+import { moveRefusal } from '@openstudio/core/recipe/order';
 import { namesText } from '@openstudio/core/replace-notice';
 import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
@@ -17,13 +16,6 @@ import { Button } from '../../ui';
 
 const EMPTY_HELP =
   'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.';
-
-const KIND_NAMES: Record<RecipeStep['kind'], string> = {
-  filter: 'Filter',
-  summarize: 'Summary',
-  sort: 'Sort',
-  stack: 'Stack',
-};
 
 /** "Broken: Apple is missing", or "Broken: Apple and Meta are missing" for several columns. */
 function brokenText(missing: readonly string[]): string {

@@ -6,6 +6,20 @@ import { ProjectFormatError } from '../errors';
 /** The version of this build, as `package.json` gives it; written into every saved project. */
 export const APP_VERSION: string = version;
 
+/** Whether both versions read as numeric major.minor.patch and `writtenBy` is newer, ignoring suffixes. */
+export function isNewerVersion(writtenBy: string, current: string): boolean {
+  const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/;
+  const writer = versionPattern.exec(writtenBy);
+  const reader = versionPattern.exec(current);
+  if (!writer || !reader) return false;
+  for (const part of [1, 2, 3]) {
+    const written = BigInt(writer[part]);
+    const installed = BigInt(reader[part]);
+    if (written !== installed) return written > installed;
+  }
+  return false;
+}
+
 /** A project whose format version is newer than this build reads. */
 export class NewerProjectError extends ProjectFormatError {
   override name = 'NewerProjectError';

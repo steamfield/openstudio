@@ -4,8 +4,9 @@ import { run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { prepareProject, type StudioProject } from '../project';
+import { moveRefusal } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
-import { moveRefusal, withSortStep } from './recipe-steps';
+import { withSortStep } from './recipe-steps';
 
 /**
  * The Columns-owned stack sits after every other non-summary step and before the summary

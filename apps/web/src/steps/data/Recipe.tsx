@@ -3,6 +3,7 @@
 import type { DataPreparation } from '@openstudio/core/operations/data-recipe';
 import { brokenSteps } from '@openstudio/core/recipe/broken';
 import { dataFilterRows, dataStepsView, withDataSteps } from '@openstudio/core/recipe/data-steps';
+import { groupsRows } from '@openstudio/core/recipe/order';
 import { runRecipe } from '@openstudio/core/recipe/run';
 import { type JSX, useEffect, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
@@ -36,7 +37,7 @@ export function Recipe(): JSX.Element {
   const { filter, summary } = draft;
   const managedSteps = recipe.filter((step) => step.owner === 'columns');
   const hasDataSteps = recipe.some((step) => step.owner === 'data');
-  const summaryConflict = summary && managedSteps.some((step) => step.kind === 'summarize');
+  const summaryConflict = summary && managedSteps.some(groupsRows);
   const previewDraft = summaryConflict ? { filter } : draft;
   const options = fieldOptions(source, sourceFields, gridColumns(source, sourceFields));
   const filterRows = dataFilterRows(source, recipe, previewDraft);
