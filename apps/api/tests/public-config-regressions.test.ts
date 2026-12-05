@@ -28,10 +28,27 @@ test('local start lines never print a token from the environment', () => {
     'OpenStudio 1.2.3, local mode',
     'Charts   /srv/os/charts (1 chart)',
     'Editor   http://127.0.0.1:6170/',
+    'Sign in  http://127.0.0.1:6170/?token=<OPENSTUDIO_TOKEN>',
     'MCP      http://127.0.0.1:6170/mcp',
     'claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp --header "Authorization: Bearer $OPENSTUDIO_TOKEN"',
     'Logs     /srv/os/.openstudio/logs',
     'Only this computer can connect. Press Ctrl+C to stop.',
+  ]);
+});
+
+test('Docker token guidance matches the allowed characters and printed sign-in line', async () => {
+  const docs = await readFile(
+    resolve(import.meta.dirname, '../../site/src/content/docs/self-hosting/docker.mdx'),
+    'utf8',
+  );
+  expect([
+    docs.match(/Use a private token.*?(?= You can omit)/)?.[0],
+    docs.split('\n').find((line) => line.startsWith('| `OPENSTUDIO_TOKEN` |')),
+    docs.match(/The server refuses[^`]+`[^`]+`/)?.[0],
+  ]).toEqual([
+    'Use a private token of at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`.',
+    '| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, replacing `<OPENSTUDIO_TOKEN>` with your token. If unset, the folder token is used or generated. |',
+    'The server refuses an invalid token with `OPENSTUDIO_TOKEN needs at least 32 letters, digits or . _ ~ + / = - characters.`',
   ]);
 });
 

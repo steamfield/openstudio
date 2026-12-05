@@ -93,8 +93,10 @@ function publicOptions(
 ): Pick<LocalArgs, 'publicUrl' | 'trustProxy' | 'tokenValue'> {
   const url = values['public-url'] ?? (env.OPENSTUDIO_PUBLIC_URL || undefined);
   const tokenValue = env.OPENSTUDIO_TOKEN || undefined;
-  if (tokenValue !== undefined && !/^\S{32,}$/.test(tokenValue))
-    throw new UsageError('OPENSTUDIO_TOKEN needs at least 32 characters and no spaces.');
+  if (tokenValue !== undefined && !/^[A-Za-z0-9._~+/=-]{32,}$/.test(tokenValue))
+    throw new UsageError(
+      'OPENSTUDIO_TOKEN needs at least 32 letters, digits or . _ ~ + / = - characters.',
+    );
   const proxy = values['trust-proxy'] ? '1' : env.OPENSTUDIO_TRUST_PROXY || undefined;
   if (proxy !== undefined && proxy !== '1' && proxy !== '0')
     throw new UsageError('Set OPENSTUDIO_TRUST_PROXY to 1 or 0.');
@@ -214,6 +216,9 @@ export function startLines(args: {
     `OpenStudio ${args.version}, local mode`,
     `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
     `Editor   ${editorUrl(args.port, editorToken)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    ...(args.tokenSource === 'env'
+      ? [`Sign in  http://127.0.0.1:${args.port}/?token=<OPENSTUDIO_TOKEN>`]
+      : []),
     ...(args.docker && !args.token
       ? ['MCP needs --token in Docker.']
       : [
