@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: phase 1 tagged; phase 2 scaffold b93f706, lanes a to d running.
+Progress: phases 1 and 2 tagged; phase 3 scaffold committed, lanes a to c running.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -302,15 +302,88 @@ Test cases (scaffold, read-only to lanes):
 - Out of scope: the derive kind, prepare, labels, UI.
 - Done when: `bun run test -- --project core packages/core/src/recipe/order.test.ts packages/core/src/recipe/columns-stack.test.ts packages/core/src/recipe/data-steps.test.ts packages/core/src/operations/recipe-steps.test.ts packages/core/src/operations/recipe-stack.test.ts packages/core/src/operations/source-columns.test.ts packages/core/src/project-format` (list the exact files) passes, and `bun run typecheck` and `bun run lint` pass.
 
-### Phase 3: recipe list, assistant, MCP, evaluation and performance
+### Phase 3: the derive operation, recipe list, assistant and MCP
 
 Depends on: phase 2
 Carry-in from the phase 1 boundary review: the Data step runs `runRecipe` during render with no catch (`apps/web/src/steps/data/Recipe.tsx:72-77`); once `runRecipe` can throw `DERIVE_TAIL` or a derive read error, the preview must check the recipe first and fall back to `project.spec.data` on a typed refusal (item 12). The web `brokenText` must read `taken`.
 Carry-in from the lane 2/a review: in `apps/web/src/steps/data/preparation.ts`, `withSummaryOp` must keep `summary.period`, and `withGroupBy`/`withSummaryField` drop `period` when its field leaves `groupby`; `data.setSummary`'s assistant spec (`assistant/tool-specs/data.ts`) gains `period`. Stack keys stay typed text, so a period over a stacked date-header key keeps the "date column" refusal (decided, not in this RFC).
 
-Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly series; the recipe list shows "Derived: thinned to 250 points", Prepared rows shows 250, and Remove restores 945.
+Demo: `bun run test -- --project core packages/core/src/operations/recipe-derive.test.ts`: `recipe.derive` thins a 945-row monthly project to 250 prepared rows with the notice "945 → 250 prepared rows"; the Data step's recipe list shows "Derived: thinned to 250 points" with Move and Remove (`recipe-list.browser.test.tsx`).
+
+Scaffold (orchestrator, after the phase 2 tag):
+- `operations/recipe-derive.ts`: `DeriveInput { id?: string; transform: DeriveTransform }` and `recipeDeriveOperations` with one `recipe.derive` definition whose `parse`, `label` and `run` throw `notImplemented`; registered in `operations/registry.ts`.
+
+Test cases (scaffold): none; each lane writes its own.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/operations/recipe-derive.ts, packages/core/src/operations/recipe-derive.test.ts, packages/core/src/operations/data-recipe.ts, packages/core/src/operations/data-recipe.test.ts, apps/web/src/styles/design-rules.test.ts | contracts, packages/core/src/recipe/kinds/derive.ts, packages/core/src/recipe/order.ts, packages/core/src/recipe/transform-parse.ts | | gpt-6.1-sol | pending | | recipe-derive tests and the existing data-recipe, one-path and operation tests pass |
+| b | M | apps/web/src/steps/data/RecipeList.tsx, apps/web/src/steps/data/Recipe.tsx, apps/web/src/steps/data/preparation.ts, apps/web/src/steps/data/preparation.test.ts, apps/web/src/steps/data/recipe-list.browser.test.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, apps/web/src/steps/data/recipe.browser.test.tsx | contracts, packages/core/src/recipe/broken.ts, packages/core/src/recipe/labels.ts | | gpt-6.1-terra | pending | | the named browser tests and preparation.test.ts pass |
+| c | M | packages/core/src/assistant/tool-specs/recipe.ts, packages/core/src/assistant/tool-specs/data.ts, packages/core/src/assistant/tool-specs/structure-group.test.ts, packages/assistant/src/loop.ts, docs/agents.md, packages/core/src/evaluation/model-cases/quarterly-mean.json, packages/core/src/evaluation/model-cases/thin-points.json, packages/core/src/evaluation/model-cases/rolling-mean.json, packages/core/src/evaluation/model-cases/ratio-column.json, packages/core/src/evaluation/model-cases/reduce-resolution.json, packages/core/src/evaluation/model-cases/bend-line.json, packages/core/src/evaluation/fixtures/monthly-rate.studio.json | contracts, packages/core/src/operations/recipe-derive.ts | | gpt-6.1-terra | pending | | assistant tool-spec tests, the evaluation case-file tests and the assistant package tests pass |
+
+#### Lane a brief (phase 3)
+
+- Goal: `recipe.derive` adds a derive step at the end of the tail, or edits one in place by id, and reports the prepared row count change.
+- Interface: implement the scaffold's `recipeDeriveOperations` in `operations/recipe-derive.ts`; keep `DeriveInput`.
+- Behavior:
+  - `parse`: `id` an optional string; `transform` parsed with `parseTransform(value, 'transform', ROW_PRESERVING_KEYS)`, so parse errors are `OperationInputError` naming the path and value. No other keys.
+  - `run`: without `id`, append `{ id: context.newId(), owner: 'data', kind: 'derive', transform }` at `deriveInsertIndex(recipe)` (the recipe's end; a tail sort that reads an earlier derive output stays after it). With `id`, replace that step's transform in place keeping its id; an `id` naming no step or a non-derive step is `OperationRefusedError` with a sentence in the style of `recipe-steps.ts`'s unknown-id refusal. A read of a hidden column is refused before preparing: `OperationRefusedError('Salary is hidden. Show it before deriving from it.')`. Unknown columns and taken output names come from the kind's `after` through `prepareProject` as `ProjectFormatError`; convert them to `OperationRefusedError` with the same sentence only if `apply.ts` would otherwise show the fixed sentence (check how `recipe.stack` surfaces its `ProjectFormatError`s and match it).
+  - Notice: the arrow is text, so add `packages/core/src/operations/recipe-derive.ts` to the glyph rule's `allow` list in `apps/web/src/styles/design-rules.test.ts` (you may edit that one line). Return `{ project, notice: '945 → 250 prepared rows' }` (before → after `spec.data.length`, with the app's number formatting for thousands if one exists) whenever the count changes; no notice when it doesn't.
+  - Label: "Add the step “Derived: …”" or, with `id`, "Edit the step “Derived: …”", using `stepLabel` on the new step.
+  - "Restore all source rows" (`data.setPreparation` with `restore` in `data-recipe.ts`): confirm it clears derive steps with the other Data-owned steps, and test it.
+- Entry points: the registry (`one-path.test.ts` requires a test per operation), `apply.ts`, MCP `change_chart` (relays `notice` already: `apps/api/src/mcp/change-tools.ts`), the assistant (lane c's spec).
+- Mutations the tests must catch: appending before a tail sort; editing by id that creates a new id; the hidden-column check skipped; the notice missing or reversed; a taken name accepted.
+- Tests (`recipe-derive.test.ts`), whole recipe and prepared rows for each transform kind (calculate, running total, framed rolling mean, joinaggregate share, bin, downsample on the 945-row monthly fixture → 250 rows), exact labels and undo labels, every refusal with its exact sentence, edit in place, a chart whose encoding uses a derived column, and Restore clearing derive steps.
+- Out of scope: UI, assistant specs, docs.
+- Done when: `bun run test -- --project core packages/core/src/operations/recipe-derive.test.ts packages/core/src/operations/data-recipe.test.ts packages/core/src/operations/one-path.test.ts` (and any operation tests you touch; list the exact files) passes, and `bun run typecheck` and `bun run lint` pass.
+
+#### Lane b brief (phase 3)
+
+- Goal: derive steps read correctly in the Data step's recipe list, and the Data step survives recipes the preview cannot run.
+- Behavior:
+  - `RecipeList.tsx`: a derive row shows its label ("Derived: thinned to 250 points"), Move up and Move down enabled only within the tail (already through `moveRefusal`; test it), and Remove. `EMPTY_HELP` gains "deriving": "Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed." The broken line reads `missing` and `taken`: "Broken: Apple is missing", "Broken: Margin is now a source column", and both joined with "; " when a step has both; use `namesText` for lists ("Margin and Cost are now source columns").
+  - `Recipe.tsx` preview (boundary item 12): when `runRecipe` (or `withDataSteps`) throws a typed refusal (`ProjectFormatError`), fall back to `project.spec.data` instead of crashing the step; anything else still throws.
+  - `preparation.ts` (lane 2/a review): `withSummaryOp` keeps `draft.summary.period`; `withGroupBy` and `withSummaryField` drop `period` when its field leaves `groupby`.
+- Seeding: derive steps have no control until RFC phase 4, so seed a project with derive steps through `renderStudio` (testing.md allows it when replaying steps is impractical); make the seeded recipe what `recipe.derive` would produce (owner `data`, at the tail). A period summary can be seeded the same way.
+- Mutations the tests must catch: the broken line ignoring `taken`; Move down allowed out of the tail; the preview crashing on a recipe that `runRecipe` refuses; `withSummaryOp` dropping the period.
+- Tests: `recipe-list.browser.test.tsx` (derive labels, moves, Remove restoring the source row count in Prepared rows, the empty sentence), `broken-steps.browser.test.tsx` (taken and missing lines), `recipe.browser.test.tsx` (preview fallback), `preparation.test.ts` (period kept and dropped).
+- Out of scope: new controls, the operation, assistant.
+- Done when: `bun run test -- --project web-browser apps/web/src/steps/data/recipe-list.browser.test.tsx apps/web/src/steps/data/broken-steps.browser.test.tsx apps/web/src/steps/data/recipe.browser.test.tsx --maxWorkers=4` and `bun run test -- --project web-node apps/web/src/steps/data/preparation.test.ts` pass, and `bun run typecheck` and `bun run lint` pass.
+
+#### Lane c brief (phase 3)
+
+- Goal: the in-app assistant and MCP agents can save a derive step and a period summary, and the evaluation set covers the four RFC cases and the two 2026-12-03 requests.
+- Behavior:
+  - `tool-specs/recipe.ts`: a `recipe.derive` spec. Model-facing and short: one row-preserving transform (calculate, window with optional frame, joinaggregate, bin, downsample), appended to the recipe's end or edited by `id`; frames count rows ("a 12-row mean over monthly data with gaps is not a 12-month mean"); `downsample.points` counts per series; outputs need new names. Reuse the `compute_rows` transform schema pieces (`assistant/compute-schema.ts`) for the transform so the two never drift; if they can't be shared without editing compute-schema.ts, say so.
+  - `tool-specs/data.ts`: `data.setSummary` gains `period: { field, unit }` with the five units, field one of groupby.
+  - `structure-group.test.ts`: the allowlist gains `recipe.derive`.
+  - `packages/assistant/src/loop.ts` `SYSTEM_PROMPT` gains: "To keep a computed result, preview it with compute_rows, then save the same transform with recipe.derive, or data.setSummary with a period for grouping by time."
+  - `docs/agents.md`: the MCP `change_chart` section documents `recipe.derive` and the summary period with one example each, and that thinning and grouping also shrink CSV downloads, "Get the data" and embeds.
+  - Evaluation: a fixture project `monthly-rate.studio.json` (945 monthly rows from 1948-01 of a "Rate" series on a line chart, built with the app's own operations by a one-off script you run and do not commit; paste the script in the hand-off) and six cases: quarterly mean, thin to 250 points, 12-row rolling mean, a ratio column, and the two 2026-12-03 requests verbatim ("Reduce the data resolution. We only need about 250 points"; "Make the line bend between points"). Expectations use JSON pointers on the resulting project in the style of the existing cases.
+- Mutations the tests must catch: the spec missing from the allowlist; `period` absent from the summary spec; a case file that doesn't parse.
+- Out of scope: the operation itself (lane a; the spec references its name and input), UI.
+- Done when: `bun run test -- --project core packages/core/src/assistant packages/core/src/evaluation` and the assistant package's tests (`bun run test -- --project` for it; list the exact files) pass, and `bun run typecheck` and `bun run lint` pass. Running the model cases against a real model is the orchestrator's, after merge.
+
+### Phase 4: demo test, performance and the data principle
+
+Depends on: phase 3
+
+Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly series; the recipe list shows "Derived: thinned to 250 points", Prepared rows shows 250, the chart redraws, and Remove restores 945.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | S | apps/web/src/assistant/derived-data.browser.test.tsx, scripts/perf-derived-data.ts, plans/README.md | contracts, apps/web/src/test/assistant.ts | | gpt-6.1-terra | pending | | the browser test passes and the perf script prints its timings |
+
+#### Lane a brief (phase 4)
+
+- Browser test (`apps/web/src/assistant/derived-data.browser.test.tsx`): import a 945-row monthly CSV the way a user would, then with the stubbed model from `apps/web/src/test/assistant.ts` answering "Reduce the data resolution. We only need about 250 points" with a `recipe.derive` downsample call, assert the recipe list row "Derived: thinned to 250 points", Prepared rows 250, the chart's mark count follows, and Remove restores 945.
+- Perf script (`scripts/perf-derived-data.ts`, run with `bun`): a 20,000-row project with a quarter-period summary and four derive steps (calculate, running total, 12-row rolling mean, downsample); time `prepareProject`, `parseProject` and `serializeProject` over several runs and print median and max. Not a CI assertion.
+- `plans/README.md` "What OpenStudio does with data": allow grouping by period, thinning, rolling windows and calculated columns as light non-destructive shaping (assumption 1); keep the rest of the row.
+- Done when: the browser test passes (`--project web-browser`), the script runs, typecheck and lint pass.
 
 ## Log
+
+- Phase 2 (2026-12-04): lanes a to d merged after one opus review and one fix turn each. Integration fixes on the landing branch: an unchanged summary keeps the authored identity (the shape walk had dropped `preparedIdentity`), the derive hide-column test expects imported years as text, and the glyph design rule allows arithmetic signs in derive labels. Decisions: unknown step-level keys on a derive step follow the newer-writer rule like other kinds; frame labels say which rows they use (engine default frame is `[null, 0]`); stack keys stay text. Gate green; tagged derived-data-phase-2.
 
 - 2026-12-04: plan critique skipped (RFC reviewed by devil's-advocate 2026-12-03 and folded in).
 - oc-window turn 1: rank changed to an adjacent-row rule broke today's results for mixed null/0 columns; sent back to keep the first-earlier-String-equal rule via a Map. Date-precedence mutation was uncaught; test added.
