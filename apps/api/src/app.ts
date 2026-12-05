@@ -10,7 +10,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
-import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
+import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { createPresence, type Presence } from './presence';
@@ -20,7 +20,10 @@ import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
+import { signInRoutes } from './sign-in';
+import { clientAddress, createTokenLimit } from './token-limit';
 
+/** Dependencies and deployment settings for one server. */
 export interface AppOptions {
   mode: 'local';
   folder: string;
@@ -41,9 +44,11 @@ export interface AppOptions {
   site?: Site;
 }
 
+/** Assembles guards and routes with one shared client budget. */
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
+  const limit = createTokenLimit(options.now ?? Date.now);
   const presence = options.presence ?? createPresence(options.now ?? Date.now);
 
   app.use(requestId({ limitLength: 128 }));
@@ -53,15 +58,16 @@ export function createApp(options: AppOptions) {
   app.use(async (c, next) => {
     await next();
     if (c.res.status !== 421 && c.res.status !== 403) return;
-    const address = c.env?.remoteAddress ?? 'in-process';
+    const address = clientAddress(c, options.site);
     if (warned.has(address)) return;
     if (warned.size >= 1024) warned.clear();
     warned.add(address);
     logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
   });
-  app.use(hostGuard());
-  app.use(originGuard());
-  app.use(tokenGuard(options.token, options.requireEditorToken));
+  app.use(hostGuard(options.site));
+  if (options.site) app.use(limitGuard(options.site, limit));
+  app.use(originGuard(options.site));
+  app.use(tokenGuard(options.token, options.requireEditorToken, options.site, limit));
   app.use(
     bodyLimit({
       maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
@@ -101,11 +107,12 @@ export function createApp(options: AppOptions) {
       '/mcp',
       mcpRoutes({
         ...options.mcp,
+        origin: options.site?.origin ?? options.mcp.origin,
         openChart: presence.openChart,
         requestOpen: presence.requestOpen,
         store: options.store,
         logger,
-        token: options.requireEditorToken ? options.token : null,
+        token: options.site || options.requireEditorToken ? options.token : null,
       }),
     );
   const assets = assetRoutes(options.assets, {
@@ -119,6 +126,8 @@ export function createApp(options: AppOptions) {
     info: { title: 'OpenStudio local API', version: options.version },
   });
 
+  if (options.site)
+    app.route('/', signInRoutes({ token: options.token, site: options.site, limit }));
   app.route('/', assets);
 
   // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
@@ -159,4 +168,5 @@ export function createApp(options: AppOptions) {
   return app;
 }
 
+/** The assembled API router type. */
 export type App = ReturnType<typeof createApp>;

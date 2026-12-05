@@ -1,24 +1,45 @@
-/** Counts wrong tokens per client address in public mode and blocks an address for a minute. */
+/** Per-client wrong-token budgets shared by the public editor and API. */
 import type { Context } from 'hono';
 import type { Site } from './public-url';
+import type { AppEnv } from './router';
 
-/** Wrong-token bookkeeping shared by every token check in public mode. */
+/** A fixed one-minute budget starting at an address's first failed token check. */
 export interface TokenLimit {
-  /** True when the address has had ten wrong tokens within the last minute. */
   blocked(address: string): boolean;
-  /** Records one wrong token from the address. */
   failed(address: string): void;
 }
 
-/** Creates a limiter of ten wrong tokens a minute per address, holding at most 4096 addresses. */
-export function createTokenLimit(_now: () => number): TokenLimit {
-  throw new Error('not implemented');
+/** Creates a bounded budget of ten failures per address per minute. */
+export function createTokenLimit(now: () => number): TokenLimit {
+  const failures = new Map<string, { start: number; count: number }>();
+  const current = (address: string) => {
+    const entry = failures.get(address);
+    if (entry && now() - entry.start < 60_000) return entry;
+    failures.delete(address);
+    return undefined;
+  };
+  return {
+    blocked: (address) => (current(address)?.count ?? 0) >= 10,
+    failed(address) {
+      const entry = current(address);
+      if (entry) entry.count++;
+      else {
+        if (failures.size >= 4096) failures.clear();
+        failures.set(address, { start: now(), count: 1 });
+      }
+    },
+  };
 }
 
-/**
- * The address a request came from: the rightmost `X-Forwarded-For` entry when the site trusts
- * its proxy, otherwise the socket's remote address (`in-process` without a socket).
- */
-export function clientAddress(_c: Context, _site: Site | undefined): string {
-  throw new Error('not implemented');
+/** Uses the nearest forwarded client only when the configured proxy is trusted. */
+export function clientAddress(c: Context<AppEnv>, site: Site | undefined): string {
+  if (site?.trustProxy) {
+    const forwarded = c.req
+      .header('x-forwarded-for')
+      ?.split(',')
+      .map((part) => part.trim());
+    const address = forwarded?.findLast((part) => part !== '');
+    if (address) return address;
+  }
+  return c.env?.remoteAddress ?? 'in-process';
 }
