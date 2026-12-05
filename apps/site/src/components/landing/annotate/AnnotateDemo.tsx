@@ -20,8 +20,8 @@ import {
   annotateCopy,
   annotateTargetName,
 } from '../../../landing/annotate';
+import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
 import { sampleProject, specFor } from '../../../lib/studio-demo';
-import { highlightOf, seriesOf } from '../../shared/chart-series';
 import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
 import { COARSE_POINTER_QUERY, type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
@@ -38,7 +38,7 @@ import { useAnnotateState } from './use-annotate-state';
 import { useNoteDrag } from './use-note-drag';
 
 /** The companies, in the sample's order. */
-const SERIES = seriesOf(sampleProject(ANNOTATE_SAMPLE));
+const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
@@ -150,7 +150,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       fields={
         <AnnotateFields
           series={SERIES}
-          highlighted={highlightOf(history.project)}
+          highlighted={highlightedSeries(history.project)}
           note={note}
           draft={draft}
           refusal={refusal}

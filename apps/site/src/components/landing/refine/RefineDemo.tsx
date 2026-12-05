@@ -16,8 +16,8 @@ import {
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
+import { seriesNames } from '../../../lib/studio-data';
 import { specFor } from '../../../lib/studio-demo';
-import { seriesOf } from '../../shared/chart-series';
 import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
 import { type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
@@ -36,7 +36,7 @@ const PARTS: readonly Part[] = [
   { kind: 'title' },
   { kind: 'axis', axis: 'y' },
   { kind: 'axis', axis: 'x' },
-  ...seriesOf(refineStart().history.project).map((name): Part => ({ kind: 'series', name })),
+  ...seriesNames(refineStart().history.project).map((name): Part => ({ kind: 'series', name })),
 ];
 
 /** The accessible name of a part's press target. */

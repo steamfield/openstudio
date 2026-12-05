@@ -24,9 +24,6 @@ import {
   undo,
 } from '../../shared/demo-history';
 
-// The desk island reads the title through this module, beside the rules that use it.
-export { titleOf };
-
 /** The demo history, with its project at the top level, and what only the desk shows. */
 export type DeskState = DemoHistory & {
   tab: DeskTabId;

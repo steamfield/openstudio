@@ -20,7 +20,7 @@ import {
   useState,
 } from 'react';
 import { DESK_SCRIPT, DESK_STILLS, type DeskChartType } from '../../../landing/desk';
-import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
+import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
 import { runOperation, specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
@@ -42,7 +42,6 @@ import {
   isStartDesk,
   startDesk,
   titleCall,
-  titleOf,
   undoLabel,
   undoPress,
 } from './desk-state';
