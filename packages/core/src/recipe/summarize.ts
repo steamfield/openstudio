@@ -34,6 +34,9 @@ const UNIT: Record<SummaryPeriodUnit, TimeUnitTransform['timeUnit']> = {
   day: 'yearmonthdate',
 };
 
+/** The calendar periods supported by summary grouping. */
+export const PERIOD_UNITS = Object.keys(UNIT) as SummaryPeriodUnit[];
+
 /**
  * The period and aggregate transforms `step` runs over `source`, and the name of the column
  * it writes: the summarized field, or "Row count" for a count (prefixed with

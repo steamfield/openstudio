@@ -15,6 +15,7 @@ const source = [
   { Date: '2023-12-31', Region: 'West', Rate: 2 },
   { Date: '2024-01-01', Region: 'West', Rate: 4 },
   { Date: '2024-03-31', Region: 'West', Rate: 6 },
+  { Date: '2024-04-01T02:00:00+05:00', Region: 'West', Rate: 20 },
   { Date: '2024-04-01', Region: 'West', Rate: 8 },
   { Date: '2024-04-01T23:00:00Z', Region: 'West', Rate: 10 },
   { Date: '2024-04-08', Region: 'West', Rate: 12 },
@@ -50,7 +51,7 @@ const cases: [SummaryPeriodUnit, [string, number][]][] = [
     'year',
     [
       ['2023-01-01', 2],
-      ['2024-01-01', 8],
+      ['2024-01-01', 10],
       ['2025-01-01', 14],
     ],
   ],
@@ -58,7 +59,7 @@ const cases: [SummaryPeriodUnit, [string, number][]][] = [
     'quarter',
     [
       ['2023-10-01', 2],
-      ['2024-01-01', 5],
+      ['2024-01-01', 10],
       ['2024-04-01', 10],
       ['2025-01-01', 14],
     ],
@@ -68,7 +69,7 @@ const cases: [SummaryPeriodUnit, [string, number][]][] = [
     [
       ['2023-12-01', 2],
       ['2024-01-01', 4],
-      ['2024-03-01', 6],
+      ['2024-03-01', 13],
       ['2024-04-01', 10],
       ['2025-01-01', 14],
     ],
@@ -78,7 +79,7 @@ const cases: [SummaryPeriodUnit, [string, number][]][] = [
     [
       ['2023-12-25', 2],
       ['2024-01-01', 4],
-      ['2024-03-25', 6],
+      ['2024-03-25', 13],
       ['2024-04-01', 9],
       ['2024-04-08', 12],
       ['2024-12-30', 14],
@@ -89,7 +90,7 @@ const cases: [SummaryPeriodUnit, [string, number][]][] = [
     [
       ['2023-12-31', 2],
       ['2024-01-01', 4],
-      ['2024-03-31', 6],
+      ['2024-03-31', 13],
       ['2024-04-01', 9],
       ['2024-04-08', 12],
       ['2025-01-01', 14],
@@ -131,6 +132,7 @@ describe('calendar summaries', () => {
   it.each([
     [['Date'], 'Summarized: mean of Rate by Date (quarter)'],
     [['Date', 'Region'], 'Summarized: mean of Rate by Date (quarter) and Region'],
+    [['Date', ''], 'Summarized: mean of Rate by Date (quarter) and '],
     [
       ['Region', 'Date', 'Category'],
       'Summarized: mean of Rate by Region, Date (quarter) and Category',

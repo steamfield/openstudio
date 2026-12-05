@@ -74,7 +74,7 @@ describe('Data summary operations', () => {
 
   it.each([
     [summary, 'Summarize: mean of Rate by Date, Region'],
-    [quarter, 'Summarize: mean of Rate by Date (quarter), Region'],
+    [quarter, 'Summarize: mean of Rate by Date (quarter) and Region'],
   ])('sets the whole summary with undo label %s', (input, label) => {
     expectEdit(
       original,
@@ -90,7 +90,7 @@ describe('Data summary operations', () => {
       start,
       { name: 'data.setPreparation', input: { summary: quarter } },
       prepareProject(start, [{ ...step, ...quarter }]),
-      'Summarize: mean of Rate by Date (quarter), Region',
+      'Summarize: mean of Rate by Date (quarter) and Region',
     );
   });
 
@@ -138,25 +138,28 @@ describe('Data summary operations', () => {
 
   it.each([
     [null, '“period” must be an object; received null.'],
-    ['quarter', '“period” must be an object; received quarter.'],
+    ['quarter', '“period” must be an object; received "quarter".'],
     [[], '“period” must be an object; received [].'],
     [
       { field: { toString: false }, unit: 'quarter' },
-      '“period.field” must name a field in groupby; received {"toString":false}.',
+      '“period.field” must be one of the groupby fields (Date, Region); received {"toString":false}.',
     ],
-    [{}, '“period.field” must name a field in groupby; received undefined.'],
-    [{ field: 7, unit: 'quarter' }, '“period.field” must name a field in groupby; received 7.'],
+    [{}, '“period.field” is missing. It must be one of the groupby fields (Date, Region).'],
+    [
+      { field: 7, unit: 'quarter' },
+      '“period.field” must be one of the groupby fields (Date, Region); received 7.',
+    ],
     [
       { field: 'Rate', unit: 'quarter' },
-      '“period.field” must name a field in groupby; received Rate.',
+      '“period.field” must be one of the groupby fields (Date, Region); received "Rate".',
     ],
     [
       { field: 'Date' },
-      '“period.unit” must be one of year, quarter, month, week, day; received undefined.',
+      '“period.unit” is missing. It must be one of year, quarter, month, week, day.',
     ],
     [
       { field: 'Date', unit: 'decade' },
-      '“period.unit” must be one of year, quarter, month, week, day; received decade.',
+      '“period.unit” must be one of year, quarter, month, week, day; received "decade".',
     ],
     [
       { field: 'Date', unit: 'quarter', utc: true },
@@ -175,7 +178,7 @@ describe('Data summary operations', () => {
 
   it('names the nested preparation period path', () => {
     const message =
-      '“summary.period.unit” must be one of year, quarter, month, week, day; received decade.';
+      '“summary.period.unit” must be one of year, quarter, month, week, day; received "decade".';
     const input = { summary: { ...summary, period: { field: 'Date', unit: 'decade' } } };
     expect(() => operations['data.setPreparation'].parse(input)).toThrow(
       new OperationInputError(message),

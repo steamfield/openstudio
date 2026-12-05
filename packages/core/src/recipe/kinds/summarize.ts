@@ -5,12 +5,11 @@ import { runTransforms } from '@opendata-ai/openchart-engine';
 import { inferField } from '../../document';
 import { ProjectFormatError } from '../../errors';
 import { isPlainObject, isStringList } from '../../project-format/fields';
-import { groupIdentityField, summarizeTransform, summaryField } from '../summarize';
+import { groupIdentityField, PERIOD_UNITS, summarizeTransform, summaryField } from '../summarize';
 import type { SummarizeStep } from '../types';
 import { type FieldMeta, renamedName, type StepKind, type StepOf } from './types';
 
 const SUMMARY_OPS: readonly unknown[] = ['sum', 'mean', 'min', 'max', 'count'];
-const PERIOD_UNITS: readonly unknown[] = ['year', 'quarter', 'month', 'week', 'day'];
 
 /** Whether an optional period names a grouping field and a supported calendar unit. */
 function isPeriod(period: unknown, groupby: string[]): boolean {
@@ -20,16 +19,16 @@ function isPeriod(period: unknown, groupby: string[]): boolean {
     Object.keys(period).every((key) => key === 'field' || key === 'unit') &&
     typeof period.field === 'string' &&
     groupby.includes(period.field) &&
-    PERIOD_UNITS.includes(period.unit)
+    PERIOD_UNITS.some((unit) => unit === period.unit)
   );
 }
 
-/** "sum of value by Region, year", or "count of rows by Region" for a count. */
+/** "sum of value by Region, year", "count of rows by Region", or "mean of Rate by Date (quarter) and Region". */
 function summaryText({ op, field, groupby, period }: SummarizeStep): string {
   const measure = op === 'count' ? 'count of rows' : `${op} of ${field}`;
   const groups = groupby.map((key) => (key === period?.field ? `${key} (${period.unit})` : key));
   const last = period && groups.length > 1 ? groups.pop() : undefined;
-  return `${measure} by ${groups.join(', ')}${last ? ` and ${last}` : ''}`;
+  return `${measure} by ${groups.join(', ')}${last !== undefined ? ` and ${last}` : ''}`;
 }
 
 /**

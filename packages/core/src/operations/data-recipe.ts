@@ -11,8 +11,8 @@ export interface DataPreparation extends Preparation {
 
 /**
  * Applies the displayed preparation or restores every Data-owned step, then prepares the rows.
- * @throws Error When the recipe cannot be prepared or id allocation fails.
- * @throws TypeError When values cannot be converted to text or serialized.
+ * @throws {Error} When the recipe cannot be prepared or id allocation fails.
+ * @throws {TypeError} When values cannot be converted to text or serialized.
  */
 export function prepareData(
   project: StudioProject,
@@ -31,8 +31,8 @@ export function prepareData(
 
 /**
  * Changes or removes the displayed Data filter.
- * @throws Error When the recipe cannot be prepared or id allocation fails.
- * @throws TypeError When values cannot be converted to text or serialized.
+ * @throws {Error} When the recipe cannot be prepared or id allocation fails.
+ * @throws {TypeError} When values cannot be converted to text or serialized.
  */
 export function setFilter(
   project: StudioProject,
@@ -44,8 +44,8 @@ export function setFilter(
 
 /**
  * Changes or removes the displayed Data summary.
- * @throws Error When the recipe cannot be prepared or id allocation fails.
- * @throws TypeError When values cannot be converted to text or serialized.
+ * @throws {Error} When the recipe cannot be prepared or id allocation fails.
+ * @throws {TypeError} When values cannot be converted to text or serialized.
  */
 export function setSummary(
   project: StudioProject,
@@ -66,7 +66,8 @@ export function summaryLabel(summary?: Preparation['summary']): string {
   const { groupby, field, op, period } = summary;
   const measure = op === 'count' ? 'count of rows' : `${op} of ${field}`;
   const groups = groupby.map((key) => (key === period?.field ? `${key} (${period.unit})` : key));
-  return `Summarize: ${measure} by ${groups.join(', ')}`;
+  const last = period && groups.length > 1 ? groups.pop() : undefined;
+  return `Summarize: ${measure} by ${groups.join(', ')}${last !== undefined ? ` and ${last}` : ''}`;
 }
 
 /** Names a restoration, a single displayed step change, or the whole preparation. */

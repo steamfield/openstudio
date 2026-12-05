@@ -9,6 +9,7 @@ import { checkColumnMeta } from '../project-format/column-meta';
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import type { ColumnFormat } from '../reading/types';
+import { PERIOD_UNITS } from '../recipe/summarize';
 import {
   type ColumnTypeChange,
   columnTypeEdit,
@@ -42,7 +43,6 @@ import { type AnyOperationDef, OperationInputError, OperationRefusedError } from
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
-const PERIOD_UNITS = ['year', 'quarter', 'month', 'week', 'day'] as const;
 
 function readSourceFields(input: unknown, field: FieldPath): StudioProject['sourceFields'] {
   const fields = readObject(input, field);
@@ -101,7 +101,18 @@ function readReplacement(input: unknown) {
 
 /** The input value as text without invoking an object's string conversion. */
 function periodValue(value: unknown): string {
-  return value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return value !== null && (typeof value === 'object' || typeof value === 'string')
+    ? JSON.stringify(value)
+    : String(value);
+}
+
+/** Builds a period refusal with the missing value or the received value and its requirements. */
+function periodError(path: string, value: unknown, requirement: string): OperationInputError {
+  const message =
+    value === undefined
+      ? `“${path}” is missing. It ${requirement}.`
+      : `“${path}” ${requirement}; received ${periodValue(value)}.`;
+  return new OperationInputError(message);
 }
 
 /**
@@ -110,22 +121,18 @@ function periodValue(value: unknown): string {
  */
 function readPeriod(value: unknown, at: readonly string[], groupby: string[]) {
   const path = nameOf(at);
-  if (!isPlainObject(value))
-    throw new OperationInputError(`“${path}” must be an object; received ${periodValue(value)}.`);
+  if (!isPlainObject(value)) throw periodError(path, value, 'must be an object');
   const extra = Object.keys(value).find((key) => key !== 'field' && key !== 'unit');
-  if (extra !== undefined)
-    throw new OperationInputError(
-      `“${path}.${extra}” is not supported; received ${periodValue(value[extra])}.`,
-    );
+  if (extra !== undefined) throw periodError(`${path}.${extra}`, value[extra], 'is not supported');
   if (typeof value.field !== 'string' || !groupby.includes(value.field))
-    throw new OperationInputError(
-      `“${path}.field” must name a field in groupby; received ${periodValue(value.field)}.`,
+    throw periodError(
+      `${path}.field`,
+      value.field,
+      `must be one of the groupby fields (${groupby.join(', ')})`,
     );
   const unit = PERIOD_UNITS.find((unit) => unit === value.unit);
   if (!unit)
-    throw new OperationInputError(
-      `“${path}.unit” must be one of ${PERIOD_UNITS.join(', ')}; received ${periodValue(value.unit)}.`,
-    );
+    throw periodError(`${path}.unit`, value.unit, `must be one of ${PERIOD_UNITS.join(', ')}`);
   return { field: value.field, unit };
 }
 
