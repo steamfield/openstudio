@@ -261,3 +261,51 @@ describe('dataFilterRows', () => {
     expect(prepareProject(project, edited).spec.data).toEqual([choices[0]]);
   });
 });
+
+describe('Data summary periods', () => {
+  const step: RecipeStep = {
+    ...summary,
+    groupby: ['Date', 'Reported'],
+    period: { field: 'Date', unit: 'quarter' },
+  };
+
+  it('carries the period through the displayed draft', () => {
+    expect(dataStepsView([step])).toEqual({
+      summary: {
+        groupby: ['Date', 'Reported'],
+        field: 'value',
+        op: 'sum',
+        period: { field: 'Date', unit: 'quarter' },
+      },
+    });
+  });
+
+  it.each([
+    undefined,
+    { field: 'Date', unit: 'quarter' as const },
+    { field: 'Date', unit: 'month' as const },
+    { field: 'Reported', unit: 'quarter' as const },
+  ])('applies a period change to %j without changing the id', (period) => {
+    const draft = {
+      groupby: ['Date', 'Reported'],
+      field: 'value',
+      op: 'sum' as const,
+      ...(period && { period }),
+    };
+    expect(withDataSteps([step], { summary: draft }, ids())).toEqual([
+      { id: 's1', owner: 'data', kind: 'summarize', ...draft },
+    ]);
+  });
+
+  it('inserts a new period summary', () => {
+    const draft = {
+      groupby: ['Date'],
+      field: 'value',
+      op: 'sum' as const,
+      period: { field: 'Date', unit: 'year' as const },
+    };
+    expect(withDataSteps([], { summary: draft }, ids())).toEqual([
+      { id: 'new-1', owner: 'data', kind: 'summarize', ...draft },
+    ]);
+  });
+});
