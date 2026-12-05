@@ -5,6 +5,7 @@ import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/logging';
 import type { Site } from '../src/public-url';
+import { createTokenLimit } from '../src/token-limit';
 
 const TOKEN = 'k'.repeat(40);
 const SITE: Site = {
@@ -71,7 +72,7 @@ async function response(response: Response) {
   ];
 }
 
-const wrong = '/?token=wrong';
+const wrong = (attempt: number) => `/?token=wrong-${attempt}`;
 
 test('public API roots and descendants keep API refusals while similar editor paths require sign-in', async () => {
   const { send } = fixture();
@@ -117,21 +118,21 @@ test('missing and invalid loopback Hosts receive the exact public 421 page', asy
 test('malformed query and cookie tokens are counted refusals with private sign-in pages', async () => {
   const { send } = fixture();
   for (let attempt = 0; attempt < 5; attempt++) {
-    expect(await response(await send('/?token=%E0%A4%A'))).toEqual([
+    expect(await response(await send(`/?token=%E0%A4%A${attempt}`))).toEqual([
       401,
       null,
       'same-origin',
       'no-store',
       MISMATCH,
     ]);
-    expect(await response(await send('/', { cookie: '__Host-openstudio_token=%E0%A4%A' }))).toEqual(
-      [401, CLEARED, 'same-origin', 'no-store', SIGN_IN],
-    );
+    expect(
+      await response(await send('/', { cookie: `__Host-openstudio_token=%E0%A4%A${attempt + 5}` })),
+    ).toEqual([401, CLEARED, 'same-origin', 'no-store', SIGN_IN]);
   }
   expect(await response(await send('/'))).toEqual([429, null, 'same-origin', 'no-store', LIMITED]);
 });
 
-test('non-form and missing-field sign-ins count toward the same wrong-token budget', async () => {
+test('non-form and missing-field sign-ins share one empty-credential budget entry', async () => {
   const { send } = fixture();
   for (const [type, body] of [
     ['application/json', JSON.stringify({ token: TOKEN })],
@@ -151,13 +152,21 @@ test('non-form and missing-field sign-ins count toward the same wrong-token budg
         ),
       ).toEqual([401, null, 'same-origin', 'no-store', MISMATCH]);
   }
+  for (let attempt = 0; attempt < 8; attempt++)
+    expect(await response(await send(wrong(attempt)))).toEqual([
+      401,
+      null,
+      'same-origin',
+      'no-store',
+      MISMATCH,
+    ]);
   expect(await response(await send('/'))).toEqual([429, null, 'same-origin', 'no-store', LIMITED]);
 });
 
 test('trailing empty forwarded entries preserve the rightmost client budget', async () => {
   const { send } = fixture();
   for (let attempt = 0; attempt < 10; attempt++)
-    await send(wrong, { 'x-forwarded-for': 'first, last, , ' });
+    await send(wrong(attempt), { 'x-forwarded-for': 'first, last, , ' });
   expect(await response(await send('/', { 'x-forwarded-for': 'last' }))).toEqual([
     429,
     null,
@@ -172,7 +181,7 @@ test('trailing empty forwarded entries preserve the rightmost client budget', as
 
 test('a blocked bearer gets an empty 429 while health stays available', async () => {
   const { send } = fixture();
-  for (let attempt = 0; attempt < 10; attempt++) await send(wrong);
+  for (let attempt = 0; attempt < 10; attempt++) await send(wrong(attempt));
   const blocked = await send('/mcp', { authorization: `Bearer ${TOKEN}` });
   expect([blocked.status, await blocked.text()]).toEqual([429, '']);
   const health = await send('/_studio/v1/health');
@@ -181,9 +190,9 @@ test('a blocked bearer gets an empty 429 while health stays available', async ()
 
 test('the fixed minute starts at the first failure and resets at exactly one minute', async () => {
   const { send, tick } = fixture();
-  await send(wrong);
+  await send(wrong(0));
   tick(59_999);
-  for (let attempt = 0; attempt < 9; attempt++) await send(wrong);
+  for (let attempt = 1; attempt < 10; attempt++) await send(wrong(attempt));
   expect(await response(await send('/'))).toEqual([429, null, 'same-origin', 'no-store', LIMITED]);
   tick(1);
   expect(await response(await send('/'))).toEqual([401, null, 'same-origin', 'no-store', SIGN_IN]);
@@ -191,10 +200,11 @@ test('the fixed minute starts at the first failure and resets at exactly one min
 
 test('the bounded address map clears old budgets when adding beyond 4096 addresses', async () => {
   const { send } = fixture();
-  for (let attempt = 0; attempt < 10; attempt++) await send(wrong);
-  for (let address = 1; address < 4096; address++) await send(wrong, {}, {}, `client-${address}`);
+  for (let attempt = 0; attempt < 10; attempt++) await send(wrong(attempt));
+  for (let address = 1; address < 4096; address++)
+    await send(wrong(0), {}, {}, `client-${address}`);
   expect(await response(await send('/'))).toEqual([429, null, 'same-origin', 'no-store', LIMITED]);
-  await send(wrong, {}, {}, 'next-client');
+  await send(wrong(0), {}, {}, 'next-client');
   expect(await response(await send('/'))).toEqual([401, null, 'same-origin', 'no-store', SIGN_IN]);
 });
 
@@ -215,7 +225,8 @@ test('loopback public requests stay on the public origin and require the editor 
 
 test('empty forwarding preserves separate socket budgets', async () => {
   const { send } = fixture();
-  for (let attempt = 0; attempt < 10; attempt++) await send(wrong, { 'x-forwarded-for': ', , ' });
+  for (let attempt = 0; attempt < 10; attempt++)
+    await send(wrong(attempt), { 'x-forwarded-for': ', , ' });
   expect(await response(await send('/', { 'x-forwarded-for': '' }))).toEqual([
     429,
     null,
@@ -241,7 +252,7 @@ test('public preflights stay 405 while blocked APIs precede origin checks', asyn
     const result = await send(path, {}, { method: 'OPTIONS' });
     results.push([result.status, await result.text()]);
   }
-  for (let attempt = 0; attempt < 10; attempt++) await send(wrong);
+  for (let attempt = 0; attempt < 10; attempt++) await send(wrong(attempt));
   for (const path of ['/mcp', '/_studio/v1/presence']) {
     const result = await send(
       path,
@@ -286,5 +297,35 @@ test.each([
       '',
     ],
     [308, `${SITE.origin}${path}?x=1`, null, ''],
+  ]);
+});
+
+test('an eleventh distinct failure leaves the limit and its fixed window unchanged', () => {
+  let clock = 0;
+  const reports: { kind: 'wrong-token' | 'limited'; address: string }[] = [];
+  const limit = createTokenLimit(
+    () => clock,
+    (event) => reports.push(event),
+  );
+  for (let attempt = 0; attempt < 10; attempt++) limit.failed('client', `wrong-${attempt}`);
+  clock = 59_999;
+  limit.failed('client', 'eleventh');
+  expect([limit.blocked('client'), reports]).toEqual([
+    true,
+    [
+      { kind: 'wrong-token', address: 'client' },
+      { kind: 'limited', address: 'client' },
+    ],
+  ]);
+  clock = 60_000;
+  expect(limit.blocked('client')).toBe(false);
+  limit.failed('client', 'eleventh');
+  expect([limit.blocked('client'), reports]).toEqual([
+    false,
+    [
+      { kind: 'wrong-token', address: 'client' },
+      { kind: 'limited', address: 'client' },
+      { kind: 'wrong-token', address: 'client' },
+    ],
   ]);
 });

@@ -95,7 +95,7 @@ function apiTokenGuard(options: TokenGuardOptions): MiddlewareHandler<AppEnv> {
       : c.req.header('x-openstudio-token');
     if (checkToken(credential)) return next();
     if (publicSite && credential !== undefined)
-      publicSite.limit.failed(clientAddress(c, publicSite.site));
+      publicSite.limit.failed(clientAddress(c, publicSite.site), credential);
     return c.body(null, 403);
   };
 }

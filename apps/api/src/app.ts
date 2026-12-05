@@ -50,7 +50,12 @@ export interface AppOptions {
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
-  const limit = createTokenLimit(options.now ?? Date.now);
+  const limit = createTokenLimit(options.now ?? Date.now, ({ kind, address }) => {
+    logger.warn(
+      { remoteAddress: address },
+      kind === 'wrong-token' ? 'wrong token' : 'wrong-token limit reached',
+    );
+  });
   const expected = Buffer.from(options.token);
   const checkToken = (value: string | undefined): boolean => matchesToken(value, expected);
   const tokenRequired = Boolean(options.site || options.requireEditorToken);
@@ -81,19 +86,17 @@ export function createApp(options: AppOptions) {
   return app;
 }
 
-/** Warns once per client for host/API refusals and each public sign-in refusal status. */
+/** Warns once per client for host and API refusals. */
 function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   const warned = new Set<string>();
   return async (c, next) => {
     await next();
     const status = c.res.status;
-    const signInRefusal = site && (status === 401 || status === 429);
-    if (status !== 421 && status !== 403 && !signInRefusal) return;
+    if (status !== 421 && status !== 403) return;
     const address = clientAddress(c, site);
-    const key = `${signInRefusal ? status : 'host-api'}:${address}`;
-    if (warned.has(key)) return;
+    if (warned.has(address)) return;
     if (warned.size >= 1024) warned.clear();
-    warned.add(key);
+    warned.add(address);
     logger.warn(
       { remoteAddress: address, status },
       site ? 'request refused' : 'local request refused',
