@@ -7,7 +7,7 @@ Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server 
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes run through foreman on Codex (gpt-6.1-sol for judgment lanes, gpt-6.1-terra for settled ones), never gpt-6.2. Delegates leave work uncommitted; the orchestrator reviews, commits on the lane's `foreman/<name>` branch, runs `check-lane`, and gets an opus `ce:code-reviewer` lane review before merging.
-Progress: OpenChart 9.11.0 released with E1 to E4. Phase 1 lanes a, b, c merged; boundary review and gate running. Phase 2 briefs written.
+Progress: phase 1 tagged derived-data-phase-1; OpenChart 9.11.0 released with E1 to E4. Phase 2 (4 lanes) next: scaffold, then dispatch.
 
 Product plan: `plans/25-derived-data.md`. Technical RFC: `plans/technical/25-derived-data.md` (both reviewed 2026-12-03). This plan keeps the RFC's decisions and adds lanes.
 
@@ -128,6 +128,7 @@ Runs through foreman in `~/Projects/openchart` alongside phase 1; phase 2 waits 
 ### Phase 1: step-kind registry, order rules, shared transform model (behavior-neutral)
 
 Scaffold: 0dd1ce3
+Tag: derived-data-phase-1
 
 Demo: `bun run test -- --project core packages/core/src/recipe packages/core/src/project-format` and the full gate are green with no behavior change; `packages/core/src/recipe/kinds/` holds one module per kind and no file outside it switches over step kinds.
 
