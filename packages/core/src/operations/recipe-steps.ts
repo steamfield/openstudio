@@ -6,6 +6,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
+import { kindOf } from '../recipe/kinds';
 import { stepLabel } from '../recipe/labels';
 import { MANAGED_IN_COLUMNS, moveRefusal, sortInsertIndex, tailStart } from '../recipe/order';
 import type { RecipeStep, SortKey } from '../recipe/types';
@@ -18,6 +19,7 @@ import {
   readString,
 } from './define';
 import { filterValueText } from './recipe-filter';
+import { refuseIfStepReads } from './source-columns';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -131,9 +133,22 @@ function findStep(project: StudioProject, id: string): { step: RecipeStep; index
   return { step, index };
 }
 
-/** @throws {OperationRefusedError} As `findStep`. */
+/**
+ * Removes a step after refusing outputs a later step reads.
+ * @throws OperationRefusedError when the step is missing, managed in Columns or has a later reader.
+ * @throws ProjectFormatError when preparation refuses the remaining recipe.
+ * @throws Error when the recipe engine cannot run.
+ * @throws TypeError when a recipe cell cannot be converted or serialized.
+ */
 function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProject {
-  const { index } = findStep(project, id);
+  const { step, index } = findStep(project, id);
+  if (step.kind === 'derive') {
+    const outputs = kindOf(step).writes(step, {
+      source: project.source,
+      stackKeys: new Set<string>(),
+    });
+    for (const name of outputs) refuseIfStepReads(project.recipe.slice(index + 1), name);
+  }
   return prepareProject(
     project,
     project.recipe.filter((_step, at) => at !== index),

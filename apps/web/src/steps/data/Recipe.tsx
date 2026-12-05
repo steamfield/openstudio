@@ -7,7 +7,7 @@ import { brokenSteps } from '@openstudio/core/recipe/broken';
 import { dataFilterRows, dataStepsView, withDataSteps } from '@openstudio/core/recipe/data-steps';
 import { groupsRows } from '@openstudio/core/recipe/order';
 import { runRecipe } from '@openstudio/core/recipe/run';
-import { recipeShape } from '@openstudio/core/recipe/step-fields';
+import { proposedRecipeShape } from '@openstudio/core/recipe/step-fields';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { type JSX, useEffect, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
@@ -28,22 +28,15 @@ import {
 import { RecipeList } from './RecipeList';
 
 /**
- * The refusal the draft's recipe would meet, leaving out steps the project already holds broken.
+ * The refusal the draft's recipe would meet, retaining outputs of steps the project already holds broken.
  * @throws TypeError if a source cell cannot be converted to text.
  */
 function draftRefusal(
   project: StudioProject,
   previewRecipe: readonly RecipeStep[],
 ): string | undefined {
-  const { source, sourceFields, sourceKey, recipe } = project;
-  const held = new Set(brokenSteps(source, recipe).map(({ step }) => step.id));
   try {
-    recipeShape(
-      source,
-      previewRecipe.filter((step) => !held.has(step.id)),
-      sourceFields,
-      sourceKey,
-    );
+    proposedRecipeShape(project, previewRecipe);
   } catch (error) {
     if (error instanceof ProjectFormatError) return error.message;
     throw error;

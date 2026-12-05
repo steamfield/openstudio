@@ -9,7 +9,6 @@ import { runTransforms } from '@opendata-ai/openchart-engine';
 import { fieldType } from '../../document';
 import { ProjectFormatError } from '../../errors';
 import { RESERVED_HEADINGS } from '../../import/table';
-import { OperationInputError } from '../../operations/types';
 import { parseTransform, ROW_PRESERVING_KEYS } from '../transform-parse';
 import {
   columnsAfterTransform,
@@ -63,15 +62,8 @@ function sameTransform(parsed: unknown, stored: unknown): boolean {
  */
 function isFields(step: Record<string, unknown>): boolean {
   if ('owner' in step && step.owner !== 'data') return false;
-  try {
-    return sameTransform(
-      parseTransform(step.transform, 'transform', ROW_PRESERVING_KEYS),
-      step.transform,
-    );
-  } catch (error) {
-    if (error instanceof OperationInputError) return false;
-    throw error;
-  }
+  const parsed = parseTransform(step.transform, 'transform', ROW_PRESERVING_KEYS);
+  return parsed.ok && sameTransform(parsed.value, step.transform);
 }
 
 function calculateText({

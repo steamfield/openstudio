@@ -135,3 +135,28 @@ describe('saved recipe kind refusals', () => {
     expect(error.message).toBe(`The project's "writtenBy" field must be text.`);
   });
 });
+
+it.each([
+  ['99.0.0', NewerProjectError, new NewerProjectError('99.0.0').message],
+  [APP_VERSION, ProjectFormatError, `The project's "recipe" field must be a list of recipe steps.`],
+])('refuses unknown nested derive fields from writer %s', (writtenBy, errorClass, message) => {
+  const step = {
+    id: 'thin',
+    owner: 'data',
+    kind: 'derive',
+    transform: { downsample: { points: 3, x: 'year', y: 'revenue', method: 'every' } },
+  };
+  const error = refusal(savedRecipe([step], writtenBy));
+  expect(error.constructor).toBe(errorClass);
+  expect(error.message).toBe(message);
+});
+
+it('accepts a newer writer with supported nested derive fields', () => {
+  const step = {
+    id: 'derive',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'revenue', value: 1 }, as: 'More' },
+  };
+  expect(parseEnvelope(savedRecipe([step], '99.0.0')).recipe).toEqual([step]);
+});

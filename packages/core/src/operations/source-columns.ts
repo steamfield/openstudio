@@ -9,6 +9,7 @@ import { RESERVED_HEADINGS } from '../import/table';
 import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
+import { kindOf } from '../recipe/kinds';
 import { stepLabel } from '../recipe/labels';
 import { isDerive } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
@@ -76,14 +77,23 @@ function checkedColumn(project: StudioProject, column: string): string {
 }
 
 /**
- * `name` trimmed, when no other source key has it and it is not reserved.
- * @throws {OperationRefusedError} With the heading sentence or the reserved-heading sentence.
+ * `name` trimmed, when no source key or recipe output has it and it is not reserved.
+ * @throws OperationRefusedError With the heading, reserved-heading or recipe-writer sentence.
  */
 function checkedHeading(project: StudioProject, name: string, renaming?: string): string {
   const heading = name.trim();
   const taken = sourceKeys(project.source).filter((key) => key !== renaming);
   if (!heading || taken.includes(heading)) throw new OperationRefusedError(HEADING_SENTENCE);
   if (RESERVED_HEADINGS.has(heading)) throw new OperationRefusedError(RESERVED_SENTENCE);
+  const writer = project.recipe.find((step) =>
+    kindOf(step)
+      .writes(step, { source: project.source, stackKeys: new Set<string>() })
+      .includes(heading),
+  );
+  if (writer)
+    throw new OperationRefusedError(
+      `${heading} is written by the recipe step “${stepLabel(writer)}”. Choose another name.`,
+    );
   return heading;
 }
 
@@ -101,7 +111,7 @@ function refuseIfChartReads(project: StudioProject, column: string): void {
  * @throws {OperationRefusedError} The Columns sentence for a step RFC 05's Columns owns, else
  * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first."
  */
-function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
+export function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
   const step = steps.find((candidate) => stepColumns(candidate).includes(column));
   if (!step) return;
   if (step.owner === 'columns')
@@ -159,7 +169,7 @@ function readAddColumn(input: unknown): AddColumnInput {
 /**
  * The project with an empty text column added before the data column at `at`, or at the end.
  * Every row gets null for it.
- * @throws {OperationRefusedError} With the heading sentences for an empty, duplicate or reserved name.
+ * @throws OperationRefusedError With the heading sentences for an empty, duplicate, reserved or recipe-written name.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
  */
 export function addColumn(project: StudioProject, input: AddColumnInput): StudioProject {
@@ -180,7 +190,7 @@ export function addColumn(project: StudioProject, input: AddColumnInput): Studio
  * @throws {OperationRefusedError} "Give every column a unique, nonempty heading." for an empty
  * name or one another column (the row identity included) has; "Rename the reserved column
  * heading before importing." for a reserved name; "“Rate” is not an editable source column."
- * for an unknown column or the row identity.
+ * for an unknown column or the row identity; the recipe-writer sentence for a name a step writes.
  * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
  */
 export function renameSourceColumn(

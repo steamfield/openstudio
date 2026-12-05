@@ -11,7 +11,7 @@ import { prepareProject, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { after, brokenFilterChart, counter } from '@openstudio/core/test/fixtures/broken-recipe';
 import { expect, test } from 'vitest';
-import { downloadProject, goToStep, importData } from '../../test/data-step';
+import { choose, downloadProject, goToStep, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { notification, recipeStep, removeStep, stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
@@ -159,8 +159,12 @@ test('replacing data that drops a derive input keeps the last good rows', async 
     )
     .toBeVisible();
   await expect
-    .element(recipeStep(studio, 'Derived: Margin = Apple + Cost'))
-    .toMatchTextContent('Broken: Apple is missing');
+    .element(
+      recipeStep(studio, 'Derived: Margin = Apple + Cost').getByText('Broken: Apple is missing', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
   expect((await downloadProject(studio)).spec.data).toEqual(
     before.spec.data.map(({ Apple: _missing, ...row }: Record<string, unknown>) => row),
   );
@@ -181,13 +185,15 @@ test('a saved derive step lists multiple taken output names', async () => {
     },
   };
   const prepared = prepareProject(base, [step]);
-  const withColumns = after(
-    after(prepared, 'data.addColumn', { name: 'Margin' }),
-    'data.addColumn',
-    { name: 'Cost' },
+  const project = after(
+    {
+      ...prepared,
+      source: prepared.source.map((row) => ({ ...row, Margin: null, Cost: null })),
+    },
+    'document.rename',
+    { title: 'Taken outputs' },
   );
-  const project = after(withColumns, 'document.rename', { title: 'Taken outputs' });
-  // Add column has no name input in the Data step; reopen the saved result from the library.
+  // Reopen a saved file whose source now collides with derive outputs.
   const studio = await renderStudio({ hash: '#/', project });
   await studio.getByRole('link', { name: 'Taken outputs', exact: true }).click();
   await goToStep(studio, 'Data');
@@ -209,10 +215,15 @@ test('a taken derive output remains marked when replacement also drops an input'
     type: 'line',
     assignment: { labels: ['year'], values: ['Cost'] },
   });
-  const project = after(after(line, 'data.addColumn', { name: 'Margin' }), 'document.rename', {
-    title: 'Taken margin',
-  });
-  // The Data step cannot name an added column; reopen the saved operation result.
+  const project = after(
+    {
+      ...line,
+      source: line.source.map((row) => ({ ...row, Margin: null })),
+    },
+    'document.rename',
+    { title: 'Taken margin' },
+  );
+  // Reopen a saved file whose source now collides with a derive output.
   const studio = await renderStudio({ hash: '#/', project });
   await studio.getByRole('link', { name: 'Taken margin', exact: true }).click();
   await goToStep(studio, 'Data');
@@ -222,4 +233,50 @@ test('a taken derive output remains marked when replacement also drops an input'
   await expect
     .element(item)
     .toMatchTextContent('Broken: Apple is missing; Margin is now a source column');
+});
+
+test('a Data draft applies beside a held broken derive and its reader', async () => {
+  const base = tableProject(importDelimited('Region,Rate,Cost\nWest,10,2\nEast,20,4', counter()));
+  const steps: RecipeStep[] = [
+    {
+      id: 'margin',
+      owner: 'data',
+      kind: 'derive',
+      transform: { calculate: { op: '-', field: 'Rate', field2: 'Cost' }, as: 'Margin' },
+    },
+    {
+      id: 'running',
+      owner: 'data',
+      kind: 'derive',
+      transform: { window: [{ op: 'cumsum', field: 'Margin', as: 'Run' }], sort: [] },
+    },
+  ];
+  const prepared = prepareProject(base, steps);
+  const project = after(prepared, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Region'], values: ['Rate'] },
+  });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await importData(studio, 'Region,Rate\nWest,10\nEast,20', {});
+  await choose(studio, 'Filter field', 'Region');
+  await choose(studio, 'Keep value', 'West');
+  const apply = studio.getByRole('button', { name: 'Apply preparation', exact: true });
+  await expect.element(apply).toBeEnabled();
+  await apply.click();
+  await expect.element(recipeStep(studio, 'Filtered: Region = West')).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Filter to Region West');
+  const saved = await downloadProject(studio);
+  expect(saved.recipe).toEqual([
+    {
+      id: expect.any(String),
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'Region', op: 'equals', value: 'West' }],
+    },
+    ...steps,
+  ]);
+  expect(saved.spec.data).toEqual(project.spec.data.map(({ Cost: _missing, ...row }) => row));
 });

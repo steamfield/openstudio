@@ -1,7 +1,8 @@
+/** Saved project field refusals and hidden derive reads at the parsing boundary. */
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { ProjectFormatError } from '../errors';
-import { newProject, serializeProject } from '../project';
+import { newProject, parseProject, prepareProject, serializeProject } from '../project';
 import { parseEnvelope } from './parse';
 
 /** Each rule a version 2 envelope's own fields must meet, with the sentence that names it. */
@@ -148,4 +149,51 @@ it('reads a saved sort on an earlier derive output', () => {
   const onOutput = { ...sortStep, by: [{ column: 'adjusted', direction: 'ascending' }] };
   const saved = withFields({ recipe: [filterStep, deriveStep, onOutput] });
   expect(parseEnvelope(saved)).toEqual(saved);
+});
+
+it('refuses deriving from a hidden column in a saved project', () => {
+  const project = newProject({
+    type: 'table',
+    columns: [{ key: 'Salary' }],
+    data: [{ Salary: 120 }, { Salary: 180 }],
+  });
+  const saved = {
+    ...project,
+    columns: { Salary: { hidden: true } },
+    recipe: [
+      {
+        id: 'copy',
+        owner: 'data',
+        kind: 'derive',
+        transform: { calculate: { op: '+', field: 'Salary', value: 0 }, as: 'Copy' },
+      },
+    ],
+  };
+  expect(() => parseProject(JSON.stringify(saved))).toThrowError(ProjectFormatError);
+  expect(() => parseProject(JSON.stringify(saved))).toThrowError(
+    new ProjectFormatError('Salary is hidden. Show it before deriving from it.'),
+  );
+});
+
+it('allows deriving from a visible column beside an unread hidden column', () => {
+  const project = newProject({
+    type: 'table',
+    columns: [{ key: 'Salary' }, { key: 'Rate' }],
+    data: [
+      { Salary: 120, Rate: 2 },
+      { Salary: 180, Rate: 3 },
+    ],
+  });
+  const saved = prepareProject({ ...project, columns: { Salary: { hidden: true } } }, [
+    {
+      id: 'copy',
+      owner: 'data',
+      kind: 'derive',
+      transform: { calculate: { op: '+', field: 'Rate', value: 0 }, as: 'Copy' },
+    },
+  ]);
+  expect(parseProject(JSON.stringify(saved)).spec.data).toEqual([
+    { Rate: 2, Copy: 2 },
+    { Rate: 3, Copy: 3 },
+  ]);
 });
