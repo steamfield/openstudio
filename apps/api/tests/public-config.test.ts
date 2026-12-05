@@ -115,7 +115,7 @@ test.each([
 
 test('trust proxy comes from OPENSTUDIO_TRUST_PROXY=1 or the flag, and the flag wins', () => {
   const url = { OPENSTUDIO_PUBLIC_URL: 'https://charts.localtest.me' };
-  const proxied = { ...today, token: true, publicUrl: site, trustProxy: true };
+  const proxied = { ...today, token: true, publicUrl: site, trustProxy: true as const };
   expect(parseLocalArgs(['local'], { ...HOME, ...url, OPENSTUDIO_TRUST_PROXY: '1' })).toEqual(
     proxied,
   );
