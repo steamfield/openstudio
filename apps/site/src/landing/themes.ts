@@ -6,7 +6,7 @@
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { StudioTheme } from '../lib/studio-export';
-import { countryElectricityShare, OPENDATA_DATASET_URL, OPENDATA_SOURCE } from './opendata';
+import { countryElectricityShare } from './opendata';
 import loud from './themes/loud.theme.json';
 import quarterly from './themes/quarterly.theme.json';
 
@@ -24,9 +24,6 @@ const themeFile = (json: unknown) => json as StudioTheme;
 
 /** The sources in stack order, so every theme colors the same source with its own first color, second color and so on. */
 export const ELECTRICITY_SOURCES = ['Coal', 'Gas', 'Nuclear', 'Renewables', 'Other'] as const;
-
-/** Where the chart's rows come from: the figure's one Source line (the renders carry none). */
-export const THEMES_SOURCE = { label: OPENDATA_SOURCE, url: OPENDATA_DATASET_URL };
 
 /** The chart every theme draws: share of electricity by source in seven countries, 2024. */
 export const themesChart: ChartSpec = {

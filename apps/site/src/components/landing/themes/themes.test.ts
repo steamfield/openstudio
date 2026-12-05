@@ -39,7 +39,7 @@ function drawn(render: ThemeRender) {
         return lines.length ? lines.join(' ') : text.textContent;
       })
       .includes(TITLE),
-    // The figure's caption carries the one Source line.
+    // The renders draw no Source line.
     sourceLines: [...(chart?.querySelectorAll('text') ?? [])]
       .map((text) => text.textContent)
       .filter((text) => text.startsWith('Source')),
