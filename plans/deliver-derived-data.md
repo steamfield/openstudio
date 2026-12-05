@@ -377,7 +377,7 @@ Demo: in the editor with a stubbed model, the assistant thins a 945-row monthly 
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | apps/web/src/assistant/derived-data.browser.test.tsx, scripts/perf-derived-data.ts, plans/README.md | contracts, apps/web/src/test/assistant.ts | | gpt-6.1-terra | pending | | the browser test passes and the perf script prints its timings |
+| a | S | apps/web/src/assistant/derived-data.browser.test.tsx, scripts/perf-derived-data.ts, plans/README.md | contracts, apps/web/src/test/assistant.ts | | gpt-6.1-terra | running | foreman/ds-4a | the browser test passes and the perf script prints its timings |
 
 #### Lane a brief (phase 4)
 
