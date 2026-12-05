@@ -13,6 +13,7 @@ import { parseEnvelope } from './project-format/parse';
 import type { StudioProjectV2 } from './project-format/types';
 import { APP_VERSION } from './project-format/version';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
+import { reshapesRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
 import type { RecipeStep } from './recipe/types';
 import { isSupported } from './spec-kind';
@@ -64,7 +65,7 @@ export function prepareProject(project: StudioProject, recipe: RecipeStep[]): St
 /**
  * Recovers a Studio project from its envelope or a legacy plain spec.
  * @throws SyntaxError when the text contains invalid JSON.
- * @throws NewerProjectError when the envelope was saved in a newer format.
+ * @throws NewerProjectError when the envelope uses a newer format or an unknown kind from a newer writer.
  * @throws ProjectUpgradeError when version 1 cannot be upgraded.
  * @throws ImportRefusedError when the project exceeds a size or row limit.
  * @throws ProjectFormatError when the project fails validation.
@@ -91,9 +92,7 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
   if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
   // A summary or a stack gives the spec rows of another shape, so its fields and key are not the
   // source's and must not replace them.
-  const reshapesRows = project.recipe.some(
-    (step) => step.kind === 'summarize' || step.kind === 'stack',
-  );
+  const reshaped = reshapesRows(project.recipe);
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
   const sourceColumns =
@@ -101,16 +100,16 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
       ? [
           // Summary-derived columns such as "Row count" exist only in the prepared rows.
           ...spec.columns.filter((column) => sourceKeys.has(column.key)),
-          ...(reshapesRows ? (project.sourceColumns ?? []) : []).filter(
+          ...(reshaped ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
               !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
           ),
         ]
       : project.sourceColumns;
-  const sourceFields = reshapesRows ? project.sourceFields : spec.fields;
+  const sourceFields = reshaped ? project.sourceFields : spec.fields;
   // A fold repeats each source row, so its visualization key cannot replace the source identity.
   const sourceKey =
-    reshapesRows || columnsFold(spec)
+    reshaped || columnsFold(spec)
       ? project.sourceKey
       : 'type' in spec
         ? spec.type === 'table'

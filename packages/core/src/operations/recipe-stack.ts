@@ -9,6 +9,7 @@ import { RESERVED_HEADINGS } from '../import/table';
 import type { FieldType } from '../import/types';
 import { prepareProject, type StudioProject } from '../project';
 import { withColumnsStack } from '../recipe/columns-stack';
+import { dataStackInsertIndex } from '../recipe/order';
 import type { RecipeStep, StepOwner } from '../recipe/types';
 import {
   callInput,
@@ -76,12 +77,7 @@ function editedDataStack(recipe: RecipeStep[], id: string, fields: StackFields):
 
 /** The recipe with a new Data-owned stack before the summary and the Columns stack, or last. */
 function withNewDataStack(recipe: RecipeStep[], step: RecipeStep): RecipeStep[] {
-  const later = recipe.findIndex(
-    (candidate) =>
-      candidate.kind === 'summarize' ||
-      (candidate.kind === 'stack' && candidate.owner === 'columns'),
-  );
-  const at = later === -1 ? recipe.length : later;
+  const at = dataStackInsertIndex(recipe);
   return [...recipe.slice(0, at), step, ...recipe.slice(at)];
 }
 

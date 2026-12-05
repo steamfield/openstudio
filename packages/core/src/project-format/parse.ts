@@ -7,6 +7,9 @@ import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engi
 import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
+import { isStepKind } from '../recipe/kinds/types';
+import { checkStepOrder } from '../recipe/order';
+import type { RecipeStep } from '../recipe/types';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
@@ -15,13 +18,29 @@ import { newProject } from './new-project';
 import { isRecipeStep } from './recipe-step';
 import type { StudioProjectV2 } from './types';
 import { validateProjectSpec } from './validate-spec';
-import { NewerProjectError } from './version';
+import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
 
-function checkRecipe(recipe: unknown): void {
-  if (!isPlainObjectList(recipe) || !recipe.every(isRecipeStep))
+/** Whether every recipe entry is present and has a saved step's shape. */
+function isRecipe(recipe: unknown): recipe is RecipeStep[] {
+  return isPlainObjectList(recipe) && recipe.every(isRecipeStep);
+}
+
+/**
+ * Checks saved step kinds before their fields and cross-step order.
+ * @throws NewerProjectError when a newer writer saved a kind this build does not read.
+ * @throws ProjectFormatError when a kind, step shape or step order is invalid.
+ */
+function checkRecipe(recipe: unknown, writtenBy: string): void {
+  if (Array.isArray(recipe)) {
+    for (const step of recipe) {
+      if (!isPlainObject(step) || isStepKind(step.kind)) continue;
+      if (isNewerVersion(writtenBy, APP_VERSION)) throw new NewerProjectError(writtenBy);
+      throw new ProjectFormatError(`The recipe has a step of unknown kind “${String(step.kind)}”.`);
+    }
+  }
+  if (!isRecipe(recipe))
     throw new ProjectFormatError(`The project's "recipe" field must be a list of recipe steps.`);
-  if (recipe.filter((step) => step.kind === 'summarize').length > 1)
-    throw new ProjectFormatError('A recipe can have only one summarize step.');
+  checkStepOrder(recipe);
 }
 
 function checkedSpec(validation: ValidationResult): SupportedSpec {
@@ -69,7 +88,7 @@ function checkV2Fields(
   const { writtenBy, recipe } = project;
   if (typeof writtenBy !== 'string')
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
-  checkRecipe(recipe);
+  checkRecipe(recipe, writtenBy);
   checkProjectExtensions(project);
   readAnnotationLists(checkedSpec(validateSpec(project.spec)));
   checkSource(project);
@@ -114,7 +133,7 @@ function readEnvelope(value: unknown): StudioProjectV2 {
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
  * its breakpoint overrides comes back with a usable id.
- * @throws {NewerProjectError} When `version` is an integer above 2.
+ * @throws NewerProjectError when `version` is above 2 or a newer writer saved an unknown step kind.
  * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
  * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
  */

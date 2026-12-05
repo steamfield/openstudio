@@ -18,12 +18,9 @@ import {
   type SetFilterInput,
 } from '@openstudio/core/operations/recipe-filter';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
-import {
-  editableFilter,
-  filterColumnsAt,
-  filterInsertIndex,
-} from '@openstudio/core/recipe/data-steps';
+import { editableFilter, filterColumnsAt } from '@openstudio/core/recipe/data-steps';
 import type { FilterRecipeStep } from '@openstudio/core/recipe/filter';
+import { filterInsertIndex } from '@openstudio/core/recipe/order';
 import type { FilterCondition } from '@openstudio/core/recipe/types';
 import { type JSX, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';

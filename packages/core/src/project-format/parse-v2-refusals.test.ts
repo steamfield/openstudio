@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { ProjectFormatError } from '../errors';
 import { newProject, serializeProject } from '../project';
 import { parseEnvelope } from './parse';
 
@@ -26,6 +27,13 @@ const summarizeStep = {
   op: 'sum',
 };
 
+const sortStep = {
+  id: 'sort',
+  owner: 'data',
+  kind: 'sort',
+  by: [{ column: 'year', direction: 'ascending' }],
+};
+
 /** A version 2 file as this build saves it, read back as JSON. */
 function savedFile(): Record<string, unknown> {
   return JSON.parse(serializeProject(newProject(revenueSpec)));
@@ -48,6 +56,24 @@ function refusalOf(value: unknown): string | null {
 }
 
 describe('project format: version 2 field refusals', () => {
+  it.each([
+    ['only a hole', new Array(1)],
+    ['a sort followed by a hole', Object.assign(new Array(2), { 0: sortStep })],
+    ['a hole followed by a sort', Object.assign(new Array(2), { 1: sortStep })],
+  ])('refuses a recipe holding %s', (_name, recipe) => {
+    const value = withFields({ recipe });
+    expect(() => parseEnvelope(value)).toThrowError(ProjectFormatError);
+    expect(() => parseEnvelope(value)).toThrowError(new ProjectFormatError(RECIPE));
+  });
+
+  it('names an unknown kind saved by this build', () => {
+    const value = withFields({ recipe: [{ ...summarizeStep, kind: 'pivot' }] });
+    expect(() => parseEnvelope(value)).toThrowError(ProjectFormatError);
+    expect(() => parseEnvelope(value)).toThrowError(
+      new ProjectFormatError('The recipe has a step of unknown kind “pivot”.'),
+    );
+  });
+
   it.each<[string, Record<string, unknown>, string | null]>([
     ['a numeric writtenBy', { writtenBy: 2 }, WRITTEN_BY],
     ['a missing writtenBy', { writtenBy: undefined }, WRITTEN_BY],
@@ -70,7 +96,6 @@ describe('project format: version 2 field refusals', () => {
     ],
     ['a summary with no groupby', { recipe: [{ ...summarizeStep, groupby: [] }] }, RECIPE],
     ['a summary with an unknown op', { recipe: [{ ...summarizeStep, op: 'median' }] }, RECIPE],
-    ['a step of an unknown kind', { recipe: [{ ...summarizeStep, kind: 'pivot' }] }, RECIPE],
     [
       'two summarize steps',
       { recipe: [summarizeStep, { ...summarizeStep, id: 'step-3' }] },

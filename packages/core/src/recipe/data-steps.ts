@@ -10,6 +10,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
 import type { FilterRecipeStep } from './filter';
 import type { Preparation } from './legacy';
+import { filterInsertIndex, summaryInsertIndex } from './order';
 import { runRecipe } from './run';
 import type { RecipeStep } from './types';
 
@@ -21,36 +22,6 @@ function isDataFilter(step: RecipeStep): step is FilterRecipeStep {
     step.conditions.length === 1 &&
     step.conditions[0]?.op === 'equals'
   );
-}
-
-/** The index just after the last step `isAnchor` accepts, or 0 when none does. */
-function indexAfterLast(recipe: readonly RecipeStep[], isAnchor: (step: RecipeStep) => boolean) {
-  for (let index = recipe.length - 1; index >= 0; index--) {
-    const step = recipe[index];
-    if (step && isAnchor(step)) return index + 1;
-  }
-  return 0;
-}
-
-/**
- * Where a new summary goes: after the last non-summary step that the Data step owns or that
- * stacks, since a Columns-owned stack sits before the summary.
- */
-function summaryInsertIndex(recipe: readonly RecipeStep[]): number {
-  return indexAfterLast(
-    recipe,
-    (step) => step.kind !== 'summarize' && (step.owner === 'data' || step.kind === 'stack'),
-  );
-}
-
-/**
- * Where a new filter from the "Filter rows" control goes: after the last non-summary step the
- * Data step owns, so it reads what an earlier stack or filter left, and before the summary and
- * any step managed in Columns after it.
- * @throws Never.
- */
-export function filterInsertIndex(recipe: readonly RecipeStep[]): number {
-  return indexAfterLast(recipe, (step) => step.kind !== 'summarize' && step.owner === 'data');
 }
 
 /**

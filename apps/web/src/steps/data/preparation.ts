@@ -2,6 +2,7 @@
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import type { Preparation } from '@openstudio/core/project';
+import { KIND_NAMES } from '@openstudio/core/recipe/labels';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import type { SelectOption } from '../../ui';
 import { fieldOptions, NONE, withNone } from '../field-options';
@@ -110,13 +111,6 @@ export function preparationLine(
     ? `${rows}, count of rows`
     : `${rows}, ${summary.op} of ${summary.field}`;
 }
-
-const KIND_NAMES: Record<RecipeStep['kind'], string> = {
-  filter: 'Filter',
-  sort: 'Sort',
-  stack: 'Stack',
-  summarize: 'Summary',
-};
 
 /**
  * The Recipe section's meta: the kinds of its Data steps in recipe order, each once, such as
