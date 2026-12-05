@@ -7,7 +7,7 @@
  * - `manual` (a coarse pointer): the island keeps its end state until the
  *   reader presses Play; the beats then run without a cursor.
  *
- * Playback holds while the reader has paused it, the island is off screen or
+ * Playback holds while the reader has paused it, less than half the island is in view or
  * the tab is hidden, and continues when all three clear. The reader's first
  * trusted mouse press, click or key inside the island (outside the demo
  * control) stops it for good where it is; the island is theirs from then on.
@@ -132,6 +132,7 @@ export function createDemoController(options: ControllerOptions): DemoController
     // closures see the state the script's earlier steps produced.
     const island: RunIsland = {
       type: (typing) => handlers().type?.(typing),
+      drag: (dragging) => handlers().drag?.(dragging),
       settle: () => handlers().settle?.() ?? Promise.resolve(),
     };
     const context = {

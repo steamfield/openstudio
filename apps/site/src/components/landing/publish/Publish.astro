@@ -1,8 +1,8 @@
 ---
 /**
  * The `publish` section: its ticked rule and heading, the life-expectancy chart
- * in a preview frame that narrows from Desktop to Phone as the section scrolls
- * past (the PublishFrame island), then the PNG, SVG and CSV the editor exports
+ * in a preview frame the reader sets to Phone, Tablet, Desktop or any width
+ * between by its edge, and the demo pointer walks through (the PublishFrame island), then the PNG, SVG and CSV the editor exports
  * for it, made at build time and served from /downloads/, and the Embed folder
  * written out as its file list. The downloads are plain links, so they work
  * without JavaScript; so does the chart, as the static Desktop SVG. The chart
@@ -43,7 +43,8 @@ const folder = embedFolderName(project);
         widths={widths}
         groupLabel={publishCopy.widthGroup}
         frameLabel={publishCopy.frameLabel}
-        followHint={publishCopy.followHint}
+        resizeLabel={publishCopy.resizeLabel}
+        customLabel={publishCopy.customLabel}
       >
         <Fragment set:html={fallback} />
       </PublishFrame>

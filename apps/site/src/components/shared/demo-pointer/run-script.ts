@@ -14,6 +14,9 @@
  *   pressed look.
  * - typing hands the island the text typed so far, one character at a time;
  *   the island owns the field's value.
+ * - a drag presses the control and hands the island how far the pointer has
+ *   moved since, once a frame (eased in and out), then lets go; the island
+ *   moves the control. The control carries `data-demo-pressed` throughout.
  * - a settle awaits the island's redraw, for at most `settleTimeoutMs` of
  *   running time; past that it fails with a DemoSettleError.
  *
@@ -42,10 +45,15 @@ export class DemoSettleError extends Error {
 /** One step of typing: the field, the text it holds so far, and whether that is all of it. */
 export type DemoTyping = { element: HTMLElement; text: string; complete: boolean };
 
+/** One frame of a drag: the control, how far the pointer has moved from where it pressed, and whether it has let go. */
+export type DemoDragging = { element: HTMLElement; x: number; y: number; complete: boolean };
+
 /** What a run needs from the island. */
 export type RunIsland = {
   /** Sets the field to the text typed so far; commits it when `complete`. */
   type?: (typing: DemoTyping) => void;
+  /** Moves the dragged control to follow the pointer; commits the move when `complete`. */
+  drag?: (dragging: DemoDragging) => void;
   /** Resolves once the island's chart has redrawn, such as its mount's `whenDrawn()`. */
   settle?: () => Promise<unknown>;
 };
@@ -110,6 +118,14 @@ async function settled(step: number, context: RunContext, timeoutMs: number): Pr
   }
 }
 
+/** A drag's frame length: 30 a second reads as smooth for a pointer and leaves the island time to redraw. */
+const DRAG_FRAME_MS = 1000 / 30;
+
+/** Ease in and out over `t` from 0 to 1, as a hand starts and stops a drag. */
+function easeInOut(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+}
+
 /** Travels to `target`, then finds it again: the island may have redrawn it on the way. */
 async function reach(target: DemoTarget, timing: DemoTiming, context: RunContext) {
   const { root, cursor, signal } = context;
@@ -139,6 +155,27 @@ async function playStep(
       try {
         await cursor.press(timing.pressMs, signal);
         dispatchClick(resolveTarget(root, scripted.target));
+      } finally {
+        pressed.removeAttribute(PRESSED_ATTRIBUTE);
+      }
+      return;
+    }
+    case 'drag': {
+      const pressed = await reach(scripted.target, timing, context);
+      pressed.setAttribute(PRESSED_ATTRIBUTE, '');
+      try {
+        await cursor.pressDown(timing.pressMs / 2, signal);
+        const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
+        for (let frame = 1; frame <= frames; frame += 1) {
+          await clock.delay(scripted.ms / frames, signal);
+          const share = easeInOut(frame / frames);
+          const x = scripted.by.x * share;
+          const y = scripted.by.y * share;
+          cursor.dragBy(x, y);
+          const element = resolveTarget(root, scripted.target);
+          island.drag?.({ element, x, y, complete: frame === frames });
+        }
+        await cursor.release(timing.pressMs / 2, signal);
       } finally {
         pressed.removeAttribute(PRESSED_ATTRIBUTE);
       }

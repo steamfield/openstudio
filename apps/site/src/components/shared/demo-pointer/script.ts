@@ -12,11 +12,15 @@
 /** A control inside the island: its ARIA role and its accessible name (exact text, or a pattern). */
 export type DemoTarget = { role: string; name: string | RegExp };
 
+/** A distance on screen, in CSS px: right and down are positive. */
+export type DemoOffset = { x: number; y: number };
+
 /** One beat of a script. */
 export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
   | { kind: 'click'; target: DemoTarget }
   | { kind: 'type'; target: DemoTarget; text: string }
+  | { kind: 'drag'; target: DemoTarget; by: DemoOffset; ms: number }
   | { kind: 'wait'; ms: number }
   | { kind: 'settle' };
 
@@ -61,6 +65,14 @@ export function type(target: DemoTarget, text: string): DemoStep {
   return { kind: 'type', target, text };
 }
 
+/**
+ * Moves the pointer to `target`, presses it, drags it `by` over `ms` and lets
+ * go. The island moves the control itself, through its `drag` handler.
+ */
+export function drag(target: DemoTarget, by: DemoOffset, ms: number): DemoStep {
+  return { kind: 'drag', target, by, ms };
+}
+
 /** Holds still for `ms` milliseconds. */
 export function wait(ms: number): DemoStep {
   return { kind: 'wait', ms };
@@ -78,8 +90,8 @@ export function describeTarget(target: DemoTarget): string {
 }
 
 /**
- * How long one step takes. A click and a typed field include the travel to
- * their target. A settle counts as zero: it lasts as long as the island's
+ * How long one step takes. A click, a drag and a typed field include the
+ * travel to their target; a drag also its press and release. A settle counts as zero: it lasts as long as the island's
  * redraw, which only the running page knows.
  */
 function stepDuration(step: DemoStep, timing: DemoTiming): number {
@@ -90,6 +102,8 @@ function stepDuration(step: DemoStep, timing: DemoTiming): number {
       return timing.moveMs + timing.pressMs;
     case 'type':
       return timing.moveMs + [...step.text].length * timing.perCharacterMs;
+    case 'drag':
+      return timing.moveMs + timing.pressMs + step.ms;
     case 'wait':
       return step.ms;
     case 'settle':
@@ -120,6 +134,7 @@ export function compileScript(
   let clock = 0;
   const timed = steps.map((step, index) => {
     if (step.kind === 'wait') checkDuration(`Step ${index + 1}'s wait`, step.ms);
+    if (step.kind === 'drag') checkDuration(`Step ${index + 1}'s drag`, step.ms);
     const durationMs = stepDuration(step, pace);
     const entry = { step, startMs: clock, durationMs };
     clock += durationMs;

@@ -8,6 +8,7 @@ import {
   compileScript,
   DEFAULT_TIMING,
   describeTarget,
+  drag,
   move,
   settle,
   type,
@@ -40,6 +41,17 @@ describe('compileScript', () => {
       durationMs: 720,
       timing: { ...DEFAULT_TIMING, ...pace },
     });
+  });
+
+  it('times a drag as its travel, its press and release, and the drag itself', () => {
+    const steps = [drag(grouped, { x: 120, y: 0 }, 400), click(grouped)];
+    expect(compileScript(steps, pace).steps).toEqual([
+      { step: steps[0], startMs: 0, durationMs: 100 + 20 + 400 },
+      { step: steps[1], startMs: 520, durationMs: 120 },
+    ]);
+    expect(() => compileScript([wait(1), drag(grouped, { x: 1, y: 0 }, -5)])).toThrow(
+      /Step 2's drag is -5 ms/,
+    );
   });
 
   it('types at the per-character pace, counting characters rather than UTF-16 units', () => {

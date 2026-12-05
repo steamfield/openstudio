@@ -1,27 +1,30 @@
 /**
  * The publish frame in Chromium, with the real chart drawn through
- * `mountVisualization` and the real GSAP scroll link: the width radios redraw
- * the chart at each preset, the scroll narrows the frame until the reader picks
- * a width, and where the scroll does not drive it (reduced motion, a narrow
- * window) the frame rests at the widest width that fits. The live chart waits
- * for the section's reveal entrance, with the static fallback shown until then.
- *
- * The islands sit between two screens of space so the page can scroll them
- * through the viewport. Reduced motion is the browser's own setting, emulated
- * through the DevTools protocol. Each scroll waits on a ScrollTrigger of the
- * test's own, or on a second frame that still follows, so a check that nothing
- * changed runs after the scroll was processed.
+ * `mountVisualization`: the width radios redraw the chart at each preset, the
+ * frame's edge drags (or steps from the keyboard) to any width between Phone
+ * and the column, and the demo pointer's script walks Tablet, Phone, a drag of
+ * the edge and back to Desktop. Reduced motion leaves the frame to the reader;
+ * a coarse pointer runs the script's beats through Play on a held clock. The
+ * live chart waits for the section's reveal entrance, with the static fallback
+ * shown until then.
  */
-import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { cdp, page } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
+import { PUBLISH_DRAG_PX, PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
-import { loadMotionTools } from '../../../scripts/motion/register';
 import { chartSvg } from '../../../test/chart-svg';
+import {
+  browserMatches,
+  holdClock,
+  playUntil,
+  preferReducedMotion,
+} from '../../../test/landing-demo';
+import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { type FrameWidth, PublishFrame } from './PublishFrame';
+import '../../../styles/global.css';
+import './publish.css';
 
 /** What Publish.astro passes: core's presets, with stand-in heights for the reserved space. */
 const WIDTHS: FrameWidth[] = [
@@ -42,21 +45,11 @@ function Frame({ label = MAIN, project = PROJECT }: { label?: string; project?: 
       widths={WIDTHS}
       groupLabel={publishCopy.widthGroup}
       frameLabel={label}
-      followHint={publishCopy.followHint}
+      resizeLabel={publishCopy.resizeLabel}
+      customLabel={publishCopy.customLabel}
     >
       <svg role="img" aria-label="Static fallback" />
     </PublishFrame>
-  );
-}
-
-/** A screen of space above and two below, so the frame can travel up the viewport. */
-function Scrollable({ children }: { children: ReactNode }) {
-  return (
-    <div>
-      <div style={{ height: '100vh' }} />
-      {children}
-      <div style={{ height: '200vh' }} />
-    </div>
   );
 }
 
@@ -70,8 +63,8 @@ function frame(label = MAIN) {
         .getByRole('radiogroup', { name: publishCopy.widthGroup })
         .getByText(width, { exact: true }),
     radios: region.getByRole('radio'),
+    edge: region.getByRole('slider', { name: publishCopy.resizeLabel }),
     readout: region.getByText(/px wide/),
-    hint: region.getByText(publishCopy.followHint),
     chart: region.getByRole('img', { name: CHART_NAME }),
     fallback: region.getByRole('img', { name: 'Static fallback' }),
   };
@@ -90,43 +83,31 @@ function checked(label = MAIN): boolean[] {
     .map((radio) => (radio as HTMLInputElement).checked);
 }
 
-/** Scrolls so the frame's top sits at `fraction` of the viewport's height. */
-function scrollFrameTo(fraction: number, label = MAIN) {
-  const top = frame(label).region.element().getBoundingClientRect().top + window.scrollY;
-  window.scrollTo(0, top - fraction * window.innerHeight);
+/** The edge's slider values: its least, greatest and current width. */
+function edgeValues(label = MAIN) {
+  const edge = frame(label).edge.element();
+  return {
+    min: Number(edge.getAttribute('aria-valuemin')),
+    max: Number(edge.getAttribute('aria-valuemax')),
+    now: Number(edge.getAttribute('aria-valuenow')),
+  };
 }
 
-/**
- * Scrolls as `scrollFrameTo` does and resolves once GSAP's ScrollTrigger has
- * processed the scroll: a trigger of the test's own, spanning the frame's whole
- * trip up the viewport, reaches the progress that scroll gives it.
- */
-async function scrollFrameAndSettle(fraction: number) {
-  const { ScrollTrigger } = await loadMotionTools();
-  const probe = ScrollTrigger.create({
-    trigger: frame().region.element(),
-    start: 'top bottom',
-    end: 'top top',
+/** The readout now and every one the frame shows from now on, in order, without repeats. */
+function recordReadouts(label = MAIN): string[] {
+  const shown = [frame(label).readout.element().textContent ?? ''];
+  const observer = new MutationObserver(() => {
+    const text = frame(label).readout.query()?.textContent ?? null;
+    if (text !== null && shown.at(-1) !== text) shown.push(text);
   });
-  onTestFinished(() => probe.kill());
-  scrollFrameTo(fraction);
-  await expect.poll(() => probe.progress).toBeCloseTo(1 - fraction, 2);
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  onTestFinished(() => observer.disconnect());
+  return shown;
 }
 
-/** Emulates the reader's reduced-motion setting for the rest of the test. */
-async function preferReducedMotion() {
-  const browser = cdp();
-  await browser.send('Emulation.setEmulatedMedia', {
-    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
-  });
-  onTestFinished(async () => {
-    await browser.send('Emulation.setEmulatedMedia', { features: [] });
-  });
-}
-
+// Wide enough that the column holds Desktop's 1280 px unscaled, as on a desktop monitor.
 beforeEach(async () => {
-  await page.viewport(1280, 900);
-  window.scrollTo(0, 0);
+  await page.viewport(1440, 900);
 });
 
 afterEach(() => {
@@ -134,15 +115,13 @@ afterEach(() => {
 });
 
 describe('the publish frame', () => {
-  it('redraws the chart at 320, 768 and 1280 pixels as the reader picks each width', async () => {
-    await render(
-      <Scrollable>
-        <Frame />
-      </Scrollable>,
-    );
+  it('rests at Desktop and redraws the chart at 320, 768 and 1280 pixels as the reader picks each width', async () => {
+    preferReducedMotion();
+    await render(<Frame />);
     const { pick, readout, chart, fallback } = frame();
     await expect.element(chart).toBeInTheDocument();
     await expect.poll(() => chartWidth()).toBe(1280);
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
 
     for (const { label, width } of WIDTHS) {
       await pick(label).click();
@@ -153,97 +132,143 @@ describe('the publish frame', () => {
     await expect.element(fallback).not.toBeInTheDocument();
   });
 
-  it('narrows from Desktop through Tablet to Phone as it scrolls, until the reader picks a width', async () => {
-    // A second frame beside the first keeps following, to show when a scroll has been processed.
-    await render(
-      <Scrollable>
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Frame />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Frame label="Control preview" />
-          </div>
-        </div>
-      </Scrollable>,
-    );
-    const main = frame();
-    const control = frame('Control preview');
-    await expect.poll(() => chartWidth()).toBe(1280);
-    await expect.element(main.readout).toHaveTextContent('Desktop, 1280 px wide');
-    await expect.element(main.hint).toBeVisible();
-
-    scrollFrameTo(0.4);
-    await expect.element(main.readout).toHaveTextContent('Tablet, 768 px wide');
-    await expect.poll(() => chartWidth()).toBe(768);
-    scrollFrameTo(0.05);
-    await expect.element(main.readout).toHaveTextContent('Phone, 320 px wide');
+  it('dragging the edge redraws the chart at the width between the presets, with no preset picked', async () => {
+    preferReducedMotion();
+    await render(<Frame />);
+    const { pick, edge, readout } = frame();
+    await pick('Phone').click();
     await expect.poll(() => chartWidth()).toBe(320);
 
-    await main.pick('Desktop').click();
-    await expect.element(main.readout).toHaveTextContent('Desktop, 1280 px wide');
-    await expect.element(main.hint).not.toBeInTheDocument();
-    // Where the scroll gives Tablet, and then Phone, the reader's Desktop holds.
-    scrollFrameTo(0.4);
-    await expect.element(control.readout).toHaveTextContent('Tablet, 768 px wide');
-    scrollFrameTo(0.05);
-    await expect.element(control.readout).toHaveTextContent('Phone, 320 px wide');
-    await expect.element(main.readout).toHaveTextContent('Desktop, 1280 px wide');
-    expect(await chartWidth()).toBe(1280);
+    const handle = edge.element();
+    const stage = handle.parentElement?.parentElement as HTMLElement;
+    const from = handle.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    const grip = { x: Math.round(from.width / 2), y: Math.round(from.height / 2) };
+    await userEvent.dragAndDrop(handle, stage, {
+      sourcePosition: grip,
+      targetPosition: {
+        x: Math.round(from.left - box.left) + grip.x + 200,
+        y: Math.round(from.top - box.top) + grip.y,
+      },
+      steps: 10,
+    });
+
+    await expect.element(readout).toHaveTextContent('Custom, 520 px wide');
+    await expect.poll(() => chartWidth()).toBe(520);
+    expect(checked()).toEqual([false, false, false]);
+    expect(edgeValues().now).toBe(520);
+    // The edge stands where the drop was, beside a frame drawn at its full 520 px.
+    expect(Math.round(handle.getBoundingClientRect().left - from.left)).toBe(200);
+
+    await pick('Tablet').click();
+    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
+    await expect.poll(() => chartWidth()).toBe(768);
+  });
+
+  it('the edge steps from the keyboard, and keeps between Phone and the widest unscaled frame', async () => {
+    // A laptop window: the column is narrower than Desktop, so the edge stops short of it.
+    await page.viewport(1280, 900);
+    preferReducedMotion();
+    await render(<Frame />);
+    const { pick, edge, readout } = frame();
+    await pick('Phone').click();
+    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
+    const { min, max } = edgeValues();
+    expect(min).toBe(320);
+    expect(max).toBeGreaterThan(768);
+    expect(max).toBeLessThan(1280);
+
+    (edge.element() as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.element(readout).toHaveTextContent('Custom, 330 px wide');
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect.element(readout).toHaveTextContent('Custom, 380 px wide');
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.element(readout).toHaveTextContent('Custom, 370 px wide');
+    await userEvent.keyboard('{End}');
+    await expect.element(readout).toHaveTextContent(`Custom, ${max} px wide`);
+    await expect.poll(() => chartWidth()).toBe(max);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(edgeValues().now).toBe(max);
+    await userEvent.keyboard('{Home}');
+    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
+    expect(checked()).toEqual([true, false, false]);
+  });
+
+  it("plays Tablet, Phone, a drag of the edge through the widths between, then Desktop, the server render's width", async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    await render(<Frame />);
+    const { region, readout } = frame();
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.poll(() => chartWidth()).toBe(1280);
+    const shown = recordReadouts();
+    // A step that failed would log and jump to the end state, which is Desktop too.
+    const error = vi.spyOn(console, 'error');
+    holdClock();
+    await region.getByRole('button', { name: 'Play demo' }).click();
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    expect(error).not.toHaveBeenCalled();
+
+    const custom = shown.filter((text) => text.startsWith('Custom'));
+    expect(shown).toEqual([
+      'Desktop, 1280 px wide',
+      'Tablet, 768 px wide',
+      'Phone, 320 px wide',
+      ...custom,
+      'Desktop, 1280 px wide',
+    ]);
+    // The drag passes through widths between, widening all the way, and lets go at Phone plus its distance.
+    const dragged = custom.map((text) => Number(/(\d+) px/.exec(text)?.[1]));
+    expect(dragged.length).toBeGreaterThan(5);
+    expect(dragged).toEqual([...dragged].sort((a, b) => a - b));
+    expect(dragged.at(-1)).toBe(320 + PUBLISH_DRAG_PX);
+    await expect.poll(() => chartWidth()).toBe(1280);
     expect(checked()).toEqual([false, false, true]);
   });
 
-  it('rests at Desktop under reduced motion while the section scrolls past, with the radios working', async () => {
-    await page.viewport(1440, 900);
-    await preferReducedMotion();
-    await render(
-      <Scrollable>
-        <Frame />
-      </Scrollable>,
-    );
-    const { pick, readout, hint } = frame();
-    await expect.poll(() => chartWidth()).toBe(1280);
-
-    await scrollFrameAndSettle(0.05);
-    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
-    expect(await chartWidth()).toBe(1280);
-    await expect.element(hint).not.toBeInTheDocument();
-
-    await pick('Phone').click();
-    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
-    await expect.poll(() => chartWidth()).toBe(320);
-  });
-
-  it('rests at Phone, unscaled, in a phone-width window, whatever the scroll', async () => {
+  it('on a phone rests at Phone, unscaled and without the edge, and Play walks the presets alone', async () => {
     await page.viewport(390, 844);
-    await render(
-      <Scrollable>
-        <Frame />
-      </Scrollable>,
-    );
-    const { readout, chart, hint } = frame();
+    browserMatches(COARSE_POINTER_QUERY, true);
+    await render(<Frame />);
+    const { region, readout, chart, edge } = frame();
     await expect.poll(() => chartWidth()).toBe(320);
     await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
     expect(checked()).toEqual([true, false, false]);
-
-    await scrollFrameAndSettle(0.05);
-    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
-    await expect.element(hint).not.toBeInTheDocument();
+    // No room to drag beside a phone-width frame, so no edge takes any.
+    expect(edge.query()).toBeNull();
     // Drawn at zoom 1: the chart takes the 320 px it was laid out at.
     expect(chartSvg(chart.element()).getBoundingClientRect().width).toBe(320);
+
+    const shown = recordReadouts();
+    // A step that failed would log and jump to the end state, which is Desktop too.
+    const error = vi.spyOn(console, 'error');
+    holdClock();
+    await region.getByRole('button', { name: 'Play demo' }).click();
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    expect(error).not.toHaveBeenCalled();
+    expect(shown).toEqual([
+      'Phone, 320 px wide',
+      'Desktop, 1280 px wide',
+      'Tablet, 768 px wide',
+      'Phone, 320 px wide',
+      'Desktop, 1280 px wide',
+    ]);
   });
 
   it('shows the static fallback until the section’s entrance ends, then draws the chart', async () => {
+    preferReducedMotion();
     document.documentElement.setAttribute('data-motion-ready', '');
     onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
     // The control frame sits outside any reveal, so it draws at once.
     await render(
-      <Scrollable>
+      <>
         <section data-reveal="" aria-label="Publish section">
           <Frame />
         </section>
         <Frame label="Control preview" />
-      </Scrollable>,
+      </>,
     );
     const main = frame();
     await expect.element(frame('Control preview').chart).toBeInTheDocument();
@@ -258,19 +283,17 @@ describe('the publish frame', () => {
     await expect.element(main.fallback).not.toBeInTheDocument();
   });
 
-  it('keeps the still and drops the width radios when the chart fails to draw', async () => {
+  it('keeps the still and drops the width radios and edge when the chart fails to draw', async () => {
+    preferReducedMotion();
     const broken = { ...PROJECT, spec: { ...PROJECT.spec, mark: 'no-such-mark' } };
-    await render(
-      <Scrollable>
-        <Frame project={broken as typeof PROJECT} />
-      </Scrollable>,
-    );
-    const { region, fallback } = frame();
+    await render(<Frame project={broken as typeof PROJECT} />);
+    const { region, fallback, edge } = frame();
     await expect.element(region.getByText(LIVE_UNAVAILABLE_TEXT)).toBeInTheDocument();
     await expect.element(fallback).toBeInTheDocument();
     await expect
       .element(region.getByRole('radiogroup', { name: publishCopy.widthGroup }))
       .not.toBeInTheDocument();
+    await expect.element(edge).not.toBeInTheDocument();
     await expect.element(region.getByText(/px wide/)).not.toBeInTheDocument();
   });
 });

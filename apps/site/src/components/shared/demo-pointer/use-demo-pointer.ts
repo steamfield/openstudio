@@ -49,6 +49,8 @@ export type DemoPlayer = {
   cursor: boolean;
   /** Attached by `<DemoPointer>` to the cursor element. */
   cursorRef: RefObject<HTMLDivElement | null>;
+  /** Attached by `<DemoPointer>` to the ring a press sends out. */
+  ringRef: RefObject<HTMLDivElement | null>;
   /** Starts a coarse-pointer demo, or continues a paused one. */
   play: () => void;
   pause: () => void;
@@ -60,8 +62,8 @@ export type DemoPlayer = {
  * Plays `script` once against the island at `rootRef` when it comes into view.
  *
  * @param rootRef The island's root element; targets resolve inside it, and the reader's input there stops the script.
- * @param script The steps, built with `move`, `click`, `type`, `wait` and `settle`.
- * @param handlers The island's `reset`, `showEnd`, `type` and `settle`.
+ * @param script The steps, built with `move`, `click`, `type`, `drag`, `wait` and `settle`.
+ * @param handlers The island's `reset`, `showEnd`, `type`, `drag` and `settle`.
  */
 export function useDemoPointer(
   rootRef: RefObject<HTMLElement | null>,
@@ -74,6 +76,7 @@ export function useDemoPointer(
   const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
   const [status, setStatus] = useState<DemoStatus>('still');
   const cursorRef = useRef<HTMLDivElement | null>(null);
+  const ringRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<DemoController | null>(null);
   const handlersRef = useRef(handlers);
   const scriptRef = useRef(script);
@@ -98,7 +101,9 @@ export function useDemoPointer(
       mode,
       makeCursor: (clock) => {
         const cursor = cursorRef.current;
-        return mode === 'auto' && cursor ? gsapCursor(cursor, root, tools) : silentCursor(clock);
+        return mode === 'auto' && cursor
+          ? gsapCursor(cursor, root, tools, ringRef.current)
+          : silentCursor(clock);
       },
       onStatus: (next, sync) => (sync ? flushSync(() => setStatus(next)) : setStatus(next)),
       label,
@@ -121,6 +126,7 @@ export function useDemoPointer(
     playing: status === 'playing' || status === 'paused',
     cursor: tools !== null && !coarse,
     cursorRef,
+    ringRef,
     play: () => controllerRef.current?.play(),
     pause: () => controllerRef.current?.pause(),
     replay: () => controllerRef.current?.replay(),

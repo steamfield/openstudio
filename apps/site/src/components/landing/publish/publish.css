@@ -1,5 +1,6 @@
 /*
- * The publish section: the preview frame with its width toggle, then the
+ * The publish section: the preview frame with its width toggle and draggable
+ * right edge, then the
  * downloads and the Embed folder side by side from 1024px. The toggle marks the
  * current width with the tab's 2px accent rule (DESIGN.md, Tabs). The chart lays
  * out at the preview's full width and the island shows it at a fitting `zoom`;
@@ -8,6 +9,11 @@
 @reference "../../../styles/global.css";
 
 @layer components {
+  /* The demo pointer is placed against the frame. */
+  .publish-frame {
+    @apply relative;
+  }
+
   .publish-toolbar {
     @apply mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2;
   }
@@ -29,12 +35,12 @@
     @apply focus-ring;
   }
 
-  .publish-readout {
-    @apply text-muted flex flex-wrap gap-x-4 text-caption font-mono tabular-nums;
+  .publish-actions {
+    @apply flex items-center gap-4;
   }
 
-  .publish-hint {
-    @apply font-sans;
+  .publish-readout {
+    @apply text-muted text-caption font-mono tabular-nums;
   }
 
   /* Clipped sideways: before its first draw the device lays out at its full width out of sight, and must not widen the page. */
@@ -47,9 +53,46 @@
     @apply border-line border;
   }
 
+  /* The frame and its edge side by side, the edge's grip centred on the frame's height. */
+  .publish-sizer {
+    @apply flex w-max items-center;
+  }
+
   /* Until the live chart has drawn, it lays out out of sight behind the fallback. */
-  .publish-device:not([data-drawn]) {
+  .publish-sizer:not([data-drawn]) {
     @apply invisible absolute top-0 left-0;
+  }
+
+  /*
+   * The frame's right edge, to drag: a grip of two short rules beside the
+   * frame, in line-strong, turning ink on hover and accent while held (by the
+   * reader or the demo pointer). The grip is the press target, so the demo
+   * pointer lands on the rules.
+   */
+  .publish-edge {
+    @apply flex h-14 w-4 shrink-0 cursor-col-resize touch-none items-center justify-center gap-[3px] outline-none;
+  }
+
+  .publish-edge::before,
+  .publish-edge::after {
+    @apply bg-line-strong h-8 w-px transition-chrome;
+    content: "";
+  }
+
+  .publish-edge:hover::before,
+  .publish-edge:hover::after {
+    @apply bg-ink;
+  }
+
+  .publish-edge:active::before,
+  .publish-edge:active::after,
+  .publish-edge[data-demo-pressed]::before,
+  .publish-edge[data-demo-pressed]::after {
+    @apply bg-accent;
+  }
+
+  .publish-edge:focus-visible {
+    @apply focus-ring;
   }
 
   /* The static Desktop SVG scales to the column; it carries its own pixel height. */
@@ -118,6 +161,10 @@
   @media (pointer: coarse) {
     .publish-width {
       @apply h-11;
+    }
+
+    .publish-edge {
+      @apply w-11;
     }
 
     .publish-docs {

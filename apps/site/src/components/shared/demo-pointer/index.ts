@@ -9,16 +9,24 @@ export type { DemoHandlers, DemoStatus } from './controller';
 export { DemoControl } from './DemoControl';
 export { DemoPointer } from './DemoPointer';
 export { DemoTargetError, resolveTarget } from './resolve-target';
-export { DemoSettleError, type DemoTyping, INERT_SELECTOR, PRESSED_ATTRIBUTE } from './run-script';
+export {
+  type DemoDragging,
+  DemoSettleError,
+  type DemoTyping,
+  INERT_SELECTOR,
+  PRESSED_ATTRIBUTE,
+} from './run-script';
 export {
   click,
   compileScript,
   DEFAULT_TIMING,
+  type DemoOffset,
   type DemoStep,
   type DemoTarget,
   type DemoTimeline,
   type DemoTiming,
   describeTarget,
+  drag,
   move,
   settle,
   type TimedStep,

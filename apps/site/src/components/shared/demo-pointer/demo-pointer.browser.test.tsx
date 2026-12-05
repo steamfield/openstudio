@@ -26,6 +26,8 @@ import {
   type DemoStep,
   type DemoTarget,
   type DemoTiming,
+  drag,
+  PRESSED_ATTRIBUTE,
   resolveTarget,
   settle,
   type,
@@ -305,6 +307,22 @@ function whenInViewport(element: Element, intersecting: boolean): Promise<void> 
       observer.disconnect();
       resolve();
     });
+    observer.observe(element);
+  });
+}
+
+/** Resolves once the browser reports less than half of `element` in the viewport. */
+function whenUnderHalfInView(element: Element): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (!entry || entry.intersectionRatio >= 0.5) return;
+        observer.disconnect();
+        resolve();
+      },
+      { threshold: [0, 0.25, 0.5] },
+    );
     observer.observe(element);
   });
 }
@@ -605,7 +623,7 @@ describe('the demo pointer player', () => {
     expect(seen(gated)).toEqual(view(END));
   });
 
-  test('a script holds while its island is scrolled off screen and continues when it is back', async () => {
+  test('a script holds while less than half its island is in view and continues when it is back', async () => {
     holdClock();
     await render(
       <>
@@ -616,13 +634,16 @@ describe('the demo pointer player', () => {
     const scrolled = island('Scrolled');
     await typedUpTo(scrolled.getByRole('textbox', { name: 'Title' }), 'R');
 
-    const gone = whenInViewport(scrolled.element(), false);
-    window.scrollTo(0, 2500);
-    await gone;
+    // A sliver of the island stays on screen: in view, but well under half of it.
+    const element = scrolled.element();
+    const under = whenUnderHalfInView(element);
+    window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY - 24);
+    await under;
+    expect(element.getBoundingClientRect().bottom).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(seen(scrolled)).toEqual(view(FIRST_LETTER));
 
-    const back = whenInViewport(scrolled.element(), true);
+    const back = whenInViewport(element, true);
     window.scrollTo(0, 0);
     await back;
     await vi.advanceTimersByTimeAsync(10_000);
@@ -746,6 +767,155 @@ describe('the demo pointer player', () => {
     await expect.element(control(touchIsland, 'Replay demo')).toBeVisible();
     expect(seen(touchIsland)).toEqual(view(END));
     expect(cursorIn(touchIsland).query()).toBeNull();
+  });
+});
+
+/** How far the knob fixture's script drags its Width knob, in px. */
+const KNOB_DRAG = 120;
+const KNOB_SCRIPT: readonly DemoStep[] = [
+  click({ role: 'button', name: 'Nudge' }),
+  drag({ role: 'slider', name: 'Width' }, { x: KNOB_DRAG, y: 0 }, 400),
+];
+
+/** An island with a button and a knob the script drags; the island moves the knob in its `drag` handler. */
+function KnobFixture({ label }: { label: string }) {
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [nudged, setNudged] = useState(true);
+  const [left, setLeft] = useState(KNOB_DRAG);
+  const dragFrom = useRef<number | null>(null);
+  const handlers: DemoHandlers = {
+    reset: () => {
+      setNudged(false);
+      setLeft(0);
+    },
+    showEnd: () => {
+      setNudged(true);
+      setLeft(KNOB_DRAG);
+    },
+    drag: ({ x, complete }) => {
+      dragFrom.current ??= left;
+      setLeft(dragFrom.current + x);
+      if (complete) dragFrom.current = null;
+    },
+  };
+  const player = useDemoPointer(rootRef, KNOB_SCRIPT, handlers, { timing: STEADY, label });
+  return (
+    <section
+      ref={rootRef as RefObject<HTMLElement>}
+      aria-label={label}
+      style={{ position: 'relative', padding: 16, height: 160 }}
+    >
+      <button type="button" onClick={() => setNudged(true)}>
+        Nudge
+      </button>
+      <p>Nudged: {nudged ? 'yes' : 'no'}</p>
+      <div
+        role="slider"
+        aria-label="Width"
+        aria-valuenow={left}
+        tabIndex={0}
+        style={{ position: 'absolute', left: 16 + left, top: 100, width: 24, height: 24 }}
+      />
+      <DemoPointer player={player} />
+      <DemoControl player={player} />
+    </section>
+  );
+}
+
+/** One frame of the knob island as the player draws it. */
+type KnobFrame = {
+  ring: { x: number; y: number; opacity: number } | null;
+  knob: { left: number; pressed: boolean };
+  tip: number;
+};
+
+/** Reads the knob island in `region` every frame until `until` shows, then returns the frames. */
+async function framesUntil(region: Locator, until: Locator): Promise<KnobFrame[]> {
+  const frames: KnobFrame[] = [];
+  const root = region.element();
+  const ring = root.querySelector('.demo-pointer-ring') as HTMLElement;
+  const cursor = cursorIn(region).element().parentElement as HTMLElement;
+  const knob = region.getByRole('slider', { name: 'Width' }).element();
+  let reading = true;
+  const read = () => {
+    if (!reading) return;
+    const style = getComputedStyle(ring);
+    const box = ring.getBoundingClientRect();
+    const opacity = style.visibility === 'visible' ? Number(style.opacity) : 0;
+    frames.push({
+      ring:
+        opacity > 0 ? { x: box.left + box.width / 2, y: box.top + box.height / 2, opacity } : null,
+      knob: {
+        left: knob.getBoundingClientRect().left,
+        pressed: knob.hasAttribute(PRESSED_ATTRIBUTE),
+      },
+      tip: cursor.getBoundingClientRect().left,
+    });
+    requestAnimationFrame(read);
+  };
+  requestAnimationFrame(read);
+  await expect.element(until).toBeVisible();
+  reading = false;
+  return frames;
+}
+
+/** True when the point lies inside `box`. */
+function inside(point: { x: number; y: number }, box: DOMRect): boolean {
+  return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+}
+
+describe('the pointer press and drag', () => {
+  test('each press sends a ring out from where the pointer pressed, fading as it spreads', async () => {
+    await render(<KnobFixture label="Rings" />);
+    const rings = island('Rings');
+    const nudge = rings.getByRole('button', { name: 'Nudge' }).element().getBoundingClientRect();
+    const knobStart = rings
+      .getByRole('slider', { name: 'Width' })
+      .element()
+      .getBoundingClientRect();
+    const frames = await framesUntil(rings, control(rings, 'Replay demo'));
+    await expect.element(rings.getByText('Nudged: yes')).toBeVisible();
+
+    const seen = frames.flatMap((frame) => (frame.ring ? [frame.ring] : []));
+    const onNudge = seen.filter((ring) => inside(ring, nudge));
+    // The drag's press is on the knob where it stood before the drag moved it.
+    const onKnob = seen.filter((ring) => inside(ring, knobStart));
+    expect({ onNudge: onNudge.length > 0, onKnob: onKnob.length > 0 }).toEqual({
+      onNudge: true,
+      onKnob: true,
+    });
+    expect(onNudge.length + onKnob.length).toBe(seen.length);
+    for (const burst of [onNudge, onKnob]) {
+      expect((burst[0]?.opacity ?? 0) > (burst.at(-1)?.opacity ?? 1)).toBe(true);
+    }
+    // Spent by the end of the script.
+    expect(
+      Number(
+        getComputedStyle(rings.element().querySelector('.demo-pointer-ring') as HTMLElement)
+          .opacity,
+      ),
+    ).toBe(0);
+  });
+
+  test('a drag holds the press and moves the control with the pointer to where it lets go', async () => {
+    await render(<KnobFixture label="Drags" />);
+    const drags = island('Drags');
+    const knob = drags.getByRole('slider', { name: 'Width' });
+    const from = knob.element().getBoundingClientRect().left;
+    const frames = await framesUntil(drags, control(drags, 'Replay demo'));
+
+    const held = frames.filter((frame) => frame.knob.pressed);
+    const lefts = [...new Set(held.map((frame) => Math.round(frame.knob.left - from)))];
+    // The knob glides rightward through places between, and ends the full distance on.
+    expect(lefts.length).toBeGreaterThan(3);
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+    expect(Math.max(...lefts)).toBeLessThanOrEqual(KNOB_DRAG);
+    expect(Math.round((frames.at(-1)?.knob.left ?? 0) - from)).toBe(KNOB_DRAG);
+    // The pointer moves with it: the arrow's tip keeps the same place on the knob.
+    const grips = held.map((frame) => frame.tip - frame.knob.left);
+    expect(Math.max(...grips) - Math.min(...grips)).toBeLessThan(2);
+    expect(knob.element().hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+    expect(knob.element().getAttribute('aria-valuenow')).toBe(String(KNOB_DRAG));
   });
 });
 

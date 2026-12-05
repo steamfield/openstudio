@@ -1,6 +1,6 @@
 /**
  * When an island may play: once it is at least half in view and its section's
- * entrance has finished, and only while it is on screen in a visible tab.
+ * entrance has finished, and only while it stays half in view in a visible tab.
  *
  * The entrance is `@steamfield/ui/reveal`'s: the nearest `[data-reveal]`
  * ancestor gets `data-revealed`, and its children transition in. The player
@@ -15,7 +15,10 @@
 export type Stage = {
   /** The island has been at least half in view and its entrance is over; stays true once set. */
   ready: boolean;
-  /** No part of the island is in the viewport. */
+  /**
+   * Less than half the island (or half the viewport, for an island taller than
+   * it) is in view, so a reader scrolling to it doesn't miss the start.
+   */
   offscreen: boolean;
   /** The tab is in the background. */
   hidden: boolean;
@@ -120,8 +123,9 @@ export function watchStage(island: HTMLElement, onChange: (stage: Stage) => void
     (entries) => {
       const entry = entries.at(-1);
       if (!entry) return;
-      stage.offscreen = !entry.isIntersecting;
-      if (halfInView(entry)) seenHalf = true;
+      const half = halfInView(entry);
+      stage.offscreen = !half;
+      if (half) seenHalf = true;
       report();
     },
     // Fine steps, so an island taller than the viewport still reports as it scrolls further in.

@@ -7,6 +7,8 @@
  * assembler. studio-export.test.ts checks the list against `embedFolder`'s output.
  */
 
+import { click, type DemoStep, drag, settle, wait } from '../components/shared/demo-pointer';
+
 /** Core's sample the section draws: the life-expectancy dot chart. */
 export const PUBLISH_SAMPLE = 'change';
 
@@ -28,10 +30,11 @@ export const EMBED_FILES: readonly EmbedFile[] = [
 
 /** The section's words. */
 export const publishCopy = {
-  lede: 'The preview redraws the chart at Phone, Tablet and Desktop width, as a reader’s screen would. The PNG, SVG and CSV below are the files the editor exports for this chart.',
+  lede: 'The preview redraws the chart at Phone, Tablet and Desktop width, or any width between as you drag its edge, as a reader’s screen would. The PNG, SVG and CSV below are the files the editor exports for this chart.',
   widthGroup: 'Preview width',
   frameLabel: 'Chart preview',
-  followHint: 'Follows your scroll until you pick a width.',
+  resizeLabel: 'Custom width',
+  customLabel: 'Custom',
   downloadsHeading: 'Export',
   downloadsNote: (width: number, scale: number) =>
     `Drawn at ${width} pixels wide, the PNG at ${scale === 2 ? 'twice' : `${scale} times`} that.`,
@@ -42,3 +45,48 @@ export const publishCopy = {
   docsLink: 'Read the Publish and embed guide',
   notYet: 'Not yet: hosted publishing.',
 };
+
+/** How far the pointer drags the frame's edge from Phone: out to about 640 px, a large phone held sideways. */
+export const PUBLISH_DRAG_PX = 320;
+
+/** How long that drag takes, slow enough to watch the chart lay out again as the frame widens. */
+export const PUBLISH_DRAG_MS = 2600;
+
+/** A pause on one width, long enough to read the redrawn chart. */
+const HOLD_MS = 1400;
+
+/** Desktop for a moment, then Tablet and Phone. */
+const PRESET_BEATS: readonly DemoStep[] = [
+  settle(),
+  wait(2000),
+  click({ role: 'radio', name: 'Tablet' }),
+  settle(),
+  wait(HOLD_MS),
+  click({ role: 'radio', name: 'Phone' }),
+  settle(),
+  wait(HOLD_MS),
+];
+
+/** Back to Desktop, the state the server renders. */
+const BACK_TO_DESKTOP: readonly DemoStep[] = [click({ role: 'radio', name: 'Desktop' }), settle()];
+
+/**
+ * The beat, once the chart has drawn at Desktop and the reader has had a
+ * moment with it: Tablet, then Phone, then a drag of the frame's edge out
+ * through the widths in between, and back to Desktop. Each stop holds long
+ * enough to read the redrawn chart.
+ */
+export const PUBLISH_SCRIPT: readonly DemoStep[] = [
+  ...PRESET_BEATS,
+  drag(
+    { role: 'slider', name: publishCopy.resizeLabel },
+    { x: PUBLISH_DRAG_PX, y: 0 },
+    PUBLISH_DRAG_MS,
+  ),
+  settle(),
+  wait(HOLD_MS),
+  ...BACK_TO_DESKTOP,
+];
+
+/** The beat where the column is too narrow for the edge (a phone): the presets alone. */
+export const PUBLISH_SCRIPT_NO_EDGE: readonly DemoStep[] = [...PRESET_BEATS, ...BACK_TO_DESKTOP];
