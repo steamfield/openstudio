@@ -57,6 +57,8 @@ test('local-mode guidance includes logging flags, MCP bearer auth and the log di
       '| --- | --- |',
       '| `--port <number>` | Choose a port instead of `6170` outside Docker. |',
       '| `--no-open` | Print the editor URL without opening the browser. |',
+      '| `--public-url <url>` | Set the public origin and enable token mode. |',
+      '| `--trust-proxy` | Trust forwarded headers; requires a public URL. |',
       "| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |",
       '| `--log-level <level>` | Set the server file log level (default `info`); stderr stays at `warn`. |',
       '| `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |',
