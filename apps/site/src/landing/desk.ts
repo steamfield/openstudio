@@ -12,9 +12,10 @@ export const DESK_SAMPLE = 'line';
 
 /**
  * The paper's chart width with the desk at full size, and at a 390px phone,
- * with the height OpenChart draws the end state at each when its host has no
- * height (Chromium, Inter). Desk.astro draws a still at each so the live chart
- * takes the room the still held; desk.browser.test.tsx checks both numbers.
+ * and the imposed figure heights. Below the wide breakpoint the slot keeps
+ * the narrow height at every width; stills fit it without stretching. Both
+ * stills and the live chart fit chrome inside that height, so reset and title
+ * wrapping keep the room reserved; desk.browser.test.tsx checks the sizes.
  */
 export const DESK_STILLS = [
   { id: 'wide', width: 600, height: 571 },

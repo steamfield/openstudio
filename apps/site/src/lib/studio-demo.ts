@@ -7,7 +7,7 @@
  * project. Nothing else in the site imports `@openstudio/*` (see
  * site-boundary.test.ts); `@openstudio/mount` is re-exported for the islands.
  */
-import type { VizSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, VizSpec } from '@opendata-ai/openchart-core';
 import { renderStaticSVG, type StaticRenderOptions } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { applyOperation } from '@openstudio/core/operations/apply';
@@ -90,21 +90,29 @@ export function runOperation(
  * project's spec (the theme already lives in `spec.theme`), at `width` when
  * given, or at the host's width otherwise.
  */
-export function specFor(project: StudioProject, options: { width?: number } = {}): SupportedSpec {
+export function specFor(
+  project: StudioProject,
+  options: { width?: number; chromeLayout?: ChartSpec['chromeLayout'] } = {},
+): SupportedSpec {
   const spec = project.spec as SupportedSpec;
-  return imageSpec(spec, {
+  const sized = imageSpec(spec, {
     ...DEFAULT_IMAGE_OPTIONS,
     size:
       options.width === undefined
         ? { preset: 'chart' }
         : { preset: 'custom', width: options.width },
   });
+  if (options.chromeLayout !== undefined && !('type' in sized))
+    sized.chromeLayout = options.chromeLayout;
+  return sized;
 }
 
 /** Options for a build-time render. */
 export interface StaticSvgOptions {
   width: number;
   height?: number;
+  /** Whether the chart's chrome fits inside the requested height. */
+  chromeLayout?: ChartSpec['chromeLayout'];
   darkMode?: StaticRenderOptions['darkMode'];
   /** A unique XML id prefix when several figures share a page. */
   idPrefix?: string;
@@ -117,7 +125,7 @@ export interface StaticSvgOptions {
  * @throws {Error} When OpenChart cannot draw the spec.
  */
 export function staticSvg(project: StudioProject, options: StaticSvgOptions): string {
-  const spec = specFor(project, { width: options.width });
+  const spec = specFor(project, { width: options.width, chromeLayout: options.chromeLayout });
   return renderStaticSVG(spec, {
     width: options.width,
     height: options.height,

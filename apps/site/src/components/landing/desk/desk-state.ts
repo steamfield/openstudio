@@ -22,7 +22,7 @@ export type DeskState = {
   /** Earlier steps first; Undo takes the last. */
   history: readonly DeskStep[];
   tab: DeskTabId;
-  /** What the Title field holds; the chart's title changes only when it is committed. */
+  /** What the Title field and live preview hold; only a commit records history. */
   draft: string;
   /** True while the script shows the Title field's text as selected, before it types over it. */
   selecting: boolean;
@@ -50,6 +50,11 @@ export function startDesk(): DeskState {
     refusal: null,
     context: demoContext('desk'),
   };
+}
+
+/** Whether the authored chart matches the start state, regardless of project metadata or identity. */
+export function isStartDesk(project: StudioProject): boolean {
+  return JSON.stringify(project.spec) === JSON.stringify(startDesk().project.spec);
 }
 
 /**

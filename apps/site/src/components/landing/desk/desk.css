@@ -3,13 +3,13 @@
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
  * and 44px on a coarse one or a phone. Nothing here styles what OpenChart
- * draws; the build-time stills only scale to the paper's width.
+ * draws; each build-time still fits the paper's fixed-height slot.
  *
  * The desk sizes from its frame (a size container), not the viewport, so the
  * paper's chart area is exactly 37.5rem wherever the desk is at full size: 56.25rem
  * with the inspector beside the paper (37.5rem + the paper's 0.75rem margins,
  * 1px borders and 0.75rem padding + the 15.5rem inspector + the desk's border),
- * 40.75rem with the inspector under it. Desk.astro draws the end state's stills
+ * 40.75rem with the inspector under it. Desk.astro draws both states' stills
  * at that width and at the phone's (DESK_STILLS), and shows the one that fits.
  */
 @reference "../../../styles/global.css";
@@ -28,14 +28,37 @@
     @apply bg-canvas border-line relative m-3 min-w-0 border p-3;
   }
 
+  /* Match the build-time figures through reset and title wrapping, so the paper never jumps. */
+  .desk-chart-slot,
+  .desk-still {
+    @apply h-(--desk-height-narrow);
+  }
+
+  .desk-chart {
+    @apply h-full;
+  }
+
+  .desk-still[data-state="end"] [data-state="start"],
+  .desk-still[data-state="start"] [data-state="end"] {
+    @apply hidden;
+  }
+
   /* Until the live chart draws, it lays out out of sight over the still, at the paper's
-     width and with no height of its own, as the embed runtime mounts it. */
-  .desk-still + .desk-chart:not([data-drawn]) {
+     width, inside a slot whose positioning belongs to the desk. */
+  .desk-still + .desk-chart-slot:not([data-drawn]) {
     @apply invisible absolute inset-x-3 top-3;
   }
 
+  .desk-still {
+    @apply relative;
+  }
+
+  .desk-still [data-still] {
+    @apply absolute inset-0;
+  }
+
   .desk-still svg {
-    @apply block h-auto! w-full;
+    @apply block w-full;
   }
 
   .desk-still [data-still="wide"] {
@@ -61,6 +84,11 @@
   }
 
   @container (min-width: 40.75rem) {
+    .desk-chart-slot,
+    .desk-still {
+      @apply h-(--desk-height-wide);
+    }
+
     .desk-still [data-still="wide"] {
       @apply block;
     }
