@@ -234,8 +234,8 @@ describe('data.setColumnHidden', () => {
       });
       expect(result.label).toBe('Hide Note from the chart and from readers');
       expect(result.project.spec.data).toEqual([
-        { Year: 2023, Rate: 2, Salary: 50000, adjusted: 50001, _rowId: 'row-1' },
-        { Year: 2024, Rate: 3, Salary: 60000, adjusted: 60001, _rowId: 'row-2' },
+        { Year: '2023', Rate: 2, Salary: 50000, adjusted: 50001, _rowId: 'row-1' },
+        { Year: '2024', Rate: 3, Salary: 60000, adjusted: 60001, _rowId: 'row-2' },
       ]);
     });
   });

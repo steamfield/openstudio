@@ -53,6 +53,17 @@ function preparedFields(
   ]);
 }
 
+/** The shape's identity, except that an unchanged summary keeps the identity the author chose. */
+function preparedIdentity(
+  { spec }: StudioProjectV2,
+  summary: PreparedSummary | undefined,
+  shape: StepShape,
+): string | undefined {
+  if (!summary?.unchanged) return shape.identity;
+  if (!('type' in spec)) return spec.encoding.key?.field;
+  return spec.type === 'table' ? spec.rowKey : undefined;
+}
+
 function withPreparedRows(
   project: StudioProjectV2,
   data: DataRow[],
@@ -144,7 +155,11 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
   const { final } = recipeShape(project.source, recipe, project.sourceFields, project.sourceKey);
   const hidden = hiddenColumns(project);
   const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
-  const shape = { ...final, fields: preparedFields(project, recipe, summary, final) };
+  const shape = {
+    ...final,
+    fields: preparedFields(project, recipe, summary, final),
+    identity: preparedIdentity(project, summary, final),
+  };
   const available = new Set([...final.columns].filter((column) => !hidden.has(column)));
   const spec = withPreparedRows(
     project,
