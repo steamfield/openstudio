@@ -65,13 +65,20 @@ function checkSwapSize(project: StudioProject): void {
 }
 
 /**
- * Refuses when a recipe step reads a column the new source lacks, naming the first such step.
+ * Refuses the first recipe step with a missing read or a taken derived output name.
  * @throws {OperationRefusedError} The Columns sentence for a step RFC 05's Columns owns, else
  * "year is used by the recipe step “Filtered: year = 2019”. Remove that step first."
+ * A taken output says "Margin is now a source column" and names the step to remove.
  */
 function checkSteps(project: StudioProject): void {
   const [broken] = brokenSteps(project.source, project.recipe);
   if (!broken) return;
+  if (broken.taken.length) {
+    const [name] = broken.taken;
+    throw new OperationRefusedError(
+      `${name} is now a source column, used by the recipe step “${stepLabel(broken.step)}”. Remove that step first.`,
+    );
+  }
   const [column] = broken.missing;
   if (broken.step.owner === 'columns')
     throw new OperationRefusedError(`${column} is a value in Columns. Remove it there first.`);

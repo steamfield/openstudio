@@ -34,7 +34,7 @@ function identityField(spec: SupportedSpec): string | undefined {
   return spec.type === 'table' ? spec.rowKey : undefined;
 }
 
-/** The columns the steps of `recipe` write: a stack's key and value, a summary's measure. */
+/** Every step's outputs, including stack columns, summary measures and derived columns. */
 function writtenColumns(source: DataRow[], recipe: readonly RecipeStep[]): string[] {
   const context = { source, stackKeys: new Set<string>() };
   return recipe.flatMap((step) => kindOf(step).writes(step, context));
@@ -69,7 +69,7 @@ export function lastGoodRows(project: StudioProjectV2, recipe: readonly RecipeSt
 }
 
 /**
- * Whether `recipe` has broken steps (columns the source lacks) and every one of them is a step
+ * Whether `recipe` has broken steps (missing reads or taken derived output names) and each is a step
  * the project already holds unchanged. That is the state a replace, a reload or a source edit
  * leaves; a new or edited step that reads a missing column is refused instead.
  */

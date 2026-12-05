@@ -1,7 +1,7 @@
 /**
  * Which source columns each recipe step reads, and the steps a source no longer has the columns
  * for. A step is broken when a column it reads is neither in the source nor written by an
- * earlier step; a column that is there but of the wrong type is not broken (the recipe checks
+ * earlier step, or when a derive output name is already available; a column that is there but of the wrong type is not broken (the recipe checks
  * refuse it as before). Steps owned by Columns are checked like any other.
  */
 
@@ -25,7 +25,7 @@ export interface BrokenStep {
 /**
  * The columns `step` reads, each once, in the order the step names them: a filter's condition
  * columns; a summary's grouping columns and then its summarized field (none for a count); a
- * sort's key columns; a stack's folded columns.
+ * sort's key columns; a stack's folded columns; every field a derive transform names.
  * @throws Never.
  */
 export function stepColumns(step: RecipeStep): string[] {
@@ -34,7 +34,8 @@ export function stepColumns(step: RecipeStep): string[] {
 
 /**
  * The steps of `recipe`, in recipe order, that read a column missing from `source` and not
- * written by an earlier step, each with the columns it misses. Empty when every step can run.
+ * written by an earlier step, or whose derived output names are taken at that position.
+ * Each result names its missing reads and taken writes. Empty when every step can run.
  * @throws Never.
  */
 export function brokenSteps(source: DataRow[], recipe: readonly RecipeStep[]): BrokenStep[] {
@@ -43,7 +44,13 @@ export function brokenSteps(source: DataRow[], recipe: readonly RecipeStep[]): B
   const context = { source, stackKeys: new Set<string>() };
   for (const step of recipe) {
     const missing = stepColumns(step).filter((column) => !available.has(column));
-    if (missing.length) broken.push({ step, missing, taken: [] });
+    const taken =
+      step.kind === 'derive'
+        ? kindOf(step)
+            .writes(step, context)
+            .filter((name) => available.has(name))
+        : [];
+    if (missing.length || taken.length) broken.push({ step, missing, taken });
     available = kindOf(step).columns(step, available, context);
   }
   return broken;
