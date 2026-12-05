@@ -162,17 +162,42 @@ Test cases (written in the scaffold; `tests/public-config.test.ts` covers parsin
 
 ### Phase 2: the published image, compose file and docs
 
-Demo: `docker compose -f deploy/compose.yaml up` with a locally built image, the editor at `http://127.0.0.1:6170`, then the public URL mode run with `--profile proxy` and Caddy's internal TLS on `charts.localtest.me`.
+Demo: `docker compose -f deploy/compose.yaml up` with a locally built image tagged `ghcr.io/steamfield/openstudio:<tag>`, the editor at `http://127.0.0.1:6170`; then public URL mode with `--profile proxy` and Caddy's internal TLS on `charts.localtest.me`.
 Depends on: phase 1
+
+Phase 1 already does everything the image needs at runtime, so most of the planned lane a is tiny. The scaffold does it inline (decided 2026-12-05):
+- `deploy/compose.yaml` and `deploy/Caddyfile`.
+- The workflow change: image `ghcr.io/${{ github.repository }}`; tags `{{version}}`, `{{major}}.{{minor}}`, `latest` on non-prerelease tags, `edge` on main; the publish job also runs on a main push.
+- `apps/api/tests/helpers/docker.ts`, `apps/api/tests/docker/public.test.ts` (allowed and refused host, sign-in and the `__Host-` cookie, the trusted-proxy 308, MCP bearer, a short token stopping the container, the compose file brought up for real), and `apps/api/tests/publish-config.test.ts` (pins the workflow's triggers, image name and tag rules, and the compose image). That last one is the test the deploy-script rule in CLAUDE.md requires.
+
+Only the docs remain as a lane.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | .github/workflows/docker.yml, Dockerfile, apps/api/tests/docker/public.test.ts, apps/api/tests/publish-config.test.ts | contracts, deploy/compose.yaml, apps/api/tests/docker/image.test.ts | apps/api/tests/docker/public.test.ts, apps/api/tests/publish-config.test.ts | gpt-6.1-sol | pending | | docker public and publish-config tests pass |
-| b | S | apps/site/src/content/docs/self-hosting/docker.mdx, docs/local-mode.md, docs/releasing.md, README.md | deploy/compose.yaml, plans/26-docker-image-and-self-hosting.md | | gpt-6.1-terra | pending | | `cd apps/site && bun run check` passes |
+| a | M | apps/site/src/content/docs/self-hosting/docker.mdx, docs/local-mode.md, docs/agents.md, docs/releasing.md, README.md | deploy/compose.yaml, deploy/Caddyfile, plans/26-docker-image-and-self-hosting.md | | gpt-6.1-terra | pending | | `cd apps/site && bun run check` passes |
 
-The phase 2 scaffold commits `deploy/compose.yaml` and `deploy/Caddyfile` (small config both lanes read) and the two lane-a test files.
-- Lane a. In the workflow: image `ghcr.io/${{ github.repository }}`; tags semver, `latest` for non-prerelease, `edge` on `main`; the publish job also runs on a `main` push. In the Docker tests: an allowed host, a refused host, a short `OPENSTUDIO_TOKEN` refused at start, the `__Host-` Secure cookie, `/mcp` with the bearer, and `docker compose config` validating `deploy/compose.yaml`. The `publish-config` test reads `docker.yml` with `Bun.YAML` and pins the image name and tag rules. This is the test the deploy-script rule in CLAUDE.md requires.
-- Lane b. Rewrite `docker.mdx` around `docker run ghcr.io/steamfield/openstudio:0.1` for a local try and the compose file for a server, with the shared-token limit stated up front; add the env variables to `local-mode.md`; write the release checklist (version bump, `check-tag`, the tag, both workflows, package visibility, the pull check on amd64 and arm64); add a README link.
+#### Lane a brief
+
+- Goal: the self-hosting docs lead with pulling the published image, and explain public URL mode, the compose file, and the limits of one shared token.
+- `docker.mdx`, rewritten:
+  - Try it on this computer: `docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.1`.
+  - Run it on a server: the compose file shown in full (read it from `deploy/compose.yaml`; link to it on GitHub); a `.env` example; `mkdir data`, and the UID/GID it must be owned by; DNS; `docker compose --profile proxy up -d`.
+  - Sign in: the token from `OPENSTUDIO_TOKEN`, or from `docker compose logs openstudio` when it's generated.
+  - Connect an agent: `claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"`.
+  - What a shared token means, stated plainly and early: anyone with it can read and change every chart; it suits one person or a small trusted group; rotate it by changing it and restarting; accounts are planned.
+  - Behind your own proxy (nginx or another): pass Host, X-Forwarded-For and X-Forwarded-Proto, set `OPENSTUDIO_TRUST_PROXY=1`, and keep the app's port on 127.0.0.1.
+  - Update by changing the version and running `docker compose up -d`. Back up by copying `./data`.
+  - Build from source: keep today's build section, shortened.
+  - A variables table: `OPENSTUDIO_PUBLIC_URL`, `OPENSTUDIO_TOKEN` (32+ characters), `OPENSTUDIO_TRUST_PROXY`, `OPENSTUDIO_LOG_LEVEL`, `OPENSTUDIO_VERSION`, `OPENSTUDIO_PORT`, `OPENSTUDIO_UID`/`OPENSTUDIO_GID`, `OPENSTUDIO_FOLDER_LABEL`. Flags win over variables. An empty variable counts as unset.
+  - The sign-in behavior: the remembered token lasts 30 days. Ten wrong tokens a minute from one address lock it out for the rest of that minute, and clients behind one NAT share that budget.
+  - Errors: the 421 page; a refused start for a short token or a bad URL; `--trust-proxy` needs a public URL.
+- `docs/local-mode.md`: a public URL mode section (the variables, the flags `--public-url` and `--trust-proxy`, and that outside Docker the server still listens on 127.0.0.1 only, so the npm package and binaries go behind a proxy on the same machine); fix the Docker lines that say "build from a clone".
+- `docs/agents.md`: in Docker, `/mcp` answers when the container has a public URL or `--token`; add the public URL example; update the troubleshooting row at :111.
+- `docs/releasing.md` (new): bump every workspace version (`check-tag` enforces it); tag `v<version>` on main and push the tag; the two workflows it runs (`docker.yml` for the image, `release.yml` for npm and the binaries); the first-time step of making the GHCR package public in the GitHub UI; the pull check on amd64 and arm64; `edge` comes from every main push.
+- `README.md`: one line linking the self-hosting Docker page.
+- Copy: plain and specific; no em dashes, no marketing. Follow the existing pages' voice.
+- Out of scope: any code, the compose file, the landing page.
+- Done when: `cd apps/site && bun run check` passes, and every command in the docs matches the code (flag names, variable names, messages).
 
 ## After the merge (each needs the user's go-ahead; deliver ends at the local merge)
 
