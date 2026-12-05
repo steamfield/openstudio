@@ -14,7 +14,7 @@ const USAGE = 'Use openstudio local [folder] [--port 6170].';
 const token = 'e'.repeat(32);
 const site = { origin: 'https://charts.localtest.me', host: 'charts.localtest.me', secure: true };
 
-test('local start lines never print a token from the environment', () => {
+test.each([false, true])('local start lines hide the env token with Docker=%s', (docker) => {
   expect(
     startLines({
       version: '1.2.3',
@@ -23,16 +23,19 @@ test('local start lines never print a token from the environment', () => {
       port: 6170,
       token,
       tokenSource: 'env',
+      docker,
     }),
   ).toEqual([
     'OpenStudio 1.2.3, local mode',
     'Charts   /srv/os/charts (1 chart)',
-    'Editor   http://127.0.0.1:6170/',
-    'Sign in  http://127.0.0.1:6170/?token=<OPENSTUDIO_TOKEN>',
+    `Editor   http://127.0.0.1:6170/${docker ? ' (container port; use the host port you mapped)' : ''}`,
+    `Sign in  http://127.0.0.1:6170/?token=<OPENSTUDIO_TOKEN>${docker ? ' (container port; use the host port you mapped)' : ''}`,
     'MCP      http://127.0.0.1:6170/mcp',
     'claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp --header "Authorization: Bearer $OPENSTUDIO_TOKEN"',
     'Logs     /srv/os/.openstudio/logs',
-    'Only this computer can connect. Press Ctrl+C to stop.',
+    docker
+      ? 'The container listens on all its interfaces. A -p 127.0.0.1:<host-port>:6170 mapping keeps it on this computer. Press Ctrl+C to stop.'
+      : 'Only this computer can connect. Press Ctrl+C to stop.',
   ]);
 });
 

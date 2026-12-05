@@ -44,13 +44,7 @@ export function startPresence(options: {
         if (report.sequence !== sequence || signal?.aborted) return;
         const refreshed = await options.token.refreshToken(rejected, signal);
         if (report.sequence !== sequence || signal?.aborted) return;
-        // The server no longer gives this tab a token, so every later report would be refused
-        // and count toward the wrong-token limit; a withdrawal would be refused the same way.
-        if (refreshed === null) {
-          halt();
-          return;
-        }
-        response = await put(refreshed);
+        if (refreshed) response = await put(refreshed);
       }
       if (!response.ok)
         throw new Error(`OpenStudio presence request failed (HTTP ${response.status}).`);
@@ -119,12 +113,8 @@ export function startPresence(options: {
   window.addEventListener('pageshow', report);
   function stop() {
     if (!active) return;
-    withdraw();
-    halt();
-  }
-  function halt() {
-    if (!active) return;
     active = false;
+    withdraw();
     clearInterval(interval);
     stopOpen();
     stopFolder();

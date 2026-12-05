@@ -187,7 +187,9 @@ test('a wrong cookie is cleared, shows the sign-in page and counts toward the li
   const { send } = await publicApp();
   const cleared = `__Host-openstudio_token=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`;
   for (let attempt = 0; attempt < 10; attempt++) {
-    const response = await send('/', { headers: { cookie: '__Host-openstudio_token=stale' } });
+    const response = await send('/', {
+      headers: { cookie: `__Host-openstudio_token=stale-${attempt}` },
+    });
     expect(await summary(response)).toEqual([401, null, cleared, SIGN_IN]);
   }
   expect(await summary(await send('/sign-in', signIn(TOKEN)))).toEqual([429, null, null, LIMITED]);
@@ -301,16 +303,47 @@ test('without trust proxy the forwarded protocol is ignored', async () => {
   expect(await summary(response)).toEqual([401, null, null, SIGN_IN]);
 });
 
+test('repeating one wrong token across form, header and bearer checks still allows sign-in', async () => {
+  const { send } = await publicApp();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    expect(await summary(await send('/sign-in', signIn('stale')))).toEqual([
+      401,
+      null,
+      null,
+      MISMATCH,
+    ]);
+    expect(
+      await summary(
+        await send('/_studio/v1/charts', {
+          headers: { 'x-openstudio-token': 'stale' },
+        }),
+      ),
+    ).toEqual([403, null, null, '']);
+    expect(await summary(await send('/mcp', mcpCall({ authorization: 'Bearer stale' })))).toEqual([
+      403,
+      null,
+      null,
+      '',
+    ]);
+  }
+  expect(await summary(await send('/sign-in', signIn(TOKEN)))).toEqual([
+    303,
+    `${ORIGIN}/`,
+    SET_COOKIE,
+    '',
+  ]);
+});
+
 test('ten wrong tokens from any check block that address for a minute, even with the right token', async () => {
   const { send, tick } = await publicApp();
   const failures = [
-    ...Array.from({ length: 4 }, () => send('/sign-in', signIn('wrong'))),
-    send('/?token=wrong'),
-    send('/nested?token=wrong'),
-    send('/_studio/v1/charts', { headers: { 'x-openstudio-token': 'wrong' } }),
-    send('/_studio/v1/charts', { headers: { 'x-openstudio-token': 'wrong' } }),
-    send('/mcp', mcpCall({ authorization: 'Bearer wrong' })),
-    send('/mcp', mcpCall({ authorization: 'Bearer wrong' })),
+    ...Array.from({ length: 4 }, (_, attempt) => send('/sign-in', signIn(`wrong-${attempt}`))),
+    send('/?token=wrong-4'),
+    send('/nested?token=wrong-5'),
+    send('/_studio/v1/charts', { headers: { 'x-openstudio-token': 'wrong-6' } }),
+    send('/_studio/v1/charts', { headers: { 'x-openstudio-token': 'wrong-7' } }),
+    send('/mcp', mcpCall({ authorization: 'Bearer wrong-8' })),
+    send('/mcp', mcpCall({ authorization: 'Bearer wrong-9' })),
   ];
   expect((await Promise.all(failures)).map((response) => response.status)).toEqual([
     401, 401, 401, 401, 401, 401, 403, 403, 403, 403,
@@ -339,7 +372,7 @@ test('with trust proxy the limit keys on the rightmost forwarded address', async
       signIn(token, { origin: ORIGIN, 'x-forwarded-for': `198.51.100.250, ${client}` }),
       PROXY,
     );
-  for (let attempt = 0; attempt < 10; attempt++) await from('198.51.100.1', 'wrong');
+  for (let attempt = 0; attempt < 10; attempt++) await from('198.51.100.1', `wrong-${attempt}`);
   expect((await from('198.51.100.1', TOKEN)).status).toBe(429);
   expect((await from('198.51.100.2', TOKEN)).status).toBe(303);
 });
@@ -348,7 +381,7 @@ test('without trust proxy forwarded addresses are ignored and the socket address
   const { send } = await publicApp();
   const from = (client: string, token: string) =>
     send('/sign-in', signIn(token, { origin: ORIGIN, 'x-forwarded-for': client }), PROXY);
-  for (let attempt = 0; attempt < 10; attempt++) await from('198.51.100.1', 'wrong');
+  for (let attempt = 0; attempt < 10; attempt++) await from('198.51.100.1', `wrong-${attempt}`);
   expect((await from('198.51.100.2', TOKEN)).status).toBe(429);
 });
 
@@ -366,8 +399,9 @@ test('refusal warnings behind a trusted proxy are kept per forwarded client', as
   ]);
 });
 
-test('public sign-in refusals and lockouts are each warned once for the same address', async () => {
-  const { send, records } = await publicApp();
+test('public warnings distinguish unsigned visits, wrong tokens and lockouts per window', async () => {
+  const { send, records, tick } = await publicApp();
+  expect(await summary(await send('/'))).toEqual([401, null, null, SIGN_IN]);
   for (let attempt = 0; attempt < 2; attempt++) {
     const host = await send('/', { headers: { host: 'evil.test' } });
     expect([host.status, await host.text()]).toEqual([421, wrongHost('evil.test')]);
@@ -375,7 +409,7 @@ test('public sign-in refusals and lockouts are each warned once for the same add
     expect([api.status, await api.text()]).toEqual([403, '']);
   }
   for (let attempt = 0; attempt < 10; attempt++)
-    expect(await summary(await send('/sign-in', signIn('wrong')))).toEqual([
+    expect(await summary(await send('/sign-in', signIn(`wrong-${attempt}`)))).toEqual([
       401,
       null,
       null,
@@ -389,13 +423,26 @@ test('public sign-in refusals and lockouts are each warned once for the same add
       LIMITED,
     ]);
   expect(
-    records
-      .filter((record) => record.level === 'warn')
-      .map(({ msg, remoteAddress, status }) => ({ msg, remoteAddress, status })),
+    records.filter((record) => record.level === 'warn').map(({ time: _time, ...record }) => record),
   ).toEqual([
-    { msg: 'request refused', remoteAddress: CLIENT, status: 421 },
-    { msg: 'request refused', remoteAddress: CLIENT, status: 401 },
-    { msg: 'request refused', remoteAddress: CLIENT, status: 429 },
+    { level: 'warn', msg: 'request refused', remoteAddress: CLIENT, status: 421 },
+    { level: 'warn', msg: 'wrong token', remoteAddress: CLIENT },
+    { level: 'warn', msg: 'wrong-token limit reached', remoteAddress: CLIENT },
+  ]);
+  tick(MINUTE);
+  expect(await summary(await send('/sign-in', signIn('wrong-0')))).toEqual([
+    401,
+    null,
+    null,
+    MISMATCH,
+  ]);
+  expect(
+    records.filter((record) => record.level === 'warn').map(({ time: _time, ...record }) => record),
+  ).toEqual([
+    { level: 'warn', msg: 'request refused', remoteAddress: CLIENT, status: 421 },
+    { level: 'warn', msg: 'wrong token', remoteAddress: CLIENT },
+    { level: 'warn', msg: 'wrong-token limit reached', remoteAddress: CLIENT },
+    { level: 'warn', msg: 'wrong token', remoteAddress: CLIENT },
   ]);
 });
 

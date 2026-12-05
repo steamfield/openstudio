@@ -1,8 +1,12 @@
 /** The editor token: kept in the folder as 64 hex characters, and compared in constant time. */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+/**
+ * Reads the folder token or creates it with private filesystem permissions.
+ * @throws Filesystem errors when the token cannot be read, secured or written.
+ */
 export async function readOrCreateToken(folder: string): Promise<string> {
   const dir = join(folder, '.openstudio');
   await mkdir(dir, { recursive: true });
@@ -32,4 +36,9 @@ export function matchesToken(value: string | undefined, expected: Buffer): boole
   if (value === undefined) return false;
   const actual = Buffer.from(value);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/** Produces a SHA-256 hex digest so failure budgets never retain presented credentials. */
+export function tokenDigest(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
 }

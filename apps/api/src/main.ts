@@ -212,12 +212,13 @@ export function startLines(args: {
   if (args.site) return publicStartLines(args, args.site);
   const editorToken = args.tokenSource === 'env' ? undefined : args.token;
   const bearer = args.tokenSource === 'env' ? '$OPENSTUDIO_TOKEN' : args.token;
+  const containerNote = args.docker ? ' (container port; use the host port you mapped)' : '';
   return [
     `OpenStudio ${args.version}, local mode`,
     `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
-    `Editor   ${editorUrl(args.port, editorToken)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    `Editor   ${editorUrl(args.port, editorToken)}${args.token ? containerNote : ''}`,
     ...(args.tokenSource === 'env'
-      ? [`Sign in  http://127.0.0.1:${args.port}/?token=<OPENSTUDIO_TOKEN>`]
+      ? [`Sign in  http://127.0.0.1:${args.port}/?token=<OPENSTUDIO_TOKEN>${containerNote}`]
       : []),
     ...(args.docker && !args.token
       ? ['MCP needs --token in Docker.']

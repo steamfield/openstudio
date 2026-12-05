@@ -79,7 +79,7 @@ export function signInGuard(options: SignInOptions): MiddlewareHandler<AppEnv> {
     const query = c.req.query('token');
     if (query !== undefined) {
       if (!checkToken(query)) {
-        limit.failed(clientAddress(c, site));
+        limit.failed(clientAddress(c, site), query);
         return signInPage(c, 'mismatch');
       }
       writeTokenCookie(c, site, token);
@@ -88,7 +88,7 @@ export function signInGuard(options: SignInOptions): MiddlewareHandler<AppEnv> {
     const cookie = getCookie(c, tokenCookieName(site));
     if (checkToken(cookie)) return next();
     if (cookie !== undefined) {
-      limit.failed(clientAddress(c, site));
+      limit.failed(clientAddress(c, site), cookie);
       writeTokenCookie(c, site, '', true);
     }
     return signInPage(c);
@@ -104,8 +104,9 @@ export function signInRoutes(options: SignInOptions) {
   const app = createRouter();
   app.post('/sign-in', async (c: Context<AppEnv>) => {
     if (!sameOriginForm(c, site)) return c.body(null, 403);
-    if (!checkToken(await formToken(c))) {
-      limit.failed(clientAddress(c, site));
+    const credential = await formToken(c);
+    if (!checkToken(credential)) {
+      limit.failed(clientAddress(c, site), credential ?? '');
       return signInPage(c, 'mismatch');
     }
     writeTokenCookie(c, site, token);
