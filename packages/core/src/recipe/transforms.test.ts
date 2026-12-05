@@ -111,6 +111,36 @@ it.each<{
     after: ['group', 'dummy', 'key', 'value'],
   },
   {
+    name: 'downsample',
+    step: { downsample: { points: 3, x: 'x', y: ['y', 'dummy'], groupby: ['group'] } },
+    reads: [
+      read('x', 'downsample.x'),
+      read('y', 'downsample.y[0]', true),
+      read('dummy', 'downsample.y[1]', true),
+      read('group', 'downsample.groupby[0]'),
+    ],
+    writes: [],
+    after: ['group', 'x', 'y', 'dummy'],
+  },
+  {
+    name: 'framed mean',
+    step: {
+      window: [{ op: 'mean', field: 'y', as: 'mean' }],
+      sort: [{ field: 'x' }],
+      frame: [-1, 0],
+    },
+    reads: [read('y', 'window[0].field', true), read('x', 'sort[0].field')],
+    writes: [{ name: 'mean', field: 'y', type: 'number' }],
+    after: ['group', 'x', 'y', 'dummy', 'mean'],
+  },
+  ...(['yearquarter', 'yearweek'] as const).map((unit) => ({
+    name: `${unit} start`,
+    step: { timeUnit: unit, field: 'x', as: 'period', utc: true, output: 'start' as const },
+    reads: [read('x', 'field')],
+    writes: [{ name: 'period', field: 'x', type: 'date' as const }],
+    after: ['group', 'x', 'y', 'dummy', 'period'],
+  })),
+  {
     name: 'density',
     step: { density: 'x', groupby: ['group'] },
     reads: [read('x', 'density'), read('group', 'groupby[0]')],

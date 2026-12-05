@@ -142,12 +142,26 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
       },
       sort: { type: 'array', items: SORT },
       groupby: NAMES,
+      frame: {
+        type: 'array',
+        items: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        minItems: 2,
+        maxItems: 2,
+        description:
+          'Row offsets; null is unbounded. A 12-row mean over monthly data with gaps is not a 12-month mean.',
+      },
     },
     required: [...Object.keys({ window: true }), 'sort'],
   },
   timeUnit: {
     type: 'object',
-    properties: { timeUnit: { enum: TIME_UNITS }, field: TEXT, as: TEXT },
+    properties: {
+      timeUnit: { enum: TIME_UNITS },
+      field: TEXT,
+      as: TEXT,
+      utc: { type: 'boolean' },
+      output: { enum: ['value', 'start'] },
+    },
     required: ['timeUnit', 'field', 'as'],
   },
   bin: {
@@ -178,10 +192,25 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
     required: ['bin', 'field', 'as'],
   },
   fold: { type: 'object', properties: { fold: NAMES, as: PAIR }, required: ['fold'] },
-  // Phase 2 lane d completes this shape.
   downsample: {
     type: 'object',
-    properties: { downsample: { type: 'object' } },
+    properties: {
+      downsample: {
+        type: 'object',
+        properties: {
+          points: { type: 'integer', minimum: 3 },
+          x: { type: 'string', minLength: 1 },
+          y: {
+            anyOf: [
+              { type: 'string', minLength: 1 },
+              { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
+            ],
+          },
+          groupby: NAMES,
+        },
+        required: ['points', 'x', 'y'],
+      },
+    },
     required: ['downsample'],
   },
 };

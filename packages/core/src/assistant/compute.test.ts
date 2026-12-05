@@ -400,3 +400,163 @@ it('places rewritten fold columns after earlier fold outputs', () => {
     sources: { key: 'Month', R: 'Month' },
   });
 });
+
+it('previews a downsample without losing columns', () => {
+  const project = withRows([
+    { Month: 1, Visits: 1 },
+    { Month: 2, Visits: 4 },
+    { Month: 3, Visits: 2 },
+    { Month: 4, Visits: 3 },
+    { Month: 5, Visits: 5 },
+  ]);
+  const input = { transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }] };
+  expect(parseComputeInput(input)).toEqual(input);
+  expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
+  expect(computeRows(project, input, { sendRows: true })).toEqual({
+    columns: ['Month', 'Visits'],
+    rows: [
+      { Month: 1, Visits: 1 },
+      { Month: 2, Visits: 4 },
+      { Month: 5, Visits: 5 },
+    ],
+    totalRows: 3,
+    truncated: false,
+  });
+});
+
+it('previews a rolling mean over rows', () => {
+  const project = withRows([
+    { Month: 'Jan', Visits: 2 },
+    { Month: 'Mar', Visits: 6 },
+    { Month: 'May', Visits: 10 },
+  ]);
+  const input = {
+    transforms: [
+      {
+        window: [{ op: 'mean' as const, field: 'Visits', as: 'Average' }],
+        sort: [{ field: 'Month' }],
+        frame: [-1, 0] as [number, number],
+      },
+    ],
+  };
+  expect(parseComputeInput(input)).toEqual({
+    transforms: [{ ...input.transforms[0], groupby: undefined }],
+  });
+  expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
+  expect(computeRows(project, input, { sendRows: true })).toEqual({
+    columns: ['Month', 'Visits', 'Average'],
+    rows: [
+      { Month: 'Jan', Visits: 2, Average: 2 },
+      { Month: 'Mar', Visits: 6, Average: 4 },
+      { Month: 'May', Visits: 10, Average: 8 },
+    ],
+    totalRows: 3,
+    truncated: false,
+    sources: { Average: 'Visits' },
+  });
+});
+
+it.each([
+  [
+    { downsample: { points: 2, x: 'Month', y: 'Visits' } },
+    '“transforms[0].downsample.points” must be an integer of at least 3.',
+  ],
+  [
+    { downsample: { points: 3, x: 'Month', y: [] } },
+    '“transforms[0].downsample.y” must be a nonempty string or a nonempty list of nonempty strings.',
+  ],
+  [
+    {
+      window: [{ op: 'mean', field: 'Visits', as: 'Average' }],
+      sort: [{ field: 'Month' }],
+      frame: [1, -1],
+    },
+    '“transforms[0].frame” must increase.',
+  ],
+  [
+    {
+      window: [{ op: 'mean', field: 'Visits', as: 'Average' }],
+      sort: [{ field: 'Month' }],
+      frame: [0, 1.5],
+    },
+    '“transforms[0].frame” must contain two integers or nulls.',
+  ],
+])('refuses invalid transform input %s', (transform, sentence) => {
+  expect(() => parseComputeInput({ transforms: [transform] })).toThrowError(
+    new OperationInputError(sentence),
+  );
+});
+
+it('refuses a rolling mean of text', () => {
+  const project = withRows([
+    { Month: 'Jan', Visits: 2 },
+    { Month: 'Feb', Visits: 6 },
+  ]);
+  expect(() =>
+    computeRows(
+      project,
+      {
+        transforms: [
+          {
+            window: [{ op: 'mean', field: 'Month', as: 'Average' }],
+            sort: [{ field: 'Visits' }],
+            frame: [-1, 0],
+          },
+        ],
+      },
+      { sendRows: true },
+    ),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0].window[0].field” requires a number column; “Month” has type text.',
+    ),
+  );
+});
+
+it('refuses a missing downsample field', () => {
+  const project = withRows([{ Month: 1, Visits: 2 }]);
+  expect(() =>
+    computeRows(
+      project,
+      { transforms: [{ downsample: { points: 3, x: 'Month', y: 'Missing' } }] },
+      { sendRows: true },
+    ),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0].downsample.y” names unknown column “Missing”. Available columns: Month, Visits.',
+    ),
+  );
+});
+
+it.each([
+  ['yearquarter', '2024-04-01'],
+  ['yearweek', '2024-05-13'],
+] as const)('computes UTC %s period starts', (unit, start) => {
+  const project = withRows([{ Month: '2024-05-15T23:00:00', Visits: 2 }]);
+  const input = {
+    transforms: [
+      { timeUnit: unit, field: 'Month', as: 'Period', utc: true, output: 'start' as const },
+    ],
+  };
+  expect(parseComputeInput(input)).toEqual(input);
+  expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
+  expect(computeRows(project, input, { sendRows: true })).toEqual({
+    columns: ['Month', 'Visits', 'Period'],
+    rows: [{ Month: '2024-05-15T23:00:00', Visits: 2, Period: start }],
+    totalRows: 1,
+    truncated: false,
+    sources: { Period: 'Month' },
+  });
+});
+
+it('refuses period starts for a non-truncating unit', () => {
+  expect(() =>
+    parseComputeInput({
+      transforms: [{ timeUnit: 'month', field: 'Month', as: 'Period', output: 'start' }],
+    }),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0].output” needs a truncating time unit when set to start.',
+    ),
+  );
+});

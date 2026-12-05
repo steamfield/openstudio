@@ -56,6 +56,11 @@ export const ANALYTICS = [
   'cumsum',
   'rank',
   'first_value',
+  'mean',
+  'sum',
+  'min',
+  'max',
+  'count',
 ] as const;
 /** Accepted computation time units. */
 export const TIME_UNITS = [
@@ -70,6 +75,8 @@ export const TIME_UNITS = [
   'minutes',
   'seconds',
   'milliseconds',
+  'yearquarter',
+  'yearweek',
   'yearmonth',
   'yearmonthdate',
   'monthdate',
@@ -199,6 +206,41 @@ function binParameters(value: unknown, path: string): BinTransform['bin'] {
   return bin;
 }
 
+function frame(value: unknown, path: string): NonNullable<WindowTransform['frame']> {
+  const bounds = list(value, path);
+  if (
+    bounds.length !== 2 ||
+    bounds.some(
+      (bound) => bound !== null && (typeof bound !== 'number' || !Number.isInteger(bound)),
+    )
+  )
+    throw new OperationInputError(`“${path}” must contain two integers or nulls.`);
+  const start = bounds[0] === null ? null : number(bounds[0], `${path}[0]`);
+  const end = bounds[1] === null ? null : number(bounds[1], `${path}[1]`);
+  if (start !== null && end !== null && start > end)
+    throw new OperationInputError(`“${path}” must increase.`);
+  return [start, end];
+}
+
+function downsample(value: unknown, path: string): DownsampleTransform {
+  const input = at(value, path, readObject);
+  const points = number(input.points, `${path}.points`);
+  if (!Number.isInteger(points) || points < 3)
+    throw new OperationInputError(`“${path}.points” must be an integer of at least 3.`);
+  const x = text(input.x, `${path}.x`);
+  const y = typeof input.y === 'string' ? text(input.y, `${path}.y`) : names(input.y, `${path}.y`);
+  if (!x.trim()) throw new OperationInputError(`“${path}.x” must be a nonempty string.`);
+  if (
+    (typeof y === 'string' ? [y] : y).length === 0 ||
+    (typeof y === 'string' ? [y] : y).some((name) => !name.trim())
+  )
+    throw new OperationInputError(
+      `“${path}.y” must be a nonempty string or a nonempty list of nonempty strings.`,
+    );
+  const groupby = optional(input.groupby, `${path}.groupby`, names);
+  return { downsample: { points, x, y, ...(groupby === undefined ? {} : { groupby }) } };
+}
+
 function analytic(input: Record<string, unknown>, path: string): WindowTransform {
   return {
     window: list(input.window, `${path}.${ANALYTIC_KEY}`).map((item, index) => {
@@ -216,6 +258,7 @@ function analytic(input: Record<string, unknown>, path: string): WindowTransform
     }),
     sort: sort(input.sort, `${path}.sort`),
     groupby: optional(input.groupby, `${path}.groupby`, names),
+    ...(input.frame === undefined ? {} : { frame: frame(input.frame, `${path}.frame`) }),
   };
 }
 
@@ -257,19 +300,35 @@ export function parseTransform(
     };
   if (matched[0] === 'fold')
     return { fold: names(input.fold, `${path}.fold`), as: optional(input.as, `${path}.as`, pair) };
-  if (matched[0] === 'timeUnit')
+  if (matched[0] === 'timeUnit') {
+    const timeUnit = choice(input.timeUnit, `${path}.timeUnit`, TIME_UNITS);
+    const utc = input.utc === undefined ? undefined : at(input.utc, `${path}.utc`, readBoolean);
+    const output = optional(input.output, `${path}.output`, (value, field) =>
+      choice(value, field, ['value', 'start']),
+    );
+    if (
+      output === 'start' &&
+      !['year', 'yearquarter', 'yearmonth', 'yearweek', 'yearmonthdate'].includes(timeUnit)
+    )
+      throw new OperationInputError(
+        `“${path}.output” needs a truncating time unit when set to start.`,
+      );
     return {
-      timeUnit: choice(input.timeUnit, `${path}.timeUnit`, TIME_UNITS),
+      timeUnit,
       field: text(input.field, `${path}.field`),
       as: text(input.as, `${path}.as`),
+      ...(utc === undefined ? {} : { utc }),
+      ...(output === undefined ? {} : { output }),
     };
+  }
   if (matched[0] === 'bin')
     return {
       bin: binParameters(input.bin, `${path}.bin`),
       field: text(input.field, `${path}.field`),
       as: typeof input.as === 'string' ? input.as : pair(input.as, `${path}.as`),
     };
-  // Phase 2 lane d parses downsample.
-  if (matched[0] === 'downsample') throw new Error('Parsing downsample is not implemented yet.');
-  return analytic(input, path);
+  if (matched[0] === 'downsample') return downsample(input.downsample, `${path}.downsample`);
+  if (matched[0] === 'window') return analytic(input, path);
+  const exhausted: never = matched[0];
+  return exhausted;
 }
