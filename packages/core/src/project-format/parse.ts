@@ -42,7 +42,7 @@ function quotedKind(kind: unknown): string {
 
 /**
  * Checks saved step kinds before their fields and cross-step order.
- * @throws NewerProjectError when a newer writer saved a kind or a step field this build does not read.
+ * @throws NewerProjectError when a newer writer saved a kind, or a derive transform, this build does not read.
  * @throws ProjectFormatError when a kind, step shape or step order is invalid.
  */
 function checkRecipe(recipe: unknown, writtenBy: string): void {
@@ -50,7 +50,12 @@ function checkRecipe(recipe: unknown, writtenBy: string): void {
     for (const step of recipe) {
       if (!isPlainObject(step)) continue;
       if (isStepKind(step.kind)) {
-        if (isNewerVersion(writtenBy, APP_VERSION) && !STEP_KINDS[step.kind].isFields(step))
+        // A derive step holds an OpenChart transform, whose fields and ops grow between releases.
+        if (
+          step.kind === 'derive' &&
+          isNewerVersion(writtenBy, APP_VERSION) &&
+          !STEP_KINDS.derive.isFields(step)
+        )
           throw new NewerProjectError(writtenBy);
         continue;
       }
