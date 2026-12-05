@@ -4,7 +4,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { LOG_LEVELS } from '../src/logging';
-import { parseLocalArgs, UsageError } from '../src/main';
+import { parseLocalArgs, startLines, UsageError } from '../src/main';
 import { PublicUrlError } from '../src/public-url';
 import { processHarness } from './helpers/process';
 
@@ -13,6 +13,35 @@ afterEach(harness.cleanup);
 const USAGE = 'Use openstudio local [folder] [--port 6170].';
 const token = 'e'.repeat(32);
 const site = { origin: 'https://charts.localtest.me', host: 'charts.localtest.me', secure: true };
+
+test('local start lines never print a token from the environment', () => {
+  expect(
+    startLines({
+      version: '1.2.3',
+      folder: '/srv/os',
+      charts: 1,
+      port: 6170,
+      token,
+      tokenSource: 'env',
+    }),
+  ).toEqual([
+    'OpenStudio 1.2.3, local mode',
+    'Charts   /srv/os/charts (1 chart)',
+    'Editor   http://127.0.0.1:6170/',
+    'MCP      http://127.0.0.1:6170/mcp',
+    'claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp --header "Authorization: Bearer $OPENSTUDIO_TOKEN"',
+    'Logs     /srv/os/.openstudio/logs',
+    'Only this computer can connect. Press Ctrl+C to stop.',
+  ]);
+});
+
+test.each(['flag', 'environment'])('trust proxy from the %s needs a public URL', (source) => {
+  const argv = source === 'flag' ? ['local', '--trust-proxy'] : ['local'];
+  const env = source === 'environment' ? { OPENSTUDIO_TRUST_PROXY: '1' } : {};
+  expect(() => parseLocalArgs(argv, env)).toThrow(
+    new UsageError('--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).'),
+  );
+});
 
 test('flags replace invalid environment settings before validation', () => {
   expect(

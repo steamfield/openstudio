@@ -98,6 +98,8 @@ function publicOptions(
   const proxy = values['trust-proxy'] ? '1' : env.OPENSTUDIO_TRUST_PROXY || undefined;
   if (proxy !== undefined && proxy !== '1' && proxy !== '0')
     throw new UsageError('Set OPENSTUDIO_TRUST_PROXY to 1 or 0.');
+  if (proxy === '1' && url === undefined)
+    throw new UsageError('--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).');
   return {
     ...(url === undefined ? {} : { publicUrl: publicUrlSetting(url) }),
     ...(proxy === '1' ? { trustProxy: true } : {}),
@@ -206,15 +208,17 @@ export function startLines(args: {
   tokenSource?: 'env' | 'file';
 }): string[] {
   if (args.site) return publicStartLines(args, args.site);
+  const editorToken = args.tokenSource === 'env' ? undefined : args.token;
+  const bearer = args.tokenSource === 'env' ? '$OPENSTUDIO_TOKEN' : args.token;
   return [
     `OpenStudio ${args.version}, local mode`,
     `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
-    `Editor   ${editorUrl(args.port, args.token)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    `Editor   ${editorUrl(args.port, editorToken)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
     ...(args.docker && !args.token
       ? ['MCP needs --token in Docker.']
       : [
           `MCP      http://127.0.0.1:${args.port}/mcp`,
-          `claude mcp add --transport http openstudio http://127.0.0.1:${args.port}/mcp${args.token ? ` --header "Authorization: Bearer ${args.token}"` : ''}`,
+          `claude mcp add --transport http openstudio http://127.0.0.1:${args.port}/mcp${args.token ? ` --header "Authorization: Bearer ${bearer}"` : ''}`,
         ]),
     `Logs     ${join(args.docker ? (args.folderLabel ?? args.folder) : args.folder, '.openstudio/logs')}`,
     args.docker
@@ -305,7 +309,8 @@ function openEditor(url: string): void {
 }
 
 /**
- * Chooses the environment token without reading or repairing the folder's token file.
+ * Returns OPENSTUDIO_TOKEN when set, leaving the token file untouched; otherwise reads or
+ * creates the folder's token file.
  * @throws {UsageError} When the folder token cannot be read or created.
  */
 async function localToken(args: LocalArgs, folder: string): Promise<string> {
