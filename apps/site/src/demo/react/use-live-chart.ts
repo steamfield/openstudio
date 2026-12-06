@@ -95,6 +95,18 @@ function accentOf(element: HTMLElement): string | undefined {
 }
 
 /**
+ * Has the browser lay out every wrapped SVG text in `element` again. In the built site WebKit
+ * leaves a title's lines unpainted after OpenChart draws them, so a title vanished on iPhones
+ * as soon as it wrapped; setting a line's own `x` again is enough to bring them back.
+ */
+function layOutWrappedText(element: HTMLElement) {
+  for (const line of element.querySelectorAll('text > tspan:first-child')) {
+    const x = line.getAttribute('x');
+    if (x !== null) line.setAttribute('x', x);
+  }
+}
+
+/**
  * Draws `spec` into `host`, or nothing while it is null.
  *
  * @param host The element OpenChart draws into. Render it from the island's first render on.
@@ -170,6 +182,7 @@ export function useLiveChart(
       },
       onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
       onDrawn: () => {
+        layOutWrappedText(element);
         setDraw((before) => ({ state: 'drawn', draws: before.draws + 1 }));
       },
       onError: (message) => {
