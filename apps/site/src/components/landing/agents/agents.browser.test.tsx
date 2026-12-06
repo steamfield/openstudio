@@ -240,15 +240,9 @@ describe('the agents demo', () => {
     const first = screen.jumps.getByRole('button', { name: '1', exact: true });
     first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     await press(first);
-    await expect
-      .poll(
-        async () => {
-          vi.advanceTimersByTime(50);
-          return changeLists(screen.transcript);
-        },
-        { interval: 0 },
-      )
-      .toEqual(TURNS[0]?.changes);
+    // The same wait the jump cases use: a slow host steps too little held time for a 5 s poll.
+    await playUntil(screen.screen.getByText(TURNS[0]?.undo ?? '', { exact: true }));
+    expect(await changeLists(screen.transcript)).toEqual(TURNS[0]?.changes);
   });
 
   // Turn 5 is checked the same way in the jump-back case below.
