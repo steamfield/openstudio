@@ -5,9 +5,9 @@
  * OpenChart lays the chart out again at each width.
  *
  * With motion on, the pointer or tap ring plays the presets once the frame
- * is half in view, dragging the edge where there is room. A column narrower
- * than Desktop finishes at its resting preset; a wider column finishes at
- * Desktop. Reduced motion rests at the widest preset that fits the column.
+ * is half in view, dragging the edge where there is room. With a draggable
+ * edge the run finishes at Desktop; without an edge it finishes at the resting
+ * preset. Reduced motion rests at the widest preset that fits the column.
  *
  * Server render, before hydration and without JavaScript: the static Desktop
  * SVG (children), scaled to the column, with no toggle. If the live chart fails
@@ -33,8 +33,8 @@ import {
   type DemoHandlers,
   DemoPointer,
   useDemoPointer,
+  watchReaderInput,
 } from '../../shared/demo-pointer';
-import { watchReaderInput } from '../../shared/demo-pointer/controller';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
@@ -114,7 +114,7 @@ export function PublishFrame({
   // The edge sits beside the frame, so the frame has the stage less the edge.
   const room = available === null ? null : available - (edge ? edgePx : 0);
   const resting = room === null ? largest : widestFitting(widths, room);
-  const endWidth = available !== null && available < largest.width ? resting.width : largest.width;
+  const endWidth = edge ? largest.width : resting.width;
   const endLabel = widths.find((option) => option.width === endWidth)?.label ?? largest.label;
   const width = chosen ?? resting.width;
   const preset = widths.find((option) => option.width === width);
@@ -169,7 +169,7 @@ export function PublishFrame({
       dock: { stageRef: stage, docked: available === null ? null : false },
     },
   );
-  // A timeline keeps its initial targets. Finish at the current width after a resize,
+  // A timeline keeps its initial targets. Finish for the current edge after a resize,
   // but leave the reader's own selection alone when their input ended the run.
   useEffect(() => {
     if (player.status === 'done' && !readerOwned.current) setChosen(endWidth);

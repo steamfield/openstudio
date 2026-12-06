@@ -3,7 +3,7 @@
  * `mountVisualization`: the width radios redraw the chart at each preset, the
  * frame's edge drags (or steps from the keyboard) to any width between Phone
  * and the column. The script walks the presets and drags where the edge fits,
- * finishing at Desktop in a wide column or the resting preset in a narrow one.
+ * finishing at Desktop with a draggable edge or the resting preset without one.
  * Reduced motion leaves the frame to the reader; pointer runs use a held clock. The
  * live chart waits for the section's reveal entrance, with the static fallback
  * shown until then.
@@ -252,6 +252,52 @@ describe('the publish frame', () => {
     expect(checked()).toEqual([false, false, true]);
   });
 
+  it('at 1280 a fine-pointer run with an edge keeps the Desktop ending in a column narrower than Desktop', async () => {
+    await page.viewport(1280, 900);
+    browserMatches(COARSE_POINTER_QUERY, false);
+    holdClock();
+    await render(
+      <div className="page-container">
+        <Frame />
+      </div>,
+    );
+    const { region, readout, edge } = frame();
+    await expect.element(edge).toBeVisible();
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.poll(() => chartWidth()).toBe(1280);
+    expect(region.element().clientWidth).toBeLessThan(1280);
+    const desktop = await widthState();
+    expect(desktop.checked).toEqual([false, false, true]);
+    expect(desktop.zoom).toBeLessThan(1);
+    const shown = recordReadouts();
+    const error = vi.spyOn(console, 'error');
+    await expect
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(500);
+          return region.getByRole('button', { name: 'Replay demo' }).query() !== null;
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
+    expect(error).not.toHaveBeenCalled();
+
+    const custom = shown.filter((text) => text.startsWith('Custom'));
+    expect(shown).toEqual([
+      'Desktop, 1280 px wide',
+      'Tablet, 768 px wide',
+      'Phone, 320 px wide',
+      ...custom,
+      'Desktop, 1280 px wide',
+    ]);
+    const dragged = custom.map((text) => Number(/(\d+) px/.exec(text)?.[1]));
+    expect(dragged.length).toBeGreaterThan(5);
+    expect(dragged).toEqual([...dragged].sort((a, b) => a - b));
+    expect(dragged[0]).toBeGreaterThan(320);
+    expect(dragged.at(-1)).toBe(320 + PUBLISH_DRAG_PX);
+    await expect.poll(() => widthState()).toEqual(desktop);
+  });
+
   it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
     await page.viewport(375, 812);
     preferReducedMotion();
@@ -278,9 +324,9 @@ describe('the publish frame', () => {
   });
 
   it.each([
-    { from: 375, to: 1440, end: 'Desktop, 1280 px wide', width: 1280 },
-    { from: 1440, to: 375, end: 'Phone, 320 px wide', width: 320 },
-  ])('crossing from $from to $to mid-run ends in the new column’s resting state', async ({
+    { from: 375, to: 1280, end: 'Desktop, 1280 px wide', width: 1280 },
+    { from: 1280, to: 375, end: 'Phone, 320 px wide', width: 320 },
+  ])('crossing from $from to $to mid-run ends in the new column’s state for its edge', async ({
     from,
     to,
     end,
@@ -289,12 +335,16 @@ describe('the publish frame', () => {
     await page.viewport(from, 812);
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
-    await render(<Frame />);
+    await render(
+      <div className="page-container">
+        <Frame />
+      </div>,
+    );
     const { region, readout, edge } = frame();
     const error = vi.spyOn(console, 'error');
     await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
     await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
-    if (from === 1440) await expect.element(edge).toBeVisible();
+    if (from === 1280) await expect.element(edge).toBeVisible();
     const pause = region.getByRole('button', { name: 'Pause demo' });
     (pause.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
@@ -308,13 +358,27 @@ describe('the publish frame', () => {
     expect(error).not.toHaveBeenCalled();
     const completed = await widthState();
 
-    // The same island without a player supplies the resting state at the new width.
+    // A still island supplies the end state: Desktop with an edge, resting without one.
     vi.useRealTimers();
     vi.mocked(window.matchMedia).mockRestore();
-    preferReducedMotion();
-    await render(<Frame label="Resting preview" />);
-    await expect.poll(() => chartWidth('Resting preview')).toBe(width);
-    await expect.poll(() => widthState('Resting preview')).toEqual(completed);
+    const original = window.matchMedia.bind(window);
+    const preference = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      if (query === COARSE_POINTER_QUERY) return original('all');
+      if (query === '(prefers-reduced-motion: no-preference)') return original('not all');
+      return original(query);
+    });
+    onTestFinished(() => preference.mockRestore());
+    await render(
+      <div className="page-container">
+        <Frame label="End preview" />
+      </div>,
+    );
+    if (to === 1280) {
+      await expect.element(frame('End preview').readout).toHaveTextContent('Tablet, 768 px wide');
+      await frame('End preview').pick('Desktop').click();
+    }
+    await expect.poll(() => chartWidth('End preview')).toBe(width);
+    await expect.poll(() => widthState('End preview')).toEqual(completed);
     if (to === 375) expect(completed).toEqual(PHONE_STATE);
   });
 
