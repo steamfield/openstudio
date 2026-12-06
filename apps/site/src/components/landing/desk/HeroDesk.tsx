@@ -85,8 +85,11 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     const preview = drafting ? runOperation(project, titleCall(draft), context) : null;
     return specFor(preview?.ok ? preview.project : project, { chromeLayout: 'subtract' });
   }, [project, draft, context, drafting]);
-  const compact = useMemo(() => compactSpec(spec, pinnedHeight), [spec, pinnedHeight]);
   const chart = useLiveChart(host, spec, { label: 'hero desk', waitForEntrance: false });
+  const compact = useMemo(
+    () => (docked && chart.state === 'drawn' ? compactSpec(spec, pinnedHeight) : null),
+    [docked, chart.state, spec, pinnedHeight],
+  );
 
   const commitTitle = (text: string) =>
     setState((before) =>
@@ -170,7 +173,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
         />
       </div>
       <DemoPointer player={player} />
-      {docked && chart.state === 'drawn' ? (
+      {compact ? (
         <PinnedChart label="pinned hero desk" spec={compact} height={pinnedHeight} sideRef={side} />
       ) : null}
     </div>

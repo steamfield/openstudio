@@ -1,4 +1,4 @@
-/** A compact live drawing pinned above the inspector once its top reaches the drawing's bottom. */
+/** A compact live drawing pinned above the panel of fields once its top reaches the drawing's bottom. */
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
@@ -99,7 +99,7 @@ function usePinnedFocus(
   }, [sideRef, pinnedRef, failed]);
 }
 
-/** Watches inspector geometry and visual-viewport panning for one mounted pin. */
+/** Watches the geometry of the panel of fields and visual-viewport panning for one mounted pin. */
 function watchPinnedBox(
   side: HTMLElement,
   pinned: HTMLElement,
@@ -124,7 +124,7 @@ function watchPinnedBox(
   };
 }
 
-/** Mounts only near the inspector and retires a failed compact drawing for this docked visit. */
+/** Mounts only near the panel of fields and retires a failed compact drawing for this docked visit. */
 export function PinnedChart({
   spec,
   height,

@@ -74,12 +74,15 @@ export function DemoDesk({
   const panelRef = useRef<HTMLElement>(null);
   const viewportHeight = usePinnedChartHeight(player.docked);
   const pinnedHeight = Math.max(minimumPinnedHeight, viewportHeight);
-  const compact = useMemo(() => compactSpec(pinnedHeight), [compactSpec, pinnedHeight]);
+  const drawn = hydrated && chartState === 'drawn';
+  const compact = useMemo(
+    () => (player.docked && drawn ? compactSpec(pinnedHeight) : null),
+    [compactSpec, pinnedHeight, player.docked, drawn],
+  );
   const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
     ...chartHeightStyle(sizes),
     '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
   };
-  const drawn = hydrated && chartState === 'drawn';
   const stageStyle =
     drawn && drawnHeight > 0
       ? {
@@ -114,7 +117,7 @@ export function DemoDesk({
         </div>
       </section>
       <DemoPointer player={player} />
-      {player.docked && drawn ? (
+      {compact ? (
         <PinnedChart
           spec={compact}
           height={pinnedHeight}

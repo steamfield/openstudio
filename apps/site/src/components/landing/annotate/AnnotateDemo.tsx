@@ -63,6 +63,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
     [history.project, wideStack],
   );
+  const compact = useCallback(
+    (height: number) => compactSpec(spec, height, note?.id ?? null, draft),
+    [spec, note?.id, draft],
+  );
   const latestProject = useRef(history.project);
   useLayoutEffect(() => {
     latestProject.current = history.project;
@@ -156,7 +160,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       rootRef={rootRef}
       stageRef={stageRef}
       hostRef={hostRef}
-      compactSpec={(height) => compactSpec(spec, height, note?.id ?? null, draft)}
+      compactSpec={compact}
       sizes={ANNOTATE_STILL_SIZES}
       hydrated={hydrated}
       chartState={live.state}

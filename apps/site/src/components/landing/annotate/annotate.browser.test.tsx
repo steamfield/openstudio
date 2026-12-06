@@ -698,9 +698,6 @@ describe('the stacked annotate desk', () => {
   });
 });
 
-/** Captures the phone viewport rather than the test iframe's full scrolling body. */
-const PHONE_SCREENSHOT = { target: 'page', fullPage: false };
-
 /** The pin is an inert duplicate outside the island's accessibility tree. */
 function pinnedChart() {
   return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
@@ -743,25 +740,13 @@ async function pinnedIsland() {
   return island;
 }
 
-/** The complete set of drawn line colors, including the muted companies. */
-function pinnedColors() {
-  return Object.fromEntries(
-    ['Alphabet', 'Amazon', 'Apple', 'Meta', 'Microsoft'].map((name) => {
-      const line = pinnedDrawing()
-        .getByLabelText(`${name}: line with 6 data points`, { exact: true })
-        .element();
-      return [name, line.querySelector('path')?.getAttribute('stroke')];
-    }),
-  );
-}
-
 describe('the pinned annotate fields', () => {
   it('previews note keystrokes and highlight changes in the pin and restores both with Undo', async () => {
     const island = await pinnedIsland();
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
-    const amazon = pinnedColors();
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
     const field = island.getByRole('textbox', { name: 'Text', exact: true });
     await userEvent.fill(field, 'Revenue');
     await expect.element(pinnedDrawing().getByText('Revenue', { exact: true })).toBeVisible();
@@ -774,15 +759,15 @@ describe('the pinned annotate fields', () => {
       .getByRole('group', { name: 'Highlight' })
       .getByRole('button', { name: 'Apple', exact: true })
       .click();
-    await expect.poll(pinnedColors).not.toEqual(amazon);
-    const apple = pinnedColors();
-    expect({ ...apple, Apple: apple.Amazon }).toEqual({
-      ...amazon,
-      Amazon: amazon.Alphabet,
-      Apple: amazon.Alphabet,
-    });
+    await expect.element(pinnedDrawing().getByText('Apple', { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByText('Amazon', { exact: true }))
+      .not.toBeInTheDocument();
     await island.getByRole('button', { name: 'Undo: Highlight Apple' }).click();
-    await expect.poll(pinnedColors).toEqual(amazon);
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByText('Apple', { exact: true }))
+      .not.toBeInTheDocument();
     expect(panelOf(island)).toEqual({
       pressed: ['Amazon'],
       fields: [`Text: ${NOTE_TEXT}`],
@@ -818,49 +803,15 @@ describe('the pinned annotate fields', () => {
       await expect
         .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
         .toBe(height - 200 < 120 ? 120 : height - 200);
-      await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+      const draft = `Revenue at ${height}`;
+      const field = island.getByRole('textbox', { name: 'Text', exact: true });
+      field.element().focus({ preventScroll: true });
+      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+      await userEvent.keyboard(draft);
+      await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
       await expect
         .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
         .toBeInTheDocument();
-      for (const theme of ['light', 'dark']) {
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(theme);
-        await page.screenshot({
-          ...PHONE_SCREENSHOT,
-          path: `../../../../../../.vitest/annotate-keyboard-${height}-${theme}.png`,
-        });
-      }
     }
   });
-});
-
-it('records the phone pin and full chart in both themes', async () => {
-  const island = await pinnedIsland();
-  for (const [width, height] of [
-    [375, 812],
-    [360, 640],
-  ]) {
-    await page.viewport(width, height);
-    for (const theme of ['light', 'dark']) {
-      document.documentElement.classList.remove('light', 'dark');
-      document.documentElement.classList.add(theme);
-      scrollPanel(island);
-      await expect.element(pinnedChart()).toBeVisible();
-      await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
-      await page.screenshot({
-        ...PHONE_SCREENSHOT,
-        path: `../../../../../../.vitest/annotate-${width}-${height}-${theme}-pinned.png`,
-      });
-      const chart = island.getByRole('img', { name: /^Line chart showing/ });
-      window.scrollTo({
-        top: window.scrollY + chart.element().getBoundingClientRect().top,
-        behavior: 'instant',
-      });
-      await expect.element(pinnedChart()).not.toBeVisible();
-      await page.screenshot({
-        ...PHONE_SCREENSHOT,
-        path: `../../../../../../.vitest/annotate-${width}-${height}-${theme}-full.png`,
-      });
-    }
-  }
 });

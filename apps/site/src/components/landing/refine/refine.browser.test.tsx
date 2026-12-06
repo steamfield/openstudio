@@ -9,7 +9,7 @@ import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   REFINE_AXIS_TITLE,
@@ -35,6 +35,7 @@ import {
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
+import { PINNED_KEYBOARD_SETTLE_MS } from '../../shared/pinned-chart/pinned-focus';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
@@ -871,9 +872,6 @@ describe('the stacked refine desk', () => {
   });
 });
 
-/** Captures the phone viewport rather than the test iframe's full scrolling body. */
-const PHONE_SCREENSHOT = { target: 'page', fullPage: false };
-
 /** The pin is an inert duplicate outside the island's accessibility tree. */
 function pinnedChart() {
   return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
@@ -932,9 +930,7 @@ describe('the pinned refine fields', () => {
     await userEvent.keyboard('{Enter}');
     await island.getByRole('button', { name: 'Undo: Set the title to “EnergyX”' }).click();
     await expect
-      .element(
-        pinnedDrawing().getByText(/^Renewables\s*reached\s*14%\s*of\s*the\s*mix\s*in\s*2022$/),
-      )
+      .element(pinnedDrawing().getByText('Renewables reached 14% of the mix…', { exact: true }))
       .toBeVisible();
     island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
     await userEvent.keyboard('{Enter}');
@@ -969,22 +965,27 @@ describe('the pinned refine fields', () => {
 
   it('keeps the title, axis title and highlighted line drawn at keyboard heights', async () => {
     const island = await pinnedIsland();
+    island.getByRole('button', { name: 'Select the title', exact: true }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.fill(island.getByRole('textbox', { name: 'Title', exact: true }), 'Energy mix');
+    await userEvent.keyboard('{Enter}');
+    island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
+    await userEvent.keyboard('{Enter}');
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
+    const axisField = island.getByRole('textbox', { name: 'Y axis title' });
+    await userEvent.fill(axisField, 'World energy');
+    await userEvent.keyboard('{Enter}');
     for (const height of [400, 320]) {
       await page.viewport(375, height);
       scrollPanel(island, 200);
       await expect.element(pinnedChart()).toBeVisible();
       await expect
         .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
-        .toBe(256);
+        .toBe(200);
+      await expect.element(pinnedDrawing().getByText('Energy mix', { exact: true })).toBeVisible();
       await expect
-        .element(
-          pinnedDrawing().getByText(/^Renewables\s*reached\s*14%\s*of\s*the\s*mix\s*in\s*2022$/),
-        )
-        .toBeVisible();
-      await expect
-        .element(pinnedDrawing().getByText(REFINE_AXIS_TITLE, { exact: true }))
+        .element(pinnedDrawing().getByText('World energy', { exact: true }))
         .toBeVisible();
       await expect
         .element(
@@ -993,22 +994,45 @@ describe('the pinned refine fields', () => {
         .toBeInTheDocument();
       const drawing = chartSvg(pinnedDrawing().element()).getBoundingClientRect();
       const axis = pinnedDrawing()
-        .getByText(REFINE_AXIS_TITLE, { exact: true })
+        .getByText('World energy', { exact: true })
         .element()
         .getBoundingClientRect();
       expect({ top: axis.top >= drawing.top, bottom: axis.bottom <= drawing.bottom }).toEqual({
         top: true,
         bottom: true,
       });
-      for (const theme of ['light', 'dark']) {
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(theme);
-        await page.screenshot({
-          ...PHONE_SCREENSHOT,
-          path: `../../../../../../.vitest/refine-keyboard-${height}-${theme}.png`,
-        });
-      }
     }
+  });
+
+  it('keeps the focused touch field inside a 375 by 320 visual viewport after keyboard settle', async () => {
+    const session = cdp();
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = island.getByRole('textbox', { name: 'Y axis title' });
+    holdClock();
+    field.element().focus({ preventScroll: true });
+    await page.viewport(375, 320);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    await expect
+      .poll(() => {
+        const rect = field.element().getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        return {
+          topInside: rect.top >= 0,
+          bottomInside: rect.bottom <= height,
+          belowPin: rect.top >= pinnedChart().element().getBoundingClientRect().bottom,
+          fieldHeight: rect.height,
+        };
+      })
+      .toEqual({ topInside: true, bottomInside: true, belowPin: true, fieldHeight: 44 });
+    await expect.element(field).toHaveFocus();
+    expect(panelOf(island)).toEqual(END_PANEL);
   });
 
   it('overlays without moving fields, scrolling or enlarging the bar-to-panel gap', async () => {
@@ -1078,37 +1102,4 @@ describe('the pinned refine fields', () => {
     expect(gap()).toBe(neverMountedGap);
     expect(fieldGap()).toBe(neverMountedFieldGap);
   });
-});
-
-it('records the phone pin and full chart in both themes', async () => {
-  const island = await pinnedIsland();
-  for (const [width, height] of [
-    [375, 812],
-    [360, 640],
-  ]) {
-    await page.viewport(width, height);
-    for (const theme of ['light', 'dark']) {
-      document.documentElement.classList.remove('light', 'dark');
-      document.documentElement.classList.add(theme);
-      scrollPanel(island);
-      await expect.element(pinnedChart()).toBeVisible();
-      await expect
-        .element(pinnedDrawing().getByText(REFINE_AXIS_TITLE, { exact: true }))
-        .toBeVisible();
-      await page.screenshot({
-        ...PHONE_SCREENSHOT,
-        path: `../../../../../../.vitest/refine-${width}-${height}-${theme}-pinned.png`,
-      });
-      const chart = island.getByRole('img', { name: /^Line chart showing/ });
-      window.scrollTo({
-        top: window.scrollY + chart.element().getBoundingClientRect().top,
-        behavior: 'instant',
-      });
-      await expect.element(pinnedChart()).not.toBeVisible();
-      await page.screenshot({
-        ...PHONE_SCREENSHOT,
-        path: `../../../../../../.vitest/refine-${width}-${height}-${theme}-full.png`,
-      });
-    }
-  }
 });

@@ -1,4 +1,4 @@
-/** Keeps inspector focus visible as the keyboard changes the visual viewport. */
+/** Keeps focus in the panel of fields visible as the keyboard changes the visual viewport. */
 import { COARSE_POINTER_QUERY } from '../demo-pointer';
 import { focusedScroll, settledFieldScroll } from './pinned-layout';
 
@@ -21,7 +21,7 @@ function textField(side: HTMLElement): HTMLElement | null {
     : null;
 }
 
-/** Places text focus beneath the new pin even when Safari has scrolled the inspector below it. */
+/** Places text focus beneath the new pin even when Safari has scrolled the panel of fields below it. */
 function alignTextField(side: HTMLElement, view: FocusView) {
   const target = textField(side);
   if (!target) return;

@@ -8,7 +8,7 @@
  * end state, with the build-time SVG (children) standing in for the chart
  * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   partTargetName,
@@ -33,8 +33,8 @@ import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-
 import { measureParts } from './refine-targets';
 import { useRefineState } from './use-refine-state';
 
-/** The rotated axis title extends outside shorter OpenChart drawings. */
-const PINNED_MIN_HEIGHT = 256;
+/** A 200px drawing leaves room for a touch field above the phone keyboard. */
+const PINNED_MIN_HEIGHT = 200;
 
 /** Every part the demo has fields for: the title, both axes and each line. */
 const PARTS: readonly Part[] = [
@@ -63,6 +63,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const refine = useRefineState();
   const { history, selected, draft, refusal } = refine.state;
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
+  const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(null);
 
@@ -133,7 +134,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       stageRef={stageRef}
       hostRef={hostRef}
       minimumPinnedHeight={PINNED_MIN_HEIGHT}
-      compactSpec={(height) => compactSpec(spec, height)}
+      compactSpec={compact}
       sizes={REFINE_CHART_SIZES}
       hydrated={hydrated}
       chartState={live.state}
