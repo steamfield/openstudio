@@ -1,6 +1,8 @@
 /** Imitates apps/web/src/library/ImportBox.tsx. */
 import { type Ref, useId } from 'react';
 
+import './editor-look.css';
+
 export type PasteBoxProps = {
   label?: string;
   placeholder?: string;

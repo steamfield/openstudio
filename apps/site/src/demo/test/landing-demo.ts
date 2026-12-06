@@ -128,7 +128,10 @@ export function holdClock({
 }
 
 /** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
-export async function playUntil(locator: Locator): Promise<void> {
+export async function playUntil(
+  locator: Locator,
+  { stepMs = 500 }: { stepMs?: number } = {},
+): Promise<void> {
   const { gsap } = await import('gsap');
   const timeline = gsap.globalTimeline;
   const paused = timeline.paused();
@@ -136,7 +139,7 @@ export async function playUntil(locator: Locator): Promise<void> {
   try {
     let elapsed = 0;
     while (locator.query() === null && elapsed < playbackBudgetMs) {
-      const step = Math.min(500, playbackBudgetMs - elapsed);
+      const step = Math.min(stepMs, playbackBudgetMs - elapsed);
       await vi.advanceTimersByTimeAsync(step);
       timeline.totalTime(timeline.totalTime() + step / 1000);
       await new Promise(paint);

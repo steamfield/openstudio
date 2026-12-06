@@ -5,6 +5,7 @@
  * The hero desk, the agents demo, refine and annotate all word it this way.
  */
 import type { Ref } from 'react';
+import './editor-look.css';
 
 /** The Undo line before the first change. */
 export const NOTHING_TO_UNDO = 'Nothing to undo yet';

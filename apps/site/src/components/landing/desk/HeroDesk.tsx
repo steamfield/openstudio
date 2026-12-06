@@ -128,7 +128,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     <div ref={root} className="desk" style={DESK_HEIGHTS}>
       <div ref={paper} className="desk-paper" data-motion-part>
         {showStill ? (
-          <DemoStill variant="desk" state={isStartDesk(state.project) ? 'start' : 'end'}>
+          <DemoStill variant="desk" state={isStartDesk(state.history.project) ? 'start' : 'end'}>
             {children}
           </DemoStill>
         ) : null}

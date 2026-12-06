@@ -4,7 +4,6 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
-import './editor-look.css';
 import { PasteBox, type PasteBoxProps } from './PasteBox';
 
 function Paste({
@@ -109,4 +108,15 @@ it('edits a live paste with landing styles and no submit action', async () => {
     getComputedStyle(view.getByText('Paste a table', { exact: true }).element()).lineHeight,
   ).toBe('21px');
   expect(getComputedStyle(box.element()).lineHeight).toBe('25px');
+});
+
+it('loads its paste box styling without a frame', async () => {
+  const view = await render(<Paste />);
+  const box = view.getByRole('textbox', { name: 'Your data', exact: true }).element();
+  const style = getComputedStyle(box);
+  expect({
+    border: style.borderTopWidth,
+    padding: style.paddingTop,
+    lineHeight: style.lineHeight,
+  }).toEqual({ border: '1px', padding: '12px', lineHeight: '24px' });
 });

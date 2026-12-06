@@ -84,7 +84,7 @@ export function PastePanel(props: PastePanelProps) {
     >
       <div className="data-input">
         <PasteBox
-          label="Paste a table"
+          label={dataCopy.pasteLabel}
           labelClassName="data-label"
           textareaClassName="data-box"
           placeholder={dataCopy.pastePlaceholder}

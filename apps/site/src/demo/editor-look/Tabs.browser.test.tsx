@@ -4,7 +4,6 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
-import './editor-look.css';
 import { Tabs, useTabIds } from './Tabs';
 
 function InspectorTabs() {
@@ -47,4 +46,11 @@ it('names the tabs and moves selection and focus with clicks and keys', async ()
     await expect.element(selected).toHaveFocus();
     await expect.element(other).toHaveAttribute('aria-selected', 'false');
   }
+});
+
+it('loads the hero tab pressed styling without a frame', async () => {
+  const view = await render(<InspectorTabs />);
+  const tab = view.getByRole('tab', { name: 'Refine', exact: true }).element();
+  tab.setAttribute('data-demo-pressed', '');
+  expect(getComputedStyle(tab).backgroundColor).toBe('rgb(246, 246, 244)');
 });

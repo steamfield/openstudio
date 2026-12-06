@@ -67,6 +67,8 @@ function server() {
 
 describeDemo(demoEntry('landing/publish'), {
   script: publishScript(true, 'Desktop'),
+  // At this width the real run starts and ends on Desktop, including the edge position.
+  roundTrip: true,
   server,
   edited: (before) => ({
     ...before,
@@ -75,10 +77,11 @@ describeDemo(demoEntry('landing/publish'), {
     readout: 'Tablet, 768 px wide',
   }),
   act: async (step, root) => {
-    if (step.kind !== 'drag') throw new Error('Only the publish edge needs a gesture.');
+    if (step.kind !== 'drag') return false;
     const edge = root.getByRole('slider', { name: publishCopy.resizeLabel });
     edge.element().focus();
     await userEvent.keyboard('{End}');
+    return true;
   },
   render: async () => {
     const rendered = await render(<Island />);

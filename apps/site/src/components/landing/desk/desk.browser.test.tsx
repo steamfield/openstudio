@@ -695,7 +695,7 @@ describe('the stacked hero desk', () => {
     observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
     onTestFinished(() => observer.disconnect());
     showChart(desk);
-    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
     expect(recording.captions()).toEqual([
       '',
@@ -1897,4 +1897,35 @@ test('restoring the committed title before Undo still undoes the highlight', asy
       highlighted: [],
       undo: `Undo: Set the title to “${DESK_TITLE}”`,
     });
+});
+
+test('a failed live chart keeps the start still while the title is drafted', async () => {
+  const stills = stillsHtml();
+  holdClock({ script: DESK_SCRIPT, timing: FAST_TIMING });
+  document.documentElement.setAttribute('data-motion-ready', '');
+  onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+  failChartMeasurement();
+  await render(
+    <section aria-label="Drafting failed desk" className="desk-frame" data-reveal>
+      <HeroDesk timing={FAST_TIMING}>
+        <div dangerouslySetInnerHTML={{ __html: stills }} />
+      </HeroDesk>
+    </section>,
+  );
+  const desk = region('Drafting failed desk');
+  await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+  await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+  await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
+  await desk.getByRole('tab', { name: 'Refine', exact: true }).click();
+  const before = seen(desk);
+  await desk.getByRole('textbox', { name: 'Title', exact: true }).fill('Reader draft');
+  expect(seen(desk)).toEqual({
+    ...before,
+    title: 'Reader draft',
+    undo: 'Undo: Set the title to “Reader draft”',
+  });
+  await desk
+    .getByRole('button', { name: 'Undo: Set the title to “Reader draft”', exact: true })
+    .click();
+  expect(seen(desk)).toEqual(before);
 });

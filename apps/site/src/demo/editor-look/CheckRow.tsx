@@ -1,4 +1,6 @@
 /** Imitates apps/web/src/steps/visualize/refine/HighlightRows.tsx. */
+import './editor-look.css';
+
 export type CheckRowProps = {
   series: string;
   checked: boolean;

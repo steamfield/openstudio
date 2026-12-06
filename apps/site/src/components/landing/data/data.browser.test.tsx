@@ -814,7 +814,7 @@ describe('the stacked data demo', () => {
     observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
     onTestFinished(() => observer.disconnect());
     viewStage(demo);
-    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
     expect(recorder.captions()).toEqual([
       '',
       'Use the sample table',

@@ -44,7 +44,7 @@ import {
   DATA_STILLS,
   dataCopy,
 } from '../../../landing/data';
-import { demoContext, specFor } from '../../../lib/studio-demo';
+import { demoContext, type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   type DataState,
   type DataTab,
@@ -83,6 +83,19 @@ const TABS: readonly TabEntry<DataTab>[] = [
   { id: 'search', name: dataCopy.searchTab },
 ];
 
+// Raw paste and selection are UI state; authored chart edits live in the kit.
+type UiState = Pick<DataState, 'tab' | 'text' | 'lastFields' | 'picked' | 'query'> & {
+  emptyTitle: boolean;
+};
+const uiFor = (state: DataState): UiState => ({
+  tab: state.tab,
+  text: state.text,
+  lastFields: state.lastFields,
+  picked: state.picked,
+  query: state.query,
+  emptyTitle: state.title === '',
+});
+
 /** The data demo island. */
 export function DataDemo({ children, timing }: DataDemoProps) {
   const hydrated = useHydrated();
@@ -92,33 +105,22 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const docked = useMediaQuery(STACKED_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
-  // Raw paste and selection are UI state; authored chart edits live in the kit.
-  type UiState = Pick<DataState, 'tab' | 'text' | 'lastFields' | 'picked' | 'query'> & {
-    emptyTitle: boolean;
-  };
-  const uiFor = (state: DataState): UiState => ({
-    tab: state.tab,
-    text: state.text,
-    lastFields: state.lastFields,
-    picked: state.picked,
-    query: state.query,
-    emptyTitle: state.title === '',
-  });
   const [state, setState] = useState(() => uiFor(endData()));
   const currentUi = useRef(state);
   const setUi = (next: UiState) => {
     currentUi.current = next;
     setState(next);
   };
+  const reading = useMemo(() => readPaste(state.text), [state.text]);
   // A newly readable table starts a fresh project; refused input keeps the last chart text.
-  const [seed] = useState(() => ({ current: endDataProject() }));
-  const [defaultTitle] = useState(() => {
-    const reading = readPaste(endData().text);
-    return { current: reading.kind === 'read' ? (fieldText(reading.project, 'title') ?? '') : '' };
-  });
+  const seed = useRef<StudioProject | null>(null);
+  const defaultTitle = useRef(
+    reading.kind === 'read' ? (fieldText(reading.project, 'title') ?? '') : '',
+  );
+  // start reads the current paste's seed, set before reset. This island has no checkpoints.
   const projectOptions = useMemo<DemoProjectOptions>(
     () => ({
-      start: () => seed.current,
+      start: () => seed.current ?? endDataProject(),
       end: endDataProject,
       context: () => demoContext('data'),
       fieldCall: (_project, key, text) =>
@@ -130,7 +132,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           : null,
       fieldValue: fieldText,
     }),
-    [seed, defaultTitle],
+    [],
   );
   const project = useDemoProject(projectOptions);
   const fields = {
@@ -140,7 +142,6 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   };
   // The server and the completed run hold the same room until the reader edits.
   const [reserveSpace, setReserveSpace] = useState(true);
-  const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
   const spec = useMemo(
     () =>

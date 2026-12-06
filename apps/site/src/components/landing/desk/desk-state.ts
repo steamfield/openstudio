@@ -26,16 +26,10 @@ export function titleCall(text: string): OperationCall {
 let end: DemoHistory | null = null;
 
 /**
- * The desk as the script leaves it, which is also what the server renders:
- * the script's operations run in order on the sample, on the Refine tab. The
- * project is built once, so a desk can tell the end state by identity.
+ * The script's end project and Undo history, shared by the server stills and project hook.
  * @throws {DemoScriptError} When an operation refuses, which means the script no longer fits core.
  */
 export function endDesk(): DemoHistory {
-  if (!end) {
-    const start = startDesk();
-    const history = playCalls(start.project, DESK_SCRIPT_CALLS, demoContext('desk'));
-    end = history;
-  }
+  end ??= playCalls(startDesk().project, DESK_SCRIPT_CALLS, demoContext('desk'));
   return end;
 }

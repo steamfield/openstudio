@@ -158,7 +158,7 @@ export function endDataProject(): StudioProject {
   const chart = pickedChart(readPaste(end.text), end.picked, end);
   if (!chart?.ok)
     throw new DemoScriptError(
-      `The data demo cannot draw its end state: ${chart?.message ?? 'nothing was picked'}`,
+      `The data demo cannot draw its end state: ${chart?.message ?? 'nothing was picked.'} Update DATA_EDITS or DATA_PICK in src/landing/data.ts to match core.`,
     );
   return chart.project;
 }
