@@ -21,7 +21,7 @@ import {
   type DemoHandlers,
   DemoPointer,
   StillNote,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
 } from '../../../demo';
@@ -84,7 +84,7 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       await live.settle();
     },
   };
-  const player = useDemoPointer(rootRef, TABLES_SCRIPT, handlers, { label: 'tables' });
+  const player = useDemo(rootRef, TABLES_SCRIPT, handlers, { label: 'tables' });
   const drawn = hydrated && live.state === 'drawn';
 
   return (

@@ -9,8 +9,15 @@
  * instead of leaving the pointer clicking nothing.
  */
 
+import type { OperationCall } from '../../lib/studio-demo';
+
 /** A control inside the island: its ARIA role and its accessible name (exact text, or a pattern). */
-export type DemoTarget = { role: string; name: string | RegExp };
+export type DemoTarget = {
+  role: string;
+  name: string | RegExp;
+  /** Why the site lays this target over the chart; carried for the demo contract. */
+  proxy?: string;
+};
 
 /** A distance on screen, in CSS px: right and down are positive. */
 export type DemoOffset = { x: number; y: number };
@@ -20,12 +27,57 @@ export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
   | { kind: 'click'; target: DemoTarget }
   | { kind: 'type'; target: DemoTarget; text: string }
-  | { kind: 'drag'; target: DemoTarget; by: DemoOffset; ms: number }
+  | {
+      kind: 'drag';
+      target: DemoTarget;
+      by: DemoOffset | ((element: HTMLElement) => DemoOffset);
+      ms: number;
+    }
+  | { kind: 'paste'; target: DemoTarget; text: string }
+  | { kind: 'dropFile'; target: DemoTarget; file: DemoFile }
   | { kind: 'wait'; ms: number }
   | { kind: 'settle' };
 
+/** A file payload: text for plain files, or pre-parsed rows for fixtures such as XLSX. */
+export type DemoFile = {
+  name: string;
+  type: string;
+  text?: string;
+  rows?: Record<string, unknown>[];
+};
+/** The project calls and UI at the start of a chapter. */
+export type DemoCheckpoint = {
+  calls: readonly OperationCall[];
+  ui?: Readonly<Record<string, string>>;
+};
+export type DemoChapter = {
+  caption: string;
+  steps: readonly DemoStep[];
+  checkpoint: DemoCheckpoint;
+};
+export type DemoScript = readonly DemoStep[] | readonly DemoChapter[];
+
+/** Groups steps with the checkpoint to restore before playing them. */
+export function chapter(
+  caption: string,
+  steps: readonly DemoStep[],
+  checkpoint: DemoCheckpoint,
+): DemoChapter {
+  return { caption, steps, checkpoint };
+}
+/** Presses a target and hands its island the complete text, without DOM paste events. */
+export function paste(target: DemoTarget, text: string): DemoStep {
+  return { kind: 'paste', target, text };
+}
+/** Carries a file to a target and hands it to the island, without DOM drop events. */
+export function dropFile(target: DemoTarget, file: DemoFile): DemoStep {
+  return { kind: 'dropFile', target, file };
+}
+
 /** How long each kind of step takes, in milliseconds. */
 export type DemoTiming = {
+  /** The hold between chapters; flat scripts have no chapter holds. */
+  chapterHoldMs: number;
   /** The pointer's travel to a target, whatever the distance. */
   moveMs: number;
   /** The press of a click, from the button going down to the click landing. */
@@ -38,6 +90,7 @@ export type DemoTiming = {
 
 /** The pace the landing page plays at. */
 export const DEFAULT_TIMING: DemoTiming = {
+  chapterHoldMs: 600,
   moveMs: 700,
   pressMs: 180,
   perCharacterMs: 55,
@@ -48,7 +101,12 @@ export const DEFAULT_TIMING: DemoTiming = {
 export type TimedStep = { step: DemoStep; startMs: number; durationMs: number };
 
 /** A compiled script: its steps in order, the time they take together, and the pace it was compiled at. */
-export type DemoTimeline = { steps: TimedStep[]; durationMs: number; timing: DemoTiming };
+export type DemoTimeline = {
+  chapters: { caption: string; startStep: number; startMs: number; checkpoint: DemoCheckpoint }[];
+  steps: TimedStep[];
+  durationMs: number;
+  timing: DemoTiming;
+};
 
 /** Points the pointer at `target` without pressing it. */
 export function move(target: DemoTarget): DemoStep {
@@ -69,7 +127,11 @@ export function type(target: DemoTarget, text: string): DemoStep {
  * Moves the pointer to `target`, presses it, drags it `by` over `ms` and lets
  * go. The island moves the control itself, through its `drag` handler.
  */
-export function drag(target: DemoTarget, by: DemoOffset, ms: number): DemoStep {
+export function drag(
+  target: DemoTarget,
+  by: DemoOffset | ((element: HTMLElement) => DemoOffset),
+  ms: number,
+): DemoStep {
   return { kind: 'drag', target, by, ms };
 }
 
@@ -98,6 +160,8 @@ function stepDuration(step: DemoStep, timing: DemoTiming): number {
   switch (step.kind) {
     case 'move':
       return timing.moveMs;
+    case 'paste':
+    case 'dropFile':
     case 'click':
       return timing.moveMs + timing.pressMs;
     case 'type':
@@ -125,20 +189,34 @@ function checkDuration(what: string, ms: number): void {
  * pace `timing` sets (any field left out keeps the landing page's pace).
  * Throws a RangeError for a negative or non-finite wait or timing value.
  */
-export function compileScript(
-  steps: readonly DemoStep[],
-  timing: Partial<DemoTiming> = {},
-): DemoTimeline {
+export function compileScript(script: DemoScript, timing: Partial<DemoTiming> = {}): DemoTimeline {
   const pace = { ...DEFAULT_TIMING, ...timing };
   for (const [field, ms] of Object.entries(pace)) checkDuration(`The timing's ${field}`, ms);
   let clock = 0;
-  const timed = steps.map((step, index) => {
-    if (step.kind === 'wait') checkDuration(`Step ${index + 1}'s wait`, step.ms);
-    if (step.kind === 'drag') checkDuration(`Step ${index + 1}'s drag`, step.ms);
-    const durationMs = stepDuration(step, pace);
-    const entry = { step, startMs: clock, durationMs };
-    clock += durationMs;
-    return entry;
-  });
-  return { steps: timed, durationMs: clock, timing: pace };
+  const timed: TimedStep[] = [];
+  const chapters: DemoTimeline['chapters'] = [];
+  const append = (steps: readonly DemoStep[]) => {
+    for (const step of steps) {
+      const index = timed.length;
+      if (step.kind === 'wait') checkDuration(`Step ${index + 1}'s wait`, step.ms);
+      if (step.kind === 'drag') checkDuration(`Step ${index + 1}'s drag`, step.ms);
+      const durationMs = stepDuration(step, pace);
+      timed.push({ step, startMs: clock, durationMs });
+      clock += durationMs;
+    }
+  };
+  for (const entry of script) {
+    if ('steps' in entry) {
+      if (!entry.steps.length) throw new RangeError(`The chapter "${entry.caption}" is empty.`);
+      if (chapters.length) clock += pace.chapterHoldMs;
+      chapters.push({
+        caption: entry.caption,
+        startStep: timed.length,
+        startMs: clock,
+        checkpoint: entry.checkpoint,
+      });
+      append(entry.steps);
+    } else append([entry]);
+  }
+  return { steps: timed, chapters, durationMs: clock, timing: pace };
 }

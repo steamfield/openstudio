@@ -29,6 +29,10 @@
     stroke-linejoin: round;
   }
 
+  .demo-pointer-file {
+    @apply border-line-control bg-canvas text-ink absolute top-5 left-3 whitespace-nowrap rounded-xs border px-2 py-1 text-xs;
+  }
+
   /* The header's small outlined button (.btn .btn-sm in global.css), a touch target on a coarse pointer. */
   @media (pointer: coarse) {
     .btn.demo-control {

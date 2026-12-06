@@ -4,12 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  chapter,
   click,
   compileScript,
   DEFAULT_TIMING,
   describeTarget,
   drag,
+  dropFile,
   move,
+  paste,
   settle,
   type,
   wait,
@@ -30,6 +33,7 @@ describe('compileScript', () => {
       click(grouped),
     ];
     expect(compileScript(steps, pace)).toEqual({
+      chapters: [],
       steps: [
         { step: steps[0], startMs: 0, durationMs: 100 },
         { step: steps[1], startMs: 100, durationMs: 120 },
@@ -66,7 +70,12 @@ describe('compileScript', () => {
   });
 
   it('gives an empty script an empty timeline', () => {
-    expect(compileScript([])).toEqual({ steps: [], durationMs: 0, timing: DEFAULT_TIMING });
+    expect(compileScript([])).toEqual({
+      chapters: [],
+      steps: [],
+      durationMs: 0,
+      timing: DEFAULT_TIMING,
+    });
   });
 
   it('refuses a negative or endless wait, naming the step', () => {
@@ -94,6 +103,53 @@ describe('describeTarget', () => {
     expect(describeTarget(grouped)).toBe('button "Grouped column"');
     expect(describeTarget({ role: 'link', name: /open the editor/i })).toBe(
       'link /open the editor/i',
+    );
+  });
+});
+
+describe('chapter timelines', () => {
+  it('adds the hold only between chapters and keeps flat scripts back to back', () => {
+    const checkpoint = { calls: [], ui: { tab: 'Data' } };
+    const first = paste(title, 'abc');
+    const second = dropFile(grouped, { name: 'data.csv', type: 'text/csv' });
+    const timing = { ...DEFAULT_TIMING, ...pace, chapterHoldMs: 600 };
+    expect(
+      compileScript(
+        [chapter('Paste', [first], checkpoint), chapter('Drop', [second], checkpoint)],
+        pace,
+      ),
+    ).toEqual({
+      chapters: [
+        { caption: 'Paste', startStep: 0, startMs: 0, checkpoint },
+        { caption: 'Drop', startStep: 1, startMs: 720, checkpoint },
+      ],
+      steps: [
+        { step: first, startMs: 0, durationMs: 120 },
+        { step: second, startMs: 720, durationMs: 120 },
+      ],
+      durationMs: 840,
+      timing,
+    });
+    expect(compileScript([first, second], pace)).toEqual({
+      chapters: [],
+      steps: [
+        { step: first, startMs: 0, durationMs: 120 },
+        { step: second, startMs: 120, durationMs: 120 },
+      ],
+      durationMs: 240,
+      timing,
+    });
+    expect(
+      compileScript(
+        [chapter('Paste', [first], checkpoint), chapter('Drop', [second], checkpoint)],
+        { ...pace, chapterHoldMs: 25 },
+      ).durationMs,
+    ).toBe(265);
+  });
+  it('refuses an empty chapter with its caption', () => {
+    expect(() => compileScript([chapter('Paste a table', [], { calls: [] })])).toThrow(RangeError);
+    expect(() => compileScript([chapter('Paste a table', [], { calls: [] })])).toThrow(
+      new RangeError('The chapter "Paste a table" is empty.'),
     );
   });
 });

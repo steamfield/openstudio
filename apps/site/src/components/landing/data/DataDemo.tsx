@@ -23,7 +23,7 @@ import {
   StillNote,
   type TabEntry,
   Tabs,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
   useTabIds,
@@ -123,7 +123,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(root as RefObject<HTMLElement | null>, DATA_SCRIPT, handlers, {
+  const player = useDemo(root as RefObject<HTMLElement | null>, DATA_SCRIPT, handlers, {
     label: 'data',
     timing,
   });

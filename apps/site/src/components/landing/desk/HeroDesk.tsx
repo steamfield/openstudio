@@ -25,7 +25,7 @@ import {
   DemoPointer,
   type DemoTiming,
   StillNote,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
 } from '../../../demo';
@@ -92,7 +92,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     },
     settle: chart.settle,
   };
-  const player = useDemoPointer(root as RefObject<HTMLElement | null>, DESK_SCRIPT, handlers, {
+  const player = useDemo(root as RefObject<HTMLElement | null>, DESK_SCRIPT, handlers, {
     label: 'hero desk',
     timing,
   });

@@ -32,7 +32,7 @@ import {
   type DemoHandlers,
   DemoPointer,
   StillNote,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
   useMediaQuery,
@@ -138,7 +138,7 @@ export function PublishFrame({
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(frame, edge ? PUBLISH_SCRIPT : PUBLISH_SCRIPT_NO_EDGE, handlers, {
+  const player = useDemo(frame, edge ? PUBLISH_SCRIPT : PUBLISH_SCRIPT_NO_EDGE, handlers, {
     label: 'publish',
   });
 

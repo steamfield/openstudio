@@ -10,28 +10,40 @@
  * answers for them; a finger is Chromium's own touch input, sent over CDP.
  */
 import { within } from '@testing-library/dom';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { initAnalytics } from '../../lib/analytics';
+import { fakeSdk } from '../../lib/analytics.test-support';
 import { loadMotionTools } from '../../scripts/motion/register';
 import {
   COARSE_POINTER_QUERY,
+  chapter,
   click,
+  type DemoCheckpoint,
   DemoControl,
+  type DemoFile,
   type DemoHandlers,
+  type DemoPlayer,
   DemoPointer,
+  type DemoScript,
+  type DemoStatus,
   type DemoStep,
   type DemoTarget,
   type DemoTiming,
   drag,
+  dropFile,
   PRESSED_ATTRIBUTE,
+  paste,
   resolveTarget,
   settle,
   type,
-  useDemoPointer,
+  useDemo,
+  wait,
 } from '..';
+import { gsapCursor } from '../player/cursor';
 import { scriptTargets } from './script-targets';
 
 /** The island's state: what the server renders (the script's end) and where the script starts. */
@@ -79,9 +91,24 @@ const TYPING: Partial<DemoTiming> = { moveMs: 30, pressMs: 10, perCharacterMs: 2
 /** A short settle deadline, for the redraw that never comes. */
 const SHORT_SETTLE: Partial<DemoTiming> = { ...FAST, settleTimeoutMs: 1000 };
 
+type FixtureHandlers = DemoHandlers & {
+  applyCheckpoint?: (checkpoint: DemoCheckpoint) => Promise<void>;
+};
+
 type FixtureProps = {
+  id?: string;
   label: string;
-  script?: readonly DemoStep[];
+  script?: DemoScript;
+  autoplay?: boolean;
+  trace?: string[];
+  checkpoints?: DemoCheckpoint[];
+  checkpointFailure?: { checkpoint: DemoCheckpoint; error: Error; redraw?: 'replace' | 'remove' };
+  pasteFailure?: () => Error | undefined;
+  checkpointWait?: (checkpoint: DemoCheckpoint) => Promise<void>;
+  noCheckpoint?: boolean;
+  noTransfers?: boolean;
+  transfers?: { kind: string; payload: string | DemoFile; pressed: boolean; arrived: boolean }[];
+  connect?: (player: DemoPlayer) => void;
   timing?: Partial<DemoTiming>;
   /** Hands the player a new script array and timing object on every render. */
   fresh?: boolean;
@@ -94,16 +121,29 @@ type FixtureProps = {
 /** A landing island in miniature, wired to the player as a section would be. */
 function Fixture({
   label,
+  id,
   script = SCRIPT,
   timing = FAST,
   fresh,
   redrawEachFrame,
   neverDrawn,
+  autoplay,
+  trace,
+  checkpoints,
+  checkpointWait,
+  checkpointFailure,
+  pasteFailure,
+  noCheckpoint,
+  noTransfers,
+  transfers,
+  connect,
 }: FixtureProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const [state, setState] = useState<IslandState>(END);
   const [downloads, setDownloads] = useState(0);
   const [frame, setFrame] = useState(0);
+  const [hideTitle, setHideTitle] = useState(false);
+  const [redraws, setRedraws] = useState(0);
   const update = (change: Partial<IslandState>) => setState((before) => ({ ...before, ...change }));
   useEffect(() => {
     if (!redrawEachFrame) return;
@@ -113,19 +153,90 @@ function Fixture({
     });
     return () => cancelAnimationFrame(request);
   }, [redrawEachFrame]);
-  const handlers: DemoHandlers = {
-    reset: () => setState(START),
+  const recordTransfer = (kind: string, element: HTMLElement, payload: string | DemoFile) => {
+    const cursor = rootRef.current?.querySelector('[aria-label="Demo pointer"]')?.parentElement;
+    const box = cursor?.getBoundingClientRect();
+    transfers?.push({
+      kind,
+      payload,
+      pressed: element.hasAttribute(PRESSED_ATTRIBUTE),
+      arrived: box ? inside({ x: box.left, y: box.top }, element.getBoundingClientRect()) : false,
+    });
+  };
+  const handlers: FixtureHandlers = {
+    applyCheckpoint: noCheckpoint
+      ? undefined
+      : async (checkpoint) => {
+          checkpoints?.push(checkpoint);
+          if (checkpointFailure?.checkpoint === checkpoint) {
+            if (checkpointFailure.redraw) {
+              setFrame((before) => before + 1);
+              setHideTitle(checkpointFailure.redraw === 'remove');
+              await new Promise(requestAnimationFrame);
+            }
+            throw checkpointFailure.error;
+          }
+          const ui = checkpoint.ui;
+          setState({
+            chartType: ui?.chartType ?? START.chartType,
+            title: ui?.title ?? START.title,
+            draft: ui?.draft ?? START.draft,
+            saved: ui?.saved ?? START.saved,
+          });
+          setRedraws((count) => count + 1);
+          await checkpointWait?.(checkpoint);
+        },
+    reset: () => {
+      trace?.push('reset');
+      setState(START);
+    },
     showEnd: () => setState(END),
     // Not a functional update: it writes over the island's whole state as this render saw it.
-    type: ({ text, complete }) =>
-      setState({ ...state, draft: text, ...(complete ? { title: text } : {}) }),
+    type: ({ text, complete }) => {
+      trace?.push(`type:${text}`);
+      setState({ ...state, draft: text, ...(complete ? { title: text } : {}) });
+    },
+    paste: noTransfers
+      ? undefined
+      : ({ element, text }) => {
+          const failure = pasteFailure?.();
+          if (failure) throw failure;
+          recordTransfer('paste', element, text);
+          trace?.push(`paste:${text}`);
+          update({ title: text, draft: text });
+        },
+    drop: noTransfers
+      ? undefined
+      : ({ element, file }) => {
+          recordTransfer('drop', element, file);
+          trace?.push(`drop:${JSON.stringify(file)}`);
+          update({ saved: file.name });
+        },
+    drag: ({ x, y, complete }) => {
+      trace?.push(`drag:${x},${y},${complete}`);
+      update({ saved: `${x},${y}` });
+    },
     settle: () =>
       neverDrawn ? new Promise(() => {}) : new Promise((resolve) => requestAnimationFrame(resolve)),
   };
-  const player = useDemoPointer(rootRef, fresh ? [...script] : script, handlers, {
+  const player = useDemo(rootRef, fresh ? script.slice() : script, handlers, {
+    id,
+    autoplay,
     timing: fresh ? { ...timing } : timing,
     label,
   });
+  useLayoutEffect(() => {
+    connect?.(player);
+  });
+  useEffect(() => {
+    const root = rootRef.current;
+    const record = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      if (link) trace?.push(link.hasAttribute('download') ? 'click:csv' : 'click:editor');
+    };
+    root?.addEventListener('click', record);
+    return () => root?.removeEventListener('click', record);
+  }, [trace]);
   return (
     <section
       ref={rootRef as RefObject<HTMLElement>}
@@ -139,21 +250,27 @@ function Fixture({
           key={chartType}
           type="button"
           aria-pressed={state.chartType === chartType}
-          onClick={() => update({ chartType })}
+          onClick={() => {
+            trace?.push(`click:${chartType}`);
+            update({ chartType });
+          }}
         >
           {chartType}
         </button>
       ))}
-      <label>
-        Title
-        <input
-          value={state.draft}
-          onChange={(event) => update({ draft: event.target.value })}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') update({ title: state.draft });
-          }}
-        />
-      </label>
+      {!hideTitle && (
+        <label>
+          Title
+          <input
+            key={checkpointFailure?.redraw ? frame : 'title'}
+            value={state.draft}
+            onChange={(event) => update({ draft: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') update({ title: state.draft });
+            }}
+          />
+        </label>
+      )}
       <a href="#editor">Open the editor</a>
       <a href="data:text/csv,quarter%2Crevenue" download="demo.csv">
         Download CSV
@@ -162,6 +279,7 @@ function Fixture({
         key={redrawEachFrame ? frame : 'download'}
         type="button"
         onClick={() => {
+          trace?.push('click:png');
           update({ saved: 'Saved demo.png' });
           if (!player.playing) setDownloads((count) => count + 1);
         }}
@@ -170,6 +288,21 @@ function Fixture({
       </button>
       <p>Activity: {state.saved || 'none'}</p>
       <p>Downloads: {downloads}</p>
+      <p>Status: {player.status}</p>
+      <p>Chapter: {player.chapterIndex}</p>
+      <p>Redraws: {redraws}</p>
+      {player.chapters.map((entry, index) => (
+        <button
+          key={entry.caption}
+          type="button"
+          data-demo-control
+          onClick={() => {
+            void player.seek(index);
+          }}
+        >
+          {entry.caption}
+        </button>
+      ))}
       <DemoPointer player={player} />
       <DemoControl player={player} />
     </section>
@@ -183,11 +316,11 @@ function island(label: string): Locator {
 
 /** What a reader sees in an island: its title, chart type, field, activity line and download count. */
 function seen(region: Locator) {
-  const field = region.getByRole('textbox', { name: 'Title' }).element() as HTMLInputElement;
+  const field = region.getByRole('textbox', { name: 'Title' }).query();
   return {
     title: region.getByRole('heading').element().textContent,
     chartType: region.getByText(/^Chart type:/).element().textContent,
-    field: field.value,
+    field: field instanceof HTMLInputElement ? field.value : null,
     activity: region.getByText(/^Activity:/).element().textContent,
     downloads: region.getByText(/^Downloads:/).element().textContent,
   };
@@ -798,7 +931,7 @@ function KnobFixture({ label }: { label: string }) {
       if (complete) dragFrom.current = null;
     },
   };
-  const player = useDemoPointer(rootRef, KNOB_SCRIPT, handlers, { timing: STEADY, label });
+  const player = useDemo(rootRef, KNOB_SCRIPT, handlers, { timing: STEADY, label });
   return (
     <section
       ref={rootRef as RefObject<HTMLElement>}
@@ -953,4 +1086,1353 @@ describe('resolveTarget', () => {
       expect(resolveTarget(root, target)).toBe(expected);
     }
   });
+});
+
+const MIDDLE: IslandState = {
+  ...START,
+  chartType: 'Grouped column',
+  title: 'Middle',
+  draft: 'Middle',
+};
+const FINAL: IslandState = { ...MIDDLE, title: 'Final', draft: 'Final', saved: 'Saved demo.png' };
+const CHECKPOINTS: DemoCheckpoint[] = [
+  START,
+  { ...START, chartType: 'Grouped column' },
+  MIDDLE,
+].map((ui) => ({ calls: [], ui }));
+const CHAPTERS = [
+  chapter('Choose the chart', [click({ role: 'button', name: 'Grouped column' })], CHECKPOINTS[0]),
+  chapter('Paste the title', [paste({ role: 'textbox', name: 'Title' }, 'Middle')], CHECKPOINTS[1]),
+  chapter(
+    'Finish the chart',
+    [
+      paste({ role: 'textbox', name: 'Title' }, 'Final'),
+      click({ role: 'button', name: 'Download PNG' }),
+    ],
+    CHECKPOINTS[2],
+  ),
+];
+const CHAPTER_TIMING = { ...FAST, chapterHoldMs: 600 };
+
+function status(region: Locator, value: DemoStatus) {
+  return expect.element(region.getByText(`Status: ${value}`, { exact: true })).toBeVisible();
+}
+
+/** Exposes the hook's public controls to tests. */
+function connection() {
+  let current: DemoPlayer | undefined;
+  return {
+    connect(player: DemoPlayer) {
+      current = player;
+    },
+    get player() {
+      if (!current) throw new Error('The fixture has not rendered');
+      return current;
+    },
+  };
+}
+
+async function motionReady(region: Locator) {
+  await loadMotionTools();
+  await status(region, 'ready');
+}
+
+let sdkForDemos: ReturnType<typeof fakeSdk> | undefined;
+async function captureDemos() {
+  if (!sdkForDemos) {
+    sdkForDemos = fakeSdk();
+    await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdkForDemos.load);
+    sdkForDemos.fireLoaded();
+  }
+  sdkForDemos.calls.length = 0;
+  return sdkForDemos;
+}
+function captured(id: string, actions: (string | { seek: number })[]) {
+  return actions.map((action) => [
+    'capture',
+    'demo_interacted',
+    {
+      demo: id,
+      page: location.pathname,
+      action: typeof action === 'string' ? action : 'seek',
+      ...(typeof action === 'string' ? {} : { chapter: action.seek }),
+    },
+  ]);
+}
+function capturesFor(sdk: ReturnType<typeof fakeSdk>, id: string) {
+  return sdk.calls.filter(
+    (call) =>
+      typeof call[2] === 'object' && call[2] !== null && 'demo' in call[2] && call[2].demo === id,
+  );
+}
+async function advanceDemoClock(ms: number) {
+  await vi.advanceTimersByTimeAsync(ms);
+  await new Promise(requestAnimationFrame);
+}
+function watchTransferEvents() {
+  const events: string[] = [];
+  const names = ['paste', 'copy', 'cut', 'drop', 'dragenter', 'dragover', 'click'];
+  const record = (event: Event) => events.push(event.type);
+  for (const name of names) window.addEventListener(name, record, { capture: true });
+  onTestFinished(() => {
+    for (const name of names) window.removeEventListener(name, record, { capture: true });
+  });
+  return events;
+}
+
+describe('chaptered demos', () => {
+  test('reports each chapter boundary after exactly its hold, with no hold before chapter zero', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const linked = connection();
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Chapters"
+        script={CHAPTERS}
+        timing={CHAPTER_TIMING}
+        autoplay={false}
+        trace={trace}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('Chapters');
+    await motionReady(region);
+    await pressByKeyboard(control(region, 'Play demo'));
+    await advanceDemoClock(39);
+    expect(trace).toEqual(['reset']);
+    await advanceDemoClock(1);
+    expect(trace).toEqual(['reset', 'click:Grouped column']);
+    expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
+    for (const index of [1, 2]) {
+      const before = [...trace];
+      await advanceDemoClock(599);
+      expect(trace).toEqual(before);
+      expect(linked.player.chapterIndex).toBe(index - 1);
+      await advanceDemoClock(1);
+      expect(linked.player.chapterIndex).toBe(index);
+      await advanceDemoClock(40);
+      expect(trace).toEqual([
+        'reset',
+        'click:Grouped column',
+        'paste:Middle',
+        ...(index === 2 ? ['paste:Final'] : []),
+      ]);
+      expect(seen(region)).toEqual(view(index === 1 ? MIDDLE : { ...FINAL, saved: '' }));
+    }
+    await advanceDemoClock(40);
+    await status(region, 'done');
+    expect(trace).toEqual([
+      'reset',
+      'click:Grouped column',
+      'paste:Middle',
+      'paste:Final',
+      'click:png',
+    ]);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('seek applies one checkpoint and redraw, then Play runs only the selected chapter without resetting', async () => {
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    const linked = connection();
+    await render(
+      <Fixture
+        label="Seek"
+        script={CHAPTERS}
+        autoplay={false}
+        trace={trace}
+        checkpoints={checkpoints}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('Seek');
+    await motionReady(region);
+    expect(seen(region)).toEqual(view(END));
+    await userEvent.click(region.getByRole('button', { name: 'Finish the chart' }));
+    await expect.element(region.getByText('Chapter: 2', { exact: true })).toBeVisible();
+    await status(region, 'ready');
+    expect(seen(region)).toEqual(view(MIDDLE));
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    await expect.element(region.getByText('Redraws: 1', { exact: true })).toBeVisible();
+    expect(linked.player.chapters).toEqual(CHAPTERS.map(({ caption }) => ({ caption })));
+    const target = region.getByRole('textbox', { name: 'Title' }).element().getBoundingClientRect();
+    const cursor = cursorIn(region).element().parentElement?.getBoundingClientRect();
+    expect(cursor && inside({ x: cursor.left, y: cursor.top }, target)).toBe(true);
+    expect(trace).toEqual([]);
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(trace).toEqual(['paste:Final', 'click:png']);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('seek applies its checkpoint even while the island is offscreen', async () => {
+    const linked = connection();
+    const checkpoints: DemoCheckpoint[] = [];
+    const trace: string[] = [];
+    await render(
+      <>
+        <div style={{ height: 3000 }} />
+        <Fixture
+          label="Offscreen seek"
+          script={CHAPTERS}
+          autoplay={false}
+          checkpoints={checkpoints}
+          trace={trace}
+          connect={linked.connect}
+        />
+      </>,
+    );
+    const region = island('Offscreen seek');
+    await motionReady(region);
+    expect(region.element().getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await linked.player.seek(2);
+    await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.chapterIndex).toBe(2);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(trace).toEqual([]);
+    expect(window.scrollY).toBe(0);
+  });
+
+  test('seeking during play aborts without takeover and a later Play continues at the checkpoint', async () => {
+    holdClock();
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    await render(
+      <Fixture
+        label="Interrupt seek"
+        script={CHAPTERS}
+        timing={CHAPTER_TIMING}
+        autoplay={false}
+        trace={trace}
+        checkpoints={checkpoints}
+      />,
+    );
+    const region = island('Interrupt seek');
+    await motionReady(region);
+    await userEvent.click(control(region, 'Play demo'));
+    await expect.poll(() => trace).toEqual(['reset', 'click:Grouped column']);
+    await pressByKeyboard(region.getByRole('button', { name: 'Finish the chart' }));
+    await status(region, 'ready');
+    expect(seen(region)).toEqual(view(MIDDLE));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(trace).toEqual(['reset', 'click:Grouped column']);
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(trace).toEqual(['reset', 'click:Grouped column', 'paste:Final', 'click:png']);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('autoplay false keeps a fine pointer ready until Play and still draws its cursor', async () => {
+    const trace: string[] = [];
+    await render(
+      <>
+        <Fixture label="Manual fine" autoplay={false} trace={trace} timing={STEADY} />
+        <Fixture label="Time witness" />
+      </>,
+    );
+    const region = island('Manual fine');
+    await motionReady(region);
+    await status(island('Time witness'), 'done');
+    expect(seen(region)).toEqual(view(END));
+    expect(trace).toEqual([]);
+    await status(region, 'ready');
+    await userEvent.click(control(region, 'Play demo'));
+    await expect.element(cursorIn(region)).toBeVisible();
+    await status(region, 'done');
+    expect(trace).toEqual([
+      'reset',
+      'click:Grouped column',
+      ...[...'Revenue by quarter'].map(
+        (_, index) => `type:${'Revenue by quarter'.slice(0, index + 1)}`,
+      ),
+      'click:editor',
+      'click:csv',
+      'click:png',
+    ]);
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('Play on the second demo pauses a playing first demo once and leaves a paused demo paused', async () => {
+    holdClock();
+    const sdk = await captureDemos();
+    const first = connection();
+    const second = connection();
+    await render(
+      <>
+        <Fixture
+          id="guard/first"
+          label="First player"
+          script={[
+            click({ role: 'button', name: 'Grouped column' }),
+            type({ role: 'textbox', name: 'Title' }, 'Rev'),
+          ]}
+          timing={TYPING}
+          connect={first.connect}
+        />
+        <Fixture
+          id="guard/second"
+          label="Second player"
+          script={[paste({ role: 'textbox', name: 'Title' }, 'Second')]}
+          autoplay={false}
+          connect={second.connect}
+        />
+      </>,
+    );
+    const one = island('First player');
+    const two = island('Second player');
+    await typedUpTo(one.getByRole('textbox', { name: 'Title' }), 'R');
+    await motionReady(two);
+    await pressByKeyboard(control(two, 'Play demo'));
+    await status(one, 'paused');
+    await status(two, 'done');
+    expect(capturesFor(sdk, 'guard/first')).toEqual(captured('guard/first', ['play', 'pause']));
+    expect(seen(one)).toEqual(view(FIRST_LETTER));
+    expect(seen(two)).toEqual(view({ ...START, title: 'Second', draft: 'Second' }));
+    second.player.replay();
+    await status(two, 'playing');
+    await status(two, 'done');
+    expect(first.player.status).toBe('paused');
+    expect(capturesFor(sdk, 'guard/first')).toEqual(captured('guard/first', ['play', 'pause']));
+    expect(seen(one)).toEqual(view(FIRST_LETTER));
+    first.player.play();
+    await status(one, 'done');
+    expect(capturesFor(sdk, 'guard/first')).toEqual(
+      captured('guard/first', ['play', 'pause', 'play', 'done']),
+    );
+    expect(capturesFor(sdk, 'guard/second')).toEqual(
+      captured('guard/second', ['play', 'done', 'replay', 'done']),
+    );
+    expect(seen(one)).toEqual(
+      view({ ...START, chartType: 'Grouped column', title: 'Rev', draft: 'Rev' }),
+    );
+    expect(seen(two)).toEqual(view({ ...START, title: 'Second', draft: 'Second' }));
+  });
+
+  test('paste presses the reached target once with the full text and dispatches no paste or click event', async () => {
+    const linked = connection();
+    const transfers: NonNullable<FixtureProps['transfers']> = [];
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Paste"
+        connect={linked.connect}
+        autoplay={false}
+        script={[paste({ role: 'textbox', name: 'Title' }, 'Pasted whole')]}
+        timing={STEADY}
+        transfers={transfers}
+        trace={trace}
+      />,
+    );
+    const region = island('Paste');
+    await motionReady(region);
+    const input = region.getByRole('textbox', { name: 'Title' }).element();
+    const events = watchTransferEvents();
+    linked.player.play();
+    await status(region, 'done');
+    expect(transfers).toEqual([
+      { kind: 'paste', payload: 'Pasted whole', pressed: true, arrived: true },
+    ]);
+    expect(events).toEqual([]);
+    expect(trace).toEqual(['reset', 'paste:Pasted whole']);
+    expect(seen(region)).toEqual(view({ ...START, title: 'Pasted whole', draft: 'Pasted whole' }));
+    expect(input.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  });
+
+  test('dropFile carries a file from outside the island, drops once without DOM events, and forwards the same payload without a pointer', async () => {
+    holdClock();
+    const file: DemoFile = {
+      name: 'data.csv',
+      type: 'text/csv',
+      text: 'x,y\n1,2',
+      rows: [{ x: 1, y: 2 }],
+    };
+    const script = [dropFile({ role: 'textbox', name: 'Title' }, file)];
+    const transfers: NonNullable<FixtureProps['transfers']> = [];
+    const trace: string[] = [];
+    const pointer = switchablePointer();
+    const linked = connection();
+    await render(
+      <Fixture
+        label="File"
+        autoplay={false}
+        script={script}
+        timing={{ ...STEADY, moveMs: 400 }}
+        transfers={transfers}
+        trace={trace}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('File');
+    await motionReady(region);
+    const tools = await loadMotionTools();
+    const cursor = linked.player.cursorRef.current;
+    if (!tools || !cursor) throw new Error('The fine pointer did not mount');
+    const carrier = gsapCursor(cursor, region.element() as HTMLElement, tools);
+    carrier.carry(file);
+    expect({
+      x: tools.gsap.getProperty(cursor, 'x'),
+      y: tools.gsap.getProperty(cursor, 'y'),
+    }).toEqual({ x: -40, y: (region.element() as HTMLElement).clientHeight * 0.5 });
+    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
+    carrier.carry(null);
+    carrier.hide();
+    const events = watchTransferEvents();
+    linked.player.play();
+    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
+    expect(transfers).toEqual([{ kind: 'drop', payload: file, pressed: true, arrived: true }]);
+    expect(events).toEqual([]);
+    pointer.toCoarse();
+    await status(region, 'done');
+    await expect.poll(() => linked.player.cursor).toBe(false);
+    linked.player.replay();
+    await status(region, 'playing');
+    await status(region, 'done');
+    expect(transfers).toEqual([
+      { kind: 'drop', payload: file, pressed: true, arrived: true },
+      { kind: 'drop', payload: file, pressed: true, arrived: false },
+    ]);
+    expect(trace).toEqual([
+      'reset',
+      `drop:${JSON.stringify(file)}`,
+      'reset',
+      `drop:${JSON.stringify(file)}`,
+    ]);
+    expect(events).toEqual([]);
+    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
+  });
+
+  test('measured drag resolves its offset after travel once and Pause holds the cursor and every drag frame', async () => {
+    holdClock();
+    const linked = connection();
+    const trace: string[] = [];
+    const measurements: { target: string | null; arrived: boolean; pressed: boolean }[] = [];
+    const script = [
+      drag(
+        { role: 'textbox', name: 'Title' },
+        (element) => {
+          const cursor = cursorIn(island('Measured'))
+            .element()
+            .parentElement?.getBoundingClientRect();
+          measurements.push({
+            target: element.getAttribute('value'),
+            arrived: cursor
+              ? inside({ x: cursor.left, y: cursor.top }, element.getBoundingClientRect())
+              : false,
+            pressed: element.hasAttribute(PRESSED_ATTRIBUTE),
+          });
+          return { x: element.getBoundingClientRect().width, y: 20 };
+        },
+        100,
+      ),
+    ];
+    await render(
+      <Fixture
+        label="Measured"
+        autoplay={false}
+        script={script}
+        trace={trace}
+        timing={FAST}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('Measured');
+    await motionReady(region);
+    const width = region
+      .getByRole('textbox', { name: 'Title' })
+      .element()
+      .getBoundingClientRect().width;
+    linked.player.play();
+    const deadline = performance.now() + 5000;
+    while (!trace.some((entry) => entry.startsWith('drag:'))) {
+      if (performance.now() > deadline) throw new Error('The first drag frame never arrived');
+      await advanceDemoClock(5);
+    }
+    linked.player.pause();
+    await status(region, 'paused');
+    const before = seen(region);
+    const frames = [...trace];
+    expect(frames).toEqual(['reset', `drag:${width * (2 / 9)},${20 * (2 / 9)},false`]);
+    const cursor = cursorIn(region).element().parentElement?.getBoundingClientRect();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(seen(region)).toEqual(before);
+    expect(trace).toEqual(frames);
+    expect(cursorIn(region).element().parentElement?.getBoundingClientRect().toJSON()).toEqual(
+      cursor?.toJSON(),
+    );
+    expect(measurements).toEqual([{ target: START.draft, arrived: true, pressed: false }]);
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, saved: `${width},20` }));
+    expect(trace).toEqual([
+      'reset',
+      ...Array.from({ length: 3 }, (_, index) => {
+        const t = (index + 1) / 3;
+        const share = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+        return `drag:${width * share},${20 * share},${index === 2}`;
+      }),
+    ]);
+    expect(measurements).toEqual([{ target: START.draft, arrived: true, pressed: false }]);
+  });
+
+  test('onEvent records play, pause, resume, seek, takeover, replay, done and error through the hook', async () => {
+    holdClock();
+    const sdk = await captureDemos();
+    const linked = connection();
+    const checkpoints: DemoCheckpoint[] = [];
+    const trace: string[] = [];
+    let broken = false;
+    const failure = new Error('Broken paste');
+    const script = [
+      chapter(
+        'Events chapter',
+        [wait(300), paste({ role: 'textbox', name: 'Title' }, 'Events title')],
+        CHECKPOINTS[0],
+      ),
+    ];
+    await render(
+      <Fixture
+        id="events/fixture"
+        label="Events"
+        autoplay={false}
+        script={script}
+        connect={linked.connect}
+        checkpoints={checkpoints}
+        trace={trace}
+        pasteFailure={() => (broken ? failure : undefined)}
+      />,
+    );
+    const region = island('Events');
+    await motionReady(region);
+    await pressByKeyboard(control(region, 'Play demo'));
+    await status(region, 'playing');
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await pressByKeyboard(control(region, 'Play demo'));
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await linked.player.seek(0);
+    await status(region, 'ready');
+    await pressByKeyboard(control(region, 'Play demo'));
+    await userEvent.click(region.getByRole('button', { name: 'Line' }));
+    await status(region, 'done');
+    await pressByKeyboard(control(region, 'Replay demo'));
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, title: 'Events title', draft: 'Events title' }));
+    broken = true;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await pressByKeyboard(control(region, 'Replay demo'));
+    await status(region, 'done');
+    expect(sdk.calls).toEqual(
+      captured('events/fixture', [
+        'play',
+        'pause',
+        'play',
+        'pause',
+        { seek: 0 },
+        'play',
+        'takeover',
+        'replay',
+        'done',
+        'replay',
+        'error',
+      ]),
+    );
+    expect(checkpoints).toEqual([CHECKPOINTS[0]]);
+    expect(trace).toEqual(['reset', 'click:Line', 'reset', 'paste:Events title', 'reset']);
+    expect(logged.mock.calls).toEqual([
+      ['The Events demo stopped before its end, so it shows its end state.', failure],
+    ]);
+    expect(linked.player.chapterIndex).toBe(0);
+    expect(seen(region)).toEqual(view(END));
+  });
+});
+
+describe('seek refusals and interrupted work', () => {
+  test.each([
+    -1, 3, 1.5,
+  ])('seek refuses index %s with the index and chapter count, leaving state and status unchanged', async (index) => {
+    const linked = connection();
+    const checkpoints: DemoCheckpoint[] = [];
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Invalid seek"
+        script={CHAPTERS}
+        autoplay={false}
+        connect={linked.connect}
+        checkpoints={checkpoints}
+        trace={trace}
+      />,
+    );
+    const region = island('Invalid seek');
+    await motionReady(region);
+    const attempt = () => linked.player.seek(index);
+    expect(attempt).toThrow(RangeError);
+    expect(attempt).toThrow(new RangeError(`Chapter index ${index} is outside 3 chapters.`));
+    expect(seen(region)).toEqual(view(END));
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.chapterIndex).toBe(0);
+    expect(checkpoints).toEqual([]);
+    expect(trace).toEqual([]);
+  });
+
+  test('seek refuses a flat script as a script with zero chapters', async () => {
+    const linked = connection();
+    await render(<Fixture label="Flat seek" autoplay={false} connect={linked.connect} />);
+    const region = island('Flat seek');
+    await motionReady(region);
+    const attempt = () => linked.player.seek(0);
+    expect(attempt).toThrow(RangeError);
+    expect(attempt).toThrow(new RangeError('Chapter index 0 is outside 0 chapters.'));
+    expect(linked.player.chapters).toEqual([]);
+    expect(linked.player.status).toBe('ready');
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('seek without a checkpoint handler refuses with the demo label', async () => {
+    const linked = connection();
+    await render(
+      <Fixture
+        label="No checkpoint"
+        script={CHAPTERS}
+        autoplay={false}
+        noCheckpoint
+        connect={linked.connect}
+      />,
+    );
+    const region = island('No checkpoint');
+    await motionReady(region);
+    const attempt = () => linked.player.seek(1);
+    expect(attempt).toThrow(TypeError);
+    expect(attempt).toThrow(new TypeError('The No checkpoint demo needs applyCheckpoint to seek.'));
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.chapterIndex).toBe(0);
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('a failed checkpoint from the end state stays ready and a trusted click does not take over', async () => {
+    const sdk = await captureDemos();
+    const linked = connection();
+    const failure = new Error('Checkpoint redraw failed');
+    const checkpoints: DemoCheckpoint[] = [];
+    const trace: string[] = [];
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <Fixture
+        id="checkpoint/error"
+        label="Checkpoint error"
+        autoplay={false}
+        script={CHAPTERS}
+        connect={linked.connect}
+        checkpoints={checkpoints}
+        trace={trace}
+        checkpointFailure={{ checkpoint: CHECKPOINTS[2], error: failure }}
+      />,
+    );
+    const region = island('Checkpoint error');
+    await motionReady(region);
+    await linked.player.seek(2);
+    await userEvent.click(region.getByRole('button', { name: 'Grouped column' }));
+    expect(linked.player.status).toBe('ready');
+    expect(sdk.calls).toEqual(captured('checkpoint/error', ['error']));
+    expect(logged.mock.calls).toEqual([
+      ['The Checkpoint error demo could not seek to chapter 2.', failure],
+    ]);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(linked.player.chapterIndex).toBe(0);
+    expect(trace).toEqual(['click:Grouped column']);
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('a throwing measured drag ends the broken script in its end state with one labeled error', async () => {
+    const failure = new Error('Measurement failed');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Broken measurement"
+        script={[
+          drag(
+            { role: 'textbox', name: 'Title' },
+            () => {
+              throw failure;
+            },
+            100,
+          ),
+        ]}
+        autoplay={false}
+        trace={trace}
+      />,
+    );
+    const region = island('Broken measurement');
+    await motionReady(region);
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view(END));
+    expect(trace).toEqual(['reset']);
+    expect(logged.mock.calls).toEqual([
+      ['The Broken measurement demo stopped before its end, so it shows its end state.', failure],
+    ]);
+  });
+
+  test('paste and dropFile without handlers still press their targets and continue', async () => {
+    const script = [
+      paste({ role: 'textbox', name: 'Title' }, 'Ignored'),
+      dropFile(
+        { role: 'button', name: 'Grouped column' },
+        { name: 'ignored.csv', type: 'text/csv' },
+      ),
+      click({ role: 'button', name: 'Line' }),
+    ];
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Optional transfers"
+        script={script}
+        autoplay={false}
+        noTransfers
+        trace={trace}
+        timing={{ ...STEADY, pressMs: 150 }}
+      />,
+    );
+    const region = island('Optional transfers');
+    await motionReady(region);
+    const presses: string[] = [];
+    const targets = [
+      region.getByRole('textbox', { name: 'Title' }).element(),
+      region.getByRole('button', { name: 'Grouped column' }).element(),
+    ];
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        if (record.attributeName === PRESSED_ATTRIBUTE && record.oldValue === null)
+          presses.push(record.target === targets[0] ? 'Title' : 'Grouped column');
+    });
+    for (const target of targets)
+      observer.observe(target, {
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: [PRESSED_ATTRIBUTE],
+      });
+    onTestFinished(() => observer.disconnect());
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(presses).toEqual(['Title', 'Grouped column']);
+    expect(trace).toEqual(['reset', 'click:Line']);
+    expect(seen(region)).toEqual(view(START));
+    expect(targets.map((target) => target.hasAttribute(PRESSED_ATTRIBUTE))).toEqual([false, false]);
+  });
+
+  test('starting a run leaves another demo waiting on its entrance', async () => {
+    document.documentElement.setAttribute('data-motion-ready', '');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    await render(
+      <>
+        <section data-reveal>
+          <Fixture label="Waiting sibling" />
+        </section>
+        <Fixture label="Playing sibling" autoplay={false} />
+      </>,
+    );
+    const waiting = island('Waiting sibling');
+    const playing = island('Playing sibling');
+    await status(waiting, 'waiting');
+    await motionReady(playing);
+    await userEvent.click(control(playing, 'Play demo'));
+    await status(playing, 'done');
+    await status(waiting, 'waiting');
+    expect(seen(waiting)).toEqual(view(START));
+    expect(seen(playing)).toEqual(view(END));
+  });
+
+  test('the latest seek wins when checkpoint redraws resolve in the opposite order', async () => {
+    const linked = connection();
+    const checkpoints: DemoCheckpoint[] = [];
+    const pending = new Map<DemoCheckpoint, () => void>();
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Racing seeks"
+        script={CHAPTERS}
+        autoplay={false}
+        connect={linked.connect}
+        checkpoints={checkpoints}
+        trace={trace}
+        checkpointWait={(checkpoint) => new Promise((resolve) => pending.set(checkpoint, resolve))}
+      />,
+    );
+    const region = island('Racing seeks');
+    await motionReady(region);
+    const earlier = linked.player.seek(1);
+    const later = linked.player.seek(2);
+    pending.get(CHECKPOINTS[2])?.();
+    await later;
+    await expect.element(region.getByText('Chapter: 2', { exact: true })).toBeVisible();
+    pending.get(CHECKPOINTS[1])?.();
+    await earlier;
+    await status(region, 'ready');
+    expect(linked.player.chapterIndex).toBe(2);
+    expect(checkpoints).toEqual([CHECKPOINTS[1], CHECKPOINTS[2]]);
+    expect(seen(region)).toEqual(view(MIDDLE));
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(trace).toEqual(['paste:Final', 'click:png']);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+});
+
+describe('controller rebuilds and analytics', () => {
+  test('a pointer rebuild after seeking restores the end state and drops the chapter position', async () => {
+    const pointer = switchablePointer();
+    const linked = connection();
+    const trace: string[] = [];
+    await render(
+      <Fixture
+        label="Rebuilt seek"
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        autoplay={false}
+        connect={linked.connect}
+        trace={trace}
+      />,
+    );
+    const region = island('Rebuilt seek');
+    await motionReady(region);
+    await linked.player.seek(2);
+    await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
+    pointer.toCoarse();
+    await expect.poll(() => linked.player.cursor).toBe(false);
+    await status(region, 'ready');
+    await expect.poll(() => linked.player.chapterIndex).toBe(0);
+    expect(seen(region)).toEqual(view(END));
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(trace).toEqual([
+      'reset',
+      'click:Grouped column',
+      'paste:Middle',
+      'paste:Final',
+      'click:png',
+    ]);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('an identified demo captures actions and seek chapters without sending error text', async () => {
+    const sdk = await captureDemos();
+    const failure = new Error('Private measurement detail');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const script = [
+      chapter(
+        'Capture actions',
+        [
+          drag(
+            { role: 'textbox', name: 'Title' },
+            () => {
+              throw failure;
+            },
+            20,
+          ),
+        ],
+        CHECKPOINTS[0],
+      ),
+    ];
+    await render(<Fixture label="Analytics" id="docs/fixture" script={script} autoplay={false} />);
+    const region = island('Analytics');
+    await motionReady(region);
+    await userEvent.click(region.getByRole('button', { name: 'Capture actions' }));
+    await status(region, 'ready');
+    await userEvent.click(control(region, 'Play demo'));
+    await status(region, 'done');
+    expect(sdk.calls).toEqual([
+      [
+        'capture',
+        'demo_interacted',
+        { demo: 'docs/fixture', page: location.pathname, action: 'seek', chapter: 0 },
+      ],
+      [
+        'capture',
+        'demo_interacted',
+        { demo: 'docs/fixture', page: location.pathname, action: 'play' },
+      ],
+      [
+        'capture',
+        'demo_interacted',
+        { demo: 'docs/fixture', page: location.pathname, action: 'error' },
+      ],
+    ]);
+    expect(logged.mock.calls).toEqual([
+      ['The Analytics demo stopped before its end, so it shows its end state.', failure],
+    ]);
+    expect(seen(region)).toEqual(view(END));
+  });
+});
+
+test('reader input during a checkpoint redraw takes over and drops its pending seek result', async () => {
+  const linked = connection();
+  const checkpoints: DemoCheckpoint[] = [];
+  const trace: string[] = [];
+  let finish: (() => void) | undefined;
+  await render(
+    <Fixture
+      label="Take over seek"
+      script={CHAPTERS}
+      timing={{ ...FAST, chapterHoldMs: 0 }}
+      autoplay={false}
+      checkpoints={checkpoints}
+      trace={trace}
+      connect={linked.connect}
+      checkpointWait={() =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      }
+    />,
+  );
+  const region = island('Take over seek');
+  await motionReady(region);
+  const pending = linked.player.seek(2);
+  await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
+  await userEvent.fill(region.getByRole('textbox', { name: 'Title' }), 'My title');
+  await userEvent.keyboard('{Enter}');
+  await status(region, 'done');
+  finish?.();
+  await pending;
+  expect(linked.player.chapterIndex).toBe(0);
+  expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+  expect(trace).toEqual([]);
+  expect(seen(region)).toEqual(view({ ...MIDDLE, title: 'My title', draft: 'My title' }));
+  await userEvent.click(control(region, 'Replay demo'));
+  await status(region, 'done');
+  expect(trace).toEqual([
+    'reset',
+    'click:Grouped column',
+    'paste:Middle',
+    'paste:Final',
+    'click:png',
+  ]);
+  expect(seen(region)).toEqual(view(FINAL));
+});
+
+function heldCheckpoint() {
+  let finish: (() => void) | undefined;
+  return {
+    wait: () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    release: () => {
+      if (!finish) throw new Error('No checkpoint is pending');
+      finish();
+    },
+  };
+}
+
+describe('pending seek lifecycle', () => {
+  test('a waiting autoplay island brought into view during seek stays ready until checkpoint completion', async () => {
+    const linked = connection();
+    const held = heldCheckpoint();
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    await render(
+      <>
+        <div style={{ height: 3000 }} />
+        <Fixture
+          label="Waiting seek"
+          script={CHAPTERS}
+          trace={trace}
+          checkpoints={checkpoints}
+          checkpointWait={held.wait}
+          connect={linked.connect}
+        />
+      </>,
+    );
+    const region = island('Waiting seek');
+    await status(region, 'waiting');
+    const pending = linked.player.seek(2);
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.playing).toBe(false);
+    const visible = whenInViewport(region.element(), true);
+    region.element().scrollIntoView({ block: 'center' });
+    await visible;
+    await new Promise(requestAnimationFrame);
+    expect(trace).toEqual(['reset']);
+    expect(seen(region)).toEqual(view(MIDDLE));
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.chapterIndex).toBe(0);
+    held.release();
+    await pending;
+    await expect.poll(() => linked.player.chapterIndex).toBe(2);
+    await status(region, 'ready');
+    expect(linked.player.chapterIndex).toBe(2);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(trace).toEqual(['reset']);
+    expect(seen(region)).toEqual(view(MIDDLE));
+    linked.player.play();
+    await status(region, 'done');
+    expect(trace).toEqual(['reset', 'paste:Final', 'click:png']);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('a seek from playing is ready while its checkpoint is pending and another demo starts without pausing it', async () => {
+    const sdk = await captureDemos();
+    const linked = connection();
+    const held = heldCheckpoint();
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    await render(
+      <>
+        <Fixture
+          id="pending/first"
+          label="Pending first"
+          script={[chapter('Wait', [wait(10000)], CHECKPOINTS[0]), ...CHAPTERS.slice(1)]}
+          autoplay={false}
+          trace={trace}
+          checkpoints={checkpoints}
+          checkpointWait={held.wait}
+          connect={linked.connect}
+        />
+        <Fixture
+          label="Pending sibling"
+          autoplay={false}
+          script={[paste({ role: 'textbox', name: 'Title' }, 'Sibling')]}
+        />
+      </>,
+    );
+    const region = island('Pending first');
+    await motionReady(region);
+    linked.player.play();
+    await status(region, 'playing');
+    const pending = linked.player.seek(2);
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.playing).toBe(false);
+    await userEvent.click(control(island('Pending sibling'), 'Play demo'));
+    await status(island('Pending sibling'), 'done');
+    expect(sdk.calls).toEqual(captured('pending/first', ['play']));
+    expect(trace).toEqual(['reset']);
+    expect(seen(region)).toEqual(view(MIDDLE));
+    held.release();
+    await pending;
+    await expect.poll(() => linked.player.chapterIndex).toBe(2);
+    await status(region, 'ready');
+    expect(linked.player.chapterIndex).toBe(2);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(sdk.calls).toEqual(captured('pending/first', ['play', { seek: 2 }]));
+    expect(trace).toEqual(['reset']);
+    expect(seen(region)).toEqual(view(MIDDLE));
+  });
+
+  test('Replay during a pending seek runs chapter zero and drops the late checkpoint completion', async () => {
+    const linked = connection();
+    const held = heldCheckpoint();
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    await render(
+      <Fixture
+        label="Replay pending"
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        autoplay={false}
+        trace={trace}
+        checkpoints={checkpoints}
+        checkpointWait={held.wait}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('Replay pending');
+    await motionReady(region);
+    const pending = linked.player.seek(1);
+    await expect.poll(() => seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.playing).toBe(false);
+    linked.player.replay();
+    await status(region, 'done');
+    held.release();
+    await pending;
+    await new Promise(requestAnimationFrame);
+    expect(linked.player.status).toBe('done');
+    expect(linked.player.chapterIndex).toBe(2);
+    expect(checkpoints).toEqual([CHECKPOINTS[1]]);
+    expect(trace).toEqual([
+      'reset',
+      'click:Grouped column',
+      'paste:Middle',
+      'paste:Final',
+      'click:png',
+    ]);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('a pointer switch disposes a pending seek and its late completion cannot change the rebuilt hook', async () => {
+    const sdk = await captureDemos();
+    const pointer = switchablePointer();
+    const linked = connection();
+    const held = heldCheckpoint();
+    const trace: string[] = [];
+    const checkpoints: DemoCheckpoint[] = [];
+    await render(
+      <Fixture
+        id="pending/dispose"
+        label="Dispose pending"
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        autoplay={false}
+        trace={trace}
+        checkpoints={checkpoints}
+        checkpointWait={held.wait}
+        connect={linked.connect}
+      />,
+    );
+    const region = island('Dispose pending');
+    await motionReady(region);
+    const pending = linked.player.seek(2);
+    await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
+    expect(linked.player.status).toBe('ready');
+    pointer.toCoarse();
+    await expect.poll(() => linked.player.cursor).toBe(false);
+    await expect.poll(() => seen(region)).toEqual(view(END));
+    held.release();
+    await pending;
+    await new Promise(requestAnimationFrame);
+    expect(linked.player.status).toBe('ready');
+    expect(linked.player.chapterIndex).toBe(0);
+    expect(trace).toEqual([]);
+    expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+    expect(sdk.calls).toEqual([]);
+    linked.player.play();
+    await status(region, 'done');
+    expect(trace).toEqual([
+      'reset',
+      'click:Grouped column',
+      'paste:Middle',
+      'paste:Final',
+      'click:png',
+    ]);
+    expect(seen(region)).toEqual(view(FINAL));
+    expect(sdk.calls).toEqual(captured('pending/dispose', ['play', 'done']));
+  });
+});
+
+test.each([
+  'replace',
+  'remove',
+] as const)('a failed checkpoint resolves the previous cursor target again after the field is %s', async (redraw) => {
+  const sdk = await captureDemos();
+  const linked = connection();
+  const trace: string[] = [];
+  const checkpoints: DemoCheckpoint[] = [];
+  const failure = new Error('Redraw failed');
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await render(
+    <Fixture
+      id="cursor/restore"
+      label="Cursor restore"
+      autoplay={false}
+      script={CHAPTERS}
+      connect={linked.connect}
+      checkpoints={checkpoints}
+      trace={trace}
+      checkpointFailure={{ checkpoint: CHECKPOINTS[2], error: failure, redraw }}
+    />,
+  );
+  const region = island('Cursor restore');
+  await motionReady(region);
+  await linked.player.seek(1);
+  await expect.poll(() => linked.player.chapterIndex).toBe(1);
+  const oldField = region.getByRole('textbox', { name: 'Title' }).element();
+  await linked.player.seek(2);
+  expect(oldField.isConnected).toBe(false);
+  expect(linked.player.status).toBe('ready');
+  expect(linked.player.chapterIndex).toBe(1);
+  expect(checkpoints).toEqual([CHECKPOINTS[1], CHECKPOINTS[2]]);
+  expect(trace).toEqual([]);
+  expect(sdk.calls).toEqual(captured('cursor/restore', [{ seek: 1 }, 'error']));
+  expect(logged.mock.calls).toEqual([
+    ['The Cursor restore demo could not seek to chapter 2.', failure],
+  ]);
+  expect(seen(region)).toEqual({
+    ...view({ ...START, chartType: 'Grouped column' }),
+    ...(redraw === 'remove' ? { field: null } : {}),
+  });
+  if (redraw === 'replace') {
+    const box = region.getByRole('textbox', { name: 'Title' }).element().getBoundingClientRect();
+    const pointer = cursorIn(region).element().parentElement?.getBoundingClientRect();
+    expect(pointer && inside({ x: pointer.left, y: pointer.top }, box)).toBe(true);
+  } else await expect.element(cursorIn(region)).not.toBeVisible();
+});
+
+test('Replay while offscreen reports chapter zero immediately, before the held run starts', async () => {
+  const linked = connection();
+  const trace: string[] = [];
+  const checkpoints: DemoCheckpoint[] = [];
+  await render(
+    <>
+      <Fixture
+        label="Offscreen replay"
+        autoplay={false}
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        trace={trace}
+        checkpoints={checkpoints}
+        connect={linked.connect}
+      />
+      <div style={{ height: 3000 }} />
+    </>,
+  );
+  const region = island('Offscreen replay');
+  await motionReady(region);
+  await linked.player.seek(2);
+  await expect.poll(() => linked.player.chapterIndex).toBe(2);
+  const offscreen = whenUnderHalfInView(region.element());
+  window.scrollTo(0, 3000);
+  await offscreen;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(region.element().getBoundingClientRect().bottom).toBeLessThan(0);
+  linked.player.replay();
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(linked.player.chapterIndex).toBe(0);
+  expect(linked.player.status).toBe('playing');
+  expect(trace).toEqual(['reset']);
+  expect(checkpoints).toEqual([CHECKPOINTS[2]]);
+  expect(seen(region)).toEqual(view(START));
+  const visible = whenInViewport(region.element(), true);
+  window.scrollTo(0, 0);
+  await visible;
+  await status(region, 'done');
+  expect(linked.player.chapterIndex).toBe(2);
+  expect(trace).toEqual([
+    'reset',
+    'click:Grouped column',
+    'paste:Middle',
+    'paste:Final',
+    'click:png',
+  ]);
+  expect(seen(region)).toEqual(view(FINAL));
+});
+
+test('under reduced motion valid seek selects a chapter still without applying checkpoints or capturing events', async () => {
+  browserMatches('(prefers-reduced-motion: no-preference)', false);
+  const sdk = await captureDemos();
+  const linked = connection();
+  const trace: string[] = [];
+  const checkpoints: DemoCheckpoint[] = [];
+  await render(
+    <Fixture
+      id="reduced/seek"
+      label="Reduced seek"
+      script={CHAPTERS}
+      connect={linked.connect}
+      trace={trace}
+      checkpoints={checkpoints}
+    />,
+  );
+  const region = island('Reduced seek');
+  await linked.player.seek(2);
+  await expect.poll(() => linked.player.chapterIndex).toBe(2);
+  expect(linked.player.status).toBe('still');
+  expect(linked.player.playing).toBe(false);
+  expect(linked.player.cursor).toBe(false);
+  expect(checkpoints).toEqual([]);
+  expect(trace).toEqual([]);
+  expect(sdk.calls).toEqual([]);
+  expect(seen(region)).toEqual(view(END));
+});
+
+test.each([
+  -1, 3, 1.5,
+])('under reduced motion seek refuses index %s without changing the selected still', async (index) => {
+  browserMatches('(prefers-reduced-motion: no-preference)', false);
+  const linked = connection();
+  const trace: string[] = [];
+  const checkpoints: DemoCheckpoint[] = [];
+  await render(
+    <Fixture
+      label="Reduced invalid"
+      script={CHAPTERS}
+      connect={linked.connect}
+      trace={trace}
+      checkpoints={checkpoints}
+    />,
+  );
+  await linked.player.seek(1);
+  await expect.poll(() => linked.player.chapterIndex).toBe(1);
+  expect(() => linked.player.seek(index)).toThrow(RangeError);
+  expect(() => linked.player.seek(index)).toThrow(
+    new RangeError(`Chapter index ${index} is outside 3 chapters.`),
+  );
+  expect(linked.player.status).toBe('still');
+  expect(linked.player.chapterIndex).toBe(1);
+  expect(checkpoints).toEqual([]);
+  expect(trace).toEqual([]);
+  expect(seen(island('Reduced invalid'))).toEqual(view(END));
+});
+
+test('Play without a seek position while offscreen reports chapter zero before its held reset run', async () => {
+  const linked = connection();
+  const trace: string[] = [];
+  const checkpoints: DemoCheckpoint[] = [];
+  const failure = new Error('Checkpoint rejected');
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const script = [
+    ...CHAPTERS.slice(0, 2),
+    chapter('Finish after a hold', [wait(100), ...CHAPTERS[2].steps], CHECKPOINTS[2]),
+  ];
+  await render(
+    <>
+      <Fixture
+        label="Offscreen play"
+        autoplay={false}
+        script={script}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        trace={trace}
+        checkpoints={checkpoints}
+        connect={linked.connect}
+        checkpointFailure={{ checkpoint: CHECKPOINTS[1], error: failure }}
+      />
+      <div style={{ height: 3000 }} />
+    </>,
+  );
+  const region = island('Offscreen play');
+  await motionReady(region);
+  await linked.player.seek(2);
+  await expect.poll(() => linked.player.chapterIndex).toBe(2);
+  linked.player.play();
+  await linked.player.seek(1);
+  expect(linked.player.status).toBe('ready');
+  await expect.poll(() => linked.player.chapterIndex).toBe(2);
+  expect(trace).toEqual([]);
+  const offscreen = whenUnderHalfInView(region.element());
+  window.scrollTo(0, 3000);
+  await offscreen;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(region.element().getBoundingClientRect().bottom).toBeLessThan(0);
+  linked.player.play();
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(linked.player.chapterIndex).toBe(0);
+  expect(linked.player.status).toBe('playing');
+  expect(trace).toEqual(['reset']);
+  expect(checkpoints).toEqual([CHECKPOINTS[2], CHECKPOINTS[1]]);
+  expect(logged.mock.calls).toEqual([
+    ['The Offscreen play demo could not seek to chapter 1.', failure],
+  ]);
+  expect(seen(region)).toEqual(view(START));
+  const visible = whenInViewport(region.element(), true);
+  window.scrollTo(0, 0);
+  await visible;
+  await status(region, 'done');
+  expect(linked.player.chapterIndex).toBe(2);
+  expect(trace).toEqual([
+    'reset',
+    'click:Grouped column',
+    'paste:Middle',
+    'paste:Final',
+    'click:png',
+  ]);
+  expect(seen(region)).toEqual(view(FINAL));
 });
