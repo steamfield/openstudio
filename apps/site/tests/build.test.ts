@@ -22,6 +22,7 @@ import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
+import { demoEntries } from '../src/demo/registry';
 import {
   agentsPortability,
   findDataTurn,
@@ -386,12 +387,14 @@ describe('the whole site', () => {
     ).toEqual([]);
   });
 
-  it('hydrates only the islands site.islands lists, and only on the landing page', () => {
+  it('hydrates exactly the registered islands, and only on the landing page', () => {
     const islands = (file: string) =>
       [...page('dist', file).querySelectorAll('astro-island')].map(
         (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
       );
-    expect([...new Set(islands('index.html'))].sort()).toEqual([...site.islands].sort());
+    expect([...new Set(islands('index.html'))].sort()).toEqual(
+      demoEntries.map((entry) => entry.island).sort(),
+    );
     expect(
       htmlFiles('dist').filter((file) => file !== 'index.html' && islands(file).length > 0),
     ).toEqual([]);

@@ -5,6 +5,8 @@
  * player's beats automatically at the page's own pace.
  */
 
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';

@@ -1,3 +1,5 @@
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { within } from '@testing-library/dom';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';

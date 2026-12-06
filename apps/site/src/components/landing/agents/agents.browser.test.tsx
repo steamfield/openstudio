@@ -15,7 +15,7 @@ import { within } from '@testing-library/dom';
 import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo';
@@ -29,6 +29,7 @@ import {
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
 import { initAnalytics } from '../../../lib/analytics';
 import { fakeSdk } from '../../../lib/analytics.test-support';
+import { chartSvg } from '../../../test/chart-svg';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
@@ -548,6 +549,32 @@ describe('the agents demo', () => {
     expect(offsets).toEqual(Array(5).fill(offsets[0]));
   });
 
+  it('keeps the full highlighted plot height while the title request is paused', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(360, 640);
+    await press(screen.jumps.getByRole('button', { name: '5', exact: true }));
+    const request = screen.transcript.getByText(new RegExp(`${literal(titleTurn.request)}$`));
+    await playToChange(request);
+    await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+    await expect
+      .element(screen.screen.getByText(TURNS[3]?.undo ?? '', { exact: true }))
+      .toBeVisible();
+    await expect
+      .poll(() => {
+        const svg = chartSvg(screen.chart.getByRole('img').element());
+        return {
+          svgHeight: svg.getBoundingClientRect().height,
+          plotHeight: Number(svg.querySelector('clipPath rect')?.getAttribute('height')),
+        };
+      })
+      .toEqual({ svgHeight: 416, plotHeight: 183.5 });
+  });
+
   it('keeps the longest request fully wrapped above the chart while paused and crossing 1024px', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo((demo) => (
@@ -594,9 +621,10 @@ describe('the agents demo', () => {
       figure: Math.round(screen.chart.element().getBoundingClientRect().height),
     };
     expect(before.transcript).toBe(480);
-    expect(before.chart).toBe(534);
-    // The fixed outer card can hide a smaller figure when Undo takes more space.
-    expect(before.figure).toBe(485);
+    // The page renders this card height with its bordered header and composer.
+    expect(before.chart).toBe(576);
+    // The page's bordered card leaves this figure height above the Undo line.
+    expect(before.figure).toBe(527);
     await press(screen.screen.getByRole('button', { name: 'Next', exact: true }));
     await playUntil(screen.screen.getByText(TURNS[2]?.undo ?? '', { exact: true }));
     expect({
@@ -607,7 +635,12 @@ describe('the agents demo', () => {
   });
 
   it('keeps the finished phone transcript and chart together under reduced motion', async () => {
-    preferReducedMotion();
+    onTestFinished(async () => {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    });
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
     const screen = await renderDemo((demo) => (
       <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
         <div className="landing-container">{demo}</div>

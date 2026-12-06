@@ -99,12 +99,13 @@ async function widthState(label = MAIN) {
   };
 }
 
+// The page's bordered 320px Phone frame renders a 318px chart at this effective zoom.
 const PHONE_STATE = {
   readout: 'Phone, 320 px wide',
   checked: [true, false, false],
   width: 320,
-  drawnWidth: 320,
-  zoom: 1,
+  drawnWidth: 318,
+  zoom: 0.99375,
   edge: null,
 };
 
@@ -190,6 +191,7 @@ describe('the publish frame', () => {
     document.body.append(host);
     onTestFinished(() => host.remove());
     const preview = page.getByRole('region', { name: 'Fallback preview', exact: true });
+    // The page renders 320px of drawing inside the fallback's two 1px borders.
     expect({
       images: preview
         .getByRole('img', { includeHidden: true })
@@ -199,7 +201,7 @@ describe('the publish frame', () => {
         .getByRole('img')
         .elements()
         .map((image) => Math.round(image.getBoundingClientRect().width)),
-    }).toEqual({ images: ['Fallback chart', 'Fallback chart'], visibleWidths: [322] });
+    }).toEqual({ images: ['Fallback chart', 'Fallback chart'], visibleWidths: [320] });
   });
 
   it('rests at Desktop and redraws the chart at 320, 768 and 1280 pixels as the reader picks each width', async () => {
@@ -367,7 +369,7 @@ describe('the publish frame', () => {
     },
   );
 
-  it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
+  it('under reduced motion a phone rests at Phone inside its borders and without the edge', async () => {
     await page.viewport(375, 812);
     preferReducedMotion();
     await render(<Frame />);
