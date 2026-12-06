@@ -84,6 +84,9 @@ export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
   type({ role: 'textbox', name: annotateCopy.textField }, NOTE_TEXT),
   settle(),
-  click({ role: 'button', name: annotateTargetName.note }),
+  click(
+    { role: 'button', name: annotateTargetName.note },
+    { caption: 'Drag the note to open space' },
+  ),
   settle(),
 ];

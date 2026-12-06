@@ -1,0 +1,18 @@
+/** The compact chart overlays the fields without taking space in the island. */
+@reference "../../../styles/global.css";
+
+@layer components {
+  /* The portal escapes reveal transforms, keeping its top on the viewport. */
+  .pinned {
+    @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
+  }
+
+  /* The invisible shell keeps its rect measurable before the drawing is needed. */
+  .pinned:not([data-drawn]) {
+    @apply invisible;
+  }
+
+  .pinned-chart {
+    @apply min-w-0;
+  }
+}

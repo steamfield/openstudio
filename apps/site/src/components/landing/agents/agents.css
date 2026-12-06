@@ -1,6 +1,6 @@
-/*
+/**
  * The agents section: the chat in the first five of the twelve columns and the
- * chart in the last seven from 1024px, the chart under the chat below that.
+ * chart in the last seven from 1024px, the chart under a short transcript below that.
  * The package's rules sit in `@layer sf`; these sit in `components`, after it,
  * so they win. The `--sf-*` properties theme the package with the site's tokens.
  */
@@ -10,7 +10,11 @@
 @layer components {
   .agents-demo {
     @apply mt-10 lg:mt-14;
-    --sf-demo-height: 26rem;
+    --sf-demo-height: 8rem;
+    /* Header rows and composer match @steamfield/ui/agent-demo/styles.css. */
+    --agents-controls-height: 2.625rem;
+    --agents-touch-controls-height: 4.375rem;
+    --agents-composer-height: 3.375rem;
     --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
     --sf-demo-bubble-bg: var(--color-panel);
@@ -23,6 +27,11 @@
     /* The composer is inert, so its submit key stays neutral: accent marks real actions. */
     --sf-demo-accent-strong: var(--color-ink);
     --sf-demo-accent-fg: var(--color-canvas);
+  }
+
+  /* The newest entry can enter 18px below its resting place, including while paused. */
+  .agents-demo [data-part="turns"] {
+    @apply max-lg:pb-5;
   }
 
   .agents-demo [data-part="submit"] {
@@ -56,6 +65,134 @@
 
   .agents-session > [data-part="stage"] {
     @apply mt-8 lg:mt-0;
+  }
+
+  /* Visible server controls surround the finished transcript in the live chat's rows. */
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .agents-demo {
+      --agents-header-height: var(--agents-controls-height);
+    }
+
+    .agents-session[data-part="agent-demo"] {
+      grid-template-rows: var(--agents-header-height) var(--sf-demo-height) var(
+          --agents-composer-height
+        ) auto;
+    }
+
+    .agents-session > [data-part="header"] {
+      grid-row: 1;
+    }
+
+    .agents-session > [data-part="transcript"] {
+      grid-row: 2;
+    }
+
+    .agents-session > [data-part="composer"] {
+      grid-row: 3;
+    }
+
+    .agents-session > [data-part="stage"] {
+      grid-row: 4;
+    }
+
+    .agents-session:not([data-part="agent-demo"]) > [data-static] {
+      height: var(--sf-demo-height);
+    }
+  }
+
+  .agents-start-transcript {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    .agents-demo {
+      position: relative;
+    }
+
+    .agents-start-transcript {
+      position: absolute;
+      inset: var(--agents-header-height) 0 auto;
+    }
+
+    .agents-start-transcript > [data-static] {
+      height: var(--sf-demo-height);
+    }
+
+    .agents-demo:has(> .agents-session > [data-part="transcript"] > [data-part="turns"]:empty)
+      > .agents-start-transcript {
+      display: block;
+    }
+
+    .agents-session > [data-part="transcript"]:has(> [data-part="turns"]:empty) {
+      visibility: hidden;
+    }
+  }
+
+  .agents-shell-header,
+  .agents-shell-composer {
+    display: none;
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .agents-shell-header {
+      @apply border-line text-muted flex flex-wrap items-center justify-between gap-2 border px-3 text-sm;
+      height: var(--agents-header-height);
+    }
+
+    .agents-shell-header button {
+      @apply border-line rounded-xs border px-3;
+      min-height: 1.75rem;
+    }
+
+    .agents-shell-composer {
+      @apply border-line text-muted flex items-center justify-between border-x border-b px-3 text-sm;
+      height: var(--agents-composer-height);
+    }
+  }
+
+  .agents-chart [data-still="narrow"] {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    .agents-stage .agents-figure {
+      display: grid;
+      position: relative;
+    }
+
+    .agents-chart {
+      grid-area: 1 / 1;
+    }
+
+    .agents-chart[data-loading] {
+      @apply invisible absolute inset-x-0 top-0;
+    }
+
+    .agents-chart [data-still="narrow"] {
+      display: block;
+    }
+
+    .agents-chart [data-still="wide"] {
+      display: none;
+    }
+  }
+
+  @media (40rem <= width < 64rem) {
+    .agents-chart [data-still="wide"] {
+      display: block;
+    }
+
+    .agents-chart [data-still="narrow"] {
+      display: none;
+    }
+  }
+
+  @media (width < 64rem) and (pointer: coarse) and (prefers-reduced-motion: no-preference) and (
+      scripting: enabled
+    ) {
+    .agents-demo {
+      --agents-header-height: var(--agents-touch-controls-height);
+    }
   }
 
   @media (min-width: 64rem) {
@@ -100,7 +237,8 @@
     @apply h-104 min-w-0 overflow-y-auto lg:h-auto lg:min-h-0 lg:flex-1;
   }
 
-  .agents-chart > svg {
+  .agents-chart > svg,
+  .agents-chart [data-still] > svg {
     @apply block size-full;
   }
 
@@ -108,8 +246,25 @@
     @apply text-muted flex h-104 items-center justify-center text-sm lg:h-auto lg:flex-1;
   }
 
+  /* The completed label sizes the row while shorter live labels occupy the same box. */
   .agents-undo {
     @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm;
+  }
+
+  @media (width < 64rem) {
+    .agents-undo[data-resting-undo] {
+      display: grid;
+    }
+
+    .agents-undo[data-resting-undo]::before {
+      content: attr(data-resting-undo);
+      visibility: hidden;
+      grid-area: 1 / 1;
+    }
+
+    .agents-undo > span {
+      grid-area: 1 / 1;
+    }
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */

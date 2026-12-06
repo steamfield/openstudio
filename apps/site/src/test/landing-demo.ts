@@ -6,12 +6,72 @@
  * and acts on it as a reader would.
  */
 import { expect, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
 
 /** The island (or any landmark) the page names `label`, matched exactly. */
 export function region(label: string): Locator {
   return page.getByRole('region', { name: label, exact: true });
+}
+
+/**
+ * Records the bar's visible captions, including its initial caption, without
+ * consecutive duplicates. Reads the group's aria-hidden caption region and
+ * its label and field text, reaching past the accessibility tree because the
+ * caption mirrors controls whose semantics stay on the real island.
+ * @throws {Error} The group has no hidden caption region.
+ */
+export function recordBarCaptions(bar: Locator): { captions(): string[]; stop(): void } {
+  const region = bar.element().querySelector('[aria-hidden="true"]');
+  if (!region) throw new Error('Demo controls has no hidden caption region.');
+  const captions: string[] = [];
+  const record = () => {
+    const [label, field] = region.children;
+    const text = field
+      ? `${label?.textContent ?? ''}: ${field.textContent ?? ''}`
+      : (region.textContent ?? '');
+    if (captions.at(-1) !== text) captions.push(text);
+  };
+  record();
+  const observer = new MutationObserver(record);
+  observer.observe(region, { subtree: true, childList: true, characterData: true });
+  return { captions: () => [...captions], stop: () => observer.disconnect() };
+}
+
+/**
+ * Reads the bar's current visible caption and releases its observer.
+ * @throws {Error} The group has no hidden caption region.
+ */
+export function currentCaption(bar: Locator): string | undefined {
+  const recorded = recordBarCaptions(bar);
+  const caption = recorded.captions()[0];
+  recorded.stop();
+  return caption;
+}
+
+/** Advances a coarse player's held clock without batching two typed characters. */
+export async function finishDockedRun(island: Locator): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        await new Promise(requestAnimationFrame);
+        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+}
+
+/**
+ * Measures the chart image's top inside the island, independent of page scroll.
+ * @throws {Error} The island has no unique chart image.
+ */
+export function stageOffset(island: Locator): number {
+  return Math.round(
+    island.getByRole('img').element().getBoundingClientRect().top -
+      island.element().getBoundingClientRect().top,
+  );
 }
 
 /** Answers `matchMedia` for `query` as if the browser matched it (or not). */
@@ -118,4 +178,66 @@ export async function walkScript(
     }
   }
   return elements;
+}
+
+/**
+ * Holds the table renderer's network response until the test releases or fails it.
+ * Cleanup releases a pending response and removes the interception and listener.
+ * @throws {Error} A browser protocol command fails.
+ */
+export async function holdRendererChunk() {
+  const session = cdp();
+  let request: string | null = null;
+  let url = '';
+  const paused = (event: { requestId: string; request: { url: string } }) => {
+    request = event.requestId;
+    url = event.request.url;
+  };
+  const release = async () => {
+    if (request === null) return;
+    await session.send('Fetch.continueRequest', { requestId: request });
+    request = null;
+  };
+  session.on('Fetch.requestPaused', paused);
+  onTestFinished(async () => {
+    try {
+      await release();
+    } finally {
+      session.off('Fetch.requestPaused', paused);
+      await session.send('Fetch.disable');
+      await session.send('Network.setCacheDisabled', { cacheDisabled: false });
+    }
+  });
+  // Test files share one browser, so a file that ran earlier may have cached the chunk; a cached
+  // response never reaches the interception.
+  await session.send('Network.enable');
+  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await session.send('Fetch.enable', {
+    patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
+  });
+  return {
+    held: () => request !== null,
+    release,
+    fail: async () => {
+      if (request === null) return;
+      await session.send('Fetch.failRequest', { requestId: request, errorReason: 'Failed' });
+      request = null;
+    },
+    url: () => url,
+  };
+}
+
+/** The live table's body rows, each as its cells' text. */
+export function rowsOf(island: Locator): string[][] {
+  return island
+    .getByRole('row')
+    .elements()
+    .map((row) =>
+      page
+        .elementLocator(row)
+        .getByRole('gridcell')
+        .elements()
+        .map((cell) => cell.textContent ?? ''),
+    )
+    .filter((cells) => cells.length > 0);
 }

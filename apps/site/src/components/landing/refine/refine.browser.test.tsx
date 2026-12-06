@@ -2,12 +2,14 @@
  * The refine demo in Chromium, with the real energy-mix chart drawn through
  * `mountVisualization` in select mode and the real operations behind every
  * field. Reduced motion leaves the island to the reader in its end state; a
- * coarse pointer runs the player's beats through Play, without a cursor, at
+ * coarse pointer autoplays the player's beats with a tap ring at
  * the page's own pace.
  */
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   REFINE_AXIS_TITLE,
@@ -20,13 +22,21 @@ import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
+  currentCaption,
+  finishDockedRun,
+  holdClock,
+  playUntil,
   preferReducedMotion,
+  recordBarCaptions,
   region,
+  stageOffset,
   walkScript,
 } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
+import { PINNED_KEYBOARD_SETTLE_MS } from '../../shared/pinned-chart/pinned-focus';
+import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
 
@@ -121,14 +131,15 @@ describe('the refine demo', () => {
 
   it('ends a full play in the state the server renders', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     const server = document.createElement('div');
     server.innerHTML = renderToString(<Island label="Server render" />);
     document.body.append(server);
     await render(<Island label="Played" />);
     const played = region('Played');
-    await played.getByRole('button', { name: 'Play demo' }).click();
     await expect
-      .poll(() => {
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
         const field = played.getByRole('textbox', { name: 'Title' }).elements()[0] as
           | HTMLInputElement
           | undefined;
@@ -150,7 +161,9 @@ describe('the refine demo', () => {
     });
     await played.getByRole('button', { name: 'Play demo' }).click();
     // The beats at the page's own pace: the title commits, then the axis title.
+    await playUntil(played.getByRole('button', { name: TITLE_LABEL }));
     await expect.element(played.getByRole('button', { name: TITLE_LABEL })).toBeVisible();
+    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
     await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(chartTitled(played, REFINE_TITLE)).toBeVisible();
     await expect
@@ -455,5 +468,638 @@ describe('the refine demo', () => {
         still: Number(still.getAttribute('viewBox')?.split(' ')[3]),
       }))
       .toEqual({ live: height, still: height });
+  });
+});
+
+/** Each named target covers the drawn text or series it selects. */
+function targetsCoverParts(island: Locator, title: string) {
+  const chart = chartTitled(island, title);
+  const parts: [string, Locator[]][] = [
+    [
+      'Select the title',
+      [
+        chart.getByText(new RegExp(`^${title.split(' ').join('\\s*')}$`), {
+          exact: true,
+        }),
+      ],
+    ],
+    [
+      'Select the vertical axis',
+      ['10', '20', '30'].map((tick) => chart.getByText(tick, { exact: true })),
+    ],
+    [
+      'Select the horizontal axis',
+      ['2015', '2018', '2021', '2022'].map((tick) => chart.getByText(tick, { exact: true })),
+    ],
+    ...['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'].map(
+      (series): [string, Locator[]] => [
+        `Select ${series}`,
+        [chart.getByLabelText(`${series}: line with 8 data points`, { exact: true })],
+      ],
+    ),
+  ];
+  return parts.map(([name, drawings]) => {
+    const box = island.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
+    return {
+      name,
+      covers: drawings.every((drawing) => {
+        const part = drawing.element().getBoundingClientRect();
+        return (
+          box.left <= part.left + 1 &&
+          box.top <= part.top + 1 &&
+          box.right >= part.right - 1 &&
+          box.bottom >= part.bottom - 1
+        );
+      }),
+    };
+  });
+}
+
+describe('the stacked refine desk', () => {
+  it('keeps the phone inspector filled at one height for text, Highlight and a cleared selection', async () => {
+    await page.viewport(375, 812);
+    preferReducedMotion();
+    await render(<Island label="Phone fields" />);
+    const island = region('Phone fields');
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    const title = island.getByRole('button', { name: 'Select the title', exact: true });
+    await expect.element(title).toBeVisible();
+    title.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    const height = panel.element().getBoundingClientRect().height;
+    island.getByRole('button', { name: 'Select Renewables', exact: true }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(panel.getByText('Highlight', { exact: true })).toBeVisible();
+    await expect.poll(() => panel.element().getBoundingClientRect().height).toBe(height);
+    expect(panelOf(island)).toEqual({
+      heading: 'Renewables',
+      fields: [],
+      pressed: ['Highlight Renewables'],
+      undo: AXIS_LABEL,
+    });
+    title.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Escape}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    await expect.poll(() => panel.element().getBoundingClientRect().height).toBe(height);
+    expect(panelOf(island)).toEqual({
+      heading: 'Title',
+      fields: [`Title: ${REFINE_TITLE}`],
+      pressed: [],
+      undo: AXIS_LABEL,
+    });
+  });
+
+  it.each([
+    375, 1280,
+  ])('moves its one control across 1024px mid-run from %ipx and finishes with Replay', async (width) => {
+    await page.viewport(width, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Resize" />);
+    const island = region('Resize');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        return island.getByRole('textbox', { name: 'Title' }).query() !== null;
+      })
+      .toBe(true);
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Pause demo']);
+    if (width === 375) {
+      await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+      await expect
+        .element(panel.getByRole('group', { name: 'Demo controls' }))
+        .not.toBeInTheDocument();
+      await expect
+        .poll(
+          () =>
+            Math.round(bar.element().getBoundingClientRect().top) -
+            Math.round(
+              chartSvg(
+                island.getByRole('img', { name: /^Line chart showing/ }).element(),
+              ).getBoundingClientRect().bottom,
+            ),
+        )
+        .toBe(0);
+      await expect
+        .element(panel.getByRole('button', { name: 'Pause demo' }))
+        .not.toBeInTheDocument();
+    } else {
+      await expect.element(bar).not.toBeInTheDocument();
+      await expect.element(panel.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    }
+    await page.viewport(width === 375 ? 1280 : 375, 812);
+    await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Replay demo']);
+    expect(panelOf(island)).toEqual(END_PANEL);
+    if (width === 375) {
+      await expect.element(bar).not.toBeInTheDocument();
+      await expect.element(panel.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    } else {
+      await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+      await expect
+        .element(panel.getByRole('group', { name: 'Demo controls' }))
+        .not.toBeInTheDocument();
+      await expect
+        .poll(
+          () =>
+            Math.round(bar.element().getBoundingClientRect().top) -
+            Math.round(
+              chartSvg(
+                island.getByRole('img', { name: /^Line chart showing/ }).element(),
+              ).getBoundingClientRect().bottom,
+            ),
+        )
+        .toBe(0);
+    }
+  });
+
+  it('joins the bar to the wide chart at 768px while docked', async () => {
+    await page.viewport(768, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Wide dock" />);
+    const island = region('Wide dock');
+    await finishDockedRun(island);
+    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    expect({
+      height: Math.round(chartSvg(chart.element()).getBoundingClientRect().height),
+      gap:
+        Math.round(bar.element().getBoundingClientRect().top) -
+        Math.round(chartSvg(chart.element()).getBoundingClientRect().bottom),
+    }).toEqual({
+      height: Math.round(
+        (chartSvg(chart.element()).getBoundingClientRect().width * REFINE_CHART_SIZES.drawn.wide) /
+          880,
+      ),
+      gap: 0,
+    });
+  });
+
+  it('shows every caption in order with one stage origin through the full run, then clears the caption', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Captions" />);
+    const island = region('Captions');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    await expect.element(island.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    const recorded = recordBarCaptions(bar);
+    const origin = stageOffset(island);
+    const offsets = new Set([origin]);
+    const observer = new MutationObserver(() => offsets.add(stageOffset(island)));
+    observer.observe(bar.element(), { childList: true, characterData: true, subtree: true });
+    onTestFinished(() => {
+      recorded.stop();
+      observer.disconnect();
+    });
+    await finishDockedRun(island);
+    expect(recorded.captions()).toEqual([
+      '',
+      'Select the title',
+      'Title: ',
+      ...Array.from(REFINE_TITLE, (_, index) => `Title: ${REFINE_TITLE.slice(0, index + 1)}`),
+      'Select the vertical axis',
+      'Y axis title: ',
+      ...Array.from(
+        REFINE_AXIS_TITLE,
+        (_, index) => `Y axis title: ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
+      ),
+      '',
+    ]);
+    expect([...offsets]).toEqual([origin]);
+    expect(panelOf(island)).toEqual(END_PANEL);
+    expect(currentCaption(bar)).toBe('');
+  });
+
+  it('waits with controls in view and less than half the chart, then plays when half the stage shows', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div style={{ paddingBlock: 1000 }}>
+        <Island label="Visibility" />
+      </div>,
+    );
+    const island = region('Visibility');
+    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
+    await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
+    const box = chartSvg(chartImage.element()).getBoundingClientRect();
+    window.scrollTo({ top: window.scrollY + box.top + box.height * 0.6, behavior: 'instant' });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(panelOf(island)).toEqual({
+      heading: 'Title',
+      fields: [`Title: ${SAMPLE_TITLE}`],
+      pressed: [],
+      undo: 'Nothing to undo yet',
+    });
+    await expect.element(island.getByRole('button', { name: 'Nothing to undo yet' })).toBeVisible();
+    const before = chartSvg(chartImage.element()).getBoundingClientRect();
+    expect(before.top).toBeLessThan(0);
+    expect(before.bottom).toBeLessThan(before.height / 2);
+    // The watched block includes the bar as well as the chart.
+    const barHeight = island
+      .getByRole('group', { name: 'Demo controls' })
+      .element()
+      .getBoundingClientRect().height;
+    const halfStage = (before.height + barHeight) / 2;
+    window.scrollTo({
+      top: window.scrollY + before.top - window.innerHeight + halfStage + 2,
+      behavior: 'instant',
+    });
+    await finishDockedRun(island);
+    expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('sticks the bar under the thumb at 360 by 640 while the chart top is visible', async () => {
+    await page.viewport(360, 640);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div style={{ paddingBlock: 1000 }}>
+        <Island label="Thumb" />
+      </div>,
+    );
+    const island = region('Thumb');
+    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
+    await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
+    window.scrollTo({
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
+      behavior: 'instant',
+    });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        return currentCaption(bar);
+      })
+      .toBe('Select the title');
+    window.scrollTo({
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top,
+      behavior: 'instant',
+    });
+    await expect
+      .poll(
+        () =>
+          Math.round(bar.element().getBoundingClientRect().top) -
+          Math.round(chartSvg(chartImage.element()).getBoundingClientRect().bottom),
+      )
+      .toBe(0);
+    window.scrollTo({
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
+      behavior: 'instant',
+    });
+    await expect.poll(() => Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
+    expect({
+      bottom: Math.round(bar.element().getBoundingClientRect().bottom),
+      chartTop: Math.round(
+        chartSvg(chartTitled(island, SAMPLE_TITLE).element()).getBoundingClientRect().top,
+      ),
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      touchTarget:
+        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height >=
+        44,
+    }).toEqual({ bottom: 640, chartTop: 240, overflow: false, touchTarget: true });
+  });
+
+  it('keeps the targets over the drawn parts after a docked run and a title redraw', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Targets" />);
+    const island = region('Targets');
+    await finishDockedRun(island);
+    const target = island.getByRole('button', { name: 'Select the title', exact: true });
+    const expectedTargets = [
+      'Select the title',
+      'Select the vertical axis',
+      'Select the horizontal axis',
+      'Select Oil',
+      'Select Natural Gas',
+      'Select Coal',
+      'Select Renewables',
+      'Select Nuclear',
+    ].map((name) => ({ name, covers: true }));
+    await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expectedTargets);
+    const chart = chartTitled(island, REFINE_TITLE);
+    const chartBox = chartSvg(chart.element()).getBoundingClientRect();
+    const barBox = island
+      .getByRole('group', { name: 'Demo controls' })
+      .element()
+      .getBoundingClientRect();
+    expect(barBox.top).toBeGreaterThanOrEqual(chartBox.bottom);
+    (target.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    await userEvent.fill(
+      island.getByRole('textbox', { name: 'Title', exact: true }),
+      'Renewables are growing across the entire world primary energy mix',
+    );
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(
+        chartTitled(island, 'Renewables are growing across the entire world primary energy mix'),
+      )
+      .toBeVisible();
+    await expect
+      .poll(() =>
+        targetsCoverParts(
+          island,
+          'Renewables are growing across the entire world primary energy mix',
+        ),
+      )
+      .toEqual(expectedTargets);
+  });
+
+  it('keeps the failed chart still and its error above the docked bar', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const measure = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(() => {
+        throw new Error('Chart text measurement is unavailable');
+      });
+    onTestFinished(() => measure.mockRestore());
+    await render(<Island label="Failed" />);
+    const island = region('Failed');
+    await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true })).toBeVisible();
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    await expect.element(island.getByRole('img')).toBeVisible();
+    await expect
+      .element(
+        island
+          .getByRole('group', { name: 'Demo controls' })
+          .getByRole('button', { name: /^(Pause|Replay) demo$/ }),
+      )
+      .toBeVisible();
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Pause demo']);
+    expect(
+      island.getByRole('group', { name: 'Demo controls' }).element().getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(
+      island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true }).element().getBoundingClientRect()
+        .bottom,
+    );
+  });
+});
+
+/** The pin is an inert duplicate outside the island's accessibility tree. */
+function pinnedChart() {
+  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+}
+
+/** Reads only the duplicate's drawing, so the full chart cannot satisfy an assertion. */
+function pinnedDrawing() {
+  return pinnedChart().getByRole('img', { name: /^Line chart showing/, includeHidden: true });
+}
+
+/** Positions the fields at the pin boundary without focusing or moving a control. */
+function scrollPanel(island: Locator, top = 240) {
+  const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+  window.scrollTo({
+    top: window.scrollY + panel.element().getBoundingClientRect().top - top,
+    behavior: 'instant',
+  });
+}
+
+/** A real phone island with enough surrounding page to scroll past both chart and fields. */
+async function pinnedIsland() {
+  await page.viewport(375, 812);
+  preferReducedMotion();
+  onTestFinished(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.documentElement.classList.remove('dark', 'light');
+  });
+  await render(
+    <div style={{ paddingBlock: 1000 }}>
+      <Island label="Pinned fields" />
+    </div>,
+  );
+  const island = region('Pinned fields');
+  await expect
+    .element(island.getByRole('img', { name: /^Line chart showing/ }))
+    .toBeInTheDocument();
+  await expect
+    .element(island.getByRole('group', { name: 'Parts of the chart' }))
+    .toBeInTheDocument();
+  return island;
+}
+
+describe('the pinned refine fields', () => {
+  it('previews title and axis keystrokes in the pin and restores each with Undo', async () => {
+    const island = await pinnedIsland();
+    const titleTarget = island.getByRole('button', { name: 'Select the title', exact: true });
+    titleTarget.element().focus();
+    await userEvent.keyboard('{Enter}');
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    const title = island.getByRole('textbox', { name: 'Title', exact: true });
+    await userEvent.fill(title, 'Energy');
+    await expect.element(pinnedDrawing().getByText('Energy', { exact: true })).toBeVisible();
+    await userEvent.keyboard('X');
+    await expect.element(pinnedDrawing().getByText('EnergyX', { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await island.getByRole('button', { name: 'Undo: Set the title to “EnergyX”' }).click();
+    await expect
+      .element(pinnedDrawing().getByText('Renewables reached 14% of the mix…', { exact: true }))
+      .toBeVisible();
+    island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    scrollPanel(island);
+    const axis = island.getByRole('textbox', { name: 'Y axis title' });
+    await userEvent.fill(axis, 'World');
+    await expect.element(pinnedDrawing().getByText('World', { exact: true })).toBeVisible();
+    await userEvent.keyboard('X');
+    await expect.element(pinnedDrawing().getByText('WorldX', { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await island
+      .getByRole('button', { name: 'Undo: Set the vertical axis title to “WorldX”' })
+      .click();
+    await expect
+      .element(pinnedDrawing().getByText(REFINE_AXIS_TITLE, { exact: true }))
+      .toBeVisible();
+    expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('removes the pin at 1280px and draws it again only after docking', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    await page.viewport(1280, 900);
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    await expect.element(chartTitled(island, REFINE_TITLE)).toBeInTheDocument();
+    await page.viewport(375, 812);
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('keeps the title, axis title and highlighted line drawn at keyboard heights', async () => {
+    const island = await pinnedIsland();
+    island.getByRole('button', { name: 'Select the title', exact: true }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.fill(island.getByRole('textbox', { name: 'Title', exact: true }), 'Energy mix');
+    await userEvent.keyboard('{Enter}');
+    island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    const axisField = island.getByRole('textbox', { name: 'Y axis title' });
+    await userEvent.fill(axisField, REFINE_AXIS_TITLE);
+    await userEvent.keyboard('{Enter}');
+    for (const height of [400, 320]) {
+      await page.viewport(375, height);
+      scrollPanel(island, 200);
+      await expect.element(pinnedChart()).toBeVisible();
+      await expect
+        .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
+        .toBe(200);
+      await expect.element(pinnedDrawing().getByText('Energy mix', { exact: true })).toBeVisible();
+      await expect
+        .element(pinnedDrawing().getByText(REFINE_AXIS_TITLE, { exact: true }))
+        .toBeVisible();
+      await expect
+        .element(
+          pinnedDrawing().getByLabelText('Renewables: line with 8 data points', { exact: true }),
+        )
+        .toBeInTheDocument();
+      const drawing = chartSvg(pinnedDrawing().element()).getBoundingClientRect();
+      const axis = pinnedDrawing()
+        .getByText(REFINE_AXIS_TITLE, { exact: true })
+        .element()
+        .getBoundingClientRect();
+      expect({ top: axis.top >= drawing.top, bottom: axis.bottom <= drawing.bottom }).toEqual({
+        top: true,
+        bottom: true,
+      });
+    }
+  });
+
+  it('keeps the focused touch field inside a 375 by 320 visual viewport after keyboard settle', async () => {
+    const session = cdp();
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = island.getByRole('textbox', { name: 'Y axis title' });
+    holdClock();
+    field.element().focus({ preventScroll: true });
+    await page.viewport(375, 320);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    await expect
+      .poll(() => {
+        const rect = field.element().getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        return {
+          topInside: rect.top >= 0,
+          bottomInside: rect.bottom <= height,
+          belowPin: rect.top >= pinnedChart().element().getBoundingClientRect().bottom,
+          fieldHeight: rect.height,
+        };
+      })
+      .toEqual({ topInside: true, bottomInside: true, belowPin: true, fieldHeight: 44 });
+    await expect.element(field).toHaveFocus();
+    expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('overlays without moving fields, scrolling or enlarging the bar-to-panel gap', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const measurement = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(() => {
+        throw new Error('Chart text measurement is unavailable');
+      });
+    await render(
+      <div style={{ paddingBlock: 1000 }}>
+        <Island label="Overlay" />
+      </div>,
+    );
+    const island = region('Overlay');
+    await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT)).toBeInTheDocument();
+    const field = island.getByRole('textbox', { name: 'Title', exact: true });
+    field.element().focus({ preventScroll: true });
+    await userEvent.keyboard('X');
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    scrollPanel(island, 282);
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    const gap = () =>
+      panel.element().getBoundingClientRect().top - bar.element().getBoundingClientRect().bottom;
+    const neverMountedGap = gap();
+    const fieldGap = () =>
+      field.element().getBoundingClientRect().top - panel.element().getBoundingClientRect().top;
+    const neverMountedFieldGap = fieldGap();
+    measurement.mockRestore();
+    await userEvent.keyboard('Y{Enter}');
+    await expect
+      .element(island.getByRole('group', { name: 'Parts of the chart' }))
+      .toBeInTheDocument();
+    (document.activeElement as HTMLElement).blur();
+    const position = () => ({
+      scroll: window.scrollY,
+      height: island.element().getBoundingClientRect().height,
+      controls: (['textbox', 'button'] as const).flatMap((role) =>
+        panel
+          .getByRole(role)
+          .elements()
+          .map((control) => ({
+            name: control.getAttribute('aria-label') ?? control.textContent,
+            top: control.getBoundingClientRect().top,
+            left: control.getBoundingClientRect().left,
+            height: control.getBoundingClientRect().height,
+          })),
+      ),
+      gap: gap(),
+    });
+    scrollPanel(island, 282);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    scrollPanel(island, 280);
+    const before = position();
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(position()).toEqual(before);
+    expect(gap()).toBe(neverMountedGap);
+    expect(fieldGap()).toBe(neverMountedFieldGap);
+    scrollPanel(island, 282);
+    const hidden = position();
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(position()).toEqual(hidden);
+    expect(gap()).toBe(neverMountedGap);
+    expect(fieldGap()).toBe(neverMountedFieldGap);
   });
 });

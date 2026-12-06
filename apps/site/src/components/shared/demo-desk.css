@@ -1,4 +1,4 @@
-/*
+/**
  * A small editor desk for the refine and annotate demos: the chart on the
  * left, the fields beside it behind a strong rule from 1024px, stacked below
  * that. Controls are the editor's: 28px, square, `line-control` edges, the
@@ -30,7 +30,18 @@
    * sizing the chart to a host it is itself growing.
    */
   .demo-chart {
-    @apply h-(--demo-host-narrow) w-full sm:h-(--demo-host-wide);
+    --demo-host-height: var(--demo-host-narrow);
+    @apply h-(--demo-host-height) w-full;
+
+    @variant sm {
+      --demo-host-height: var(--demo-host-wide);
+    }
+  }
+
+  /* OpenChart can position its host before React has replaced the still. */
+  .demo-chart-slot:not([data-drawn]) {
+    position: absolute;
+    inset: 0;
   }
 
   .demo-desk .demo-fallback {
@@ -109,6 +120,68 @@
     .demo-option,
     .demo-undo {
       @apply min-h-11;
+    }
+  }
+  @media (width < 64rem) {
+    .demo-desk {
+      container-type: inline-size;
+    }
+
+    .demo-desk .demo-stage {
+      --demo-chart-height: min(
+        var(--demo-drawn-narrow),
+        calc(100cqi * var(--demo-drawn-narrow) / 335px)
+      );
+      min-height: var(--demo-chart-height);
+    }
+
+    .demo-desk .demo-chart-slot,
+    .demo-desk .demo-chart-slot:not([data-drawn]) {
+      position: relative;
+      inset: auto;
+      min-height: var(--demo-chart-height);
+      max-width: 335px;
+    }
+
+    .demo-desk .demo-chart {
+      --demo-host-height: calc(var(--demo-chart-height) - var(--demo-stacked-overflow));
+      position: relative;
+      max-width: 335px;
+      margin-bottom: var(--demo-stacked-overflow);
+    }
+
+    .demo-desk .demo-fallback {
+      height: var(--demo-chart-height);
+      position: absolute;
+      max-width: 335px;
+      inset: 0 0 auto;
+    }
+
+    .demo-desk .demo-actions {
+      min-height: 0;
+    }
+    .demo-desk .demo-undo {
+      @apply block h-11 min-w-0 max-w-full truncate;
+    }
+    .demo-desk .demo-fields:has(> .demo-option) {
+      gap: --spacing(1.5);
+    }
+    .demo-desk .demo-fields:has(> .demo-option) > .demo-part {
+      margin-bottom: --spacing(2.5);
+    }
+  }
+
+  @media (40rem <= width < 64rem) {
+    .demo-desk .demo-stage {
+      --demo-chart-height: min(
+        var(--demo-drawn-wide),
+        calc(100cqi * var(--demo-drawn-wide) / 880px)
+      );
+      --demo-stacked-overflow: 0px;
+    }
+
+    .demo-desk :is(.demo-chart, .demo-chart-slot, .demo-fallback) {
+      max-width: none;
     }
   }
 }

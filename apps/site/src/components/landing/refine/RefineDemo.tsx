@@ -4,11 +4,11 @@
  * an axis or a line selects it through OpenChart's own selection, and the
  * fields change to that part's. The demo pointer plays REFINE_SCRIPT once.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: the script's end state, with the build-time SVG
- * (children) standing in for the chart until the live one draws.
+ * Server render, without JavaScript and under reduced motion: the script's
+ * end state, with the build-time SVG (children) standing in for the chart
+ * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   partTargetName,
@@ -25,11 +25,16 @@ import type { PartTarget, TargetBox } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { compactSpec } from './compact-spec';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
 import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
 import { measureParts } from './refine-targets';
 import { useRefineState } from './use-refine-state';
+
+/** A 200px drawing leaves room for a touch field above the phone keyboard. */
+const PINNED_MIN_HEIGHT = 200;
 
 /** Every part the demo has fields for: the title, both axes and each line. */
 const PARTS: readonly Part[] = [
@@ -58,6 +63,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const refine = useRefineState();
   const { history, selected, draft, refusal } = refine.state;
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
+  const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(null);
 
@@ -90,7 +96,10 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const { stageRef, boxes, drawnHeight, measure } = useMeasuredStage(hostRef, draws, readParts, {});
 
   const handlers: DemoHandlers = {
-    reset: refine.reset,
+    reset: () => {
+      refine.reset();
+      if (docked) refine.select({ kind: 'title' });
+    },
     showEnd: refine.showEnd,
     type: ({ element, text, complete }) => {
       const field = element.dataset.field;
@@ -103,7 +112,14 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, { label: 'refine' });
+  const docked = useMediaQuery(STACKED_QUERY, false);
+  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
+    label: 'refine',
+    dock: { stageRef, docked },
+  });
+
+  // The title stays editable when a stacked chart has no selected part.
+  const fieldPart: Part | null = selected ?? (docked ? { kind: 'title' } : null);
 
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];
@@ -117,19 +133,22 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       rootRef={rootRef}
       stageRef={stageRef}
       hostRef={hostRef}
+      minimumPinnedHeight={PINNED_MIN_HEIGHT}
+      compactSpec={compact}
       sizes={REFINE_CHART_SIZES}
       hydrated={hydrated}
       chartState={live.state}
-      drawnHeight={drawnHeight}
+      drawnHeight={docked ? 0 : drawnHeight}
       targets={targets}
       panelLabel={refineCopy.panelLabel}
       fields={
         <RefineFields
           project={history.project}
-          selected={selected}
+          selected={fieldPart}
           draft={draft}
           refusal={refusal}
           disabled={!hydrated}
+          stacked={docked}
           onDraft={refine.draft}
           onCommit={refine.commit}
           onHighlight={refine.toggleHighlight}

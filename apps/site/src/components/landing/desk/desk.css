@@ -1,4 +1,4 @@
-/*
+/**
  * The hero desk: the chart's paper on the `panel` desk, and the inspector
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
@@ -69,8 +69,20 @@
     @apply mt-2;
   }
 
+  .desk-paper > .demo-playbar {
+    @apply -mx-3 -mb-3 mt-3;
+  }
+
   .desk-side {
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
+  }
+
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-side :is(button, input) {
+        scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
+      }
+    }
   }
 
   @container (min-width: 40.75rem) {
@@ -98,6 +110,14 @@
     }
   }
 
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @container (width < 56.25rem) {
+      .desk-paper > .demo-playbar-shell {
+        display: flex;
+      }
+    }
+  }
+
   .desk-inspector {
     @apply flex h-full flex-col;
   }
@@ -116,6 +136,32 @@
 
   .desk-panel {
     @apply grid gap-4 px-3 py-4;
+  }
+
+  /* Both panels reserve their height while stacked; hidden controls stay inaccessible. */
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-inspector {
+        @apply grid grid-cols-1;
+        grid-template-rows: auto 1fr auto auto;
+      }
+
+      .desk-panel {
+        grid-area: 2 / 1;
+      }
+
+      .desk-types {
+        @apply content-start;
+      }
+
+      .desk-refusal {
+        grid-area: 3 / 1;
+      }
+
+      .desk-foot {
+        grid-area: 4 / 1;
+      }
+    }
   }
 
   .desk-label {
@@ -191,6 +237,59 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
+    }
+  }
+
+  @media (width < 64rem) {
+    /* Compact fields keep both resting tabs filled at the same tight height. */
+    @container (width < 56.25rem) {
+      .desk-still svg {
+        height: 100%;
+      }
+
+      .desk-field {
+        @apply grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2;
+      }
+
+      .desk-field .desk-label {
+        @apply mb-0;
+      }
+
+      .desk-highlight {
+        @apply grid-cols-3;
+      }
+
+      .desk-highlight legend {
+        @apply col-span-3;
+      }
+
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        width: 100%;
+        aspect-ratio: 298 / 661;
+        max-height: var(--desk-height-narrow);
+      }
+    }
+    @container (40.75rem <= width < 56.25rem) {
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        aspect-ratio: 600 / 571;
+        max-height: var(--desk-height-wide);
+      }
+    }
+  }
+}
+
+/* Preflight hides [hidden] with an important base rule, so this override shares its layer. */
+@layer base {
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-panel[hidden] {
+        display: grid !important;
+        visibility: hidden;
+      }
     }
   }
 }
