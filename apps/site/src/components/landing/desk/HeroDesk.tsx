@@ -45,6 +45,7 @@ import {
   undoLabel,
   undoPress,
 } from './desk-state';
+import { PinnedChart } from './PinnedChart';
 import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
 
@@ -158,6 +159,9 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
         />
       </div>
       <DemoPointer player={player} />
+      {docked && chart.state === 'drawn' ? (
+        <PinnedChart spec={spec} paperRef={paper} sideRef={side} />
+      ) : null}
     </div>
   );
 }

@@ -871,3 +871,245 @@ describe('the stacked hero desk', () => {
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
   });
 });
+
+/** The duplicate drawing is deliberately absent from the accessibility tree. */
+function pinnedChart() {
+  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+}
+
+/** Reads the hidden duplicate's real artwork, as the full chart helpers read the paper. */
+function pinnedDrawing() {
+  return pinnedChart().getByRole('img', { name: /^\w[\w ]* chart showing /, includeHidden: true });
+}
+
+/** The duplicate's full chart description and every series' drawn color. */
+function pinnedSeen() {
+  const drawing = pinnedDrawing().element();
+  return {
+    chart: drawing.getAttribute('aria-label'),
+    colors: Object.fromEntries(
+      SERIES.map((name) => {
+        const mark = drawing.querySelector(`[data-series="${name}"] path`);
+        const stroke = mark?.getAttribute('stroke');
+        return [
+          name,
+          computed(stroke && stroke !== 'none' ? stroke : (mark?.getAttribute('fill') ?? '')),
+        ];
+      }),
+    ),
+  };
+}
+
+/** A reader-owned phone desk with enough page on either side to scroll naturally. */
+async function phoneDesk(width = 375, height = 812) {
+  await page.viewport(width, height);
+  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  preferReducedMotion();
+  await render(
+    <section
+      aria-label="Phone desk"
+      className="desk-frame"
+      style={{ marginBlock: 1000, width: width - 40 }}
+    >
+      <HeroDesk />
+    </section>,
+  );
+  const desk = region('Phone desk');
+  await expect
+    .element(
+      desk.getByRole('table', {
+        name: `Data table: Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      }),
+    )
+    .toBeInTheDocument();
+  return desk;
+}
+
+/** Puts the Title field below the compact drawing without focusing or taking over scrolling. */
+function showInspector(desk: Locator) {
+  const field = desk.getByRole('textbox', { name: 'Title' }).element();
+  window.scrollTo({
+    top: field.getBoundingClientRect().top + window.scrollY - 330,
+    behavior: 'instant',
+  });
+}
+
+/** Every active control's viewport position and the page's exact scroll offset. */
+function inspectorPosition(desk: Locator) {
+  return {
+    scrollY: window.scrollY,
+    controls: (['tab', 'textbox', 'checkbox', 'button'] as const).flatMap((role) =>
+      desk
+        .getByRole(role)
+        .elements()
+        .map((control) => ({
+          name: control.getAttribute('aria-label') ?? control.textContent,
+          top: control.getBoundingClientRect().top,
+          left: control.getBoundingClientRect().left,
+        })),
+    ),
+  };
+}
+
+describe('the pinned hero chart', () => {
+  test('typing each Title character redraws the pinned chart at the viewport top and Undo restores it', async () => {
+    const desk = await phoneDesk();
+    await expect.element(pinnedChart()).not.toBeVisible();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(chart(desk).element().getBoundingClientRect().bottom).toBeLessThan(0);
+    expect(pinnedChart().element().getBoundingClientRect().top).toBe(0);
+    expect(pinnedChart().element().getBoundingClientRect().width).toBe(
+      desk.element().getBoundingClientRect().width - 2,
+    );
+    expect(pinnedChart().element().getAttribute('aria-hidden')).toBe('true');
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await userEvent.click(desk.getByRole('textbox', { name: 'Title' }));
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'Pinned title');
+    await expect.element(pinnedDrawing().getByText('Pinned title')).toBeVisible();
+    await userEvent.keyboard('X');
+    await expect.element(pinnedDrawing().getByText('Pinned titleX')).toBeVisible();
+    await userEvent.keyboard('Y');
+    await expect.element(pinnedDrawing().getByText('Pinned titleXY')).toBeVisible();
+    await userEvent.click(
+      desk.getByRole('button', { name: 'Undo: Set the title to “Pinned titleXY”' }),
+    );
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+  });
+
+  test('chart type and highlight presses change the pinned artwork', async () => {
+    const desk = await phoneDesk();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const description = (kind: string) =>
+      `${kind} chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`;
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Line'), colors: colorMap('Amazon') });
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Bar'), colors: colorMap('Amazon') });
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    await userEvent.click(
+      desk.getByRole('group', { name: 'Highlight' }).getByText('Amazon', { exact: true }),
+    );
+    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap() });
+    await userEvent.click(
+      desk.getByRole('group', { name: 'Highlight' }).getByText('Apple', { exact: true }),
+    );
+    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap('Apple') });
+  });
+
+  test('appearing and disappearing leave every inspector control and scroll position untouched', async () => {
+    const desk = await phoneDesk();
+    await expect.element(pinnedChart()).not.toBeVisible();
+    showInspector(desk);
+    const beforeAppearance = inspectorPosition(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(inspectorPosition(desk)).toEqual(beforeAppearance);
+    showChart(desk);
+    const beforeDisappearance = inspectorPosition(desk);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(inspectorPosition(desk)).toEqual(beforeDisappearance);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    window.scrollTo({
+      top: desk.element().getBoundingClientRect().bottom + window.scrollY,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+  });
+
+  test('at 360 by 640 a three-line title is capped at two with at least 120px of plot and no horizontal scroll', async () => {
+    const desk = await phoneDesk(360, 640);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const title =
+      'Amazon now outsells Apple and Meta combined across the entire world in annual revenue';
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), title);
+    await expect
+      .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
+      .toBe(
+        `Line chart showing ${title} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      );
+    const svg = chartSvg(pinnedDrawing().element());
+    const titleText = [...svg.querySelectorAll('text')].find((text) =>
+      text.textContent?.startsWith('Amazon now'),
+    );
+    expect(titleText?.querySelectorAll('tspan').length).toBe(2);
+    expect(titleText?.textContent).toBe('Amazon now outsells Apple andMeta combined across the…');
+    const clip = svg.querySelector('clipPath rect');
+    expect(Number(clip?.getAttribute('height'))).toBeGreaterThanOrEqual(120);
+    expect(document.documentElement.scrollWidth).toBe(360);
+  });
+
+  test('widening past the side-by-side breakpoint removes an already pinned drawing', async () => {
+    const desk = await phoneDesk();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    await page.viewport(1280, 900);
+    desk.element().style.width = '900px';
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+  });
+
+  test('a failed full chart never draws a pinned chart over the working inspector', async () => {
+    failChartMeasurement();
+    await page.viewport(375, 812);
+    preferReducedMotion();
+    onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await render(
+      <section aria-label="Failed phone" className="desk-frame" style={{ marginBlock: 1000 }}>
+        <HeroDesk />
+      </section>,
+    );
+    const desk = region('Failed phone');
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    showInspector(desk);
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'Still editable');
+    await expect
+      .element(desk.getByRole('textbox', { name: 'Title' }))
+      .toHaveValue('Still editable');
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+  });
+
+  test('a compact draw failure hides it, logs once, and leaves the inspector working', async () => {
+    const desk = await phoneDesk();
+    const errors: string[] = [];
+    const original = console.error;
+    vi.spyOn(console, 'error').mockImplementation((message, ...rest) => {
+      errors.push(String(message));
+      original(message, ...rest);
+    });
+    const measurement = failChartMeasurement();
+    showInspector(desk);
+    await expect
+      .poll(() => errors)
+      .toEqual(['The pinned hero desk chart did not draw: Chart text measurement is unavailable']);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    measurement.mockRestore();
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'The inspector still works');
+    await expect
+      .element(chart(desk))
+      .toHaveAccessibleName(
+        'Line chart showing The inspector still works from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
+      );
+    showChart(desk);
+    showInspector(desk);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(errors).toEqual([
+      'The pinned hero desk chart did not draw: Chart text measurement is unavailable',
+    ]);
+  });
+});
