@@ -72,7 +72,7 @@ export function DemoDesk({
   children,
 }: DemoDeskProps) {
   const panelRef = useRef<HTMLElement>(null);
-  const viewportHeight = usePinnedChartHeight(player.docked);
+  const viewportHeight = usePinnedChartHeight(player.docked, panelRef);
   const pinnedHeight = Math.max(minimumPinnedHeight, viewportHeight);
   const drawn = hydrated && chartState === 'drawn';
   const compact = useMemo(

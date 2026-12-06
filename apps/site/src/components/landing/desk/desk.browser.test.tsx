@@ -987,6 +987,33 @@ function inspectorPosition(desk: Locator) {
 }
 
 describe('the pinned hero chart', () => {
+  test('returning after the panel scrolls far out of view restores the pin and follows a Title edit', async () => {
+    const desk = await phoneDesk();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect
+      .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
+      .toBe(
+        `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      );
+
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const title = 'A returning reader edits the title';
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), title);
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(title);
+    await expect
+      .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
+      .toBe(
+        `Line chart showing ${title} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      );
+    await expect
+      .element(pinnedDrawing().getByText(/^A\s*returning\s*reader\s*edits\s*the\s*title$/))
+      .toBeVisible();
+  });
+
   test('at 375 by 812 compact grouped columns label only the highlighted series and none without a highlight', async () => {
     const desk = await phoneDesk(375, 812);
     await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
