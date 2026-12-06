@@ -15,12 +15,18 @@ export type DemoTarget = { role: string; name: string | RegExp };
 /** A distance on screen, in CSS px: right and down are positive. */
 export type DemoOffset = { x: number; y: number };
 
+/**
+ * What a step may add to how it is shown. `caption` is the label the playbar
+ * gives the step's control, in place of the control's accessible name.
+ */
+export type StepOptions = { caption?: string };
+
 /** One beat of a script. */
 export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
-  | { kind: 'click'; target: DemoTarget }
-  | { kind: 'type'; target: DemoTarget; text: string }
-  | { kind: 'drag'; target: DemoTarget; by: DemoOffset; ms: number }
+  | { kind: 'click'; target: DemoTarget; caption?: string }
+  | { kind: 'type'; target: DemoTarget; text: string; caption?: string }
+  | { kind: 'drag'; target: DemoTarget; by: DemoOffset; ms: number; caption?: string }
   | { kind: 'wait'; ms: number }
   | { kind: 'settle' };
 
@@ -56,21 +62,26 @@ export function move(target: DemoTarget): DemoStep {
 }
 
 /** Moves the pointer to `target` and clicks it, which runs the control's own handler. */
-export function click(target: DemoTarget): DemoStep {
-  return { kind: 'click', target };
+export function click(target: DemoTarget, options: StepOptions = {}): DemoStep {
+  return { kind: 'click', target, ...options };
 }
 
 /** Moves the pointer to the field `target` and types `text` into it one character at a time. */
-export function type(target: DemoTarget, text: string): DemoStep {
-  return { kind: 'type', target, text };
+export function type(target: DemoTarget, text: string, options: StepOptions = {}): DemoStep {
+  return { kind: 'type', target, text, ...options };
 }
 
 /**
  * Moves the pointer to `target`, presses it, drags it `by` over `ms` and lets
  * go. The island moves the control itself, through its `drag` handler.
  */
-export function drag(target: DemoTarget, by: DemoOffset, ms: number): DemoStep {
-  return { kind: 'drag', target, by, ms };
+export function drag(
+  target: DemoTarget,
+  by: DemoOffset,
+  ms: number,
+  options: StepOptions = {},
+): DemoStep {
+  return { kind: 'drag', target, by, ms, ...options };
 }
 
 /** Holds still for `ms` milliseconds. */

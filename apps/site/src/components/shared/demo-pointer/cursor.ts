@@ -163,6 +163,19 @@ export function gsapCursor(
   };
 }
 
+/**
+ * A finger's pointer, for a coarse pointer: no arrow travels, and each press
+ * sends `ring` out from the pressed control. Every movement takes the time the
+ * arrow's would on `clock`, so a script keeps its pace on both pointers.
+ */
+export function tapCursor(
+  _ring: HTMLElement,
+  _tools: MotionTools,
+  _clock: PausableClock,
+): CursorMover {
+  throw new Error('tapCursor is not implemented');
+}
+
 /** No cursor: each movement takes its time on `clock`, so a beat without a pointer keeps its pace. */
 export function silentCursor(clock: PausableClock): CursorMover {
   return {

@@ -5,8 +5,10 @@
  * section's test that its targets resolve (with `scriptTargets` from
  * `src/test/script-targets.ts`).
  */
+export { type CaptionedStep, captionFor, type DemoCaption } from './caption';
 export type { DemoHandlers, DemoStatus } from './controller';
 export { DemoControl } from './DemoControl';
+export { DemoPlaybar } from './DemoPlaybar';
 export { DemoPointer } from './DemoPointer';
 export { DemoTargetError, resolveTarget } from './resolve-target';
 export {
@@ -28,6 +30,7 @@ export {
   describeTarget,
   drag,
   move,
+  type StepOptions,
   settle,
   type TimedStep,
   type,
@@ -36,6 +39,7 @@ export {
 export { whenEntranceEnded } from './stage';
 export {
   COARSE_POINTER_QUERY,
+  type DemoDock,
   type DemoPlayer,
   type DemoPointerOptions,
   useDemoPointer,
