@@ -7,7 +7,14 @@
  */
 import { expect, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
-import { type DemoStep, type DemoTarget, resolveTarget } from '..';
+import {
+  compileScript,
+  type DemoScript,
+  type DemoStep,
+  type DemoTarget,
+  type DemoTiming,
+  resolveTarget,
+} from '..';
 
 /** The island (or any landmark) the page names `label`, matched exactly. */
 export function region(label: string): Locator {
@@ -90,29 +97,58 @@ export function preferReducedMotion(): void {
   browserMatches('(prefers-reduced-motion: no-preference)', false);
 }
 
+// Keep a real paint boundary even when a caller holds animation-frame timers too.
+const paint = requestAnimationFrame.bind(window);
+let playbackBudgetMs = 60_000;
+
 /**
  * Holds the player's clock for the rest of the test: timeouts, and with
  * `frames` also animation frames and `performance`, for a player that paces
  * itself by frame. The clock then moves only when the test advances it, as
  * `playUntil` does.
  */
-export function holdClock({ frames = false }: { frames?: boolean } = {}): void {
+export function holdClock({
+  frames = false,
+  script,
+  timing,
+}: {
+  frames?: boolean;
+  script?: DemoScript;
+  timing?: Partial<DemoTiming>;
+} = {}): void {
+  const timeline = script && compileScript(script, timing);
+  playbackBudgetMs = timeline ? timeline.durationMs + timeline.timing.settleTimeoutMs : 60_000;
   const timeouts = ['setTimeout', 'clearTimeout'] as const;
   const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
   vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
   onTestFinished(() => {
     vi.useRealTimers();
+    playbackBudgetMs = 60_000;
   });
 }
 
-/** Moves the held clock on in steps until `locator` is on the page. */
+/** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
 export async function playUntil(locator: Locator): Promise<void> {
-  await expect
-    .poll(async () => {
-      await vi.advanceTimersByTimeAsync(500);
-      return locator.query() !== null;
-    })
-    .toBe(true);
+  const { gsap } = await import('gsap');
+  const timeline = gsap.globalTimeline;
+  const paused = timeline.paused();
+  timeline.pause();
+  try {
+    let elapsed = 0;
+    while (locator.query() === null && elapsed < playbackBudgetMs) {
+      const step = Math.min(500, playbackBudgetMs - elapsed);
+      await vi.advanceTimersByTimeAsync(step);
+      timeline.totalTime(timeline.totalTime() + step / 1000);
+      await new Promise(paint);
+      elapsed += step;
+    }
+    if (locator.query() !== null) return;
+    throw new Error(
+      `Demo playback did not reach ${locator} within ${playbackBudgetMs} ms of held time (script duration plus settle timeout, or the 60000 ms default).`,
+    );
+  } finally {
+    timeline.paused(paused);
+  }
 }
 
 /** The one element in `root` the target names, once it is there. */
@@ -144,6 +180,13 @@ function underTheMouse(element: HTMLElement): boolean {
  * lets the mouse through to the chart.
  */
 async function press(element: HTMLElement): Promise<void> {
+  if (element instanceof HTMLInputElement && ['radio', 'checkbox'].includes(element.type)) {
+    const label = element.labels?.[0];
+    if (label) {
+      await userEvent.click(label);
+      return;
+    }
+  }
   if (underTheMouse(element)) {
     await userEvent.click(element);
     return;

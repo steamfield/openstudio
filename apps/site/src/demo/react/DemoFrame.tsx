@@ -22,7 +22,6 @@ import { PinnedChart, usePinnedChartHeight } from './pinned-chart/PinnedChart';
 import { StillNote } from './StillNote';
 import type { DemoPlayer } from './use-demo';
 import type { LiveChartState } from './use-live-chart';
-import '../styles/demo-still.css';
 import '../styles/demo-desk.css';
 import '../editor-look/editor-look.css';
 

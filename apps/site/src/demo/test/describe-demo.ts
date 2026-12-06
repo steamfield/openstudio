@@ -125,7 +125,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       expect(view.read()).toEqual(harness.server());
     });
     it('case 2: full play and Replay match the server project, Undo and fields', async () => {
-      holdClock();
+      holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
       const view = await mount();
       await finish(view);
       expect(view.read()).toEqual(harness.server());
@@ -138,7 +138,10 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     if (guided)
       for (const [index] of chapters.entries())
         it(`case 3: seek(${index}) restores the played prefix project and UI`, async () => {
-          holdClock();
+          holdClock({
+            script: harness.script,
+            timing: entry.kind === 'landing' ? {} : FAST_TIMING,
+          });
           const prefix = await guided.render({
             autoplay: false,
             label: `${entry.id} prefix`,
@@ -189,7 +192,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     });
     it('case 5: a coarse pointer autoplays with a ring; autoplay false waits for Play', async () => {
       browserMatches(COARSE_POINTER_QUERY, true);
-      holdClock();
+      holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
       const view = await mount();
       await expect
         .element(control(view, entry.kind === 'landing' ? 'Pause' : 'Play'))
@@ -200,13 +203,15 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       await expect.element(ring).toBeInTheDocument();
       if (entry.kind !== 'landing') await press(view, 'Play');
       await expect
-        .poll(async () => {
-          await vi.advanceTimersByTimeAsync(10);
-          await new Promise(requestAnimationFrame);
-          const element = ring.element();
-          const style = getComputedStyle(element);
-          return style.visibility === 'visible' ? Number(style.opacity) : 0;
-        })
+        .poll(
+          async () => {
+            await vi.advanceTimersByTimeAsync(10);
+            const element = ring.element();
+            const style = getComputedStyle(element);
+            return style.visibility === 'visible' ? Number(style.opacity) : 0;
+          },
+          { interval: 0 },
+        )
         .toBeGreaterThan(0);
       expect(pointer(view).query()).toBeNull();
       await playUntil(control(view, 'Replay'));
@@ -216,7 +221,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     });
     for (const takeover of ['key', 'click'])
       it(`case 6: trusted ${takeover} takeover stops the script and reader edits keep real Undo labels`, async () => {
-        holdClock();
+        holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
         const view = await mount({ timing: slow });
         if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
         else await press(view, 'Play');
@@ -225,7 +230,13 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         if (takeover === 'key') {
           focus(live);
           await userEvent.keyboard('{Shift}');
-        } else await userEvent.click(live);
+        } else {
+          const label =
+            live instanceof HTMLInputElement && ['radio', 'checkbox'].includes(live.type)
+              ? live.labels?.[0]
+              : null;
+          await userEvent.click(label ?? live);
+        }
         expect(control(view, 'Replay').query()).not.toBeNull();
         const edited = harness.edited(view.read());
         await view.edit();
@@ -234,7 +245,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         expect(view.read()).toEqual(edited);
       });
     it('case 7: play preserves focus, scroll and location and makes no download', async () => {
-      holdClock();
+      holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
       const view = await mount();
       if (entry.kind === 'landing') await press(view, 'Pause');
       await expect.element(control(view, 'Play')).toBeVisible();
@@ -289,7 +300,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         // Both stages must stay in view: stage-held runs intentionally do not contend.
         await page.viewport(1280, 1800);
         onTestFinished(() => page.viewport(1280, 900));
-        holdClock();
+        holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
         const first = await guided.render({ autoplay: false, label: entry.id, timing: slow });
         await expect.element(control(first, 'Play')).toBeVisible();
         await advancePastScript(slow);

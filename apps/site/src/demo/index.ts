@@ -9,6 +9,7 @@ export { DemoTargetError, resolveTarget } from './player/resolve-target';
 export {
   type DemoDragging,
   DemoSettleError,
+  type DemoSettling,
   type DemoTyping,
   INERT_SELECTOR,
   PRESSED_ATTRIBUTE,

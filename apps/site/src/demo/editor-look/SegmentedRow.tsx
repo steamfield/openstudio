@@ -1,5 +1,6 @@
 /** Imitates apps/web/src/ui/Segmented.tsx. */
 import { useId } from 'react';
+import './editor-look.css';
 
 export type SegmentedRowProps<T extends string> = {
   legend: string;

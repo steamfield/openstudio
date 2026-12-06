@@ -23,7 +23,6 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -34,6 +33,8 @@ import {
   DemoControl,
   type DemoHandlers,
   DemoPointer,
+  DemoStill,
+  SegmentedRow,
   STACKED_QUERY,
   StillNote,
   useDemo,
@@ -103,7 +104,6 @@ export function PublishFrame({
 }: PublishFrameProps) {
   const hydrated = useHydrated();
   const stacked = useMediaQuery(STACKED_QUERY, false);
-  const radioName = useId();
   const frame = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -189,6 +189,7 @@ export function PublishFrame({
     settle: live.settle,
   };
   const player = useDemo(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
+    id: 'landing/publish',
     label: 'publish',
     dock: { stageRef: stage, docked: scriptEdge === null || scriptEdge !== edge ? null : false },
   });
@@ -230,9 +231,9 @@ export function PublishFrame({
 
   const toolbarShell = (
     <div className="publish-toolbar publish-toolbar-reserve" aria-hidden="true" inert>
-      <div className="publish-widths">
+      <div className="demo-segments">
         {widths.map((option) => (
-          <span key={option.id} className="publish-width">
+          <span key={option.id} className="demo-segment">
             {option.label}
           </span>
         ))}
@@ -261,21 +262,15 @@ export function PublishFrame({
     >
       {controls ? (
         <div className="publish-toolbar">
-          <div role="radiogroup" aria-label={groupLabel} className="publish-widths">
-            {widths.map((option) => (
-              <label key={option.id} className="publish-width">
-                <input
-                  type="radio"
-                  name={radioName}
-                  className="sr-only"
-                  value={option.id}
-                  checked={option.width === width}
-                  onChange={() => setChosen(option.width)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
+          <SegmentedRow
+            legend={groupLabel}
+            options={widths.map((option) => ({ value: option.id, label: option.label }))}
+            value={preset?.id ?? null}
+            onChange={(id) => {
+              const option = widths.find((candidate) => candidate.id === id);
+              if (option) setChosen(option.width);
+            }}
+          />
           <div className="publish-actions">
             <p className="publish-readout">{`${preset?.label ?? customLabel}, ${width} px wide`}</p>
             <DemoControl player={player} />
@@ -305,8 +300,12 @@ export function PublishFrame({
       >
         {showFallback ? (
           <>
-            <div className="publish-fallback publish-fallback-wide">{children}</div>
-            <div className="publish-fallback publish-fallback-phone">{phone ?? children}</div>
+            <DemoStill variant="publish" className="publish-fallback-wide">
+              {children}
+            </DemoStill>
+            <DemoStill variant="publish" className="publish-fallback-phone">
+              {phone ?? children}
+            </DemoStill>
           </>
         ) : null}
         <div className="publish-sizer" data-drawn={showFallback ? undefined : ''}>

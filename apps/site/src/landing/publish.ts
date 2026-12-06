@@ -97,3 +97,6 @@ export function publishScript(edge: boolean, endLabel: string): readonly DemoSte
   if (edge || endLabel === 'Desktop') return script;
   return [...script.slice(0, -2), click({ role: 'radio', name: endLabel }), settle()];
 }
+
+/** Registry metadata; landing scripts have one implicit chapter. */
+export const publishMeta = { title: 'Preview published widths', chapters: [] };
