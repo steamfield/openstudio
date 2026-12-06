@@ -77,6 +77,26 @@
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
 
+  /* The portal escapes reveal transforms, keeping its top on the viewport. */
+  .desk-pinned {
+    @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
+  }
+
+  /* The invisible shell keeps its rect measurable before the drawing is needed. */
+  .desk-pinned:not([data-drawn]) {
+    @apply invisible;
+  }
+
+  .desk-pinned-chart {
+    @apply min-w-0;
+  }
+
+  @container (width < 56.25rem) {
+    .desk-side :is(button, input) {
+      scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
+    }
+  }
+
   @container (min-width: 40.75rem) {
     .desk-chart-slot,
     .desk-still {
@@ -125,12 +145,16 @@
   /* Both panels reserve their height while stacked; hidden controls stay inaccessible. */
   @container (width < 56.25rem) {
     .desk-inspector {
-      @apply grid;
+      @apply grid grid-cols-1;
       grid-template-rows: auto 1fr auto auto;
     }
 
     .desk-panel {
       grid-area: 2 / 1;
+    }
+
+    .desk-types {
+      @apply content-start;
     }
 
     .desk-refusal {
