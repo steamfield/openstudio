@@ -270,6 +270,12 @@
         aspect-ratio: 298 / 661;
         max-height: var(--desk-height-narrow);
       }
+
+      /* Out of flow, a full width would ignore the paper's padding and the chart would
+         draw once too wide, then again when it takes its place. */
+      .desk-still + .desk-chart-slot:not([data-drawn]) {
+        width: auto;
+      }
     }
     @container (40.75rem <= width < 56.25rem) {
       .desk-chart-slot,
