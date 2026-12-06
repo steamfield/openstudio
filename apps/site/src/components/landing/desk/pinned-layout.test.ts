@@ -1,6 +1,6 @@
 /** The pin's viewport arithmetic without browser-specific keyboard or pinch emulation. */
 import { describe, expect, test } from 'vitest';
-import { focusedScroll, pinnedLayout } from './pinned-layout';
+import { focusedScroll, pinnedLayout, settledFieldScroll } from './pinned-layout';
 
 const inspector = { top: 200, bottom: 600 };
 
@@ -103,5 +103,24 @@ describe('focused controls beside a panned viewport', () => {
   });
   test('leaves focus alone when the pin is not shown', () => {
     expect(focusedScroll({ ...layout, shown: false }, { top: 120, bottom: 164 })).toBe(0);
+  });
+});
+
+describe('text focus after a settled keyboard height', () => {
+  const layout = pinnedLayout(
+    { height: 450, scale: 1, offsetLeft: 12, offsetTop: 120 },
+    844,
+    { top: 500, bottom: 900 },
+    25,
+  );
+  test.each([
+    { name: 'low', rect: { top: 450 }, scroll: 47 },
+    { name: 'covered', rect: { top: 280 }, scroll: -123 },
+    { name: 'already in place', rect: { top: 403 }, scroll: 0 },
+  ])('aligns a field $name even when the pin is hidden', ({ rect, scroll }) => {
+    expect({ shown: layout.shown, scroll: settledFieldScroll(layout, rect) }).toEqual({
+      shown: false,
+      scroll,
+    });
   });
 });

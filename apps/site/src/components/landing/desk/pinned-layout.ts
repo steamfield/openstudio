@@ -41,3 +41,8 @@ export function focusedScroll(
   if (!layout.shown || focused.top >= layout.bottom) return 0;
   return Math.floor(focused.top - layout.bottom);
 }
+
+/** Places a text field eight pixels below the new pin after a keyboard height change. */
+export function settledFieldScroll(layout: { bottom: number }, focused: { top: number }): number {
+  return Math.round(focused.top - layout.bottom - 8);
+}

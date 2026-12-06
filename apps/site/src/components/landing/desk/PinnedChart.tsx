@@ -4,12 +4,8 @@ import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { compactSpec } from './compact-spec';
-import {
-  focusedScroll,
-  type PinnedViewport,
-  pinnedChartHeight,
-  pinnedLayout,
-} from './pinned-layout';
+import { watchPinnedFocus } from './pinned-focus';
+import { type PinnedViewport, pinnedChartHeight, pinnedLayout } from './pinned-layout';
 
 type PinnedBox = { left: number; width: number; transform: string };
 
@@ -54,62 +50,13 @@ function pinnedBoxHeight(chartHeight: number, style: CSSStyleDeclaration): numbe
   );
 }
 
-/** Keeps the current focused inspector control below the pin's visible bottom edge. */
-function revealFocusedControl(side: HTMLElement, pinned: HTMLElement, inset: number) {
-  const target = document.activeElement;
-  if (!(target instanceof HTMLElement) || !side.contains(target)) return;
-  if (pinned.hidden || !pinned.hasAttribute('data-drawn')) return;
-  const layout = pinnedLayout(
-    readViewport(),
-    window.innerHeight,
-    side.getBoundingClientRect(),
-    inset,
-  );
-  const top = focusedScroll(layout, target.getBoundingClientRect());
-  if (top !== 0) window.scrollBy({ top, behavior: 'instant' });
-}
-
-/** Re-checks focus after viewport changes settle, without following the reader's page scrolling. */
-function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, inset: number) {
-  let frame: number | null = null;
-  const cancel = () => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-  };
-  const reveal = () => revealFocusedControl(side, pinned, inset);
-  const schedule = () => {
-    if (frame !== null || !side.contains(document.activeElement)) return;
-    frame = requestAnimationFrame(() => {
-      frame = null;
-      reveal();
-    });
-  };
-  const focus = () => {
-    reveal();
-    schedule();
-  };
-  const viewport = window.visualViewport;
-  const resizeTarget = viewport ?? window;
-  side.addEventListener('focusin', focus);
-  side.addEventListener('focusout', cancel);
-  resizeTarget.addEventListener('resize', schedule);
-  viewport?.addEventListener('scroll', schedule, { passive: true });
-  schedule();
-  return () => {
-    cancel();
-    side.removeEventListener('focusin', focus);
-    side.removeEventListener('focusout', cancel);
-    resizeTarget.removeEventListener('resize', schedule);
-    viewport?.removeEventListener('scroll', schedule);
-  };
-}
-
-/** Measures the overlay without changing document flow and follows focused controls across viewport changes. */
-function usePinnedBox(
+/** Measures the overlay without changing document flow and caches its padding and border per height. */
+function usePinnedGeometry(
   sideRef: RefObject<HTMLElement | null>,
   pinnedRef: RefObject<HTMLElement | null>,
   chartHeight: number,
-): PinnedBox | null {
+) {
+  const insetRef = useRef(0);
   const [box, setBox] = useState<PinnedBox | null>(null);
   useLayoutEffect(() => {
     const side = sideRef.current;
@@ -117,6 +64,7 @@ function usePinnedBox(
     if (!side || !pinned) return;
     const height = pinnedBoxHeight(chartHeight, getComputedStyle(pinned));
     const inset = height - chartHeight;
+    insetRef.current = inset;
     const measure = () => {
       const inspector = side.getBoundingClientRect();
       const layout = pinnedLayout(readViewport(), window.innerHeight, inspector, inset);
@@ -131,14 +79,33 @@ function usePinnedBox(
         return { left: inspector.left, width: inspector.width, transform: layout.transform };
       });
     };
-    const stopGeometry = watchPinnedBox(side, measure);
-    const stopFocus = watchPinnedFocus(side, pinned, inset);
-    return () => {
-      stopGeometry();
-      stopFocus();
-    };
+    return watchPinnedBox(side, measure);
   }, [sideRef, pinnedRef, chartHeight]);
-  return box;
+  return { box, insetRef };
+}
+
+/** Keeps focus tracking alive across the chart's height changes, but not after a failed draw. */
+function usePinnedFocus(
+  sideRef: RefObject<HTMLElement | null>,
+  pinnedRef: RefObject<HTMLElement | null>,
+  insetRef: RefObject<number>,
+  failed: boolean,
+) {
+  useLayoutEffect(() => {
+    const side = sideRef.current;
+    const pinned = pinnedRef.current;
+    if (!side || !pinned || failed) return;
+    return watchPinnedFocus(side, pinned, {
+      layout: () =>
+        pinnedLayout(
+          readViewport(),
+          window.innerHeight,
+          side.getBoundingClientRect(),
+          insetRef.current,
+        ),
+      height: () => Math.round(window.visualViewport?.height ?? window.innerHeight),
+    });
+  }, [sideRef, pinnedRef, insetRef, failed]);
 }
 
 /** Watches inspector geometry and visual-viewport panning for one mounted pin. */
@@ -171,9 +138,10 @@ export function PinnedChart({
   sideRef: RefObject<HTMLElement | null>;
 }) {
   const pinned = useRef<HTMLElement>(null);
-  const box = usePinnedBox(sideRef, pinned, height);
+  const { box, insetRef } = usePinnedGeometry(sideRef, pinned, height);
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  usePinnedFocus(sideRef, pinned, insetRef, failed);
   const compact = useMemo(() => compactSpec(spec, height), [spec, height]);
   const chart = useLiveChart(host, box && !failed ? compact : null, {
     label: 'pinned hero desk',

@@ -38,6 +38,7 @@ import { compactSpec } from './compact-spec';
 import { endDesk } from './desk-state';
 import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
+import { PINNED_KEYBOARD_SETTLE_MS } from './pinned-focus';
 
 /**
  * The pointer at a quick pace. The settle limit is the player's clock, which the
@@ -978,6 +979,92 @@ function inspectorPosition(desk: Locator) {
 }
 
 describe('the pinned hero chart', () => {
+  test('page.viewport stands in for a keyboard settling around a low focused Title, then leaves manual scrolling alone', async () => {
+    const desk = await phoneDesk(375, 844);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    window.scrollTo({
+      top: field.element().getBoundingClientRect().top + window.scrollY - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    await userEvent.fill(field, 'Keyboard title');
+    await expect.element(field).toHaveFocus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    const resize = async (height: number) => {
+      const resized = new Promise<void>((resolve) =>
+        viewport.addEventListener('resize', () => resolve(), { once: true }),
+      );
+      await page.viewport(375, height);
+      await resized;
+    };
+    const position = () => ({
+      scrollY: window.scrollY,
+      title: field.element().getBoundingClientRect().top,
+    });
+    const checkFrames = async () => {
+      const before = position();
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        expect(position()).toEqual(before);
+      }
+    };
+    const aligned = () => {
+      const title = field.element().getBoundingClientRect();
+      const box = pinnedChart().element().getBoundingClientRect();
+      return { gap: Math.round(title.top - box.bottom), inside: title.bottom <= innerHeight };
+    };
+    holdClock();
+    const low = position();
+    await resize(500);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+    expect(position()).toEqual(low);
+    // The next animation step restarts the quiet interval, even with the same chart height.
+    await resize(480);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+    expect(position()).toEqual(low);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(window.scrollY).toBeGreaterThan(low.scrollY);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.poll(aligned).toEqual({ gap: 8, inside: true });
+    expect(chartSvg(pinnedDrawing().element()).getBoundingClientRect().height).toBe(256);
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard('X');
+    await expect.element(field).toHaveValue('Keyboard titleX');
+    await expect.element(pinnedDrawing().getByText('Keyboard titleX')).toBeVisible();
+    const settleCovered = async (height: number, chartHeight: number) => {
+      window.scrollBy({ top: 60, behavior: 'instant' });
+      await checkFrames();
+      expect(field.element().getBoundingClientRect().top).toBeLessThan(
+        pinnedChart().element().getBoundingClientRect().bottom,
+      );
+      const covered = position();
+      await resize(height);
+      expect(position()).toEqual(covered);
+      await new Promise(requestAnimationFrame);
+      expect(position()).toEqual(covered);
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+      expect(position()).toEqual(covered);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(window.scrollY).toBeLessThan(covered.scrollY);
+      await expect.poll(aligned).toEqual({ gap: 8, inside: true });
+      await expect.element(pinnedChart()).toBeVisible();
+      expect(chartSvg(pinnedDrawing().element()).getBoundingClientRect().height).toBe(chartHeight);
+    };
+    // Changing the chart's own height must preserve the settle timer, including on keyboard close.
+    await settleCovered(450, 250);
+    await settleCovered(844, 256);
+    window.scrollBy({ top: -40, behavior: 'instant' });
+    viewport.dispatchEvent(new Event('scroll'));
+    await checkFrames();
+    expect(Math.round(field.element().getBoundingClientRect().top)).toBe(
+      Math.round(pinnedChart().element().getBoundingClientRect().bottom) + 48,
+    );
+  });
+
   test('coarse pointers give Title a 16px font floor while fine pointers keep 14px', async () => {
     const session = cdp();
     onTestFinished(async () => {
