@@ -1,0 +1,70 @@
+# Sprint: docs platform (plan 27 phase 3)
+
+Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.1.4/skills/sprint/SKILL.md` and this file first.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.1.4/shared/scripts/plan_graph.py
+Started: 1796601129. Timebox: 90 min. Landing branch: sprint/docs-platform.
+Gate: `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test && bun run test:server && bun run test:e2e && bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts`, plus the six Linux Vitest shards on rr prod.
+Filtered tests: `bun run test -- <path>` from the worktree root (site and site-browser projects); build acceptance tests: `bun run --cwd apps/site build` (astro build, then `tests/*.test.ts`); site e2e: `bun run --cwd apps/site e2e -- <spec>`. Typecheck: `bun run typecheck && (cd apps/site && bun run check)`.
+Worktree setup: `bun install --frozen-lockfile`.
+Demo: `bun run --cwd apps/site build && bun run --cwd apps/site preview`, then open http://localhost:4321/docs/ (two tracks; phase 1) and http://localhost:4321/docs/get-started/make-your-first-chart/ (W1 walkthrough: Play, step list, Back/Next; phase 2).
+
+## Spec
+
+Phase 3 of `plans/27-docs-and-demos/03-docs-platform.md`: docs pages can carry walkthrough demos, the docs split into "Use OpenStudio" and "Run OpenStudio", and W1 "Make your first chart" proves the platform end to end. The design source is `plans/27-docs-and-demos/experience.md` and the approved `DocsWalkthrough` board on the landing canvas.
+
+- In scope: the 03 doc's sections 1 to 5, except the captures support script (below the cut line).
+- Error model: content mistakes fail the build with typed errors naming the file (`UnknownSectionError`, new `UnknownDemoError`); a walkthrough whose chart fails shows its still and "This demo couldn't draw. The steps still apply."
+- Assumptions: lanes run as ce:builder subagents (sprint), each reviewed by an opus code-reviewer after merge; the hydration spike runs first inside lane 1/b.
+
+## Contracts and layout
+
+No shared scaffold code. Lanes touch disjoint files:
+
+- 1/a owns the docs layout: areas, home, last-updated, islands policy, redirects, page moves, and `tests/build.test.ts`.
+- 1/b owns the walkthrough platform: `Walkthrough.astro`, `WalkthroughIsland`, `StepList`, `walkthrough.css`, chapter stills, the Markdown export, and a new `tests/walkthrough-build.test.ts`. It tests against a fixture walkthrough under `src/demo/test/fixture/`.
+- 1/c owns W1's demo: `src/docs-demos/get-started/*` metadata and island, plus its registry entry.
+- The island-to-walkthrough contract, pinned for b and c: `WalkthroughIsland` takes `WalkthroughIslandProps = { demoId: string; title: string; player: DemoPlayer; panel: ReactNode; chart: ReactNode; chartFailed: boolean }` (lane b exports the type from `src/demo/react/WalkthroughIsland.tsx`). A walkthrough island module exports a hook `useFirstChart(): Omit<WalkthroughIslandProps, 'demoId' | 'title'>` and a default component `FirstChart`; in phase 1 `FirstChart` renders the hook's parts through the existing `DemoFrame`, and phase 2 changes its body to `<WalkthroughIsland demoId=... title=... {...useFirstChart()} />`. `Walkthrough.astro` maps a demo id to its island per the spike.
+- Merge order: lane a merges before lane c, because `tests/build.test.ts:390` fails on any registered island off the landing page until a's policy rewrite lands. `BUILD_ONLY` (`site-boundary.test.ts`, lane a's) gains `walkthrough-stills.ts` inline when b merges.
+- `src/lib/docs.ts` belongs to lane a (areas, `UnknownSectionError`, section order). The Markdown export moves to phase 2.
+
+## Phase dictionary and cut line
+
+| Phase | Band | Focus | Brief file |
+| --- | --- | --- | --- |
+| Phase 1 (MVP) | Committed | New docs layout, the walkthrough platform, W1's demo | [phase-1-mvp.md](phase-1-mvp.md) |
+| Phase 2 | Committed | W1 live on its page in the walkthrough, the Markdown export, D6 drift check | [phase-2.md](phase-2.md) |
+
+### Cut line: Deferred (ask before starting)
+
+- **Captures support (`e2e/support/docs-captures.ts`, `bun run docs:captures`, the "Where your charts are saved" set)** - not in the gate and no phase 3 page uses it; it lands with phase 5's first capture page.
+
+## Phases
+
+### Phase 1: docs layout and walkthrough platform (MVP)
+
+Demo: `/docs/` shows Use and Run tracks; `/docs/get-started/your-first-chart/` 301s in the routes suite; `WalkthroughIsland.browser.test.tsx` plays, seeks and steps a fixture walkthrough; W1's island passes `describeDemo`. No page shows a walkthrough until phase 2.
+Checkpoint: 40% (36 min)
+
+| Lane | Size | Owns files | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/site/src/config.ts, apps/site/src/content/schema.ts, apps/site/src/content/schema.test.ts, apps/site/src/lib/collection.ts, apps/site/src/lib/docs.ts, apps/site/src/lib/last-updated.ts, apps/site/src/lib/last-updated.test.ts, apps/site/src/lib/search-index.ts, apps/site/src/lib/search-index.test.ts, apps/site/src/lib/search/groups.ts, apps/site/src/lib/search/groups.test.ts, apps/site/src/lib/search/result-shape.ts, apps/site/src/lib/docs.test.ts, apps/site/src/layouts/DocsLayout.astro, apps/site/src/components/docs/Sidebar.astro, apps/site/src/pages/docs/, apps/site/src/content/docs/get-started/your-first-chart.mdx, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/src/content/docs/get-started/introduction.mdx, apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/blog/introducing-openstudio.md, apps/site/src/components/landing/start/Start.astro, apps/site/src/components/landing/agents/Agents.astro, apps/site/src/components/blog/BlogCta.astro, docs/agents.md, apps/site/public/_redirects, apps/site/tests/build.test.ts, apps/site/tests/docs-guides.test.ts, apps/site/e2e/search.spec.ts, apps/site/e2e/routes.spec.ts, apps/site/src/site-boundary.test.ts, apps/site/AGENTS.md | sonnet | pending | | build, docs-guides, search and routes tests pass |
+| b | L | apps/site/src/components/docs/Walkthrough.astro, apps/site/src/demo/react/WalkthroughIsland.tsx, apps/site/src/demo/react/WalkthroughIsland.browser.test.tsx, apps/site/src/demo/react/StepList.tsx, apps/site/src/demo/styles/walkthrough.css, apps/site/src/demo/test/fixture/walkthrough-fixture.ts, apps/site/src/demo/test/fixture/WalkthroughFixture.tsx, apps/site/src/demo/index.ts, apps/site/src/lib/walkthrough-stills.ts, apps/site/src/lib/walkthrough-stills.test.ts | opus | pending | | island browser test and stills test pass |
+| c | L | apps/site/src/docs-demos/get-started/first-chart.ts, apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/docs-demos/get-started/first-chart.browser.test.tsx, apps/site/src/docs-demos/get-started/first-chart-panels.tsx, apps/site/src/demo/registry.ts, apps/site/src/demo/registry.test.ts | opus | pending | | describeDemo and W1's own cases pass |
+
+### Phase 2: W1 live in its walkthrough, D6
+
+Demo: open http://localhost:4321/docs/get-started/make-your-first-chart/ after build+preview; press Play, jump to step 5, step Back; `.md` export lists the seven steps; `bun run test:e2e -- docs-demo-labels` passes.
+Depends on: phase 1
+Checkpoint: 75% (68 min)
+
+| Lane | Size | Owns files | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| a | M | | opus | pending | | |
+| b | M | | sonnet | pending | | |
+| c | M | | sonnet | pending | | |
+
+(Phase 2 Owns files and phase-2.md are written while Phase 1 runs.)
+
+## Log
+
+- DA (sonnet) findings folded in before start: docs.ts to lane a, merge order a before c, island contract pinned, Markdown export and walkthrough build test moved to phase 2, demo line split by phase. Kept: last-updated in lane a and narrow stills in lane b (experience.md needs both).
