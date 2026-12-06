@@ -49,7 +49,11 @@ describeDemo(ENTRY, {
       root.getByRole('radiogroup', { name: 'Width' }).getByText(label, { exact: true }).click();
     return {
       root,
-      read: () => root.getByRole('radio', { checked: true }).element().parentElement?.textContent,
+      read: () =>
+        ['Phone', 'Tablet', 'Desktop'].find((name) => {
+          const radio = root.getByRole('radio', { name }).element();
+          return radio instanceof HTMLInputElement && radio.checked;
+        }),
       reset: () => pick('Phone'),
       edit: () => pick('Desktop'),
       unmount: rendered.unmount,

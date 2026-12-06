@@ -232,7 +232,7 @@ export function createDemoController(options: ControllerOptions): DemoController
       drag: (dragging) => handlers().drag?.(dragging),
       paste: (pasting) => handlers().paste?.(pasting),
       drop: (dropping) => handlers().drop?.(dropping),
-      settle: () => handlers().settle?.() ?? Promise.resolve(),
+      settle: (settling) => handlers().settle?.(settling) ?? Promise.resolve(),
     };
     const context = {
       root,

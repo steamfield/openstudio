@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import { browserMatches, holdClock, playUntil, rowsOf } from '../../../demo/test/landing-demo';
-import { TABLES_SCRIPT } from '../../../landing/tables';
+import { END_SORT, energyTable, TABLES_SCRIPT } from '../../../landing/tables';
 import { initAnalytics } from '../../../lib/analytics';
 import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
@@ -50,7 +50,12 @@ function server() {
     ['Oil', 'Coal', 'Gas', 'Renewables', 'Nuclear'].includes(text ?? ''),
   );
   expect(sources).toEqual(['Oil', 'Coal', 'Gas', 'Renewables', 'Nuclear']);
-  return { title: svg.getAttribute('aria-label'), column: '2024', direction: 'descending' };
+  // The static SVG carries no sort indicator; Tables.astro's end project uses END_SORT.
+  return {
+    title: svg.getAttribute('aria-label'),
+    column: energyTable(END_SORT).columns.find((column) => column.key === END_SORT.column)?.label,
+    direction: END_SORT.direction === 'asc' ? 'ascending' : 'descending',
+  };
 }
 
 describeDemo(demoEntry('landing/tables'), {
@@ -104,6 +109,7 @@ it('reports tables play and pause with its registered analytics id', async () =>
 });
 
 it('pausing mid-search holds the filter deadline until playback resumes', async () => {
+  // The coarse cursor travels on the pausable clock, so held time also controls the next sort.
   browserMatches(COARSE_POINTER_QUERY, true);
   holdClock();
   // Hold the renderer's input delivery so its real search remains pending.
@@ -160,4 +166,52 @@ it('pausing mid-search holds the filter deadline until playback resumes', async 
     ['Gas', 'Fossil', '23.0', '23.6', '+0.6'],
   ]);
   expect(search.element()).toHaveValue('fossil');
+});
+
+it('a filter that never lands carries on after 1.5 seconds without logging an error', async () => {
+  // The coarse cursor's travel uses held time, including the sort after the deadline.
+  browserMatches(COARSE_POINTER_QUERY, true);
+  holdClock({ script: TABLES_SCRIPT });
+  const errors = vi.spyOn(console, 'error');
+  onTestFinished(() => errors.mockRestore());
+  const holdInput = (event: Event) => {
+    if (
+      event.target instanceof HTMLInputElement &&
+      event.target.getAttribute('aria-label') === 'Search table'
+    )
+      event.stopImmediatePropagation();
+  };
+  document.addEventListener('input', holdInput, true);
+  onTestFinished(() => document.removeEventListener('input', holdInput, true));
+  await render(<Island />);
+  const root = page.getByRole('region', { name: LABEL, exact: true });
+  await expect.element(root.getByRole('grid')).toBeVisible();
+  const search = root.getByRole('searchbox', { name: 'Search table' });
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(25);
+      const input = search.element();
+      return input instanceof HTMLInputElement ? input.value : null;
+    })
+    .toBe('fossil');
+  await vi.advanceTimersByTimeAsync(1600);
+  await new Promise(requestAnimationFrame);
+  await vi.advanceTimersByTimeAsync(900);
+  await new Promise(requestAnimationFrame);
+  expect(
+    root.getByRole('columnheader', { name: /^2024/ }).element().getAttribute('aria-sort'),
+  ).toBe('ascending');
+  await playUntil(root.getByRole('button', { name: 'Replay demo' }));
+  expect(rowsOf(root)).toEqual([
+    ['Oil', 'Fossil', '33.9', '31.5', '−2.4'],
+    ['Coal', 'Fossil', '28.9', '26.2', '−2.7'],
+    ['Gas', 'Fossil', '23.0', '23.6', '+0.6'],
+    ['Renewables', 'Low-carbon', '10.0', '14.8', '+4.8'],
+    ['Nuclear', 'Low-carbon', '4.3', '3.9', '−0.4'],
+  ]);
+  expect(
+    root.getByRole('columnheader', { name: /^2024/ }).element().getAttribute('aria-sort'),
+  ).toBe('descending');
+  expect(root.getByRole('button', { name: 'Replay demo' }).query()).not.toBeNull();
+  expect(errors.mock.calls).toEqual([]);
 });

@@ -54,6 +54,12 @@ export type DemoTyping = { element: HTMLElement; text: string; complete: boolean
 /** One frame of a drag: the control, how far the pointer has moved from where it pressed, and whether it has let go. */
 export type DemoDragging = { element: HTMLElement; x: number; y: number; complete: boolean };
 
+/** A settle step's running time and lifetime, both owned by the player. */
+export type DemoSettling = {
+  delay: (ms: number) => Promise<void>;
+  signal: AbortSignal;
+};
+
 /** What a run needs from the island. */
 export type RunIsland = {
   /** Receives the complete text after a press; omitted handlers simply continue. */
@@ -65,7 +71,7 @@ export type RunIsland = {
   /** Moves the dragged control to follow the pointer; commits the move when `complete`. */
   drag?: (dragging: DemoDragging) => void;
   /** Resolves once the island's chart has redrawn, such as its mount's `whenDrawn()`. */
-  settle?: () => Promise<unknown>;
+  settle?: (settling: DemoSettling) => Promise<unknown>;
 };
 
 /** Everything a run plays with. */
@@ -123,7 +129,11 @@ async function settled(step: number, context: RunContext, timeoutMs: number): Pr
     throw new DemoSettleError(step, timeoutMs);
   });
   try {
-    await Promise.race([island.settle?.(), deadline, aborted]);
+    await Promise.race([
+      island.settle?.({ delay: (ms) => clock.delay(ms, local.signal), signal: local.signal }),
+      deadline,
+      aborted,
+    ]);
   } finally {
     signal.removeEventListener('abort', stopLocal);
     // Ends the deadline's timer; race has already handled the rejections this causes.

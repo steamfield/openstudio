@@ -48,6 +48,8 @@ function read(root: HTMLElement) {
     readout: query.getByText(/px wide/).textContent,
   };
 }
+// measuredSvg/previewFrames read font files through Node. The build test checks the
+// actual Publish.astro stills; this browser contract compares the live controls to Desktop.
 function server() {
   const host = document.createElement('div');
   host.innerHTML = renderToString(<Island />);

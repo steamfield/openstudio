@@ -6,7 +6,6 @@
  * out at the preview's full width and the island shows it at a fitting `zoom`;
  * nothing here touches what OpenChart draws except the no-JS fallback's size.
  */
-@import "../../../demo/editor-look/editor-look.css";
 @reference "../../../styles/global.css";
 
 @layer components {

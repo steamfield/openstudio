@@ -31,6 +31,9 @@ import {
   titleTurn,
 } from '../src/landing/agents';
 import { type LinkedCopyPart, landingCopy } from '../src/landing/copy';
+import { PUBLISH_SAMPLE } from '../src/landing/publish';
+import { sampleProject } from '../src/lib/studio-demo';
+import { measuredSvg, previewFrames } from '../src/lib/studio-export';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
 const absolute = (path: string) => new URL(path, site.url).href;
@@ -704,5 +707,51 @@ describe('analytics in the build', () => {
         `connect-src 'self' ${host} https://api.github.com`,
       );
     });
+  });
+});
+
+describe('landing demo kit output', () => {
+  it('renders the measured Desktop and Phone stills that Publish.astro supplies', async () => {
+    const project = sampleProject(PUBLISH_SAMPLE);
+    const [phone, , desktop] = await previewFrames(project);
+    const phoneOptions = {
+      width: phone.width,
+      height: phone.height,
+      chromeLayout: 'subtract',
+      idPrefix: 'publish-phone',
+    };
+    const expected = await Promise.all([
+      measuredSvg(project, { width: desktop.width, idPrefix: 'publish' }),
+      measuredSvg(project, phoneOptions),
+    ]);
+    const doc = page('dist', 'index.html');
+    const publish = doc.getElementById('publish');
+    const drawn = ['wide', 'phone'].map((size) =>
+      publish?.querySelector(`.publish-fallback-${size} svg`),
+    );
+    const sizeOf = (svg: { getAttribute(name: string): string | null } | null | undefined) => ({
+      width: svg?.getAttribute('width'),
+      height: svg?.getAttribute('height'),
+      viewBox: svg?.getAttribute('viewBox'),
+    });
+    expect(drawn.map(sizeOf)).toEqual(
+      expected.map((svg) => {
+        const rendered = new window.DOMParser().parseFromString(svg, 'image/svg+xml');
+        return sizeOf(rendered.documentElement);
+      }),
+    );
+  });
+
+  it('emits the segmented-row and still base rules once across the built CSS', () => {
+    const css = readdirSync('dist/_astro')
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => read('dist/_astro', file))
+      .join('\n');
+    expect({
+      segment: [...css.matchAll(/\.demo-segment\{[^}]*cursor:pointer[^}]*\}/g)].map(
+        () => '.demo-segment',
+      ),
+      still: css.match(/\.demo-fallback svg\{/g),
+    }).toEqual({ segment: ['.demo-segment'], still: ['.demo-fallback svg{'] });
   });
 });

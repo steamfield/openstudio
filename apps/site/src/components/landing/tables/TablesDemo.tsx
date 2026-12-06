@@ -34,7 +34,6 @@ import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
 import { demoContext, specFor } from '../../../lib/studio-demo';
 import { enterSearch, whenFiltered } from './table-search';
 import { end, start } from './table-states';
-import '../../../demo/styles/demo-still.css';
 import './tables-desk.css';
 
 const projectOptions = {
@@ -62,8 +61,6 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
   const typedInto = useRef<HTMLInputElement | null>(null);
   // Replay the replacement project once its spec has reached the mount.
   const replayAfter = useRef<typeof project.project | null>(null);
-  const searchWait = useRef<AbortController | null>(null);
-  useEffect(() => () => searchWait.current?.abort(), []);
 
   // Runs after useLiveChart applies the replacement project to the mount.
   useEffect(() => {
@@ -74,7 +71,6 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
 
   /** Replays the table after the new project's sort has drawn, clearing reader search. */
   const show = (replace: () => void) => {
-    searchWait.current?.abort();
     typedInto.current = null;
     replayAfter.current = project.project;
     replace();
@@ -88,16 +84,12 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       enterSearch(element, text);
       typedInto.current = element;
     },
-    settle: async () => {
+    settle: async (settling) => {
       const host = hostRef.current;
       const typed = typedInto.current;
       if (host && typed) {
-        const waiting = new AbortController();
-        searchWait.current?.abort();
-        searchWait.current = waiting;
-        await whenFiltered(host, typed, waiting.signal);
-        if (waiting.signal.aborted) return;
-        searchWait.current = null;
+        await whenFiltered(host, typed, settling);
+        if (settling.signal.aborted) return;
       }
       typedInto.current = null;
       await live.settle();

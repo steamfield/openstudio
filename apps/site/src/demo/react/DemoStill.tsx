@@ -1,5 +1,6 @@
 /** Existing fallback wrappers. The island root or stage reserves height; stills own their alt text. */
 import type { ReactNode } from 'react';
+import '../styles/demo-still.css';
 
 export type DemoStillProps = {
   variant?: 'desk' | 'data' | 'demo' | 'publish';
