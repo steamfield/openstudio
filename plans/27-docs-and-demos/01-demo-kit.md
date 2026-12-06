@@ -15,6 +15,8 @@ Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, rem
 - `seek` returns a promise. Under reduced motion it moves `chapterIndex` without applying a checkpoint, for stepping through stills. Resuming from Pause sends a `play` event.
 - The site carries the editor's size tokens in rem (`--spacing-control` 1.75rem and so on), so landing sizes don't change; `tokens.test.ts` converts at 16px. The site's `focus-ring` utility now reads `--focus-ring`.
 - Sizes where the lookalikes still differ from the editor, kept for phase 2's pixel parity: chrome transition 150 vs 160 ms; inputs and options 14px vs 13px; Undo and checkbox rows 32px vs 28px; paste buttons 36px; the paste box 8 rows at 13/24 vs 12 rows at 12/16; publish's underlined width options vs the editor's filled segment.
+- The mobile-landing merge keeps the player in the kit layout. Landing demos autoplay on both pointer types, use a tap ring on coarse pointers, and watch the chart stage while docked. `autoplay: false` keeps `ready` and the end state until Play; autoplay seeks pause at their checkpoint. A refused seek preserves a resting status (including Replay after completion); an interrupted run waits for Play. Case 5 checks landing autoplay with a firing tap ring and no arrow, while walkthroughs wait for Play. Step captions feed the docked playbar independently of chapter captions and the optional frame footer. The frame also owns the compact pinned chart. Refine tracks the selection supplied at mount and synchronizes it before paint, clearing its end-state axis outline at the first settle.
+- The site package declares its side effects (CSS, font registrations, config validation and browser entry scripts). Unused barrel exports then drop out, keeping ThemesCarousel’s static chunk graph free of chart code.
 
 ## What exists
 
@@ -213,7 +215,7 @@ The controller also forwards `paste` and `drop` to the island. Today it passes o
 
 It ignores the stage hold, because the click that called it may have scrolled the page. It never replays earlier steps: that would cost a clamped `setTimeout` per typed character and a redraw per keystroke, show visible flicker, and could stall under `applyHolds` (`controller.ts:104`).
 
-There is one playing demo per page. A module-level set of controllers lets `play()` pause any other controller that is `playing`. The landing is unaffected, because its rule (half in view) rarely puts two in view at once, but it gets the same guard.
+There is one visible, playing demo per page. A module-level set of controllers lets `play()` pause another playing controller only when its stage is neither offscreen nor hidden. Landing runs held by their stage keep their automatic hold and resume when the reader returns, without a reader `pause` event. The guard rechecks viewport geometry so a fast scroll cannot turn a pending observer update into a reader pause.
 
 ```ts
 // react/use-demo.ts
@@ -308,7 +310,7 @@ Existing cases stay unchanged (`:357-756`, plus press ring `:868`, drag `:900`, 
 | 2 | A full play under `FAST_TIMING` ends with the same project, Undo label and visible field values as the server-rendered still | All |
 | 3 | For each chapter `k`, `seek(k)` produces the same project and UI state as playing chapters `0..k-1` | Chaptered |
 | 4 | Reduced motion: the still shows, with no pointer and no Play. Walkthroughs: each chapter's still, reached with Back and Next | All |
-| 5 | Coarse pointer: Play and no cursor | All |
+| 5 | Coarse pointer: landing autoplays with a tap ring and no arrow; walkthroughs wait for Play | All |
 | 6 | A trusted click or key ends the script; the island stays usable and its live controls run real operations | All |
 | 7 | Playing never moves focus, scrolls the page, navigates or downloads | All |
 | 8 | `autoplay: false`: nothing plays until Play, and a second demo's Play pauses the first | Docs |

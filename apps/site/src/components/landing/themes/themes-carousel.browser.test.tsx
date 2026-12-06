@@ -4,12 +4,13 @@
  * running carousel beside it is the clock: once that one has moved on twice,
  * the first has had two intervals to move and didn't.
  */
+
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { preferReducedMotion, region } from '../../../demo/test/landing-demo';
 import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
 import '../../../styles/global.css';
+import { preferReducedMotion, region } from '../../../demo/test/landing-demo';
 
 const THEMES: ThemeLabel[] = [
   { id: 'broadsheet', name: 'Broadsheet', note: 'Built into the editor' },

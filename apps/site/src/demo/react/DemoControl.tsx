@@ -1,6 +1,6 @@
 /**
  * The demo's one control: Pause while the script plays, Play while it is
- * paused or waiting for a coarse-pointer reader, Replay once it has played or
+ * ready or paused, Replay once it has played or
  * the reader took over. It renders nothing while the player is still (no
  * motion), so the server render and readers without motion never get a dead
  * button. Pressing it never counts as the reader taking over the demo.

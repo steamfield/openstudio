@@ -29,6 +29,7 @@
  * `signal` aborts, or with the error a step hit (a missing target, a redraw
  * that failed or never came).
  */
+import { captionFor, type DemoCaption } from './caption';
 import type { CursorMover } from './cursor';
 import type { PausableClock } from './pausable-clock';
 import { resolveTarget } from './resolve-target';
@@ -72,6 +73,7 @@ export type RunContext = {
   /** Reports each chapter as it starts, after the preceding chapter hold. */
   onChapter?: (index: number) => void;
   root: HTMLElement;
+  caption: (caption: DemoCaption) => void;
   island: RunIsland;
   cursor: CursorMover;
   clock: PausableClock;
@@ -152,6 +154,9 @@ async function playStep(
   context: RunContext,
 ): Promise<void> {
   const { root, island, cursor, clock, signal } = context;
+  const report = (caption: DemoCaption | null) => {
+    if (caption) context.caption(caption);
+  };
   switch (scripted.kind) {
     case 'wait':
       return clock.delay(scripted.ms, signal);
@@ -165,9 +170,10 @@ async function playStep(
     case 'click': {
       if (scripted.kind === 'dropFile') cursor.carry(scripted.file);
       const pressed = await reach(scripted.target, timing, context);
+      report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.press(timing.pressMs, signal);
+        await cursor.press(timing.pressMs, signal, pressed);
         const element = resolveTarget(root, scripted.target);
         if (scripted.kind === 'paste') island.paste?.({ element, text: scripted.text });
         else if (scripted.kind === 'dropFile') island.drop?.({ element, file: scripted.file });
@@ -181,9 +187,10 @@ async function playStep(
     case 'drag': {
       const pressed = await reach(scripted.target, timing, context);
       const by = typeof scripted.by === 'function' ? scripted.by(pressed) : scripted.by;
+      report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.pressDown(timing.pressMs / 2, signal);
+        await cursor.pressDown(timing.pressMs / 2, signal, pressed);
         const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
         for (let frame = 1; frame <= frames; frame += 1) {
           await clock.delay(scripted.ms / frames, signal);
@@ -201,13 +208,15 @@ async function playStep(
       return;
     }
     case 'type': {
-      await reach(scripted.target, timing, context);
+      const arrived = await reach(scripted.target, timing, context);
+      report(captionFor(scripted, arrived, ''));
       const characters = [...scripted.text];
       for (const [index] of characters.entries()) {
         await clock.delay(timing.perCharacterMs, signal);
         const element = resolveTarget(root, scripted.target);
         const text = characters.slice(0, index + 1).join('');
         island.type?.({ element, text, complete: index === characters.length - 1 });
+        report(captionFor(scripted, element, text));
       }
       return;
     }

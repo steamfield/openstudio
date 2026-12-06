@@ -15,6 +15,7 @@ export {
   dropFile,
   move,
   paste,
+  type StepOptions,
   settle,
   type,
   wait,

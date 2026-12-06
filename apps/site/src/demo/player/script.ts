@@ -22,16 +22,23 @@ export type DemoTarget = {
 /** A distance on screen, in CSS px: right and down are positive. */
 export type DemoOffset = { x: number; y: number };
 
+/**
+ * What a step may add to how it is shown. `caption` is the label the playbar
+ * gives the step's control, in place of the control's accessible name.
+ */
+export type StepOptions = { caption?: string };
+
 /** One beat of a script. */
 export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
-  | { kind: 'click'; target: DemoTarget }
-  | { kind: 'type'; target: DemoTarget; text: string }
+  | { kind: 'click'; target: DemoTarget; caption?: string }
+  | { kind: 'type'; target: DemoTarget; text: string; caption?: string }
   | {
       kind: 'drag';
       target: DemoTarget;
       by: DemoOffset | ((element: HTMLElement) => DemoOffset);
       ms: number;
+      caption?: string;
     }
   | { kind: 'paste'; target: DemoTarget; text: string }
   | { kind: 'dropFile'; target: DemoTarget; file: DemoFile }
@@ -114,13 +121,20 @@ export function move(target: DemoTarget): DemoStep {
 }
 
 /** Moves the pointer to `target` and clicks it, which runs the control's own handler. */
-export function click(target: DemoTarget): DemoStep {
-  return { kind: 'click', target };
+export function click(
+  target: DemoTarget,
+  options: StepOptions = {},
+): Extract<DemoStep, { kind: 'click' }> {
+  return { kind: 'click', target, ...options };
 }
 
 /** Moves the pointer to the field `target` and types `text` into it one character at a time. */
-export function type(target: DemoTarget, text: string): DemoStep {
-  return { kind: 'type', target, text };
+export function type(
+  target: DemoTarget,
+  text: string,
+  options: StepOptions = {},
+): Extract<DemoStep, { kind: 'type' }> {
+  return { kind: 'type', target, text, ...options };
 }
 
 /**
@@ -131,8 +145,9 @@ export function drag(
   target: DemoTarget,
   by: DemoOffset | ((element: HTMLElement) => DemoOffset),
   ms: number,
-): DemoStep {
-  return { kind: 'drag', target, by, ms };
+  options: StepOptions = {},
+): Extract<DemoStep, { kind: 'drag' }> {
+  return { kind: 'drag', target, by, ms, ...options };
 }
 
 /** Holds still for `ms` milliseconds. */
@@ -187,7 +202,7 @@ function checkDuration(what: string, ms: number): void {
 /**
  * Gives each step its start time and duration, back to back from 0, at the
  * pace `timing` sets (any field left out keeps the landing page's pace).
- * Throws a RangeError for a negative or non-finite wait or timing value.
+ * @throws {RangeError} A wait, drag or timing value is negative or non-finite.
  */
 export function compileScript(script: DemoScript, timing: Partial<DemoTiming> = {}): DemoTimeline {
   const pace = { ...DEFAULT_TIMING, ...timing };

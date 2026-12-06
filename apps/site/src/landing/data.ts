@@ -49,7 +49,9 @@ export const DATA_PICK = { type: 'donut', name: 'Donut' } as const;
  * majority needs; change it with the sample.
  */
 export const DATA_TITLE = 'Social Democrats won 112 of 300 seats, short of a majority';
+/** The final chart's description of the fictional parliament. */
 export const DATA_SUBTITLE = 'Seats by party, fictional 300-seat parliament';
+/** The source line the script types on the final chart. */
 export const DATA_SOURCE = 'Source: Electoral Commission, final results';
 
 /** Searches the editor's own find screen offers, checked against OpenData's catalog. */
@@ -59,6 +61,7 @@ export const DATA_EXAMPLE_SEARCHES: readonly string[] = [
   'US electricity generation by source',
 ];
 
+/** Labels and supporting text for the data island. */
 export const dataCopy = {
   lede: 'Paste rows from a spreadsheet and the editor reads each column’s type and suggests charts that fit. Or search public tables from agencies like the Census Bureau and BLS.',
   tabsLabel: 'Ways to start',
@@ -151,10 +154,10 @@ export const DATA_SCRIPT: readonly DemoStep[] = [
   click({ role: 'button', name: 'Bar' }),
   settle(),
   wait(900),
-  ...DATA_EDITS.flatMap(({ seats }) => [
-    click({ role: 'textbox', name: dataCopy.pasteLabel }),
+  ...DATA_EDITS.flatMap(({ party, seats }) => [
+    click({ role: 'textbox', name: dataCopy.pasteLabel }, { caption: party }),
     wait(350),
-    type({ role: 'textbox', name: dataCopy.pasteLabel }, seats),
+    type({ role: 'textbox', name: dataCopy.pasteLabel }, seats, { caption: party }),
     settle(),
     wait(700),
   ]),

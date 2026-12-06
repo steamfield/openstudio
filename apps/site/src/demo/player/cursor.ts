@@ -6,8 +6,8 @@
  * opacity), never the island or its chart. Coordinates are measured against
  * the cursor's containing block, so it tracks its target when the page scrolls.
  *
- * Without a cursor (a coarse pointer playing the beats) `silentCursor` spends
- * the same time on the clock, so the beats keep their pace.
+ * Without an arrow, `tapCursor` and `silentCursor` spend the same time on the
+ * clock, so the beats keep their pace.
  */
 import type { gsap as Gsap } from 'gsap';
 import { abortError, type PausableClock } from './pausable-clock';
@@ -23,10 +23,10 @@ export type CursorMover = {
   carry(file: DemoFile | null): void;
   /** Travels to `element` over `ms`. */
   travelTo(element: HTMLElement, ms: number, signal: AbortSignal): Promise<void>;
-  /** Presses down and back up over `ms`, with a ring at the bottom of the press. */
-  press(ms: number, signal: AbortSignal): Promise<void>;
+  /** Presses down and back up over `ms`, with a ring on the pressed control. */
+  press(ms: number, signal: AbortSignal, on: HTMLElement): Promise<void>;
   /** Presses down over `ms` and holds there, with a ring, as a drag begins. */
-  pressDown(ms: number, signal: AbortSignal): Promise<void>;
+  pressDown(ms: number, signal: AbortSignal, on: HTMLElement): Promise<void>;
   /** Places the held cursor `dx`, `dy` px from where it pressed down. */
   dragBy(dx: number, dy: number): void;
   /** Lets go of a held press over `ms`. */
@@ -189,6 +189,52 @@ export function gsapCursor(
       spreading = null;
       gsap.set(cursor, { autoAlpha: 0 });
       if (ring) gsap.set(ring, { autoAlpha: 0 });
+    },
+  };
+}
+
+/**
+ * A finger's pointer, for a coarse pointer: no arrow travels, and each press
+ * sends `ring` out from the pressed control. Every movement takes the time the
+ * arrow's would on `clock`, so a script keeps its pace on both pointers.
+ */
+export function tapCursor(
+  ring: HTMLElement,
+  { gsap }: { gsap: typeof Gsap },
+  clock: PausableClock,
+): CursorMover {
+  let spreading: gsap.core.Animation | null = null;
+  const spread = (element: HTMLElement) => {
+    const point = pointIn(ring, aimFor(element).getBoundingClientRect(), AIM);
+    spreading?.kill();
+    spreading = gsap.fromTo(
+      ring,
+      { ...point, xPercent: -50, yPercent: -50, scale: RING_START_SCALE, autoAlpha: 1 },
+      { scale: 1, autoAlpha: 0, duration: RING_SECONDS, ease: 'power2.out' },
+    );
+  };
+  return {
+    ...silentCursor(clock),
+    async press(ms, signal, on) {
+      if (signal.aborted) throw abortError();
+      spread(on);
+      await clock.delay(ms, signal);
+    },
+    async pressDown(ms, signal, on) {
+      if (signal.aborted) throw abortError();
+      spread(on);
+      await clock.delay(ms, signal);
+    },
+    pause: () => {
+      spreading?.pause();
+    },
+    resume: () => {
+      spreading?.resume();
+    },
+    hide() {
+      spreading?.kill();
+      spreading = null;
+      gsap.set(ring, { autoAlpha: 0 });
     },
   };
 }

@@ -103,8 +103,17 @@ export {
   type UndoButtonProps,
   undoText,
 } from './editor-look/UndoButton';
+export type { DemoCaption } from './player/caption';
+export { watchReaderInput } from './player/controller';
+export type { StepOptions } from './player/script';
 export { DemoFrame, type DemoFrameProps } from './react/DemoFrame';
+export { DemoPlaybar } from './react/DemoPlaybar';
 export { DemoStill, type DemoStillProps } from './react/DemoStill';
+export { compactSpec, compactTitle } from './react/pinned-chart/compact-spec';
+export { PinnedChart, usePinnedChartHeight } from './react/pinned-chart/PinnedChart';
+export { PINNED_KEYBOARD_SETTLE_MS } from './react/pinned-chart/pinned-focus';
+export type { DemoDock } from './react/use-demo';
+export { STACKED_QUERY, WIDE_STACK_QUERY } from './react/use-media-query';
 export { type DemoEntry, type DemoMeta, demoEntry } from './registry';
 export { bindField } from './state/bind-field';
 export { type DemoProjectOptions, useDemoProject } from './state/use-demo-project';

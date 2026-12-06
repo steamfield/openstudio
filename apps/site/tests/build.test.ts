@@ -357,6 +357,32 @@ describe('the whole site', () => {
     expect(problems).toEqual([]);
   });
 
+  it('keeps the themes island static chunk graph free of OpenChart', () => {
+    const home = page('dist', 'index.html');
+    const island = [...home.querySelectorAll('astro-island')].find(
+      (element) => JSON.parse(element.getAttribute('opts') ?? '{}').name === 'ThemesCarousel',
+    );
+    const entry = island?.getAttribute('component-url');
+    if (!entry) throw new Error('Missing themes island entry');
+    const reached = new Map<string, string>();
+    const pending = [entry.slice(1)];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (reached.has(file)) continue;
+      const source = read('dist', file);
+      reached.set(file, source);
+      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*)["'](\.[^"']+\.js)["']/g)) {
+        pending.push(new URL(match[1] ?? '', `https://dist.invalid/${file}`).pathname.slice(1));
+      }
+    }
+    // This diagnostic is emitted by OpenChart's chart engine, including when
+    // bundled into a generically named shared chunk rather than chart.*.js.
+    expect(
+      [...reached]
+        .filter(([, source]) => source.includes('encoding.key is ignored on bars'))
+        .map(([file]) => file),
+    ).toEqual([]);
+  });
+
   it('hydrates only the islands site.islands lists, and only on the landing page', () => {
     const islands = (file: string) =>
       [...page('dist', file).querySelectorAll('astro-island')].map(

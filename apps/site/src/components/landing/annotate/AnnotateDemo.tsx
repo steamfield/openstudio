@@ -6,17 +6,19 @@
  * one (`canvas.edit`, "Move the note …"). The demo pointer plays
  * ANNOTATE_SCRIPT once, ending with a drag of the note to open space.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: the script's end state, with the build-time SVG
- * (children) standing in for the chart until the live one draws.
+ * Server render, without JavaScript and under reduced motion: the script's
+ * end state, with the build-time SVG (children) standing in for the chart
+ * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
+
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import type { PartTarget } from '../../../demo';
 import {
   COARSE_POINTER_QUERY,
   DemoDesk,
   type DemoHandlers,
+  type PartTarget,
+  STACKED_QUERY,
   undoLabel,
   useDemo,
   useHydrated,
@@ -24,6 +26,7 @@ import {
   useMeasuredStage,
   useMediaQuery,
   useMotionTools,
+  WIDE_STACK_QUERY,
 } from '../../../demo';
 import {
   ANNOTATE_CHART_SIZES,
@@ -38,23 +41,39 @@ import { sampleProject, specFor } from '../../../lib/studio-demo';
 import { AnnotateFields } from './AnnotateFields';
 import { noteOf } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
+import { compactSpec } from './compact-spec';
 import { useAnnotateState } from './use-annotate-state';
 import { useNoteDrag } from './use-note-drag';
 
 /** The companies, in the sample's order. */
 const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
+/** The phone's measured chart extent and the existing desktop drawing sizes. */
+export const ANNOTATE_STILL_SIZES = {
+  host: ANNOTATE_CHART_SIZES.host,
+  drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
+};
+
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
+  const docked = useMediaQuery(STACKED_QUERY, false);
+  const wideStack = useMediaQuery(WIDE_STACK_QUERY, false);
   const pointSize = pointTargetSize(useMediaQuery(COARSE_POINTER_QUERY, false));
   const tools = useMotionTools('the annotate demo');
   const annotate = useAnnotateState();
   const { history, draft, refusal } = annotate.state;
   const note = noteOf(history.project);
-  const spec = useMemo(() => specFor(history.project), [history.project]);
+  const spec = useMemo(
+    () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+    [history.project, wideStack],
+  );
+  const compact = useCallback(
+    (height: number) => compactSpec(spec, height, note?.id ?? null, draft),
+    [spec, note?.id, draft],
+  );
   const latestProject = useRef(history.project);
   useLayoutEffect(() => {
     latestProject.current = history.project;
@@ -104,7 +123,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemo(rootRef, ANNOTATE_SCRIPT, handlers, { label: 'annotate' });
+  const player = useDemo(rootRef, ANNOTATE_SCRIPT, handlers, {
+    label: 'annotate',
+    dock: { stageRef, docked },
+  });
   const drag = useNoteDrag({
     chart,
     host: hostRef,
@@ -145,10 +167,11 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       rootRef={rootRef}
       stageRef={stageRef}
       hostRef={hostRef}
-      sizes={ANNOTATE_CHART_SIZES}
+      compactSpec={compact}
+      sizes={ANNOTATE_STILL_SIZES}
       hydrated={hydrated}
       chartState={live.state}
-      drawnHeight={drawnHeight}
+      drawnHeight={docked ? 0 : drawnHeight}
       targets={targets}
       panelLabel={annotateCopy.panelLabel}
       fields={
@@ -159,6 +182,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
           draft={draft}
           refusal={refusal}
           disabled={!hydrated}
+          stacked={docked}
           onHighlight={annotate.toggleHighlight}
           onDraft={annotate.draft}
           onCommit={annotate.commitText}

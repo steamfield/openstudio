@@ -4,6 +4,7 @@
  * and undoing. Each commit runs the editor's operation through the demo
  * history, so the Undo button names it with the operation's own label.
  */
+
 import { useMemo, useRef, useState } from 'react';
 import { record, undo } from '../../../demo';
 import { highlightedSeries, titleOf } from '../../../lib/studio-data';

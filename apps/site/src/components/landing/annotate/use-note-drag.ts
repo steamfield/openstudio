@@ -5,6 +5,7 @@
  * `canvas.edit`. The drag follows the player: it holds while the demo is
  * paused, and a reader who takes over mid-drag drops the note where it is.
  */
+
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import type { DemoPlayer } from '../../../demo';
 import { NOTE_DRAG_MS, NOTE_DROP } from '../../../landing/annotate';

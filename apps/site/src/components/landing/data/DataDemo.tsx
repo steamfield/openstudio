@@ -6,29 +6,40 @@
  * `mountVisualization`. A first pick mounts the chart, so OpenChart's own
  * entrance plays; a later pick updates it in place.
  *
- * The pointer player plays the data script once the section has entered
- * (src/landing/data.ts): the sample lands in the box at once, the suggestions
+ * The pointer player plays the data script once the section has entered,
+ * watching the chart stage while stacked (src/landing/data.ts): the sample lands in the box at once, the suggestions
  * follow each other in, the pointer picks Bar, edits two cells, tries Column
  * and Donut, then types a title, subtitle and source through `text.set` on every
  * keystroke. The server render, and the
- * island under reduced motion, on a coarse pointer and before GSAP loads, is
+ * island under reduced motion and before GSAP loads, is
  * that end state, with the build-time SVG (children) until the live chart draws.
+ * A stacked run starts with the sample and a Bar chart, keeping its controls filled.
  */
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
+
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import {
   DemoControl,
   type DemoHandlers,
+  DemoPlaybar,
   DemoPointer,
   type DemoTiming,
+  STACKED_QUERY,
   StillNote,
   type TabEntry,
   Tabs,
   useDemo,
   useHydrated,
   useLiveChart,
+  useMediaQuery,
   useTabIds,
 } from '../../../demo';
-import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
+import {
+  DATA_EDITS,
+  DATA_SAMPLE_CSV,
+  DATA_SCRIPT,
+  DATA_STILLS,
+  dataCopy,
+} from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
 import {
   type DataState,
@@ -46,11 +57,20 @@ import { PastePanel } from './PastePanel';
 import { SearchPanel } from './SearchPanel';
 import './data.css';
 
+/** The data island's still and playback pace. */
 export type DataDemoProps = {
   /** The end state's chart drawn at build time, shown until the live chart draws. */
   children?: ReactNode;
   /** The pointer's pace; the landing page's by default. Keep its identity across renders. */
   timing?: Partial<DemoTiming>;
+};
+
+/** The smaller phone still shares its paper width with the measured desktop stills. */
+export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
+
+const PAPER_STYLE: CSSProperties & Record<`--data-chart-${string}`, string> = {
+  '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
+  '--data-chart-height': `${DATA_PHONE_STILL.height}px`,
 };
 
 const TABS: readonly TabEntry<DataTab>[] = [
@@ -63,9 +83,13 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const hydrated = useHydrated();
   const ids = useTabIds<DataTab>();
   const root = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const docked = useMediaQuery(STACKED_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);
+  // The server and the completed run hold the same room until the reader edits.
+  const [reserveSpace, setReserveSpace] = useState(true);
   const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
   const chart = useMemo(
@@ -77,13 +101,23 @@ export function DataDemo({ children, timing }: DataDemoProps) {
       }),
     [reading, picked, state.title, state.subtitle, state.source],
   );
-  const spec = useMemo(() => (chart?.ok ? specFor(chart.project) : null), [chart]);
+  const spec = useMemo(
+    () =>
+      chart?.ok
+        ? specFor(chart.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+        : null,
+    [chart, docked, reserveSpace],
+  );
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
-  const update = (change: Partial<DataState>) => setState((before) => ({ ...before, ...change }));
+  const update = (change: Partial<DataState>) => {
+    if (!player.playing) setReserveSpace(false);
+    setState((before) => ({ ...before, ...change }));
+  };
   // Keep text during cell edits, including temporarily nonnumeric cells.
   // Different column names in a readable paste start a new chart.
   const setText = (text: string) => {
+    if (!player.playing) setReserveSpace(false);
     const next = readPaste(text);
     const fields = next.kind === 'read' ? next.columns.map(({ field }) => field) : null;
     setState((before) => {
@@ -101,7 +135,19 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const handlers: DemoHandlers = {
     reset: () => {
       editCell.current = 0;
-      setState(startData());
+      setReserveSpace(true);
+      setState(
+        docked
+          ? {
+              ...endData(),
+              text: DATA_SAMPLE_CSV,
+              picked: 'bar',
+              title: '',
+              subtitle: '',
+              source: '',
+            }
+          : startData(),
+      );
     },
     showEnd: () => setState(endData()),
     type: ({ element, text, complete }) => {
@@ -123,11 +169,12 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     },
     settle: live.settle,
   };
-  const player = useDemo(root as RefObject<HTMLElement | null>, DATA_SCRIPT, handlers, {
+  const player = useDemo(root, DATA_SCRIPT, handlers, {
     label: 'data',
+    dock: { stageRef, docked },
     timing,
   });
-  const showStill = live.state !== 'drawn' && isEndData(state);
+  const showStill = live.state !== 'drawn' && (docked || isEndData(state));
   const hasSuggestions = reading.kind === 'read' && reading.suggestions.length > 0;
 
   const paper = (
@@ -147,7 +194,12 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   );
 
   return (
-    <div ref={root} className="data-demo">
+    <div
+      ref={root}
+      className="data-demo"
+      style={PAPER_STYLE}
+      data-reserving={reserveSpace ? '' : undefined}
+    >
       <div className="data-head">
         <Tabs
           tabs={TABS}
@@ -158,7 +210,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           className="data-tabs"
           tabClassName="data-tab"
         />
-        <DemoControl player={player} />
+        {!player.docked ? <DemoControl player={player} /> : null}
       </div>
       <div className="data-body">
         <PastePanel
@@ -172,6 +224,11 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           refusal={chart && !chart.ok ? chart.message : null}
           fields={chart?.ok ? state : null}
           chart={paper}
+          stageRef={stageRef}
+          playbar={<DemoPlaybar player={player} />}
+          reserveSuggestions={
+            player.docked && reserveSpace && (player.status !== 'done' || reading.kind === 'read')
+          }
           onText={setText}
           onSample={() => setText(DATA_SAMPLE_CSV)}
           onPick={(next) => update({ picked: next })}

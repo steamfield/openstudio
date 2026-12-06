@@ -4,6 +4,7 @@
  * the note. Points come from OpenChart's layout (their final places, not
  * where a transition has them mid-way); the note from what OpenChart drew.
  */
+
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { boxAroundPoint, boxWithin, type TargetBox } from '../../../demo';
 

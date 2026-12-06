@@ -7,6 +7,7 @@ import { DraftField } from '../../../demo';
 import { annotateCopy } from '../../../landing/annotate';
 import type { Note } from './annotate-states';
 
+/** The note inspector’s values and reader actions. */
 export type AnnotateFieldsProps = {
   series: readonly string[];
   highlighted: readonly string[];
@@ -14,6 +15,8 @@ export type AnnotateFieldsProps = {
   draft: string | null;
   refusal: string | null;
   disabled: boolean;
+  /** A stacked inspector keeps the note field visible before a point is chosen. */
+  stacked: boolean;
   onHighlight: (series: string) => void;
   onDraft: (text: string) => void;
   onCommit: (text: string) => void;
@@ -27,6 +30,7 @@ export function AnnotateFields({
   draft,
   refusal,
   disabled,
+  stacked,
   onHighlight,
   onDraft,
   onCommit,
@@ -62,6 +66,18 @@ export function AnnotateFields({
           onDraft={onDraft}
           onCommit={onCommit}
         />
+      ) : stacked ? (
+        <label className="demo-field">
+          <span className="demo-label">{annotateCopy.textField}</span>
+          <input
+            className="demo-input"
+            value=""
+            placeholder={annotateCopy.noNote}
+            aria-description={annotateCopy.noNote}
+            disabled
+            readOnly
+          />
+        </label>
       ) : (
         <p className="demo-hint">{annotateCopy.noNote}</p>
       )}

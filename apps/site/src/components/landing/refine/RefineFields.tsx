@@ -22,12 +22,15 @@ function partHeading(part: Part): string {
   return part.name;
 }
 
+/** The selected part's values and reader actions. */
 export type RefineFieldsProps = {
   project: StudioProject;
   selected: Part | null;
   draft: Draft | null;
   refusal: string | null;
   disabled: boolean;
+  /** Stacked fields use the same labelled control shape for text and Highlight. */
+  stacked: boolean;
   onDraft: (field: string, text: string) => void;
   onCommit: (field: string, text: string) => void;
   onHighlight: (series: string) => void;
@@ -40,6 +43,7 @@ export function RefineFields({
   draft,
   refusal,
   disabled,
+  stacked,
   onDraft,
   onCommit,
   onHighlight,
@@ -66,6 +70,7 @@ export function RefineFields({
           onCommit={(text) => onCommit(field, text)}
         />
       ) : null}
+      {selected.kind === 'series' && stacked ? <span className="demo-label">Highlight</span> : null}
       {selected.kind === 'series' ? (
         <button
           type="button"

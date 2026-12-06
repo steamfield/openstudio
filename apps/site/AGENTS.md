@@ -40,6 +40,7 @@ e2e/                   Playwright and axe
 
 ## Conventions
 
+- To dock an island, pass `dock` to `useDemo`, render `<DemoPlaybar>` last in the chart's block, and render the panel's `<DemoControl>` only while `!player.docked`, so the island keeps one demo control. Test captions with `recordBarCaptions` from `src/demo/test/landing-demo.ts`. The contract is in `src/demo/react/use-demo.ts`.
 - Nothing lists pages by hand. A repository doc becomes a page when its frontmatter declares `section` (and `slug`, `order`); navigation, pager, Markdown exports, `llms.txt`, sitemap and social cards derive from the collections. Contributor docs (`docs/architecture.md`, `docs/testing.md`, `docs/authoring.md`, `docs/mcp-architecture.md`) stay unpublished; links to them go to GitHub.
 - `src/lib/collection.ts` is the only `astro:content` import outside routes. `src/lib/analytics.ts` is the only `posthog-js` import.
 - Only components named in `site.islands` hydrate, and only on the landing page; the build test enforces it.

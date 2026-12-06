@@ -40,14 +40,24 @@ it('preserves all five existing fallback blocks and keeps alt text only on their
   for (const { variant, island } of variants) {
     const existing = document.createElement('div');
     existing.innerHTML = renderToString(island);
-    const original = within(existing).getByRole('img', { name: 'Revenue chart' }).parentElement;
+    const originals = within(existing).getAllByRole('img', { name: 'Revenue chart' });
     const replacement = document.createElement('div');
     replacement.innerHTML = renderToString(
       <DemoStill variant={variant} state={variant === 'desk' ? 'end' : undefined}>
         {children}
       </DemoStill>,
     );
-    expect(replacement.firstElementChild?.outerHTML).toBe(original?.outerHTML);
+    const wrapper = replacement.firstElementChild?.outerHTML;
+    expect(originals.map((image) => image.parentElement?.outerHTML)).toEqual(
+      variant === 'publish'
+        ? ['wide', 'phone'].map((size) =>
+            wrapper?.replace(
+              'class="publish-fallback"',
+              `class="publish-fallback publish-fallback-${size}"`,
+            ),
+          )
+        : [wrapper],
+    );
     expect(
       within(replacement)
         .getAllByRole('img')

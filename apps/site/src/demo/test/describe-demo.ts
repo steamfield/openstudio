@@ -1,6 +1,6 @@
 /** Shared browser contract. Landing renderers need only the props their product already uses. */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import {
   COARSE_POINTER_QUERY,
   compileScript,
@@ -85,9 +85,6 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       : guided
         ? guided.render({ autoplay: false, label: entry.id, timing: FAST_TIMING, ...options })
         : Promise.reject(new TypeError('A walkthrough needs a chapter harness.'));
-  const manual = () => {
-    if (entry.kind === 'landing') browserMatches(COARSE_POINTER_QUERY, true);
-  };
   const control = (view: DemoView<State>, name: string) =>
     view.root.getByRole('button', { name: `${name} demo`, exact: true });
   const pointer = (view: DemoView<State>) =>
@@ -98,7 +95,8 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     await userEvent.keyboard('{Enter}');
   };
   const finish = async (view: DemoView<State>) => {
-    await press(view, 'Play');
+    if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
+    else await press(view, 'Play');
     await playUntil(control(view, 'Replay'));
   };
   const advancePastScript = (timing = FAST_TIMING) =>
@@ -127,7 +125,6 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       expect(view.read()).toEqual(harness.server());
     });
     it('case 2: full play and Replay match the server project, Undo and fields', async () => {
-      manual();
       holdClock();
       const view = await mount();
       await finish(view);
@@ -190,23 +187,40 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         }
       }
     });
-    it('case 5: a coarse pointer waits for Play and plays without a cursor', async () => {
+    it('case 5: a coarse pointer autoplays with a ring; autoplay false waits for Play', async () => {
       browserMatches(COARSE_POINTER_QUERY, true);
       holdClock();
       const view = await mount();
-      await expect.element(control(view, 'Play')).toBeVisible();
-      expect(view.read()).toEqual(harness.server());
+      await expect
+        .element(control(view, entry.kind === 'landing' ? 'Pause' : 'Play'))
+        .toBeVisible();
+      if (entry.kind !== 'landing') expect(view.read()).toEqual(harness.server());
       expect(pointer(view).query()).toBeNull();
-      await finish(view);
+      const ring = view.root.getByRole('img', { name: 'Demo tap ring', includeHidden: true });
+      await expect.element(ring).toBeInTheDocument();
+      if (entry.kind !== 'landing') await press(view, 'Play');
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(10);
+          await new Promise(requestAnimationFrame);
+          const element = ring.element();
+          const style = getComputedStyle(element);
+          return style.visibility === 'visible' ? Number(style.opacity) : 0;
+        })
+        .toBeGreaterThan(0);
+      expect(pointer(view).query()).toBeNull();
+      await playUntil(control(view, 'Replay'));
+      expect(Number(getComputedStyle(ring.element()).opacity)).toBe(0);
       expect(view.read()).toEqual(harness.server());
       expect(pointer(view).query()).toBeNull();
     });
     for (const takeover of ['key', 'click'])
       it(`case 6: trusted ${takeover} takeover stops the script and reader edits keep real Undo labels`, async () => {
-        manual();
         holdClock();
         const view = await mount({ timing: slow });
-        await press(view, 'Play');
+        if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
+        else await press(view, 'Play');
+        await expect.element(pointer(view)).toBeVisible();
         const live = readerControl(view);
         if (takeover === 'key') {
           focus(live);
@@ -220,9 +234,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         expect(view.read()).toEqual(edited);
       });
     it('case 7: play preserves focus, scroll and location and makes no download', async () => {
-      manual();
       holdClock();
       const view = await mount();
+      if (entry.kind === 'landing') await press(view, 'Pause');
       await expect.element(control(view, 'Play')).toBeVisible();
       focus(control(view, 'Play').element());
       const active = document.activeElement;
@@ -272,6 +286,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     });
     if (guided && entry.kind !== 'landing')
       it('case 8: manual playback waits, Pause holds, another Play pauses it and rebuilding a playing demo disposes its run', async () => {
+        // Both stages must stay in view: stage-held runs intentionally do not contend.
+        await page.viewport(1280, 1800);
+        onTestFinished(() => page.viewport(1280, 900));
         holdClock();
         const first = await guided.render({ autoplay: false, label: entry.id, timing: slow });
         await expect.element(control(first, 'Play')).toBeVisible();

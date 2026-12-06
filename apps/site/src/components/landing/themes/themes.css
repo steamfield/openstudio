@@ -1,4 +1,4 @@
-/*
+/**
  * The themes carousel (ThemesCarousel.tsx). From 64rem the three renders stand
  * side by side on one baseline and the theme in focus takes most of the row;
  * the frames grow and shrink, and each SVG fills its frame's width, so a
@@ -18,6 +18,10 @@
     --themes-glide: cubic-bezier(0.32, 0.72, 0, 1);
     --themes-move: 700ms;
     --themes-caption: 3.625rem;
+    --themes-render-max: 640px;
+    --themes-caption-padding: --spacing(4);
+    --themes-progress-height: --spacing(0.5);
+    --themes-progress-gap: --spacing(3);
     @apply @container;
   }
 
@@ -52,7 +56,7 @@
   }
 
   .themes-chart [data-render] svg {
-    @apply block h-auto! w-full max-w-[640px];
+    @apply block h-auto! w-full max-w-(--themes-render-max);
   }
 
   /* The phone's own drawing below 40rem, unscaled; the wide one from there up. */
@@ -66,11 +70,14 @@
 
   /* One line at any width, so every progress line sits at the same height; a narrow preview cuts its note short. */
   .themes-caption {
-    @apply order-first flex flex-wrap items-baseline gap-x-3 text-ui pt-4 pb-4;
+    @apply order-first flex flex-wrap items-baseline gap-x-3 text-ui;
+    padding-block: var(--themes-caption-padding);
   }
 
   .themes-progress {
-    @apply bg-line relative mb-3 block h-0.5 w-full basis-full overflow-hidden;
+    @apply bg-line relative block w-full basis-full overflow-hidden;
+    height: var(--themes-progress-height);
+    margin-bottom: var(--themes-progress-gap);
   }
 
   .themes-progress-fill {
@@ -113,6 +120,62 @@
   @media (pointer: coarse) {
     .btn.themes-pause {
       @apply h-11;
+    }
+  }
+
+  @media (width < 64rem) {
+    .themes-carousel {
+      --themes-caption: calc(
+        var(--text-ui) *
+        var(--leading-body) +
+        2 *
+        var(--themes-caption-padding) +
+        var(--themes-progress-height) +
+        var(--themes-progress-gap)
+      );
+      --themes-chart-padding: --spacing(2);
+    }
+
+    .themes-slide[data-focused] .themes-chart {
+      padding-bottom: var(--themes-chart-padding);
+    }
+
+    .themes-controls {
+      margin-top: 1rem;
+    }
+  }
+
+  @media (width < 64rem) and (scripting: enabled) {
+    .themes-stage {
+      height: calc(
+        min(100cqi, var(--themes-render-max)) *
+        var(--themes-narrow-aspect) +
+        3 *
+        var(--themes-caption) +
+        var(--themes-chart-padding)
+      );
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (scripting: enabled) {
+    .themes-stage {
+      height: calc(
+        min(100cqi, var(--themes-render-max)) *
+        var(--themes-aspect) +
+        3 *
+        var(--themes-caption) +
+        var(--themes-chart-padding)
+      );
+    }
+  }
+
+  .themes-controls-shell {
+    display: none;
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .themes-controls-shell {
+      display: flex;
     }
   }
 

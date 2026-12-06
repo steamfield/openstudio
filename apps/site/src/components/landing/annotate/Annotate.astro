@@ -6,17 +6,17 @@
  * drawn as build-time SVG at a phone's width and the desktop's (`demoStills`),
  * with the fields as the demo leaves them.
  */
-import { ANNOTATE_CHART_SIZES, ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
+import { ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
 import { staticSvg } from '../../../lib/studio-demo';
+import { demoStills } from '../../../demo';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
-import { demoStills } from '../../../demo';
-import { AnnotateDemo } from './AnnotateDemo';
+import { ANNOTATE_STILL_SIZES, AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
 import '../../shared/chart-fonts';
 
 const { project } = annotateEnd().history;
-const stills = demoStills(ANNOTATE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
+const stills = demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => ({
   id,
   svg: staticSvg(project, { width, height, idPrefix: `annotate-${id}` }),
 }));

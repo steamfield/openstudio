@@ -5,6 +5,7 @@
  * every control reports to the island, which runs the operation. Its rows are
  * `[data-motion-part]`, so they follow each other in as the hero enters.
  */
+
 import { type ReactNode, type RefObject, useRef } from 'react';
 import { type TabIds, Tabs, UndoButton, useTabIds } from '../../../demo';
 import {
@@ -15,6 +16,7 @@ import {
   highlightName,
 } from '../../../landing/desk';
 
+/** The inspector values and the actions reported to its desk. */
 export type DeskInspectorProps = {
   tab: DeskTabId;
   /** The chart type the project is drawn as, such as "line". */

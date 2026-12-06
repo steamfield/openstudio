@@ -135,7 +135,7 @@ export function energyTable(sort: SortState): TableSpec {
  */
 export const TABLES_SCRIPT: readonly DemoStep[] = [
   settle(),
-  type({ role: 'searchbox', name: tableControlName.search }, TABLE_SEARCH),
+  type({ role: 'searchbox', name: tableControlName.search }, TABLE_SEARCH, { caption: 'Search' }),
   settle(),
   click({ role: 'button', name: tableControlName.sort(SORT_COLUMN.label) }),
   settle(),

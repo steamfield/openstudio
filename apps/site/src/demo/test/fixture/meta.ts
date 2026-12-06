@@ -1,6 +1,6 @@
 /** Pure fixture metadata, importable by the build without its React island. */
 import type { OperationCall } from '../../../lib/studio-demo';
-import { chapter, type DemoChapter, type DemoEntry, settle, type } from '../../authoring';
+import { chapter, click, type DemoChapter, type DemoEntry, settle, type } from '../../authoring';
 
 export const TITLE = { role: 'textbox', name: 'Title' };
 export const SUBTITLE = { role: 'textbox', name: 'Subtitle' };
@@ -17,10 +17,18 @@ export const CAPTIONS = [
   'Finish the title.',
 ];
 export const SCRIPT: readonly DemoChapter[] = CAPTIONS.map((caption, index) =>
-  chapter(caption, [type(index % 2 ? SUBTITLE : TITLE, TEXTS[index]), settle()], {
-    calls: CALLS.slice(0, index),
-    ui: { panel: index === 0 || index % 2 ? 'Title' : 'Subtitle' },
-  }),
+  chapter(
+    caption,
+    [
+      click(index % 2 ? SUBTITLE : TITLE),
+      type(index % 2 ? SUBTITLE : TITLE, TEXTS[index]),
+      settle(),
+    ],
+    {
+      calls: CALLS.slice(0, index),
+      ui: { panel: index === 0 || index % 2 ? 'Title' : 'Subtitle' },
+    },
+  ),
 );
 export const ENTRY: DemoEntry = {
   id: 'test/fixture',

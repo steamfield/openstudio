@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   bindField,
+  click,
   DemoControl,
   type DemoEntry,
   DemoPointer,
@@ -21,7 +22,10 @@ import { playCalls } from '../../state/demo-history';
 import { describeDemo } from '../describe-demo';
 import { context, fieldCall, fieldValue, start } from './state';
 
-const SCRIPT: readonly DemoStep[] = [type({ role: 'textbox', name: 'Title' }, 'Finish')];
+const SCRIPT: readonly DemoStep[] = [
+  click({ role: 'textbox', name: 'Title' }),
+  type({ role: 'textbox', name: 'Title' }, 'Finish'),
+];
 const end = () =>
   playCalls(start(), [{ name: 'text.set', input: { key: 'title', text: 'Finish' } }], context());
 const ENTRY: DemoEntry = {

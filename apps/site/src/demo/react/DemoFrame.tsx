@@ -4,16 +4,21 @@
  * and the still's note, beside a named panel of the island's fields, its Undo
  * button and the demo control, with the demo pointer over both.
  *
- * The stage grows to the height OpenChart drew once the live chart is in;
- * before that the root's chart height (from the island's sizes) reserves it.
+ * The stage reserves the drawn chart's height before the docked playbar.
+ * The loading slot owns positioning because OpenChart positions its host.
+ * The fixed host keeps its drawing size, and targets keep the stage as their
+ * origin. Before the first draw, the build-time still reserves the height.
  */
-import type { ReactNode, RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useMemo, useRef } from 'react';
+import type { SupportedSpec } from '../../lib/studio-demo';
 import { UndoButton } from '../editor-look/UndoButton';
 import { DemoControl } from './DemoControl';
+import { DemoPlaybar } from './DemoPlaybar';
 import { DemoPointer } from './DemoPointer';
 import { DemoStill } from './DemoStill';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
+import { PinnedChart, usePinnedChartHeight } from './pinned-chart/PinnedChart';
 import { StillNote } from './StillNote';
 import type { DemoPlayer } from './use-demo';
 import type { LiveChartState } from './use-live-chart';
@@ -29,6 +34,10 @@ export type DemoFrameProps = {
   /** The element the live chart draws into. */
   hostRef: RefObject<HTMLDivElement | null>;
   sizes: ChartSizes;
+  /** Derives this island’s compact drawing without changing the full chart. */
+  compactSpec?: (height: number) => SupportedSpec;
+  /** Keeps an edited part visible when the renderer cannot fit it in a shorter drawing. */
+  minimumPinnedHeight?: number;
   hydrated: boolean;
   chartState: LiveChartState;
   /** The drawn SVG's height from `useMeasuredStage`, or 0 before a draw. */
@@ -64,6 +73,8 @@ export function DemoFrame({
   stageRef,
   hostRef,
   sizes,
+  compactSpec,
+  minimumPinnedHeight = 120,
   hydrated,
   chartState,
   drawnHeight,
@@ -79,20 +90,41 @@ export function DemoFrame({
   onSeek,
   footer,
 }: DemoFrameProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const viewportHeight = usePinnedChartHeight(player.docked);
+  const pinnedHeight = Math.max(minimumPinnedHeight, viewportHeight);
   const drawn = hydrated && chartState === 'drawn';
+  const compact = useMemo(
+    () => (player.docked && drawn && compactSpec ? compactSpec(pinnedHeight) : null),
+    [compactSpec, pinnedHeight, player.docked, drawn],
+  );
+  const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
+    ...chartHeightStyle(sizes),
+    '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
+  };
+  const stageStyle =
+    drawn && drawnHeight > 0
+      ? {
+          minHeight: drawnHeight,
+        }
+      : undefined;
   return (
-    <div ref={rootRef} className="demo-desk" style={chartHeightStyle(sizes)}>
+    <div ref={rootRef} className="demo-desk" style={chartStyle}>
       <div
         ref={stageRef}
         className="demo-stage"
-        style={drawn && drawnHeight > 0 ? { minHeight: drawnHeight } : undefined}
+        data-docked={player.docked ? '' : undefined}
+        style={stageStyle}
       >
         {drawn ? null : <DemoStill>{children}</DemoStill>}
-        <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
+          <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        </div>
         {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
         <StillNote failed={chartState === 'failed'} />
+        <DemoPlaybar player={player} />
       </div>
-      <section className="demo-panel" aria-label={panelLabel}>
+      <section ref={panelRef} className="demo-panel" aria-label={panelLabel}>
         {fields}
         <div className="demo-actions">
           <UndoButton
@@ -100,7 +132,7 @@ export function DemoFrame({
             disabled={!hydrated || undoLabel === null}
             onUndo={onUndo}
           />
-          <DemoControl player={player} />
+          {!player.docked ? <DemoControl player={player} /> : null}
         </div>
       </section>
       {footer ? (
@@ -109,6 +141,14 @@ export function DemoFrame({
         </div>
       ) : null}
       <DemoPointer player={player} />
+      {compact ? (
+        <PinnedChart
+          spec={compact}
+          height={pinnedHeight}
+          sideRef={panelRef}
+          label={`pinned ${panelLabel}`}
+        />
+      ) : null}
     </div>
   );
 }

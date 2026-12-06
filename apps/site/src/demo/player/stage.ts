@@ -27,12 +27,31 @@ export type Stage = {
 /** Share of the island, or of the viewport for an island taller than it, that counts as in view. */
 const IN_VIEW_SHARE = 0.5;
 
-/** True when the entry covers half the island, or half the viewport when the island is taller. */
-function halfInView(entry: IntersectionObserverEntry): boolean {
-  if (!entry.isIntersecting) return false;
-  if (entry.intersectionRatio >= IN_VIEW_SHARE) return true;
-  const viewport = entry.rootBounds?.height ?? window.innerHeight;
-  return entry.intersectionRect.height >= viewport * IN_VIEW_SHARE;
+/** True when the intersection covers half the island, or half a viewport for a taller island. */
+function halfInView(
+  intersecting: boolean,
+  ratio: number,
+  height: number,
+  viewport: number,
+): boolean {
+  return intersecting && (ratio >= IN_VIEW_SHARE || height >= viewport * IN_VIEW_SHARE);
+}
+
+/**
+ * Rechecks the viewport before competing players act: another stage's observer
+ * callback can arrive before this one's offscreen report during a fast scroll.
+ * The observer still accounts for clipping ancestors and keeps the running clock held.
+ */
+export function stageInView(island: HTMLElement): boolean {
+  const bounds = island.getBoundingClientRect();
+  const width = Math.max(0, Math.min(bounds.right, innerWidth) - Math.max(bounds.left, 0));
+  const height = Math.max(0, Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0));
+  return halfInView(
+    width > 0 && height > 0,
+    (width * height) / (bounds.width * bounds.height),
+    height,
+    innerHeight,
+  );
 }
 
 /** Resolves on the next frame after the browser has applied pending style changes. */
@@ -123,7 +142,12 @@ export function watchStage(island: HTMLElement, onChange: (stage: Stage) => void
     (entries) => {
       const entry = entries.at(-1);
       if (!entry) return;
-      const half = halfInView(entry);
+      const half = halfInView(
+        entry.isIntersecting,
+        entry.intersectionRatio,
+        entry.intersectionRect.height,
+        entry.rootBounds?.height ?? innerHeight,
+      );
       stage.offscreen = !half;
       if (half) seenHalf = true;
       report();

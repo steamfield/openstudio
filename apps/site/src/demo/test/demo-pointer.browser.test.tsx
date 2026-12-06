@@ -11,6 +11,7 @@
  */
 import { within } from '@testing-library/dom';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
@@ -22,6 +23,7 @@ import {
   COARSE_POINTER_QUERY,
   chapter,
   click,
+  type DemoCaption,
   type DemoCheckpoint,
   DemoControl,
   type DemoFile,
@@ -43,7 +45,10 @@ import {
   useDemo,
   wait,
 } from '..';
-import { gsapCursor } from '../player/cursor';
+import { createDemoController } from '../player/controller';
+import { gsapCursor, silentCursor } from '../player/cursor';
+import { compileScript, move } from '../player/script';
+import { playUntil } from './landing-demo';
 import { scriptTargets } from './script-targets';
 
 /** The island's state: what the server renders (the script's end) and where the script starts. */
@@ -116,6 +121,10 @@ type FixtureProps = {
   redrawEachFrame?: boolean;
   /** A whenDrawn that never resolves. */
   neverDrawn?: boolean;
+  docked?: boolean | null;
+  nullStage?: boolean;
+  onCaption?: (caption: DemoCaption | null) => void;
+  drawPointer?: boolean;
 };
 
 /** A landing island in miniature, wired to the player as a section would be. */
@@ -137,8 +146,13 @@ function Fixture({
   noTransfers,
   transfers,
   connect,
+  docked,
+  nullStage,
+  onCaption,
+  drawPointer = true,
 }: FixtureProps) {
   const rootRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
   const [state, setState] = useState<IslandState>(END);
   const [downloads, setDownloads] = useState(0);
   const [frame, setFrame] = useState(0);
@@ -170,8 +184,10 @@ function Fixture({
           checkpoints?.push(checkpoint);
           if (checkpointFailure?.checkpoint === checkpoint) {
             if (checkpointFailure.redraw) {
-              setFrame((before) => before + 1);
-              setHideTitle(checkpointFailure.redraw === 'remove');
+              flushSync(() => {
+                setFrame((before) => before + 1);
+                setHideTitle(checkpointFailure.redraw === 'remove');
+              });
               await new Promise(requestAnimationFrame);
             }
             throw checkpointFailure.error;
@@ -212,10 +228,12 @@ function Fixture({
           trace?.push(`drop:${JSON.stringify(file)}`);
           update({ saved: file.name });
         },
-    drag: ({ x, y, complete }) => {
-      trace?.push(`drag:${x},${y},${complete}`);
-      update({ saved: `${x},${y}` });
-    },
+    drag: trace
+      ? ({ x, y, complete }) => {
+          trace.push(`drag:${x},${y},${complete}`);
+          update({ saved: `${x},${y}` });
+        }
+      : undefined,
     settle: () =>
       neverDrawn ? new Promise(() => {}) : new Promise((resolve) => requestAnimationFrame(resolve)),
   };
@@ -224,6 +242,7 @@ function Fixture({
     autoplay,
     timing: fresh ? { ...timing } : timing,
     label,
+    dock: docked === undefined ? undefined : { docked, stageRef },
   });
   useLayoutEffect(() => {
     connect?.(player);
@@ -237,6 +256,9 @@ function Fixture({
     root?.addEventListener('click', record);
     return () => root?.removeEventListener('click', record);
   }, [trace]);
+  useLayoutEffect(() => {
+    onCaption?.(player.caption);
+  }, [player.caption, onCaption]);
   return (
     <section
       ref={rootRef as RefObject<HTMLElement>}
@@ -303,7 +325,15 @@ function Fixture({
           {entry.caption}
         </button>
       ))}
-      <DemoPointer player={player} />
+      <p>Player: {player.status}</p>
+      <output aria-label="Caption">{JSON.stringify(player.caption)}</output>
+      <p>Docked: {String(player.docked)}</p>
+      {docked !== undefined && !nullStage && (
+        <section ref={stageRef} aria-label="Stage" style={{ marginTop: 1000, height: 180 }}>
+          Chart stage
+        </section>
+      )}
+      {drawPointer && <DemoPointer player={player} />}
       <DemoControl player={player} />
     </section>
   );
@@ -368,8 +398,8 @@ function browserMatches(query: string, matches: boolean) {
 }
 
 /** A pointer the test can switch from fine to coarse, as when a tablet's keyboard is detached. */
-function switchablePointer() {
-  let coarse = false;
+function switchablePointer(initialCoarse = false) {
+  let coarse = initialCoarse;
   const list = new EventTarget();
   Object.defineProperties(list, {
     media: { value: COARSE_POINTER_QUERY },
@@ -383,6 +413,10 @@ function switchablePointer() {
     );
   onTestFinished(() => spy.mockRestore());
   return {
+    toFine() {
+      coarse = false;
+      list.dispatchEvent(new Event('change'));
+    },
     toCoarse() {
       coarse = true;
       list.dispatchEvent(new Event('change'));
@@ -633,7 +667,6 @@ describe('the demo pointer player', () => {
     holdClock();
     await render(<Fixture label="Swiped" timing={TYPING} />);
     const swiped = island('Swiped');
-    await userEvent.click(control(swiped, 'Play demo'));
     const field = swiped.getByRole('textbox', { name: 'Title' });
     await typedUpTo(field, 'R');
 
@@ -886,20 +919,752 @@ describe('the demo pointer player', () => {
     expect(seen(replayed)).toEqual(view(END));
   });
 
-  test('on a coarse pointer the end state shows, and Play runs the beats without a cursor', async () => {
+  test('on a coarse pointer waits at the start until half in view, then autoplays with a ring and no arrow', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
-    await render(<Fixture label="Touch" timing={STEADY} />);
+    const server = showServerRender();
+    await render(
+      <section aria-label="Touch window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Touch" timing={STEADY} />
+      </section>,
+    );
     const touchIsland = island('Touch');
-    const play = control(touchIsland, 'Play demo');
-    await expect.element(play).toBeVisible();
-    expect(seen(touchIsland)).toEqual(view(END));
+    await expect.element(control(touchIsland, 'Pause demo')).toBeInTheDocument();
+    expect(seen(touchIsland)).toEqual(view(START));
     expect(cursorIn(touchIsland).query()).toBeNull();
-
-    await userEvent.click(play);
-    await expect.element(touchIsland.getByText(`Chart type: ${START.chartType}`)).toBeVisible();
+    expect(
+      touchIsland.getByRole('img', { name: 'Demo tap ring', includeHidden: true }).query(),
+    ).not.toBeNull();
+    expect(touchIsland.getByText('Docked: false').query()).not.toBeNull();
+    island('Touch window').element().style.height = '400px';
     await expect.element(control(touchIsland, 'Replay demo')).toBeVisible();
+    expect(seen(touchIsland)).toEqual(seen(server));
     expect(seen(touchIsland)).toEqual(view(END));
     expect(cursorIn(touchIsland).query()).toBeNull();
+  });
+});
+
+/** Waits for a browser render without moving the player's held clock. */
+async function renderedWhen(condition: () => boolean): Promise<void> {
+  const deadline = performance.now() + 5_000;
+  while (!condition()) {
+    if (performance.now() > deadline) throw new Error('The expected render never arrived.');
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+/** A caption read from the hook's public result, as an island would render it. */
+function captionIn(region: Locator): Locator {
+  return region.getByRole('status', { name: 'Caption' });
+}
+
+/** Collects the hook's public caption changes, including the initial empty caption. */
+function captions() {
+  const shown: (DemoCaption | null)[] = [];
+  return {
+    shown,
+    record: (caption: DemoCaption | null) => {
+      shown.push(caption);
+    },
+  };
+}
+
+/** Holds a section's entrance until released, without moving the player's clock. */
+function holdEntrance(): () => void {
+  document.documentElement.setAttribute('data-motion-ready', '');
+  const release = () => document.documentElement.removeAttribute('data-motion-ready');
+  onTestFinished(release);
+  return release;
+}
+
+describe('pauses across player restarts', () => {
+  test('a waiting pause survives undocking and Play then runs the script once', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const release = holdEntrance();
+    const screen = await render(
+      <section data-reveal>
+        <Fixture label="Waiting dock pause" docked />
+      </section>,
+    );
+    const region = island('Waiting dock pause');
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    await screen.rerender(
+      <section data-reveal>
+        <Fixture label="Waiting dock pause" docked={false} />
+      </section>,
+    );
+    region.element().scrollIntoView({ block: 'start' });
+    await whenInViewport(region.element(), true);
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    release();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    expect(captionIn(region).element().textContent).toBe('null');
+
+    await pressByKeyboard(control(region, 'Play demo'));
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+  });
+
+  test('a waiting pause survives a pointer change even after the stage becomes ready', async () => {
+    const pointer = switchablePointer(true);
+    holdClock();
+    const release = holdEntrance();
+    await render(
+      <section data-reveal>
+        <Fixture label="Waiting pointer pause" />
+      </section>,
+    );
+    const region = island('Waiting pointer pause');
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    pointer.toFine();
+    await expect.element(cursorIn(region)).toBeInTheDocument();
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    release();
+    await whenInViewport(region.element(), true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    expect(captionIn(region).element().textContent).toBe('null');
+  });
+
+  test('a pause mid-run uses the one play and docking shows the end state with Replay', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Played pause" timing={TYPING} docked={false} />);
+    const region = island('Played pause');
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(seen(region)).toEqual(view(FIRST_LETTER));
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen(region)).toEqual(view(FIRST_LETTER));
+    await screen.rerender(<Fixture label="Played pause" timing={TYPING} docked />);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('Play clears a waiting pause so undocking still autoplays when the stage is ready', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const release = holdEntrance();
+    const screen = await render(
+      <section data-reveal>
+        <Fixture label="Cleared pause" docked />
+      </section>,
+    );
+    const region = island('Cleared pause');
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    await pressByKeyboard(control(region, 'Play demo'));
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    await screen.rerender(
+      <section data-reveal>
+        <Fixture label="Cleared pause" docked={false} />
+      </section>,
+    );
+    region.element().scrollIntoView({ block: 'start' });
+    await whenInViewport(region.element(), true);
+    await expect.element(control(region, 'Pause demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    release();
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+  });
+});
+
+describe('touch playback and captions', () => {
+  test('a coarse click takes exactly its travel and press time without an arrow', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <Fixture
+        label="Timed tap"
+        script={[click({ role: 'button', name: 'Grouped column' })]}
+        timing={{ moveMs: 1000, pressMs: 200 }}
+      />,
+    );
+    const region = island('Timed tap');
+    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen(region)).toEqual(view(START));
+    await vi.advanceTimersByTimeAsync(1199);
+    expect(seen(region)).toEqual(view(START));
+    expect(control(region, 'Replay demo').query()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    await renderedWhen(() => control(region, 'Replay demo').query() !== null);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
+    expect(cursorIn(region).query()).toBeNull();
+  });
+
+  test('reports every fixture caption in order, keeps it through waits, and clears it at the end', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const recorded = captions();
+    const script = [
+      ...SCRIPT,
+      wait(300),
+      move({ role: 'button', name: 'Line' }),
+      drag({ role: 'textbox', name: 'Title' }, { x: 12, y: 0 }, 100),
+    ];
+    await render(<Fixture label="Captioned" script={script} onCaption={recorded.record} />);
+    const region = island('Captioned');
+    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
+    // Render each report before advancing to the next one, including each typed character.
+    const deadline = performance.now() + 5_000;
+    while (control(region, 'Replay demo').query() === null) {
+      if (performance.now() > deadline) throw new Error('The captioned demo did not finish.');
+      await vi.advanceTimersByTimeAsync(5);
+      await new Promise(requestAnimationFrame);
+    }
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(recorded.shown).toEqual([
+      null,
+      { kind: 'press', label: 'Grouped column' },
+      { kind: 'type', label: 'Title', text: '' },
+      ...[...END.title].map((_, index) => ({
+        kind: 'type',
+        label: 'Title',
+        text: END.title.slice(0, index + 1),
+      })),
+      { kind: 'press', label: 'Open the editor' },
+      { kind: 'press', label: 'Download CSV' },
+      { kind: 'press', label: 'Download PNG' },
+      { kind: 'drag', label: 'Title' },
+      null,
+    ]);
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('a step caption replaces the accessible name while an empty caption uses it', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    const recorded = captions();
+    await render(
+      <Fixture
+        label="Overrides"
+        onCaption={recorded.record}
+        script={[
+          click({ role: 'button', name: 'Grouped column' }, { caption: 'Change chart' }),
+          click({ role: 'button', name: 'Line' }, { caption: '' }),
+        ]}
+        timing={STEADY}
+      />,
+    );
+    await expect.element(control(island('Overrides'), 'Replay demo')).toBeVisible();
+    expect(recorded.shown).toEqual([
+      null,
+      { kind: 'press', label: 'Change chart' },
+      { kind: 'press', label: 'Line' },
+      null,
+    ]);
+  });
+
+  test('taking over mid-type clears the caption and no later character replaces it', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Fixture label="Caption takeover" timing={TYPING} />);
+    const region = island('Caption takeover');
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(captionIn(region).element().textContent).toBe(
+      JSON.stringify({ kind: 'type', label: 'Title', text: 'R' }),
+    );
+    await pressByKeyboard(region.getByRole('button', { name: 'Line' }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(captionIn(region)).toHaveTextContent('null');
+    expect(seen(region)).toEqual(view({ ...FIRST_LETTER, chartType: 'Line' }));
+  });
+
+  test('a step still travelling when the reader takes over reports no caption afterwards', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const recorded = captions();
+    await render(
+      <Fixture
+        label="Travelling"
+        onCaption={recorded.record}
+        timing={{ moveMs: 1000, pressMs: 200 }}
+      />,
+    );
+    const region = island('Travelling');
+    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
+    await pressByKeyboard(region.getByRole('button', { name: 'Line' }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(recorded.shown).toEqual([null]);
+    expect(seen(region)).toEqual(view(START));
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+  });
+
+  test('a failed run clears its caption and shows the complete end state', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    const recorded = captions();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <Fixture
+        label="Caption failure"
+        script={MISNAMED}
+        onCaption={recorded.record}
+        timing={STEADY}
+      />,
+    );
+    const region = island('Caption failure');
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(recorded.shown).toEqual([null, { kind: 'press', label: 'Grouped column' }, null]);
+    expect(error.mock.calls.map(([message, cause]) => [message, String(cause)])).toEqual([
+      [
+        'The Caption failure demo stopped before its end, so it shows its end state.',
+        'DemoTargetError: The demo script points at button "Stacked area", but the island has no such control. Rename the step\'s target to match the control\'s role and accessible name.',
+      ],
+    ]);
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('Replay clears a current caption before the next run and dispose clears it again', async () => {
+    holdClock();
+    await render(
+      <section aria-label="Controller">
+        <button type="button">Press</button>
+      </section>,
+    );
+    let started = false;
+    const root = island('Controller').element();
+    if (!(root instanceof HTMLElement)) throw new Error('The controller island must be HTML.');
+    const recorded = captions();
+    const reported = recorded.shown;
+    const controller = createDemoController({
+      root,
+      watched: root,
+      timeline: compileScript([click({ role: 'button', name: 'Press' }), wait(10_000)], {
+        moveMs: 100,
+        pressMs: 100,
+      }),
+      handlers: () => ({ reset() {}, showEnd() {} }),
+      makeCursor: silentCursor,
+      label: 'Controller',
+      played: false,
+      onPlayed() {},
+      onStatus: (status) => {
+        started = status === 'playing';
+      },
+      onCaption: recorded.record,
+    });
+    onTestFinished(() => controller.dispose());
+    await renderedWhen(() => started);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reported).toEqual([{ kind: 'press', label: 'Press' }]);
+    controller.replay();
+    expect(reported).toEqual([{ kind: 'press', label: 'Press' }, null]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reported).toEqual([
+      { kind: 'press', label: 'Press' },
+      null,
+      { kind: 'press', label: 'Press' },
+    ]);
+    controller.dispose();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(reported).toEqual([
+      { kind: 'press', label: 'Press' },
+      null,
+      { kind: 'press', label: 'Press' },
+      null,
+    ]);
+  });
+
+  test('a caption from a type handler that replaced its run is dropped', async () => {
+    holdClock();
+    await render(
+      <section aria-label="Replaced">
+        <label>
+          Title
+          <input />
+        </label>
+      </section>,
+    );
+    const root = island('Replaced').element();
+    if (!(root instanceof HTMLElement)) throw new Error('The replaced island must be HTML.');
+    const recorded = captions();
+    let replace = true;
+    let started = false;
+    const controller = createDemoController({
+      root,
+      watched: root,
+      timeline: compileScript([type({ role: 'textbox', name: 'Title' }, 'A')], {
+        moveMs: 100,
+        perCharacterMs: 100,
+      }),
+      handlers: () => ({
+        reset() {},
+        showEnd() {},
+        type() {
+          if (replace) {
+            replace = false;
+            controller.replay();
+          }
+        },
+      }),
+      makeCursor: silentCursor,
+      label: 'Replaced',
+      played: false,
+      onPlayed() {},
+      onStatus: (status) => {
+        started = status === 'playing';
+      },
+      onCaption: recorded.record,
+    });
+    onTestFinished(() => controller.dispose());
+    await renderedWhen(() => started);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(recorded.shown).toEqual([{ kind: 'type', label: 'Title', text: '' }, null]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(recorded.shown).toEqual([
+      { kind: 'type', label: 'Title', text: '' },
+      null,
+      { kind: 'type', label: 'Title', text: '' },
+      { kind: 'type', label: 'Title', text: 'A' },
+      null,
+    ]);
+  });
+
+  test('an unnamed target still plays without reporting a caption', async () => {
+    holdClock();
+    let clicked = false;
+    await render(
+      <section aria-label="Unnamed">
+        <button
+          type="button"
+          onClick={() => {
+            clicked = true;
+          }}
+        />
+      </section>,
+    );
+    const root = island('Unnamed').element();
+    if (!(root instanceof HTMLElement)) throw new Error('The unnamed island must be HTML.');
+    const recorded = captions();
+    const reported = recorded.shown;
+    let status = '';
+    const controller = createDemoController({
+      root,
+      watched: root,
+      timeline: compileScript([click({ role: 'button', name: '' })], FAST),
+      handlers: () => ({ reset() {}, showEnd() {} }),
+      makeCursor: silentCursor,
+      label: 'Unnamed',
+      played: false,
+      onPlayed() {},
+      onStatus: (next) => {
+        status = next;
+      },
+      onCaption: recorded.record,
+    });
+    onTestFinished(() => controller.dispose());
+    await renderedWhen(() => status === 'playing');
+    await vi.advanceTimersByTimeAsync(40);
+    expect({ status, reported, clicked }).toEqual({
+      status: 'done',
+      reported: [null],
+      clicked: true,
+    });
+  });
+
+  test('a coarse pointer without a mounted ring still plays on the silent clock', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const error = vi.spyOn(console, 'error');
+    await render(<Fixture label="No ring" drawPointer={false} timing={TYPING} />);
+    const region = island('No ring');
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(seen(region)).toEqual(view(FIRST_LETTER));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(error.mock.calls).toEqual([]);
+  });
+
+  test.each([
+    true,
+    false,
+  ])('docked %s lets the stage decide when to play only while docked', async (docked) => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Fixture label="Docked" docked={docked} />);
+    const region = island('Docked');
+    await expect.element(control(region, 'Pause demo')).toBeVisible();
+    await whenInViewport(region.element(), true);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(2000);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    if (docked) {
+      expect(seen(region)).toEqual(view(START));
+      expect(region.getByText('Player: waiting').query()).not.toBeNull();
+      const stage = region.getByRole('region', { name: 'Stage' }).element();
+      expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+      stage.scrollIntoView({ block: 'center' });
+    }
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+  });
+
+  test('an unmeasured dock with no stage holds its end state without controls or a warning', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const warning = vi.spyOn(console, 'warn');
+    await render(<Fixture label="Unmeasured" docked={null} nullStage />);
+    const region = island('Unmeasured');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    await whenInViewport(region.element(), true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: still', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(region.getByRole('button', { name: /^(Play|Pause|Replay) demo$/ }).query()).toBeNull();
+    expect(warning.mock.calls).toEqual([]);
+  });
+
+  test('measuring a dock as stacked resets once and plays once when its stage comes into view', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Measured stage" docked={null} />);
+    const region = island('Measured stage');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
+    const shown = ['Chart type: Grouped column'];
+    const observer = new MutationObserver(() => {
+      const text = region.getByText(/^Chart type:/).element().textContent ?? '';
+      if (shown.at(-1) !== text) shown.push(text);
+    });
+    observer.observe(region.element(), { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    await screen.rerender(<Fixture label="Measured stage" docked />);
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(START));
+    expect(region.getByText('Docked: true', { exact: true }).query()).not.toBeNull();
+    const stage = region.getByRole('region', { name: 'Stage' }).element();
+    expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await whenInViewport(region.element(), true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    stage.scrollIntoView({ block: 'center' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    expect(seen(region)).toEqual(view(END));
+    region.element().scrollIntoView({ block: 'start' });
+    await whenInViewport(stage, false);
+    stage.scrollIntoView({ block: 'center' });
+    await whenInViewport(stage, true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(shown).toEqual([
+      'Chart type: Grouped column',
+      'Chart type: Line',
+      'Chart type: Grouped column',
+    ]);
+  });
+
+  test('measuring a dock as unstacked lets the root decide when to play', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(
+      <section aria-label="Measured root window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Measured root" docked={null} />
+      </section>,
+    );
+    const region = island('Measured root');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
+    await screen.rerender(
+      <section aria-label="Measured root window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Measured root" docked={false} />
+      </section>,
+    );
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(START));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    island('Measured root window').element().style.height = '100vh';
+    const stage = region.getByRole('region', { name: 'Stage' }).element();
+    expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
+  });
+
+  test('turning docking on mid-play ends the run and the replacement controller stays done', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Dock switch" timing={TYPING} docked={false} />);
+    const region = island('Dock switch');
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(captionIn(region).element().textContent).toBe(
+      JSON.stringify({ kind: 'type', label: 'Title', text: 'R' }),
+    );
+    await screen.rerender(<Fixture label="Dock switch" timing={TYPING} docked />);
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(control(region, 'Replay demo').query()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(region.getByText('Docked: true').query()).not.toBeNull();
+  });
+
+  test('undocking mid-play ends the run and the replacement controller stays done', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Undock" timing={TYPING} docked />);
+    const region = island('Undock');
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    region.getByRole('region', { name: 'Stage' }).element().scrollIntoView({ block: 'center' });
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(seen(region)).toEqual(view(FIRST_LETTER));
+    expect(captionIn(region).element().textContent).toBe(
+      JSON.stringify({ kind: 'type', label: 'Title', text: 'R' }),
+    );
+    await screen.rerender(<Fixture label="Undock" timing={TYPING} docked={false} />);
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
+  });
+
+  test('reader input before motion tools are available preserves their change while an untouched island resets', async () => {
+    holdClock();
+    let motion = false;
+    const list = new EventTarget();
+    Object.defineProperties(list, {
+      media: { value: '(prefers-reduced-motion: no-preference)' },
+      matches: { get: () => motion },
+    });
+    const original = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      query === '(prefers-reduced-motion: no-preference)'
+        ? (list as MediaQueryList)
+        : original(query === COARSE_POINTER_QUERY ? 'all' : query),
+    );
+    const screen = await render(
+      <>
+        <Fixture label="Early reader" />
+        <Fixture label="Untouched" />
+      </>,
+    );
+    const reader = island('Early reader');
+    await userEvent.click(reader.getByRole('button', { name: 'Line' }));
+    expect(seen(reader)).toEqual(view({ ...END, chartType: 'Line' }));
+    // A fresh tools request after motion is allowed still belongs to the same mounted hook.
+    motion = true;
+    list.dispatchEvent(new Event('change'));
+    await screen.rerender(
+      <>
+        <Fixture label="Early reader" />
+        <Fixture label="Untouched" />
+      </>,
+    );
+    // Changing the label re-subscribes useMotionTools, without replacing the hook's mount.
+    await screen.rerender(
+      <>
+        <Fixture label="Early reader loaded" />
+        <Fixture label="Untouched loaded" />
+      </>,
+    );
+    const loaded = island('Early reader loaded');
+    await expect.element(control(loaded, 'Replay demo')).toBeVisible();
+    expect(seen(loaded)).toEqual(view({ ...END, chartType: 'Line' }));
+    expect(seen(island('Untouched loaded'))).toEqual(view(START));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen(loaded)).toEqual(view({ ...END, chartType: 'Line' }));
+  });
+
+  test('a dock with no stage falls back to the root and warns once with the island name', async () => {
+    const pointer = switchablePointer(true);
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await render(
+      <section aria-label="Missing stage window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Missing stage" docked nullStage />
+      </section>,
+    );
+    await expect.element(control(island('Missing stage'), 'Pause demo')).toBeInTheDocument();
+    expect(seen(island('Missing stage'))).toEqual(view(START));
+    island('Missing stage window').element().style.height = '400px';
+    await expect.element(control(island('Missing stage'), 'Replay demo')).toBeVisible();
+    expect(seen(island('Missing stage'))).toEqual(view(END));
+    pointer.toFine();
+    await expect.element(cursorIn(island('Missing stage'))).toBeInTheDocument();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await expect.element(control(island('Missing stage'), 'Replay demo')).toBeVisible();
+    expect(warning.mock.calls).toEqual([
+      ['The Missing stage demo is docked without a stage, so its root decides when it is in view.'],
+    ]);
   });
 });
 
@@ -942,6 +1707,7 @@ function KnobFixture({ label }: { label: string }) {
         Nudge
       </button>
       <p>Nudged: {nudged ? 'yes' : 'no'}</p>
+      <p>Player: {player.status}</p>
       <div
         role="slider"
         aria-label="Width"
@@ -1049,6 +1815,56 @@ describe('the pointer press and drag', () => {
     expect(Math.max(...grips) - Math.min(...grips)).toBeLessThan(2);
     expect(knob.element().hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     expect(knob.element().getAttribute('aria-valuenow')).toBe(String(KNOB_DRAG));
+  });
+});
+
+describe('the touch ring', () => {
+  test('each coarse press rings inside its control after the target moves during travel', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<KnobFixture label="Tap rings" />);
+    const region = island('Tap rings');
+    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(region.getByText('Nudged: no').query()).not.toBeNull();
+    const button = region.getByRole('button', { name: 'Nudge' }).element();
+    const before = button.getBoundingClientRect();
+    button.style.marginLeft = '240px';
+    const moved = button.getBoundingClientRect();
+    expect(moved.left).toBeGreaterThan(before.right);
+    const knob = region.getByRole('slider', { name: 'Width' }).element();
+    const knobStart = knob.getBoundingClientRect();
+    const ring = region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }).element();
+    const bursts: { x: number; y: number }[] = [];
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+        await new Promise(requestAnimationFrame);
+        const style = getComputedStyle(ring);
+        if (style.visibility === 'visible' && Number(style.opacity) > 0) {
+          const box = ring.getBoundingClientRect();
+          bursts.push({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+        }
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect({
+      button: bursts.some((point) => inside(point, moved)),
+      knob: bursts.some((point) => inside(point, knobStart)),
+      allInside: bursts.every((point) => inside(point, moved) || inside(point, knobStart)),
+      arrow: cursorIn(region).query(),
+      nudged: region.getByText('Nudged: yes').query() !== null,
+      width: knob.getAttribute('aria-valuenow'),
+    }).toEqual({
+      button: true,
+      knob: true,
+      allInside: true,
+      arrow: null,
+      nudged: true,
+      width: String(KNOB_DRAG),
+    });
+    expect(getComputedStyle(ring).opacity).toBe('0');
   });
 });
 
@@ -1356,6 +2172,90 @@ describe('chaptered demos', () => {
     expect(seen(region)).toEqual(view(END));
   });
 
+  test('scrolling between autoplay demos keeps stage-held runs resumable without reader pause events', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const sdk = await captureDemos();
+    const second = connection();
+    await render(
+      <>
+        <Fixture id="scroll/a" label="Scroll A" timing={TYPING} />
+        <div style={{ height: 3000 }} />
+        <Fixture id="scroll/b" label="Scroll B" timing={TYPING} connect={second.connect} />
+      </>,
+    );
+    const a = island('Scroll A');
+    const b = island('Scroll B');
+    await typedUpTo(a.getByRole('textbox', { name: 'Title' }), 'R');
+    const aOffscreen = whenUnderHalfInView(a.element());
+    const bVisible = whenInViewport(b.element(), true);
+    b.element().scrollIntoView({ block: 'center' });
+    await Promise.all([aOffscreen, bVisible]);
+    await typedUpTo(b.getByRole('textbox', { name: 'Title' }), 'R');
+    await pressByKeyboard(control(b, 'Pause demo'));
+    const aVisible = whenInViewport(a.element(), true);
+    a.element().scrollIntoView({ block: 'center' });
+    await aVisible;
+    await typedUpTo(a.getByRole('textbox', { name: 'Title' }), 'Re');
+    const aHeld = whenUnderHalfInView(a.element());
+    const bBack = whenInViewport(b.element(), true);
+    b.element().scrollIntoView({ block: 'center' });
+    // Resume through the hook before this scroll's observer callbacks are delivered.
+    second.player.play();
+    await Promise.all([aHeld, bBack]);
+    await playUntil(control(b, 'Replay demo'));
+    const aBack = whenInViewport(a.element(), true);
+    a.element().scrollIntoView({ block: 'center' });
+    await aBack;
+    await playUntil(control(a, 'Replay demo'));
+    expect({ a: seen(a), b: seen(b), events: capturesFor(sdk, 'scroll/a') }).toEqual({
+      a: view(END),
+      b: view(END),
+      events: captured('scroll/a', ['play', 'done']),
+    });
+  });
+
+  test('seeking the current chapter while paused clears the rendered running flag', async () => {
+    holdClock();
+    const linked = connection();
+    function CurrentChapter() {
+      const root = useRef<HTMLElement>(null);
+      const player = useDemo(root, [chapter('Wait', [wait(10000)], { calls: [] })], {
+        reset() {},
+        showEnd() {},
+        applyCheckpoint: async () => {},
+      });
+      useLayoutEffect(() => linked.connect(player));
+      return (
+        <section ref={root} aria-label="Paused current seek">
+          <output aria-label="Playback">
+            {JSON.stringify({
+              status: player.status,
+              playing: player.playing,
+              chapter: player.chapterIndex,
+            })}
+          </output>
+          <DemoPointer player={player} />
+          <DemoControl player={player} />
+        </section>
+      );
+    }
+    await render(<CurrentChapter />);
+    const region = island('Paused current seek');
+    const playback = region.getByLabelText('Playback');
+    await expect
+      .element(playback)
+      .toHaveTextContent(JSON.stringify({ status: 'playing', playing: true, chapter: 0 }));
+    await pressByKeyboard(control(region, 'Pause demo'));
+    await expect
+      .element(playback)
+      .toHaveTextContent(JSON.stringify({ status: 'paused', playing: true, chapter: 0 }));
+    await linked.player.seek(0);
+    await expect
+      .element(playback)
+      .toHaveTextContent(JSON.stringify({ status: 'paused', playing: false, chapter: 0 }));
+  });
+
   test('Play on the second demo pauses a playing first demo once and leaves a paused demo paused', async () => {
     holdClock();
     const sdk = await captureDemos();
@@ -1489,7 +2389,7 @@ describe('chaptered demos', () => {
     expect(events).toEqual([]);
     pointer.toCoarse();
     await status(region, 'done');
-    await expect.poll(() => linked.player.cursor).toBe(false);
+    await expect.poll(() => linked.player.cursor).toBe('tap');
     linked.player.replay();
     await status(region, 'playing');
     await status(region, 'done');
@@ -1904,7 +2804,7 @@ describe('controller rebuilds and analytics', () => {
     await linked.player.seek(2);
     await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
     pointer.toCoarse();
-    await expect.poll(() => linked.player.cursor).toBe(false);
+    await expect.poll(() => linked.player.cursor).toBe('tap');
     await status(region, 'ready');
     await expect.poll(() => linked.player.chapterIndex).toBe(0);
     expect(seen(region)).toEqual(view(END));
@@ -2031,7 +2931,7 @@ function heldCheckpoint() {
 }
 
 describe('pending seek lifecycle', () => {
-  test('a waiting autoplay island brought into view during seek stays ready until checkpoint completion', async () => {
+  test('a waiting autoplay island brought into view during seek stays paused until checkpoint completion', async () => {
     const linked = connection();
     const held = heldCheckpoint();
     const trace: string[] = [];
@@ -2052,7 +2952,7 @@ describe('pending seek lifecycle', () => {
     const region = island('Waiting seek');
     await status(region, 'waiting');
     const pending = linked.player.seek(2);
-    expect(linked.player.status).toBe('ready');
+    expect(linked.player.status).toBe('paused');
     expect(linked.player.playing).toBe(false);
     const visible = whenInViewport(region.element(), true);
     region.element().scrollIntoView({ block: 'center' });
@@ -2060,12 +2960,12 @@ describe('pending seek lifecycle', () => {
     await new Promise(requestAnimationFrame);
     expect(trace).toEqual(['reset']);
     expect(seen(region)).toEqual(view(MIDDLE));
-    expect(linked.player.status).toBe('ready');
+    expect(linked.player.status).toBe('paused');
     expect(linked.player.chapterIndex).toBe(0);
     held.release();
     await pending;
     await expect.poll(() => linked.player.chapterIndex).toBe(2);
-    await status(region, 'ready');
+    await status(region, 'paused');
     expect(linked.player.chapterIndex).toBe(2);
     expect(checkpoints).toEqual([CHECKPOINTS[2]]);
     expect(trace).toEqual(['reset']);
@@ -2073,6 +2973,109 @@ describe('pending seek lifecycle', () => {
     linked.player.play();
     await status(region, 'done');
     expect(trace).toEqual(['reset', 'paste:Final', 'click:png']);
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('a refused seek while waiting preserves autoplay when its stage comes into view', async () => {
+    const linked = connection();
+    const failure = new Error('Checkpoint refused');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <>
+        <div style={{ height: 3000 }} />
+        <Fixture
+          label="Waiting refused seek"
+          script={CHAPTERS}
+          timing={{ ...FAST, chapterHoldMs: 0 }}
+          connect={linked.connect}
+          checkpointFailure={{ checkpoint: CHECKPOINTS[1], error: failure }}
+        />
+      </>,
+    );
+    const region = island('Waiting refused seek');
+    await status(region, 'waiting');
+    await linked.player.seek(1);
+    await status(region, 'waiting');
+    expect({
+      status: linked.player.status,
+      playing: linked.player.playing,
+      chapter: linked.player.chapterIndex,
+      state: seen(region),
+      errors: logged.mock.calls,
+    }).toEqual({
+      status: 'waiting',
+      playing: false,
+      chapter: 0,
+      state: view(START),
+      errors: [['The Waiting refused seek demo could not seek to chapter 1.', failure]],
+    });
+    const visible = whenInViewport(region.element(), true);
+    region.element().scrollIntoView({ block: 'center' });
+    await visible;
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view(FINAL));
+  });
+
+  test('a refused seek from an autoplay live run pauses and Play can reset and run again', async () => {
+    holdClock();
+    const linked = connection();
+    const trace: string[] = [];
+    const failure = new Error('Checkpoint refused');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <Fixture
+        label="Autoplay refused seek"
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0, pressMs: 1000 }}
+        trace={trace}
+        connect={linked.connect}
+        checkpointFailure={{ checkpoint: CHECKPOINTS[1], error: failure }}
+      />,
+    );
+    const region = island('Autoplay refused seek');
+    await status(region, 'playing');
+    await linked.player.seek(1);
+    await status(region, 'paused');
+    expect(seen(region)).toEqual(view(START));
+    linked.player.play();
+    await status(region, 'done');
+    expect({ state: seen(region), trace, errors: logged.mock.calls }).toEqual({
+      state: view(FINAL),
+      trace: ['reset', 'reset', 'click:Grouped column', 'paste:Middle', 'paste:Final', 'click:png'],
+      errors: [['The Autoplay refused seek demo could not seek to chapter 1.', failure]],
+    });
+  });
+
+  test('a refused seek from a completed autoplay demo keeps Replay and its end state', async () => {
+    const linked = connection();
+    const failure = new Error('Checkpoint refused');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <Fixture
+        label="Completed refused seek"
+        script={CHAPTERS}
+        timing={{ ...FAST, chapterHoldMs: 0 }}
+        connect={linked.connect}
+        checkpointFailure={{ checkpoint: CHECKPOINTS[1], error: failure }}
+      />,
+    );
+    const region = island('Completed refused seek');
+    await status(region, 'done');
+    await linked.player.seek(1);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
+    expect({
+      status: linked.player.status,
+      chapter: linked.player.chapterIndex,
+      state: seen(region),
+      errors: logged.mock.calls,
+    }).toEqual({
+      status: 'done',
+      chapter: 2,
+      state: view(FINAL),
+      errors: [['The Completed refused seek demo could not seek to chapter 1.', failure]],
+    });
+    await pressByKeyboard(control(region, 'Replay demo'));
+    await status(region, 'done');
     expect(seen(region)).toEqual(view(FINAL));
   });
 
@@ -2191,7 +3194,7 @@ describe('pending seek lifecycle', () => {
     await expect.poll(() => seen(region)).toEqual(view(MIDDLE));
     expect(linked.player.status).toBe('ready');
     pointer.toCoarse();
-    await expect.poll(() => linked.player.cursor).toBe(false);
+    await expect.poll(() => linked.player.cursor).toBe('tap');
     await expect.poll(() => seen(region)).toEqual(view(END));
     held.release();
     await pending;
@@ -2335,7 +3338,7 @@ test('under reduced motion valid seek selects a chapter still without applying c
   await expect.poll(() => linked.player.chapterIndex).toBe(2);
   expect(linked.player.status).toBe('still');
   expect(linked.player.playing).toBe(false);
-  expect(linked.player.cursor).toBe(false);
+  expect(linked.player.cursor).toBeNull();
   expect(checkpoints).toEqual([]);
   expect(trace).toEqual([]);
   expect(sdk.calls).toEqual([]);

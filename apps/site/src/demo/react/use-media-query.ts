@@ -21,3 +21,9 @@ export function useMediaQuery(query: string, serverValue: boolean): boolean {
     () => serverValue,
   );
 }
+
+/** The stacked page layout, in the same rem terms as the stylesheets' `width < 64rem`. */
+export const STACKED_QUERY = '(width < 64rem)';
+
+/** The stacked layout at tablet widths, matching the stylesheets' `40rem <= width < 64rem`. */
+export const WIDE_STACK_QUERY = '(40rem <= width < 64rem)';

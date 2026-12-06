@@ -4,6 +4,7 @@
  * sample set up as highlighted lines; its end, which the server renders, is
  * that chart after `REFINE_END_CALLS` with the vertical axis selected.
  */
+
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { type DemoHistory, type OperationContext, playCalls, startHistory } from '../../../demo';
 import {

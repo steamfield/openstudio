@@ -1,8 +1,8 @@
-/*
- * The tables demo: OpenChart's table across the figure, the demo's Play
- * control under it. The table sizes its own height from its rows, so the
- * host has none. Nothing here styles what OpenChart draws; the stage and its
- * stills are demo/styles/demo-still.css.
+/**
+ * The tables demo: OpenChart's table across the figure, with the demo control
+ * below it from 1024px. Below 1024px the control is in the stage's playbar and
+ * .tables-actions is empty. The stacked table scrolls inside the height of its searched result. Nothing here styles what OpenChart draws; the stage and
+ * its stills are demo/styles/demo-still.css.
  */
 @reference "../../../styles/global.css";
 
@@ -11,13 +11,28 @@
     @apply relative flex flex-col gap-4;
   }
 
+  @media (width < 64rem) {
+    .tables-host,
+    .tables-desk .demo-fallback {
+      height: var(--tables-result-height, 25.6875rem);
+      min-height: 0;
+      overflow-y: auto;
+    }
+  }
+
+  @media (25rem <= width < 64rem) {
+    .tables-desk {
+      --tables-result-height: 26.0625rem;
+    }
+  }
+
   .tables-host {
     @apply w-full;
   }
 
-  /* As tall as the live table that replaces the still (TABLE_SIZES), so the stage keeps its height. */
+  /* Wide stills keep the unfiltered table's height; stacked rows scroll in the result viewport. */
   .tables-desk .demo-fallback {
-    @apply min-h-(--demo-drawn-narrow) sm:min-h-(--demo-drawn-wide);
+    @apply lg:min-h-(--demo-drawn-wide);
   }
 
   .tables-actions {

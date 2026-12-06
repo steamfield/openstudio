@@ -13,6 +13,7 @@
  * motion, which also leaves Pause out, as there is nothing to pause. The
  * server render is the first theme in focus, with every render visible.
  */
+
 import {
   type CSSProperties,
   type ReactNode,
@@ -46,6 +47,8 @@ type Props = {
   themes: readonly ThemeLabel[];
   /** The tallest wide render's height over its width, so the stage keeps one height as focus moves. */
   aspect: number;
+  /** The tallest phone render's aspect, for the stacked stage. */
+  narrowAspect?: number;
   /** Milliseconds each theme stays in focus. */
   interval?: number;
   slide0?: ReactNode;
@@ -72,9 +75,11 @@ function useOnScreen(element: RefObject<HTMLElement | null>): boolean {
   return onScreen;
 }
 
+/** The three theme frames and their playback control. */
 export function ThemesCarousel({
   themes,
   aspect,
+  narrowAspect = aspect,
   interval = THEMES_INTERVAL,
   slide0,
   slide1,
@@ -101,6 +106,7 @@ export function ThemesCarousel({
   const style = {
     '--themes-interval': `${interval}ms`,
     '--themes-aspect': aspect,
+    '--themes-narrow-aspect': narrowAspect,
   } as CSSProperties;
 
   return (
@@ -152,7 +158,13 @@ export function ThemesCarousel({
             {paused ? 'Play' : 'Pause'}
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className="themes-controls themes-controls-shell" aria-hidden="true" inert>
+          <button type="button" className="btn btn-sm themes-pause" tabIndex={-1} disabled>
+            Pause
+          </button>
+        </div>
+      )}
     </div>
   );
 }

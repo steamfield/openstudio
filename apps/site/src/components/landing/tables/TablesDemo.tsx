@@ -5,25 +5,28 @@
  * hydrates, so its rows' staggered entrance plays as the frame fades in and the
  * table already fills the figure's width when it shows. The demo pointer
  * plays TABLES_SCRIPT once: it types "fossil" into the search, then sorts by
- * 2024 high to low.
+ * 2024 high to low. Below 1024px its control and captions dock in the stage.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: every row, by 2024 high to low, with the build-time
- * stills (children) standing in for the table until the live one draws. The
- * search stays the reader's: mount draws a table as its spec orders it and
- * can't start it searched, so a searched end state would draw every row and
- * filter them a moment later.
+ * Server render, without JavaScript and under reduced motion: every row, by 2024
+ * high to low, with the build-time stills (children) standing in for the table
+ * until the live one draws. The search stays the reader's: mount draws a table
+ * as its spec orders it and can't start it searched, so a searched end state
+ * would draw every row and filter them a moment later.
  */
+
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   chartHeightStyle,
   DemoControl,
   type DemoHandlers,
+  DemoPlaybar,
   DemoPointer,
+  STACKED_QUERY,
   StillNote,
   useDemo,
   useHydrated,
   useLiveChart,
+  useMediaQuery,
 } from '../../../demo';
 import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
 import { specFor } from '../../../lib/studio-demo';
@@ -38,6 +41,7 @@ type Phase = 'start' | 'end';
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function TablesDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const [phase, setPhase] = useState<Phase>('end');
@@ -84,19 +88,22 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       await live.settle();
     },
   };
-  const player = useDemo(rootRef, TABLES_SCRIPT, handlers, { label: 'tables' });
+  const docked = useMediaQuery(STACKED_QUERY, false);
+  const player = useDemo(rootRef, TABLES_SCRIPT, handlers, {
+    label: 'tables',
+    dock: { stageRef, docked },
+  });
   const drawn = hydrated && live.state === 'drawn';
 
   return (
     <div ref={rootRef} className="tables-desk" style={chartHeightStyle(TABLE_SIZES)}>
-      <div className="demo-stage">
+      <div ref={stageRef} className="demo-stage">
         {drawn ? null : <div className="demo-fallback">{children}</div>}
         <div ref={hostRef} className="tables-host demo-live" data-drawn={drawn ? '' : undefined} />
         <StillNote failed={live.state === 'failed'} />
+        <DemoPlaybar player={player} />
       </div>
-      <div className="tables-actions">
-        <DemoControl player={player} />
-      </div>
+      <div className="tables-actions">{!player.docked && <DemoControl player={player} />}</div>
       <DemoPointer player={player} />
     </div>
   );

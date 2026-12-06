@@ -47,6 +47,25 @@ describe('compileScript', () => {
     });
   });
 
+  it('carries each caption without changing the compiled timeline', () => {
+    const plain = [click(grouped), type(title, 'Ab'), drag(grouped, { x: 12, y: 0 }, 400)];
+    const captioned = [
+      click(grouped, { caption: 'Chart type' }),
+      type(title, 'Ab', { caption: 'Heading' }),
+      drag(grouped, { x: 12, y: 0 }, 400, { caption: 'Resize' }),
+    ];
+    expect(captioned).toEqual([
+      { kind: 'click', target: grouped, caption: 'Chart type' },
+      { kind: 'type', target: title, text: 'Ab', caption: 'Heading' },
+      { kind: 'drag', target: grouped, by: { x: 12, y: 0 }, ms: 400, caption: 'Resize' },
+    ]);
+    const plainTimeline = compileScript(plain, pace);
+    expect(compileScript(captioned, pace)).toEqual({
+      ...plainTimeline,
+      steps: plainTimeline.steps.map((entry, index) => ({ ...entry, step: captioned[index] })),
+    });
+  });
+
   it('times a drag as its travel, its press and release, and the drag itself', () => {
     const steps = [drag(grouped, { x: 120, y: 0 }, 400), click(grouped)];
     expect(compileScript(steps, pace).steps).toEqual([

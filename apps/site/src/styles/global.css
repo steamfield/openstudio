@@ -539,3 +539,12 @@ h1 {
 .oc-table-wrapper th {
   color: var(--color-ink-2);
 }
+
+/* Unlayered so component and utility sizes cannot trigger Safari's focus zoom on touch screens. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
