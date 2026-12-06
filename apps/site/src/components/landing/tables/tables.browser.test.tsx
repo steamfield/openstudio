@@ -141,19 +141,21 @@ describe('the tables demo', () => {
     await playUntil(island.getByRole('button', { name: 'Replay demo' }));
     recording.stop();
     observer.disconnect();
-    // The header is pressed twice, while the bar shows the same chip throughout.
-    expect(recording.captions()).toEqual([
+    // The header is pressed twice, while the bar shows the same chip throughout. Which typed
+    // prefixes reach the screen depends on how many characters a frame holds, so the prefixes
+    // may thin out but never arrive out of order; the playbar's own test pins every prefix.
+    const typed = ['f', 'fo', 'fos', 'foss', 'fossi'].map((text) => `Search ${text}`);
+    const captions = recording.captions();
+    expect(captions.filter((caption) => !typed.includes(caption))).toEqual([
       '',
       'Search',
-      'Search f',
-      'Search fo',
-      'Search fos',
-      'Search foss',
-      'Search fossi',
       'Search fossil',
       'Sort by 2024',
       '',
     ]);
+    const prefixes = captions.filter((caption) => typed.includes(caption));
+    expect(prefixes).toEqual(typed.filter((caption) => prefixes.includes(caption)));
+    expect(captions.slice(2, 2 + prefixes.length)).toEqual(prefixes);
     expect([...new Set(offsets)]).toEqual([0]);
     expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
     await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'descending');
@@ -253,14 +255,20 @@ describe('the tables demo', () => {
     await expect
       .poll(() => rowsOf(island))
       .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
-    const grid = island.getByRole('grid').element();
-    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 100);
+    // The arrow presses the search box, so the box has to be on screen with the grid.
+    const search = island.getByRole('searchbox', { name: 'Search table' }).element();
+    window.scrollTo(0, search.getBoundingClientRect().top + window.scrollY - 100);
+    // One short step per frame, so the pause lands while the search is still being typed.
     await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(25);
-        return recording.captions().at(-1);
-      })
-      .toBe('Search fo');
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(10);
+          await new Promise(requestAnimationFrame);
+          return recording.captions().includes('Search fo');
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
     island.getByRole('button', { name: 'Pause demo' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();
