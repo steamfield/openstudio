@@ -8,16 +8,18 @@ import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   ANNOTATE_CHART_SIZES,
+  ANNOTATE_PHONE_HEIGHT,
   ANNOTATE_SCRIPT,
+  ANNOTATE_STILL_SIZES,
   annotateTargetName,
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
-import { staticSvg } from '../../../lib/studio-demo';
+import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
@@ -25,6 +27,7 @@ import {
   currentCaption,
   finishDockedRun,
   holdClock,
+  playUntil,
   preferReducedMotion,
   recordBarCaptions,
   region,
@@ -33,9 +36,11 @@ import {
 } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
+import { demoStills } from '../../shared/demo-stills';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
+import { compactSpec } from './compact-spec';
 
 const MOVE_LABEL = `Undo: Move the note “${NOTE_TEXT}”`;
 
@@ -52,7 +57,25 @@ function Island({ label }: { label: string }) {
   return (
     <section aria-label={label}>
       <AnnotateDemo>
-        <svg role="img" aria-label="The annotate still" />
+        {demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => {
+          const project = annotateEnd().history.project;
+          const compact = {
+            ...project,
+            spec: compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null),
+          };
+          return (
+            <div
+              key={id}
+              data-still={id}
+              dangerouslySetInnerHTML={{
+                __html: staticSvg(id === 'narrow' ? compact : project, {
+                  width,
+                  height: id === 'narrow' ? ANNOTATE_PHONE_HEIGHT : height,
+                }),
+              }}
+            />
+          );
+        })}
       </AnnotateDemo>
     </section>
   );
@@ -285,6 +308,51 @@ describe('the annotate demo', () => {
 });
 
 describe('the stacked annotate desk', () => {
+  it('keeps the phone still and live drawing in the same box across 40rem', async () => {
+    await page.viewport(375, 667);
+    preferReducedMotion();
+    const server = document.createElement('div');
+    server.innerHTML = renderToString(<Island label="Server box" />);
+    document.body.append(server);
+    onTestFinished(() => server.remove());
+    const still = region('Server box')
+      .getByRole('img', { includeHidden: true })
+      .elements()
+      .find((image) => chartSvg(image).getBoundingClientRect().width > 0);
+    if (!still) throw new Error('The server has no visible phone drawing.');
+    const box = chartSvg(still).getBoundingClientRect();
+    const intrinsicHeight = chartSvg(still).viewBox.baseVal.height;
+    const stillType = [...chartSvg(still).querySelectorAll('text')].map(
+      (text) => getComputedStyle(text).fontSize,
+    );
+    server.remove();
+    await render(<Island label="Live box" />);
+    const island = region('Live box');
+    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    await expect.element(island.getByRole('table')).toBeInTheDocument();
+    await expect.element(chart).toBeVisible();
+    const measured = () => {
+      const svg = chartSvg(chart.element());
+      const live = svg.getBoundingClientRect();
+      return {
+        width: live.width,
+        height: live.height,
+        intrinsicHeight: svg.viewBox.baseVal.height,
+      };
+    };
+    await expect.poll(measured).toEqual({ width: box.width, height: box.height, intrinsicHeight });
+    expect(
+      [...chartSvg(chart.element()).querySelectorAll('text')]
+        .map((text) => getComputedStyle(text).fontSize)
+        .sort(),
+    ).toEqual(stillType.sort());
+    const phone = measured();
+    await page.viewport(768, 900);
+    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
+    await page.viewport(375, 667);
+    await expect.poll(measured).toEqual(phone);
+  });
+
   it.each([
     375, 1280,
   ])('moves its one control across 1024px mid-run from %ipx and finishes with Replay', async (width) => {
@@ -429,8 +497,8 @@ describe('the stacked annotate desk', () => {
     expect(currentCaption(bar)).toBe('');
   });
 
-  it('waits with controls in view and less than half the chart, then plays when half the stage shows', async () => {
-    await page.viewport(375, 812);
+  it('waits while only the chart is on screen and starts with the controls visible', async () => {
+    await page.viewport(375, 667);
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
     await render(
@@ -439,98 +507,84 @@ describe('the stacked annotate desk', () => {
       </div>,
     );
     const island = region('Visibility');
-    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
-    await expect.element(liveChart(island)).toBeInTheDocument();
-    const box = chartSvg(chartImage.element()).getBoundingClientRect();
-    const bar = island.getByRole('group', { name: 'Demo controls' });
+    const image = island.getByRole('img', { name: /^Line chart showing/ });
+    await expect.element(image).toBeInTheDocument();
+    const box = chartSvg(image.element()).getBoundingClientRect();
     window.scrollTo({
-      top: window.scrollY + box.top + box.height * 0.6,
+      top: window.scrollY + box.top - window.innerHeight + box.height,
       behavior: 'instant',
     });
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
-    await vi.advanceTimersByTimeAsync(2000);
+    for (let beat = 0; beat < 10; beat++) {
+      await vi.advanceTimersByTimeAsync(3000);
+      await new Promise(requestAnimationFrame);
+    }
     expect(panelOf(island)).toEqual({
       fields: ['Text: '],
       pressed: [],
       undo: 'Nothing to undo yet',
     });
-    await expect.element(island.getByRole('textbox', { name: 'Text', exact: true })).toBeDisabled();
-    await expect.element(island.getByRole('button', { name: 'Nothing to undo yet' })).toBeVisible();
-    const before = chartSvg(chartImage.element()).getBoundingClientRect();
-    expect(before.top).toBeLessThan(0);
-    expect(before.bottom).toBeLessThan(before.height / 2);
-    // The watched block includes the chart's reserved room and its bar.
-    const halfStage = (bar.element().getBoundingClientRect().bottom - before.top) / 2;
     window.scrollTo({
-      top: window.scrollY + before.top - window.innerHeight + halfStage + 2,
+      top: window.scrollY + island.element().getBoundingClientRect().top,
       behavior: 'instant',
     });
-    await expect
-      .poll(
-        async () => {
-          await vi.advanceTimersByTimeAsync(55);
-          await new Promise(requestAnimationFrame);
-          return currentCaption(bar);
-        },
-        { interval: 0 },
-      )
-      .toBe('Highlight Amazon');
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        return panelOf(island);
-      })
-      .toEqual({ pressed: ['Amazon'], fields: ['Text: '], undo: 'Undo: Highlight Amazon' });
+    await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
   });
 
-  it('sticks the bar under the thumb at 360 by 640 while the chart top is visible', async () => {
-    await page.viewport(360, 640);
+  it('fits the phone chart, bar and whole panel in one screen', async () => {
+    await page.viewport(375, 667);
+    const input = cdp();
+    await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
     await render(
-      <div style={{ paddingBlock: 1000 }}>
-        <Island label="Thumb" />
+      <div style={{ paddingBlock: 1000, paddingInline: 20 }}>
+        <Island label="Fit" />
       </div>,
     );
-    const island = region('Thumb');
-    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
-    await expect.element(liveChart(island)).toBeInTheDocument();
+    const island = region('Fit');
     window.scrollTo({
-      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
+      top: window.scrollY + island.element().getBoundingClientRect().top,
       behavior: 'instant',
     });
-    const bar = island.getByRole('group', { name: 'Demo controls' });
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        return currentCaption(bar);
-      })
-      .toBe('Highlight Amazon');
-    window.scrollTo({
-      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top,
-      behavior: 'instant',
-    });
-    await expect
-      .poll(
-        () =>
-          Math.round(bar.element().getBoundingClientRect().top) -
-          Math.round(chartSvg(chartImage.element()).getBoundingClientRect().bottom),
-      )
-      .toBe(0);
-    window.scrollTo({
-      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
-      behavior: 'instant',
-    });
-    await expect.poll(() => Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
-    expect({
-      bottom: Math.round(bar.element().getBoundingClientRect().bottom),
-      chartTop: Math.round(chartSvg(liveChart(island).element()).getBoundingClientRect().top),
-      overflow: document.documentElement.scrollWidth > window.innerWidth,
-      touchTarget:
-        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height >=
-        44,
-    }).toEqual({ bottom: 640, chartTop: 240, overflow: false, touchTarget: true });
+    await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    const chart = chartSvg(
+      island.getByRole('img', { name: /^Line chart showing/ }).element(),
+    ).getBoundingClientRect();
+    const bar = island
+      .getByRole('group', { name: 'Demo controls' })
+      .element()
+      .getBoundingClientRect();
+    const panel = island
+      .getByRole('region', { name: 'Annotate' })
+      .element()
+      .getBoundingClientRect();
+    expect(panel.bottom - chart.top).toBeLessThanOrEqual(640);
+    for (const box of [chart, bar, panel]) {
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    }
+    expect(bar.top).toBe(chart.bottom);
+    expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
+    const pin = page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+    await expect.element(pin).not.toBeVisible();
+    await page.viewport(375, 400);
+    scrollPanel(island, panel.top - bar.bottom);
+    await expect.element(pin).toBeVisible();
+    expect(
+      chartSvg(
+        island.getByRole('img', { name: /^Line chart showing/ }).element(),
+      ).getBoundingClientRect().bottom,
+    ).toBeLessThan(0);
   });
 
   it('keeps the note and line targets over their drawn parts after the drop and a redraw', async () => {
@@ -779,12 +833,16 @@ describe('the pinned annotate fields', () => {
 
   it('removes the pin at 1280px and draws it again only after docking', async () => {
     const island = await pinnedIsland();
+    const phoneHeight = chartSvg(liveChart(island).element()).getBoundingClientRect().height;
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     await page.viewport(1280, 900);
     await expect.element(pinnedChart()).not.toBeInTheDocument();
     await expect.element(liveChart(island)).toBeInTheDocument();
     await page.viewport(375, 812);
+    await expect
+      .poll(() => chartSvg(liveChart(island).element()).getBoundingClientRect().height)
+      .toBe(phoneHeight);
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     expect(panelOf(island)).toEqual({

@@ -22,6 +22,9 @@ export function useMediaQuery(query: string, serverValue: boolean): boolean {
   );
 }
 
+/** The narrow stacked phone layout, matching the stylesheets. */
+export const PHONE_QUERY = '(width < 40rem)';
+
 /** The stacked page layout, in the same rem terms as the stylesheets' `width < 64rem`. */
 export const STACKED_QUERY = '(width < 64rem)';
 

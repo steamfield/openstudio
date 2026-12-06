@@ -3,15 +3,15 @@
  * motion is on for an island and plays its script at most once on its own:
  *
  * It puts the island in its start state at once, waits until the watched
- * stage is ready (half in view, entrance over), then plays.
+ * stage is ready (the required share in view, entrance over), then plays.
  *
- * Playback holds while the reader has paused it, less than half the watched stage is in view or
+ * Playback holds while the reader has paused it, too little of the watched stage is in view or
  * the tab is hidden, and continues when all three clear. The reader's first
  * trusted mouse press, click or key inside the island (outside the demo
  * control) stops it for good where it is; the island is theirs from then on.
  * A finger or pen touching down doesn't count, since it may be a scroll; the
  * click a tap ends in does. Replay resets the island and plays again.
- * Disposing a controller mid-script (motion, pointer or docking changed) puts the
+ * Disposing a controller mid-script (motion or docking changed) puts the
  * island back in its end state, and a controller made after the script's one
  * play starts `done`. A pause before that play survives a new controller.
  */
@@ -72,6 +72,8 @@ export function watchReaderInput(root: HTMLElement, onInput: () => void): () => 
 export type ControllerOptions = {
   root: HTMLElement;
   watched: HTMLElement;
+  /** Share of the island or viewport required to play. */
+  visibleShare?: number;
   onCaption: (caption: DemoCaption | null) => void;
   timeline: DemoTimeline;
   /** The island's current handlers, read each time one is needed. */
@@ -228,7 +230,7 @@ export function createDemoController(options: ControllerOptions): DemoController
     handlers().reset();
     scripted = true;
   }
-  const stopWatching = watchStage(watched, onStage);
+  const stopWatching = watchStage(watched, onStage, options.visibleShare);
   const stopReaderInput = watchReaderInput(root, onReaderInput);
 
   return {

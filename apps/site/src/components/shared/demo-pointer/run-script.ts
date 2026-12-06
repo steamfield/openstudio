@@ -159,7 +159,7 @@ async function playStep(
       report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.press(timing.pressMs, signal, pressed);
+        await cursor.press(timing.pressMs, signal);
         dispatchClick(resolveTarget(root, scripted.target));
       } finally {
         pressed.removeAttribute(PRESSED_ATTRIBUTE);
@@ -171,7 +171,7 @@ async function playStep(
       report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.pressDown(timing.pressMs / 2, signal, pressed);
+        await cursor.pressDown(timing.pressMs / 2, signal);
         const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
         for (let frame = 1; frame <= frames; frame += 1) {
           await clock.delay(scripted.ms / frames, signal);

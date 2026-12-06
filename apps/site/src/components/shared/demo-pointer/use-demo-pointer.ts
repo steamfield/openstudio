@@ -6,14 +6,14 @@
  * The player runs only once GSAP has loaded through `useMotionTools`, so under
  * reduced motion, before GSAP loads and when it fails to load, it does nothing
  * and the island keeps its server render or the reader's own changes. On
- * a coarse pointer it plays with a tap ring instead of an arrow.
+ * every pointer it plays with a travelling arrow.
  *
  * A docked island renders `<DemoPlaybar player={player} />` as the last child
  * of the stage's block and its panel's `<DemoControl>` only while
  * `!player.docked`. `stageRef` points at an element mounted with the root and
  * kept for the island's life, because the player reads it once when it starts.
  * `docked: null` holds the player until the island knows its layout.
- * A change to `docked` restarts the player, like motion or the pointer type.
+ * A change to `docked` restarts the player, like motion.
  * A reader's pause before the one play survives those restarts.
  *
  * The script and timing are read when the player starts, so a new array or
@@ -24,7 +24,6 @@
  */
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useMediaQuery } from '../use-media-query';
 import { useMotionTools } from '../use-motion-tools';
 import type { DemoCaption } from './caption';
 import {
@@ -34,19 +33,24 @@ import {
   type DemoStatus,
   watchReaderInput,
 } from './controller';
-import { gsapCursor, silentCursor, tapCursor } from './cursor';
+import { gsapCursor, silentCursor } from './cursor';
 import { compileScript, type DemoStep, type DemoTiming } from './script';
 
-/** The query under which a demo uses a tap ring instead of an arrow. */
+/** The query used for touch-sized chart targets. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
 /**
  * Where an island's playbar docks: inside `stageRef`'s element, the block
  * that holds the chart, while `docked` is true, which the island sets while
- * it stacks its chart over its controls. While docked the stage alone decides
- * whether the island is in view. Null holds the player until layout is known.
+ * it stacks its chart over its controls. By default the stage decides
+ * whether the island is in view; `wholeIsland` requires the controls too. Null holds the player until layout is known.
  */
-export type DemoDock = { stageRef: RefObject<HTMLElement | null>; docked: boolean | null };
+export type DemoDock = {
+  stageRef: RefObject<HTMLElement | null>;
+  docked: boolean | null;
+  /** Requires 85% of the island or viewport in view, including its controls. */
+  wholeIsland?: boolean;
+};
 
 /** Options for one island's player. */
 export type DemoPointerOptions = {
@@ -65,16 +69,14 @@ export type DemoPlayer = {
   unavailable?: boolean;
   /** True while the script is mid-run (playing or paused): skip side effects such as downloads. */
   playing: boolean;
-  /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
-  cursor: 'arrow' | 'tap' | null;
+  /** The pointer `<DemoPointer>` draws: an arrow on every pointer, none without motion. */
+  cursor: 'arrow' | null;
   /** True while the island says it stacks (`dock.docked`). */
   docked: boolean;
   /** The control the script is using now, for the playbar; null when no script is running. */
   caption: DemoCaption | null;
   /** Attached by `<DemoPointer>` to the cursor element. */
   cursorRef: RefObject<HTMLDivElement | null>;
-  /** Attached by `<DemoPointer>` to the ring a press sends out. */
-  ringRef: RefObject<HTMLDivElement | null>;
   /** Continues a paused demo. */
   play: () => void;
   pause: () => void;
@@ -98,14 +100,13 @@ export function useDemoPointer(
   const { timing, label = 'landing', dock } = options;
   const docked = dock ? dock.docked : false;
   const stageRef = dock?.stageRef;
+  const wholeIsland = dock?.wholeIsland ?? false;
   const [unavailable, setUnavailable] = useState(false);
   const motionFailed = useCallback(() => setUnavailable(true), []);
   const tools = useMotionTools(`the ${label} demo`, motionFailed);
-  const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
   const [caption, setCaption] = useState<DemoCaption | null>(null);
   const [status, setStatus] = useState<DemoStatus>('still');
   const cursorRef = useRef<HTMLDivElement | null>(null);
-  const ringRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<DemoController | null>(null);
   const handlersRef = useRef(handlers);
   const scriptRef = useRef(script);
@@ -132,7 +133,7 @@ export function useDemoPointer(
   useEffect(() => {
     const root = rootRef.current;
     if (!tools || !root || docked === null) return;
-    const watched = docked ? (stageRef?.current ?? root) : root;
+    const watched = docked && !wholeIsland ? (stageRef?.current ?? root) : root;
     if (docked && !stageRef?.current && !warnedMissingStageRef.current) {
       warnedMissingStageRef.current = true;
       console.warn(
@@ -144,14 +145,13 @@ export function useDemoPointer(
     const controller = createDemoController({
       root,
       watched,
+      visibleShare: docked && wholeIsland ? 0.85 : 0.5,
       onCaption: setCaption,
       timeline: compileScript(scriptRef.current, timingRef.current),
       handlers: () => handlersRef.current,
       makeCursor: (clock) => {
         const cursor = cursorRef.current;
-        if (coarse)
-          return ringRef.current ? tapCursor(ringRef.current, tools, clock) : silentCursor(clock);
-        return cursor ? gsapCursor(cursor, root, tools, ringRef.current) : silentCursor(clock);
+        return cursor ? gsapCursor(cursor, root, tools) : silentCursor(clock);
       },
       onStatus: (next, sync) => (sync ? flushSync(() => setStatus(next)) : setStatus(next)),
       label,
@@ -168,17 +168,16 @@ export function useDemoPointer(
       controllerRef.current = null;
       setStatus('still');
     };
-  }, [tools, coarse, docked, rootRef, label, stageRef]);
+  }, [tools, docked, wholeIsland, rootRef, label, stageRef]);
 
   return {
     status,
     unavailable,
     playing: status === 'playing' || status === 'paused',
-    cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
+    cursor: tools === null ? null : 'arrow',
     docked: docked === true,
     caption,
     cursorRef,
-    ringRef,
     play: () => {
       pausedRef.current = false;
       controllerRef.current?.play();

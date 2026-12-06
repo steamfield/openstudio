@@ -1,8 +1,7 @@
 /**
  * The drawn pointer: an ink arrow with a paper outline, hidden from assistive
  * technology and from the pointer, positioned against the island's root (give
- * the root `position: relative`), and the ring each press sends out from its
- * tip. It renders only when the player has a cursor to move, and stays
+ * the root `position: relative`). It renders only when the player has a cursor to move, and stays
  * invisible until the script starts.
  */
 import './demo-pointer.css';
@@ -11,27 +10,14 @@ import type { DemoPlayer } from './use-demo-pointer';
 /** The arrow's outline, tip at the top-left corner of a 16 by 22 box. */
 const ARROW_PATH = 'M1 1 L1 17.5 L5.2 13.6 L8 20.4 L10.9 19.2 L8.2 12.6 L14 12.4 Z';
 
-/** The arrow and ring, or the ring alone for touch, while motion is available. */
+/** The travelling arrow while motion is available. */
 export function DemoPointer({ player }: { player: DemoPlayer }) {
   if (!player.cursor) return null;
   return (
-    <>
-      {/* Named so a test can find it among hidden elements; aria-hidden keeps it from readers. */}
-      <div
-        ref={player.ringRef}
-        role="img"
-        aria-label="Demo tap ring"
-        className="demo-pointer-ring"
-        aria-hidden="true"
-      />
-      {player.cursor === 'arrow' && (
-        <div ref={player.cursorRef} className="demo-pointer" aria-hidden="true">
-          {/* Named so a test can find it among hidden elements; aria-hidden above keeps it from readers. */}
-          <svg role="img" aria-label="Demo pointer" viewBox="0 0 16 22" width="16" height="22">
-            <path d={ARROW_PATH} />
-          </svg>
-        </div>
-      )}
-    </>
+    <div ref={player.cursorRef} className="demo-pointer" aria-hidden="true">
+      <svg role="img" aria-label="Demo pointer" viewBox="0 0 16 22" width="16" height="22">
+        <path d={ARROW_PATH} />
+      </svg>
+    </div>
   );
 }

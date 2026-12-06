@@ -1,6 +1,6 @@
 /**
- * When an island may play: once it is at least half in view and its section's
- * entrance has finished, and only while it stays half in view in a visible tab.
+ * When an island may play: once enough of it is in view and its section's
+ * entrance has finished, and only while it stays sufficiently in view in a visible tab.
  *
  * The entrance is `@steamfield/ui/reveal`'s: the nearest `[data-reveal]`
  * ancestor gets `data-revealed`, and its children transition in. The player
@@ -13,10 +13,10 @@
 
 /** What the island's surroundings allow right now. */
 export type Stage = {
-  /** The island has been at least half in view and its entrance is over; stays true once set. */
+  /** The island has had its required visible share and its entrance is over; stays true once set. */
   ready: boolean;
   /**
-   * Less than half the island (or half the viewport, for an island taller than
+   * Less than the required share of the island (or the required share of the viewport, for an island taller than
    * it) is in view, so a reader scrolling to it doesn't miss the start.
    */
   offscreen: boolean;
@@ -27,12 +27,12 @@ export type Stage = {
 /** Share of the island, or of the viewport for an island taller than it, that counts as in view. */
 const IN_VIEW_SHARE = 0.5;
 
-/** True when the entry covers half the island, or half the viewport when the island is taller. */
-function halfInView(entry: IntersectionObserverEntry): boolean {
+/** True when the entry covers the required share of the island, or the required share of the viewport when the island is taller. */
+function inView(entry: IntersectionObserverEntry, share: number): boolean {
   if (!entry.isIntersecting) return false;
-  if (entry.intersectionRatio >= IN_VIEW_SHARE) return true;
+  if (entry.intersectionRatio >= share) return true;
   const viewport = entry.rootBounds?.height ?? window.innerHeight;
-  return entry.intersectionRect.height >= viewport * IN_VIEW_SHARE;
+  return entry.intersectionRect.height >= viewport * share;
 }
 
 /** Resolves on the next frame after the browser has applied pending style changes. */
@@ -95,21 +95,63 @@ export async function whenEntranceEnded(island: Element, signal: AbortSignal): P
   await Promise.all(entrances.map((animation) => animation.finished.catch(() => undefined)));
 }
 
+/** Watches the required visible share as both the island and viewport change size. */
+function watchVisibility(
+  island: HTMLElement,
+  share: number,
+  report: (entry: IntersectionObserverEntry) => void,
+): () => void {
+  let observer: IntersectionObserver;
+  const observe = () => {
+    observer?.disconnect();
+    const height = island.getBoundingClientRect().height;
+    const viewportShare =
+      height > 0 ? Math.min(share, (window.innerHeight * share) / height) : share;
+    observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (entry) report(entry);
+      },
+      {
+        threshold:
+          share === IN_VIEW_SHARE
+            ? Array.from({ length: 21 }, (_, step) => step / 20)
+            : [...Array.from({ length: 21 }, (_, step) => step / 20), viewportShare],
+      },
+    );
+    observer.observe(island);
+  };
+  observe();
+  if (share === IN_VIEW_SHARE) return () => observer.disconnect();
+  const resize = new ResizeObserver(observe);
+  resize.observe(island);
+  window.addEventListener('resize', observe);
+  return () => {
+    observer.disconnect();
+    resize.disconnect();
+    window.removeEventListener('resize', observe);
+  };
+}
+
 /**
  * Reports `island`'s stage to `onChange` now and whenever it changes. Returns
  * the function that stops watching.
  */
-export function watchStage(island: HTMLElement, onChange: (stage: Stage) => void): () => void {
+export function watchStage(
+  island: HTMLElement,
+  onChange: (stage: Stage) => void,
+  visibleShare = IN_VIEW_SHARE,
+): () => void {
   const watching = new AbortController();
   const stage: Stage = {
     ready: false,
     offscreen: true,
     hidden: document.visibilityState === 'hidden',
   };
-  let seenHalf = false;
+  let seenEnough = false;
   let entered = false;
   const report = () => {
-    const ready = seenHalf && entered;
+    const ready = seenEnough && entered;
     if (watching.signal.aborted) return;
     stage.ready = ready;
     onChange({ ...stage });
@@ -119,19 +161,12 @@ export function watchStage(island: HTMLElement, onChange: (stage: Stage) => void
     entered = true;
     report();
   });
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const entry = entries.at(-1);
-      if (!entry) return;
-      const half = halfInView(entry);
-      stage.offscreen = !half;
-      if (half) seenHalf = true;
-      report();
-    },
-    // Fine steps, so an island taller than the viewport still reports as it scrolls further in.
-    { threshold: Array.from({ length: 21 }, (_, step) => step / 20) },
-  );
-  observer.observe(island);
+  const stopVisibility = watchVisibility(island, visibleShare, (entry) => {
+    const enough = inView(entry, visibleShare);
+    stage.offscreen = !enough;
+    if (enough) seenEnough = true;
+    report();
+  });
   const onVisibility = () => {
     stage.hidden = document.visibilityState === 'hidden';
     report();
@@ -139,7 +174,7 @@ export function watchStage(island: HTMLElement, onChange: (stage: Stage) => void
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
     watching.abort();
-    observer.disconnect();
+    stopVisibility();
     document.removeEventListener('visibilitychange', onVisibility);
   };
 }

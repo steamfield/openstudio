@@ -6,13 +6,14 @@
  *
  * Server render, without JavaScript and under reduced motion: the script's
  * end state, with the build-time SVG (children) standing in for the chart
- * until the live one draws. A coarse pointer autoplays with a tap ring.
+ * until the live one draws. Every pointer autoplays with a travelling arrow.
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   partTargetName,
   REFINE_CHART_SIZES,
+  REFINE_PHONE_HEIGHT,
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
@@ -25,7 +26,7 @@ import type { PartTarget, TargetBox } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { PHONE_QUERY, STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import { compactSpec } from './compact-spec';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
@@ -62,12 +63,17 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const hydrated = useHydrated();
   const refine = useRefineState();
   const { history, selected, draft, refusal } = refine.state;
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
   const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(null);
 
-  const live = useLiveChart(hostRef, spec, {
+  const mainSpec = useMemo(
+    () => (phone ? compact(REFINE_PHONE_HEIGHT) : spec),
+    [phone, compact, spec],
+  );
+  const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {
     interaction: 'select',
     label: 'refine',
     selectedElement: selected ? elementFor(selected) : null,
@@ -115,7 +121,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const docked = useMediaQuery(STACKED_QUERY, false);
   const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
-    dock: { stageRef, docked },
+    dock: { stageRef, docked, wholeIsland: true },
   });
 
   // The title stays editable when a stacked chart has no selected part.

@@ -18,7 +18,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DESK_SCRIPT, DESK_STILLS, type DeskChartType } from '../../../landing/desk';
+import {
+  DESK_PHONE_HEIGHT,
+  DESK_SCRIPT,
+  DESK_STILLS,
+  type DeskChartType,
+} from '../../../landing/desk';
 import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
 import { runOperation, specFor } from '../../../lib/studio-demo';
 import {
@@ -33,6 +38,7 @@ import { PinnedChart, usePinnedChartHeight } from '../../shared/pinned-chart/Pin
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
+import { PHONE_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import { compactSpec } from './compact-spec';
 import { DeskInspector } from './DeskInspector';
 import {
@@ -51,9 +57,11 @@ import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
 
 const DESK_HEIGHTS: CSSProperties & {
+  '--desk-phone-height': string;
   '--desk-height-wide': string;
   '--desk-height-narrow': string;
 } = {
+  '--desk-phone-height': `${DESK_PHONE_HEIGHT}px`,
   '--desk-height-wide': `${DESK_STILLS[0].height}px`,
   '--desk-height-narrow': `${DESK_STILLS[1].height}px`,
 };
@@ -85,7 +93,15 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     const preview = drafting ? runOperation(project, titleCall(draft), context) : null;
     return specFor(preview?.ok ? preview.project : project, { chromeLayout: 'subtract' });
   }, [project, draft, context, drafting]);
-  const chart = useLiveChart(host, spec, { label: 'hero desk', waitForEntrance: false });
+  const phone = useMediaQuery(PHONE_QUERY, false);
+  const mainSpec = useMemo(
+    () => (phone ? compactSpec(spec, DESK_PHONE_HEIGHT) : spec),
+    [phone, spec],
+  );
+  const chart = useLiveChart(host, hydrated ? mainSpec : null, {
+    label: 'hero desk',
+    waitForEntrance: false,
+  });
   const compact = useMemo(
     () => (docked && chart.state === 'drawn' ? compactSpec(spec, pinnedHeight) : null),
     [docked, chart.state, spec, pinnedHeight],
@@ -110,7 +126,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const player = useDemoPointer(root as RefObject<HTMLElement | null>, DESK_SCRIPT, handlers, {
     label: 'hero desk',
     timing,
-    dock: { stageRef: paper, docked },
+    dock: { stageRef: paper, docked, wholeIsland: true },
   });
 
   const series = seriesNames(state.project);

@@ -5,6 +5,7 @@
  * each target the way the player does, at the moment the script reaches it,
  * and acts on it as a reader would.
  */
+import { gsap } from 'gsap';
 import { expect, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
@@ -48,18 +49,9 @@ export function currentCaption(bar: Locator): string | undefined {
   return caption;
 }
 
-/** Advances a coarse player's held clock without batching two typed characters. */
+/** Finishes a docked run in steps that preserve each caption and its rendered target. */
 export async function finishDockedRun(island: Locator): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        await new Promise(requestAnimationFrame);
-        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
-      },
-      { interval: 0 },
-    )
-    .toBe(true);
+  await playUntil(island.getByRole('button', { name: 'Replay demo' }), 55);
 }
 
 /**
@@ -96,21 +88,28 @@ export function preferReducedMotion(): void {
  * `playUntil` does.
  */
 export function holdClock({ frames = false }: { frames?: boolean } = {}): void {
+  const speed = gsap.globalTimeline.timeScale();
+  gsap.globalTimeline.timeScale(50);
   const timeouts = ['setTimeout', 'clearTimeout'] as const;
   const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
   vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
   onTestFinished(() => {
+    gsap.globalTimeline.timeScale(speed);
     vi.useRealTimers();
   });
 }
 
 /** Moves the held clock on in steps until `locator` is on the page. */
-export async function playUntil(locator: Locator): Promise<void> {
+export async function playUntil(locator: Locator, stepMs = 500): Promise<void> {
   await expect
-    .poll(async () => {
-      await vi.advanceTimersByTimeAsync(500);
-      return locator.query() !== null;
-    })
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(stepMs);
+        if (stepMs < 500) await new Promise(requestAnimationFrame);
+        return locator.query() !== null;
+      },
+      stepMs < 500 ? { interval: 0 } : {},
+    )
     .toBe(true);
 }
 

@@ -1,12 +1,10 @@
 /**
  * The drawn pointer's movement, through GSAP. It travels to a point over a
- * control and dips for a press, and each press sends a ring out from the tip,
- * the usual sign that a click landed. It can also hold a press and glide, for
- * a drag. GSAP moves only the cursor and its ring (their x, y, scale and
- * opacity), never the island or its chart. Coordinates are measured against
+ * control and dips for a press, and can hold a press and glide for a drag. GSAP moves only the cursor
+ * (its x, y, scale and opacity), never the island or its chart. Coordinates are measured against
  * the cursor's containing block, so it tracks its target when the page scrolls.
  *
- * Without an arrow, `tapCursor` and `silentCursor` spend the same time on the
+ * Without an arrow, `silentCursor` spends the same time on the
  * clock, so the beats keep their pace.
  */
 import type { MotionTools } from '../../../scripts/motion';
@@ -18,10 +16,10 @@ export type CursorMover = {
   appear(): void;
   /** Travels to `element` over `ms`. */
   travelTo(element: HTMLElement, ms: number, signal: AbortSignal): Promise<void>;
-  /** Presses down and back up over `ms`, with a ring on the pressed control. */
-  press(ms: number, signal: AbortSignal, on: HTMLElement): Promise<void>;
-  /** Presses down over `ms` and holds there, with a ring, as a drag begins. */
-  pressDown(ms: number, signal: AbortSignal, on: HTMLElement): Promise<void>;
+  /** Presses down and back up over `ms`, over the pressed control. */
+  press(ms: number, signal: AbortSignal): Promise<void>;
+  /** Presses down over `ms` and holds there, as a drag begins. */
+  pressDown(ms: number, signal: AbortSignal): Promise<void>;
   /** Places the held cursor `dx`, `dy` px from where it pressed down. */
   dragBy(dx: number, dy: number): void;
   /** Lets go of a held press over `ms`. */
@@ -39,10 +37,6 @@ const AIM = { x: 0.55, y: 0.6 };
 const REST = { x: 0.88, y: 0.9 };
 /** How far the arrow shrinks at the bottom of a press. */
 const PRESSED_SCALE = 0.86;
-/** How long a press's ring takes to spread and fade, in seconds. */
-const RING_SECONDS = 0.45;
-/** The ring's size when it starts, as a share of its full size. */
-const RING_START_SCALE = 0.25;
 
 /**
  * The element the pointer aims at for `element`: a visually hidden input's
@@ -63,19 +57,13 @@ function pointIn(cursor: HTMLElement, rect: DOMRect, share: { x: number; y: numb
   };
 }
 
-/**
- * A cursor that GSAP moves around `island`. `ring` is drawn at the tip each
- * time it presses; it sits beside the cursor, so it stays where the press
- * landed while the cursor moves on.
- */
+/** A cursor that GSAP moves around the island, shrinking during a press. */
 export function gsapCursor(
   cursor: HTMLElement,
   island: HTMLElement,
   { gsap }: MotionTools,
-  ring: HTMLElement | null = null,
 ): CursorMover {
   let current: gsap.core.Animation | null = null;
-  let spreading: gsap.core.Animation | null = null;
   let grip = { x: 0, y: 0 };
 
   /** Where the arrow's tip is now, in the containing block's coordinates. */
@@ -83,17 +71,6 @@ export function gsapCursor(
     x: Number(gsap.getProperty(cursor, 'x')),
     y: Number(gsap.getProperty(cursor, 'y')),
   });
-
-  /** Sends a ring out from the tip; it runs on its own, so the press doesn't wait for it. */
-  const spread = () => {
-    if (!ring) return;
-    spreading?.kill();
-    spreading = gsap.fromTo(
-      ring,
-      { ...tip(), xPercent: -50, yPercent: -50, scale: RING_START_SCALE, autoAlpha: 1 },
-      { scale: 1, autoAlpha: 0, duration: RING_SECONDS, ease: 'power2.out' },
-    );
-  };
 
   const down = (seconds: number) =>
     gsap.to(cursor, { scale: PRESSED_SCALE, duration: seconds, ease: 'power1.in' });
@@ -131,11 +108,10 @@ export function gsapCursor(
     },
     press(ms, signal) {
       const half = ms / 2000;
-      return play(gsap.timeline().add(down(half)).call(spread).add(up(half)), signal);
+      return play(gsap.timeline().add(down(half)).add(up(half)), signal);
     },
     async pressDown(ms, signal) {
       await play(down(ms / 1000), signal);
-      spread();
       grip = tip();
     },
     dragBy(dx, dy) {
@@ -146,65 +122,14 @@ export function gsapCursor(
     },
     pause() {
       current?.pause();
-      spreading?.pause();
     },
     resume() {
       current?.resume();
-      spreading?.resume();
     },
     hide() {
       current?.kill();
       current = null;
-      spreading?.kill();
-      spreading = null;
       gsap.set(cursor, { autoAlpha: 0 });
-      if (ring) gsap.set(ring, { autoAlpha: 0 });
-    },
-  };
-}
-
-/**
- * A finger's pointer, for a coarse pointer: no arrow travels, and each press
- * sends `ring` out from the pressed control. Every movement takes the time the
- * arrow's would on `clock`, so a script keeps its pace on both pointers.
- */
-export function tapCursor(
-  ring: HTMLElement,
-  { gsap }: MotionTools,
-  clock: PausableClock,
-): CursorMover {
-  let spreading: gsap.core.Animation | null = null;
-  const spread = (element: HTMLElement) => {
-    const point = pointIn(ring, aimFor(element).getBoundingClientRect(), AIM);
-    spreading?.kill();
-    spreading = gsap.fromTo(
-      ring,
-      { ...point, xPercent: -50, yPercent: -50, scale: RING_START_SCALE, autoAlpha: 1 },
-      { scale: 1, autoAlpha: 0, duration: RING_SECONDS, ease: 'power2.out' },
-    );
-  };
-  return {
-    ...silentCursor(clock),
-    async press(ms, signal, on) {
-      if (signal.aborted) throw abortError();
-      spread(on);
-      await clock.delay(ms, signal);
-    },
-    async pressDown(ms, signal, on) {
-      if (signal.aborted) throw abortError();
-      spread(on);
-      await clock.delay(ms, signal);
-    },
-    pause: () => {
-      spreading?.pause();
-    },
-    resume: () => {
-      spreading?.resume();
-    },
-    hide() {
-      spreading?.kill();
-      spreading = null;
-      gsap.set(ring, { autoAlpha: 0 });
     },
   };
 }

@@ -8,11 +8,12 @@
  *
  * Server render, without JavaScript and under reduced motion: the script's
  * end state, with the build-time SVG (children) standing in for the chart
- * until the live one draws. A coarse pointer autoplays with a tap ring.
+ * until the live one draws. Every pointer autoplays with a travelling arrow.
  */
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  ANNOTATE_PHONE_HEIGHT,
   ANNOTATE_SAMPLE,
   ANNOTATE_SCRIPT,
   ANNOTATE_SERIES,
@@ -29,7 +30,12 @@ import type { PartTarget } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { STACKED_QUERY, useMediaQuery, WIDE_STACK_QUERY } from '../../shared/use-media-query';
+import {
+  PHONE_QUERY,
+  STACKED_QUERY,
+  useMediaQuery,
+  WIDE_STACK_QUERY,
+} from '../../shared/use-media-query';
 import { useMotionTools } from '../../shared/use-motion-tools';
 import { AnnotateFields } from './AnnotateFields';
 import { noteOf } from './annotate-states';
@@ -56,6 +62,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const annotate = useAnnotateState();
   const { history, draft, refusal } = annotate.state;
   const note = noteOf(history.project);
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const spec = useMemo(
     () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
     [history.project, wideStack],
@@ -69,7 +76,11 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     latestProject.current = history.project;
   });
 
-  const live = useLiveChart(hostRef, spec, {
+  const mainSpec = useMemo(
+    () => (phone ? compact(ANNOTATE_PHONE_HEIGHT) : spec),
+    [phone, compact, spec],
+  );
+  const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {
     interaction: 'edit',
     label: 'annotate',
     onSelect: (element) => {
@@ -115,7 +126,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   };
   const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, {
     label: 'annotate',
-    dock: { stageRef, docked },
+    dock: { stageRef, docked, wholeIsland: true },
   });
   const drag = useNoteDrag({
     chart,
