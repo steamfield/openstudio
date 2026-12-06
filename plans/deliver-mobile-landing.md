@@ -189,7 +189,78 @@ Depends on: phase 1
 | c | M | `apps/site/src/components/landing/data/`, `apps/site/src/landing/data.ts` | | | gpt-6.1-sol | pending | | |
 | d | S | `apps/site/src/components/landing/tables/`, `apps/site/src/landing/tables.ts` | | | gpt-6.1-terra | pending | | |
 
-(Test cases and briefs written during phase 1.)
+#### Docking an island (every phase 2 lane)
+
+Each lane does these five things to its island, and tests them in the island's own browser test file with the real island, real charts and the real player:
+
+1. Work out `docked` (below) and pass `dock: { stageRef, docked }` to `useDemoPointer`, where `stageRef` is on the block that already holds the chart. No new wrapper element, at any width: the desktop DOM stays as it is.
+2. Render `<DemoPlaybar player={player} />` as the last child of that block, and render the panel's own `<DemoControl>` only while `!player.docked`, so an island has exactly one demo control at every width.
+3. Keep the stage's top edge still while docked: from the start state to the end of the run, the distance from the island's top to the stage's top doesn't change.
+4. Give a step a `caption` where the control's accessible name reads badly in the bar, and leave the rest derived.
+5. Correct every doc comment in its files that still says a coarse pointer shows the end state until Play.
+
+Shared test cases, at `page.viewport(375, 812)` unless noted, each restoring the viewport when it ends:
+- D1. Docked: the island has one demo control and it is inside the bar's block with the chart; at 1280 wide there is no bar, and the control is where it is today.
+- D2. Docked, a full run on a held clock: the captions the bar showed, in order, equal the exact expected list for this island's script (written out in the test from the script's data), and the bar shows no caption once the run ends.
+- D3. Docked: scrolled so the island's controls are in view and its chart is not, the island stays in its start state; scrolled so the chart is half in view, it plays. (Lane 1/a's case 7 on the real island; it fails if the stage ref is on the wrong element.)
+- D4. Docked: the stage's top offset inside the island, read at every caption change through a run, is one value.
+- D5. At 360 by 640, docked, mid-run: the bar's bottom edge is at the viewport's bottom while the chart's top is in view, the page has no horizontal scroll, and the bar's control is at least 44px tall.
+- D6. A fine pointer at 1280: the island's existing fine-pointer cases pass unedited.
+
+Mutations every lane's tests must catch: the stage ref on the island's root; both the bar and the panel control rendered when docked; the bar rendered as a sibling of the chart's block instead of inside it; a caption override dropped.
+
+Each lane also looks at its section in the dev server (`bun run --cwd apps/site dev`) at 375 by 812 and 360 by 640, in both themes, through a full run, and says in its hand-off what it saw and changed.
+
+#### Lane a brief
+
+- Goal: the hero desk docks on a stacked layout: the bar sits in the paper under the chart, the desk plays when the paper is in view, and the inspector keeps one height across its tabs so nothing under the chart jumps when the script opens Refine.
+- Interface: `useDemoPointer(root, DESK_SCRIPT, handlers, { label, timing, dock })`. The stage is `.desk-paper`. `docked` is measured, because the desk stacks by container query (desk.css, `@container (min-width: 56.25rem)`) and no viewport query matches it: a hook in `landing/desk/` (its own file) that watches the desk with a `ResizeObserver` and is true while `.desk-side`'s top is at or below `.desk-paper`'s bottom. False on the server.
+- Behavior: the five docking steps. The bar goes after the still note inside `.desk-paper`; the paper's padding stays around the chart, and the bar spans the paper's width edge to edge. `DeskInspector`'s `control` slot gets the control only while not docked, and `.desk-foot` keeps its layout with Undo alone. While stacked, both tab panels take the taller panel's height: they share one grid cell and the inactive one is hidden from sight and from assistive technology (`visibility: hidden` over the `hidden` attribute's `display: none`, inside the stacked layout only), so `resolveTarget` and the tests still treat it as hidden.
+- Entry points: `HeroDesk` (render, the player's `reset` and `showEnd`, `chart.state` changes that swap the still for the live chart, which must not move the bar), `DeskInspector` (both panels, the foot), `desk.css` (both container-query branches), `Desk.astro`'s server render (unchanged markup).
+- Invalid inputs: a desk frame exactly at the breakpoint, and one resized across it mid-run (the demo ends in its end state and reads Replay, with one control throughout).
+- Test cases: D1 to D6 with the desk's frame at 335px wide for docked and 900px for side by side, plus: H1. Stacked, the inspector's height is the same with Chart type selected and with Refine selected, and the hidden panel's controls are absent from the accessibility tree. H2. Side by side, the inspector's markup and the tab panels' `hidden` behavior are as today. H3. The frame widened from 335px to 900px mid-run: the end state, Replay in the inspector's foot, no bar. H4. The expected captions (D2) are: "Grouped column", "Line", "Refine", the Title field with its start text, each prefix of the typed title, then "Highlight Amazon".
+- Mutations: the shared four, plus: `docked` from a viewport media query (fails at a 900px frame inside a 1280 viewport and a 335px frame inside it); the inactive panel left at `display: none` when stacked.
+- Decisions already made: measure, don't query; one control per island; no compact chart here (phase 4 does that).
+- Out of scope: the chart's height or drawing, the script's steps and timing, `shared/` files.
+- Done when: `bun run test -- --project site-browser apps/site/src/components/landing/desk/desk.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass.
+
+#### Lane b brief
+
+- Goal: the shared desk that refine and annotate use docks below 1024px: the bar sits in the stage under the chart, and the panel's control goes away while it does.
+- Interface: `RefineDemo` and `AnnotateDemo` pass `dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) }`, with the `stageRef` that `useMeasuredStage` returns (the `.demo-stage` element). `DemoDesk` renders the bar as the last child of `.demo-stage`, after the still note, and the `.demo-actions` control only while `!player.docked`.
+- Behavior: the five docking steps. The bar must not change what `useMeasuredStage` measures or where `PartTargets` sit: the part targets stay on the drawn chart's parts with the bar present, at the stage's `minHeight` and after a redraw. On annotate, a run's note drag ends where it does today.
+- Entry points: `DemoDesk` (before the chart draws, drawn, failed), `RefineDemo` and `AnnotateDemo` (the hook call, `settle`'s `flushSync(measure)`), `demo-desk.css` (the stacked and `lg` branches), `useMeasuredStage`'s consumers.
+- Invalid inputs: a viewport resized across 1024px mid-run (end state, Replay, one control); a failed chart (the still note shows, the bar still docks).
+- Test cases: D1 to D6 in both `refine.browser.test.tsx` and `annotate.browser.test.tsx`, plus: B1. Docked, after a run, each part target's box still covers the part it names (the test presses "Select the title" and the Title field appears). B2. Annotate, docked: the note's drag caption shows while it drags, and the note ends at the same offset as in the existing fine-pointer case. B3. The expected captions for refine are "Select the title", the Title field empty then each prefix of the typed title, "Select the vertical axis", then the axis title field the same way; for annotate, the highlight target, the point target, the note's Text field typed, then the note's drag.
+- Mutations: the shared four, plus: the bar rendered before the chart's host inside the stage (part targets shift down by its height).
+- Decisions already made: below 1024px is this desk's stacked layout (`lg:grid-cols-12` in demo-desk.css).
+- Out of scope: chart heights, `REFINE_CHART_SIZES` and annotate's sizes, the scripts' steps.
+- Done when: `bun run test -- --project site-browser apps/site/src/components/landing/refine/refine.browser.test.tsx apps/site/src/components/landing/annotate/annotate.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass.
+
+#### Lane c brief
+
+- Goal: the data demo docks below 1024px, where its chart sits between the suggestions and the text fields: the bar sits in the output block under the chart, the head's control goes away, and the chart's top doesn't move while the script fills in the table and the suggestions above it.
+- Interface: the stage is `.data-output` in `PastePanel` (it takes the ref as a prop). `docked` is `useMediaQuery('(max-width: 1023.98px)', false)`. The bar is the last child of `.data-output`, after the paper.
+- Behavior: the five docking steps. Today the run starts from an empty paste box with no suggestions and an empty 16rem paper, so on a phone the paper's top drops when the suggestions arrive. While docked, the suggestions block reserves the height the sample's suggestions take at that width from the start of the run, measured from the rendered list and not a hard-coded number, and gives it back once the reader takes over and pastes a table with fewer suggestions. The paper keeps its empty and drawn heights as they are; only its top must hold. Captions: each table edit is captioned with its party (`click(..., { caption: party })` then `type(..., seats, { caption: party })`), so the bar reads "Conservatives" then "Conservatives 98" and not the paste box's label; the other steps keep their derived names.
+- Entry points: `DataDemo` (render, `reset`, `showEnd`, the tab switch, which hides the paste panel with its stage and bar), `PastePanel` (empty, refused and read pastes; the suggestions' reveal), `data.css` (the stacked and `lg` branches, where `.data-output` is `lg:sticky`), `Data.astro`'s server render.
+- Invalid inputs: a paste that can't be read and an empty paste while docked (the reserved height applies only while the script's run owns the island); the Search tab opened mid-run (the reader has taken over: no bar, since its panel is hidden, and the head has no control while docked, so check the island is left in a sound state with Replay reachable on returning to the Paste tab).
+- Test cases: D1 to D6, plus: C1. Docked, start state: the suggestions block is as tall as it is with the sample's three suggestions shown. C2. Docked, after the reader takes over and clears the paste box, the block gives the reserved height back. C3. The expected captions (D2) are written from `DATA_SCRIPT`: "Use the sample table", "Bar", then for each `DATA_EDITS` entry its party and each prefix of its seats, "Column", the picked type's name, then the Title, Subtitle and Source fields typed. C4. At 1280 the output block is sticky at the top as today and has no bar.
+- Mutations: the shared four, plus: the reserved height applied at 1280 too; the party caption on the click but not the type step.
+- Decisions already made: the phone order stays paste box, suggestions, chart, fields (commit 568ebd5); the chart isn't moved above the paste box.
+- Out of scope: the search panel, the script's steps and timing apart from captions, chart sizes.
+- Done when: `bun run test -- --project site-browser apps/site/src/components/landing/data/data.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass.
+
+#### Lane d brief
+
+- Goal: the tables demo docks below 1024px: the bar sits in the stage under the table, and the control under the table goes away while it does.
+- Interface: `TablesDemo` adds a ref on its `.demo-stage` and passes `dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) }`. The bar is the last child of `.demo-stage`; `.tables-actions` renders its control only while `!player.docked` (the block is already `empty:hidden`).
+- Behavior: the five docking steps. The table has no side-by-side layout, so docking here only moves the control under the thumb and adds the caption. The table's own search box and sort headers stay the reader's.
+- Entry points: `TablesDemo` (render, `show('start')` and `show('end')`, which remount the table through `replay()`; the bar must survive both without moving), `tables-desk.css`.
+- Invalid inputs: a viewport resized across 1024px mid-run.
+- Test cases: D1 to D6, plus: T1. The expected captions (D2) are the search box with each prefix of `TABLE_SEARCH`, then the 2024 sort header's name twice. T2. Docked, after a run and a Replay, the stage holds one table and one bar.
+- Mutations: the shared four.
+- Out of scope: the table's spec, its stills, the script.
+- Done when: `bun run test -- --project site-browser apps/site/src/components/landing/tables/tables.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass.
 
 ### Phase 4: a compact chart pinned over the controls
 
