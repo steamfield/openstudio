@@ -60,11 +60,10 @@ Checkpoint: 75% (68 min)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | M | | opus | pending | | |
-| b | M | | sonnet | pending | | |
-| c | M | | sonnet | pending | | |
+| a | M | apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/components/docs/Walkthrough.astro, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/tests/walkthrough-build.test.ts, apps/site/e2e/site.spec.ts | opus | pending | | W1 page builds and passes build, axe and describeDemo |
+| b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | pending | | drift spec passes and its self-test fails on a renamed target |
+| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts | sonnet | pending | | markdown unit and build tests pass |
 
-(Phase 2 Owns files and phase-2.md are written while Phase 1 runs.)
 
 ## Log
 
