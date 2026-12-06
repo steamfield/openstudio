@@ -15,9 +15,8 @@
  */
 
 import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
-import { DemoControl, useMotionGate, useStage } from '../../../demo';
-import { track } from '../../../lib/analytics';
-import { Events } from '../../../lib/events';
+import { DemoControl, reportDemo, useMotionGate, useStage } from '../../../demo';
+import { THEMES_DEMO_ID } from '../../../landing/themes';
 import './themes.css';
 
 /** How many slots the carousel has (`slide0` to `slide2`); Themes.astro checks its themes against it. */
@@ -74,15 +73,13 @@ export function ThemesCarousel({
   const stage = useStage(rootRef);
   const status = !motion ? 'still' : paused ? 'paused' : 'playing';
   const cycling = status === 'playing' && stage.ready && !stage.offscreen && !stage.hidden;
-  const interacted = (action: string) =>
-    track(Events.demoInteracted, { demo: 'landing/themes', page: location.pathname, action });
   const play = () => {
     setPaused(false);
-    interacted('play');
+    reportDemo(THEMES_DEMO_ID, { kind: 'play' });
   };
   const pause = () => {
     setPaused(true);
-    interacted('pause');
+    reportDemo(THEMES_DEMO_ID, { kind: 'pause' });
   };
 
   const show = (index: number) => {
@@ -126,7 +123,7 @@ export function ThemesCarousel({
                     aria-pressed={focused}
                     onClick={() => {
                       show(index);
-                      interacted('seek');
+                      reportDemo(THEMES_DEMO_ID, { kind: 'seek', chapter: index });
                     }}
                   >
                     {theme.name}
@@ -142,7 +139,7 @@ export function ThemesCarousel({
         <div className="themes-controls">
           <DemoControl
             className="themes-pause"
-            player={{ status, play, pause, replay: play }}
+            player={{ status, play, pause }}
             labels={{ Play: 'Play the themes', Pause: 'Pause the themes' }}
           />
         </div>

@@ -17,6 +17,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { demoEntry } from '../../../demo';
 import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo';
 import {
   findDataTurn,
@@ -31,6 +32,7 @@ import { fakeSdk } from '../../../lib/analytics.test-support';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
+const DEMO_ID = demoEntry('landing/agents').id;
 const PLAN_TITLE = findDataTurn.proposal.title;
 const SERIES = ['Coal', 'Oil', 'Gas', 'Nuclear', 'Renewables'] as const;
 /** .agents-stage's hairline, outside the figure and the Undo line. */
@@ -221,6 +223,39 @@ function newestChange(screen: Awaited<ReturnType<typeof renderDemo>>, turn: numb
 }
 
 describe('the agents demo', () => {
+  it.each([
+    'server',
+    'waiting',
+  ])('keeps the %s static transcript box at its phone height', async (mode) => {
+    holdClock({ frames: true });
+    const screen =
+      mode === 'server'
+        ? await render(
+            <section
+              aria-label="Server agents"
+              dangerouslySetInnerHTML={{ __html: renderToString(<AgentsDemo />) }}
+            />,
+          )
+        : (
+            await renderDemo((demo) => (
+              <section aria-label="Waiting agents" style={{ paddingBlock: 1000 }}>
+                {demo}
+              </section>
+            ))
+          ).screen;
+    await page.viewport(375, 812);
+    const transcript = screen.getByRole('group', { name: 'Assistant session' });
+    await expect.element(transcript).toBeVisible();
+    const box = transcript.element().closest('[data-static]');
+    if (!box) throw new Error('The waiting transcript must be static.');
+    const height = getComputedStyle(box).getPropertyValue('--sf-demo-height');
+    const expected =
+      Number.parseFloat(height) *
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(height).toBe('8rem');
+    expect(box.getBoundingClientRect().height).toBe(expected);
+  });
+
   it('keeps the server chart drawing filling its frame beside the transcript still', async () => {
     await page.viewport(1280, 900);
     const html = renderToString(
@@ -287,16 +322,8 @@ describe('the agents demo', () => {
       downloads: downloads.mock.calls,
     }).toEqual({ ...before, focused: true, downloads: [] });
     expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'landing/agents', page: location.pathname, action: 'done' },
-      ],
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'landing/agents', page: location.pathname, action: 'done' },
-      ],
+      ['capture', 'demo_interacted', { demo: DEMO_ID, page: location.pathname, action: 'done' }],
+      ['capture', 'demo_interacted', { demo: DEMO_ID, page: location.pathname, action: 'done' }],
     ]);
   });
 

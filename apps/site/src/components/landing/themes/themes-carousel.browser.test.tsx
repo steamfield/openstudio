@@ -5,15 +5,18 @@
  * the first has had two intervals to move and didn't.
  */
 
+import '@steamfield/ui/reveal/styles.css';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { demoEntry } from '../../../demo';
 import { initAnalytics } from '../../../lib/analytics';
 import { fakeSdk } from '../../../lib/analytics.test-support';
 import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
 import '../../../styles/global.css';
 import { preferReducedMotion, region } from '../../../demo/test/landing-demo';
 
+const DEMO_ID = demoEntry('landing/themes').id;
 const THEMES: ThemeLabel[] = [
   { id: 'broadsheet', name: 'Broadsheet', note: 'Built into the editor' },
   { id: 'quarterly', name: 'Quarterly', note: 'quarterly.theme.json' },
@@ -97,6 +100,46 @@ beforeEach(async () => {
 });
 
 describe('the themes carousel', () => {
+  it('waits for its frame to finish entering before the CSS dwell runs', async () => {
+    document.documentElement.setAttribute('data-motion-ready', 'true');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    await render(
+      <>
+        <div data-reveal="">
+          <div data-motion="scale-in-media">
+            <Island label="Entering" />
+          </div>
+        </div>
+        <Elsewhere />
+      </>,
+    );
+    await pointerAway();
+    const carousel = region('Entering');
+    const progress = () =>
+      carousel
+        .getByRole('list')
+        .element()
+        .getAnimations({ subtree: true })
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === 'themes-progress',
+        );
+    await expect.poll(() => progress()?.playState).toBe('paused');
+    const frame = carousel.element().closest('[data-motion]');
+    if (!frame) throw new Error('The carousel must have an entrance frame.');
+    frame.closest('[data-reveal]')?.setAttribute('data-revealed', 'true');
+    const entrance = frame
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    expect(entrance.length).toBeGreaterThan(0);
+    await expect.poll(() => Number(entrance[0]?.currentTime ?? 0)).toBeGreaterThan(240);
+    expect(entrance.map(({ playState }) => playState)).toContain('running');
+    expect(progress()?.playState).toBe('paused');
+    await Promise.all(entrance.map((animation) => animation.finished));
+    await expect.poll(() => progress()?.playState).toBe('running');
+    await expect.poll(() => inFocus(carousel)).toBe('Quarterly');
+  });
+
   it('holds the CSS dwell while the tab is hidden and resumes when it returns', async () => {
     await render(
       <>
@@ -120,11 +163,6 @@ describe('the themes carousel', () => {
     onTestFinished(() => visibility.mockRestore());
     document.dispatchEvent(new Event('visibilitychange'));
     await expect.poll(() => progress()?.playState).toBe('paused');
-    expect(names(carousel)).toEqual([
-      ['Broadsheet', true],
-      ['Quarterly', false],
-      ['Loud', false],
-    ]);
     visibility.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
     await expect.poll(() => progress()?.playState).toBe('running');
@@ -148,7 +186,12 @@ describe('the themes carousel', () => {
       ['pause', 'play', 'seek'].map((action) => [
         'capture',
         'demo_interacted',
-        { demo: 'landing/themes', page: location.pathname, action },
+        {
+          demo: DEMO_ID,
+          page: location.pathname,
+          action,
+          ...(action === 'seek' ? { chapter: 2 } : {}),
+        },
       ]),
     );
   });

@@ -128,4 +128,6 @@ export const titleTurn = {
   reply: 'The source line now names Our World in Data and the dataset.',
 };
 
+export const AGENTS_DEMO_ID = 'landing/agents';
+
 export const agentsMeta: DemoMeta = { title: 'Assistant session', chapters: [] };

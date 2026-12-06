@@ -103,27 +103,13 @@ function runtimeImports(file: string, text: string): string[] {
   const imports: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      const clause = node.importClause;
-      const named = clause?.namedBindings;
-      const typesOnly =
-        clause?.isTypeOnly ||
-        (!clause?.name &&
-          named &&
-          ts.isNamedImports(named) &&
-          named.elements.every((element) => element.isTypeOnly));
-      if (!typesOnly) imports.push(node.moduleSpecifier.text);
+      if (!node.importClause?.isTypeOnly) imports.push(node.moduleSpecifier.text);
     } else if (
       ts.isExportDeclaration(node) &&
       node.moduleSpecifier &&
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
-      const named = node.exportClause;
-      const typesOnly =
-        node.isTypeOnly ||
-        (named &&
-          ts.isNamedExports(named) &&
-          named.elements.every((element) => element.isTypeOnly));
-      if (!typesOnly) imports.push(node.moduleSpecifier.text);
+      if (!node.isTypeOnly) imports.push(node.moduleSpecifier.text);
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const argument = node.arguments[0];
       if (argument && ts.isStringLiteral(argument)) imports.push(argument.text);
@@ -223,13 +209,17 @@ describe('site boundary', () => {
     ]);
   });
 
-  it('ignores erased island type imports while retaining runtime imports of the same module', () => {
+  it('follows inline type and empty imports while erasing type-only declarations', () => {
     const sources = new Map([
       ['src/components/TypeOnly.tsx', "import type { StudioTheme } from '../lib/studio-export';"],
+      ['src/components/InlineType.tsx', "import { type StudioTheme } from '../lib/studio-export';"],
+      ['src/components/Empty.tsx', "import {} from '../lib/studio-export';"],
       ['src/components/Runtime.tsx', "import { parseTheme } from '../lib/studio-export';"],
       ['src/lib/studio-export.ts', ''],
     ]);
     expect(islandReaches(sources)).toEqual([
+      'src/components/InlineType.tsx: reaches build-only src/lib/studio-export.ts',
+      'src/components/Empty.tsx: reaches build-only src/lib/studio-export.ts',
       'src/components/Runtime.tsx: reaches build-only src/lib/studio-export.ts',
     ]);
   });
@@ -267,6 +257,8 @@ describe('site boundary', () => {
     ];
     expect(metadataCrossings(sources)).toEqual([
       ...from('src/landing/probe.ts'),
+      'src/landing/probe.ts → @openstudio/mount',
+      'src/landing/probe.ts → src/landing/Bad.tsx',
       ...from('src/landing/helper.ts').map((chain) =>
         chain.replace('src/landing/helper.ts → src/landing/helper.ts', 'src/landing/helper.ts'),
       ),

@@ -94,10 +94,6 @@
     .agents-session > [data-part="stage"] {
       grid-row: 4;
     }
-
-    .agents-session:not([data-part="agent-demo"]) > .demo-fallback > [data-static] {
-      height: var(--sf-demo-height);
-    }
   }
 
   .agents-start-transcript {
@@ -112,10 +108,6 @@
     .agents-start-transcript {
       position: absolute;
       inset: var(--agents-header-height) 0 auto;
-    }
-
-    .agents-start-transcript > .demo-fallback > [data-static] {
-      height: var(--sf-demo-height);
     }
 
     .agents-demo:has(> .agents-session > [data-part="transcript"] > [data-part="turns"]:empty)

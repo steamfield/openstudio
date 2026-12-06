@@ -93,4 +93,6 @@ export const THEMES_LEDE =
  */
 export const THEME_RENDER_WIDTHS = { narrow: 340, wide: 640 } as const;
 
+export const THEMES_DEMO_ID = 'landing/themes';
+
 export const themesMeta: DemoMeta = { title: 'The chart in three themes', chapters: [] };

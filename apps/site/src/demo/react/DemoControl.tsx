@@ -9,7 +9,8 @@ import '../styles/demo-pointer.css';
 import { CONTROL_ATTRIBUTE, type DemoStatus } from '../player/controller';
 import type { DemoPlayer } from './use-demo';
 
-type ControlPlayer = Pick<DemoPlayer, 'status' | 'play' | 'pause' | 'replay'>;
+type ControlPlayer = Pick<DemoPlayer, 'status' | 'play' | 'pause'> &
+  Partial<Pick<DemoPlayer, 'replay'>>;
 type ControlFace = {
   text: 'Play' | 'Pause' | 'Replay';
   name: string;
@@ -21,7 +22,7 @@ const PAUSE: ControlFace = { text: 'Pause', name: 'Pause demo', act: (player) =>
 const REPLAY: ControlFace = {
   text: 'Replay',
   name: 'Replay demo',
-  act: (player) => player.replay(),
+  act: (player) => player.replay?.(),
 };
 
 /** What the control says and does in each status. */
@@ -33,7 +34,7 @@ const FACES: Record<Exclude<DemoStatus, 'still'>, ControlFace> = {
   done: REPLAY,
 };
 
-/** The Pause, Play or Replay button for `player`. */
+/** The Pause and Play button for `player`, with Replay when the player supplies it. */
 export function DemoControl({
   player,
   className,
@@ -43,7 +44,7 @@ export function DemoControl({
   className?: string;
   labels?: { Play?: string; Pause?: string; Replay?: string };
 }) {
-  if (player.status === 'still') return null;
+  if (player.status === 'still' || (player.status === 'done' && !player.replay)) return null;
   const face = FACES[player.status];
   return (
     <button

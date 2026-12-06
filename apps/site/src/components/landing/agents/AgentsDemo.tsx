@@ -15,9 +15,8 @@
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
-import { DemoStill, STACKED_QUERY, useMediaQuery, useMotionGate } from '../../../demo';
-import { track } from '../../../lib/analytics';
-import { Events } from '../../../lib/events';
+import { DemoStill, reportDemo, STACKED_QUERY, useMediaQuery, useMotionGate } from '../../../demo';
+import { AGENTS_DEMO_ID } from '../../../landing/agents';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';
@@ -97,13 +96,7 @@ export function AgentsDemo({ children }: AgentsDemoProps) {
             labels={AGENTS_LABELS}
             renderToolBody={renderSessionBody}
             stage={stage}
-            onComplete={() =>
-              track(Events.demoInteracted, {
-                demo: 'landing/agents',
-                page: location.pathname,
-                action: 'done',
-              })
-            }
+            onComplete={() => reportDemo(AGENTS_DEMO_ID, { kind: 'done' })}
           />
           {stacked ? (
             <div className="agents-start-transcript">
