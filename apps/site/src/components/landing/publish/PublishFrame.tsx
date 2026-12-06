@@ -7,7 +7,8 @@
  * With motion on, the pointer or tap ring plays the presets once the frame
  * is half in view, dragging the edge where there is room. With a draggable
  * edge the run finishes at Desktop; without an edge it finishes at the resting
- * preset. Reduced motion rests at the widest preset that fits the column.
+ * preset. Gaining or losing the edge ends a run and rebuilds its player for
+ * the column. Reduced motion rests at the widest preset that fits the column.
  *
  * Server render, before hydration and without JavaScript: the static Desktop
  * SVG (children), scaled to the column, with no toggle. If the live chart fails
@@ -133,9 +134,11 @@ export function PublishFrame({
     if (start) setChosen(clamp(Math.round(start.width + offset), narrowest.width, widest));
   };
 
-  // The player keeps its initial script, including its drag target, through a resize.
-  const scriptEdge = useRef<boolean | null>(null);
-  if (available !== null) scriptEdge.current ??= edge;
+  // Hold the player until its script matches the measured column's edge.
+  const [scriptEdge, setScriptEdge] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (available !== null && scriptEdge !== edge) setScriptEdge(edge);
+  }, [available, edge, scriptEdge]);
   const readerOwned = useRef(false);
   useLayoutEffect(() => {
     const root = frame.current;
@@ -148,9 +151,11 @@ export function PublishFrame({
   const handlers: DemoHandlers = {
     reset: () => {
       readerOwned.current = false;
+      dragStart.current = null;
       setChosen(largest.width);
     },
     showEnd: () => {
+      dragStart.current = null;
       setChosen(endWidth);
     },
     drag: ({ x, complete }) => {
@@ -160,23 +165,19 @@ export function PublishFrame({
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(
-    frame,
-    publishScript(scriptEdge.current ?? false, endLabel),
-    handlers,
-    {
-      label: 'publish',
-      dock: { stageRef: stage, docked: available === null ? null : false },
-    },
-  );
-  // A timeline keeps its initial targets. Finish for the current edge after a resize,
-  // but leave the reader's own selection alone when their input ended the run.
+  const player = useDemoPointer(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
+    label: 'publish',
+    dock: { stageRef: stage, docked: scriptEdge === null || scriptEdge !== edge ? null : false },
+  });
+  // Rebuilding a completed player leaves its width untouched. Follow the column's
+  // end state unless the reader has taken over.
   useEffect(() => {
     if (player.status === 'done' && !readerOwned.current) setChosen(endWidth);
   }, [player.status, endWidth]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    readerOwned.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragStart.current = { width: shownWidth(), x: event.clientX };
   };
@@ -188,6 +189,7 @@ export function PublishFrame({
     dragStart.current = null;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    readerOwned.current = true;
     const step = event.shiftKey ? KEY_STEP_PX * 5 : KEY_STEP_PX;
     const next: Record<string, number> = {
       ArrowLeft: shownWidth() - step,
@@ -238,7 +240,7 @@ export function PublishFrame({
           <div className="publish-device" style={{ width: `${width}px`, zoom }}>
             <div ref={host} className="publish-chart" />
           </div>
-          {controls && (edge || (player.playing && scriptEdge.current)) ? (
+          {controls && edge ? (
             <div
               role="slider"
               tabIndex={0}

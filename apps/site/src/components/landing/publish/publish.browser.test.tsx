@@ -9,7 +9,7 @@
  * shown until then.
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { PUBLISH_DRAG_PX, PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
@@ -127,6 +127,38 @@ function recordReadouts(label = MAIN): string[] {
   observer.observe(document.body, { subtree: true, childList: true, characterData: true });
   onTestFinished(() => observer.disconnect());
   return shown;
+}
+
+/** Records the frame's accessible slider presence without consecutive repeats. */
+function recordSliders(): boolean[] {
+  const { region } = frame();
+  const shown: boolean[] = [];
+  const record = () => {
+    const present = region.getByRole('slider').query() !== null;
+    if (shown.at(-1) !== present) shown.push(present);
+  };
+  record();
+  const observer = new MutationObserver(record);
+  observer.observe(region.element(), { subtree: true, childList: true, attributes: true });
+  onTestFinished(() => observer.disconnect());
+  return shown;
+}
+
+/** Drags a finger across the edge through Chromium's native touch input. */
+async function touchDrag(element: Element, by: number) {
+  const outer = window.frameElement?.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  const x = (outer?.left ?? 0) + box.left + box.width / 2;
+  const y = (outer?.top ?? 0) + box.top + box.height / 2;
+  const session = cdp();
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 4; step++) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + (by * step) / 4, y }],
+    });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 // Wide enough that the column holds Desktop's 1280 px unscaled, as on a desktop monitor.
@@ -326,7 +358,7 @@ describe('the publish frame', () => {
   it.each([
     { from: 375, to: 1280, end: 'Desktop, 1280 px wide', width: 1280 },
     { from: 1280, to: 375, end: 'Phone, 320 px wide', width: 320 },
-  ])('crossing from $from to $to mid-run ends in the new column’s state for its edge', async ({
+  ])('crossing from $from to $to mid-run ends immediately in the new column’s state for its edge', async ({
     from,
     to,
     end,
@@ -348,11 +380,9 @@ describe('the publish frame', () => {
     const pause = region.getByRole('button', { name: 'Pause demo' });
     (pause.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
+    await expect.element(region.getByRole('button', { name: 'Play demo' })).toBeVisible();
     await page.viewport(to, 812);
-    const play = region.getByRole('button', { name: 'Play demo' });
-    (play.element() as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
-    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.poll(() => chartWidth()).toBe(width);
     await expect.element(readout).toHaveTextContent(end);
     expect(error).not.toHaveBeenCalled();
@@ -382,6 +412,106 @@ describe('the publish frame', () => {
     if (to === 375) expect(completed).toEqual(PHONE_STATE);
   });
 
+  it('a touch drag after playback keeps its custom width across the edge threshold and back', async () => {
+    await page.viewport(1280, 900);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div className="page-container">
+        <Frame />
+      </div>,
+    );
+    const { region, edge, readout } = frame();
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(edge).toBeVisible();
+    const custom = edgeValues().now - 200;
+    await touchDrag(edge.element(), -200);
+    await expect.element(readout).toHaveTextContent(`Custom, ${custom} px wide`);
+    await expect.poll(() => chartWidth()).toBe(custom);
+    expect(checked()).toEqual([false, false, false]);
+
+    await page.viewport(375, 812);
+    await expect.element(edge).not.toBeInTheDocument();
+    await expect.element(readout).toHaveTextContent(`Custom, ${custom} px wide`);
+    await expect.poll(() => chartWidth()).toBe(custom);
+    expect(checked()).toEqual([false, false, false]);
+    await page.viewport(1280, 900);
+    await expect.element(edge).toBeVisible();
+    await expect.element(readout).toHaveTextContent(`Custom, ${custom} px wide`);
+    await expect.poll(() => chartWidth()).toBe(custom);
+    expect(checked()).toEqual([false, false, false]);
+  });
+
+  it('after narrowing a measured wide column, Replay uses the no-edge script without exposing a slider', async () => {
+    await page.viewport(1280, 900);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div className="page-container">
+        <Frame />
+      </div>,
+    );
+    const { region, edge, readout } = frame();
+    const error = vi.spyOn(console, 'error');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(edge).toBeVisible();
+    await page.viewport(375, 812);
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    const shown = recordReadouts();
+    const sliders = recordSliders();
+    (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    expect(shown).toEqual([
+      'Phone, 320 px wide',
+      'Desktop, 1280 px wide',
+      'Tablet, 768 px wide',
+      'Phone, 320 px wide',
+    ]);
+    expect(sliders).toEqual([false]);
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('after widening a measured narrow column, Replay uses the edge script ending on Desktop', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div className="page-container">
+        <Frame />
+      </div>,
+    );
+    const { region, edge, readout } = frame();
+    const error = vi.spyOn(console, 'error');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    await page.viewport(1280, 900);
+    await expect.element(edge).toBeVisible();
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.poll(() => chartWidth()).toBe(1280);
+    const desktop = await widthState();
+    const shown = recordReadouts();
+    (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    const custom = shown.filter((text) => text.startsWith('Custom'));
+    expect(shown).toEqual([
+      'Desktop, 1280 px wide',
+      'Tablet, 768 px wide',
+      'Phone, 320 px wide',
+      ...custom,
+      'Desktop, 1280 px wide',
+    ]);
+    const dragged = custom.map((text) => Number(/(\d+) px/.exec(text)?.[1]));
+    expect(dragged.length).toBeGreaterThan(5);
+    expect(dragged).toEqual([...dragged].sort((a, b) => a - b));
+    expect(dragged.at(-1)).toBe(320 + PUBLISH_DRAG_PX);
+    await expect.poll(() => widthState()).toEqual(desktop);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it('a reader taking over a narrow run keeps their selected preset', async () => {
     await page.viewport(375, 812);
     browserMatches(COARSE_POINTER_QUERY, true);
@@ -389,12 +519,12 @@ describe('the publish frame', () => {
     await render(<Frame />);
     const { region, readout } = frame();
     await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
-    (region.getByRole('radio', { name: 'Tablet' }).element() as HTMLElement).focus();
+    (region.getByRole('radio', { name: 'Phone' }).element() as HTMLElement).focus();
     await userEvent.keyboard(' ');
     await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
-    await expect.poll(() => chartWidth()).toBe(768);
-    expect(checked()).toEqual([false, true, false]);
+    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
+    await expect.poll(() => chartWidth()).toBe(320);
+    expect(checked()).toEqual([true, false, false]);
 
     (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
