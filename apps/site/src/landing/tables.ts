@@ -142,3 +142,6 @@ export const TABLES_SCRIPT: readonly DemoStep[] = [
   click({ role: 'button', name: tableControlName.sort(SORT_COLUMN.label) }),
   settle(),
 ];
+
+/** Registry metadata; landing scripts have one implicit chapter. */
+export const tablesMeta = { title: 'Search and sort a table', chapters: [] };

@@ -6,9 +6,6 @@
  * filter has landed when the input it typed into has been replaced.
  */
 
-/** How long to wait for OpenChart's filter before carrying on regardless. */
-const FILTER_DEADLINE_MS = 1500;
-
 /** Sets the search to `text` and tells OpenChart, as a reader's keystroke would. */
 export function enterSearch(input: HTMLInputElement, text: string): void {
   input.value = text;
@@ -16,22 +13,25 @@ export function enterSearch(input: HTMLInputElement, text: string): void {
 }
 
 /**
- * Resolves once `typedInto` has left the page (OpenChart redrew the table
- * with the filter applied), or after the deadline, so a table that was
- * destroyed meanwhile can't hold the demo forever.
+ * Resolves when OpenChart replaces the input. The player's settle deadline owns
+ * the timeout on its pausable clock; abort releases the observer on reset or removal.
  */
-export function whenFiltered(host: HTMLElement, typedInto: HTMLInputElement): Promise<void> {
-  if (!typedInto.isConnected) return Promise.resolve();
+export function whenFiltered(
+  host: HTMLElement,
+  typedInto: HTMLInputElement,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!typedInto.isConnected || signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const finish = () => {
       observer.disconnect();
-      clearTimeout(deadline);
+      signal.removeEventListener('abort', finish);
       resolve();
     };
     const observer = new MutationObserver(() => {
       if (!typedInto.isConnected) finish();
     });
-    const deadline = setTimeout(finish, FILTER_DEADLINE_MS);
+    signal.addEventListener('abort', finish, { once: true });
     observer.observe(host, { childList: true, subtree: true });
   });
 }

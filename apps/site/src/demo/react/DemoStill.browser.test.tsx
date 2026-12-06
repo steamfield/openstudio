@@ -87,3 +87,15 @@ it('selects a chapter still without adding sizing styles or another image role',
     '<div class="demo-fallback"><svg role="img" aria-label="Third"></svg></div>',
   );
 });
+
+it('adds placement classes to the fallback itself without changing its children', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToString(
+    <DemoStill variant="publish" className="publish-fallback-phone">
+      <svg role="img" aria-label="Phone chart" />
+    </DemoStill>,
+  );
+  expect(within(host).getByRole('img', { name: 'Phone chart' }).parentElement?.outerHTML).toBe(
+    '<div class="publish-fallback publish-fallback-phone"><svg role="img" aria-label="Phone chart"></svg></div>',
+  );
+});

@@ -144,6 +144,16 @@ function underTheMouse(element: HTMLElement): boolean {
  * lets the mouse through to the chart.
  */
 async function press(element: HTMLElement): Promise<void> {
+  if (element instanceof HTMLInputElement && ['radio', 'checkbox'].includes(element.type)) {
+    const label = element.labels?.[0];
+    if (label) {
+      await userEvent.click(label);
+      return;
+    }
+    element.focus();
+    await userEvent.keyboard(' ');
+    return;
+  }
   if (underTheMouse(element)) {
     await userEvent.click(element);
     return;

@@ -14,29 +14,37 @@
  * would draw every row and filter them a moment later.
  */
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
   chartHeightStyle,
   DemoControl,
   type DemoHandlers,
   DemoPlaybar,
   DemoPointer,
+  DemoStill,
   STACKED_QUERY,
   StillNote,
   useDemo,
+  useDemoProject,
   useHydrated,
   useLiveChart,
   useMediaQuery,
 } from '../../../demo';
 import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
-import { specFor } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { enterSearch, whenFiltered } from './table-search';
-import { END_PROJECT, START_PROJECT } from './table-states';
+import { end, start } from './table-states';
 import '../../../demo/styles/demo-still.css';
 import './tables-desk.css';
 
-/** Which of the two orders the table's spec gives: the script's start or its end. */
-type Phase = 'start' | 'end';
+const projectOptions = {
+  start,
+  end,
+  context: () => demoContext('tables'),
+  // OpenChart owns search and sorting; neither is a project text draft.
+  fieldCall: () => null,
+  fieldValue: () => undefined,
+};
 
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function TablesDemo({ children }: { children?: ReactNode }) {
@@ -44,37 +52,37 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
-  const [phase, setPhase] = useState<Phase>('end');
-  const spec = useMemo(() => specFor(phase === 'start' ? START_PROJECT : END_PROJECT), [phase]);
+  const project = useDemoProject(projectOptions);
+  const spec = useMemo(() => specFor(project.project), [project.project]);
   // Drawn before the figure's entrance, so the reader never sees the still: it
   // is drawn at a fixed width, and the live table fills the figure at any width.
   const live = useLiveChart(hostRef, spec, { label: 'tables', waitForEntrance: false });
   const { chart } = live;
   // The input the script last typed into, until OpenChart's filter has landed.
   const typedInto = useRef<HTMLInputElement | null>(null);
-  // The phase whose spec change a replay waits for, so the rows enter once.
-  const replayAfter = useRef<Phase | null>(null);
+  // Replay the replacement project once its spec has reached the mount.
+  const replayAfter = useRef<typeof project.project | null>(null);
+  const searchWait = useRef<AbortController | null>(null);
+  useEffect(() => () => searchWait.current?.abort(), []);
 
-  // Runs after useLiveChart has drawn the phase's spec, so the remount starts from it.
+  // Runs after useLiveChart applies the replacement project to the mount.
   useEffect(() => {
-    if (replayAfter.current !== phase) return;
+    if (!replayAfter.current || replayAfter.current === project.project) return;
     replayAfter.current = null;
     chart.current?.replay();
-  }, [phase, chart]);
+  }, [project.project, chart]);
 
-  /** Shows `next`'s order with the reader's search and sort cleared, by remounting the table. */
-  const show = (next: Phase) => {
+  /** Replays the table after the new project's sort has drawn, clearing reader search. */
+  const show = (replace: () => void) => {
+    searchWait.current?.abort();
     typedInto.current = null;
-    if (phase === next) chart.current?.replay();
-    else {
-      replayAfter.current = next;
-      setPhase(next);
-    }
+    replayAfter.current = project.project;
+    replace();
   };
 
   const handlers: DemoHandlers = {
-    reset: () => show('start'),
-    showEnd: () => show('end'),
+    reset: () => show(project.reset),
+    showEnd: () => show(project.showEnd),
     type: ({ element, text }) => {
       if (!(element instanceof HTMLInputElement)) return;
       enterSearch(element, text);
@@ -83,13 +91,21 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
     settle: async () => {
       const host = hostRef.current;
       const typed = typedInto.current;
-      if (host && typed) await whenFiltered(host, typed);
+      if (host && typed) {
+        const waiting = new AbortController();
+        searchWait.current?.abort();
+        searchWait.current = waiting;
+        await whenFiltered(host, typed, waiting.signal);
+        if (waiting.signal.aborted) return;
+        searchWait.current = null;
+      }
       typedInto.current = null;
       await live.settle();
     },
   };
   const docked = useMediaQuery(STACKED_QUERY, false);
   const player = useDemo(rootRef, TABLES_SCRIPT, handlers, {
+    id: 'landing/tables',
     label: 'tables',
     dock: { stageRef, docked },
   });
@@ -98,7 +114,7 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
   return (
     <div ref={rootRef} className="tables-desk" style={chartHeightStyle(TABLE_SIZES)}>
       <div ref={stageRef} className="demo-stage">
-        {drawn ? null : <div className="demo-fallback">{children}</div>}
+        {drawn ? null : <DemoStill variant="demo">{children}</DemoStill>}
         <div ref={hostRef} className="tables-host demo-live" data-drawn={drawn ? '' : undefined} />
         <StillNote failed={live.state === 'failed'} />
         <DemoPlaybar player={player} />

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 export type DemoStillProps = {
   variant?: 'desk' | 'data' | 'demo' | 'publish';
   state?: 'start' | 'end';
+  className?: string;
   children?: ReactNode;
   /** React callers can supply chapter stills; Astro serialization is left to phase 3. */
   stills?: Readonly<Record<number, ReactNode>>;
@@ -18,12 +19,13 @@ const CLASSES = {
 export function DemoStill({
   variant = 'demo',
   state,
+  className,
   children,
   stills,
   chapterIndex = 0,
 }: DemoStillProps) {
   return (
-    <div className={CLASSES[variant]} data-state={state}>
+    <div className={[CLASSES[variant], className].filter(Boolean).join(' ')} data-state={state}>
       {stills?.[chapterIndex] ?? children}
     </div>
   );

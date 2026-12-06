@@ -225,7 +225,13 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         if (takeover === 'key') {
           focus(live);
           await userEvent.keyboard('{Shift}');
-        } else await userEvent.click(live);
+        } else {
+          const label =
+            live instanceof HTMLInputElement && ['radio', 'checkbox'].includes(live.type)
+              ? live.labels?.[0]
+              : null;
+          await userEvent.click(label ?? live);
+        }
         expect(control(view, 'Replay').query()).not.toBeNull();
         const edited = harness.edited(view.read());
         await view.edit();
