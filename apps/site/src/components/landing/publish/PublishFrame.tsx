@@ -16,6 +16,7 @@
  * nothing.
  */
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -120,6 +121,14 @@ export function PublishFrame({
   const width = chosen ?? resting.width;
   const preset = widths.find((option) => option.width === width);
   const zoom = fitZoom(width, room);
+  const heightStyle: CSSProperties & { '--publish-reserved-height': string } = {
+    '--publish-reserved-height': `max(${widths
+      .map(
+        ({ width, height }) =>
+          `min(${height + FRAME_BORDER_PX}px, calc(100cqi * ${(height + FRAME_BORDER_PX) / (width + FRAME_BORDER_PX)}))`,
+      )
+      .join(', ')})`,
+  };
   const spec = useMemo(() => specFor(project, { width }), [project, width]);
   const live = useLiveChart(host, spec, { label: 'publish' });
   const showFallback = !hydrated || live.state !== 'drawn';
@@ -206,7 +215,7 @@ export function PublishFrame({
   };
 
   return (
-    <section ref={frame} className="publish-frame" aria-label={frameLabel}>
+    <section ref={frame} className="publish-frame" aria-label={frameLabel} style={heightStyle}>
       {controls ? (
         <div className="publish-toolbar">
           <div role="radiogroup" aria-label={groupLabel} className="publish-widths">
@@ -229,7 +238,9 @@ export function PublishFrame({
             <DemoControl player={player} />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="publish-toolbar-reserve" aria-hidden="true" />
+      )}
       <div
         ref={stage}
         className="publish-stage"

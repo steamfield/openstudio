@@ -1,4 +1,4 @@
-/*
+/**
  * The data demo: tabs on an ink rule (the current one takes the 2px accent
  * rule, DESIGN.md Tabs), then the controls (paste box, suggestions, text
  * fields) in one column with the chart's paper beside them from 1024px, its
@@ -138,6 +138,29 @@
 
   .data-title .data-field {
     @apply w-full;
+  }
+
+  /* The same paper and field boxes hold the empty, drawing and completed states. */
+  @media (width < 64rem) and (scripting: enabled) {
+    .data-demo[data-reserving] .data-columns {
+      @apply min-h-12;
+    }
+
+    .data-output {
+      min-height: calc(42rem + var(--demo-bar-room, 0px));
+    }
+
+    .data-paper {
+      @apply h-168;
+    }
+
+    .data-still {
+      @apply absolute inset-4;
+    }
+
+    .data-fields[data-placeholder] {
+      @apply invisible min-h-62.5;
+    }
   }
 
   .data-paper {

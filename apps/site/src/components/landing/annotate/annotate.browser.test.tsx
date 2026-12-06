@@ -433,7 +433,12 @@ describe('the stacked annotate desk', () => {
     const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
     await expect.element(liveChart(island)).toBeInTheDocument();
     const box = chartSvg(chartImage.element()).getBoundingClientRect();
-    window.scrollTo({ top: window.scrollY + box.top + box.height * 0.6, behavior: 'instant' });
+    const stage = island.getByRole('group', { name: 'Demo controls' }).element().parentElement;
+    if (!stage) throw new Error('The annotate bar has no stage.');
+    window.scrollTo({
+      top: window.scrollY + box.top + stage.getBoundingClientRect().height * 0.6,
+      behavior: 'instant',
+    });
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await vi.advanceTimersByTimeAsync(2000);
@@ -442,12 +447,8 @@ describe('the stacked annotate desk', () => {
     const before = chartSvg(chartImage.element()).getBoundingClientRect();
     expect(before.top).toBeLessThan(0);
     expect(before.bottom).toBeLessThan(before.height / 2);
-    // The watched block includes the bar as well as the chart.
-    const barHeight = island
-      .getByRole('group', { name: 'Demo controls' })
-      .element()
-      .getBoundingClientRect().height;
-    const halfStage = (before.height + barHeight) / 2;
+    // The watched block includes the chart's reserved room and its bar.
+    const halfStage = stage.getBoundingClientRect().height / 2;
     window.scrollTo({
       top: window.scrollY + before.top - window.innerHeight + halfStage + 2,
       behavior: 'instant',

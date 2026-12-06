@@ -1,4 +1,4 @@
-/*
+/**
  * The hero desk: the chart's paper on the `panel` desk, and the inspector
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
@@ -25,6 +25,7 @@
   }
 
   .desk-paper {
+    --desk-figure-height: var(--desk-height-narrow);
     @apply bg-canvas border-line relative m-3 min-w-0 border p-3;
   }
 
@@ -73,11 +74,23 @@
     @apply -mx-3 -mb-3 mt-3;
   }
 
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @container (width < 56.25rem) {
+      .desk-paper {
+        min-height: calc(var(--desk-figure-height) + 1.625rem + var(--demo-playbar-height));
+      }
+    }
+  }
+
   .desk-side {
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
 
   @container (min-width: 40.75rem) {
+    .desk-paper {
+      --desk-figure-height: var(--desk-height-wide);
+    }
+
     .desk-chart-slot,
     .desk-still {
       @apply h-(--desk-height-wide);

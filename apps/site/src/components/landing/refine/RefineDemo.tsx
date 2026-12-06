@@ -51,6 +51,8 @@ function readParts(stage: HTMLElement, svg: SVGSVGElement | null): Record<string
   return measureParts(stage, svg, PARTS);
 }
 
+import './refine.css';
+
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -104,9 +106,10 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
+  const docked = useMediaQuery('(max-width: 1023.98px)', false);
   const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
-    dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) },
+    dock: { stageRef, docked },
   });
 
   const targets: PartTarget[] = PARTS.flatMap((part) => {
@@ -117,33 +120,35 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   });
 
   return (
-    <DemoDesk
-      rootRef={rootRef}
-      stageRef={stageRef}
-      hostRef={hostRef}
-      sizes={REFINE_CHART_SIZES}
-      hydrated={hydrated}
-      chartState={live.state}
-      drawnHeight={drawnHeight}
-      targets={targets}
-      panelLabel={refineCopy.panelLabel}
-      fields={
-        <RefineFields
-          project={history.project}
-          selected={selected}
-          draft={draft}
-          refusal={refusal}
-          disabled={!hydrated}
-          onDraft={refine.draft}
-          onCommit={refine.commit}
-          onHighlight={refine.toggleHighlight}
-        />
-      }
-      undoLabel={undoLabel(history)}
-      onUndo={refine.undo}
-      player={player}
-    >
-      {children}
-    </DemoDesk>
+    <div className="refine-demo">
+      <DemoDesk
+        rootRef={rootRef}
+        stageRef={stageRef}
+        hostRef={hostRef}
+        sizes={REFINE_CHART_SIZES}
+        hydrated={hydrated}
+        chartState={live.state}
+        drawnHeight={drawnHeight}
+        targets={targets}
+        panelLabel={refineCopy.panelLabel}
+        fields={
+          <RefineFields
+            project={history.project}
+            selected={selected}
+            draft={draft}
+            refusal={refusal}
+            disabled={!hydrated}
+            onDraft={refine.draft}
+            onCommit={refine.commit}
+            onHighlight={refine.toggleHighlight}
+          />
+        }
+        undoLabel={undoLabel(history)}
+        onUndo={refine.undo}
+        player={player}
+      >
+        {children}
+      </DemoDesk>
+    </div>
   );
 }

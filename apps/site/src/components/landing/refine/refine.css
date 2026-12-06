@@ -1,0 +1,25 @@
+/** The stacked refine desk holds one chart box and one inspector box throughout playback. */
+@reference "../../../styles/global.css";
+
+@layer components {
+  @media (width < 64rem) and (scripting: enabled) {
+    .refine-demo .demo-stage {
+      --demo-chart-room: var(--demo-drawn-narrow);
+      height: calc(var(--demo-chart-room) + var(--demo-bar-room, 0px));
+    }
+
+    .refine-demo .demo-panel {
+      @apply h-56;
+    }
+
+    .refine-demo .demo-actions {
+      @apply min-h-21;
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (scripting: enabled) {
+    .refine-demo .demo-stage {
+      --demo-chart-room: var(--demo-drawn-wide);
+    }
+  }
+}

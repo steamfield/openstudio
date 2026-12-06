@@ -1,4 +1,4 @@
-/*
+/**
  * The themes carousel (ThemesCarousel.tsx). From 64rem the three renders stand
  * side by side on one baseline and the theme in focus takes most of the row;
  * the frames grow and shrink, and each SVG fills its frame's width, so a
@@ -113,6 +113,28 @@
   @media (pointer: coarse) {
     .btn.themes-pause {
       @apply h-11;
+    }
+  }
+
+  @media (width < 64rem) and (scripting: enabled) {
+    .themes-stage {
+      height: calc(min(100cqi, 640px) * var(--themes-narrow-aspect) + 15rem);
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (scripting: enabled) {
+    .themes-stage {
+      height: calc(min(100cqi, 640px) * var(--themes-aspect) + 15rem);
+    }
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .themes-carousel {
+      @apply pb-17;
+    }
+
+    .themes-controls {
+      @apply -mb-17;
     }
   }
 

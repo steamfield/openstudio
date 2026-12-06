@@ -1,4 +1,4 @@
-/*
+/**
  * The publish section: the preview frame with its width toggle and draggable
  * right edge, then the
  * downloads and the Embed folder side by side from 1024px. The toggle marks the
@@ -12,6 +12,29 @@
   /* The demo pointer is placed against the frame. */
   .publish-frame {
     @apply relative;
+  }
+
+  .publish-toolbar-reserve {
+    @apply hidden;
+  }
+
+  /* The preview and toolbar keep their full run's room before either hydrates. */
+  @media (width < 64rem) and (scripting: enabled) {
+    .publish-frame {
+      @apply @container;
+    }
+
+    .publish-toolbar-reserve {
+      @apply block h-25;
+    }
+
+    .publish-toolbar {
+      @apply h-21;
+    }
+
+    .publish-stage {
+      height: var(--publish-reserved-height);
+    }
   }
 
   .publish-toolbar {

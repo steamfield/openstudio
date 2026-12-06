@@ -40,6 +40,8 @@ import { useNoteDrag } from './use-note-drag';
 /** The companies, in the sample's order. */
 const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
+import './annotate.css';
+
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -100,9 +102,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
+  const docked = useMediaQuery('(max-width: 1023.98px)', false);
   const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, {
     label: 'annotate',
-    dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) },
+    dock: { stageRef, docked },
   });
   const drag = useNoteDrag({
     chart,
@@ -140,34 +143,36 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <DemoDesk
-      rootRef={rootRef}
-      stageRef={stageRef}
-      hostRef={hostRef}
-      sizes={ANNOTATE_CHART_SIZES}
-      hydrated={hydrated}
-      chartState={live.state}
-      drawnHeight={drawnHeight}
-      targets={targets}
-      panelLabel={annotateCopy.panelLabel}
-      fields={
-        <AnnotateFields
-          series={SERIES}
-          highlighted={highlightedSeries(history.project)}
-          note={note}
-          draft={draft}
-          refusal={refusal}
-          disabled={!hydrated}
-          onHighlight={annotate.toggleHighlight}
-          onDraft={annotate.draft}
-          onCommit={annotate.commitText}
-        />
-      }
-      undoLabel={undoLabel(history)}
-      onUndo={annotate.undo}
-      player={player}
-    >
-      {children}
-    </DemoDesk>
+    <div className="annotate-demo">
+      <DemoDesk
+        rootRef={rootRef}
+        stageRef={stageRef}
+        hostRef={hostRef}
+        sizes={ANNOTATE_CHART_SIZES}
+        hydrated={hydrated}
+        chartState={live.state}
+        drawnHeight={drawnHeight}
+        targets={targets}
+        panelLabel={annotateCopy.panelLabel}
+        fields={
+          <AnnotateFields
+            series={SERIES}
+            highlighted={highlightedSeries(history.project)}
+            note={note}
+            draft={draft}
+            refusal={refusal}
+            disabled={!hydrated}
+            onHighlight={annotate.toggleHighlight}
+            onDraft={annotate.draft}
+            onCommit={annotate.commitText}
+          />
+        }
+        undoLabel={undoLabel(history)}
+        onUndo={annotate.undo}
+        player={player}
+      >
+        {children}
+      </DemoDesk>
+    </div>
   );
 }

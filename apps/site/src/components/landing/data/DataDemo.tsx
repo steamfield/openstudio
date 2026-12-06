@@ -69,8 +69,8 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);
-  // Keep the completed run still too; the reader's next edit releases its measured room.
-  const [reserveSpace, setReserveSpace] = useState(false);
+  // The server and the completed run hold the same room until the reader edits.
+  const [reserveSpace, setReserveSpace] = useState(true);
   const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
   const chart = useMemo(
@@ -161,7 +161,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   );
 
   return (
-    <div ref={root} className="data-demo">
+    <div ref={root} className="data-demo" data-reserving={reserveSpace ? '' : undefined}>
       <div className="data-head">
         <Tabs
           tabs={TABS}

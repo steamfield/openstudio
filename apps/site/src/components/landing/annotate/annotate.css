@@ -1,0 +1,25 @@
+/** The stacked annotate desk holds one chart box and one inspector box throughout playback. */
+@reference "../../../styles/global.css";
+
+@layer components {
+  @media (width < 64rem) and (scripting: enabled) {
+    .annotate-demo .demo-stage {
+      --demo-chart-room: var(--demo-drawn-narrow);
+      height: calc(var(--demo-chart-room) + var(--demo-bar-room, 0px));
+    }
+
+    .annotate-demo .demo-panel {
+      @apply h-96;
+    }
+
+    .annotate-demo .demo-actions {
+      @apply min-h-21;
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (scripting: enabled) {
+    .annotate-demo .demo-stage {
+      --demo-chart-room: var(--demo-drawn-wide);
+    }
+  }
+}

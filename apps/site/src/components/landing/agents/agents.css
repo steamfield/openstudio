@@ -63,6 +63,46 @@
     @apply mt-8 lg:mt-0;
   }
 
+  /* The finished transcript occupies the live chat's header, transcript and composer. */
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .agents-demo {
+      --agents-header-height: 2.625rem;
+    }
+
+    .agents-session[data-part="agent-demo"] {
+      grid-template-rows: var(--agents-header-height) 8rem 3.375rem auto;
+    }
+
+    .agents-session > [data-part="header"] {
+      grid-row: 1;
+    }
+
+    .agents-session > [data-part="transcript"] {
+      grid-row: 2;
+    }
+
+    .agents-session > [data-part="composer"] {
+      grid-row: 3;
+    }
+
+    .agents-session > [data-part="stage"] {
+      grid-row: 4;
+    }
+
+    .agents-session:not([data-part="agent-demo"]) > [data-static] {
+      @apply flex flex-col justify-end;
+      height: calc(var(--agents-header-height) + 8rem + 3.375rem);
+    }
+  }
+
+  @media (width < 64rem) and (pointer: coarse) and (prefers-reduced-motion: no-preference) and (
+      scripting: enabled
+    ) {
+    .agents-demo {
+      --agents-header-height: 4.375rem;
+    }
+  }
+
   @media (min-width: 64rem) {
     .agents-demo {
       --sf-demo-height: 30rem;

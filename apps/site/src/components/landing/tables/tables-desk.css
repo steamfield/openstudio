@@ -1,8 +1,8 @@
-/*
+/**
  * The tables demo: OpenChart's table across the figure, with the demo control
  * below it from 1024px. Below 1024px the control is in the stage's playbar and
- * .tables-actions is empty. The table sizes its own height from its rows, so
- * the host has none. Nothing here styles what OpenChart draws; the stage and
+ * .tables-actions is empty. The stacked host holds the unfiltered table's
+ * minimum height while search hides rows. Nothing here styles what OpenChart draws; the stage and
  * its stills are shared/demo-still.css.
  */
 @reference "../../../styles/global.css";
@@ -10,6 +10,22 @@
 @layer components {
   .tables-desk {
     @apply relative flex flex-col gap-4;
+  }
+
+  @media (width < 64rem) {
+    .tables-desk > .demo-stage {
+      min-height: calc(var(--demo-drawn-narrow) + var(--demo-bar-room, 0px));
+    }
+
+    .tables-host {
+      @apply min-h-(--demo-drawn-narrow) sm:min-h-(--demo-drawn-wide);
+    }
+  }
+
+  @media (40rem <= width < 64rem) {
+    .tables-desk > .demo-stage {
+      min-height: calc(var(--demo-drawn-wide) + var(--demo-bar-room, 0px));
+    }
   }
 
   .tables-host {

@@ -46,6 +46,8 @@ type Props = {
   themes: readonly ThemeLabel[];
   /** The tallest wide render's height over its width, so the stage keeps one height as focus moves. */
   aspect: number;
+  /** The tallest phone render's aspect, for the stacked stage. */
+  narrowAspect?: number;
   /** Milliseconds each theme stays in focus. */
   interval?: number;
   slide0?: ReactNode;
@@ -72,9 +74,11 @@ function useOnScreen(element: RefObject<HTMLElement | null>): boolean {
   return onScreen;
 }
 
+/** The three theme frames and their playback control. */
 export function ThemesCarousel({
   themes,
   aspect,
+  narrowAspect = aspect,
   interval = THEMES_INTERVAL,
   slide0,
   slide1,
@@ -101,6 +105,7 @@ export function ThemesCarousel({
   const style = {
     '--themes-interval': `${interval}ms`,
     '--themes-aspect': aspect,
+    '--themes-narrow-aspect': narrowAspect,
   } as CSSProperties;
 
   return (
