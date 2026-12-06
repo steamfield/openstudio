@@ -82,7 +82,7 @@ const TAG_ROLES: Record<string, string> = {
 };
 
 /** The element's role: its explicit `role` attribute's first token, else the one HTML implies. */
-function roleOf(element: Element): string | null {
+export function roleOf(element: Element): string | null {
   const explicit = element.getAttribute('role')?.trim().split(/\s+/)[0];
   if (explicit) return explicit;
   const tag = element.localName;
@@ -120,6 +120,8 @@ function isHidden(element: Element, root: Element): boolean {
 function textOf(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
   if (!(node instanceof Element) || node.getAttribute('aria-hidden') === 'true') return '';
+  // A field's content is its value, not part of the surrounding label.
+  if (node.localName === 'textarea') return '';
   const label = node.getAttribute('aria-label');
   if (label) return label;
   if (node.localName === 'img') return node.getAttribute('alt') ?? '';
@@ -153,6 +155,11 @@ function nameOf(element: Element, role: string): string {
   return normalize(element.getAttribute('title') ?? '');
 }
 
+/** The accessible name a caption and a script target share. */
+export function accessibleName(element: Element): string {
+  return nameOf(element, roleOf(element) ?? '');
+}
+
 /** True when `name` is the target's name: equal to its string, or matching its pattern. */
 function nameMatches(name: string, wanted: string | RegExp): boolean {
   if (typeof wanted === 'string') return name === normalize(wanted);
@@ -174,6 +181,7 @@ function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
 /**
  * The one element in `root` with the target's role and name. Throws a
  * DemoTargetError naming the target when there is none or more than one.
+ * @throws {DemoTargetError} The target is missing or ambiguous.
  */
 export function resolveTarget(root: Element, target: DemoTarget): HTMLElement {
   const found = queryAllTargets(root, target);

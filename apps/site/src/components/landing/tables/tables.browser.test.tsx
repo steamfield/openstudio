@@ -2,16 +2,18 @@
  * The tables demo in Chromium, with the real table drawn by OpenChart through
  * `mountVisualization`, and OpenChart's own search and sorting. Reduced motion
  * leaves the island to the reader as it loads; a coarse pointer runs the
- * player's beats through Play at the page's own pace.
+ * player's beats automatically at the page's own pace.
  */
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { TABLES_SCRIPT } from '../../../landing/tables';
 import { staticSvg } from '../../../lib/studio-demo';
 import {
   browserMatches,
+  holdClock,
+  playUntil,
   preferReducedMotion,
   region,
   walkScript,
@@ -118,18 +120,27 @@ describe('the tables demo', () => {
 
   it('a full play searches for the fossil rows and sorts them by 2024, high to low', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     await render(<Island label="Played" />);
     const played = region('Played');
-    await expect.poll(() => rowsOf(played)).toEqual(LOADED_ROWS);
-    await played.getByRole('button', { name: 'Play demo' }).click();
 
     // The beats at the page's own pace: every row by source, the search, then 2024 up and down.
     await expect
       .poll(() => rowsOf(played))
       .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
-    await expect.poll(() => rowsOf(played)).toEqual([ROW.coal, ROW.gas, ROW.oil]);
-    await expect.poll(() => rowsOf(played)).toEqual([ROW.gas, ROW.coal, ROW.oil]);
-    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return rowsOf(played);
+      })
+      .toEqual([ROW.coal, ROW.gas, ROW.oil]);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return rowsOf(played);
+      })
+      .toEqual([ROW.gas, ROW.coal, ROW.oil]);
+    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
     expect(rowsOf(played)).toEqual(FOSSIL_BY_2024);
     await expect.element(sortHeader(played)).toHaveAttribute('aria-sort', 'descending');
     await expect

@@ -62,12 +62,19 @@ export function move(target: DemoTarget): DemoStep {
 }
 
 /** Moves the pointer to `target` and clicks it, which runs the control's own handler. */
-export function click(target: DemoTarget, options: StepOptions = {}): DemoStep {
+export function click(
+  target: DemoTarget,
+  options: StepOptions = {},
+): Extract<DemoStep, { kind: 'click' }> {
   return { kind: 'click', target, ...options };
 }
 
 /** Moves the pointer to the field `target` and types `text` into it one character at a time. */
-export function type(target: DemoTarget, text: string, options: StepOptions = {}): DemoStep {
+export function type(
+  target: DemoTarget,
+  text: string,
+  options: StepOptions = {},
+): Extract<DemoStep, { kind: 'type' }> {
   return { kind: 'type', target, text, ...options };
 }
 
@@ -80,7 +87,7 @@ export function drag(
   by: DemoOffset,
   ms: number,
   options: StepOptions = {},
-): DemoStep {
+): Extract<DemoStep, { kind: 'drag' }> {
   return { kind: 'drag', target, by, ms, ...options };
 }
 
@@ -134,7 +141,7 @@ function checkDuration(what: string, ms: number): void {
 /**
  * Gives each step its start time and duration, back to back from 0, at the
  * pace `timing` sets (any field left out keeps the landing page's pace).
- * Throws a RangeError for a negative or non-finite wait or timing value.
+ * @throws {RangeError} A wait, drag or timing value is negative or non-finite.
  */
 export function compileScript(
   steps: readonly DemoStep[],

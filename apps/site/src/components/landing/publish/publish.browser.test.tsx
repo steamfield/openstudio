@@ -4,7 +4,7 @@
  * frame's edge drags (or steps from the keyboard) to any width between Phone
  * and the column, and the demo pointer's script walks Tablet, Phone, a drag of
  * the edge and back to Desktop. Reduced motion leaves the frame to the reader;
- * a coarse pointer runs the script's beats through Play on a held clock. The
+ * a coarse pointer autoplays the script's beats on a held clock. The
  * live chart waits for the section's reveal entrance, with the static fallback
  * shown until then.
  */
@@ -199,6 +199,7 @@ describe('the publish frame', () => {
 
   it("plays Tablet, Phone, a drag of the edge through the widths between, then Desktop, the server render's width", async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     await render(<Frame />);
     const { region, readout } = frame();
     await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
@@ -206,8 +207,6 @@ describe('the publish frame', () => {
     const shown = recordReadouts();
     // A step that failed would log and jump to the end state, which is Desktop too.
     const error = vi.spyOn(console, 'error');
-    holdClock();
-    await region.getByRole('button', { name: 'Play demo' }).click();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     expect(error).not.toHaveBeenCalled();
 
@@ -228,11 +227,11 @@ describe('the publish frame', () => {
     expect(checked()).toEqual([false, false, true]);
   });
 
-  it('on a phone rests at Phone, unscaled and without the edge, and Play walks the presets alone', async () => {
+  it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
     await page.viewport(390, 844);
-    browserMatches(COARSE_POINTER_QUERY, true);
+    preferReducedMotion();
     await render(<Frame />);
-    const { region, readout, chart, edge } = frame();
+    const { readout, chart, edge } = frame();
     await expect.poll(() => chartWidth()).toBe(320);
     await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
     expect(checked()).toEqual([true, false, false]);
@@ -240,16 +239,21 @@ describe('the publish frame', () => {
     expect(edge.query()).toBeNull();
     // Drawn at zoom 1: the chart takes the 320 px it was laid out at.
     expect(chartSvg(chart.element()).getBoundingClientRect().width).toBe(320);
+  });
 
+  it('on a phone autoplays the presets without dragging an edge', async () => {
+    await page.viewport(390, 844);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Frame />);
+    const { region } = frame();
+    await expect.element(frame().readout).toHaveTextContent('Desktop, 1280 px wide');
     const shown = recordReadouts();
     // A step that failed would log and jump to the end state, which is Desktop too.
     const error = vi.spyOn(console, 'error');
-    holdClock();
-    await region.getByRole('button', { name: 'Play demo' }).click();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     expect(error).not.toHaveBeenCalled();
     expect(shown).toEqual([
-      'Phone, 320 px wide',
       'Desktop, 1280 px wide',
       'Tablet, 768 px wide',
       'Phone, 320 px wide',

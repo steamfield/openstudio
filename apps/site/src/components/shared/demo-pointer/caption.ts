@@ -4,6 +4,7 @@
  * the reader may not have on screen, so its words are the control's own
  * accessible name unless the step carries a `caption`.
  */
+import { accessibleName, roleOf } from './resolve-target';
 import type { DemoStep } from './script';
 
 /** The steps that act on a control, and so have a caption. */
@@ -21,9 +22,19 @@ export type DemoCaption =
  * value; a type step mirrors it with `typed`, the text entered so far.
  */
 export function captionFor(
-  _step: CaptionedStep,
-  _element: HTMLElement,
-  _typed?: string,
+  step: CaptionedStep,
+  element: HTMLElement,
+  typed?: string,
 ): DemoCaption | null {
-  throw new Error('captionFor is not implemented');
+  const label = step.caption || accessibleName(element);
+  if (!label) return null;
+  if (step.kind === 'type') return { kind: 'type', label, text: typed ?? '' };
+  if (step.kind === 'drag') return { kind: 'drag', label };
+  if (
+    element instanceof HTMLInputElement &&
+    ['textbox', 'searchbox'].includes(roleOf(element) ?? '')
+  ) {
+    return { kind: 'type', label, text: element.value };
+  }
+  return { kind: 'press', label };
 }

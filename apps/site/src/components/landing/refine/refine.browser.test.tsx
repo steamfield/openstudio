@@ -2,11 +2,11 @@
  * The refine demo in Chromium, with the real energy-mix chart drawn through
  * `mountVisualization` in select mode and the real operations behind every
  * field. Reduced motion leaves the island to the reader in its end state; a
- * coarse pointer runs the player's beats through Play, without a cursor, at
+ * coarse pointer autoplays the player's beats with a tap ring at
  * the page's own pace.
  */
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -20,6 +20,8 @@ import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
+  holdClock,
+  playUntil,
   preferReducedMotion,
   region,
   walkScript,
@@ -121,14 +123,15 @@ describe('the refine demo', () => {
 
   it('ends a full play in the state the server renders', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     const server = document.createElement('div');
     server.innerHTML = renderToString(<Island label="Server render" />);
     document.body.append(server);
     await render(<Island label="Played" />);
     const played = region('Played');
-    await played.getByRole('button', { name: 'Play demo' }).click();
     await expect
-      .poll(() => {
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
         const field = played.getByRole('textbox', { name: 'Title' }).elements()[0] as
           | HTMLInputElement
           | undefined;
@@ -150,8 +153,8 @@ describe('the refine demo', () => {
     });
     await played.getByRole('button', { name: 'Play demo' }).click();
     // The beats at the page's own pace: the title commits, then the axis title.
-    await expect.element(played.getByRole('button', { name: TITLE_LABEL })).toBeVisible();
-    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    await playUntil(played.getByRole('button', { name: TITLE_LABEL }));
+    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
     await expect.element(chartTitled(played, REFINE_TITLE)).toBeVisible();
     await expect
       .element(played.getByRole('img', { name: lineChartName(REFINE_TITLE), exact: true }))

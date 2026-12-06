@@ -2,8 +2,7 @@
  * The annotate demo in Chromium, with the real revenue chart drawn through
  * `mountVisualization` in edit mode and the real operations behind every
  * change. Reduced motion leaves the island to the reader in its end state; a
- * coarse pointer runs the player's beats, the note's drag included, through
- * Play at the page's own pace.
+ * coarse pointer autoplays the player's beats, the note's drag included, at the page's own pace.
  */
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,6 +19,8 @@ import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
+  holdClock,
+  playUntil,
   preferReducedMotion,
   region,
   walkScript,
@@ -124,21 +125,21 @@ describe('the annotate demo', () => {
 
   it('ends a full play in the state the server renders, with the drop as one Move step', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     const serverIsland = document.createElement('div');
     serverIsland.innerHTML = renderToString(<Island label="Server render" />);
     document.body.append(serverIsland);
     await render(<Island label="Played" />);
     const played = region('Played');
-    await played.getByRole('button', { name: 'Play demo' }).click();
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
-    await expect
-      .element(undoButton(played))
-      .toHaveTextContent(`Undo: Add the note “${NOTE_FIRST_TEXT}”`);
-    await expect
-      .element(undoButton(played))
-      .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
-    await expect.element(undoButton(played)).toHaveTextContent(MOVE_LABEL);
-    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    await playUntil(
+      played.getByRole('button', { name: `Undo: Add the note “${NOTE_FIRST_TEXT}”` }),
+    );
+    await playUntil(
+      played.getByRole('button', { name: `Undo: Edit the note “${NOTE_FIRST_TEXT}”` }),
+    );
+    await playUntil(played.getByRole('button', { name: MOVE_LABEL }));
+    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
 
     const expected = { pressed: ['Amazon'], fields: [`Text: ${NOTE_TEXT}`], undo: MOVE_LABEL };
     expect(panelOf(played)).toEqual(expected);
