@@ -17,6 +17,7 @@ import {
   preferReducedMotion,
   recordBarCaptions,
   region,
+  rowsOf,
   walkScript,
 } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
@@ -51,21 +52,6 @@ function Island({ label }: { label: string }) {
       </TablesDemo>
     </section>
   );
-}
-
-/** The live table's body rows, each as its cells' text. */
-function rowsOf(island: Locator): string[][] {
-  return island
-    .getByRole('row')
-    .elements()
-    .map((row) =>
-      page
-        .elementLocator(row)
-        .getByRole('gridcell')
-        .elements()
-        .map((cell) => cell.textContent ?? ''),
-    )
-    .filter((cells) => cells.length > 0);
 }
 
 /** The build-time still `width` wide, as the server renders it. */

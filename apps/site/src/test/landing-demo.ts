@@ -6,7 +6,7 @@
  * and acts on it as a reader would.
  */
 import { expect, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
 
 /** The island (or any landmark) the page names `label`, matched exactly. */
@@ -178,4 +178,61 @@ export async function walkScript(
     }
   }
   return elements;
+}
+
+/**
+ * Holds the table renderer's network response until the test releases or fails it.
+ * Cleanup releases a pending response and removes the interception and listener.
+ * @throws {Error} A browser protocol command fails.
+ */
+export async function holdRendererChunk() {
+  const session = cdp();
+  let request: string | null = null;
+  let url = '';
+  const paused = (event: { requestId: string; request: { url: string } }) => {
+    request = event.requestId;
+    url = event.request.url;
+  };
+  const release = async () => {
+    if (request === null) return;
+    await session.send('Fetch.continueRequest', { requestId: request });
+    request = null;
+  };
+  session.on('Fetch.requestPaused', paused);
+  onTestFinished(async () => {
+    try {
+      await release();
+    } finally {
+      session.off('Fetch.requestPaused', paused);
+      await session.send('Fetch.disable');
+    }
+  });
+  await session.send('Fetch.enable', {
+    patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
+  });
+  return {
+    held: () => request !== null,
+    release,
+    fail: async () => {
+      if (request === null) return;
+      await session.send('Fetch.failRequest', { requestId: request, errorReason: 'Failed' });
+      request = null;
+    },
+    url: () => url,
+  };
+}
+
+/** The live table's body rows, each as its cells' text. */
+export function rowsOf(island: Locator): string[][] {
+  return island
+    .getByRole('row')
+    .elements()
+    .map((row) =>
+      page
+        .elementLocator(row)
+        .getByRole('gridcell')
+        .elements()
+        .map((cell) => cell.textContent ?? ''),
+    )
+    .filter((cells) => cells.length > 0);
 }
