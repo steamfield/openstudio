@@ -29,6 +29,8 @@ import { AgentsDemo } from './AgentsDemo';
 
 const PLAN_TITLE = findDataTurn.proposal.title;
 const SERIES = ['Coal', 'Oil', 'Gas', 'Nuclear', 'Renewables'] as const;
+/** .agents-stage's hairline, outside the figure and the Undo line. */
+const CARD_BORDER = 1;
 
 /** `text` as a pattern that matches it literally. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -187,7 +189,12 @@ function chartCard(screen: Awaited<ReturnType<typeof renderDemo>>) {
     .getByText(/^(Undo: |Nothing to undo yet$)/)
     .element()
     .getBoundingClientRect();
-  return new DOMRect(figure.left, figure.top - 1, figure.width, undo.bottom - figure.top + 2);
+  return new DOMRect(
+    figure.left,
+    figure.top - CARD_BORDER,
+    figure.width,
+    undo.bottom - figure.top + 2 * CARD_BORDER,
+  );
 }
 
 /** A box fits without clipping any wrapped line or either horizontal edge. */
@@ -433,13 +440,18 @@ describe('the agents demo', () => {
     const before = {
       transcript: screen.transcript.element().getBoundingClientRect().height,
       chart: chartCard(screen).height,
+      figure: Math.round(screen.chart.element().getBoundingClientRect().height),
     };
     expect(before.transcript).toBe(480);
+    expect(before.chart).toBe(534);
+    // The fixed outer card can hide a smaller figure when Undo takes more space.
+    expect(before.figure).toBe(485);
     await press(screen.screen.getByRole('button', { name: 'Next', exact: true }));
     await playUntil(screen.screen.getByText(TURNS[2]?.undo ?? '', { exact: true }));
     expect({
       transcript: screen.transcript.element().getBoundingClientRect().height,
       chart: chartCard(screen).height,
+      figure: Math.round(screen.chart.element().getBoundingClientRect().height),
     }).toEqual(before);
   });
 

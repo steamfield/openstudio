@@ -27,7 +27,7 @@
 
   /* The newest entry can enter 18px below its resting place, including while paused. */
   .agents-demo [data-part="turns"] {
-    @apply pb-5 lg:pb-4;
+    @apply max-lg:pb-5;
   }
 
   .agents-demo [data-part="submit"] {
@@ -113,9 +113,9 @@
     @apply text-muted flex h-104 items-center justify-center text-sm lg:h-auto lg:flex-1;
   }
 
-  /* Reserve three wrapped lines so the card's bottom stays put as the Undo label changes. */
+  /* Reserve three wrapped lines on stacked layouts so the card's bottom stays put. */
   .agents-undo {
-    @apply border-line text-ink-2 leading-body min-h-24 border-t px-5 py-3 text-sm lg:min-h-0;
+    @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm max-lg:min-h-24;
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */
