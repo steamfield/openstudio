@@ -7,9 +7,13 @@
  */
 
 import '@steamfield/ui/reveal/styles.css';
+import '../../../styles/global.css';
+import '../../../styles/landing.css';
+import '../../shared/chart-fonts';
+import '../../../lib/fonts';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Locator, page } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   findDataTurn,
@@ -20,11 +24,13 @@ import {
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
 import { holdClock, preferReducedMotion } from '../../../test/landing-demo';
-import { CHART_LABEL } from './AgentChart';
+import { CHART_LABEL, WAITING_FOR_DATA } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
 const PLAN_TITLE = findDataTurn.proposal.title;
 const SERIES = ['Coal', 'Oil', 'Gas', 'Nuclear', 'Renewables'] as const;
+/** .agents-stage's hairline, outside the figure and the Undo line. */
+const CARD_BORDER = 1;
 
 /** `text` as a pattern that matches it literally. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -128,6 +134,22 @@ async function playUntil(locator: Locator) {
     .toBe(true);
 }
 
+/** Stops at a change before the next transcript entry can start. */
+async function playToChange(locator: Locator) {
+  await expect
+    .poll(
+      () => {
+        vi.advanceTimersByTime(50);
+        return (
+          locator.query()?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ??
+          false
+        );
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+}
+
 /**
  * Jumps to `turn` (1-based) and plays until the turn's last change has run: its
  * Undo line for turns 1 to 4, the end of the session for turn 5.
@@ -158,6 +180,40 @@ async function expectTurn(screen: Awaited<ReturnType<typeof renderDemo>>, turn: 
   await expect
     .element(screen.screen.getByText(TURNS[turn - 1]?.undo ?? '', { exact: true }))
     .toBeVisible();
+}
+
+/** Measures the whole chart card, including its Undo line. */
+function chartCard(screen: Awaited<ReturnType<typeof renderDemo>>) {
+  const figure = screen.chart.element().getBoundingClientRect();
+  const undo = screen.screen
+    .getByText(/^(Undo: |Nothing to undo yet$)/)
+    .element()
+    .getBoundingClientRect();
+  return new DOMRect(
+    figure.left,
+    figure.top - CARD_BORDER,
+    figure.width,
+    undo.bottom - figure.top + 2 * CARD_BORDER,
+  );
+}
+
+/** A box fits without clipping any wrapped line or either horizontal edge. */
+function fitsViewport(box: DOMRect) {
+  return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+}
+
+/** Presses a control without letting Vitest advance the held clock to find it. */
+async function press(control: Locator) {
+  const element = control.element();
+  if (!(element instanceof HTMLElement)) throw new Error('The control cannot take focus.');
+  element.focus();
+  await userEvent.keyboard('{Enter}');
+}
+
+/** The last change is the newest entry when the chart reaches this turn. */
+function newestChange(screen: Awaited<ReturnType<typeof renderDemo>>, turn: number) {
+  const text = TURNS[turn - 1]?.changes.at(-1)?.at(-1) ?? '';
+  return screen.transcript.getByText(text, { exact: true });
 }
 
 describe('the agents demo', () => {
@@ -289,5 +345,132 @@ describe('the agents demo', () => {
     for (const name of ['Play', 'Pause', 'Replay', 'Next']) {
       await expect.element(screen.screen.getByRole('button', { name })).not.toBeInTheDocument();
     }
+  });
+
+  it.each([
+    { width: 375, height: 812 },
+    { width: 360, height: 640 },
+  ])('keeps the chart and newest wrapped entry together at $width by $height', async ({
+    width,
+    height,
+  }) => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(width, height);
+    const first = screen.jumps.getByRole('button', { name: '1', exact: true });
+    first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await expect.element(screen.chart.getByText(WAITING_FOR_DATA, { exact: true })).toBeVisible();
+    const sizes = [chartCard(screen).height];
+    const offsets = [];
+    const island = screen.screen.getByRole('region', { name: 'Agents', exact: true });
+    for (let turn = 1; turn <= 5; turn += 1) {
+      await press(screen.jumps.getByRole('button', { name: String(turn), exact: true }));
+      const entry = newestChange(screen, turn);
+      await playToChange(entry);
+      await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+      await expect.element(entry).toBeVisible();
+      await expectTurn(screen, turn);
+      // On the shorter phone the controls can leave the screen, but the cause stays above the plot.
+      first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (height === 640) window.scrollBy({ top: 100, behavior: 'instant' });
+      await expect
+        .poll(() => ({
+          chart: fitsViewport(
+            height === 640 ? screen.chart.element().getBoundingClientRect() : chartCard(screen),
+          ),
+          newest: fitsViewport(entry.element().getBoundingClientRect()),
+          uncut:
+            entry.element().getBoundingClientRect().top >=
+              screen.transcript.element().getBoundingClientRect().top &&
+            entry.element().getBoundingClientRect().bottom <=
+              screen.transcript.element().getBoundingClientRect().bottom,
+        }))
+        .toEqual({ chart: true, newest: true, uncut: true });
+      sizes.push(chartCard(screen).height);
+      offsets.push(chartCard(screen).top - island.element().getBoundingClientRect().top);
+    }
+    expect(sizes).toEqual(Array(6).fill(sizes[0]));
+    expect(offsets).toEqual(Array(5).fill(offsets[0]));
+  });
+
+  it('keeps the longest request fully wrapped above the chart while paused and crossing 1024px', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(360, 640);
+    await press(screen.jumps.getByRole('button', { name: '5', exact: true }));
+    const request = screen.transcript.getByText(new RegExp(`${literal(titleTurn.request)}$`));
+    await playToChange(request);
+    await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+    const paused = screen.transcript.element().textContent;
+    const first = screen.jumps.getByRole('button', { name: '1', exact: true });
+    first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    window.scrollBy({ top: 100, behavior: 'instant' });
+    expect({
+      request: fitsViewport(request.element().getBoundingClientRect()),
+      uncut:
+        request.element().getBoundingClientRect().top >=
+        screen.transcript.element().getBoundingClientRect().top,
+      chart: fitsViewport(screen.chart.element().getBoundingClientRect()),
+      wraps: request.element().getBoundingClientRect().height > 40,
+    }).toEqual({ request: true, uncut: true, chart: true, wraps: true });
+    await page.viewport(1024, 900);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(screen.transcript.element().textContent).toBe(paused);
+    expect(screen.transcript.element().getBoundingClientRect().height).toBe(480);
+    await page.viewport(1023, 812);
+    expect(screen.transcript.element().getBoundingClientRect().height).toBe(128);
+    await press(screen.screen.getByRole('button', { name: 'Play', exact: true }));
+    await playUntil(screen.screen.getByRole('button', { name: 'Replay', exact: true }));
+    await expectTurn(screen, 5);
+  });
+
+  it('keeps the desktop transcript and chart at their existing heights through Next', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo();
+    await jumpTo(screen, 2);
+    await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+    const before = {
+      transcript: screen.transcript.element().getBoundingClientRect().height,
+      chart: chartCard(screen).height,
+      figure: Math.round(screen.chart.element().getBoundingClientRect().height),
+    };
+    expect(before.transcript).toBe(480);
+    expect(before.chart).toBe(534);
+    // The fixed outer card can hide a smaller figure when Undo takes more space.
+    expect(before.figure).toBe(485);
+    await press(screen.screen.getByRole('button', { name: 'Next', exact: true }));
+    await playUntil(screen.screen.getByText(TURNS[2]?.undo ?? '', { exact: true }));
+    expect({
+      transcript: screen.transcript.element().getBoundingClientRect().height,
+      chart: chartCard(screen).height,
+      figure: Math.round(screen.chart.element().getBoundingClientRect().height),
+    }).toEqual(before);
+  });
+
+  it('keeps the finished phone transcript and chart together under reduced motion', async () => {
+    preferReducedMotion();
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(375, 812);
+    await expectTurn(screen, 5);
+    screen.transcript.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    const reply = screen.transcript.getByText(new RegExp(`${literal(titleTurn.reply)}$`));
+    expect({
+      chart: fitsViewport(chartCard(screen)),
+      newest: fitsViewport(reply.element().getBoundingClientRect()),
+      transcript: screen.transcript.element().getBoundingClientRect().height,
+    }).toEqual({ chart: true, newest: true, transcript: 128 });
+    await expect.element(screen.jumps).not.toBeInTheDocument();
   });
 });
