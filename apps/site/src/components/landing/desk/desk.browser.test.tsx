@@ -18,9 +18,10 @@ import '@fontsource/inter/latin-700.css';
 import '../../../styles/global.css';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
+import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
@@ -33,8 +34,11 @@ import {
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
+import { compactSpec } from './compact-spec';
+import { endDesk } from './desk-state';
 import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
+import { PINNED_KEYBOARD_SETTLE_MS } from './pinned-focus';
 
 /**
  * The pointer at a quick pace. The settle limit is the player's clock, which the
@@ -869,5 +873,916 @@ describe('the stacked hero desk', () => {
       .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
       .toBeVisible();
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+  });
+});
+
+/** The duplicate drawing is deliberately absent from the accessibility tree. */
+function pinnedChart() {
+  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+}
+
+/** Reads the hidden duplicate's real artwork, as the full chart helpers read the paper. */
+function pinnedDrawing() {
+  return pinnedChart().getByRole('img', { name: /^\w[\w ]* chart showing /, includeHidden: true });
+}
+
+/** The duplicate's full chart description and every series' drawn color. */
+function pinnedSeen() {
+  const drawing = pinnedDrawing().element();
+  return {
+    chart: drawing.getAttribute('aria-label'),
+    colors: Object.fromEntries(
+      SERIES.map((name) => {
+        const mark = drawing.querySelector(`[data-series="${name}"] path`);
+        const stroke = mark?.getAttribute('stroke');
+        return [
+          name,
+          computed(stroke && stroke !== 'none' ? stroke : (mark?.getAttribute('fill') ?? '')),
+        ];
+      }),
+    ),
+  };
+}
+
+/** Enables Chromium's real coarse pointer preference and restores it after the case. */
+async function touchPointer() {
+  const session = cdp();
+  onTestFinished(async () => {
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  });
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  return session;
+}
+
+/** A reader-owned phone desk with enough page on either side to scroll naturally. */
+async function phoneDesk(width = 375, height = 812) {
+  await page.viewport(width, height);
+  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  preferReducedMotion();
+  await render(
+    <section
+      aria-label="Phone desk"
+      className="desk-frame"
+      style={{ marginBlock: 1000, width: width - 40 }}
+    >
+      <HeroDesk />
+    </section>,
+  );
+  const desk = region('Phone desk');
+  await expect
+    .element(
+      desk.getByRole('table', {
+        name: `Data table: Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      }),
+    )
+    .toBeInTheDocument();
+  return desk;
+}
+
+/** Puts the Title field below the compact drawing without focusing or taking over scrolling. */
+function showInspector(desk: Locator) {
+  const field = desk.getByRole('textbox', { name: 'Title' }).element();
+  window.scrollTo({
+    top: field.getBoundingClientRect().top + window.scrollY - 330,
+    behavior: 'instant',
+  });
+}
+
+/**
+ * The real static renderer's plot budget for this compact spec at the keyboard's minimum height.
+ * @throws {Error} When OpenChart does not produce a plot clip.
+ */
+function keyboardPlotMinimum(width: number): number {
+  const { project } = endDesk();
+  const spec = compactSpec(specFor(project, { chromeLayout: 'subtract' }), 120);
+  const svg = staticSvg({ ...project, spec }, { width, height: 120, chromeLayout: 'subtract' });
+  const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const clip = document.querySelector('clipPath rect');
+  if (!clip) throw new Error('The compact reference drawing has no plot clip.');
+  return Number(clip.getAttribute('height'));
+}
+
+/** Places the first tab on either side of the pinned box's bottom edge. */
+function scrollTabsTo(desk: Locator, top: number) {
+  const tabs = desk.getByRole('tablist', { name: 'Inspector' }).element();
+  window.scrollTo({
+    top: tabs.getBoundingClientRect().top + window.scrollY - top,
+    behavior: 'instant',
+  });
+}
+
+/** Every active control's viewport position and the page's exact scroll offset. */
+function inspectorPosition(desk: Locator) {
+  return {
+    scrollY: window.scrollY,
+    controls: (['tab', 'textbox', 'checkbox', 'button'] as const).flatMap((role) =>
+      desk
+        .getByRole(role)
+        .elements()
+        .map((control) => ({
+          name: control.getAttribute('aria-label') ?? control.textContent,
+          top: control.getBoundingClientRect().top,
+          left: control.getBoundingClientRect().left,
+        })),
+    ),
+  };
+}
+
+describe('the pinned hero chart', () => {
+  test('at 375 by 812 compact grouped columns label only the highlighted series and none without a highlight', async () => {
+    const desk = await phoneDesk(375, 812);
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    scrollTabsTo(desk, 330);
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const values = () =>
+      pinnedDrawing()
+        .getByText(/^\$[\d,]+$/)
+        .elements()
+        .filter((label) => label.checkVisibility())
+        .map((label) => label.textContent);
+    await expect.poll(values).toEqual(['$280', '$386', '$470', '$514', '$574', '$638']);
+    const highlight = desk.getByRole('group', { name: 'Highlight' });
+    await userEvent.click(highlight.getByText('Amazon', { exact: true }));
+    await expect
+      .element(desk.getByRole('checkbox', { name: 'Highlight Amazon' }))
+      .not.toBeChecked();
+    await expect.poll(values).toEqual([]);
+    await userEvent.click(highlight.getByText('Apple', { exact: true }));
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Apple' })).toBeChecked();
+    await expect.poll(values).toEqual(['$268', '$296', '$378', '$387', '$387', '$396']);
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await pinnedChart().screenshot({ path: '../../../../../../.vitest/hero-seven-labels.png' });
+  });
+
+  test('page.viewport stands in for a keyboard settling around a low focused Title, then leaves manual scrolling alone', async () => {
+    const desk = await phoneDesk(375, 844);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    window.scrollTo({
+      top: field.element().getBoundingClientRect().top + window.scrollY - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    await userEvent.fill(field, 'Keyboard title');
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    const resize = async (height: number) => {
+      const resized = new Promise<void>((resolve) =>
+        viewport.addEventListener('resize', () => resolve(), { once: true }),
+      );
+      await page.viewport(375, height);
+      await resized;
+    };
+    const position = () => ({
+      scrollY: window.scrollY,
+      title: field.element().getBoundingClientRect().top,
+    });
+    const checkFrames = async () => {
+      const before = position();
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+      expect(position()).toEqual(before);
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        expect(position()).toEqual(before);
+      }
+    };
+    const aligned = () => {
+      const title = field.element().getBoundingClientRect();
+      const box = pinnedChart().element().getBoundingClientRect();
+      return { gap: Math.round(title.top - box.bottom), inside: title.bottom <= innerHeight };
+    };
+    holdClock();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{ArrowRight}');
+    const low = position();
+    await vi.advanceTimersByTimeAsync(160);
+    expect(position()).toEqual(low);
+    await resize(500);
+    // Safari pans about 250ms after the resize, without another height change.
+    await vi.advanceTimersByTimeAsync(250);
+    expect(position()).toEqual(low);
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 430,
+      behavior: 'instant',
+    });
+    viewport.dispatchEvent(new Event('scroll'));
+    const panned = position();
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+    expect(position()).toEqual(panned);
+    // Resizing again restarts the quiet interval, even with the same chart height.
+    await resize(480);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+    expect(position()).toEqual(panned);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(window.scrollY).toBeGreaterThan(low.scrollY);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.poll(aligned).toEqual({ gap: 8, inside: true });
+    expect(chartSvg(pinnedDrawing().element()).getBoundingClientRect().height).toBe(256);
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard('X');
+    await expect.element(field).toHaveValue('Keyboard titleX');
+    await expect.element(pinnedDrawing().getByText('Keyboard titleX')).toBeVisible();
+    const settleCovered = async (height: number, chartHeight: number) => {
+      window.scrollBy({ top: 60, behavior: 'instant' });
+      await checkFrames();
+      expect(field.element().getBoundingClientRect().top).toBeLessThan(
+        pinnedChart().element().getBoundingClientRect().bottom,
+      );
+      const covered = position();
+      await resize(height);
+      expect(position()).toEqual(covered);
+      await new Promise(requestAnimationFrame);
+      expect(position()).toEqual(covered);
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+      expect(position()).toEqual(covered);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(window.scrollY).toBeLessThan(covered.scrollY);
+      await expect.poll(aligned).toEqual({ gap: 8, inside: true });
+      await expect.element(pinnedChart()).toBeVisible();
+      expect(chartSvg(pinnedDrawing().element()).getBoundingClientRect().height).toBe(chartHeight);
+    };
+    // Changing the chart's own height must preserve the settle timer, including on keyboard close.
+    await settleCovered(450, 250);
+    await settleCovered(844, 256);
+    window.scrollBy({ top: -40, behavior: 'instant' });
+    viewport.dispatchEvent(new Event('scroll'));
+    await checkFrames();
+    expect(Math.round(field.element().getBoundingClientRect().top)).toBe(
+      Math.round(pinnedChart().element().getBoundingClientRect().bottom) + 48,
+    );
+  });
+
+  test('a fine pointer can focus a fully visible Title without a delayed page scroll', async () => {
+    await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    const desk = await phoneDesk(375, 812);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(false);
+    const position = () => ({ scrollY, title: field.element().getBoundingClientRect().top });
+    const before = position();
+    holdClock();
+    await userEvent.click(field);
+    expect(position()).toEqual(before);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+    expect(position()).toEqual(before);
+    await expect.element(field).toHaveFocus();
+    await expect.element(pinnedChart()).not.toBeVisible();
+  });
+
+  test.each([
+    'touchEnd',
+    'touchCancel',
+  ] as const)('viewport resizing stays reader-owned until %s releases the touch', async (end) => {
+    const session = await touchPointer();
+    const desk = await phoneDesk(375, 812);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.click(field);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    const resize = async (height: number) => {
+      const resized = new Promise<void>((resolve) =>
+        viewport.addEventListener('resize', () => resolve(), { once: true }),
+      );
+      await page.viewport(375, height);
+      await resized;
+    };
+    holdClock();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    const rect = field.element().getBoundingClientRect();
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: rect.left + 10, y: rect.top + 10 }],
+    });
+    const before = { scrollY, title: field.element().getBoundingClientRect().top };
+    await resize(480);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+    await session.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+    viewport.dispatchEvent(new Event('scroll'));
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+    await resize(460);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    expect(scrollY).toBeGreaterThan(before.scrollY);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.element(field).toHaveFocus();
+    expect(
+      Math.round(
+        field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      ),
+    ).toBe(8);
+  });
+
+  test('text focus opens a keyboard window even without a viewport resize', async () => {
+    await touchPointer();
+    const desk = await phoneDesk(375, 500);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.fill(field, 'Focus title');
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    holdClock();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{ArrowRight}');
+    await vi.advanceTimersByTimeAsync(250);
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 430,
+      behavior: 'instant',
+    });
+    viewport.dispatchEvent(new Event('scroll'));
+    const before = { scrollY, title: field.element().getBoundingClientRect().top };
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS - 1);
+    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(scrollY).toBeGreaterThan(before.scrollY);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.element(field).toHaveFocus();
+    await expect.element(pinnedDrawing().getByText('Focus title')).toBeVisible();
+    expect(
+      Math.round(
+        field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      ),
+    ).toBe(8);
+  });
+
+  test.each([
+    'touch',
+    'pointer',
+  ] as const)('%s takeover cancels the keyboard window without losing Title focus', async (input) => {
+    const session = cdp();
+    onTestFinished(async () => {
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    if (input === 'touch') {
+      await session.send('Emulation.setTouchEmulationEnabled', {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+    }
+    const desk = await phoneDesk(375, 812);
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.fill(field, 'Reader title');
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 400,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).not.toBeVisible();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    holdClock();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{ArrowRight}');
+    const resized = new Promise<void>((resolve) =>
+      viewport.addEventListener('resize', () => resolve(), { once: true }),
+    );
+    await page.viewport(375, 500);
+    await resized;
+    await vi.advanceTimersByTimeAsync(250);
+    const rect = field.element().getBoundingClientRect();
+    const point = { x: rect.left + 10, y: rect.top + 10 };
+    if (input === 'touch') {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await session.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        ...point,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      await session.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...point,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+    }
+    window.scrollBy({
+      top: field.element().getBoundingClientRect().top - 430,
+      behavior: 'instant',
+    });
+    viewport.dispatchEvent(new Event('scroll'));
+    const before = { scrollY, title: field.element().getBoundingClientRect().top };
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+    await expect.element(field).toHaveFocus();
+    await expect.element(field).toHaveValue('Reader title');
+    await expect.element(pinnedChart()).not.toBeVisible();
+  });
+
+  test('at 375 by 812 Chart type keeps desktop option gaps and equal panel heights', async () => {
+    const desk = await phoneDesk(375, 812);
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    scrollTabsTo(desk, 330);
+    const options = ['Line', 'Grouped column', 'Stacked area'].map((name) =>
+      desk.getByRole('button', { name, exact: true }),
+    );
+    const gaps = () => {
+      const rects = options.map((option) => option.element().getBoundingClientRect());
+      return rects.slice(1).map((rect, index) => rect.top - rects[index].bottom);
+    };
+    await expect.element(options[0]).toBeVisible();
+    const phoneGaps = gaps();
+    const height = desk.element().getBoundingClientRect().height;
+    const panelHeight = desk
+      .getByRole('tabpanel', { name: 'Chart type' })
+      .element()
+      .getBoundingClientRect().height;
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    expect(
+      desk.getByRole('tabpanel', { name: 'Refine' }).element().getBoundingClientRect().height,
+    ).toBe(panelHeight);
+    expect(desk.element().getBoundingClientRect().height).toBe(height);
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    desk.element().style.width = '900px';
+    await page.viewport(1280, 900);
+    await expect
+      .poll(() => options.map((option) => option.element().getBoundingClientRect().height))
+      .toEqual([32, 32, 32]);
+    expect(gaps()).toEqual([4, 4]);
+    expect(phoneGaps).toEqual(gaps());
+  });
+
+  test('coarse pointers give Title exactly 16px while fine pointers keep 14px', async () => {
+    const session = cdp();
+    onTestFinished(async () => {
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    const desk = await phoneDesk();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(false);
+    expect(getComputedStyle(field.element()).fontSize).toBe('14px');
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(true);
+    await expect.poll(() => getComputedStyle(field.element()).fontSize).toBe('16px');
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(false);
+    await expect.poll(() => getComputedStyle(field.element()).fontSize).toBe('14px');
+  });
+
+  test('a focused Title clears keyboard resizes but leaves later viewport scrolling alone', async () => {
+    const desk = await phoneDesk(360, 640);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    holdClock();
+    await userEvent.click(field);
+    // Let the focus event's own frame finish before reproducing Safari's later scroll.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    // Safari may scroll after focusin, before reporting the keyboard's viewport size.
+    window.scrollBy({ top: field.element().getBoundingClientRect().top - 80, behavior: 'instant' });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    await page.viewport(360, 320);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    await expect
+      .poll(() => ({
+        chartHeight: chartSvg(pinnedDrawing().element()).getBoundingClientRect().height,
+        below:
+          field.element().getBoundingClientRect().top >=
+          pinnedChart().element().getBoundingClientRect().bottom,
+        inside: field.element().getBoundingClientRect().bottom <= window.innerHeight,
+      }))
+      .toEqual({ chartHeight: 120, below: true, inside: true });
+    await expect.element(field).toHaveFocus();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    const position = () => ({
+      scrollY: window.scrollY,
+      title: field.element().getBoundingClientRect().top,
+    });
+    const checkFrames = async () => {
+      const before = position();
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+      expect(position()).toEqual(before);
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        expect(position()).toEqual(before);
+      }
+    };
+    await checkFrames();
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    const manual = position();
+    await checkFrames();
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    // Viewport panning after the keyboard window closes belongs to the reader.
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.dispatchEvent(new Event('scroll'));
+    await checkFrames();
+    expect(position()).toEqual(manual);
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    await checkFrames();
+    await page.viewport(360, 319);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    await expect
+      .poll(
+        () =>
+          field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+    await checkFrames();
+    await userEvent.click(pinnedChart(), { position: { x: 5, y: 5 } });
+    await expect.element(field).not.toHaveFocus();
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    await page.viewport(360, 318);
+    viewport.dispatchEvent(new Event('scroll'));
+    await checkFrames();
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+  });
+
+  test('typing each Title character redraws the pinned chart at the viewport top and Undo restores it', async () => {
+    const desk = await phoneDesk();
+    await expect.element(pinnedChart()).not.toBeVisible();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(pinnedChart().element().getBoundingClientRect().top).toBe(0);
+    expect(pinnedChart().element().getBoundingClientRect().width).toBe(
+      desk.element().getBoundingClientRect().width - 2,
+    );
+    expect(pinnedChart().element().getAttribute('aria-hidden')).toBe('true');
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await userEvent.click(desk.getByRole('textbox', { name: 'Title' }));
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'Pinned title');
+    await expect.element(pinnedDrawing().getByText('Pinned title')).toBeVisible();
+    await userEvent.keyboard('X');
+    await expect.element(pinnedDrawing().getByText('Pinned titleX')).toBeVisible();
+    await userEvent.keyboard('Y');
+    await expect.element(pinnedDrawing().getByText('Pinned titleXY')).toBeVisible();
+    await userEvent.click(
+      desk.getByRole('button', { name: 'Undo: Set the title to “Pinned titleXY”' }),
+    );
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+  });
+
+  test('chart type and highlight presses change the pinned artwork', async () => {
+    const desk = await phoneDesk();
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    scrollTabsTo(desk, 240);
+    await expect.element(pinnedChart()).toBeVisible();
+    const description = (kind: string) =>
+      `${kind} chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`;
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Line'), colors: colorMap('Amazon') });
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Bar'), colors: colorMap('Amazon') });
+    scrollTabsTo(desk, 284);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    await userEvent.click(
+      desk.getByRole('group', { name: 'Highlight' }).getByText('Amazon', { exact: true }),
+    );
+    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap() });
+    await userEvent.click(
+      desk.getByRole('group', { name: 'Highlight' }).getByText('Apple', { exact: true }),
+    );
+    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap('Apple') });
+  });
+
+  test('the inspector-edge pin leaves controls and scroll untouched with the same bar-to-tab gap as before its first mount', async () => {
+    await page.viewport(375, 812);
+    onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    holdClock();
+    browserMatches(COARSE_POINTER_QUERY, true);
+    const measurement = failChartMeasurement();
+    await render(
+      <section
+        aria-label="Phone desk"
+        className="desk-frame"
+        style={{ width: 335, marginBlock: 1000 }}
+      >
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
+        </HeroDesk>
+      </section>,
+    );
+    const desk = region('Phone desk');
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    const gap = () =>
+      desk.getByRole('tab', { name: 'Chart type' }).element().getBoundingClientRect().top -
+      bar.element().getBoundingClientRect().bottom;
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+    // Take over before the paper enters view, so held-clock condition waits cannot start the script.
+    desk.getByRole('tab', { name: 'Chart type' }).element().focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    showChart(desk);
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    // The bar is at rest under the full paper; its original margin and border leave 14px.
+    await expect.poll(gap).toBe(14);
+    const neverMountedGap = gap();
+    measurement.mockRestore();
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await expect
+      .element(chart(desk))
+      .toHaveAccessibleName(new RegExp(`Bar chart showing ${SAMPLE_TITLE}`));
+    showChart(desk);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(gap()).toBe(neverMountedGap);
+    scrollTabsTo(desk, 284);
+    await new Promise(requestAnimationFrame);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    scrollTabsTo(desk, 282);
+    const beforeAppearance = inspectorPosition(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const boundary = pinnedChart().element().getBoundingClientRect().bottom;
+    expect(boundary).toBe(281);
+    expect(inspectorPosition(desk)).toEqual(beforeAppearance);
+    expect(gap()).toBe(neverMountedGap);
+    scrollTabsTo(desk, 284);
+    const beforeDisappearance = inspectorPosition(desk);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(inspectorPosition(desk)).toEqual(beforeDisappearance);
+    const bottom = desk.element().getBoundingClientRect().bottom + window.scrollY;
+    window.scrollTo({ top: bottom - boundary - 3, behavior: 'instant' });
+    await expect.element(pinnedChart()).toBeVisible();
+    window.scrollTo({ top: bottom - boundary + 1, behavior: 'instant' });
+    await expect.element(pinnedChart()).not.toBeVisible();
+  });
+
+  test('at 360 by 640 a three-line title is capped at two with at least 120px of plot and no horizontal scroll', async () => {
+    const desk = await phoneDesk(360, 640);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const title =
+      'Amazon now outsells Apple and Meta combined across the entire world in annual revenue';
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), title);
+    await expect
+      .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
+      .toBe(
+        `Line chart showing ${title} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      );
+    const svg = chartSvg(pinnedDrawing().element());
+    const titleText = [...svg.querySelectorAll('text')].find((text) =>
+      text.textContent?.startsWith('Amazon now'),
+    );
+    expect(titleText?.querySelectorAll('tspan').length).toBe(2);
+    expect(titleText?.textContent).toBe('Amazon now outsells Apple andMeta combined across the…');
+    const clip = svg.querySelector('clipPath rect');
+    expect(Number(clip?.getAttribute('height'))).toBeGreaterThanOrEqual(120);
+    expect(document.documentElement.scrollWidth).toBe(360);
+  });
+
+  test('widening past the side-by-side breakpoint removes an inspector-edge pin and stacking can pin it again', async () => {
+    const desk = await phoneDesk();
+    scrollTabsTo(desk, 284);
+    await new Promise(requestAnimationFrame);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    scrollTabsTo(desk, 282);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(
+      desk.getByRole('tab', { name: 'Chart type' }).element().getBoundingClientRect().top,
+    ).toBe(282);
+    await page.viewport(1280, 900);
+    desk.element().style.width = '900px';
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+    desk.element().style.width = '335px';
+    await page.viewport(375, 812);
+    scrollTabsTo(desk, 282);
+    await expect.element(pinnedChart()).toBeVisible();
+  });
+
+  test('a tap on the pin over Replay leaves the edited project, Title and player status untouched', async () => {
+    const desk = await dockedDesk();
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    const title = 'These reader edits survive a tap';
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), title);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(drawnTitle(desk, title)).toBeVisible();
+    const replay = desk.getByRole('button', { name: 'Replay demo' });
+    await expect.element(replay).toBeInTheDocument();
+    const initial = replay.element().getBoundingClientRect();
+    window.scrollTo({
+      top: initial.top + window.scrollY + initial.height / 2 - 200,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).toBeVisible();
+    const before = seen(desk);
+    expect(demoControls(desk)).toEqual([{ name: 'Replay demo', inBar: true }]);
+    const button = replay.element().getBoundingClientRect();
+    const box = pinnedChart().element().getBoundingClientRect();
+    const point = {
+      x: button.left + button.width / 2 - box.left,
+      y: button.top + button.height / 2 - box.top,
+    };
+    expect(point.x).toBeGreaterThan(0);
+    expect(point.x).toBeLessThan(box.width);
+    expect(point.y).toBeGreaterThan(0);
+    expect(point.y).toBeLessThan(box.height);
+    // Skip locator hit checks so this remains a real point click when the pin stops intercepting taps.
+    await userEvent.click(pinnedChart(), { position: point, force: true });
+    await expect
+      .poll(() => ({ project: seen(desk), controls: demoControls(desk) }))
+      .toEqual({
+        project: before,
+        controls: [{ name: 'Replay demo', inBar: true }],
+      });
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(title);
+  });
+
+  test('keyboard focus reveals a Title field already inside the viewport but covered by the pin', async () => {
+    const desk = await phoneDesk();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.click(field);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    const title = field.element().getBoundingClientRect();
+    window.scrollTo({ top: title.top + window.scrollY - 180, behavior: 'instant' });
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(field.element().getBoundingClientRect().top).toBeGreaterThan(0);
+    expect(field.element().getBoundingClientRect().bottom).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.element(field).toHaveFocus();
+    await expect
+      .poll(
+        () =>
+          field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+  });
+
+  test('a short page.viewport stands in for the phone keyboard: the pin and focused Title fit, then the chart restores its height', async () => {
+    await touchPointer();
+    const desk = await phoneDesk(360, 640);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.fill(field, DESK_TITLE);
+    const chartHeight = () => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height;
+    expect(chartHeight()).toBe(256);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    // The reader has scrolled past Title while its neighbour still has focus.
+    window.scrollTo({
+      top: field.element().getBoundingClientRect().top + window.scrollY - 180,
+      behavior: 'instant',
+    });
+    await page.viewport(360, 400);
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.poll(chartHeight).toBe(200);
+    await page.viewport(360, 320);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    await expect.poll(chartHeight).toBe(120);
+    holdClock();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.poll(chartHeight).toBe(120);
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    expect(document.activeElement).toBe(field.element());
+    const box = pinnedChart().element().getBoundingClientRect();
+    const title = field.element().getBoundingClientRect();
+    const viewport = window.visualViewport?.height ?? window.innerHeight;
+    expect(box.top).toBe(0);
+    expect(title.top).toBeGreaterThanOrEqual(box.bottom);
+    expect(title.bottom).toBeLessThanOrEqual(viewport);
+    expect(box.height + title.height).toBeLessThanOrEqual(viewport);
+    const clip = chartSvg(pinnedDrawing().element()).querySelector('clipPath rect');
+    const minimum = keyboardPlotMinimum(
+      chartSvg(pinnedDrawing().element()).getBoundingClientRect().width,
+    );
+    // Static SVG rounds coordinates when serializing them; compare the same fractional-pixel precision.
+    expect(Math.round(Number(clip?.getAttribute('height')) * 1000)).toBeGreaterThanOrEqual(
+      Math.round(minimum * 1000),
+    );
+    await userEvent.keyboard('{ArrowRight}X');
+    await expect
+      .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
+      .toBe(
+        `Line chart showing ${DESK_TITLE}X from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      );
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combinedX$/),
+      )
+      .toBeVisible();
+    await page.viewport(360, 640);
+    await expect.poll(chartHeight).toBe(256);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(field.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+  });
+
+  test('a failed full chart never draws a pinned chart over the working inspector', async () => {
+    failChartMeasurement();
+    await page.viewport(375, 812);
+    preferReducedMotion();
+    onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await render(
+      <section aria-label="Failed phone" className="desk-frame" style={{ marginBlock: 1000 }}>
+        <HeroDesk />
+      </section>,
+    );
+    const desk = region('Failed phone');
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    showInspector(desk);
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'Still editable');
+    await expect
+      .element(desk.getByRole('textbox', { name: 'Title' }))
+      .toHaveValue('Still editable');
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+  });
+
+  test('a compact draw failure hides it, logs once, and leaves the inspector working', async () => {
+    const desk = await phoneDesk();
+    const errors: string[] = [];
+    const original = console.error;
+    vi.spyOn(console, 'error').mockImplementation((message, ...rest) => {
+      errors.push(String(message));
+      original(message, ...rest);
+    });
+    const measurement = failChartMeasurement();
+    showInspector(desk);
+    await expect
+      .poll(() => errors)
+      .toEqual(['The pinned hero desk chart did not draw: Chart text measurement is unavailable']);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    measurement.mockRestore();
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'The inspector still works');
+    await expect
+      .element(chart(desk))
+      .toHaveAccessibleName(
+        'Line chart showing The inspector still works from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
+      );
+    showChart(desk);
+    showInspector(desk);
+    await expect.element(pinnedChart()).not.toBeVisible();
+    expect(errors).toEqual([
+      'The pinned hero desk chart did not draw: Chart text measurement is unavailable',
+    ]);
   });
 });
