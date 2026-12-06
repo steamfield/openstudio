@@ -3,7 +3,8 @@ import { onTestFinished } from 'vitest';
 import { cdp } from 'vitest/browser';
 
 /**
- * Holds GSAP's network response with the browser cache disabled until cleanup.
+ * Holds GSAP's network request with the browser cache disabled until cleanup. It pauses
+ * the request before it is sent, so a slow dev server cannot delay the hold.
  * @throws {Error} A browser protocol command fails.
  */
 export async function holdMotionChunk() {
@@ -27,7 +28,7 @@ export async function holdMotionChunk() {
   await session.send('Network.enable');
   await session.send('Network.setCacheDisabled', { cacheDisabled: true });
   await session.send('Fetch.enable', {
-    patterns: [{ urlPattern: '*/gsap.js*', requestStage: 'Response' }],
+    patterns: [{ urlPattern: '*/gsap.js*', requestStage: 'Request' }],
   });
   return {
     held: () => request !== null,
