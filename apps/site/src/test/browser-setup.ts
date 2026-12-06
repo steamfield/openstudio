@@ -5,12 +5,16 @@
  * out as it never would on the page (an auto-height host grows on every draw,
  * the table loses its layout).
  *
- * Then pins the one rendering difference between test hosts: the scrollbar.
+ * Loads BaseLayout's self-hosted fonts before mounting, so text uses the same
+ * faces as the page instead of each host's system fallbacks.
+ *
+ * Then pins the scrollbar difference between test hosts.
  * Headless Chromium hides scrollbars everywhere, but where the system's bars
  * are classic (Linux CI) `scrollbar-gutter: stable` from global.css still
  * reserves 15px, which macOS's overlay bars and every phone don't. With no
  * scrollbars at all, a 390px viewport lays out 390px wide on every host.
  */
+import { beforeAll } from 'vitest';
 import { layerOrderStyle } from '../scripts/inline/layer-order';
 
 const layerOrder = document.createElement('style');
@@ -18,6 +22,16 @@ layerOrder.textContent = layerOrderStyle;
 document.head.prepend(layerOrder);
 // A static CSS import runs before this module's body and would set the layer order first.
 await import('@opendata-ai/openchart-vanilla/styles.css');
+await import('../lib/fonts');
+// Load the typography selected by global.css before an island's first measurement.
+// Documents without page styles only register the faces; they do not use them.
+beforeAll(async () => {
+  const styles = getComputedStyle(document.documentElement);
+  const families = ['--font-sans', '--font-display', '--font-mono']
+    .map((property) => styles.getPropertyValue(property).trim())
+    .filter(Boolean);
+  await Promise.all(families.map((family) => document.fonts.load(`16px ${family}`)));
+});
 
 const noScrollbars = document.createElement('style');
 noScrollbars.textContent = '* { scrollbar-width: none; }';
