@@ -120,6 +120,6 @@ Lanes run filtered tests only. The full gate runs at the phase landing.
 ## Done when
 
 - The parity gate holds.
-- `grep` finds no `[data-demo-pressed]` rule outside `src/demo/styles/demo.css`, and no `useOnScreen`, `use-refine-state`, `use-annotate-state`, `note-drag` or `keep-focus` in `apps/site/src/`.
+- `grep` finds `[data-demo-pressed]` rules only in the kit's stylesheets (`src/demo/styles/`, `src/demo/editor-look/`) or on a control the island owns and no kit component draws (the hero's chart-type buttons, data's picks, publish's edge), and no `useOnScreen`, `use-refine-state`, `use-annotate-state`, `note-drag` or `keep-focus` in `apps/site/src/`.
 - `components/shared/demo-pointer/` no longer exists.
 - `plans/27-docs-and-demos/README.md` Progress and the `plans/README.md` row are updated.
