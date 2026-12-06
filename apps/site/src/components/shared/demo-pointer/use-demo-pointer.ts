@@ -8,12 +8,18 @@
  * and the island keeps its server render or the reader's own changes. On
  * a coarse pointer it plays with a tap ring instead of an arrow.
  *
+ * A docked island renders `<DemoPlaybar player={player} />` as the last child
+ * of the stage's block and its panel's `<DemoControl>` only while
+ * `!player.docked`. `stageRef` points at an element mounted with the root and
+ * kept for the island's life, because the player reads it once when it starts.
+ * `docked: null` holds the player until the island knows its layout.
+ * A change to `docked` restarts the player, like motion or the pointer type.
+ *
  * The script and timing are read when the player starts, so a new array or
  * object each render changes nothing mid-play; module constants are still the
  * clearest. Handlers may change every render; the player always calls the
  * latest ones. The script plays by itself at most once per mount: if the
- * player starts over (motion or the pointer type changed), it comes back
- * `done`, with Replay.
+ * player starts over after that play, it comes back `done`, with Replay.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -37,9 +43,9 @@ export const COARSE_POINTER_QUERY = '(pointer: coarse)';
  * Where an island's playbar docks: inside `stageRef`'s element, the block
  * that holds the chart, while `docked` is true, which the island sets while
  * it stacks its chart over its controls. While docked the stage alone decides
- * whether the island is in view.
+ * whether the island is in view. Null holds the player until layout is known.
  */
-export type DemoDock = { stageRef: RefObject<HTMLElement | null>; docked: boolean };
+export type DemoDock = { stageRef: RefObject<HTMLElement | null>; docked: boolean | null };
 
 /** Options for one island's player. */
 export type DemoPointerOptions = {
@@ -58,7 +64,7 @@ export type DemoPlayer = {
   playing: boolean;
   /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
   cursor: 'arrow' | 'tap' | null;
-  /** True while the island's dock query matches, so it renders `<DemoPlaybar>` and not its panel's control. */
+  /** True while the island says it stacks (`dock.docked`). */
   docked: boolean;
   /** The control the script is using now, for the playbar; null when no script is running. */
   caption: DemoCaption | null;
@@ -87,7 +93,7 @@ export function useDemoPointer(
   options: DemoPointerOptions = {},
 ): DemoPlayer {
   const { timing, label = 'landing', dock } = options;
-  const docked = dock?.docked ?? false;
+  const docked = dock ? dock.docked : false;
   const stageRef = dock?.stageRef;
   const tools = useMotionTools(`the ${label} demo`);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
@@ -118,7 +124,7 @@ export function useDemoPointer(
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!tools || !root) return;
+    if (!tools || !root || docked === null) return;
     const watched = docked ? (stageRef?.current ?? root) : root;
     if (docked && !stageRef?.current && !warnedMissingStageRef.current) {
       warnedMissingStageRef.current = true;
@@ -159,7 +165,7 @@ export function useDemoPointer(
     status,
     playing: status === 'playing' || status === 'paused',
     cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
-    docked,
+    docked: docked === true,
     caption,
     cursorRef,
     ringRef,

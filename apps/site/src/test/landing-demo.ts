@@ -14,6 +14,30 @@ export function region(label: string): Locator {
   return page.getByRole('region', { name: label, exact: true });
 }
 
+/**
+ * Records the bar's visible captions, including its initial caption, without
+ * consecutive duplicates. Reads the group's aria-hidden caption region and
+ * its label and field text, reaching past the accessibility tree because the
+ * caption mirrors controls whose semantics stay on the real island.
+ * @throws {Error} The group has no hidden caption region.
+ */
+export function recordBarCaptions(bar: Locator): { captions(): string[]; stop(): void } {
+  const region = bar.element().querySelector('[aria-hidden="true"]');
+  if (!region) throw new Error('Demo controls has no hidden caption region.');
+  const captions: string[] = [];
+  const record = () => {
+    const [label, field] = region.children;
+    const text = field
+      ? `${label?.textContent ?? ''}: ${field.textContent ?? ''}`
+      : (region.textContent ?? '');
+    if (captions.at(-1) !== text) captions.push(text);
+  };
+  record();
+  const observer = new MutationObserver(record);
+  observer.observe(region, { subtree: true, childList: true, characterData: true });
+  return { captions: () => [...captions], stop: () => observer.disconnect() };
+}
+
 /** Answers `matchMedia` for `query` as if the browser matched it (or not). */
 export function browserMatches(query: string, matches: boolean): void {
   const original = window.matchMedia.bind(window);

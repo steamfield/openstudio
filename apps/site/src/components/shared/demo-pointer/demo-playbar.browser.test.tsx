@@ -5,6 +5,7 @@ import { createRef } from 'react';
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { recordBarCaptions } from '../../../test/landing-demo';
 import type { DemoCaption } from './caption';
 import { CONTROL_ATTRIBUTE, type DemoStatus } from './controller';
 import { DemoPlaybar } from './DemoPlaybar';
@@ -25,10 +26,9 @@ function player(status: DemoStatus = 'playing', caption: DemoCaption | null = nu
   };
 }
 
-function rootOf(container: HTMLElement): Element {
-  const root = container.firstElementChild;
-  if (!root) throw new Error('Missing bar');
-  return root;
+/** The bar's accessible group, which contains its control and visual caption. */
+function bar() {
+  return page.getByRole('group', { name: 'Demo controls' });
 }
 
 function visibleCaretAfter(text: Element): DOMRect {
@@ -94,7 +94,7 @@ test('keeps the end of a long typed caption and its caret inside the bar', async
   range.setStart(fieldText.firstChild!, 115);
   range.setEnd(fieldText.firstChild!, 120);
   const end = range.getBoundingClientRect();
-  const root = rootOf(screen.container).getBoundingClientRect();
+  const root = bar().element().getBoundingClientRect();
   expect(document.elementFromPoint(end.left + 1, (end.top + end.bottom) / 2)).toBe(fieldText);
   const caret = visibleCaretAfter(fieldText);
   expect(caret.right).toBeLessThanOrEqual(root.right);
@@ -116,12 +116,18 @@ test('truncates a long label while keeping typed text and caret visible', async 
   expect(document.elementFromPoint(rect.left + 1, (rect.top + rect.bottom) / 2)).toBe(text);
   expect(document.elementFromPoint(rect.right - 1, (rect.top + rect.bottom) / 2)).toBe(text);
   expect(visibleCaretAfter(text).right).toBeLessThanOrEqual(
-    rootOf(screen.container).getBoundingClientRect().right,
+    bar().element().getBoundingClientRect().right,
   );
 });
 
 test.each(['press', 'drag'] as const)('%s shows its caption as a chip', async (kind) => {
   await render(<DemoPlaybar player={player('playing', { kind, label: 'Grouped column' })} />);
+  const recorded = recordBarCaptions(bar());
+  try {
+    await expect.poll(recorded.captions).toEqual(['Grouped column']);
+  } finally {
+    recorded.stop();
+  }
   await expect.element(page.getByText('Grouped column', { exact: true })).toBeVisible();
   const chip = page.getByText('Grouped column', { exact: true }).element();
   expect(getComputedStyle(chip).textOverflow).toBe('ellipsis');
@@ -138,11 +144,12 @@ test.each(['press', 'drag'] as const)('%s shows its caption as a chip', async (k
 });
 
 test('hides the caption from accessibility and marks the whole bar as a control', async () => {
-  const screen = await render(<DemoPlaybar player={player('playing', typed)} />);
+  await render(<DemoPlaybar player={player('playing', typed)} />);
+  await expect.element(bar()).toBeVisible();
   const button = page.getByRole('button', { name: 'Pause demo' });
   await expect.element(button).toBeVisible();
   const caption = page.getByText('Revenue', { exact: true }).element();
-  const root = rootOf(screen.container);
+  const root = bar().element();
   expect(isInaccessible(caption)).toBe(true);
   expect(button.element().closest(`[${CONTROL_ATTRIBUTE}]`)).not.toBeNull();
   expect(caption.closest(`[${CONTROL_ATTRIBUTE}]`)).toBe(root);
@@ -153,7 +160,7 @@ test('keeps its height and touch target for empty and long captions', async () =
   const p = player();
   const screen = await render(<DemoPlaybar player={p} />);
   screen.container.style.width = '320px';
-  const height = rootOf(screen.container).getBoundingClientRect().height;
+  const height = bar().element().getBoundingClientRect().height;
   expect(
     page.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
@@ -165,7 +172,7 @@ test('keeps its height and touch target for empty and long captions', async () =
     { kind: 'type', label: 'L'.repeat(200), text: '' },
   ] satisfies DemoCaption[]) {
     await screen.rerender(<DemoPlaybar player={{ ...p, caption }} />);
-    const root = rootOf(screen.container);
+    const root = bar().element();
     expect(root.getBoundingClientRect().height).toBe(height);
     expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   }
@@ -181,11 +188,7 @@ test.each([false, true])('sticks within its chart block (grid: %s)', async (grid
       {grid && <div style={{ height: 500 }}>Next section</div>}
     </div>,
   );
-  const root = page
-    .getByText('Revenue', { exact: true })
-    .element()
-    .closest(`[${CONTROL_ATTRIBUTE}]`);
-  if (!root) throw new Error('Missing bar');
+  const root = bar().element();
   const chart = page.getByText('Chart', { exact: true }).element();
   window.scrollTo(0, 0);
   await expect
@@ -203,4 +206,47 @@ test.each([false, true])('sticks within its chart block (grid: %s)', async (grid
     .poll(() => Math.abs(root.getBoundingClientRect().top - chart.getBoundingClientRect().bottom))
     .toBeLessThanOrEqual(1);
   window.scrollTo(0, 0);
+});
+
+test('records every typed caption, a press and the cleared caption without consecutive duplicates', async () => {
+  const p = player('playing', { kind: 'type', label: 'Title', text: '' });
+  const screen = await render(<DemoPlaybar player={p} />);
+  const recorded = recordBarCaptions(bar());
+  try {
+    for (const [text, expected] of [
+      ['R', ['Title: ', 'Title: R']],
+      ['Re', ['Title: ', 'Title: R', 'Title: Re']],
+    ] as const) {
+      await screen.rerender(
+        <DemoPlaybar player={{ ...p, caption: { kind: 'type', label: 'Title', text } }} />,
+      );
+      await expect.poll(recorded.captions).toEqual(expected);
+    }
+    await screen.rerender(
+      <DemoPlaybar player={{ ...p, caption: { kind: 'press', label: 'Title: Re' } }} />,
+    );
+    await screen.rerender(
+      <DemoPlaybar player={{ ...p, caption: { kind: 'press', label: 'Grouped column' } }} />,
+    );
+    await expect
+      .poll(recorded.captions)
+      .toEqual(['Title: ', 'Title: R', 'Title: Re', 'Grouped column']);
+    await screen.rerender(<DemoPlaybar player={{ ...p, caption: null }} />);
+    await expect
+      .poll(recorded.captions)
+      .toEqual(['Title: ', 'Title: R', 'Title: Re', 'Grouped column', '']);
+  } finally {
+    recorded.stop();
+  }
+  await screen.rerender(<DemoPlaybar player={p} />);
+  await expect.element(bar().getByText('Title', { exact: true })).toBeVisible();
+  expect(recorded.captions()).toEqual(['Title: ', 'Title: R', 'Title: Re', 'Grouped column', '']);
+});
+
+test('refuses to record a group without a hidden caption region', async () => {
+  await render(<fieldset aria-label="Demo controls">No caption</fieldset>);
+  await expect.element(bar()).toBeVisible();
+  expect(() => recordBarCaptions(bar())).toThrowError(
+    new Error('Demo controls has no hidden caption region.'),
+  );
 });
