@@ -9,10 +9,12 @@
  * The fixed host keeps its drawing size, and targets keep the stage as their
  * origin. Before the first draw, the build-time still reserves the height.
  */
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useMemo, useRef } from 'react';
+import type { SupportedSpec } from '../../lib/studio-demo';
 import { DemoControl, DemoPlaybar, type DemoPlayer, DemoPointer } from './demo-pointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
+import { PinnedChart, usePinnedChartHeight } from './pinned-chart/PinnedChart';
 import { StillNote } from './StillNote';
 import { UndoButton } from './UndoButton';
 import type { LiveChartState } from './use-live-chart';
@@ -28,6 +30,10 @@ export type DemoDeskProps = {
   /** The element the live chart draws into. */
   hostRef: RefObject<HTMLDivElement | null>;
   sizes: ChartSizes;
+  /** Derives this island’s compact drawing without changing the full chart. */
+  compactSpec: (height: number) => SupportedSpec;
+  /** Keeps an edited part visible when the renderer cannot fit it in a shorter drawing. */
+  minimumPinnedHeight?: number;
   hydrated: boolean;
   chartState: LiveChartState;
   /** The drawn SVG's height from `useMeasuredStage`, or 0 before a draw. */
@@ -52,6 +58,8 @@ export function DemoDesk({
   stageRef,
   hostRef,
   sizes,
+  compactSpec,
+  minimumPinnedHeight = 120,
   hydrated,
   chartState,
   drawnHeight,
@@ -63,11 +71,18 @@ export function DemoDesk({
   player,
   children,
 }: DemoDeskProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const viewportHeight = usePinnedChartHeight(player.docked);
+  const pinnedHeight = Math.max(minimumPinnedHeight, viewportHeight);
+  const drawn = hydrated && chartState === 'drawn';
+  const compact = useMemo(
+    () => (player.docked && drawn ? compactSpec(pinnedHeight) : null),
+    [compactSpec, pinnedHeight, player.docked, drawn],
+  );
   const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
     ...chartHeightStyle(sizes),
     '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
   };
-  const drawn = hydrated && chartState === 'drawn';
   const stageStyle =
     drawn && drawnHeight > 0
       ? {
@@ -90,7 +105,7 @@ export function DemoDesk({
         <StillNote failed={chartState === 'failed'} />
         <DemoPlaybar player={player} />
       </div>
-      <section className="demo-panel" aria-label={panelLabel}>
+      <section ref={panelRef} className="demo-panel" aria-label={panelLabel}>
         {fields}
         <div className="demo-actions">
           <UndoButton
@@ -102,6 +117,14 @@ export function DemoDesk({
         </div>
       </section>
       <DemoPointer player={player} />
+      {compact ? (
+        <PinnedChart
+          spec={compact}
+          height={pinnedHeight}
+          sideRef={panelRef}
+          label={`pinned ${panelLabel}`}
+        />
+      ) : null}
     </div>
   );
 }

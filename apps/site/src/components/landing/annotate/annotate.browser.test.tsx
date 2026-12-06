@@ -674,6 +674,7 @@ describe('the stacked annotate desk', () => {
     await render(<Island label="Failed" />);
     const island = region('Failed');
     await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true })).toBeVisible();
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
     await expect.element(island.getByRole('img')).toBeVisible();
     await expect
       .element(
@@ -694,5 +695,123 @@ describe('the stacked annotate desk', () => {
       island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true }).element().getBoundingClientRect()
         .bottom,
     );
+  });
+});
+
+/** The pin is an inert duplicate outside the island's accessibility tree. */
+function pinnedChart() {
+  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+}
+
+/** Reads only the duplicate's drawing, so the full chart cannot satisfy an assertion. */
+function pinnedDrawing() {
+  return pinnedChart().getByRole('img', { name: /^Line chart showing/, includeHidden: true });
+}
+
+/** Positions the fields at the pin boundary without focusing or moving a control. */
+function scrollPanel(island: Locator, top = 240) {
+  const panel = island.getByRole('region', { name: 'Annotate' });
+  window.scrollTo({
+    top: window.scrollY + panel.element().getBoundingClientRect().top - top,
+    behavior: 'instant',
+  });
+}
+
+/** A real phone island with enough surrounding page to scroll past both chart and fields. */
+async function pinnedIsland() {
+  await page.viewport(375, 812);
+  preferReducedMotion();
+  onTestFinished(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.documentElement.classList.remove('dark', 'light');
+  });
+  await render(
+    <div style={{ paddingBlock: 1000 }}>
+      <Island label="Pinned fields" />
+    </div>,
+  );
+  const island = region('Pinned fields');
+  await expect
+    .element(island.getByRole('img', { name: /^Line chart showing/ }))
+    .toBeInTheDocument();
+  await expect
+    .element(island.getByRole('group', { name: 'Parts of the chart' }))
+    .toBeInTheDocument();
+  return island;
+}
+
+describe('the pinned annotate fields', () => {
+  it('previews note keystrokes and highlight changes in the pin and restores both with Undo', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
+    const field = island.getByRole('textbox', { name: 'Text', exact: true });
+    await userEvent.fill(field, 'Revenue');
+    await expect.element(pinnedDrawing().getByText('Revenue', { exact: true })).toBeVisible();
+    await userEvent.keyboard('X');
+    await expect.element(pinnedDrawing().getByText('RevenueX', { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await undoButton(island).click();
+    await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+    await island
+      .getByRole('group', { name: 'Highlight' })
+      .getByRole('button', { name: 'Apple', exact: true })
+      .click();
+    await expect.element(pinnedDrawing().getByText('Apple', { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByText('Amazon', { exact: true }))
+      .not.toBeInTheDocument();
+    await island.getByRole('button', { name: 'Undo: Highlight Apple' }).click();
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByText('Apple', { exact: true }))
+      .not.toBeInTheDocument();
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
+  });
+
+  it('removes the pin at 1280px and draws it again only after docking', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    await page.viewport(1280, 900);
+    await expect.element(pinnedChart()).not.toBeInTheDocument();
+    await expect.element(liveChart(island)).toBeInTheDocument();
+    await page.viewport(375, 812);
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
+  });
+
+  it('keeps the edited note and highlighted line drawn at keyboard heights', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    for (const height of [400, 320]) {
+      await page.viewport(375, height);
+      scrollPanel(island, height - 350);
+      await expect.element(pinnedChart()).toBeVisible();
+      await expect
+        .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
+        .toBe(height - 200 < 120 ? 120 : height - 200);
+      const draft = `Revenue at ${height}`;
+      const field = island.getByRole('textbox', { name: 'Text', exact: true });
+      field.element().focus({ preventScroll: true });
+      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+      await userEvent.keyboard(draft);
+      await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
+      await expect
+        .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
+        .toBeInTheDocument();
+    }
   });
 });

@@ -32,13 +32,13 @@ import {
   region,
 } from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
+import { PINNED_KEYBOARD_SETTLE_MS } from '../../shared/pinned-chart/pinned-focus';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
 import { compactSpec } from './compact-spec';
 import { endDesk } from './desk-state';
 import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
-import { PINNED_KEYBOARD_SETTLE_MS } from './pinned-focus';
 
 /**
  * The pointer at a quick pace. The settle limit is the player's clock, which the

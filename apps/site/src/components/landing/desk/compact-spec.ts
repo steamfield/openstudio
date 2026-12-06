@@ -1,13 +1,7 @@
 /** Fits the hero's live spec into the chart pinned above its inspector. */
-import type { ChartSpec, Chrome } from '@opendata-ai/openchart-core';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '../../../lib/studio-demo';
-
-/** Bounds either authored title form without changing its text or other style overrides. */
-function compactTitle(title: Chrome['title']): Chrome['title'] {
-  if (typeof title === 'string') return { text: title, style: { fontSize: 18, maxLines: 2 } };
-  if (!title) return undefined;
-  return { ...title, style: { ...title.style, fontSize: 18, maxLines: 2 } };
-}
+import { compactTitle } from '../../shared/pinned-chart/compact-spec';
 
 /** Keeps value labels on highlighted series without introducing a color highlight. */
 function compactLabels(spec: ChartSpec): ChartSpec['labels'] {

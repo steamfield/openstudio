@@ -29,9 +29,11 @@ import {
   type DemoTiming,
   useDemoPointer,
 } from '../../shared/demo-pointer';
+import { PinnedChart, usePinnedChartHeight } from '../../shared/pinned-chart/PinnedChart';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
+import { compactSpec } from './compact-spec';
 import { DeskInspector } from './DeskInspector';
 import {
   applyCall,
@@ -45,7 +47,6 @@ import {
   undoLabel,
   undoPress,
 } from './desk-state';
-import { PinnedChart, usePinnedChartHeight } from './PinnedChart';
 import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
 
@@ -85,6 +86,10 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     return specFor(preview?.ok ? preview.project : project, { chromeLayout: 'subtract' });
   }, [project, draft, context, drafting]);
   const chart = useLiveChart(host, spec, { label: 'hero desk', waitForEntrance: false });
+  const compact = useMemo(
+    () => (docked && chart.state === 'drawn' ? compactSpec(spec, pinnedHeight) : null),
+    [docked, chart.state, spec, pinnedHeight],
+  );
 
   const commitTitle = (text: string) =>
     setState((before) =>
@@ -168,8 +173,8 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
         />
       </div>
       <DemoPointer player={player} />
-      {docked && chart.state === 'drawn' ? (
-        <PinnedChart spec={spec} height={pinnedHeight} sideRef={side} />
+      {compact ? (
+        <PinnedChart label="pinned hero desk" spec={compact} height={pinnedHeight} sideRef={side} />
       ) : null}
     </div>
   );

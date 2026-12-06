@@ -78,20 +78,6 @@
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
 
-  /* The portal escapes reveal transforms, keeping its top on the viewport. */
-  .desk-pinned {
-    @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
-  }
-
-  /* The invisible shell keeps its rect measurable before the drawing is needed. */
-  .desk-pinned:not([data-drawn]) {
-    @apply invisible;
-  }
-
-  .desk-pinned-chart {
-    @apply min-w-0;
-  }
-
   @container (width < 56.25rem) {
     .desk-side :is(button, input) {
       scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
