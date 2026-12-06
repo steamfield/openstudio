@@ -9,6 +9,7 @@
 import type { KeyboardEvent } from 'react';
 import { useId } from 'react';
 import { tabForKey } from './tab-keys';
+import './editor-look.css';
 
 /** The ids that tie each tab to its panel, unique per island on the page. */
 export type TabIds<T extends string> = { tab: (id: T) => string; panel: (id: T) => string };

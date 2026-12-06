@@ -7,13 +7,12 @@
  */
 
 import { type ReactNode, type RefObject, useRef } from 'react';
-import { type TabIds, Tabs, UndoButton, useTabIds } from '../../../demo';
+import { CheckRow, type TabIds, Tabs, UndoButton, useTabIds } from '../../../demo';
 import {
   DESK_CHART_TYPES,
   DESK_TABS,
   type DeskChartType,
   type DeskTabId,
-  highlightName,
 } from '../../../landing/desk';
 
 /** The inspector values and the actions reported to its desk. */
@@ -152,15 +151,13 @@ function RefinePanel(
         {series.map((name) => {
           const on = highlighted.includes(name);
           return (
-            <label key={name} className="desk-series" data-on={on ? '' : undefined}>
-              <input
-                type="checkbox"
-                aria-label={highlightName(name)}
-                checked={on}
-                onChange={(event) => props.onHighlight(name, event.target.checked)}
-              />
-              <span>{name}</span>
-            </label>
+            <CheckRow
+              key={name}
+              className="desk-series"
+              series={name}
+              checked={on}
+              onChange={(checked) => props.onHighlight(name, checked)}
+            />
           );
         })}
       </fieldset>

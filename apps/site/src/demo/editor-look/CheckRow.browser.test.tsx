@@ -4,7 +4,6 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
-import './editor-look.css';
 import { CheckRow } from './CheckRow';
 
 function Highlight({ inert = false, series = 'Acme' }: { inert?: boolean; series?: string }) {
@@ -70,4 +69,33 @@ it('labels a blank series visibly and lets its label toggle the checkbox', async
   await expect
     .element(view.getByRole('status', { name: 'Highlighted series' }))
     .toHaveTextContent('Blank series');
+});
+
+it('uses landing row styles while keeping the visible label interactive', async () => {
+  function LandingHighlight() {
+    const [checked, setChecked] = useState(false);
+    return (
+      <>
+        <style>{'.landing-series { font-size: 19px; }'}</style>
+        <CheckRow
+          className="landing-series"
+          series="Acme"
+          checked={checked}
+          onChange={setChecked}
+        />
+      </>
+    );
+  }
+  const view = await render(<LandingHighlight />);
+  const label = view.getByText('Acme', { exact: true });
+  expect(getComputedStyle(label.element()).fontSize).toBe('19px');
+  await label.click();
+  await expect.element(view.getByRole('checkbox', { name: 'Highlight Acme' })).toBeChecked();
+});
+
+it('loads its checkbox sizing without a frame', async () => {
+  const view = await render(<Highlight />);
+  const check = view.getByRole('checkbox', { name: 'Highlight Acme', exact: true }).element();
+  const { width, height } = check.getBoundingClientRect();
+  expect({ width, height }).toEqual({ width: 16, height: 16 });
 });

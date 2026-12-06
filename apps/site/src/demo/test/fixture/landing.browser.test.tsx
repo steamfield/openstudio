@@ -2,7 +2,7 @@
 import { within } from '@testing-library/dom';
 import { useRef } from 'react';
 import { renderToString } from 'react-dom/server';
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -19,7 +19,8 @@ import {
   useDemoProject,
 } from '../..';
 import { playCalls } from '../../state/demo-history';
-import { describeDemo } from '../describe-demo';
+import { describeDemo, type LandingHarness, walkDemoAsReader } from '../describe-demo';
+import { preferReducedMotion } from '../landing-demo';
 import { context, fieldCall, fieldValue, start } from './state';
 
 const SCRIPT: readonly DemoStep[] = [
@@ -97,9 +98,11 @@ function server() {
     root.remove();
   }
 }
-describeDemo(ENTRY, {
+const HARNESS: LandingHarness<ReturnType<typeof read>> = {
   script: SCRIPT,
   server,
+  // Returning false leaves the reader walk to perform each ordinary step.
+  act: async () => false,
   edited: () => ({ project: 'Reader', title: 'Reader', undo: 'Undo: Set the title to “Reader”' }),
   render: async (...args: []) => {
     expect(args).toEqual([]);
@@ -113,4 +116,47 @@ describeDemo(ENTRY, {
       unmount: rendered.unmount,
     };
   },
+};
+
+describeDemo(ENTRY, HARNESS);
+
+it.each([
+  {
+    label: 'a no-op reset',
+    noOpReset: true,
+    roundTrip: false,
+    skipEveryStep: false,
+    failure: 'Reset must leave the server end state.',
+  },
+  {
+    label: 'a type gesture claimed but never performed',
+    noOpReset: false,
+    roundTrip: false,
+    skipEveryStep: false,
+    failure: 'Reader actions must reach the server end state.',
+  },
+  {
+    label: 'a round trip with every gesture skipped',
+    noOpReset: true,
+    roundTrip: true,
+    skipEveryStep: true,
+    failure: 'Reader actions must leave the server end state during the walk.',
+  },
+])('rejects $label', async ({ noOpReset, roundTrip, skipEveryStep, failure }) => {
+  preferReducedMotion();
+  const view = await HARNESS.render();
+  await expect(
+    walkDemoAsReader(
+      ENTRY,
+      {
+        ...HARNESS,
+        roundTrip,
+        act: async (step) => skipEveryStep || step.kind === 'type',
+      },
+      {
+        ...view,
+        reset: noOpReset ? async () => {} : view.reset,
+      },
+    ),
+  ).rejects.toThrowError(failure);
 });

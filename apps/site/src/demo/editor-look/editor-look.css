@@ -1,6 +1,11 @@
 @reference "../../styles/global.css";
 
 @layer components {
+  /* Landing classes retained by the shared Tabs and UndoButton controls. */
+  [data-demo-pressed]:is(.desk-undo, .desk-tab) {
+    @apply bg-panel;
+  }
+
   .demo-input {
     @apply border-line-control bg-canvas text-ink h-control w-full rounded-xs border px-2 text-sm disabled:opacity-100;
   }

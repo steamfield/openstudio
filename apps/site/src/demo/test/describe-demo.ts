@@ -35,10 +35,12 @@ export type DemoRenderOptions = {
 };
 export type LandingHarness<State> = {
   script: readonly DemoStep[];
+  /** Only when the real script starts and ends in the same visible state. */
+  roundTrip?: boolean;
   render: () => Promise<DemoView<State>>;
   server: () => State;
   edited: (before: State) => State;
-  act?: (step: DemoStep, root: Locator) => Promise<void>;
+  act?: (step: DemoStep, root: Locator) => Promise<boolean>;
 };
 export type ChapterView<State> = DemoView<State> & {
   seek: (index: number) => Promise<void>;
@@ -67,17 +69,48 @@ function readerControl<State>(view: DemoView<State>): Element {
     view.root.getByRole(role).elements(),
   );
   const control = controls.find(
-    (element) => !element.closest('[data-demo-control]') && !element.hasAttribute('disabled'),
+    (element) =>
+      element instanceof HTMLElement &&
+      !element.closest('[data-demo-control]') &&
+      !element.hasAttribute('disabled'),
   );
   if (!control) throw new Error('The demo needs a live reader control for takeover.');
   return control;
+}
+
+/** Case 1's real reader walk, also used by the fixture's negative harness probes. */
+export async function walkDemoAsReader<State>(
+  entry: DemoEntry,
+  harness: DemoHarness<State>,
+  view: DemoView<State>,
+): Promise<void> {
+  await view.reset();
+  const server = harness.server();
+  if (!harness.roundTrip)
+    expect(view.read(), 'Reset must leave the server end state.').not.toEqual(server);
+  const walked: State[] = [view.read()];
+  for (const { step } of compileScript(harness.script, FAST_TIMING).steps) {
+    if ('target' in step)
+      await expect
+        .poll(() => resolveTarget(htmlRoot(view), step.target))
+        .toBeInstanceOf(HTMLElement);
+    if (!(await harness.act?.(step, view.root))) {
+      if (step.kind === 'paste' || step.kind === 'dropFile' || step.kind === 'drag')
+        throw new Error(`The ${entry.id} harness must provide the reader's ${step.kind} gesture.`);
+      await walkScript(htmlRoot(view), [step]);
+    }
+    walked.push(view.read());
+  }
+  expect(walked, 'Reader actions must leave the server end state during the walk.').not.toEqual(
+    walked.map(() => server),
+  );
+  expect(view.read(), 'Reader actions must reach the server end state.').toEqual(server);
 }
 
 export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State>): void {
   const guided = 'still' in harness ? harness : null;
   const timeline = compileScript(harness.script, FAST_TIMING);
   const chapters = timeline.chapters;
-  const steps = timeline.steps.map(({ step }) => step);
   const slow = { ...FAST_TIMING, perCharacterMs: 200 };
   const mount = (options?: DemoRenderOptions) =>
     entry.kind === 'landing'
@@ -108,21 +141,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     it('case 1: every target resolves at its step and reader actions reach the end', async () => {
       preferReducedMotion();
       const view = await mount();
-      await view.reset();
-      for (const step of steps) {
-        if ('target' in step)
-          await expect
-            .poll(() => resolveTarget(htmlRoot(view), step.target))
-            .toBeInstanceOf(HTMLElement);
-        if (step.kind === 'paste' || step.kind === 'dropFile' || step.kind === 'drag') {
-          if (!harness.act)
-            throw new Error(
-              `The ${entry.id} harness must provide the reader's ${step.kind} gesture.`,
-            );
-          await harness.act(step, view.root);
-        } else await walkScript(htmlRoot(view), [step]);
-      }
-      expect(view.read()).toEqual(harness.server());
+      await walkDemoAsReader(entry, harness, view);
     });
     it('case 2: full play and Replay match the server project, Undo and fields', async () => {
       holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });

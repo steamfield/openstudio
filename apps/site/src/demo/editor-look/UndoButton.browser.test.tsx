@@ -3,7 +3,6 @@ import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
-import './editor-look.css';
 import { UndoButton } from './UndoButton';
 
 function History({
@@ -40,4 +39,13 @@ it('uses the caller disabled state independently of the operation label', async 
   await expect.element(undo).toBeDisabled();
   await view.rerender(<History disabled={false} />);
   await expect.element(undo).toBeEnabled();
+});
+
+it('loads the hero Undo pressed styling without a frame', async () => {
+  const view = await render(
+    <UndoButton className="desk-undo" label="Set the title" disabled={false} onUndo={() => {}} />,
+  );
+  const undo = view.getByRole('button', { name: 'Undo: Set the title', exact: true }).element();
+  undo.setAttribute('data-demo-pressed', '');
+  expect(getComputedStyle(undo).backgroundColor).toBe('rgb(246, 246, 244)');
 });

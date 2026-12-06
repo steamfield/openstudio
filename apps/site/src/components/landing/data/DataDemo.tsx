@@ -18,16 +18,20 @@
 
 import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import {
+  bindField,
   DemoControl,
   type DemoHandlers,
   DemoPlaybar,
   DemoPointer,
+  type DemoProjectOptions,
+  DemoStill,
   type DemoTiming,
   STACKED_QUERY,
   StillNote,
   type TabEntry,
   Tabs,
   useDemo,
+  useDemoProject,
   useHydrated,
   useLiveChart,
   useMediaQuery,
@@ -40,14 +44,15 @@ import {
   DATA_STILLS,
   dataCopy,
 } from '../../../landing/data';
-import { specFor } from '../../../lib/studio-demo';
+import { demoContext, type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   type DataState,
   type DataTab,
   endData,
+  endDataProject,
+  fieldText,
   isEndData,
   livePick,
-  pickedChart,
   readPaste,
   startData,
   TEXT_FIELDS,
@@ -78,6 +83,19 @@ const TABS: readonly TabEntry<DataTab>[] = [
   { id: 'search', name: dataCopy.searchTab },
 ];
 
+// Raw paste and selection are UI state; authored chart edits live in the kit.
+type UiState = Pick<DataState, 'tab' | 'text' | 'lastFields' | 'picked' | 'query'> & {
+  emptyTitle: boolean;
+};
+const uiFor = (state: DataState): UiState => ({
+  tab: state.tab,
+  text: state.text,
+  lastFields: state.lastFields,
+  picked: state.picked,
+  query: state.query,
+  emptyTitle: state.title === '',
+});
+
 /** The data demo island. */
 export function DataDemo({ children, timing }: DataDemoProps) {
   const hydrated = useHydrated();
@@ -87,56 +105,109 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const docked = useMediaQuery(STACKED_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
-  const [state, setState] = useState<DataState>(endData);
+  const [state, setState] = useState(() => uiFor(endData()));
+  const currentUi = useRef(state);
+  const setUi = (next: UiState) => {
+    currentUi.current = next;
+    setState(next);
+  };
+  const reading = useMemo(() => readPaste(state.text), [state.text]);
+  // A newly readable table starts a fresh project; refused input keeps the last chart text.
+  const seed = useRef<StudioProject | null>(null);
+  const defaultTitle = useRef(
+    reading.kind === 'read' ? (fieldText(reading.project, 'title') ?? '') : '',
+  );
+  // start reads the current paste's seed, set before reset. This island has no checkpoints.
+  const projectOptions = useMemo<DemoProjectOptions>(
+    () => ({
+      start: () => seed.current ?? endDataProject(),
+      end: endDataProject,
+      context: () => demoContext('data'),
+      fieldCall: (_project, key, text) =>
+        TEXT_FIELDS.some((field) => field.key === key)
+          ? {
+              name: 'text.set',
+              input: { key, text: key === 'title' && text === '' ? defaultTitle.current : text },
+            }
+          : null,
+      fieldValue: fieldText,
+    }),
+    [],
+  );
+  const project = useDemoProject(projectOptions);
+  const fields = {
+    title: state.emptyTitle ? '' : (fieldText(project.project, 'title') ?? ''),
+    subtitle: fieldText(project.project, 'subtitle') ?? '',
+    source: fieldText(project.project, 'source') ?? '',
+  };
   // The server and the completed run hold the same room until the reader edits.
   const [reserveSpace, setReserveSpace] = useState(true);
-  const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
-  const chart = useMemo(
-    () =>
-      pickedChart(reading, picked, {
-        title: state.title,
-        subtitle: state.subtitle,
-        source: state.source,
-      }),
-    [reading, picked, state.title, state.subtitle, state.source],
-  );
   const spec = useMemo(
     () =>
-      chart?.ok
-        ? specFor(chart.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+      picked !== null && !project.refusal
+        ? specFor(project.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
         : null,
-    [chart, docked, reserveSpace],
+    [picked, project.project, project.refusal, docked, reserveSpace],
   );
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
-  const update = (change: Partial<DataState>) => {
+  const update = (change: Partial<UiState>) => {
     if (!player.playing) setReserveSpace(false);
-    setState((before) => ({ ...before, ...change }));
+    setUi({ ...currentUi.current, ...change });
+  };
+  const replace = (next: DataState) => {
+    const reading = readPaste(next.text);
+    seed.current = reading.kind === 'read' ? reading.project : project.project;
+    if (reading.kind === 'read') defaultTitle.current = fieldText(reading.project, 'title') ?? '';
+    project.reset();
+    setUi(uiFor(next));
+    if (reading.kind !== 'read') return;
+    const pick = livePick(reading, next.picked);
+    if (pick !== null) {
+      const result = project.apply({ name: 'chartType.choose', input: { type: pick } });
+      if (!result.ok) return;
+    }
+    for (const { key } of TEXT_FIELDS) {
+      if (!next[key]) continue;
+      const result = project.apply({ name: 'text.set', input: { key, text: next[key] } });
+      if (!result.ok) return;
+    }
   };
   // Keep text during cell edits, including temporarily nonnumeric cells.
   // Different column names in a readable paste start a new chart.
   const setText = (text: string) => {
     if (!player.playing) setReserveSpace(false);
     const next = readPaste(text);
-    const fields = next.kind === 'read' ? next.columns.map(({ field }) => field) : null;
-    setState((before) => {
-      const changedColumns =
-        fields !== null && JSON.stringify(before.lastFields) !== JSON.stringify(fields);
-      return {
-        ...before,
-        text,
-        lastFields: fields ?? before.lastFields,
-        ...(changedColumns ? { picked: null, title: '', subtitle: '', source: '' } : {}),
-      };
+    const columns = next.kind === 'read' ? next.columns.map(({ field }) => field) : null;
+    const before = currentUi.current;
+    const changedColumns =
+      columns !== null && JSON.stringify(before.lastFields) !== JSON.stringify(columns);
+    replace({
+      ...before,
+      ...fields,
+      text,
+      lastFields: columns ?? before.lastFields,
+      ...(changedColumns ? { picked: null, title: '', subtitle: '', source: '' } : {}),
     });
   };
-  const setChartText = (key: TextKey, text: string) => update({ [key]: text });
+  const draftField = (key: string, text: string) => {
+    if (!player.playing) setReserveSpace(false);
+    if (key === 'title') setUi({ ...currentUi.current, emptyTitle: text === '' });
+    project.draft(key, text);
+  };
+  const setChartText = (key: TextKey, text: string) => {
+    draftField(key, text);
+    project.commit(key);
+  };
+  const typeField = bindField({ draft: draftField, commit: project.commit }, (element) =>
+    element instanceof HTMLInputElement ? element.name : null,
+  );
   const handlers: DemoHandlers = {
     reset: () => {
       editCell.current = 0;
       setReserveSpace(true);
-      setState(
+      replace(
         docked
           ? {
               ...endData(),
@@ -149,37 +220,38 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           : startData(),
       );
     },
-    showEnd: () => setState(endData()),
-    type: ({ element, text, complete }) => {
+    showEnd: () => {
+      project.showEnd();
+      setUi(uiFor(endData()));
+    },
+    type: (typing) => {
+      const { element, text, complete } = typing;
       if (element instanceof HTMLTextAreaElement) {
         const cell = DATA_EDITS[editCell.current];
         if (!cell) return;
-        setState((before) => ({
-          ...before,
-          text: before.text
+        setText(
+          currentUi.current.text
             .split('\n')
             .map((row) => (row.startsWith(`${cell.party},`) ? `${cell.party},${text}` : row))
             .join('\n'),
-        }));
+        );
         if (complete) editCell.current += 1;
-      } else if (element instanceof HTMLInputElement) {
-        const field = TEXT_FIELDS.find(({ key }) => element.name === key);
-        if (field) setChartText(field.key, text);
-      }
+      } else typeField(typing);
     },
     settle: live.settle,
   };
   const player = useDemo(root, DATA_SCRIPT, handlers, {
+    id: 'landing/data',
     label: 'data',
     dock: { stageRef, docked },
     timing,
   });
-  const showStill = live.state !== 'drawn' && (docked || isEndData(state));
+  const showStill = live.state !== 'drawn' && (docked || isEndData({ ...state, ...fields }));
   const hasSuggestions = reading.kind === 'read' && reading.suggestions.length > 0;
 
   const paper = (
     <div className="data-paper">
-      {showStill ? <div className="data-still">{children}</div> : null}
+      {showStill ? <DemoStill variant="data">{children}</DemoStill> : null}
       <div
         ref={host}
         className="data-chart"
@@ -221,8 +293,8 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           text={state.text}
           reading={reading}
           picked={picked}
-          refusal={chart && !chart.ok ? chart.message : null}
-          fields={chart?.ok ? state : null}
+          refusal={project.refusal}
+          fields={picked !== null && !project.refusal ? fields : null}
           chart={paper}
           stageRef={stageRef}
           playbar={<DemoPlaybar player={player} />}
@@ -231,7 +303,10 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           }
           onText={setText}
           onSample={() => setText(DATA_SAMPLE_CSV)}
-          onPick={(next) => update({ picked: next })}
+          onPick={(next) => {
+            if (!player.playing) setReserveSpace(false);
+            replace({ ...currentUi.current, ...fields, picked: next });
+          }}
           onField={setChartText}
         />
         <SearchPanel

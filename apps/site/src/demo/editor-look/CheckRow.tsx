@@ -1,14 +1,23 @@
 /** Imitates apps/web/src/steps/visualize/refine/HighlightRows.tsx. */
+import './editor-look.css';
+
 export type CheckRowProps = {
   series: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   inert?: boolean;
+  className?: string;
 };
 
-export function CheckRow({ series, checked, onChange, inert }: CheckRowProps) {
+export function CheckRow({
+  series,
+  checked,
+  onChange,
+  inert,
+  className = 'demo-check',
+}: CheckRowProps) {
   return (
-    <label className="demo-check" data-on={checked ? '' : undefined}>
+    <label className={className} data-on={checked ? '' : undefined}>
       <input
         type="checkbox"
         aria-label={`Highlight ${series}`}

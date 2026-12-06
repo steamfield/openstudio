@@ -229,7 +229,7 @@
     @apply focus-ring;
   }
 
-  [data-demo-pressed]:is(.desk-type, .desk-undo, .desk-tab) {
+  .desk-type[data-demo-pressed] {
     @apply bg-panel;
   }
 
