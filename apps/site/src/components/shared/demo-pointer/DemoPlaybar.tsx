@@ -4,11 +4,20 @@ import { CONTROL_ATTRIBUTE } from './controller';
 import { DemoControl } from './DemoControl';
 import type { DemoPlayer } from './use-demo-pointer';
 
-/** Shows the docked player's control and caption, or nothing when undocked or still.
- * The caption is hidden from assistive technology because the real control carries the semantics.
+/** Shows the docked control, with an inert server shell until the player is live.
+ * CSS displays the shell only where a stacked layout will have a bar.
  */
 export function DemoPlaybar({ player, className }: { player: DemoPlayer; className?: string }) {
-  if (!player.docked || player.status === 'still') return null;
+  if (!player.docked && player.status !== 'still') return null;
+  if (player.status === 'still') {
+    return (
+      <div className="demo-playbar demo-playbar-shell" aria-hidden="true" inert>
+        <button type="button" className="btn btn-sm demo-control" tabIndex={-1} disabled>
+          Play
+        </button>
+      </div>
+    );
+  }
   const caption = player.caption;
   return (
     <fieldset

@@ -24,7 +24,7 @@ import {
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
 import { holdClock, preferReducedMotion } from '../../../test/landing-demo';
-import { CHART_LABEL, WAITING_FOR_DATA } from './AgentChart';
+import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
 const PLAN_TITLE = findDataTurn.proposal.title;
@@ -217,6 +217,40 @@ function newestChange(screen: Awaited<ReturnType<typeof renderDemo>>, turn: numb
 }
 
 describe('the agents demo', () => {
+  it('fills the waiting phone transcript with the finished session until the first live request', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Waiting agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(375, 812);
+    await expect
+      .poll(() => changeLists(screen.transcript))
+      .toEqual(TURNS.flatMap(({ changes }) => changes));
+    const last = newestChange(screen, 5);
+    await expect.element(last).toBeVisible();
+    await expect
+      .poll(() => {
+        const pane = screen.transcript.element().getBoundingClientRect();
+        const entry = last.element().getBoundingClientRect();
+        return entry.top >= pane.top && entry.bottom <= pane.bottom;
+      })
+      .toBe(true);
+    const first = screen.jumps.getByRole('button', { name: '1', exact: true });
+    first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await press(first);
+    await expect
+      .poll(
+        async () => {
+          vi.advanceTimersByTime(50);
+          return changeLists(screen.transcript);
+        },
+        { interval: 0 },
+      )
+      .toEqual(TURNS[0]?.changes);
+  });
+
   // Turn 5 is checked the same way in the jump-back case below.
   it.each([
     1, 2, 3, 4,
@@ -363,12 +397,25 @@ describe('the agents demo', () => {
     await page.viewport(width, height);
     const first = screen.jumps.getByRole('button', { name: '1', exact: true });
     first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
-    await expect.element(screen.chart.getByText(WAITING_FOR_DATA, { exact: true })).toBeVisible();
+    await expect
+      .element(screen.chart.getByRole('img', { name: /^Line chart showing/ }))
+      .toBeVisible();
     const sizes = [chartCard(screen).height];
     const offsets = [];
     const island = screen.screen.getByRole('region', { name: 'Agents', exact: true });
     for (let turn = 1; turn <= 5; turn += 1) {
       await press(screen.jumps.getByRole('button', { name: String(turn), exact: true }));
+      if (turn === 1) {
+        await expect
+          .poll(
+            async () => {
+              vi.advanceTimersByTime(500);
+              return changeLists(screen.transcript);
+            },
+            { interval: 0 },
+          )
+          .toEqual(TURNS[0]?.changes);
+      }
       const entry = newestChange(screen, turn);
       await playToChange(entry);
       await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));

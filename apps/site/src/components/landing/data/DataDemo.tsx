@@ -13,9 +13,16 @@
  * keystroke. The server render, and the
  * island under reduced motion and before GSAP loads, is
  * that end state, with the build-time SVG (children) until the live chart draws.
+ * A stacked run starts with the sample and a Bar chart, keeping its controls filled.
  */
-import { type ReactNode, useMemo, useRef, useState } from 'react';
-import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  DATA_EDITS,
+  DATA_SAMPLE_CSV,
+  DATA_SCRIPT,
+  DATA_STILLS,
+  dataCopy,
+} from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
@@ -54,6 +61,14 @@ export type DataDemoProps = {
   timing?: Partial<DemoTiming>;
 };
 
+/** The smaller phone still shares its paper width with the measured desktop stills. */
+export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
+
+const PAPER_STYLE: CSSProperties & Record<`--data-chart-${string}`, string> = {
+  '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
+  '--data-chart-height': `${DATA_PHONE_STILL.height}px`,
+};
+
 const TABS: readonly TabEntry<DataTab>[] = [
   { id: 'paste', name: dataCopy.pasteTab },
   { id: 'search', name: dataCopy.searchTab },
@@ -69,8 +84,8 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);
-  // Keep the completed run still too; the reader's next edit releases its measured room.
-  const [reserveSpace, setReserveSpace] = useState(false);
+  // The server and the completed run hold the same room until the reader edits.
+  const [reserveSpace, setReserveSpace] = useState(true);
   const reading = useMemo(() => readPaste(state.text), [state.text]);
   const picked = livePick(reading, state.picked);
   const chart = useMemo(
@@ -82,7 +97,13 @@ export function DataDemo({ children, timing }: DataDemoProps) {
       }),
     [reading, picked, state.title, state.subtitle, state.source],
   );
-  const spec = useMemo(() => (chart?.ok ? specFor(chart.project) : null), [chart]);
+  const spec = useMemo(
+    () =>
+      chart?.ok
+        ? specFor(chart.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+        : null,
+    [chart, docked, reserveSpace],
+  );
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
   const update = (change: Partial<DataState>) => {
@@ -111,12 +132,20 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     reset: () => {
       editCell.current = 0;
       setReserveSpace(true);
-      setState(startData());
+      setState(
+        docked
+          ? {
+              ...endData(),
+              text: DATA_SAMPLE_CSV,
+              picked: 'bar',
+              title: '',
+              subtitle: '',
+              source: '',
+            }
+          : startData(),
+      );
     },
-    showEnd: () => {
-      setReserveSpace(false);
-      setState(endData());
-    },
+    showEnd: () => setState(endData()),
     type: ({ element, text, complete }) => {
       if (element instanceof HTMLTextAreaElement) {
         const cell = DATA_EDITS[editCell.current];
@@ -141,7 +170,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     dock: { stageRef, docked },
     timing,
   });
-  const showStill = live.state !== 'drawn' && isEndData(state);
+  const showStill = live.state !== 'drawn' && (docked || isEndData(state));
   const hasSuggestions = reading.kind === 'read' && reading.suggestions.length > 0;
 
   const paper = (
@@ -161,7 +190,12 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   );
 
   return (
-    <div ref={root} className="data-demo">
+    <div
+      ref={root}
+      className="data-demo"
+      style={PAPER_STYLE}
+      data-reserving={reserveSpace ? '' : undefined}
+    >
       <div className="data-head">
         <Tabs
           tabs={TABS}

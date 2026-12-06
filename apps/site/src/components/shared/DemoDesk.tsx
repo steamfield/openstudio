@@ -5,10 +5,11 @@
  * button and the demo control, with the demo pointer over both.
  *
  * The stage reserves the drawn chart's height before the docked playbar.
+ * The loading slot owns positioning because OpenChart positions its host.
  * The fixed host keeps its drawing size, and targets keep the stage as their
  * origin. Before the first draw, the build-time still reserves the height.
  */
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { DemoControl, DemoPlaybar, type DemoPlayer, DemoPointer } from './demo-pointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
@@ -62,16 +63,19 @@ export function DemoDesk({
   player,
   children,
 }: DemoDeskProps) {
+  const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
+    ...chartHeightStyle(sizes),
+    '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
+  };
   const drawn = hydrated && chartState === 'drawn';
   const stageStyle =
     drawn && drawnHeight > 0
       ? {
           minHeight: drawnHeight,
-          '--demo-measured-height': `${drawnHeight}px`,
         }
       : undefined;
   return (
-    <div ref={rootRef} className="demo-desk" style={chartHeightStyle(sizes)}>
+    <div ref={rootRef} className="demo-desk" style={chartStyle}>
       <div
         ref={stageRef}
         className="demo-stage"
@@ -79,7 +83,9 @@ export function DemoDesk({
         style={stageStyle}
       >
         {drawn ? null : <div className="demo-fallback">{children}</div>}
-        <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
+          <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        </div>
         {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
         <StillNote failed={chartState === 'failed'} />
         <DemoPlaybar player={player} />

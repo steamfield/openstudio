@@ -153,20 +153,21 @@ export function PastePanel(props: PastePanelProps) {
         {props.chart}
         {props.playbar}
       </div>
-      {props.fields === null ? null : (
-        <div className="data-fields">
-          {TEXT_FIELDS.map(({ key, label }) => (
-            <label key={key} className="data-title">
-              <span className="data-label">{label}</span>
-              <input
-                type="text"
-                name={key}
-                className="data-field"
-                value={props.fields?.[key] ?? ''}
-                onChange={(event) => props.onField(key, event.target.value)}
-              />
-            </label>
-          ))}
+      {props.fields === null && !reserving ? null : (
+        <div className="data-fields" data-placeholder={props.fields === null ? '' : undefined}>
+          {props.fields &&
+            TEXT_FIELDS.map(({ key, label }) => (
+              <label key={key} className="data-title">
+                <span className="data-label">{label}</span>
+                <input
+                  type="text"
+                  name={key}
+                  className="data-field"
+                  value={props.fields?.[key] ?? ''}
+                  onChange={(event) => props.onField(key, event.target.value)}
+                />
+              </label>
+            ))}
         </div>
       )}
     </div>
