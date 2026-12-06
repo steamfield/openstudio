@@ -5,7 +5,7 @@
  * where a transition has them mid-way); the note from what OpenChart drew.
  */
 import type { ChartLayout } from '@opendata-ai/openchart-core';
-import { boxAroundPoint, boxWithin, type TargetBox } from '../../shared/part-targets';
+import { boxAroundPoint, boxWithin, type TargetBox } from '../../../demo';
 
 /** The side of a target over a point on a line, in CSS pixels: 44 where the pointer is a finger. */
 export function pointTargetSize(coarsePointer: boolean): number {

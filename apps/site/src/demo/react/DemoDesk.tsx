@@ -8,14 +8,17 @@
  * before that the root's chart height (from the island's sizes) reserves it.
  */
 import type { ReactNode, RefObject } from 'react';
-import { DemoControl, type DemoPlayer, DemoPointer } from './demo-pointer';
+import { UndoButton } from '../../components/shared/UndoButton';
+import { DemoControl } from './DemoControl';
+import { DemoPointer } from './DemoPointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
 import { StillNote } from './StillNote';
-import { UndoButton } from './UndoButton';
+import type { DemoPlayer } from './use-demo-pointer';
 import type { LiveChartState } from './use-live-chart';
-import './demo-still.css';
-import './demo-desk.css';
+import '../styles/demo-still.css';
+import '../styles/demo-desk.css';
+import '../editor-look/editor-look.css';
 
 export type DemoDeskProps = {
   /** The island's root, which the pointer player plays in. */

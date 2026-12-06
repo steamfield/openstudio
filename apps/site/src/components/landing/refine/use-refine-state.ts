@@ -5,9 +5,9 @@
  * history, so the Undo button names it with the operation's own label.
  */
 import { useMemo, useRef, useState } from 'react';
+import { record, undo } from '../../../demo';
 import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import { type OperationCall, runOperation } from '../../../lib/studio-demo';
-import { record, undo } from '../../shared/demo-history';
 import {
   axisTitleOf,
   type Part,

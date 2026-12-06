@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { preferReducedMotion, region } from '../../../test/landing-demo';
+import { preferReducedMotion, region } from '../../../demo/test/landing-demo';
 import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
 import '../../../styles/global.css';
 

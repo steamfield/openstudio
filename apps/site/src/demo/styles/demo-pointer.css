@@ -6,7 +6,7 @@
  * pointer's one touch of color, so a reader sees where the click landed. The control is the site's .btn .btn-sm; this
  * file only makes it 44px tall on a coarse pointer.
  */
-@reference "../../../styles/global.css";
+@reference "../../styles/global.css";
 
 @layer components {
   /* Shown by the player when the script starts, so it never sits still on the island before.

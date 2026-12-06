@@ -5,8 +5,8 @@
  * motion), so the server render and readers without motion never get a dead
  * button. Pressing it never counts as the reader taking over the demo.
  */
-import './demo-pointer.css';
-import { CONTROL_ATTRIBUTE, type DemoStatus } from './controller';
+import '../styles/demo-pointer.css';
+import { CONTROL_ATTRIBUTE, type DemoStatus } from '../player/controller';
 import type { DemoPlayer } from './use-demo-pointer';
 
 type ControlFace = { text: string; name: string; act: (player: DemoPlayer) => void };

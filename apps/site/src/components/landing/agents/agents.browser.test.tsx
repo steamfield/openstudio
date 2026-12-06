@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo';
 import {
   findDataTurn,
   highlightTurn,
@@ -19,7 +20,6 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
-import { holdClock, preferReducedMotion } from '../../../test/landing-demo';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 

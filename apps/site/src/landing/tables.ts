@@ -6,8 +6,8 @@
  * can't drift apart.
  */
 import type { SortState, TableSpec } from '@opendata-ai/openchart-core';
-import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
-import type { ChartSizes } from '../components/shared/demo-stills';
+import type { ChartSizes } from '../demo';
+import { click, type DemoStep, settle, type } from '../demo';
 import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opendata';
 
 /** What the pointer types into the table's search: it matches the Kind column's fossil rows. */

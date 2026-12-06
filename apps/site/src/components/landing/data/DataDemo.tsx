@@ -15,19 +15,19 @@
  * that end state, with the build-time SVG (children) until the live chart draws.
  */
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
-import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
-import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
   type DemoHandlers,
   DemoPointer,
   type DemoTiming,
+  StillNote,
   useDemoPointer,
-} from '../../shared/demo-pointer';
-import { StillNote } from '../../shared/StillNote';
+  useHydrated,
+  useLiveChart,
+} from '../../../demo';
+import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
+import { specFor } from '../../../lib/studio-demo';
 import { type TabEntry, Tabs, useTabIds } from '../../shared/Tabs';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
 import {
   type DataState,
   type DataTab,

@@ -9,6 +9,14 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { COARSE_POINTER_QUERY, demoStills } from '../../../demo';
+import {
+  browserMatches,
+  preferReducedMotion,
+  region,
+  walkScript,
+} from '../../../demo/test/landing-demo';
+import { scriptTargets } from '../../../demo/test/script-targets';
 import {
   REFINE_AXIS_TITLE,
   REFINE_CHART_SIZES,
@@ -18,15 +26,6 @@ import {
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
-import {
-  browserMatches,
-  preferReducedMotion,
-  region,
-  walkScript,
-} from '../../../test/landing-demo';
-import { scriptTargets } from '../../../test/script-targets';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { demoStills } from '../../shared/demo-stills';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
 

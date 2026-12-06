@@ -2,7 +2,7 @@
  * The tables demo: OpenChart's table across the figure, the demo's Play
  * control under it. The table sizes its own height from its rows, so the
  * host has none. Nothing here styles what OpenChart draws; the stage and its
- * stills are shared/demo-still.css.
+ * stills are demo/styles/demo-still.css.
  */
 @reference "../../../styles/global.css";
 

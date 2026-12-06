@@ -22,8 +22,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useMediaQuery } from '../../../demo';
 import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
-import { useMediaQuery } from '../../shared/use-media-query';
 import './themes.css';
 
 /** How many slots the carousel has (`slide0` to `slide2`); Themes.astro checks its themes against it. */

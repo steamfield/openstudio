@@ -1,6 +1,6 @@
 /** The targets a demo script points at, as a section's test lists them. */
 import { describe, expect, it } from 'vitest';
-import { click, move, settle, type, wait } from '../components/shared/demo-pointer/script';
+import { click, move, settle, type, wait } from '../player/script';
 import { scriptTargets } from './script-targets';
 
 const title = { role: 'textbox', name: 'Title' };

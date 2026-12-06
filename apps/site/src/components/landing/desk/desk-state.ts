@@ -5,6 +5,15 @@
  * the shared demo history, so each step carries the label the editor's Undo
  * button would name.
  */
+import {
+  type DemoHistory,
+  undoLabel as lastStepLabel,
+  type OperationContext,
+  playCalls,
+  record,
+  startHistory,
+  undo,
+} from '../../../demo';
 import { DESK_SAMPLE, DESK_SCRIPT_CALLS, type DeskTabId } from '../../../landing/desk';
 import { titleOf } from '../../../lib/studio-data';
 import {
@@ -14,15 +23,6 @@ import {
   type StudioProject,
   sampleProject,
 } from '../../../lib/studio-demo';
-import {
-  type DemoHistory,
-  undoLabel as lastStepLabel,
-  type OperationContext,
-  playCalls,
-  record,
-  startHistory,
-  undo,
-} from '../../shared/demo-history';
 
 /** The demo history, with its project at the top level, and what only the desk shows. */
 export type DeskState = DemoHistory & {

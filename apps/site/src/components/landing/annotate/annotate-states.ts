@@ -5,6 +5,14 @@
  * script's four edits, each the operation the editor records for it.
  */
 import {
+  type DemoHistory,
+  DemoScriptError,
+  type OperationContext,
+  playCalls,
+  recordStep,
+  startHistory,
+} from '../../../demo';
+import {
   ANNOTATE_SAMPLE,
   ANNOTATE_SERIES,
   NOTE_ANCHOR,
@@ -19,14 +27,6 @@ import {
   type StudioProject,
   sampleProject,
 } from '../../../lib/studio-demo';
-import {
-  type DemoHistory,
-  DemoScriptError,
-  type OperationContext,
-  playCalls,
-  recordStep,
-  startHistory,
-} from '../../shared/demo-history';
 
 /** Everything the island shows. */
 export type AnnotateState = { history: DemoHistory; draft: string | null; refusal: string | null };

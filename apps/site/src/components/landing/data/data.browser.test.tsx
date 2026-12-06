@@ -16,6 +16,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type DemoTiming, resolveTarget } from '../../../demo';
+import { holdClock, playUntil, region } from '../../../demo/test/landing-demo';
 import {
   DATA_EDITED_CSV,
   DATA_SAMPLE_CSV,
@@ -27,8 +29,6 @@ import {
 } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import { holdClock, playUntil, region } from '../../../test/landing-demo';
-import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { DataDemo } from './DataDemo';
 import { endData, pickedChart, readPaste } from './data-state';
 

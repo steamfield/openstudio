@@ -9,7 +9,7 @@
  * Without a cursor (a coarse pointer playing the beats) `silentCursor` spends
  * the same time on the clock, so the beats keep their pace.
  */
-import type { MotionTools } from '../../../scripts/motion';
+import type { MotionTools } from '../../scripts/motion';
 import { abortError, type PausableClock } from './pausable-clock';
 
 /** Moves the pointer for the player. Every promise rejects with an AbortError when `signal` aborts. */

@@ -8,7 +8,7 @@
  * lands on OpenChart's chart.
  * They draw nothing over the chart and never move with it.
  */
-import './part-targets.css';
+import '../styles/part-targets.css';
 
 /** A box in the island's coordinates, in CSS pixels. */
 export type TargetBox = { left: number; top: number; width: number; height: number };

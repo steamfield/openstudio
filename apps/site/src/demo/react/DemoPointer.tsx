@@ -5,7 +5,7 @@
  * tip. It renders only when the player has a cursor to move, and stays
  * invisible until the script starts.
  */
-import './demo-pointer.css';
+import '../styles/demo-pointer.css';
 import type { DemoPlayer } from './use-demo-pointer';
 
 /** The arrow's outline, tip at the top-left corner of a 16 by 22 box. */
