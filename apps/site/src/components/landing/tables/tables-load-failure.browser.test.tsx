@@ -1,8 +1,14 @@
 /** Checks the real tables island's still and player when its renderer chunk fails to load. */
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { cdp, page } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { browserMatches, holdClock, playUntil, region } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  holdClock,
+  holdRendererChunk,
+  playUntil,
+  region,
+} from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { TablesDemo } from './TablesDemo';
 
@@ -13,19 +19,7 @@ it('a failed renderer releases settle and leaves the still and failure note', as
   holdClock();
   const errors = vi.spyOn(console, 'error');
   onTestFinished(() => errors.mockRestore());
-  const session = cdp();
-  let request = '';
-  let url = '';
-  session.on('Fetch.requestPaused', (event) => {
-    request = event.requestId;
-    url = event.request.url;
-  });
-  await session.send('Fetch.enable', {
-    patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
-  });
-  onTestFinished(async () => {
-    await session.send('Fetch.disable');
-  });
+  const chunk = await holdRendererChunk();
   await render(
     <section aria-label="Failed renderer">
       <TablesDemo>
@@ -34,10 +28,12 @@ it('a failed renderer releases settle and leaves the still and failure note', as
     </section>,
   );
   const island = region('Failed renderer');
-  await expect.poll(() => request !== '').toBe(true);
+  await expect
+    .poll(chunk.held, { message: 'The renderer was already loaded in this file.' })
+    .toBe(true);
   await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
   await expect.element(island.getByRole('img', { name: 'The tables still' })).toBeVisible();
-  await session.send('Fetch.failRequest', { requestId: request, errorReason: 'Failed' });
+  await chunk.fail();
   await playUntil(island.getByRole('button', { name: 'Replay demo' }));
   await expect
     .element(
@@ -53,7 +49,7 @@ it('a failed renderer releases settle and leaves the still and failure note', as
       args.map((value) => (value instanceof Error ? `${value.name}: ${value.message}` : value)),
     ),
   ).toEqual([
-    [`The tables chart did not draw: Failed to fetch dynamically imported module: ${url}`],
+    [`The tables chart did not draw: Failed to fetch dynamically imported module: ${chunk.url()}`],
     [
       'The tables demo stopped before its end, so it shows its end state.',
       'DemoTargetError: The demo script points at searchbox "Search table", but the island has no such control. Rename the step\'s target to match the control\'s role and accessible name.',
