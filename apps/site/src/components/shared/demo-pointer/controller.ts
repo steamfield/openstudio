@@ -13,7 +13,7 @@
  * click a tap ends in does. Replay resets the island and plays again.
  * Disposing a controller mid-script (motion, pointer or docking changed) puts the
  * island back in its end state, and a controller made after the script's one
- * play starts `done`.
+ * play starts `done`. A pause before that play survives a new controller.
  */
 import type { DemoCaption } from './caption';
 import type { CursorMover } from './cursor';
@@ -26,7 +26,8 @@ import { type Stage, watchStage } from './stage';
  * Where the demo is:
  * - `still`: no motion (reduced motion, GSAP loading or failed); the island shows its end state.
  * - `waiting`: in its start state, waiting to be in view.
- * - `playing`, `paused`: the script is running, or held by the reader.
+ * - `playing`: the script is running.
+ * - `paused`: the reader has held the script, including before it starts.
  * - `done`: played to the end, or stopped by the reader.
  */
 export type DemoStatus = 'still' | 'waiting' | 'playing' | 'paused' | 'done';
@@ -87,6 +88,8 @@ export type ControllerOptions = {
    * `done`, leaves the island as it is, and plays again only on Replay.
    */
   played: boolean;
+  /** The reader paused before this controller was made; ignored when already played. */
+  paused?: boolean;
   /** Called when a run starts or the reader takes over, so the caller can remember it across controllers. */
   onPlayed: () => void;
 };
@@ -117,11 +120,12 @@ export function createDemoController(options: ControllerOptions): DemoController
     onCaption,
     label,
     played,
+    paused = false,
     onPlayed,
   } = options;
-  let status: DemoStatus = played ? 'done' : 'waiting';
+  let status: DemoStatus = played ? 'done' : paused ? 'paused' : 'waiting';
   let stage: Stage = { ready: false, offscreen: true, hidden: false };
-  let readerPaused = false;
+  let readerPaused = !played && paused;
   // True while the island shows a state the script put it in and the reader hasn't taken over.
   let scripted = false;
   let run: { abort: AbortController; clock: PausableClock; cursor: CursorMover } | null = null;
@@ -212,6 +216,7 @@ export function createDemoController(options: ControllerOptions): DemoController
 
   const onReaderInput = () => {
     if (status !== 'waiting' && status !== 'playing' && status !== 'paused') return;
+    readerPaused = false;
     endRun();
     scripted = false;
     onPlayed();
