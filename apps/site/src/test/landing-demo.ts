@@ -205,8 +205,13 @@ export async function holdRendererChunk() {
     } finally {
       session.off('Fetch.requestPaused', paused);
       await session.send('Fetch.disable');
+      await session.send('Network.setCacheDisabled', { cacheDisabled: false });
     }
   });
+  // Test files share one browser, so a file that ran earlier may have cached the chunk; a cached
+  // response never reaches the interception.
+  await session.send('Network.enable');
+  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
   await session.send('Fetch.enable', {
     patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
   });
