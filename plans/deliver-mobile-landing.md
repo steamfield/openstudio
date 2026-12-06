@@ -6,7 +6,7 @@ Started: 2026-12-05. Timebox: none. Landing branch: deliver/mobile-landing.
 Gate: `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test -- --project site --project site-browser && (cd apps/site && bun run build && bun run e2e)` per phase; the repository's full gate (root AGENTS.md) once before the merge. Filtered tests: `bun run test -- --project site-browser <files> --maxWorkers=4` (`--project site` for `*.test.ts`). Typecheck: `bun run typecheck && (cd apps/site && bun run check)`.
 Runner: plain commands; `rr run --host prod "<command>"` for the full gate and Linux-only failures.
 Worktree setup: `bun install --frozen-lockfile`.
-Progress: phase 1 gated green (500 tests, 87 e2e) and tagged mobile-landing-phase-1; phase 2 lanes a to d running.
+Progress: phase 1 tagged; phase 2 lanes a, b, c, d and the pause fix merged, the settle-before-shown fix (ml-2s) in review, then the phase gate and tag; phase 3 and 4/a briefs written.
 
 Execution: the orchestrator plans, scaffolds contracts, reviews and lands. Every lane is a Codex run through foreman (`gpt-6.1-sol` for judgment, `gpt-6.1-terra` for work against a settled contract, never 6.2), started with `foreman start ml-<phase><lane> --new-worktree --from <phase scaffold sha> --setup "bun install --frozen-lockfile" --contract <file> --write --model <model> --wait`. A lane writes its own tests from the brief's case list, leaves its work uncommitted, and the orchestrator commits it on `foreman/ml-<phase><lane>` after reading the diff. Each lane then gets an opus `ce:code-reviewer` lane review before it merges. Files move only with `git mv`.
 
@@ -187,8 +187,8 @@ Scaffold: 8e46e3d33ae5704f4e68b18abec2de2a140c0cd1
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | merged | foreman/ml-2a | |
-| b | M | `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | running | foreman/ml-2b | |
-| c | M | `apps/site/src/components/landing/data/`, `apps/site/src/landing/data.ts` | | | gpt-6.1-sol | running | foreman/ml-2c | |
+| b | M | `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | merged | foreman/ml-2b | |
+| c | M | `apps/site/src/components/landing/data/`, `apps/site/src/landing/data.ts` | | | gpt-6.1-sol | merged | foreman/ml-2c | |
 | d | S | `apps/site/src/components/landing/tables/`, `apps/site/src/landing/tables.ts` | | | gpt-6.1-terra | merged | foreman/ml-2d | |
 
 #### Docking an island (every phase 2 lane)
@@ -278,7 +278,27 @@ Lane a is the sample. The orchestrator sends Riley a phone screenshot and a shor
 | a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | pending | | |
 | b | M | `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/shared/demo-stills.ts`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | pending | | |
 
-(Test cases and briefs written during phase 2. Lane b is dispatched only after the sample is approved.)
+#### Lane a brief
+
+- Goal: on a phone, a reader who has scrolled down to the hero's inspector and is pressing its controls by hand still sees the chart those controls change. Today the chart is a screen above the Title field. This is the sample for the idea: Riley judges it by eye before refine and annotate get the same treatment, so build it to be looked at, not only to pass.
+- What exists: phase 2 docks the desk when it stacks (`useDeskDocked`, the bar inside `.desk-paper`, both inspector panels at one height). During the script the full-height paper and its bar are what the reader watches; this lane must not change that.
+- Behavior, while the desk is docked:
+  1. When the paper has scrolled out above the viewport (less than a third of it still showing) and any part of the inspector is in view, a compact drawing of the same chart is pinned at the top of the viewport, the inspector's width, above the inspector's content. It goes away when the full paper is back in view or the inspector has left the screen.
+  2. It is the same project, drawn live through `useLiveChart` and `mountVisualization` (the one mount path), and it redraws on every change the reader makes: chart type, highlight, each keystroke in Title. A second live mount of the same spec is fine. It mounts only while it is shown or about to be, and is destroyed when the desk is not docked.
+  3. Nothing under the reader's thumb moves when it appears or goes: the viewport position of every inspector control is the same within 1px before and after, and the page's scroll position does not change. Reserve its room or overlay it so that this holds; do not resize the full paper while the reader scrolls.
+  4. The compact drawing is worth looking at: at 360 by 640 its plot area is at least 120px tall, the title is there and readable (it is what the Title field edits; clamp it to two lines if it must be clamped), the subtitle and source may go, the legend may collapse to what fits one line or to end labels, and there is no blank paper under the plot. It has an opaque `bg-canvas` ground and a hairline under it, so the inspector does not show through. It follows the theme.
+  5. It never appears while not docked, under reduced motion it appears without a transition, and it has no controls of its own. It is `aria-hidden`: the full chart above is the one a screen reader reads.
+  6. The script's run is unchanged: full paper, bar under it, the same captions. While the pinned chart shows, the full paper is out of view, so the player is holding or done; the pinned chart shows whatever the project is at that moment.
+- Known from the spike: at a short height OpenChart already drops the subtitle, the unhighlighted end labels and the source lines by itself; the three-line title and two-line legend are what starve the plot, so the compact spec has to deal with them (derive it from the project's spec in one function, clone first: specs given to OpenChart are `structuredClone`d).
+- Entry points: `HeroDesk` (docked, undocked, before the chart draws, failed chart: no pinned chart when the full one failed), `useDeskDocked`, `desk.css`, the inspector's three controls, Undo.
+- Invalid inputs: the desk widening past its breakpoint while the pinned chart shows (it goes, nothing jumps); the compact draw failing (it hides itself, logs once, the inspector still works); a title long enough to need three lines.
+- Test cases in `desk.browser.test.tsx` at 375 by 812 unless noted: P1. Scrolled so the Title field is in view and the paper is not, the pinned chart is visible with its top at the viewport's top, and typing a character in Title changes the title it draws. P2. Pressing a chart type and a highlight there changes it too (assert through what it draws, the way the file already reads a drawn chart). P3. The Title field's viewport position and `scrollY` are the same before and after the pinned chart appears and after it goes (scroll back up). P4. At 360 by 640 its plot area is at least 120px tall and the page has no horizontal scroll. P5. At the side-by-side width there is none, and every existing case passes unedited. P6. A failed full chart shows no pinned chart.
+- Mutations your tests must catch: the pinned chart drawn from a stale project; shown while the full paper is in view; shown when not docked; the page scrolled by its appearance.
+- Look at it and report: full interaction at 375 by 812 and 360 by 640 in both themes in the dev server with touch emulation. Save four screenshots (each size, pinned chart showing, light and dark) under the worktree's `.vitest/` or another ignored folder and give their paths. Say plainly what looks weak. With a text field focused on a real phone the keyboard takes about half the screen; say what you expect to happen to the pinned chart there and why, since the orchestrator checks that in the iOS Simulator.
+- Out of scope: refine and annotate (lane b, after the sample is approved), the data, tables and publish sections, changing the full chart's height.
+- Done when: `bun run test -- --project site-browser apps/site/src/components/landing/desk/desk.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass, and the screenshots exist.
+
+(Lane b's brief is written after the sample is approved, from what the sample settled.)
 
 ### Phase 3: agents on a phone, phone checks on the built page, and the rulebook
 
@@ -291,7 +311,40 @@ Depends on: phase 2
 | b | S | `apps/site/e2e/`, `DESIGN.md`, `apps/site/AGENTS.md` | | | gpt-6.1-terra | pending | | |
 | c | S | `apps/site/src/components/landing/publish/`, `apps/site/src/landing/publish.ts` | | | gpt-6.1-sol | pending | | |
 
-(Test cases and briefs written during phase 2.)
+#### Lane a brief
+
+- Goal: on a phone the agents section shows the chart the assistant is changing together with the transcript line that changes it. Today (375 by 812) the stepper and a 26rem transcript fill the screen and the chart sits a full screen below, so a reader watches the assistant talk and never sees a chart move.
+- What exists: `AgentsDemo.tsx` plays five steps with its own stepper (1 to 5, Pause, Next, speed); it does not use the pointer player, and this lane does not add it or a playbar. `agents.css` sets `--sf-demo-height: 26rem` and the chart at `h-104`.
+- Behavior, below 1024px only (the side-by-side layout is untouched, DOM and CSS): at 375 by 812, with the section's stepper at the top of the screen, the whole chart and the transcript's newest line are both inside the viewport at every step of the run. At 360 by 640 the chart's plot and the newest line are both inside the viewport (the stepper may scroll off). Get there by layout, in this order of preference: shorten the stacked transcript to the few newest lines (it already follows its newest line), then put the chart before the transcript in the stacked order, then shorten the stacked chart to its narrow still's height. No sticky or fixed elements, no second chart. The chart's block keeps one height through the run, so nothing below it moves.
+- Entry points: `AgentsDemo` (playing, paused, a step pressed by the reader, Next, reduced motion and its end state, the chart before it draws and failed), `agents.css` (stacked and `lg` branches), `src/landing/agents.ts` only if a size constant lives there.
+- Invalid inputs: a viewport crossing 1024px mid-run; the longest transcript line (it wraps; the newest line means all of its wrapped lines).
+- Test cases in the section's browser test file: A1. At 375 by 812, at each of the five steps on a held clock, the chart's box and the newest transcript entry's box are inside the viewport once the stepper is scrolled to the top. A2. At 360 by 640, the same for the chart's plot and the newest entry. A3. The chart block's top offset inside the island is one value across the five steps. A4. At 1280 the existing cases pass unedited and the transcript and chart keep their heights. A5. If the visual order differs from the DOM order, the reading and tab order still make sense: say what a screen reader meets first and why that is right.
+- Mutations: the stacked transcript at its old height; the chart block's height following its content.
+- Look at it at both sizes in both themes through a full run and say what you saw and changed.
+- Out of scope: the transcript's words, the steps, the stepper's design, the pointer player.
+- Done when: the section's browser test file, lint and the typecheck pass.
+
+#### Lane b brief
+
+- Goal: phone checks on the built page, and the rulebook says what the code now does.
+- e2e (`apps/site/e2e/`, the existing mobile project; each case names its boundary in a comment: the built, hydrated page with real scrolling and the real stage observer): E1. On the built landing page at 375 by 812, scrolling the hero's chart into view starts the demo with no press: the "Demo controls" group is visible with its bottom at the viewport's bottom while the chart's top is in view, a caption appears in it during the run, and it ends on Replay. E2. The same for one section below the fold (refine). E3. At 360 and 390 wide, mid-run in the hero, the page does not scroll sideways. E4. With reduced motion there is no "Demo controls" group and every section shows its end state. E5. At 1280 with a fine pointer there is no "Demo controls" group anywhere and the hero's control is in its inspector. Use Playwright's auto-waits; no sleeps.
+- `DESIGN.md`, Site section: replace the rule that demos wait for Play on coarse pointers with what ships: demos play by themselves on touch once their chart is half in view; on a stacked layout the control and a caption naming the control in use sit in a bar under the chart, pinned to the viewport's bottom while the chart crosses it; a press draws a ring where the arrow would click; the reader's first tap in the demo stops it. Add to the Do not list: a demo whose control changes a chart the reader cannot see; a second demo control in one island. Keep the file's voice and structure; no em dashes.
+- `apps/site/AGENTS.md`: under Conventions, three or four sentences on docking an island (pass `dock`, render `<DemoPlaybar>` last in the chart's block, one control per island, test captions with `recordBarCaptions`), pointing at `use-demo-pointer.ts` for the contract.
+- Also move the duplicated docked-test helpers into `apps/site/src/test/landing-demo.ts` if any island's test file still defines its own copy of one that file exports; change no assertion.
+- Out of scope: product code.
+- Done when: `(cd apps/site && bun run build && bun run e2e)` passes, with the new cases shown failing once (say what you broke locally, then restored).
+
+#### Lane c brief
+
+- Goal: on a phone the publish demo ends on a width the column can show at full size. Its script resets to Desktop and ends there; now that it plays by itself on touch, a 335px column ends showing the Desktop width at about a quarter size, while the same island under reduced motion rests on Phone, unscaled.
+- Behavior: where the frame's column is narrower than the Desktop preset's width, a run still shows the wide presets on the way (that is the point of the section) and ends on the preset the island rests on at that width, so the run's end state equals the resting state the reduced-motion case already asserts (Phone, 320px wide, zoom 1, no draggable edge). Where the column fits Desktop, nothing changes: the script, its end state and its timing are what they are today. Decide by the column's measured width, not the pointer type.
+- Entry points: `PublishFrame.tsx` (`reset`, `showEnd`, the hook call), `src/landing/publish.ts` (the script; a second script for the narrow column or a final step chosen at start are both fine, the script is read when the player starts), the readout.
+- Invalid inputs: the column crossing that width mid-run (the run ends in the resting state for the new width).
+- Test cases in `publish.browser.test.tsx`: C1. At 375 wide a full run's readouts, in order, are the exact expected list ending on the Phone readout, and the end state equals the reduced-motion resting state at that width, field by field. C2. At 1280 the existing wide case passes unedited. C3. Crossing mid-run ends in the new width's resting state.
+- Mutations: the narrow run ending on Desktop; the wide run ending on Phone.
+- Look at it at 375 by 812 in both themes through a full run and say what you saw.
+- Out of scope: docking this section (its presets sit beside the frame they change), the embed code, the presets themselves.
+- Done when: the publish browser test file, lint and the typecheck pass.
 
 ## Log
 
@@ -299,3 +352,4 @@ Depends on: phase 2
 - 2026-12-05: plan critique (opus devil's advocate), eight findings, all held and applied: the bar lives inside the chart's own block because a grid sibling can't stick; docking is a boolean the island computes, since the hero stacks by container query and `scrollbar-gutter` puts any viewport query off by a scrollbar; the nine coarse-pointer cases are listed with what each keeps; the equal-pace test measures the tap cursor on the clock; a textarea click captions as a press and stale captions are dropped; the whole bar is exempt from takeover and a press before the player exists counts as one; a docked island with no stage warns; the ring is measured at press time and sits above the bar. Added lane 3/c for publish's end width on a phone.
 - 2026-12-05: Riley chose the caption bar over compact sticky charts, and autoplay on phones over tap to play. Later the same day Riley asked for the compact pinned chart as well on the highest-value demos if it can be high quality: phase 4, hero first as a sample.
 - 2026-12-05: phase 1 lane reviews (opus): 1/b four findings and 1/a four findings, all held and fixed by the delegates in one follow-up each; no product bug in 1/a. Phase 1 boundary review: four findings, all held: the bar gets `role="group"` named "Demo controls" and a shared `recordBarCaptions` test helper; `index.ts` stops exporting `captionFor`; `DemoDock.docked` is `boolean | null` so an island that measures its layout holds the player until it knows; the folder's docs state the docking rules.
+- 2026-12-05: phase 2 lane reviews (opus). 2/a: docked measured from layout boxes because the hero's entrance transform skewed client rects; one racy test fixed. 2/d: found a shared-player bug (a pause before the run was lost when the player restarted), fixed as ml-2p; the stage-ref mutation is equivalent on tables and waived. 2/c: reserved height only grew, stayed after an early takeover, and cancelled the suggestions' entrance, all fixed; test-only landmarks removed. 2/b: test-only role removed; an untested CSS branch. A cold-load race (a settle resolved before the island showed the chart it drew) was reproduced and fixed in `useLiveChart` as ml-2s.

@@ -103,6 +103,10 @@
     @apply border-line grid border-t @md:grid-cols-3;
   }
 
+  .data-suggestions[data-placeholder] {
+    @apply invisible;
+  }
+
   .data-suggestion {
     @apply border-line grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 border-b py-2 @md:block @md:border-r @md:border-b-0 @md:px-3 @md:first:pl-0 @md:last:border-r-0;
   }

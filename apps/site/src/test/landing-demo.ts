@@ -38,6 +38,42 @@ export function recordBarCaptions(bar: Locator): { captions(): string[]; stop():
   return { captions: () => [...captions], stop: () => observer.disconnect() };
 }
 
+/**
+ * Reads the bar's current visible caption and releases its observer.
+ * @throws {Error} The group has no hidden caption region.
+ */
+export function currentCaption(bar: Locator): string | undefined {
+  const recorded = recordBarCaptions(bar);
+  const caption = recorded.captions()[0];
+  recorded.stop();
+  return caption;
+}
+
+/** Advances a coarse player's held clock without batching two typed characters. */
+export async function finishDockedRun(island: Locator): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        await new Promise(requestAnimationFrame);
+        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+}
+
+/**
+ * Measures the chart image's top inside the island, independent of page scroll.
+ * @throws {Error} The island has no unique chart image.
+ */
+export function stageOffset(island: Locator): number {
+  return Math.round(
+    island.getByRole('img').element().getBoundingClientRect().top -
+      island.element().getBoundingClientRect().top,
+  );
+}
+
 /** Answers `matchMedia` for `query` as if the browser matched it (or not). */
 export function browserMatches(query: string, matches: boolean): void {
   const original = window.matchMedia.bind(window);

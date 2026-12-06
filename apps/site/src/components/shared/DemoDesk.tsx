@@ -4,11 +4,12 @@
  * and the still's note, beside a named panel of the island's fields, its Undo
  * button and the demo control, with the demo pointer over both.
  *
- * The stage grows to the height OpenChart drew once the live chart is in;
- * before that the root's chart height (from the island's sizes) reserves it.
+ * The stage reserves the drawn chart's height before the docked playbar.
+ * The fixed host keeps its drawing size, and targets keep the stage as their
+ * origin. Before the first draw, the build-time still reserves the height.
  */
 import type { ReactNode, RefObject } from 'react';
-import { DemoControl, type DemoPlayer, DemoPointer } from './demo-pointer';
+import { DemoControl, DemoPlaybar, type DemoPlayer, DemoPointer } from './demo-pointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
 import { StillNote } from './StillNote';
@@ -17,6 +18,7 @@ import type { LiveChartState } from './use-live-chart';
 import './demo-still.css';
 import './demo-desk.css';
 
+/** The chart, fields and playback state for one desk. */
 export type DemoDeskProps = {
   /** The island's root, which the pointer player plays in. */
   rootRef: RefObject<HTMLDivElement | null>;
@@ -61,17 +63,26 @@ export function DemoDesk({
   children,
 }: DemoDeskProps) {
   const drawn = hydrated && chartState === 'drawn';
+  const stageStyle =
+    drawn && drawnHeight > 0
+      ? {
+          minHeight: drawnHeight,
+          '--demo-measured-height': `${drawnHeight}px`,
+        }
+      : undefined;
   return (
     <div ref={rootRef} className="demo-desk" style={chartHeightStyle(sizes)}>
       <div
         ref={stageRef}
         className="demo-stage"
-        style={drawn && drawnHeight > 0 ? { minHeight: drawnHeight } : undefined}
+        data-docked={player.docked ? '' : undefined}
+        style={stageStyle}
       >
         {drawn ? null : <div className="demo-fallback">{children}</div>}
         <div ref={hostRef} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
         {drawn ? <PartTargets targets={targets} label="Parts of the chart" /> : null}
         <StillNote failed={chartState === 'failed'} />
+        <DemoPlaybar player={player} />
       </div>
       <section className="demo-panel" aria-label={panelLabel}>
         {fields}
@@ -81,7 +92,7 @@ export function DemoDesk({
             disabled={!hydrated || undoLabel === null}
             onUndo={onUndo}
           />
-          <DemoControl player={player} />
+          {!player.docked ? <DemoControl player={player} /> : null}
         </div>
       </section>
       <DemoPointer player={player} />
