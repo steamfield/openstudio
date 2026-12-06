@@ -140,10 +140,14 @@ export function PublishFrame({
       )
       .join(', ')})`,
   };
-  const spec = useMemo(
-    () => specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) }),
-    [project, width, stacked],
-  );
+  // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that width.
+  const scaled = zoom < 1;
+  const scaledHeight = stacked && scaled ? preset?.height : undefined;
+  const spec = useMemo(() => {
+    const sized = specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) });
+    // The chart measures its host after the zoom, so a zoomed frame states its height in the spec.
+    return scaledHeight === undefined || 'type' in sized ? sized : { ...sized, height: scaledHeight };
+  }, [project, width, stacked, scaledHeight]);
   const live = useLiveChart(host, spec, { label: 'publish' });
   const showFallback = !hydrated || live.state !== 'drawn';
   const controls = hydrated && live.state !== 'failed';
@@ -299,6 +303,7 @@ export function PublishFrame({
       <div
         ref={stage}
         className="publish-stage"
+        data-scaled={scaled ? '' : undefined}
         style={
           hydrated && !stacked ? { minHeight: `${reservedHeight(widths, room)}px` } : undefined
         }

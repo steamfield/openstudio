@@ -42,6 +42,15 @@
       height: calc(var(--publish-phone-height) + 2px);
     }
 
+    /* A zoomed-out frame keeps its own proportions, so the stage is as tall as the small drawing. */
+    .publish-stage[data-scaled] {
+      height: auto;
+    }
+
+    .publish-stage[data-scaled] .publish-chart {
+      height: auto;
+    }
+
     .publish-frame:not([data-measured]) > .publish-toolbar:not(.publish-toolbar-reserve) {
       display: none;
     }
