@@ -49,7 +49,7 @@ There are four lanes. Each owns its islands' folders under `components/landing/`
 | Change | Detail |
 | --- | --- |
 | State | `use-refine-state.ts` and `use-annotate-state.ts` are deleted in favor of `useDemoProject` |
-| Fields | `RefineFields.tsx` and `AnnotateFields.tsx` become compositions of `FieldRow`, `CheckRow` and `InspectorPanel` |
+| Fields | `RefineFields.tsx` and `AnnotateFields.tsx` become compositions of `DraftField`, `CheckRow` and `InspectorPanel` |
 | Highlight | Changes from a pressed button to `CheckRow`, a checkbox. This is the listed assertion change (parity gate, item 1). Scripts change `click({role: 'button', name: 'Highlight X'})` to `role: 'checkbox'`. The chart-part press targets keep role `button` and get `proxy: 'chart part'` |
 | Drag | AnnotateDemo's note drag moves to the runner's `drag` with a measured `by` (`by: el => measureNoteDrop(el)`). The script's last `click(note)` becomes `drag(note, measure, 900)`. `note-drag.ts` and `use-note-drag.ts` are deleted, along with the second `useMotionTools` call (`AnnotateDemo.tsx:49`) |
 | Focus | `refine/keep-focus.ts` is deleted; the kit's `withoutFocusMove` replaces it |
@@ -77,11 +77,11 @@ There are four lanes. Each owns its islands' folders under `components/landing/`
 ### Every island
 
 - Registers in `src/demo/registry.ts` (`kind: 'landing'`, `autoplay: true`) and calls `describeDemo` in its browser test. Landing scripts have one implicit chapter, so contract cases 3, 8, 9 and 10 don't apply.
-- Imports only from `src/demo/index.ts`.
+- Imports only from `src/demo/index.ts`; its `src/landing/<id>.ts` metadata imports only `src/demo/authoring.ts`.
+- Its test calls `describeDemo(demoEntry('landing/<id>'), harness)` with the landing harness (no test-only props on the island). `src/demo/test/fixture/landing.browser.test.tsx` is the model.
 
 ### Last lane to land
 
-- Deletes the phase 1 re-exports in `components/shared/` and `components/shared/demo-pointer/`.
 - Replaces `site.islands` in `src/config.ts` with the registry. `tests/build.test.ts:360` reads the registry's landing entries. The landing-only rule itself changes in phase 3.
 
 ## Parity gate

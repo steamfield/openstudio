@@ -1,9 +1,20 @@
 # 27 Phase 1: the demo kit
 
-> **Status:** PLANNED (2026-12-05). Size M (about a week across two lanes).
+> **Status:** DONE (2026-12-06), on `feat/demo-kit`. Built in four Codex runs (the move, the player, `editor-look/`, then state and the contract), each reviewed by opus. "As built" below records where the code differs from this design.
 > **Product plan:** [README.md](README.md). **Next:** [02-landing-on-the-kit.md](02-landing-on-the-kit.md). **Experience:** [experience.md](experience.md).
 
-Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, removes the duplication between islands, and adds what docs walkthroughs need: chapters, checkpoints, seek, paste, file drop, a no-autoplay mode, and one test contract. Readers see no change. The landing islands keep importing the old paths through temporary re-exports until phase 2.
+Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, removes the duplication between islands, and adds what docs walkthroughs need: chapters, checkpoints, seek, paste, file drop, a no-autoplay mode, and one test contract. Readers see no change.
+
+### As built (2026-12-06)
+
+- No re-export files. The move updated every importer instead, because a re-export left at an old path breaks git's rename detection. Islands import the kit through `src/demo/index.ts`; kit files import each other directly.
+- Metadata modules (`src/landing/*.ts`, later `src/docs-demos/**`) import `src/demo/authoring.ts`, a pure entry point. `site-boundary.test.ts` walks their runtime imports transitively and fails on React, GSAP, `@openstudio/mount`, `.tsx`, CSS or `src/demo/react/`, naming the chain.
+- `FieldRow` was dropped: `DraftField` is the kit's text row, and nothing else would use it.
+- `useDemoProject` takes `context` as a factory, `fieldCall(project, key, text)` and `fieldValue(project, key)`, and a `draftUndo` option (the hero's Undo drops an open draft). `apply` takes a call or a function of the latest project, and records nothing for `null` or an unchanged project. A refused checkpoint changes nothing and rethrows. `end()` may return a history, so the server-rendered Undo label survives.
+- `DemoStill` adds no sizing of its own: none of the five still blocks reserved height on the still (the island root or the publish stage does). Per-chapter stills are React nodes for now; phase 3 needs a shape Astro can pass.
+- `seek` returns a promise. Under reduced motion it moves `chapterIndex` without applying a checkpoint, for stepping through stills. Resuming from Pause sends a `play` event.
+- The site carries the editor's size tokens in rem (`--spacing-control` 1.75rem and so on), so landing sizes don't change; `tokens.test.ts` converts at 16px. The site's `focus-ring` utility now reads `--focus-ring`.
+- Sizes where the lookalikes still differ from the editor, kept for phase 2's pixel parity: chrome transition 150 vs 160 ms; inputs and options 14px vs 13px; Undo and checkbox rows 32px vs 28px; paste buttons 36px; the paste box 8 rows at 13/24 vs 12 rows at 12/16; publish's underlined width options vs the editor's filled segment.
 
 ## What exists
 
@@ -62,7 +73,7 @@ Two lanes, in order: 1b starts after 1a lands, because both touch `demo-desk.css
 **Lane 1a** owns:
 - `src/demo/` except `editor-look/`
 - `src/test/landing-demo.ts` and `src/test/script-targets.ts` (moved)
-- the re-exports in `components/shared/`
+- importers of the moved files (import lines only)
 
 **Lane 1b** owns:
 - `src/demo/editor-look/`, adding files only
@@ -105,7 +116,7 @@ apps/site/src/demo/
     landing-demo.ts  script-targets.ts   moved from src/test/
 ```
 
-Files move with `git mv`. Each moved file's old path keeps a one-line re-export until phase 2 deletes it.
+Files move with `git mv`, and importers are updated in the same commit.
 
 ### Types and APIs
 
@@ -323,7 +334,7 @@ Metadata modules live in `src/landing/<id>.ts` (landing, as today) and `src/docs
 
 - The player test passes, with the new cases.
 - `describeDemo` runs against a two-chapter fixture demo in `src/demo/test/fixture/`, and each contract case was seen failing once.
-- The landing's per-island browser tests pass untouched, against the re-exports.
+- The landing's per-island browser tests pass with only import lines changed.
 - `bun run lint`, `bun run --cwd apps/site check` and `bunx vitest run --project site-browser src/demo` pass.
 
 ## 1b. `editor-look/`
@@ -335,7 +346,6 @@ One module of site-written editor chrome, built from the site's tokens. `W` is `
 | `Tabs` | `components/shared/Tabs.tsx` + `tab-keys.ts` | `W/ui/Tabs.tsx` | `tablist`/`tab`, with the editor's tab names |
 | `UndoButton` | `components/shared/UndoButton.tsx` | `W/editor/HistoryButtons.tsx` | Keeps today's visible text as its name: `Undo: <label>` (label as core returns it, first letter not lowercased) or `Nothing to undo yet`. The editor's icon button is named `Undo` and lowercases the label in its tooltip; targets use `/^Undo\b/` to match both, and the landing's assertions stay unchanged in phase 2 |
 | `DraftField` | `components/shared/DraftField.tsx` | `W/steps/DraftTextField.tsx` | `textbox "<label>"` |
-| `FieldRow` | Text rows in `DeskInspector`, `RefineFields`, `AnnotateFields` | `W/ui/Field.tsx`, `TextField.tsx` | `textbox` with its label |
 | `CheckRow` | Highlight rows in hero, refine, annotate | `W/steps/visualize/refine/HighlightRows.tsx` | `checkbox "Highlight <series>"` |
 | `SegmentedRow` | Publish width radios | `W/ui/Segmented.tsx` | `radiogroup` / `radio` |
 | `InspectorPanel` | Panel shells in the three inspectors | `W/ui/Section.tsx` in the inspector | `region` or `group` named by the panel |
