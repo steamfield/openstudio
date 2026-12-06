@@ -17,7 +17,8 @@
  * island reserves the room up front with a build-time still.
  *
  * `settle` is the island's handler for the pointer player's `settle()` step:
- * it resolves once the last spec handed over has drawn. OpenChart's stylesheet
+ * it resolves once the last spec handed over has drawn and the island has
+ * committed that draw state, so its live host is visible to the player. OpenChart's stylesheet
  * is loaded once for the page, in pages/index.astro.
  */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
@@ -52,7 +53,7 @@ export type LiveChartOptions = {
 /** What an island reads from its live chart. */
 export type LiveChart = {
   state: LiveChartState;
-  /** Resolves once the chart has drawn the latest spec, or at once when there is nothing to wait for. */
+  /** Resolves after the latest draw state commits, or at once when nothing is pending. */
   settle: () => Promise<void>;
   /** The mounted chart, for an island that selects, replays or measures it; null until it mounts. */
   chart: RefObject<MountedVisualization | null>;
@@ -103,8 +104,10 @@ export function useLiveChart(
 ): LiveChart {
   const ready = useEntranceEnded(host, options.waitForEntrance ?? true);
   const dark = usePageDark();
-  const [state, setState] = useState<LiveChartState>('waiting');
-  const [draws, setDraws] = useState(0);
+  const [draw, setDraw] = useState<{ state: LiveChartState; draws: number }>({
+    state: 'waiting',
+    draws: 0,
+  });
   const chart = useRef<MountedVisualization | null>(null);
   const drawing = useRef(spec !== null);
   const renderingSpec = useRef<SupportedSpec | null>(null);
@@ -127,53 +130,52 @@ export function useLiveChart(
     for (const resolve of waiters.current.splice(0)) resolve();
   }, []);
 
+  // The island must reveal its live host before a waiting script can find its controls.
+  useLayoutEffect(() => {
+    if (draw.state !== 'waiting') release();
+  }, [draw, release]);
+
   // The part the chart last reported selected, for an island that doesn't pass `selectedElement`.
   const chartSelection = useRef<ElementRef | null>(null);
   // The theme the mounted chart shows.
   const chartDark = useRef(dark);
 
   /** Mounts `drawSpec` into `element` in the current theme, accent and selection. */
-  const mountChart = useCallback(
-    (element: HTMLElement, drawSpec: SupportedSpec) => {
-      const { options: mountWith, dark: mountDark } = latest.current;
-      chartDark.current = mountDark;
-      let logged = false;
-      return mountVisualization(element, drawSpec, {
-        darkMode: mountDark ? 'force' : 'off',
-        interaction: mountWith.interaction ?? 'read',
-        reader: false,
-        selectionColor: accentOf(element),
-        selectedElement:
-          mountWith.selectedElement !== undefined
-            ? mountWith.selectedElement
-            : chartSelection.current,
-        onSelect: (selected) => {
-          chartSelection.current = selected;
-          latest.current.options.onSelect?.(selected);
-        },
-        onDeselect: (deselected) => {
-          chartSelection.current = null;
-          latest.current.options.onDeselect?.(deselected);
-        },
-        onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
-        onDrawn: () => {
-          release();
-          setState('drawn');
-          setDraws((count) => count + 1);
-        },
-        onError: (message) => {
-          if (message === null) return;
-          if (!logged)
-            console.error(`The ${latest.current.options.label} chart did not draw: ${message}`);
-          logged = true;
-          // A failed draw ends the wait too; the still stays and the demo carries on.
-          release();
-          setState('failed');
-        },
-      });
-    },
-    [release],
-  );
+  const mountChart = useCallback((element: HTMLElement, drawSpec: SupportedSpec) => {
+    const { options: mountWith, dark: mountDark } = latest.current;
+    chartDark.current = mountDark;
+    let logged = false;
+    return mountVisualization(element, drawSpec, {
+      darkMode: mountDark ? 'force' : 'off',
+      interaction: mountWith.interaction ?? 'read',
+      reader: false,
+      selectionColor: accentOf(element),
+      selectedElement:
+        mountWith.selectedElement !== undefined
+          ? mountWith.selectedElement
+          : chartSelection.current,
+      onSelect: (selected) => {
+        chartSelection.current = selected;
+        latest.current.options.onSelect?.(selected);
+      },
+      onDeselect: (deselected) => {
+        chartSelection.current = null;
+        latest.current.options.onDeselect?.(deselected);
+      },
+      onEdit: (transaction) => latest.current.options.onEdit?.(transaction),
+      onDrawn: () => {
+        setDraw((before) => ({ state: 'drawn', draws: before.draws + 1 }));
+      },
+      onError: (message) => {
+        if (message === null) return;
+        if (!logged)
+          console.error(`The ${latest.current.options.label} chart did not draw: ${message}`);
+        logged = true;
+        // A failed draw ends the wait too; the still stays and the demo carries on.
+        setDraw((before) => ({ ...before, state: 'failed' }));
+      },
+    });
+  }, []);
 
   useEffect(() => {
     const element = host.current;
@@ -183,7 +185,7 @@ export function useLiveChart(
       chart.current?.destroy();
       chart.current = null;
       release();
-      setState('waiting');
+      setDraw((before) => ({ ...before, state: 'waiting' }));
       return;
     }
     if (!ready) return;
@@ -232,5 +234,5 @@ export function useLiveChart(
     await new Promise<void>((resolve) => waiters.current.push(resolve));
   }, []);
 
-  return { state, settle, chart, draws };
+  return { ...draw, settle, chart };
 }

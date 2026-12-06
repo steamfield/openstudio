@@ -6,7 +6,7 @@
  */
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { TABLES_SCRIPT } from '../../../landing/tables';
 import { staticSvg } from '../../../lib/studio-demo';
@@ -105,6 +105,57 @@ function sortHeader(island: Locator): Locator {
 }
 
 describe('the tables demo', () => {
+  it('waits for a cold renderer response before playing the table script', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const session = cdp();
+    let request = '';
+    session.on('Fetch.requestPaused', (event) => {
+      request = event.requestId;
+    });
+    await session.send('Fetch.enable', {
+      patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
+    });
+    onTestFinished(async () => {
+      await session.send('Fetch.disable');
+    });
+    await render(<Island label="Cold renderer" />);
+    const island = region('Cold renderer');
+    await expect.poll(() => request !== '').toBe(true);
+    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    const recording = recordBarCaptions(island.getByRole('group', { name: 'Demo controls' }));
+    onTestFinished(() => recording.stop());
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(recording.captions()).toEqual(['']);
+    expect(rowsOf(island)).toEqual([]);
+    expect(island.getByRole('button', { name: 'Replay demo' }).query()).toBeNull();
+    await session.send('Fetch.continueRequest', { requestId: request });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
+      })
+      .toBe(true);
+    expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
+    await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'descending');
+    await expect
+      .element(island.getByRole('searchbox', { name: 'Search table' }))
+      .toHaveValue('fossil');
+    expect(recording.captions()).toEqual([
+      '',
+      'Search: ',
+      'Search: f',
+      'Search: fo',
+      'Search: fos',
+      'Search: foss',
+      'Search: fossi',
+      'Search: fossil',
+      'Sort by 2024',
+      '',
+    ]);
+  });
+
   it('docks the sole demo control inside the table stage on phones and returns it below on desktop', async () => {
     await page.viewport(375, 812);
     holdClock();
