@@ -9,16 +9,17 @@
  * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
 
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  bindField,
   DemoDesk,
   type DemoHandlers,
   type PartTarget,
   STACKED_QUERY,
   type TargetBox,
-  undoLabel,
   useDemo,
+  useDemoProject,
   useHydrated,
   useLiveChart,
   useMeasuredStage,
@@ -31,13 +32,38 @@ import {
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
-import { seriesNames } from '../../../lib/studio-data';
-import { specFor } from '../../../lib/studio-demo';
+import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
+import { type OperationCall, type StudioProject, specFor } from '../../../lib/studio-demo';
 import { compactSpec } from './compact-spec';
 import { RefineFields } from './RefineFields';
-import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
+import {
+  axisTitleOf,
+  elementFor,
+  type Part,
+  partFrom,
+  partKey,
+  refineContext,
+  refineEnd,
+  refineStart,
+} from './refine-states';
 import { measureParts } from './refine-targets';
-import { useRefineState } from './use-refine-state';
+
+function fieldCall(_project: StudioProject, key: string, text: string): OperationCall | null {
+  if (key === 'title') return { name: 'text.set', input: { key, text } };
+  if (key === 'axis:x' || key === 'axis:y')
+    return {
+      name: 'axis.setTitle',
+      input: { axis: key === 'axis:x' ? 'x' : 'y', title: text },
+    };
+  return null;
+}
+
+function fieldValue(project: StudioProject, key: string): string | undefined {
+  if (key === 'title') return titleOf(project);
+  if (key === 'axis:x' || key === 'axis:y')
+    return axisTitleOf(project, key === 'axis:x' ? 'x' : 'y');
+  return undefined;
+}
 
 /** A 200px drawing leaves room for a touch field above the phone keyboard. */
 const PINNED_MIN_HEIGHT = 200;
@@ -66,8 +92,20 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
-  const refine = useRefineState();
-  const { history, selected, draft, refusal } = refine.state;
+  const refine = useDemoProject({
+    start: () => refineStart().history.project,
+    end: () => refineEnd().history,
+    context: refineContext,
+    fieldCall,
+    fieldValue,
+  });
+  const { history, draftValue, refusal } = refine;
+  const draft = draftValue ? { field: draftValue.key, text: draftValue.text } : null;
+  const [selected, setSelected] = useState<Part | null>(() => refineEnd().selected);
+  const select = (part: Part | null) => {
+    refine.clearDraft();
+    setSelected(part);
+  };
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
   const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
@@ -80,11 +118,11 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     onSelect: (element) => {
       const part = partFrom(element);
       chartSelection.current = part ? partKey(part) : null;
-      refine.select(part);
+      select(part);
     },
     onDeselect: () => {
       chartSelection.current = null;
-      refine.select(null);
+      select(null);
     },
   });
   const { chart, draws } = live;
@@ -104,15 +142,13 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const handlers: DemoHandlers = {
     reset: () => {
       refine.reset();
-      if (docked) refine.select({ kind: 'title' });
+      setSelected(docked ? { kind: 'title' } : null);
     },
-    showEnd: refine.showEnd,
-    type: ({ element, text, complete }) => {
-      const field = element.dataset.field;
-      if (!field) return;
-      if (complete) refine.commit(field, text);
-      else refine.draft(field, text);
+    showEnd: () => {
+      refine.showEnd();
+      setSelected(refineEnd().selected);
     },
+    type: bindField(refine, (element) => element.dataset.field ?? null),
     settle: async () => {
       await live.settle();
       flushSync(measure);
@@ -121,6 +157,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const docked = useMediaQuery(STACKED_QUERY, false);
   const player = useDemo(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
+    id: 'landing/refine',
     dock: { stageRef, docked },
   });
 
@@ -130,7 +167,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];
     return box
-      ? [{ id: partKey(part), name: targetName(part), box, onPress: () => refine.select(part) }]
+      ? [{ id: partKey(part), name: targetName(part), box, onPress: () => select(part) }]
       : [];
   });
 
@@ -154,13 +191,20 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
           draft={draft}
           refusal={refusal}
           disabled={!hydrated}
-          stacked={docked}
           onDraft={refine.draft}
-          onCommit={refine.commit}
-          onHighlight={refine.toggleHighlight}
+          onCommit={(field, text) => {
+            refine.draft(field, text);
+            refine.commit(field);
+          }}
+          onHighlight={(series) =>
+            refine.apply((project) => ({
+              name: 'colors.setHighlight',
+              input: { values: highlightedSeries(project).includes(series) ? [] : [series] },
+            }))
+          }
         />
       }
-      undoLabel={undoLabel(history)}
+      undoLabel={refine.undoLabel}
       onUndo={refine.undo}
       player={player}
     >

@@ -15,10 +15,12 @@ import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   COARSE_POINTER_QUERY,
+  demoEntry,
   demoStills,
   LIVE_UNAVAILABLE_TEXT,
   PINNED_KEYBOARD_SETTLE_MS,
 } from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
   currentCaption,
@@ -38,10 +40,13 @@ import {
   REFINE_SCRIPT,
   REFINE_TITLE,
 } from '../../../landing/refine';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import { RefineDemo } from './RefineDemo';
+import { RefineFields } from './RefineFields';
 import { refineEnd } from './refine-states';
 
 const SAMPLE_TITLE = 'Fossil fuels still dominate the mix';
@@ -97,9 +102,11 @@ function panelOf(island: Locator) {
         return `${field.labels?.[0]?.textContent}: ${field.value}`;
       }),
     pressed: panel
-      .getByRole('button', { pressed: true })
+      .getByRole('checkbox', { checked: true })
       .elements()
-      .map((button) => button.textContent),
+      .map((checkbox) =>
+        checkbox instanceof HTMLInputElement ? checkbox.labels?.[0]?.textContent : null,
+      ),
     undo: island.getByRole('button', { name: /^(Undo:|Nothing to undo)/ }).element().textContent,
   };
 }
@@ -281,15 +288,19 @@ describe('the refine demo', () => {
       })
       .toBe('Renewables');
     await expect
-      .element(island.getByRole('button', { name: 'Highlight Renewables', pressed: true }))
+      .element(island.getByRole('checkbox', { name: 'Highlight Renewables', checked: true }))
       .toBeVisible();
     expect(panelOf(island)).toEqual({
       heading: 'Renewables',
       fields: [],
-      pressed: ['Highlight Renewables'],
+      pressed: ['Renewables'],
       undo: AXIS_LABEL,
     });
-    await island.getByRole('button', { name: 'Highlight Renewables' }).click();
+    await island
+      .getByRole('region', { name: 'Fields for the selected part' })
+      .getByRole('group', { name: 'Highlight', exact: true })
+      .getByText('Renewables', { exact: true })
+      .click();
     expect(panelOf(island)).toEqual({
       heading: 'Renewables',
       fields: [],
@@ -298,7 +309,7 @@ describe('the refine demo', () => {
     });
     await island.getByRole('button', { name: 'Undo: Turn off highlight' }).click();
     await expect
-      .element(island.getByRole('button', { name: 'Highlight Renewables', pressed: true }))
+      .element(island.getByRole('checkbox', { name: 'Highlight Renewables', checked: true }))
       .toBeVisible();
     expect(
       island
@@ -572,7 +583,7 @@ describe('the stacked refine desk', () => {
     expect(panelOf(island)).toEqual({
       heading: 'Renewables',
       fields: [],
-      pressed: ['Highlight Renewables'],
+      pressed: ['Renewables'],
       undo: AXIS_LABEL,
     });
     title.element().focus();
@@ -1137,4 +1148,160 @@ describe('the pinned refine fields', () => {
     expect(gap()).toBe(neverMountedGap);
     expect(fieldGap()).toBe(neverMountedFieldGap);
   });
+});
+
+/** The contract reads the same fields and drawing name in SSR and live output. */
+function contractRead(island: Locator) {
+  return {
+    panel: panelOf(island),
+    chart: island
+      .getByRole('img', { name: /^Line chart showing/ })
+      .element()
+      .getAttribute('aria-label'),
+  };
+}
+function contractServer() {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<Island label="Contract server" />);
+  document.body.append(container);
+  try {
+    return contractRead(region('Contract server'));
+  } finally {
+    container.remove();
+  }
+}
+describeDemo(demoEntry('landing/refine'), {
+  script: REFINE_SCRIPT,
+  server: contractServer,
+  act: async (step, root) => {
+    const element = root.element();
+    if (!(element instanceof HTMLElement)) throw new Error('Missing refine root');
+    await walkScript(element, [step]);
+    return true;
+  },
+  edited: (before) => ({
+    ...before,
+    panel: {
+      heading: 'Title',
+      fields: ['Title: Reader title'],
+      pressed: [],
+      undo: 'Undo: Set the title to “Reader title”',
+    },
+    chart: lineChartName('Reader title'),
+  }),
+  render: async () => {
+    const rendered = await render(<Island label="Contract" />);
+    const root = region('Contract');
+    await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    // Before selection this panel has only keyboard proxies; wait for its first editable field.
+    await expect.element(root.getByRole('textbox')).toBeVisible();
+    return {
+      root,
+      read: () => contractRead(root),
+      reset: async () => {
+        const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
+        while (!undo.element().hasAttribute('disabled')) await undo.click();
+      },
+      edit: async () => {
+        const title = root.getByRole('button', { name: 'Select the title', exact: true });
+        title.element().focus();
+        await userEvent.keyboard('{Enter}');
+        await root.getByRole('textbox', { name: 'Title', exact: true }).fill('Reader title');
+        await userEvent.keyboard('{Enter}');
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+it('reports reader takeover for landing/refine', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_refine_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(<Island label="Analytics" />);
+  const root = region('Analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  const target = root.getByRole('button', { name: 'Select the title' });
+  await expect.element(target).toBeInTheDocument();
+  target.element().focus();
+  await userEvent.keyboard('{Shift}');
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(
+    sdk.calls.filter(
+      (call) =>
+        call[1] === 'demo_interacted' &&
+        typeof call[2] === 'object' &&
+        call[2] !== null &&
+        'action' in call[2] &&
+        call[2].action === 'takeover',
+    ),
+  ).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/refine', page: location.pathname, action: 'takeover' },
+    ],
+  ]);
+});
+
+it.each([
+  1280, 640,
+])('Highlight stays labelled at %ipx with its fine-pointer control height', async (width) => {
+  await page.viewport(width, 900);
+  onTestFinished(() => page.viewport(1280, 900));
+  preferReducedMotion();
+  await render(
+    <section aria-label="Highlight label">
+      <RefineDemo />
+    </section>,
+  );
+  const island = region('Highlight label');
+  const target = island.getByRole('button', { name: 'Select Renewables', exact: true });
+  await expect.element(target).toBeVisible();
+  target.element().focus();
+  await userEvent.keyboard('{Enter}');
+  const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+  await expect.element(panel.getByText('Highlight', { exact: true })).toBeVisible();
+  const check = panel.getByRole('checkbox', { name: 'Highlight Renewables' }).element();
+  if (!(check instanceof HTMLInputElement) || !check.labels?.[0])
+    throw new Error('Missing Highlight label');
+  expect(check.labels[0].getBoundingClientRect().height).toBe(width === 640 ? 28 : 32);
+});
+
+it('Refine Highlight stays disabled before hydration', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToString(
+    <section aria-label="Refine server">
+      <RefineFields
+        project={refineEnd().history.project}
+        selected={{ kind: 'series', name: 'Renewables' }}
+        draft={null}
+        refusal={null}
+        disabled
+        onDraft={() => {}}
+        onCommit={() => {}}
+        onHighlight={() => {}}
+      />
+    </section>,
+  );
+  document.body.append(host);
+  try {
+    const check = region('Refine server')
+      .getByRole('checkbox', { name: 'Highlight Renewables' })
+      .element();
+    if (!(check instanceof HTMLInputElement)) throw new Error('Missing checkbox');
+    expect({ disabled: check.disabled, checked: check.checked }).toEqual({
+      disabled: true,
+      checked: true,
+    });
+    check.click();
+    expect({ disabled: check.disabled, checked: check.checked }).toEqual({
+      disabled: true,
+      checked: true,
+    });
+  } finally {
+    host.remove();
+  }
 });

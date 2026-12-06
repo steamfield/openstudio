@@ -55,7 +55,6 @@ export const refineCopy = {
   nothingSelected: 'Click the title, an axis or a line on the chart.',
   titleField: 'Title',
   axisTitleField: (axis: 'x' | 'y') => `${axis.toUpperCase()} axis title`,
-  highlight: (series: string) => `Highlight ${series}`,
 };
 
 /** The accessible name of the target over a chart part, which the pointer and keyboard readers press. */
@@ -71,12 +70,15 @@ export const partTargetName = {
  */
 export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: partTargetName.title }),
+  click({ role: 'button', name: partTargetName.title, proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.titleField }, REFINE_TITLE),
   settle(),
-  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS) }),
+  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS), proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE),
   settle(),
 ];
+
+/** Registry metadata for the landing demo’s implicit chapter. */
+export const meta = { title: 'Refine', chapters: [] };

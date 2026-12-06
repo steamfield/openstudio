@@ -17,6 +17,7 @@ import {
   UndoButton,
   useDemo,
   useDemoProject,
+  withoutFocusMove,
 } from '../..';
 import { playCalls } from '../../state/demo-history';
 import { describeDemo, type LandingHarness, walkDemoAsReader } from '../describe-demo';
@@ -26,6 +27,7 @@ import { context, fieldCall, fieldValue, start } from './state';
 const SCRIPT: readonly DemoStep[] = [
   click({ role: 'textbox', name: 'Title' }),
   type({ role: 'textbox', name: 'Title' }, 'Finish'),
+  click({ role: 'button', name: 'Select a chart part', proxy: 'chart part' }),
 ];
 const end = () =>
   playCalls(start(), [{ name: 'text.set', input: { key: 'title', text: 'Finish' } }], context());
@@ -37,6 +39,7 @@ const ENTRY: DemoEntry = {
 };
 function LandingFixture() {
   const root = useRef<HTMLElement>(null);
+  const chart = useRef<SVGSVGElement>(null);
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   const player = useDemo(
     root,
@@ -50,6 +53,12 @@ function LandingFixture() {
   );
   return (
     <section ref={root} aria-label="Landing fixture">
+      <svg ref={chart} role="img" aria-label="Focus chart" width="100" height="40" tabIndex={-1}>
+        <title>Focus chart</title>
+      </svg>
+      <button type="button" onClick={() => withoutFocusMove(() => chart.current?.focus())}>
+        Select a chart part
+      </button>
       <output aria-label="Project title">{fieldValue(project.project, 'title')}</output>
       <DraftField
         field="title"

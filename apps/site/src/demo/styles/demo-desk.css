@@ -137,12 +137,6 @@
     .demo-desk .demo-undo {
       @apply block h-11 min-w-0 max-w-full truncate;
     }
-    .demo-desk .demo-fields:has(> .demo-option) {
-      gap: --spacing(1.5);
-    }
-    .demo-desk .demo-fields:has(> .demo-option) > .demo-part {
-      margin-bottom: --spacing(2.5);
-    }
   }
 
   @media (40rem <= width < 64rem) {
