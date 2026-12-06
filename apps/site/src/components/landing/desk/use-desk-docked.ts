@@ -14,7 +14,8 @@ export function useDeskDocked(
     const side = sideRef.current;
     if (!root || !paper || !side) return;
     const measure = () => {
-      setDocked(side.getBoundingClientRect().top >= paper.getBoundingClientRect().bottom);
+      // Both boxes share the desk as their offset parent; entrance transforms do not change layout.
+      setDocked(side.offsetTop >= paper.offsetTop + paper.offsetHeight);
     };
     measure();
     const observer = new ResizeObserver(measure);

@@ -599,6 +599,49 @@ function demoControls(desk: Locator) {
 }
 
 describe('the stacked hero desk', () => {
+  test('the first demo control is docked while the unrevealed paper lifts beyond its bottom margin', async () => {
+    await page.viewport(375, 812);
+    onTestFinished(async () => {
+      await page.viewport(1280, 900);
+      document.documentElement.removeAttribute('data-motion-ready');
+    });
+    holdClock();
+    browserMatches(COARSE_POINTER_QUERY, true);
+    document.documentElement.setAttribute('data-motion-ready', '');
+    const desk = region('Unrevealed desk');
+    const controls: ReturnType<typeof demoControls>[] = [];
+    const sample = () => {
+      if (!desk.query()) return;
+      const next = demoControls(desk);
+      if (next.length && JSON.stringify(controls.at(-1)) !== JSON.stringify(next))
+        controls.push(next);
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.body, { subtree: true, childList: true });
+    onTestFinished(() => observer.disconnect());
+    const frameStyle = { width: 335, '--sf-reveal-lift': '24px' };
+    await render(
+      <section aria-label="Unrevealed desk" className="desk-frame" style={frameStyle} data-reveal>
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
+        </HeroDesk>
+      </section>,
+    );
+    await expect.element(desk.getByRole('button', { name: 'Pause demo' })).toBeInTheDocument();
+    sample();
+    expect(controls).toEqual([[{ name: 'Pause demo', inBar: true }]]);
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeInTheDocument();
+    const paper = bar.element().parentElement;
+    if (!paper) throw new Error('The desk bar has no paper.');
+    const style = getComputedStyle(paper);
+    expect(new DOMMatrixReadOnly(style.transform).m42).toBe(24);
+    expect(24).toBeGreaterThan(Number.parseFloat(style.marginBottom));
+    expect(desk.element().hasAttribute('data-revealed')).toBe(false);
+    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(SAMPLE_TITLE));
+  });
+
   test('the measured frame puts one control inside the paper and returns it to the inspector at the exact breakpoint', async () => {
     const desk = await dockedDesk(335, { width: 1280, height: 900 });
     const bar = desk.getByRole('group', { name: 'Demo controls' });
@@ -723,6 +766,10 @@ describe('the stacked hero desk', () => {
     const tabs = desk.getByRole('tablist', { name: 'Inspector' });
     tabs.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     await expect.poll(() => chart(desk).element().getBoundingClientRect().bottom).toBeLessThan(0);
+    // Scroll geometry is synchronous; the stage's intersection report arrives on a later frame.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
     await vi.advanceTimersByTimeAsync(30_000);
     await expect
       .poll(() => seen(desk))
