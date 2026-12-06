@@ -6,7 +6,7 @@ Started: 2026-12-05. Timebox: none. Landing branch: deliver/mobile-landing.
 Gate: `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test -- --project site --project site-browser && (cd apps/site && bun run build && bun run e2e)` per phase; the repository's full gate (root AGENTS.md) once before the merge. Filtered tests: `bun run test -- --project site-browser <files> --maxWorkers=4` (`--project site` for `*.test.ts`). Typecheck: `bun run typecheck && (cd apps/site && bun run check)`.
 Runner: plain commands; `rr run --host prod "<command>"` for the full gate and Linux-only failures.
 Worktree setup: `bun install --frozen-lockfile`.
-Progress: phases 1 and 2 tagged; 3/a, 3/c and 4/a (hero pinned chart, checked on iOS Safari) merged; 3/b waits on 3/d (phone layout shift on hydration, running); 4/b follows 3/d.
+Progress: all lanes merged (3/d, the phone layout-stability fix, was added after 3/b found the shift); final gate, review and exercise in progress.
 
 Execution: the orchestrator plans, scaffolds contracts, reviews and lands. Every lane is a Codex run through foreman (`gpt-6.1-sol` for judgment, `gpt-6.1-terra` for work against a settled contract, never 6.2), started with `foreman start ml-<phase><lane> --new-worktree --from <phase scaffold sha> --setup "bun install --frozen-lockfile" --contract <file> --write --model <model> --wait`. A lane writes its own tests from the brief's case list, leaves its work uncommitted, and the orchestrator commits it on `foreman/ml-<phase><lane>` after reading the diff. Each lane then gets an opus `ce:code-reviewer` lane review before it merges. Files move only with `git mv`.
 
@@ -278,7 +278,7 @@ Lane a is the sample. The orchestrator sends Riley a phone screenshot and a shor
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | merged | | |
-| b | M | `apps/site/src/components/shared/pinned-chart/`, `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/shared/demo-stills.ts`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | pending | | |
+| b | M | `apps/site/src/components/shared/pinned-chart/`, `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/shared/demo-stills.ts`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | merged | | |
 
 #### Lane a brief
 
@@ -325,7 +325,7 @@ Scaffold: 9ee92fc35f126f5b2ad53462a8c70393ac8bf155
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | `apps/site/src/components/landing/agents/`, `apps/site/src/landing/agents.ts` | | | gpt-6.1-sol | merged | | |
-| b | S | `apps/site/e2e/`, `DESIGN.md`, `apps/site/AGENTS.md` | | | gpt-6.1-terra | pending | | |
+| b | S | `apps/site/e2e/`, `DESIGN.md`, `apps/site/AGENTS.md` | | | gpt-6.1-terra | merged | | |
 | c | S | `apps/site/src/components/landing/publish/`, `apps/site/src/landing/publish.ts` | | | gpt-6.1-sol | merged | | |
 
 #### Lane a brief
