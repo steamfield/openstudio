@@ -1,9 +1,9 @@
 /** A compact live drawing pinned above the inspector once its top reaches the drawing's bottom. */
-import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { compactSpec } from './compact-spec';
+import { useLiveChart } from '../use-live-chart';
+import './pinned-chart.css';
 import { watchPinnedFocus } from './pinned-focus';
 import {
   type PinnedViewport,
@@ -129,8 +129,11 @@ export function PinnedChart({
   spec,
   height,
   sideRef,
+  label,
 }: {
+  /** The island’s current spec, already compacted for this height. */
   spec: SupportedSpec;
+  label: string;
   height: number;
   sideRef: RefObject<HTMLElement | null>;
 }) {
@@ -139,9 +142,8 @@ export function PinnedChart({
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   usePinnedFocus(sideRef, pinned, failed);
-  const compact = useMemo(() => compactSpec(spec, height), [spec, height]);
-  const chart = useLiveChart(host, box && !failed ? compact : null, {
-    label: 'pinned hero desk',
+  const chart = useLiveChart(host, box && !failed ? spec : null, {
+    label,
     waitForEntrance: false,
   });
   useLayoutEffect(() => {
@@ -152,11 +154,11 @@ export function PinnedChart({
       ref={pinned}
       aria-label="Pinned chart"
       aria-hidden="true"
-      className="desk-pinned"
+      className="pinned"
       data-drawn={box && !failed && chart.state === 'drawn' ? '' : undefined}
       style={{ left: box?.left, width: box?.width }}
     >
-      <div ref={host} inert className="desk-pinned-chart" style={{ height }} />
+      <div ref={host} inert className="pinned-chart" style={{ height }} />
     </section>,
     document.body,
   );

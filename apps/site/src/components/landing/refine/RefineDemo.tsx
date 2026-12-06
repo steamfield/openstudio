@@ -26,11 +26,15 @@ import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
 import { useMediaQuery } from '../../shared/use-media-query';
+import { compactSpec } from './compact-spec';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
 import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
 import { measureParts } from './refine-targets';
 import { useRefineState } from './use-refine-state';
+
+/** The rotated axis title extends outside shorter OpenChart drawings. */
+const PINNED_MIN_HEIGHT = 256;
 
 /** Every part the demo has fields for: the title, both axes and each line. */
 const PARTS: readonly Part[] = [
@@ -128,6 +132,8 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       rootRef={rootRef}
       stageRef={stageRef}
       hostRef={hostRef}
+      minimumPinnedHeight={PINNED_MIN_HEIGHT}
+      compactSpec={(height) => compactSpec(spec, height)}
       sizes={REFINE_CHART_SIZES}
       hydrated={hydrated}
       chartState={live.state}

@@ -1,5 +1,5 @@
 /** Keeps inspector focus visible as the keyboard changes the visual viewport. */
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
+import { COARSE_POINTER_QUERY } from '../demo-pointer';
 import { focusedScroll, settledFieldScroll } from './pinned-layout';
 
 /** Safari can pan a quarter second after resizing, so both events must become quiet. */

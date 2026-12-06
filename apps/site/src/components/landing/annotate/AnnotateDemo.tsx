@@ -34,6 +34,7 @@ import { useMotionTools } from '../../shared/use-motion-tools';
 import { AnnotateFields } from './AnnotateFields';
 import { noteOf } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
+import { compactSpec } from './compact-spec';
 import { useAnnotateState } from './use-annotate-state';
 import { useNoteDrag } from './use-note-drag';
 
@@ -155,6 +156,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       rootRef={rootRef}
       stageRef={stageRef}
       hostRef={hostRef}
+      compactSpec={(height) => compactSpec(spec, height, note?.id ?? null, draft)}
       sizes={ANNOTATE_STILL_SIZES}
       hydrated={hydrated}
       chartState={live.state}
