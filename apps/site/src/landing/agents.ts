@@ -6,11 +6,21 @@
  * (components/landing/agents/agent-session.ts) runs the real operations over
  * them, so every chart and Undo label in the demo is the editor's own.
  */
+import { site } from '../config';
+import type { LinkedCopyPart } from './copy';
 import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opendata';
 
 /** The section's lede, beside its heading. */
 export const agentsLede =
   'The assistant in the editor changes a chart with the same operations as its controls, and everything it changes in one reply is one step on the Undo button. In local mode, Claude Code or any other MCP client makes the same changes to the charts in a folder on your computer.';
+
+export const agentsPortability = [
+  'Every chart is an ',
+  { text: 'OpenChart', href: site.openchartUrl },
+  ' spec. Import one your code or agent wrote and finish it here, or ',
+  { text: 'download the project', href: '/docs/project-format/studio-json/' },
+  ' and take the JSON with you.',
+] satisfies LinkedCopyPart[];
 
 /** The query the assistant proposes: the dataset's world rows, one row per year and source. */
 export const AGENTS_SQL = `SELECT year, source, share

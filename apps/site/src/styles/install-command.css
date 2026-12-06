@@ -61,4 +61,9 @@
   .run-note {
     @apply text-ink-2 text-ui mt-3 leading-relaxed;
   }
+
+  /* Links inside a sentence are always underlined, so color is not the only cue. */
+  .run-note a {
+    @apply text-accent underline;
+  }
 }

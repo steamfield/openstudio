@@ -23,13 +23,14 @@ import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
 import {
+  agentsPortability,
   findDataTurn,
   highlightTurn,
   rangeTurn,
   suggestTurn,
   titleTurn,
 } from '../src/landing/agents';
-import { landingCopy } from '../src/landing/copy';
+import { type LinkedCopyPart, landingCopy } from '../src/landing/copy';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
 const absolute = (path: string) => new URL(path, site.url).href;
@@ -411,6 +412,50 @@ describe('the whole site', () => {
       absolute('/og-image.png'),
     );
     expect(readFileSync('dist/og-image.png').subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('links portable charts and rendering from code to OpenChart in their landing sections', () => {
+    const home = page('dist', 'index.html');
+    const text = (node: Element | null | undefined) =>
+      node?.textContent?.replace(/\s+/g, ' ').trim();
+    const sentence = (parts: LinkedCopyPart[]) =>
+      parts.map((part) => (typeof part === 'string' ? part : part.text)).join('');
+    const portabilityText = sentence(agentsPortability);
+    const portability = [...home.querySelectorAll('#agents p')].find(
+      (paragraph) => text(paragraph) === portabilityText,
+    );
+    expect(text(portability)).toBe(portabilityText);
+    expect(
+      [...(portability?.querySelectorAll('a') ?? [])].map((link) => ({
+        text: text(link),
+        href: link.getAttribute('href'),
+      })),
+    ).toEqual([
+      { text: 'OpenChart', href: site.openchartUrl },
+      { text: 'download the project', href: '/docs/project-format/studio-json/' },
+    ]);
+    expect(existsSync(join('dist', '/docs/project-format/studio-json/', 'index.html'))).toBe(true);
+    // Directly above the link to the agent docs.
+    expect(text(portability?.nextElementSibling)).toBe('Connect your own agent to local mode');
+
+    const developerText = sentence(landingCopy.runDeveloper);
+    const developer = [...home.querySelectorAll('#run p')].find(
+      (paragraph) => text(paragraph) === developerText,
+    );
+    expect(text(developer)).toBe(developerText);
+    // Directly under the run tabs, so it shows for every tab. The tabs' own script sits between.
+    const beforeDeveloper = [...(developer?.parentElement?.children ?? [])]
+      .slice(0, [...(developer?.parentElement?.children ?? [])].indexOf(developer as Element))
+      .filter((element) => element.tagName !== 'SCRIPT')
+      .at(-1);
+    expect(beforeDeveloper?.matches('[data-part="tabs"]')).toBe(true);
+    expect(developer?.closest('[role="tabpanel"]')).toBeNull();
+    expect(
+      [...(developer?.querySelectorAll('a') ?? [])].map((link) => ({
+        text: text(link),
+        href: link.getAttribute('href'),
+      })),
+    ).toEqual([{ text: 'OpenChart', href: site.openchartUrl }]);
   });
 
   it('shows the finished agents session and its final chart to a reader without JavaScript', () => {

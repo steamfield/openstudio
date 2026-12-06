@@ -281,6 +281,15 @@
     @apply text-muted;
   }
 
+  .agents-note {
+    @apply text-ink-2 leading-body mt-6 max-w-[34rem] text-sm;
+  }
+
+  /* Links inside a sentence are always underlined, so color is not the only cue. */
+  .agents-note a {
+    @apply text-accent underline;
+  }
+
   .agents-link {
     @apply leading-body mt-6 text-sm;
   }

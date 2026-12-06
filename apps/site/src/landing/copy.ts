@@ -26,6 +26,9 @@ export const LANDING_SECTION_IDS = [
 
 export type LandingSectionId = (typeof LANDING_SECTION_IDS)[number];
 
+/** A sentence with inline links, in reading order. */
+export type LinkedCopyPart = string | { text: string; href: string };
+
 /** One way to run OpenStudio, as a tab in the run section. */
 export type RunOption = {
   id: string;
@@ -53,6 +56,11 @@ export const landingCopy = {
   } satisfies Record<LandingSectionId, string>,
   runLede:
     'The hosted editor keeps charts in your browser, and the same editor is a folder of static files you can serve from any host.',
+  runDeveloper: [
+    'Rendering charts from your own code? ',
+    { text: 'OpenChart', href: site.openchartUrl },
+    ' is the library OpenStudio draws with.',
+  ] satisfies LinkedCopyPart[],
   /**
    * Local mode and Docker join these once their npm package and image are published
    * (plans/deliver-landing-site.md, Decision 2).

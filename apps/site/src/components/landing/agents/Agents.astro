@@ -8,7 +8,7 @@
  * the island mounts its live chart only once that entrance has finished.
  * @throws {AgentSessionError} When the session has no final chart or image description.
  */
-import { agentsLede } from '../../../landing/agents';
+import { agentsLede, agentsPortability } from '../../../landing/agents';
 import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { AgentSessionError, buildAgentSession } from './agent-session';
@@ -44,6 +44,9 @@ const fallback = `${frame}<g data-still="wide">${withoutImageRole(still)}</g><g 
         </AgentsDemo>
       </div>
     </div>
+    <p class="agents-note" data-reveal="quiet">
+      {agentsPortability.map((part) => typeof part === 'string' ? part : <a href={part.href}>{part.text}</a>)}
+    </p>
     <p class="agents-link" data-reveal="quiet">
       <a href={AGENT_DOCS}>Connect your own agent to local mode</a>
     </p>
