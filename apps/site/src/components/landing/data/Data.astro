@@ -10,7 +10,7 @@
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
-import { DATA_STILLS, dataCopy } from '../../../landing/data';
+import { DATA_PHONE_HEIGHT, DATA_STILLS, dataCopy } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { DemoScriptError } from '../../shared/demo-history';
 import SectionHead from '../../shared/SectionHead.astro';
@@ -35,6 +35,7 @@ const phone = staticSvg(project, {
   chromeLayout: 'subtract',
   idPrefix: 'data-phone',
 });
+const compactPhone = staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' });
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
@@ -45,6 +46,7 @@ const phone = staticSvg(project, {
         <DataDemo client:visible>
           {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
           <div data-still="phone" set:html={phone} />
+          <div data-still="compact-phone" set:html={compactPhone} />
         </DataDemo>
       </div>
     </div>

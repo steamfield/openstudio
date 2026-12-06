@@ -19,6 +19,7 @@ import { render } from 'vitest-browser-react';
 import {
   DATA_EDITED_CSV,
   DATA_EDITS,
+  DATA_PHONE_HEIGHT,
   DATA_PICK,
   DATA_SAMPLE_CSV,
   DATA_SCRIPT,
@@ -37,6 +38,7 @@ import {
   region,
 } from '../../../test/landing-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
+import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { DataDemo } from './DataDemo';
 import { endData, pickedChart, readPaste } from './data-state';
 
@@ -197,6 +199,7 @@ function showServerRender(label: string): Locator {
       ({ id, width, height }) =>
         `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `data-${id}` })}</div>`,
     ).join('') +
+    `<div data-still="compact-phone">${staticSvg(project, { width: DATA_STILLS[1].width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>` +
     `<div data-still="phone">${staticSvg(project, { width: DATA_STILLS[1].width, height: 500, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>`;
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
@@ -219,6 +222,41 @@ afterEach(() => {
 });
 
 describe('the data demo', () => {
+  test('a failed phone draw keeps the short still and editable title fields', async () => {
+    await page.viewport(375, 667);
+    browserMatches('(prefers-reduced-motion: no-preference)', false);
+    const server = showServerRender('Failed phone still');
+    const image = shownChart(server);
+    if (!image) throw new Error('The phone still was not rendered.');
+    const svg = chartSvg(image).outerHTML;
+    const box = chartSize(server);
+    const before = seen(server);
+    server.element().remove();
+    const measurement = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(() => {
+        throw new Error('Chart text measurement is unavailable');
+      });
+    onTestFinished(() => measurement.mockRestore());
+    await render(
+      <section aria-label="Failed phone" style={{ paddingInline: 20 }}>
+        <DataDemo>
+          <div data-still="compact-phone" dangerouslySetInnerHTML={{ __html: svg }} />
+        </DataDemo>
+      </section>,
+    );
+    const demo = region('Failed phone');
+    await expect.element(demo.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true })).toBeVisible();
+    expect(chartSize(demo)).toEqual(box);
+    expect(seen(demo)).toEqual(before);
+    await userEvent.fill(
+      demo.getByRole('textbox', { name: 'Title', exact: true }),
+      'A reader can still edit',
+    );
+    expect(seen(demo)).toEqual({ ...before, title: 'A reader can still edit' });
+    expect(chartSize(demo)).toEqual(box);
+  });
+
   test('after a full play the edited sample draws as Donut with its title, subtitle and source', async () => {
     const error = vi.spyOn(console, 'error');
     holdClock();
@@ -314,20 +352,57 @@ describe('the data demo', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  test.each([
-    { width: 375, chartWidth: 301, chartHeight: 476.265625 },
-    { width: 360, chartWidth: 286, chartHeight: 452.53125 },
-  ])('fits the still inside the tight phone paper at $width pixels', async ({
-    width,
-    chartWidth,
-    chartHeight,
-  }) => {
-    await page.viewport(width, 812);
-    const server = showServerRender('Tight phone paper');
-    expect(chartSize(server)).toEqual({
-      width: expect.closeTo(chartWidth, 1),
-      height: Math.round(chartHeight),
-    });
+  test('keeps the phone still and live drawing in the same box across 40rem', async () => {
+    await page.viewport(375, 667);
+    browserMatches('(prefers-reduced-motion: no-preference)', false);
+    const server = showServerRender('Phone still');
+    const still = shownChart(server);
+    if (!still) throw new Error('No phone still was drawn.');
+    const stillBox = chartSvg(still).getBoundingClientRect();
+    const intrinsicHeight = chartSvg(still).viewBox.baseVal.height;
+    server.element().remove();
+    await render(
+      <section aria-label="Phone live" style={{ paddingInline: 20 }}>
+        <DataDemo />
+      </section>,
+    );
+    const demo = region('Phone live');
+    await expect.element(demo.getByRole('table')).toBeInTheDocument();
+    await expect.element(chart(demo)).toBeVisible();
+    const measured = () => {
+      const svg = chartSvg(chart(demo).element());
+      const box = svg.getBoundingClientRect();
+      return { width: box.width, height: box.height, intrinsicHeight: svg.viewBox.baseVal.height };
+    };
+    await expect
+      .poll(measured)
+      .toEqual({ width: stillBox.width, height: stillBox.height, intrinsicHeight });
+    const phone = measured();
+    await page.viewport(768, 900);
+    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
+    await page.viewport(375, 667);
+    await expect.poll(measured).toEqual(phone);
+  });
+
+  test('fits the phone chart, bar and three title fields in one screen', async () => {
+    const demo = await dockedDemo(375, 667);
+    viewStage(demo);
+    await playUntil(chart(demo));
+    const drawing = chartSvg(chart(demo).element());
+    window.scrollBy({ top: drawing.getBoundingClientRect().top, behavior: 'instant' });
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    const top = drawing.getBoundingClientRect().top;
+    const fields = ['Title', 'Subtitle', 'Source'].map((name) =>
+      demo.getByRole('textbox', { name, exact: true }).element(),
+    );
+    const bottom = fields.at(-1)?.getBoundingClientRect().bottom;
+    expect(bottom).toBeDefined();
+    expect((bottom ?? Infinity) - top).toBeLessThanOrEqual(640);
+    for (const element of [drawing, bar.element(), ...fields]) {
+      const box = element.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    }
   });
 
   test('the end state equals the server render, drawn at the same size, and every script target resolves to the control a reader finds', async () => {
@@ -342,10 +417,13 @@ describe('the data demo', () => {
           await vi.advanceTimersByTimeAsync(500);
           return chartSize(demo);
         })
-        .toEqual({ width: still.width, height: still.id === 'narrow' ? 500 : still.height });
+        .toEqual({
+          width: still.width,
+          height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
+        });
       expect(chartSize(server)).toEqual({
         width: still.width,
-        height: still.id === 'narrow' ? 500 : still.height,
+        height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
       });
       expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     }
@@ -374,7 +452,7 @@ describe('the data demo', () => {
     await page.viewport(390, 900);
     await expect.poll(() => drawn().left).toBeLessThan(box().right);
     expect(drawn().top).toBeGreaterThan(list().bottom);
-    expect(drawn().bottom).toBeLessThan(title().top);
+    await expect.poll(() => drawn().bottom).toBeLessThan(title().top);
   });
 
   test('text input draws immediately and cell edits retain every chart field', async () => {
@@ -664,7 +742,7 @@ function suggestionsHeight(demo: Locator): number {
 }
 
 describe('the stacked data demo', () => {
-  test('releases the scripted chart box for a reader’s table', async () => {
+  test('keeps the fixed phone chart box for a reader’s table', async () => {
     const demo = await dockedDemo();
     await expect.element(chart(demo)).toBeVisible();
     const reservedHeight = chartSize(demo).height;
@@ -680,7 +758,7 @@ describe('the stacked data demo', () => {
     await expect
       .element(demo.getByRole('textbox', { name: 'Paste a table', exact: true }))
       .toHaveValue(csv);
-    await expect.poll(() => chartSize(demo).height).not.toBe(reservedHeight);
+    await expect.poll(() => chartSize(demo).height).toBe(reservedHeight);
     await expect
       .poll(() => {
         const image = shownChart(demo);

@@ -9,13 +9,16 @@
  * Reduced motion and a coarse pointer are browser preferences, so `matchMedia`
  * answers for them; a finger is Chromium's own touch input, sent over CDP.
  */
+
 import { within } from '@testing-library/dom';
+import { gsap } from 'gsap';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { loadMotionTools } from '../../../scripts/motion/register';
+import { holdClock, playUntil } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { createDemoController } from './controller';
 import { silentCursor } from './cursor';
@@ -95,6 +98,7 @@ type FixtureProps = {
   neverDrawn?: boolean;
   docked?: boolean | null;
   nullStage?: boolean;
+  wholeIsland?: boolean;
   onCaption?: (caption: DemoCaption | null) => void;
   drawPointer?: boolean;
 };
@@ -109,6 +113,7 @@ function Fixture({
   neverDrawn,
   docked,
   nullStage,
+  wholeIsland,
   onCaption,
   drawPointer = true,
 }: FixtureProps) {
@@ -138,7 +143,7 @@ function Fixture({
   const player = useDemoPointer(rootRef, fresh ? [...script] : script, handlers, {
     timing: fresh ? { ...timing } : timing,
     label,
-    dock: docked === undefined ? undefined : { docked, stageRef },
+    dock: docked === undefined ? undefined : { docked, stageRef, wholeIsland },
   });
   useLayoutEffect(() => {
     onCaption?.(player.caption);
@@ -287,13 +292,6 @@ function switchablePointer(initialCoarse = false) {
 }
 
 /** Freezes timeouts, so the player's clock moves only when a condition wait or the test advances it. */
-function holdClock() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-}
-
 /**
  * Presses `target` from the keyboard, as a keyboard reader would. Under a held
  * clock a click won't do: Vitest moves fake timers on in real time while a
@@ -485,21 +483,6 @@ describe('the demo pointer player', () => {
     await expect.element(fresh.getByText('Chart type: Line')).toBeVisible();
     await expect.element(control(fresh, 'Replay demo')).toBeVisible();
     expect(seen(fresh)).toEqual(view({ ...END, chartType: 'Line' }));
-  });
-
-  test('a pointer switching mid-play shows the end state and the demo never plays by itself again', async () => {
-    holdClock();
-    const pointer = switchablePointer();
-    await render(<Fixture label="Switched" timing={TYPING} />);
-    const switched = island('Switched');
-    await expect.element(switched.getByRole('textbox', { name: 'Title' })).toHaveValue('R');
-
-    pointer.toCoarse();
-    await expect.element(control(switched, 'Replay demo')).toBeVisible();
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(seen(switched)).toEqual(view(END));
-    expect(cursorIn(switched).query()).toBeNull();
-    await expect.element(control(switched, 'Replay demo')).toBeVisible();
   });
 
   test("the reader's press mid-script stops it for good, and the island and control stay theirs", async () => {
@@ -781,7 +764,7 @@ describe('the demo pointer player', () => {
     expect(seen(replayed)).toEqual(view(END));
   });
 
-  test('on a coarse pointer waits at the start until half in view, then autoplays with a ring and no arrow', async () => {
+  test('on a coarse pointer waits at the start until half in view, then autoplays with a travelling arrow', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
     const server = showServerRender();
     await render(
@@ -792,16 +775,18 @@ describe('the demo pointer player', () => {
     const touchIsland = island('Touch');
     await expect.element(control(touchIsland, 'Pause demo')).toBeInTheDocument();
     expect(seen(touchIsland)).toEqual(view(START));
-    expect(cursorIn(touchIsland).query()).toBeNull();
+    expect(cursorIn(touchIsland).query()).not.toBeNull();
     expect(
-      touchIsland.getByRole('img', { name: 'Demo tap ring', includeHidden: true }).query(),
+      touchIsland.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
     ).not.toBeNull();
     expect(touchIsland.getByText('Docked: false').query()).not.toBeNull();
     island('Touch window').element().style.height = '400px';
+    holdClock();
+    await playUntil(control(touchIsland, 'Replay demo'));
     await expect.element(control(touchIsland, 'Replay demo')).toBeVisible();
     expect(seen(touchIsland)).toEqual(seen(server));
     expect(seen(touchIsland)).toEqual(view(END));
-    expect(cursorIn(touchIsland).query()).toBeNull();
+    expect(cursorIn(touchIsland).query()).not.toBeNull();
   });
 });
 
@@ -969,28 +954,40 @@ describe('pauses across player restarts', () => {
 });
 
 describe('touch playback and captions', () => {
-  test('a coarse click takes exactly its travel and press time without an arrow', async () => {
-    browserMatches(COARSE_POINTER_QUERY, true);
+  test('a tall docked island starts and resumes only with 85 percent of the viewport covered', async () => {
+    await page.viewport(375, 667);
     holdClock();
     await render(
-      <Fixture
-        label="Timed tap"
-        script={[click({ role: 'button', name: 'Grouped column' })]}
-        timing={{ moveMs: 1000, pressMs: 200 }}
-      />,
+      <div style={{ paddingBlock: 1000 }}>
+        <Fixture label="Whole island" docked wholeIsland timing={TYPING} />
+      </div>,
     );
-    const region = island('Timed tap');
-    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
-    await vi.advanceTimersByTimeAsync(0);
+    const region = island('Whole island');
+    const position = (share: number) =>
+      window.scrollTo({
+        top:
+          window.scrollY +
+          region.element().getBoundingClientRect().top -
+          window.innerHeight * (1 - share),
+        behavior: 'instant',
+      });
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    position(0.84);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(seen(region)).toEqual(view(START));
-    await vi.advanceTimersByTimeAsync(1199);
-    expect(seen(region)).toEqual(view(START));
-    expect(control(region, 'Replay demo').query()).toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    await renderedWhen(() => control(region, 'Replay demo').query() !== null);
-    await expect.element(control(region, 'Replay demo')).toBeVisible();
-    expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
-    expect(cursorIn(region).query()).toBeNull();
+    position(0.86);
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    position(0.84);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const paused = seen(region);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen(region)).toEqual(paused);
+    position(0.86);
+    await playUntil(control(region, 'Replay demo'));
+    expect(seen(region)).toEqual(view(END));
   });
 
   test('reports every fixture caption in order, keeps it through waits, and clears it at the end', async () => {
@@ -1266,12 +1263,12 @@ describe('touch playback and captions', () => {
     });
   });
 
-  test('a coarse pointer without a mounted ring still plays on the silent clock', async () => {
+  test('a player without a mounted pointer still plays on the silent clock', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
     const error = vi.spyOn(console, 'error');
-    await render(<Fixture label="No ring" drawPointer={false} timing={TYPING} />);
-    const region = island('No ring');
+    await render(<Fixture label="No pointer" drawPointer={false} timing={TYPING} />);
+    const region = island('No pointer');
     await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
     expect(seen(region)).toEqual(view(FIRST_LETTER));
     await vi.advanceTimersByTimeAsync(10_000);
@@ -1319,7 +1316,7 @@ describe('touch playback and captions', () => {
     await render(<Fixture label="Unmeasured" docked={null} nullStage />);
     const region = island('Unmeasured');
     await expect
-      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .element(region.getByRole('img', { name: 'Demo pointer', includeHidden: true }))
       .toBeInTheDocument();
     expect(seen(region)).toEqual(view(END));
     await whenInViewport(region.element(), true);
@@ -1338,7 +1335,7 @@ describe('touch playback and captions', () => {
     const screen = await render(<Fixture label="Measured stage" docked={null} />);
     const region = island('Measured stage');
     await expect
-      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .element(region.getByRole('img', { name: 'Demo pointer', includeHidden: true }))
       .toBeInTheDocument();
     expect(seen(region)).toEqual(view(END));
     expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
@@ -1391,7 +1388,7 @@ describe('touch playback and captions', () => {
     );
     const region = island('Measured root');
     await expect
-      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .element(region.getByRole('img', { name: 'Demo pointer', includeHidden: true }))
       .toBeInTheDocument();
     expect(seen(region)).toEqual(view(END));
     expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
@@ -1585,7 +1582,6 @@ function KnobFixture({ label }: { label: string }) {
 
 /** One frame of the knob island as the player draws it. */
 type KnobFrame = {
-  ring: { x: number; y: number; opacity: number } | null;
   knob: { left: number; pressed: boolean };
   tip: number;
 };
@@ -1593,19 +1589,12 @@ type KnobFrame = {
 /** Reads the knob island in `region` every frame until `until` shows, then returns the frames. */
 async function framesUntil(region: Locator, until: Locator): Promise<KnobFrame[]> {
   const frames: KnobFrame[] = [];
-  const root = region.element();
-  const ring = root.querySelector('.demo-pointer-ring') as HTMLElement;
   const cursor = cursorIn(region).element().parentElement as HTMLElement;
   const knob = region.getByRole('slider', { name: 'Width' }).element();
   let reading = true;
   const read = () => {
     if (!reading) return;
-    const style = getComputedStyle(ring);
-    const box = ring.getBoundingClientRect();
-    const opacity = style.visibility === 'visible' ? Number(style.opacity) : 0;
     frames.push({
-      ring:
-        opacity > 0 ? { x: box.left + box.width / 2, y: box.top + box.height / 2, opacity } : null,
       knob: {
         left: knob.getBoundingClientRect().left,
         pressed: knob.hasAttribute(PRESSED_ATTRIBUTE),
@@ -1615,52 +1604,66 @@ async function framesUntil(region: Locator, until: Locator): Promise<KnobFrame[]
     requestAnimationFrame(read);
   };
   requestAnimationFrame(read);
-  await expect.element(until).toBeVisible();
+  await playUntil(until, 16);
   reading = false;
   return frames;
 }
 
-/** True when the point lies inside `box`. */
-function inside(point: { x: number; y: number }, box: DOMRect): boolean {
-  return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
-}
-
 describe('the pointer press and drag', () => {
-  test('each press sends a ring out from where the pointer pressed, fading as it spreads', async () => {
-    await render(<KnobFixture label="Rings" />);
-    const rings = island('Rings');
-    const nudge = rings.getByRole('button', { name: 'Nudge' }).element().getBoundingClientRect();
-    const knobStart = rings
-      .getByRole('slider', { name: 'Width' })
-      .element()
-      .getBoundingClientRect();
-    const frames = await framesUntil(rings, control(rings, 'Replay demo'));
-    await expect.element(rings.getByText('Nudged: yes')).toBeVisible();
-
-    const seen = frames.flatMap((frame) => (frame.ring ? [frame.ring] : []));
-    const onNudge = seen.filter((ring) => inside(ring, nudge));
-    // The drag's press is on the knob where it stood before the drag moved it.
-    const onKnob = seen.filter((ring) => inside(ring, knobStart));
-    expect({ onNudge: onNudge.length > 0, onKnob: onKnob.length > 0 }).toEqual({
-      onNudge: true,
-      onKnob: true,
-    });
-    expect(onNudge.length + onKnob.length).toBe(seen.length);
-    for (const burst of [onNudge, onKnob]) {
-      expect((burst[0]?.opacity ?? 0) > (burst.at(-1)?.opacity ?? 1)).toBe(true);
-    }
-    // Spent by the end of the script.
-    expect(
-      Number(
-        getComputedStyle(rings.element().querySelector('.demo-pointer-ring') as HTMLElement)
-          .opacity,
-      ),
-    ).toBe(0);
+  test.each([
+    false,
+    true,
+  ])('a %s coarse pointer travels to the control before pressing and shrinks on press', async (coarse) => {
+    browserMatches(COARSE_POINTER_QUERY, coarse);
+    holdClock();
+    gsap.globalTimeline.timeScale(1);
+    await render(
+      <Fixture
+        label="Arrow"
+        timing={{ moveMs: 600, pressMs: 300 }}
+        script={[click({ role: 'button', name: 'Grouped column' })]}
+      />,
+    );
+    const region = island('Arrow');
+    const target = region.getByRole('button', { name: 'Grouped column' });
+    const pointer = cursorIn(region);
+    await expect.element(pointer).toBeVisible();
+    const cursor = pointer.element().parentElement;
+    if (!cursor) throw new Error('The pointer has no positioned frame.');
+    const frames: { x: number; y: number; scale: number; pressed: boolean }[] = [];
+    let recording = true;
+    const read = () => {
+      if (!recording) return;
+      const box = cursor.getBoundingClientRect();
+      frames.push({
+        x: box.left,
+        y: box.top,
+        scale: new DOMMatrix(getComputedStyle(cursor).transform).a,
+        pressed: target.element().hasAttribute(PRESSED_ATTRIBUTE),
+      });
+      requestAnimationFrame(read);
+    };
+    read();
+    await playUntil(control(region, 'Replay demo'));
+    recording = false;
+    const box = target.element().getBoundingClientRect();
+    const inside = (point: { x: number; y: number }) =>
+      point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+    const press = frames.findIndex((frame) => frame.pressed);
+    expect(press).toBeGreaterThan(0);
+    expect(frames.slice(0, press).some((frame) => !inside(frame))).toBe(true);
+    expect(frames.slice(0, press).some(inside)).toBe(true);
+    expect(frames.filter((frame) => frame.pressed).every(inside)).toBe(true);
+    expect(frames.some((frame) => frame.scale < 1)).toBe(true);
+    expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
   });
 
   test('a drag holds the press and moves the control with the pointer to where it lets go', async () => {
+    holdClock();
+    gsap.globalTimeline.timeScale(1);
     await render(<KnobFixture label="Drags" />);
     const drags = island('Drags');
+    await expect.element(cursorIn(drags)).toBeVisible();
     const knob = drags.getByRole('slider', { name: 'Width' });
     const from = knob.element().getBoundingClientRect().left;
     const frames = await framesUntil(drags, control(drags, 'Replay demo'));
@@ -1681,56 +1684,6 @@ describe('the pointer press and drag', () => {
     expect(step).toBeLessThan(KNOB_DRAG / 2);
     expect(knob.element().hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     expect(knob.element().getAttribute('aria-valuenow')).toBe(String(KNOB_DRAG));
-  });
-});
-
-describe('the touch ring', () => {
-  test('each coarse press rings inside its control after the target moves during travel', async () => {
-    browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
-    await render(<KnobFixture label="Tap rings" />);
-    const region = island('Tap rings');
-    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(region.getByText('Nudged: no').query()).not.toBeNull();
-    const button = region.getByRole('button', { name: 'Nudge' }).element();
-    const before = button.getBoundingClientRect();
-    button.style.marginLeft = '240px';
-    const moved = button.getBoundingClientRect();
-    expect(moved.left).toBeGreaterThan(before.right);
-    const knob = region.getByRole('slider', { name: 'Width' }).element();
-    const knobStart = knob.getBoundingClientRect();
-    const ring = region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }).element();
-    const bursts: { x: number; y: number }[] = [];
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(10);
-        await new Promise(requestAnimationFrame);
-        const style = getComputedStyle(ring);
-        if (style.visibility === 'visible' && Number(style.opacity) > 0) {
-          const box = ring.getBoundingClientRect();
-          bursts.push({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
-        }
-        return control(region, 'Replay demo').query() !== null;
-      })
-      .toBe(true);
-    await expect.element(control(region, 'Replay demo')).toBeVisible();
-    expect({
-      button: bursts.some((point) => inside(point, moved)),
-      knob: bursts.some((point) => inside(point, knobStart)),
-      allInside: bursts.every((point) => inside(point, moved) || inside(point, knobStart)),
-      arrow: cursorIn(region).query(),
-      nudged: region.getByText('Nudged: yes').query() !== null,
-      width: knob.getAttribute('aria-valuenow'),
-    }).toEqual({
-      button: true,
-      knob: true,
-      allInside: true,
-      arrow: null,
-      nudged: true,
-      width: String(KNOB_DRAG),
-    });
-    expect(getComputedStyle(ring).opacity).toBe('0');
   });
 });
 

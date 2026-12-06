@@ -11,6 +11,9 @@ import type { NoteOffset } from '../lib/studio-annotate';
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
 export const ANNOTATE_SAMPLE = 'line';
 
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const ANNOTATE_PHONE_HEIGHT = 240;
+
 /**
  * The chart host's height on a phone and from 40rem, and the height OpenChart
  * draws the chart at in it. A live draw of this chart adds the room its
@@ -26,6 +29,7 @@ export const ANNOTATE_CHART_SIZES: ChartSizes = {
 
 /** The still's phone height is the measured extent of the live OpenChart drawing. */
 export const ANNOTATE_STILL_SIZES: ChartSizes = {
+  phone: ANNOTATE_PHONE_HEIGHT,
   host: ANNOTATE_CHART_SIZES.host,
   drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
 };

@@ -18,6 +18,7 @@
 import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import {
   DATA_EDITS,
+  DATA_PHONE_HEIGHT,
   DATA_SAMPLE_CSV,
   DATA_SCRIPT,
   DATA_STILLS,
@@ -36,7 +37,7 @@ import { StillNote } from '../../shared/StillNote';
 import { type TabEntry, Tabs, useTabIds } from '../../shared/Tabs';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
-import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { PHONE_QUERY, STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import {
   type DataState,
   type DataTab,
@@ -64,7 +65,8 @@ export type DataDemoProps = {
 /** The smaller phone still shares its paper width with the measured desktop stills. */
 export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
 
-const PAPER_STYLE: CSSProperties & Record<`--data-chart-${string}`, string> = {
+const PAPER_STYLE: CSSProperties & Record<`--data-${string}`, string> = {
+  '--data-phone-height': `${DATA_PHONE_HEIGHT}px`,
   '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
   '--data-chart-height': `${DATA_PHONE_STILL.height}px`,
 };
@@ -81,6 +83,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const root = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const docked = useMediaQuery(STACKED_QUERY, false);
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);
@@ -100,11 +103,14 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const spec = useMemo(
     () =>
       chart?.ok
-        ? specFor(chart.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+        ? specFor(
+            chart.project,
+            phone || (docked && reserveSpace) ? { chromeLayout: 'subtract' } : {},
+          )
         : null,
-    [chart, docked, reserveSpace],
+    [chart, docked, phone, reserveSpace],
   );
-  const live = useLiveChart(host, spec, { label: 'data demo' });
+  const live = useLiveChart(host, hydrated ? spec : null, { label: 'data demo' });
 
   const update = (change: Partial<DataState>) => {
     if (!player.playing) setReserveSpace(false);

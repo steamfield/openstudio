@@ -20,7 +20,7 @@
 
   /* At its drawn size where there is room, so its text matches the live chart's; narrower where not. */
   .demo-fallback svg {
-    @apply block h-auto! max-w-full;
+    @apply block h-(--demo-still-height,auto)! max-w-full;
   }
 
   .demo-fallback [data-still="wide"] {

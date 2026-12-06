@@ -28,6 +28,9 @@ export const DATA_STILLS = [
   { id: 'narrow', width: 316, height: 574 },
 ] as const;
 
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const DATA_PHONE_HEIGHT = 250;
+
 /** The two seats cells the pointer replaces, one typed value at a time. */
 export const DATA_EDITS = [
   { party: 'Conservatives', seats: '86' },
