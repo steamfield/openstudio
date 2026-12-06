@@ -87,17 +87,12 @@
   }
 
   .desk-pinned-chart {
-    @apply h-64 min-w-0;
+    @apply min-w-0;
   }
 
   @container (width < 56.25rem) {
-    /* Reserve the duplicate’s room before scrolling, so the first controls stay below it. */
-    .desk-side {
-      @apply pt-70;
-    }
-
     .desk-side :is(button, input) {
-      @apply scroll-mt-72;
+      scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
     }
   }
 

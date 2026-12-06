@@ -45,7 +45,7 @@ import {
   undoLabel,
   undoPress,
 } from './desk-state';
-import { PinnedChart } from './PinnedChart';
+import { PinnedChart, usePinnedChartHeight } from './PinnedChart';
 import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
 
@@ -73,6 +73,10 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const paper = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const docked = useDeskDocked(root, paper, side);
+  const pinnedHeight = usePinnedChartHeight(docked === true);
+  const inspectorStyle: CSSProperties & { '--desk-pinned-chart-height': string } = {
+    '--desk-pinned-chart-height': `${pinnedHeight}px`,
+  };
   const [state, setState] = useState<DeskState>(endDesk);
   const { project, draft, context } = state;
   const drafting = hasTitleDraft(state);
@@ -123,7 +127,12 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
         <StillNote failed={chart.state === 'failed'} className="desk-still-note" />
         <DemoPlaybar player={player} />
       </div>
-      <div ref={side} className="desk-side" inert={!hydrated}>
+      <div
+        ref={side}
+        className="desk-side"
+        style={docked ? inspectorStyle : undefined}
+        inert={!hydrated}
+      >
         <DeskInspector
           tab={state.tab}
           chartType={state.project.chartType}
@@ -160,7 +169,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
       </div>
       <DemoPointer player={player} />
       {docked && chart.state === 'drawn' ? (
-        <PinnedChart spec={spec} paperRef={paper} sideRef={side} />
+        <PinnedChart spec={spec} height={pinnedHeight} sideRef={side} />
       ) : null}
     </div>
   );

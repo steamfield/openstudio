@@ -1,4 +1,4 @@
-/** A second live drawing that follows the inspector while the full paper is above the screen. */
+/** A compact live drawing pinned above the inspector once its top reaches the drawing's bottom. */
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
@@ -7,21 +7,51 @@ import { compactSpec } from './compact-spec';
 
 type PinnedBox = { left: number; width: number };
 
+/** Follows the visible screen height while the desk is stacked, including the phone keyboard. */
+export function usePinnedChartHeight(docked: boolean): number {
+  const [height, setHeight] = useState(256);
+  useLayoutEffect(() => {
+    if (!docked) return;
+    const viewport = window.visualViewport;
+    const measure = () =>
+      setHeight(Math.max(120, Math.min(256, (viewport?.height ?? window.innerHeight) - 200)));
+    measure();
+    viewport?.addEventListener('resize', measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      viewport?.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [docked]);
+  return height;
+}
+
+/** Includes the canvas padding and bottom hairline in the pinning boundary. */
+function pinnedBoxHeight(chartHeight: number, style: CSSStyleDeclaration): number {
+  return (
+    chartHeight +
+    Number.parseFloat(style.paddingTop) +
+    Number.parseFloat(style.paddingBottom) +
+    Number.parseFloat(style.borderBottomWidth)
+  );
+}
+
 /** Measures the overlay without writing to the document's flow or scroll position. */
 function usePinnedBox(
-  paperRef: RefObject<HTMLElement | null>,
   sideRef: RefObject<HTMLElement | null>,
+  pinnedRef: RefObject<HTMLElement | null>,
+  chartHeight: number,
 ): PinnedBox | null {
   const [box, setBox] = useState<PinnedBox | null>(null);
   useLayoutEffect(() => {
-    const paper = paperRef.current;
     const side = sideRef.current;
-    if (!paper || !side) return;
+    const pinned = pinnedRef.current;
+    if (!side || !pinned) return;
     const measure = () => {
-      const full = paper.getBoundingClientRect();
+      const style = getComputedStyle(pinned);
+      const height = pinnedBoxHeight(chartHeight, style);
       const inspector = side.getBoundingClientRect();
-      const visible =
-        full.bottom < full.height / 3 && inspector.bottom > 0 && inspector.top < window.innerHeight;
+      const visible = inspector.top <= height && inspector.bottom > height;
       setBox((before) => {
         if (!visible) return null;
         if (before?.left === inspector.left && before.width === inspector.width) return before;
@@ -32,31 +62,31 @@ function usePinnedBox(
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
     const observer = new ResizeObserver(measure);
-    observer.observe(paper);
     observer.observe(side);
     return () => {
       window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
       observer.disconnect();
     };
-  }, [paperRef, sideRef]);
+  }, [sideRef, pinnedRef, chartHeight]);
   return box;
 }
 
 /** Mounts only near the inspector and retires a failed compact drawing for this docked visit. */
 export function PinnedChart({
   spec,
-  paperRef,
+  height,
   sideRef,
 }: {
   spec: SupportedSpec;
-  paperRef: RefObject<HTMLElement | null>;
+  height: number;
   sideRef: RefObject<HTMLElement | null>;
 }) {
-  const box = usePinnedBox(paperRef, sideRef);
+  const pinned = useRef<HTMLElement>(null);
+  const box = usePinnedBox(sideRef, pinned, height);
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const compact = useMemo(() => compactSpec(spec), [spec]);
+  const compact = useMemo(() => compactSpec(spec, height), [spec, height]);
   const chart = useLiveChart(host, box && !failed ? compact : null, {
     label: 'pinned hero desk',
     waitForEntrance: false,
@@ -66,6 +96,7 @@ export function PinnedChart({
   }, [chart.state]);
   return createPortal(
     <section
+      ref={pinned}
       aria-label="Pinned chart"
       aria-hidden="true"
       inert
@@ -74,7 +105,7 @@ export function PinnedChart({
       data-drawn={chart.state === 'drawn' ? '' : undefined}
       style={{ left: box?.left, width: box?.width }}
     >
-      <div ref={host} className="desk-pinned-chart" />
+      <div ref={host} className="desk-pinned-chart" style={{ height }} />
     </section>,
     document.body,
   );
