@@ -154,7 +154,9 @@ describe('the refine demo', () => {
     await played.getByRole('button', { name: 'Play demo' }).click();
     // The beats at the page's own pace: the title commits, then the axis title.
     await playUntil(played.getByRole('button', { name: TITLE_LABEL }));
+    await expect.element(played.getByRole('button', { name: TITLE_LABEL })).toBeVisible();
     await playUntil(played.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(chartTitled(played, REFINE_TITLE)).toBeVisible();
     await expect
       .element(played.getByRole('img', { name: lineChartName(REFINE_TITLE), exact: true }))

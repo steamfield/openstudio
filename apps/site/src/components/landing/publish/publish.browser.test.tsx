@@ -208,6 +208,7 @@ describe('the publish frame', () => {
     // A step that failed would log and jump to the end state, which is Desktop too.
     const error = vi.spyOn(console, 'error');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(error).not.toHaveBeenCalled();
 
     const custom = shown.filter((text) => text.startsWith('Custom'));
@@ -252,6 +253,7 @@ describe('the publish frame', () => {
     // A step that failed would log and jump to the end state, which is Desktop too.
     const error = vi.spyOn(console, 'error');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(error).not.toHaveBeenCalled();
     expect(shown).toEqual([
       'Desktop, 1280 px wide',

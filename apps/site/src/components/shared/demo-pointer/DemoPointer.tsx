@@ -16,6 +16,7 @@ export function DemoPointer({ player }: { player: DemoPlayer }) {
   if (!player.cursor) return null;
   return (
     <>
+      {/* Named so a test can find it among hidden elements; aria-hidden keeps it from readers. */}
       <div
         ref={player.ringRef}
         role="img"

@@ -200,6 +200,7 @@ async function playedDesk(label = 'Hero desk') {
   await render(<Desk label={label} timing={QUICK} />);
   const desk = region(label);
   await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+  await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
   // The script's last redraw has drawn: the chart names the title the script typed.
   await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
   // OpenChart's highlight transition has finished: Amazon keeps its color and the rest are muted.
@@ -465,6 +466,7 @@ describe('the hero desk', () => {
     await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
     await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
     await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
     expect(seen(desk)).toEqual({
@@ -543,6 +545,7 @@ describe('the hero desk', () => {
     desk.element().setAttribute('data-revealed', 'true');
     await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
   });
 });

@@ -141,6 +141,7 @@ describe('the tables demo', () => {
       })
       .toEqual([ROW.gas, ROW.coal, ROW.oil]);
     await playUntil(played.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(rowsOf(played)).toEqual(FOSSIL_BY_2024);
     await expect.element(sortHeader(played)).toHaveAttribute('aria-sort', 'descending');
     await expect

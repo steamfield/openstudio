@@ -19,8 +19,6 @@ import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
-  holdClock,
-  playUntil,
   preferReducedMotion,
   region,
   walkScript,
@@ -125,21 +123,20 @@ describe('the annotate demo', () => {
 
   it('ends a full play in the state the server renders, with the drop as one Move step', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
     const serverIsland = document.createElement('div');
     serverIsland.innerHTML = renderToString(<Island label="Server render" />);
     document.body.append(serverIsland);
     await render(<Island label="Played" />);
     const played = region('Played');
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
-    await playUntil(
-      played.getByRole('button', { name: `Undo: Add the note “${NOTE_FIRST_TEXT}”` }),
-    );
-    await playUntil(
-      played.getByRole('button', { name: `Undo: Edit the note “${NOTE_FIRST_TEXT}”` }),
-    );
-    await playUntil(played.getByRole('button', { name: MOVE_LABEL }));
-    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
+    await expect
+      .element(undoButton(played))
+      .toHaveTextContent(`Undo: Add the note “${NOTE_FIRST_TEXT}”`);
+    await expect
+      .element(undoButton(played))
+      .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+    await expect.element(undoButton(played)).toHaveTextContent(MOVE_LABEL);
+    await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
 
     const expected = { pressed: ['Amazon'], fields: [`Text: ${NOTE_TEXT}`], undo: MOVE_LABEL };
     expect(panelOf(played)).toEqual(expected);

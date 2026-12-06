@@ -49,10 +49,7 @@ export function holdClock({ frames = false }: { frames?: boolean } = {}): void {
 export async function playUntil(locator: Locator): Promise<void> {
   await expect
     .poll(async () => {
-      await vi.advanceTimersByTimeAsync(200);
-      // Let a chart's redraw commit before advancing another stretch of script time.
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
+      await vi.advanceTimersByTimeAsync(500);
       return locator.query() !== null;
     })
     .toBe(true);

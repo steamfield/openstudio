@@ -260,8 +260,8 @@ function browserMatches(query: string, matches: boolean) {
 }
 
 /** A pointer the test can switch from fine to coarse, as when a tablet's keyboard is detached. */
-function switchablePointer() {
-  let coarse = false;
+function switchablePointer(initialCoarse = false) {
+  let coarse = initialCoarse;
   const list = new EventTarget();
   Object.defineProperties(list, {
     media: { value: COARSE_POINTER_QUERY },
@@ -275,6 +275,10 @@ function switchablePointer() {
     );
   onTestFinished(() => spy.mockRestore());
   return {
+    toFine() {
+      coarse = false;
+      list.dispatchEvent(new Event('change'));
+    },
     toCoarse() {
       coarse = true;
       list.dispatchEvent(new Event('change'));
@@ -846,6 +850,7 @@ describe('touch playback and captions', () => {
     expect(control(region, 'Replay demo').query()).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     await renderedWhen(() => control(region, 'Replay demo').query() !== null);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
     expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
     expect(cursorIn(region).query()).toBeNull();
   });
@@ -870,6 +875,7 @@ describe('touch playback and captions', () => {
       await vi.advanceTimersByTimeAsync(5);
       await new Promise(requestAnimationFrame);
     }
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
     expect(recorded.shown).toEqual([
       null,
       { kind: 'press', label: 'Grouped column' },
@@ -1145,6 +1151,12 @@ describe('touch playback and captions', () => {
     await render(<Fixture label="Docked" docked={docked} />);
     const region = island('Docked');
     await expect.element(control(region, 'Pause demo')).toBeVisible();
+    await whenInViewport(region.element(), true);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(2000);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
     if (docked) {
       expect(seen(region)).toEqual(view(START));
       expect(region.getByText('Player: waiting').query()).not.toBeNull();
@@ -1158,6 +1170,7 @@ describe('touch playback and captions', () => {
         return control(region, 'Replay demo').query() !== null;
       })
       .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
     expect(seen(region)).toEqual(view(END));
   });
 
@@ -1229,7 +1242,7 @@ describe('touch playback and captions', () => {
   });
 
   test('a dock with no stage falls back to the root and warns once with the island name', async () => {
-    browserMatches(COARSE_POINTER_QUERY, true);
+    const pointer = switchablePointer(true);
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await render(
       <section aria-label="Missing stage window" style={{ height: 40, overflow: 'hidden' }}>
@@ -1241,6 +1254,11 @@ describe('touch playback and captions', () => {
     island('Missing stage window').element().style.height = '400px';
     await expect.element(control(island('Missing stage'), 'Replay demo')).toBeVisible();
     expect(seen(island('Missing stage'))).toEqual(view(END));
+    pointer.toFine();
+    await expect.element(cursorIn(island('Missing stage'))).toBeInTheDocument();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await expect.element(control(island('Missing stage'), 'Replay demo')).toBeVisible();
     expect(warning.mock.calls).toEqual([
       ['The Missing stage demo is docked without a stage, so its root decides when it is in view.'],
     ]);
@@ -1427,6 +1445,7 @@ describe('the touch ring', () => {
         return control(region, 'Replay demo').query() !== null;
       })
       .toBe(true);
+    await expect.element(control(region, 'Replay demo')).toBeVisible();
     expect({
       button: bursts.some((point) => inside(point, moved)),
       knob: bursts.some((point) => inside(point, knobStart)),

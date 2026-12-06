@@ -101,6 +101,7 @@ export function useDemoPointer(
   const timingRef = useRef(timing);
   // Survives the controller: one play per mount, whichever controller ran it.
   const playedRef = useRef(false);
+  const warnedMissingStageRef = useRef(false);
   useLayoutEffect(() => {
     handlersRef.current = handlers;
     scriptRef.current = script;
@@ -119,7 +120,8 @@ export function useDemoPointer(
     const root = rootRef.current;
     if (!tools || !root) return;
     const watched = docked ? (stageRef?.current ?? root) : root;
-    if (docked && !stageRef?.current) {
+    if (docked && !stageRef?.current && !warnedMissingStageRef.current) {
+      warnedMissingStageRef.current = true;
       console.warn(
         `The ${label} demo is docked without a stage, so its root decides when it is in view.`,
       );
