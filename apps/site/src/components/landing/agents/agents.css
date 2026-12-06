@@ -29,9 +29,17 @@
     --sf-demo-accent-fg: var(--color-canvas);
   }
 
-  /* The newest entry can enter 18px below its resting place, including while paused. */
-  .agents-demo [data-part="turns"] {
-    @apply max-lg:pb-5;
+  /* Live entries can enter 18px below their resting place, including while paused.
+     Static transcripts keep the package's tighter padding: they never animate. */
+  .agents-demo [data-part="agent-demo"]:not([data-static]) [data-part="turns"] {
+    @apply max-lg:relative max-lg:pb-5;
+  }
+
+  /* Messages enter by 12px, less than tool cards. Keep their bottom clearance
+     tight enough for the whole request to remain above the chart at rest too. */
+  .agents-demo [data-part="agent-demo"]:not([data-static])
+    [data-part="turns"]:has(> :is([data-part="message"], [data-part="thinking"]):last-child) {
+    @apply max-lg:pb-3;
   }
 
   .agents-demo [data-part="submit"] {
@@ -105,6 +113,22 @@
   }
 
   @media (width < 64rem) {
+    /* Use the phone's available line length so a wrapped request and the chart
+       stay together without making the transcript taller. */
+    .agents-demo [data-from="user"] [data-part="text"] {
+      @apply max-w-full;
+    }
+
+    /* Thinking shares the request's row instead of pushing it above the phone.
+       The bubble leaves just enough space on its left for the three dots. */
+    .agents-demo [data-from="user"][data-phase="thinking"] {
+      @apply pl-10;
+    }
+
+    .agents-demo [data-part="thinking"] {
+      @apply absolute bottom-3 left-5;
+    }
+
     .agents-demo {
       position: relative;
     }
