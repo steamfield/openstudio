@@ -310,7 +310,7 @@ Scaffold: 9ee92fc35f126f5b2ad53462a8c70393ac8bf155
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/site/src/components/landing/agents/`, `apps/site/src/landing/agents.ts` | | | gpt-6.1-sol | pending | | |
+| a | M | `apps/site/src/components/landing/agents/`, `apps/site/src/landing/agents.ts` | | | gpt-6.1-sol | merged | | |
 | b | S | `apps/site/e2e/`, `DESIGN.md`, `apps/site/AGENTS.md` | | | gpt-6.1-terra | pending | | |
 | c | S | `apps/site/src/components/landing/publish/`, `apps/site/src/landing/publish.ts` | | | gpt-6.1-sol | pending | | |
 
