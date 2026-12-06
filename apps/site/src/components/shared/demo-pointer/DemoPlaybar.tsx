@@ -4,10 +4,13 @@ import { CONTROL_ATTRIBUTE } from './controller';
 import { DemoControl } from './DemoControl';
 import type { DemoPlayer } from './use-demo-pointer';
 
-/** Shows the docked control, with an inert server shell until the player is live.
- * CSS displays the shell only where a stacked layout will have a bar.
+/**
+ * Shows the docked control, with an inert server shell until the player is live.
+ * A failed motion load removes the shell. CSS displays the shell only where a
+ * stacked layout will have a bar.
  */
 export function DemoPlaybar({ player, className }: { player: DemoPlayer; className?: string }) {
+  if (player.unavailable) return null;
   if (!player.docked && player.status !== 'still') return null;
   if (player.status === 'still') {
     return (

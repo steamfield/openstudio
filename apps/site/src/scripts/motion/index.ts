@@ -33,12 +33,15 @@ export type MotionTools = {
 /**
  * Runs `setup` only when the reader has not asked for reduced motion, with GSAP's plugins registered once. Returns a function that reverts everything `setup` created.
  *
+ * A failed load calls `onFailure` while the subscription is active.
+ *
  * @param label Names the section in the one console error logged if GSAP fails to load, such as "the hero desk".
  */
 export function withMotion(
   label: string,
   // biome-ignore lint/suspicious/noConfusingVoidType: the plan's contract lets setup return nothing or its own teardown, and a void arrow body must type-check.
   setup: (tools: MotionTools) => void | (() => void),
+  onFailure?: () => void,
 ): () => void {
   if (prefersReducedMotion()) return () => {};
   let reverted = false;
@@ -57,6 +60,7 @@ export function withMotion(
         `withMotion: GSAP failed to load, so ${label} shows its final state without motion.`,
         error,
       );
+      if (!reverted) onFailure?.();
     },
   );
   return () => {

@@ -22,7 +22,7 @@
  * latest ones. The script plays by itself at most once per mount: if the
  * player starts over after that play, it comes back `done`, with Replay.
  */
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useMediaQuery } from '../use-media-query';
 import { useMotionTools } from '../use-motion-tools';
@@ -61,6 +61,8 @@ export type DemoPointerOptions = {
 /** What an island renders and reads from its player. */
 export type DemoPlayer = {
   status: DemoStatus;
+  /** True after motion failed to load; omitted by players that cannot report availability. */
+  unavailable?: boolean;
   /** True while the script is mid-run (playing or paused): skip side effects such as downloads. */
   playing: boolean;
   /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
@@ -96,7 +98,9 @@ export function useDemoPointer(
   const { timing, label = 'landing', dock } = options;
   const docked = dock ? dock.docked : false;
   const stageRef = dock?.stageRef;
-  const tools = useMotionTools(`the ${label} demo`);
+  const [unavailable, setUnavailable] = useState(false);
+  const motionFailed = useCallback(() => setUnavailable(true), []);
+  const tools = useMotionTools(`the ${label} demo`, motionFailed);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
   const [caption, setCaption] = useState<DemoCaption | null>(null);
   const [status, setStatus] = useState<DemoStatus>('still');
@@ -168,6 +172,7 @@ export function useDemoPointer(
 
   return {
     status,
+    unavailable,
     playing: status === 'playing' || status === 'paused',
     cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
     docked: docked === true,
