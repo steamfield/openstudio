@@ -11,7 +11,6 @@
  */
 
 import { within } from '@testing-library/dom';
-import { gsap } from 'gsap';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -1604,7 +1603,7 @@ async function framesUntil(region: Locator, until: Locator): Promise<KnobFrame[]
     requestAnimationFrame(read);
   };
   requestAnimationFrame(read);
-  await playUntil(until, 16);
+  await playUntil(until, 16, 1);
   reading = false;
   return frames;
 }
@@ -1616,7 +1615,6 @@ describe('the pointer press and drag', () => {
   ])('a %s coarse pointer travels to the control before pressing and shrinks on press', async (coarse) => {
     browserMatches(COARSE_POINTER_QUERY, coarse);
     holdClock();
-    gsap.globalTimeline.timeScale(1);
     await render(
       <Fixture
         label="Arrow"
@@ -1644,7 +1642,7 @@ describe('the pointer press and drag', () => {
       requestAnimationFrame(read);
     };
     read();
-    await playUntil(control(region, 'Replay demo'));
+    await playUntil(control(region, 'Replay demo'), 500, 1);
     recording = false;
     const box = target.element().getBoundingClientRect();
     const inside = (point: { x: number; y: number }) =>
@@ -1660,7 +1658,6 @@ describe('the pointer press and drag', () => {
 
   test('a drag holds the press and moves the control with the pointer to where it lets go', async () => {
     holdClock();
-    gsap.globalTimeline.timeScale(1);
     await render(<KnobFixture label="Drags" />);
     const drags = island('Drags');
     await expect.element(cursorIn(drags)).toBeVisible();

@@ -88,29 +88,37 @@ export function preferReducedMotion(): void {
  * `playUntil` does.
  */
 export function holdClock({ frames = false }: { frames?: boolean } = {}): void {
-  const speed = gsap.globalTimeline.timeScale();
-  gsap.globalTimeline.timeScale(50);
   const timeouts = ['setTimeout', 'clearTimeout'] as const;
   const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
   vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
   onTestFinished(() => {
-    gsap.globalTimeline.timeScale(speed);
     vi.useRealTimers();
   });
 }
 
-/** Moves the held clock on in steps until `locator` is on the page. */
-export async function playUntil(locator: Locator, stepMs = 500): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(stepMs);
-        if (stepMs < 500) await new Promise(requestAnimationFrame);
-        return locator.query() !== null;
-      },
-      stepMs < 500 ? { interval: 0 } : {},
-    )
-    .toBe(true);
+/**
+ * Moves the held clock on in steps until `locator` is on the page. GSAP keeps real time, so its
+ * tweens (the arrow's travel) run fast for the wait only: at that speed everywhere, a slow host
+ * plays far past the point where a test means to act mid-run. A test that samples the tweens frame
+ * by frame passes `gsapSpeed` 1.
+ */
+export async function playUntil(locator: Locator, stepMs = 500, gsapSpeed = 50): Promise<void> {
+  const speed = gsap.globalTimeline.timeScale();
+  gsap.globalTimeline.timeScale(gsapSpeed);
+  try {
+    await expect
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(stepMs);
+          if (stepMs < 500) await new Promise(requestAnimationFrame);
+          return locator.query() !== null;
+        },
+        stepMs < 500 ? { interval: 0 } : {},
+      )
+      .toBe(true);
+  } finally {
+    gsap.globalTimeline.timeScale(speed);
+  }
 }
 
 /** The one element in `root` the target names, once it is there. */
