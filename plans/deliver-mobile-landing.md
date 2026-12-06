@@ -186,10 +186,10 @@ Scaffold: 8e46e3d33ae5704f4e68b18abec2de2a140c0cd1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | running | foreman/ml-2a | |
+| a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | merged | foreman/ml-2a | |
 | b | M | `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | running | foreman/ml-2b | |
 | c | M | `apps/site/src/components/landing/data/`, `apps/site/src/landing/data.ts` | | | gpt-6.1-sol | running | foreman/ml-2c | |
-| d | S | `apps/site/src/components/landing/tables/`, `apps/site/src/landing/tables.ts` | | | gpt-6.1-terra | running | foreman/ml-2d | |
+| d | S | `apps/site/src/components/landing/tables/`, `apps/site/src/landing/tables.ts` | | | gpt-6.1-terra | merged | foreman/ml-2d | |
 
 #### Docking an island (every phase 2 lane)
 
