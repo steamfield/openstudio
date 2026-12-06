@@ -6,6 +6,7 @@
  * paused, and a reader who takes over mid-drag drops the note where it is.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import type { DemoPlayer } from '../../../demo';
 import { NOTE_DRAG_MS, NOTE_DROP } from '../../../landing/annotate';
 import type { NoteOffset } from '../../../lib/studio-annotate';
 import {
@@ -17,7 +18,6 @@ import {
   specFor,
 } from '../../../lib/studio-demo';
 import type { MotionTools } from '../../../scripts/motion';
-import type { DemoPlayer } from '../../shared/demo-pointer';
 import { noteMoveCall, noteOf } from './annotate-states';
 import { currentOffset, type NoteDrag, playNoteDrag } from './note-drag';
 

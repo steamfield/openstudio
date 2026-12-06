@@ -4,7 +4,7 @@
  * from what OpenChart drew, after each draw.
  */
 
-import { boxWithin, type TargetBox } from '../../shared/part-targets';
+import { boxWithin, type TargetBox } from '../../../demo';
 import { type Part, partKey } from './refine-states';
 
 /** The union of the rects of `elements`, or null when there are none. */

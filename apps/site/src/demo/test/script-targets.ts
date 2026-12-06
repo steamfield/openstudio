@@ -3,7 +3,7 @@
  * at, so a section's test can check each one resolves in its island with
  * `resolveTarget` (and finds the element a role query finds).
  */
-import type { DemoStep, DemoTarget } from '../components/shared/demo-pointer/script';
+import type { DemoStep, DemoTarget } from '../player/script';
 
 /** Every target the script points at, in step order, repeats included. */
 export function scriptTargets(steps: readonly DemoStep[]): DemoTarget[] {

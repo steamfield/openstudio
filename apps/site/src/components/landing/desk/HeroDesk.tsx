@@ -19,19 +19,19 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DESK_SCRIPT, DESK_STILLS, type DeskChartType } from '../../../landing/desk';
-import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
-import { runOperation, specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
   type DemoHandlers,
   DemoPointer,
   type DemoTiming,
+  StillNote,
   useDemoPointer,
-} from '../../shared/demo-pointer';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
+  useHydrated,
+  useLiveChart,
+} from '../../../demo';
+import { DESK_SCRIPT, DESK_STILLS, type DeskChartType } from '../../../landing/desk';
+import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
+import { runOperation, specFor } from '../../../lib/studio-demo';
 import { DeskInspector } from './DeskInspector';
 import {
   applyCall,

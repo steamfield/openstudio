@@ -15,21 +15,21 @@
  * filter them a moment later.
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
-import { specFor } from '../../../lib/studio-demo';
 import {
+  chartHeightStyle,
   DemoControl,
   type DemoHandlers,
   DemoPointer,
+  StillNote,
   useDemoPointer,
-} from '../../shared/demo-pointer';
-import { chartHeightStyle } from '../../shared/demo-stills';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
+  useHydrated,
+  useLiveChart,
+} from '../../../demo';
+import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
+import { specFor } from '../../../lib/studio-demo';
 import { enterSearch, whenFiltered } from './table-search';
 import { END_PROJECT, START_PROJECT } from './table-states';
-import '../../shared/demo-still.css';
+import '../../../demo/styles/demo-still.css';
 import './tables-desk.css';
 
 /** Which of the two orders the table's spec gives: the script's start or its end. */

@@ -12,6 +12,19 @@
  */
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import type { PartTarget } from '../../../demo';
+import {
+  COARSE_POINTER_QUERY,
+  DemoDesk,
+  type DemoHandlers,
+  undoLabel,
+  useDemoPointer,
+  useHydrated,
+  useLiveChart,
+  useMeasuredStage,
+  useMediaQuery,
+  useMotionTools,
+} from '../../../demo';
 import {
   ANNOTATE_CHART_SIZES,
   ANNOTATE_SAMPLE,
@@ -22,15 +35,6 @@ import {
 } from '../../../landing/annotate';
 import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
 import { sampleProject, specFor } from '../../../lib/studio-demo';
-import { DemoDesk } from '../../shared/DemoDesk';
-import { undoLabel } from '../../shared/demo-history';
-import { COARSE_POINTER_QUERY, type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
-import type { PartTarget } from '../../shared/part-targets';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { useMediaQuery } from '../../shared/use-media-query';
-import { useMotionTools } from '../../shared/use-motion-tools';
 import { AnnotateFields } from './AnnotateFields';
 import { noteOf } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';

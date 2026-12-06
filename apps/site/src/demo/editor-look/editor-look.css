@@ -1,0 +1,33 @@
+@reference "../../styles/global.css";
+
+@layer components {
+  .demo-input {
+    @apply border-line-control bg-canvas text-ink h-7 w-full rounded-xs border px-2 text-sm disabled:opacity-100;
+  }
+
+  .demo-input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .demo-option {
+    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-7 items-center transition-chrome rounded-xs border px-3 text-sm disabled:hover:bg-canvas;
+  }
+
+  .demo-option[aria-pressed="true"],
+  .demo-option[data-demo-pressed] {
+    @apply bg-ink text-canvas border-ink hover:bg-ink;
+  }
+
+  /* At least 32px; a long label wraps inside it rather than out of it. */
+  .demo-undo {
+    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center text-caption rounded-xs border px-3 py-1 text-left font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+  }
+
+  @media (pointer: coarse) {
+    .demo-input,
+    .demo-option,
+    .demo-undo {
+      @apply min-h-11;
+    }
+  }
+}

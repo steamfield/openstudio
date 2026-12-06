@@ -13,9 +13,8 @@
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
+import { useHydrated, useMediaQuery } from '../../../demo';
 import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useMediaQuery } from '../../shared/use-media-query';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';

@@ -7,10 +7,10 @@
  */
 import type { EditTransaction } from '@opendata-ai/openchart-core';
 import { useRef, useState } from 'react';
+import { record, undo } from '../../../demo';
 import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
 import { highlightedSeries } from '../../../lib/studio-data';
 import type { OperationCall } from '../../../lib/studio-demo';
-import { record, undo } from '../../shared/demo-history';
 import {
   ADD_NOTE_CALL,
   type AnnotateState,

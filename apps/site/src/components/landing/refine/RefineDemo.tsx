@@ -10,6 +10,17 @@
  */
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import type { PartTarget, TargetBox } from '../../../demo';
+import {
+  DemoDesk,
+  type DemoHandlers,
+  undoLabel,
+  useDemoPointer,
+  useHydrated,
+  useLiveChart,
+  useMeasuredStage,
+  withoutFocusMove,
+} from '../../../demo';
 import {
   partTargetName,
   REFINE_CHART_SIZES,
@@ -18,14 +29,6 @@ import {
 } from '../../../landing/refine';
 import { seriesNames } from '../../../lib/studio-data';
 import { specFor } from '../../../lib/studio-demo';
-import { DemoDesk } from '../../shared/DemoDesk';
-import { undoLabel } from '../../shared/demo-history';
-import { type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
-import type { PartTarget, TargetBox } from '../../shared/part-targets';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
 import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
 import { measureParts } from './refine-targets';

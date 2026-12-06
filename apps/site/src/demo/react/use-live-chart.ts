@@ -22,14 +22,14 @@
  */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { usePageDark } from '../../components/shared/page-theme';
 import {
   type MountedVisualization,
   type MountOptions,
   mountVisualization,
   type SupportedSpec,
 } from '../../lib/studio-demo';
-import { whenEntranceEnded } from './demo-pointer';
-import { usePageDark } from './page-theme';
+import { whenEntranceEnded } from '../player/stage';
 
 /** Whether the live chart has drawn the current spec, is still to, or failed to draw. */
 export type LiveChartState = 'waiting' | 'drawn' | 'failed';

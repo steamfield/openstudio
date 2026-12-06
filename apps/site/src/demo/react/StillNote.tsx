@@ -6,7 +6,7 @@
  * it failed, so it takes no space when the live chart loads.
  */
 
-import './still-note.css';
+import '../styles/still-note.css';
 
 /** The line when the live chart's code did not load. Same wording family as Publish's status line. */
 export const LIVE_UNAVAILABLE_TEXT =

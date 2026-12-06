@@ -8,17 +8,16 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { TABLES_SCRIPT } from '../../../landing/tables';
-import { staticSvg } from '../../../lib/studio-demo';
+import { COARSE_POINTER_QUERY, demoStills } from '../../../demo';
 import {
   browserMatches,
   preferReducedMotion,
   region,
   walkScript,
-} from '../../../test/landing-demo';
-import { scriptTargets } from '../../../test/script-targets';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { demoStills } from '../../shared/demo-stills';
+} from '../../../demo/test/landing-demo';
+import { scriptTargets } from '../../../demo/test/script-targets';
+import { TABLES_SCRIPT } from '../../../landing/tables';
+import { staticSvg } from '../../../lib/studio-demo';
 import { TablesDemo } from './TablesDemo';
 import { END_PROJECT } from './table-states';
 

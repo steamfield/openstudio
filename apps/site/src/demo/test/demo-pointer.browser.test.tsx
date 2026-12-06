@@ -15,8 +15,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { loadMotionTools } from '../../../scripts/motion/register';
-import { scriptTargets } from '../../../test/script-targets';
+import { loadMotionTools } from '../../scripts/motion/register';
 import {
   COARSE_POINTER_QUERY,
   click,
@@ -32,7 +31,8 @@ import {
   settle,
   type,
   useDemoPointer,
-} from './index';
+} from '..';
+import { scriptTargets } from './script-targets';
 
 /** The island's state: what the server renders (the script's end) and where the script starts. */
 type IslandState = {

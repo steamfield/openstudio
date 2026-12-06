@@ -7,7 +7,7 @@
  */
 import { expect, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
-import { type DemoStep, type DemoTarget, resolveTarget } from '../components/shared/demo-pointer';
+import { type DemoStep, type DemoTarget, resolveTarget } from '..';
 
 /** The island (or any landmark) the page names `label`, matched exactly. */
 export function region(label: string): Locator {

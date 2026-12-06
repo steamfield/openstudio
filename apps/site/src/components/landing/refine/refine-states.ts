@@ -5,6 +5,7 @@
  * that chart after `REFINE_END_CALLS` with the vertical axis selected.
  */
 import type { ElementRef } from '@opendata-ai/openchart-core';
+import { type DemoHistory, type OperationContext, playCalls, startHistory } from '../../../demo';
 import {
   REFINE_AXIS,
   REFINE_END_CALLS,
@@ -12,12 +13,6 @@ import {
   REFINE_SETUP_CALLS,
 } from '../../../landing/refine';
 import { demoContext, type StudioProject, sampleProject } from '../../../lib/studio-demo';
-import {
-  type DemoHistory,
-  type OperationContext,
-  playCalls,
-  startHistory,
-} from '../../shared/demo-history';
 
 /** A part of the chart the demo edits. */
 export type Part =

@@ -1,0 +1,77 @@
+/** The only import path for islands and docs using the shared demo kit. */
+export type { DemoHandlers, DemoStatus } from './player/controller';
+export { DemoTargetError, resolveTarget } from './player/resolve-target';
+export {
+  type DemoDragging,
+  DemoSettleError,
+  type DemoTyping,
+  INERT_SELECTOR,
+  PRESSED_ATTRIBUTE,
+} from './player/run-script';
+export {
+  click,
+  compileScript,
+  DEFAULT_TIMING,
+  type DemoOffset,
+  type DemoStep,
+  type DemoTarget,
+  type DemoTimeline,
+  type DemoTiming,
+  describeTarget,
+  drag,
+  move,
+  settle,
+  type TimedStep,
+  type,
+  wait,
+} from './player/script';
+export { whenEntranceEnded } from './player/stage';
+export { DemoControl } from './react/DemoControl';
+export { DemoDesk, type DemoDeskProps } from './react/DemoDesk';
+export { DemoPointer } from './react/DemoPointer';
+export {
+  type ChartHeights,
+  type ChartSizes,
+  chartHeightStyle,
+  type DemoStill,
+  demoStills,
+  STILL_WIDTHS,
+  type StillId,
+} from './react/demo-stills';
+export {
+  boxAroundPoint,
+  boxWithin,
+  type PartTarget,
+  PartTargets,
+  type TargetBox,
+} from './react/part-targets';
+export { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT, StillNote } from './react/StillNote';
+export {
+  COARSE_POINTER_QUERY,
+  type DemoPlayer,
+  type DemoPointerOptions,
+  useDemoPointer,
+} from './react/use-demo-pointer';
+export { useHydrated } from './react/use-hydrated';
+export {
+  type LiveChart,
+  type LiveChartOptions,
+  type LiveChartState,
+  useLiveChart,
+} from './react/use-live-chart';
+export { useMeasuredStage } from './react/use-measured-stage';
+export { useMediaQuery } from './react/use-media-query';
+export { useMotionTools } from './react/use-motion-tools';
+export {
+  type DemoHistory,
+  DemoScriptError,
+  type OperationContext,
+  playCalls,
+  type RecordResult,
+  record,
+  recordStep,
+  startHistory,
+  undo,
+  undoLabel,
+} from './state/demo-history';
+export { withoutFocusMove } from './state/focus';

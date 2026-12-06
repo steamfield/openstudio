@@ -11,17 +11,16 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { PUBLISH_DRAG_PX, PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
-import { sampleProject } from '../../../lib/studio-demo';
-import { chartSvg } from '../../../test/chart-svg';
+import { COARSE_POINTER_QUERY, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import {
   browserMatches,
   holdClock,
   playUntil,
   preferReducedMotion,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
+} from '../../../demo/test/landing-demo';
+import { PUBLISH_DRAG_PX, PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
+import { sampleProject } from '../../../lib/studio-demo';
+import { chartSvg } from '../../../test/chart-svg';
 import { type FrameWidth, PublishFrame } from './PublishFrame';
 import '../../../styles/global.css';
 import './publish.css';

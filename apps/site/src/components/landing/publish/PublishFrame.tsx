@@ -26,19 +26,19 @@ import {
   useRef,
   useState,
 } from 'react';
-import { PUBLISH_SCRIPT, PUBLISH_SCRIPT_NO_EDGE } from '../../../landing/publish';
-import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   COARSE_POINTER_QUERY,
   DemoControl,
   type DemoHandlers,
   DemoPointer,
+  StillNote,
   useDemoPointer,
-} from '../../shared/demo-pointer';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { useMediaQuery } from '../../shared/use-media-query';
+  useHydrated,
+  useLiveChart,
+  useMediaQuery,
+} from '../../../demo';
+import { PUBLISH_SCRIPT, PUBLISH_SCRIPT_NO_EDGE } from '../../../landing/publish';
+import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   FRAME_BORDER_PX,
   fitZoom,

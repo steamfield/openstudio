@@ -18,16 +18,16 @@
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useMediaQuery } from '../use-media-query';
-import { useMotionTools } from '../use-motion-tools';
 import {
   createDemoController,
   type DemoController,
   type DemoHandlers,
   type DemoStatus,
-} from './controller';
-import { gsapCursor, silentCursor } from './cursor';
-import { compileScript, type DemoStep, type DemoTiming } from './script';
+} from '../player/controller';
+import { gsapCursor, silentCursor } from '../player/cursor';
+import { compileScript, type DemoStep, type DemoTiming } from '../player/script';
+import { useMediaQuery } from './use-media-query';
+import { useMotionTools } from './use-motion-tools';
 
 /** The query under which a demo shows its end state and waits for Play. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
