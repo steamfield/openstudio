@@ -12,9 +12,9 @@
  *
  * Server render, before hydration and without JavaScript: the static Desktop
  * SVG (children) on a wide layout or the Phone drawing while stacked. An inert
- * toolbar fills the stacked controls until the player is live. If the live chart fails
- * to draw, the still stays and the toggle and edge go, since they could change
- * nothing.
+ * toolbar fills the stacked controls until the player is live or motion fails
+ * to load. If the live chart fails to draw, the still stays and the toggle and
+ * edge go, since they could change nothing.
  */
 import {
   type CSSProperties,
@@ -228,7 +228,7 @@ export function PublishFrame({
     setChosen(clamp(to, narrowest.width, widest));
   };
 
-  const toolbarShell = (
+  const toolbarShell = player.unavailable ? null : (
     <div className="publish-toolbar publish-toolbar-reserve" aria-hidden="true" inert>
       <div className="publish-widths">
         {widths.map((option) => (
@@ -279,7 +279,7 @@ export function PublishFrame({
           <div className="publish-actions">
             <p className="publish-readout">{`${preset?.label ?? customLabel}, ${width} px wide`}</p>
             <DemoControl player={player} />
-            {player.status === 'still' ? (
+            {player.status === 'still' && !player.unavailable ? (
               <button
                 type="button"
                 className="btn btn-sm demo-control publish-control-shell"
