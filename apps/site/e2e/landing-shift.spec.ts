@@ -108,7 +108,11 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
     await expect
       .poll(
         async () => {
-          await advanceFrames(page, 32);
+          // The agents session is the longest run by far: stepping it a frame at a time took a
+          // CI runner over five minutes (2026-12-06). It runs half a second per step instead, so
+          // its heights are sampled after each of those steps and not on every frame between.
+          if (id === 'agents') await page.clock.runFor(512);
+          else await advanceFrames(page, 32);
           return section.getByRole('button', { name, exact: true }).isVisible();
         },
         { timeout: 300_000, intervals: [0] },

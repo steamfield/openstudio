@@ -95,7 +95,7 @@ function keyboardTransition(side: HTMLElement, view: FocusView, cancelCovered: (
   };
 }
 
-/** Watches focus and viewport events for one docked, working chart and releases all pending work. */
+/** Watches focus and viewport events while a working chart's panel is in view, releasing pending work. */
 export function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, view: FocusView) {
   const covered = coveredFocus(side, pinned, view);
   const keyboard = keyboardTransition(side, view, covered.cancel);

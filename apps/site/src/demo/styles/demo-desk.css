@@ -104,7 +104,7 @@
     .demo-desk .demo-stage {
       --demo-chart-height: min(
         var(--demo-drawn-narrow),
-        calc(100cqi * var(--demo-drawn-narrow) / 335px)
+        calc(100cqi * var(--demo-drawn-narrow) / var(--demo-still-narrow-width))
       );
       min-height: var(--demo-chart-height);
     }
@@ -114,20 +114,20 @@
       position: relative;
       inset: auto;
       min-height: var(--demo-chart-height);
-      max-width: 335px;
+      max-width: var(--demo-still-narrow-width);
     }
 
     .demo-desk .demo-chart {
       --demo-host-height: calc(var(--demo-chart-height) - var(--demo-stacked-overflow));
       position: relative;
-      max-width: 335px;
+      max-width: var(--demo-still-narrow-width);
       margin-bottom: var(--demo-stacked-overflow);
     }
 
     .demo-desk .demo-fallback {
       height: var(--demo-chart-height);
       position: absolute;
-      max-width: 335px;
+      max-width: var(--demo-still-narrow-width);
       inset: 0 0 auto;
     }
 
@@ -143,7 +143,7 @@
     .demo-desk .demo-stage {
       --demo-chart-height: min(
         var(--demo-drawn-wide),
-        calc(100cqi * var(--demo-drawn-wide) / 880px)
+        calc(100cqi * var(--demo-drawn-wide) / var(--demo-still-wide-width))
       );
       --demo-stacked-overflow: 0px;
     }

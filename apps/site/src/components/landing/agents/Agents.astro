@@ -10,6 +10,7 @@
  */
 import { agentsLede, agentsPortability } from '../../../landing/agents';
 import { staticSvg } from '../../../lib/studio-demo';
+import { STILL_WIDTHS } from '../../../demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { AgentSessionError, buildAgentSession } from './agent-session';
 import { AgentsDemo } from './AgentsDemo';
@@ -21,7 +22,7 @@ const AGENT_DOCS = '/docs/agents/working-with-an-agent/';
 const last = buildAgentSession().turns.at(-1);
 if (!last) throw new AgentSessionError('The agents demo session has no turns.');
 const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: 'agents-chart' });
-const phone = staticSvg(last.end.project, { width: 335, height: 416, chromeLayout: 'subtract', idPrefix: 'agents-phone' });
+const phone = staticSvg(last.end.project, { width: STILL_WIDTHS.narrow, height: 416, chromeLayout: 'subtract', idPrefix: 'agents-phone' });
 // One image role describes both drawings; the SVG viewport follows the chart's box.
 const imageRole = still.match(/role="img" aria-label="[^"]*"/)?.[0];
 if (!imageRole) throw new AgentSessionError('The agents chart has no image description.');

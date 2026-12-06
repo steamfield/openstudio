@@ -16,7 +16,7 @@ import { DemoControl } from './DemoControl';
 import { DemoPlaybar } from './DemoPlaybar';
 import { DemoPointer } from './DemoPointer';
 import { DemoStill } from './DemoStill';
-import { type ChartSizes, chartHeightStyle } from './demo-stills';
+import { type ChartSizes, chartHeightStyle, STILL_WIDTHS } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
 import { PinnedChart, usePinnedChartHeight } from './pinned-chart/PinnedChart';
 import { StillNote } from './StillNote';
@@ -90,15 +90,21 @@ export function DemoFrame({
   footer,
 }: DemoFrameProps) {
   const panelRef = useRef<HTMLElement>(null);
-  const viewportHeight = usePinnedChartHeight(player.docked);
+  const viewportHeight = usePinnedChartHeight(player.docked, panelRef);
   const pinnedHeight = Math.max(minimumPinnedHeight, viewportHeight);
   const drawn = hydrated && chartState === 'drawn';
   const compact = useMemo(
     () => (player.docked && drawn && compactSpec ? compactSpec(pinnedHeight) : null),
     [compactSpec, pinnedHeight, player.docked, drawn],
   );
-  const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
+  const chartStyle: CSSProperties & {
+    '--demo-stacked-overflow': string;
+    '--demo-still-narrow-width': string;
+    '--demo-still-wide-width': string;
+  } = {
     ...chartHeightStyle(sizes),
+    '--demo-still-narrow-width': `${STILL_WIDTHS.narrow}px`,
+    '--demo-still-wide-width': `${STILL_WIDTHS.wide}px`,
     '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
   };
   const stageStyle =

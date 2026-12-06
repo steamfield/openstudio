@@ -24,7 +24,7 @@
  * latest ones. The script plays by itself at most once per mount: if the
  * player starts over after that play, it comes back `done`, with Replay.
  */
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { DemoCaption } from '../player/caption';
 import {
@@ -76,6 +76,8 @@ export type DemoPlayer = {
   chapterIndex: number;
   seek: (chapter: number) => Promise<void>;
   status: DemoStatus;
+  /** True after motion failed to load; omitted by players that cannot report availability. */
+  unavailable?: boolean;
   /** True while the script is mid-run (playing or paused): skip side effects such as downloads. */
   playing: boolean;
   /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
@@ -111,7 +113,9 @@ export function useDemo(
   const { timing, label = 'landing', autoplay = true, id, dock } = options;
   const docked = dock ? dock.docked : false;
   const stageRef = dock?.stageRef;
-  const tools = useMotionTools(`the ${label} demo`);
+  const [unavailable, setUnavailable] = useState(false);
+  const motionFailed = useCallback(() => setUnavailable(true), []);
+  const tools = useMotionTools(`the ${label} demo`, motionFailed);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [chapters, setChapters] = useState<readonly { caption: string }[]>(() =>
@@ -214,6 +218,7 @@ export function useDemo(
       return Promise.resolve();
     },
     status,
+    unavailable,
     playing,
     cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
     docked: docked === true,

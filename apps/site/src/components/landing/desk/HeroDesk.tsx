@@ -76,7 +76,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const paper = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const docked = useDeskDocked(root, paper, side);
-  const pinnedHeight = usePinnedChartHeight(docked === true);
+  const pinnedHeight = usePinnedChartHeight(docked === true, side);
   const inspectorStyle: CSSProperties & { '--desk-pinned-chart-height': string } = {
     '--desk-pinned-chart-height': `${pinnedHeight}px`,
   };

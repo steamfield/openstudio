@@ -24,32 +24,31 @@ export function region(label: string): Locator {
 }
 
 /**
- * Records the bar's visible captions, including its initial caption, without
- * consecutive duplicates. Reads the group's aria-hidden caption region and
- * its label and field text, reaching past the accessibility tree because the
- * caption mirrors controls whose semantics stay on the real island.
- * @throws {Error} The group has no hidden caption region.
+ * Records the bar's rendered caption lines without consecutive duplicates.
+ * @throws {Error} The group has no demo control.
  */
 export function recordBarCaptions(bar: Locator): { captions(): string[]; stop(): void } {
-  const region = bar.element().querySelector('[aria-hidden="true"]');
-  if (!region) throw new Error('Demo controls has no hidden caption region.');
+  const root = bar.element() as HTMLElement;
+  const button = bar.getByRole('button').element() as HTMLElement;
   const captions: string[] = [];
   const record = () => {
-    const [label, field] = region.children;
-    const text = field
-      ? `${label?.textContent ?? ''}: ${field.textContent ?? ''}`
-      : (region.textContent ?? '');
+    const text = root.innerText
+      .slice(button.innerText.length)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(' ');
     if (captions.at(-1) !== text) captions.push(text);
   };
   record();
   const observer = new MutationObserver(record);
-  observer.observe(region, { subtree: true, childList: true, characterData: true });
+  observer.observe(root, { subtree: true, childList: true, characterData: true });
   return { captions: () => [...captions], stop: () => observer.disconnect() };
 }
 
 /**
  * Reads the bar's current visible caption and releases its observer.
- * @throws {Error} The group has no hidden caption region.
+ * @throws {Error} The group has no demo control.
  */
 export function currentCaption(bar: Locator): string | undefined {
   const recorded = recordBarCaptions(bar);
