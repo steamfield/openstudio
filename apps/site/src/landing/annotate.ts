@@ -4,8 +4,8 @@
  * words beside the chart. The island and the server render build the end
  * state from these, so they can't drift apart.
  */
-import type { ChartSizes } from '../demo';
-import { click, type DemoStep, settle, type } from '../demo';
+import type { ChartSizes } from '../demo/authoring';
+import { click, type DemoStep, settle, type } from '../demo/authoring';
 import type { NoteOffset } from '../lib/studio-annotate';
 
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */

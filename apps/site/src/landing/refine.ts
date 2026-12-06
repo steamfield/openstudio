@@ -4,8 +4,8 @@
  * words beside the chart. The island and the server render both build the end
  * state from the shared setup and `REFINE_END_CALLS`, so they cannot drift apart.
  */
-import type { ChartSizes } from '../demo';
-import { click, type DemoStep, settle, type } from '../demo';
+import type { ChartSizes } from '../demo/authoring';
+import { click, type DemoStep, settle, type } from '../demo/authoring';
 import type { OperationCall } from '../lib/studio-demo';
 
 /** Core's energy-mix sample, redrawn as lines by the setup below. */

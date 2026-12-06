@@ -4,7 +4,7 @@
  * the `desk` beat). The operation calls the script's clicks make are listed too,
  * so the server render draws the same end state the script reaches.
  */
-import { click, type DemoStep, settle, type, wait } from '../demo';
+import { click, type DemoStep, settle, type, wait } from '../demo/authoring';
 import type { OperationCall } from '../lib/studio-demo';
 
 /** Core's revenue sample: five companies' annual revenue as a line chart. */
