@@ -5,7 +5,12 @@ import type { SupportedSpec } from '../../../lib/studio-demo';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { compactSpec } from './compact-spec';
 import { watchPinnedFocus } from './pinned-focus';
-import { type PinnedViewport, pinnedChartHeight, pinnedLayout } from './pinned-layout';
+import {
+  type PinnedViewport,
+  pinnedChartHeight,
+  pinnedLayout,
+  viewportScreenHeight,
+} from './pinned-layout';
 
 type PinnedBox = { left: number; width: number };
 
@@ -54,11 +59,11 @@ function usePinnedGeometry(
     const measure = (viewportChanged = false) => {
       const viewport = readViewport();
       const inspector = side.getBoundingClientRect();
-      let layout = pinnedLayout(viewport, window.innerHeight, inspector, { bottom });
+      let layout = pinnedLayout(viewport, inspector, { bottom });
       if (viewportChanged) {
         pinned.style.transform = layout.transform;
         bottom = pinned.getBoundingClientRect().bottom;
-        layout = pinnedLayout(viewport, window.innerHeight, inspector, { bottom });
+        layout = pinnedLayout(viewport, inspector, { bottom });
       }
       setBox((before) => {
         if (!layout.shown) return null;
@@ -88,13 +93,8 @@ function usePinnedFocus(
     if (!side || !pinned || failed) return;
     return watchPinnedFocus(side, pinned, {
       layout: () =>
-        pinnedLayout(
-          readViewport(),
-          window.innerHeight,
-          side.getBoundingClientRect(),
-          pinned.getBoundingClientRect(),
-        ),
-      height: () => Math.round(window.visualViewport?.height ?? window.innerHeight),
+        pinnedLayout(readViewport(), side.getBoundingClientRect(), pinned.getBoundingClientRect()),
+      height: () => viewportScreenHeight(readViewport(), window.innerHeight),
     });
   }, [sideRef, pinnedRef, failed]);
 }

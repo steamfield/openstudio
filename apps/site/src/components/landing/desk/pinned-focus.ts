@@ -1,4 +1,5 @@
 /** Keeps inspector focus visible as the keyboard changes the visual viewport. */
+import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { focusedScroll, settledFieldScroll } from './pinned-layout';
 
 /** Safari can pan a quarter second after resizing, so both events must become quiet. */
@@ -55,13 +56,14 @@ function coveredFocus(side: HTMLElement, pinned: HTMLElement, view: FocusView) {
 /** Keeps a keyboard transition open until viewport events stop or the reader takes over. */
 function keyboardTransition(side: HTMLElement, view: FocusView, cancelCovered: () => void) {
   let height = view.height();
+  let touching = false;
   let timer: number | null = null;
   const close = () => {
     if (timer !== null) window.clearTimeout(timer);
     timer = null;
   };
   const restart = () => {
-    if (!textField(side)) return false;
+    if (touching || !textField(side)) return false;
     cancelCovered();
     close();
     timer = window.setTimeout(() => {
@@ -74,9 +76,23 @@ function keyboardTransition(side: HTMLElement, view: FocusView, cancelCovered: (
     const next = view.height();
     const changed = next !== height;
     height = next;
+    if (touching) return true;
     return (changed || timer !== null) && restart();
   };
-  return { close, focus: restart, resize, scroll: () => timer !== null && restart() };
+  const touch = (event: TouchEvent) => {
+    touching = event.touches.length > 0;
+    if (touching) {
+      cancelCovered();
+      close();
+    }
+  };
+  return {
+    close,
+    focus: () => window.matchMedia(COARSE_POINTER_QUERY).matches && restart(),
+    resize,
+    scroll: () => timer !== null && restart(),
+    touch,
+  };
 }
 
 /** Watches focus and viewport events for one docked, working chart and releases all pending work. */
@@ -104,7 +120,9 @@ export function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, view: F
   resizeTarget.addEventListener('resize', resize);
   viewport?.addEventListener('scroll', scroll, { passive: true });
   document.addEventListener('pointerdown', cancel, { passive: true });
-  document.addEventListener('touchstart', cancel, { passive: true });
+  const touchEvents = ['touchstart', 'touchend', 'touchcancel'] as const;
+  for (const event of touchEvents)
+    document.addEventListener(event, keyboard.touch, { passive: true });
   if (!keyboard.focus()) covered.schedule();
   return () => {
     cancel();
@@ -113,6 +131,6 @@ export function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, view: F
     resizeTarget.removeEventListener('resize', resize);
     viewport?.removeEventListener('scroll', scroll);
     document.removeEventListener('pointerdown', cancel);
-    document.removeEventListener('touchstart', cancel);
+    for (const event of touchEvents) document.removeEventListener(event, keyboard.touch);
   };
 }

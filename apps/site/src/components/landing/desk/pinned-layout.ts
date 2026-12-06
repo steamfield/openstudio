@@ -8,25 +8,30 @@ export type PinnedViewport = {
   offsetTop: number;
 };
 
+/** Rounds the visible height to screen pixels so pinch zoom preserves the screen budget. */
+export function viewportScreenHeight(
+  viewport: PinnedViewport | null,
+  fallbackHeight: number,
+): number {
+  return Math.round(viewport ? viewport.height * viewport.scale : fallbackHeight);
+}
+
 /** The compact drawing's height in layout pixels, with a rounded screen-height budget. */
 export function pinnedChartHeight(viewport: PinnedViewport | null, fallbackHeight: number): number {
-  const height = Math.round(viewport ? viewport.height * viewport.scale : fallbackHeight);
+  const height = viewportScreenHeight(viewport, fallbackHeight);
   return Math.max(120, Math.min(256, height - 200));
 }
 
 /** Places the pin in the layout viewport and compares rects in the same coordinate space. */
 export function pinnedLayout(
   viewport: PinnedViewport | null,
-  fallbackHeight: number,
   inspector: { top: number; bottom: number },
   box: { bottom: number },
 ) {
-  const chartHeight = pinnedChartHeight(viewport, fallbackHeight);
   const left = viewport?.offsetLeft ?? 0;
   const top = viewport?.offsetTop ?? 0;
   const bottom = box.bottom;
   return {
-    chartHeight,
     transform: `translate(${left}px, ${top}px)`,
     bottom,
     shown: inspector.top <= bottom && inspector.bottom > bottom,

@@ -1,37 +1,74 @@
 /** The pin's viewport arithmetic without browser-specific keyboard or pinch emulation. */
 import { describe, expect, test } from 'vitest';
-import { focusedScroll, pinnedLayout, settledFieldScroll } from './pinned-layout';
+import {
+  focusedScroll,
+  pinnedChartHeight,
+  pinnedLayout,
+  settledFieldScroll,
+  viewportScreenHeight,
+} from './pinned-layout';
 
 const inspector = { top: 200, bottom: 600 };
 
-describe('the pinned chart viewport', () => {
+test('screen height stays flat across pinch scale one and two', () => {
+  expect(
+    [
+      { height: 812, scale: 1, offsetLeft: 0, offsetTop: 0 },
+      { height: 406, scale: 2, offsetLeft: 24, offsetTop: 90 },
+    ].map((viewport) => viewportScreenHeight(viewport, 812)),
+  ).toEqual([812, 812]);
+});
+
+test('the keyboard changes screen height even while chart height stays clamped', () => {
+  expect(
+    [
+      { height: 812, scale: 1, offsetLeft: 0, offsetTop: 0 },
+      { height: 480, scale: 1, offsetLeft: 0, offsetTop: 120 },
+      { height: 240, scale: 2, offsetLeft: 12, offsetTop: 120 },
+      { height: 406, scale: 2, offsetLeft: 12, offsetTop: 0 },
+    ].map((viewport) => ({
+      screen: viewportScreenHeight(viewport, 812),
+      chart: pinnedChartHeight(viewport, 812),
+    })),
+  ).toEqual([
+    { screen: 812, chart: 256 },
+    { screen: 480, chart: 256 },
+    { screen: 480, chart: 256 },
+    { screen: 812, chart: 256 },
+  ]);
+});
+
+describe('the pinned chart height budget', () => {
   test.each([
-    {
-      name: 'minimum height',
-      height: 200,
-      expected: { chartHeight: 120, bottom: 145, shown: false },
-    },
-    {
-      name: 'middle height',
-      height: 400,
-      expected: { chartHeight: 200, bottom: 225, shown: true },
-    },
-    {
-      name: 'maximum height',
-      height: 812,
-      expected: { chartHeight: 256, bottom: 281, shown: true },
-    },
+    { name: 'minimum height', height: 200, expected: 120 },
+    { name: 'middle height', height: 400, expected: 200 },
+    { name: 'maximum height', height: 812, expected: 256 },
   ])('keeps the $name budget', ({ height, expected }) => {
-    expect(
-      pinnedLayout({ height, scale: 1, offsetLeft: 0, offsetTop: 0 }, 900, inspector, {
-        bottom: expected.bottom,
-      }),
-    ).toEqual({
-      ...expected,
-      transform: 'translate(0px, 0px)',
-    });
+    expect(pinnedChartHeight({ height, scale: 1, offsetLeft: 0, offsetTop: 0 }, 900)).toBe(
+      expected,
+    );
   });
 
+  test('pinch zoom preserves the chart budget in screen pixels', () => {
+    expect(pinnedChartHeight({ height: 320, scale: 2, offsetLeft: 24, offsetTop: 90 }, 640)).toBe(
+      256,
+    );
+  });
+
+  test('fractional viewport changes in the same rounded screen pixel keep the same height', () => {
+    expect(
+      [199.76, 199.8].map((height) =>
+        pinnedChartHeight({ height, scale: 2, offsetLeft: 0, offsetTop: 0 }, 900),
+      ),
+    ).toEqual([200, 200]);
+  });
+
+  test('without a visual viewport the window height supplies the budget', () => {
+    expect(pinnedChartHeight(null, 380)).toBe(180);
+  });
+});
+
+describe('the pinned chart viewport', () => {
   test.each([
     { space: 'layout viewport', bottom: 295 },
     { space: 'visual viewport', bottom: 145 },
@@ -43,47 +80,27 @@ describe('the pinned chart viewport', () => {
         { top: bottom + 1, bottom: 700 },
         { top: 100, bottom },
         { top: 100, bottom: bottom + 1 },
-      ].map((rect) => pinnedLayout(viewport, 812, rect, { bottom })),
+      ].map((rect) => pinnedLayout(viewport, rect, { bottom })),
     ).toEqual([
-      { chartHeight: 120, transform: 'translate(12px, 150px)', bottom, shown: true },
-      { chartHeight: 120, transform: 'translate(12px, 150px)', bottom, shown: false },
-      { chartHeight: 120, transform: 'translate(12px, 150px)', bottom, shown: false },
-      { chartHeight: 120, transform: 'translate(12px, 150px)', bottom, shown: true },
+      { transform: 'translate(12px, 150px)', bottom, shown: true },
+      { transform: 'translate(12px, 150px)', bottom, shown: false },
+      { transform: 'translate(12px, 150px)', bottom, shown: false },
+      { transform: 'translate(12px, 150px)', bottom, shown: true },
     ]);
   });
 
-  test('pinch zoom preserves the chart budget and follows the visible viewport', () => {
+  test('pinch panning follows the viewport offsets and the measured box', () => {
     expect(
       pinnedLayout(
         { height: 320, scale: 2, offsetLeft: 24, offsetTop: 90 },
-        640,
         { top: 200, bottom: 700 },
         { bottom: 281 },
       ),
-    ).toEqual({
-      chartHeight: 256,
-      transform: 'translate(24px, 90px)',
-      bottom: 281,
-      shown: true,
-    });
+    ).toEqual({ transform: 'translate(24px, 90px)', bottom: 281, shown: true });
   });
 
-  test('fractional viewport changes in the same rounded screen pixel keep the same layout', () => {
-    expect(
-      [199.76, 199.8].map((height) =>
-        pinnedLayout({ height, scale: 2, offsetLeft: 0, offsetTop: 0 }, 900, inspector, {
-          bottom: 225,
-        }),
-      ),
-    ).toEqual([
-      { chartHeight: 200, transform: 'translate(0px, 0px)', bottom: 225, shown: true },
-      { chartHeight: 200, transform: 'translate(0px, 0px)', bottom: 225, shown: true },
-    ]);
-  });
-
-  test('without a visual viewport the window height supplies an unpanned budget', () => {
-    expect(pinnedLayout(null, 380, inspector, { bottom: 205 })).toEqual({
-      chartHeight: 180,
+  test('without a visual viewport the pin has no translation', () => {
+    expect(pinnedLayout(null, inspector, { bottom: 205 })).toEqual({
       transform: 'translate(0px, 0px)',
       bottom: 205,
       shown: true,
@@ -94,7 +111,6 @@ describe('the pinned chart viewport', () => {
 describe('focused controls beside a panned viewport', () => {
   const layout = pinnedLayout(
     { height: 320, scale: 1, offsetLeft: 12, offsetTop: 150 },
-    812,
     { top: 100, bottom: 700 },
     { bottom: 295 },
   );
@@ -116,7 +132,6 @@ describe('focused controls beside a panned viewport', () => {
 describe('text focus after a settled keyboard height', () => {
   const layout = pinnedLayout(
     { height: 450, scale: 1, offsetLeft: 12, offsetTop: 120 },
-    844,
     { top: 500, bottom: 900 },
     { bottom: 395 },
   );
@@ -137,18 +152,17 @@ test('a settled field and the hidden pin use visual rects despite a 330px layout
   const viewport = { height: 369, scale: 1, offsetLeft: 12, offsetTop: 330 };
   const box = { bottom: 194 };
   const inspector = { top: 270, bottom: 600 };
-  const before = pinnedLayout(viewport, 699, inspector, box);
+  const before = pinnedLayout(viewport, inspector, box);
   const scroll = settledFieldScroll(before, { top: 345 });
   const after = pinnedLayout(
     viewport,
-    699,
     { top: inspector.top - scroll, bottom: inspector.bottom - scroll },
     box,
   );
   expect({ before, scroll, after, fieldTop: 345 - scroll }).toEqual({
-    before: { chartHeight: 169, transform: 'translate(12px, 330px)', bottom: 194, shown: false },
+    before: { transform: 'translate(12px, 330px)', bottom: 194, shown: false },
     scroll: 143,
-    after: { chartHeight: 169, transform: 'translate(12px, 330px)', bottom: 194, shown: true },
+    after: { transform: 'translate(12px, 330px)', bottom: 194, shown: true },
     fieldTop: 202,
   });
 });
