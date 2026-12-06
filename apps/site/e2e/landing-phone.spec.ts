@@ -58,10 +58,9 @@ test.describe('phone landing demos', () => {
     page,
   }) => {
     await page.goto('/');
-    await expectDockedRun(
-      page.getByRole('region', { name: landingCopy.headline }),
-      'Grouped column',
-    );
+    const hero = page.getByRole('region', { name: landingCopy.headline });
+    await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
+    await expectDockedRun(hero, 'Grouped column');
   });
 
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
@@ -76,6 +75,7 @@ test.describe('phone landing demos', () => {
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const hero = page.getByRole('region', { name: landingCopy.headline });
+      await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
       await scrollChartTo(hero);
       await expect(
         hero
@@ -87,6 +87,81 @@ test.describe('phone landing demos', () => {
       expect(overflow.past).toBeLessThanOrEqual(0);
     });
   }
+
+  // Boundary: the built, hydrated page with real scrolling, the real stage observer and a pinch-scaled viewport.
+  test('the pinned chart follows Title edits and pinch zoom leaves the page in place', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    const hero = page.getByRole('region', { name: landingCopy.headline });
+    const bar = hero.getByRole('group', { name: 'Demo controls' });
+    await expect(bar).toBeVisible();
+    await scrollChartTo(hero);
+    await expect(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible({ timeout: 90_000 });
+    const title = hero.getByRole('textbox', { name: 'Title' });
+    await title.evaluate((element) =>
+      window.scrollTo({
+        top: window.scrollY + element.getBoundingClientRect().top - 330,
+        behavior: 'instant',
+      }),
+    );
+    const pin = page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+    const drawing = pin.getByRole('img', { name: /chart showing/i, includeHidden: true });
+    await expect(pin).toBeVisible();
+    await expect(drawing).toBeVisible();
+    const pinBox = await pin.boundingBox();
+    const titleBox = await title.boundingBox();
+    expect(pinBox?.y).toBe(0);
+    expect(titleBox && pinBox && titleBox.y >= pinBox.y + pinBox.height && titleBox.y < 406).toBe(
+      true,
+    );
+    await expect(drawing).toHaveAttribute(
+      'aria-label',
+      `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+    );
+    await title.tap();
+    const selection = await title.evaluate((element: HTMLInputElement) => ({
+      start: element.selectionStart,
+      end: element.selectionEnd,
+    }));
+    if (selection.start === null || selection.end === null)
+      throw new Error('Title has no text selection');
+    const editedTitle = `${DESK_TITLE.slice(0, selection.start)}!${DESK_TITLE.slice(selection.end)}`;
+    await page.keyboard.type('!');
+    await expect(title).toHaveValue(editedTitle);
+    await expect(drawing).toHaveAttribute(
+      'aria-label',
+      `Line chart showing ${editedTitle} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+    );
+    const drawnTitle = new RegExp(
+      editedTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s*'),
+    );
+    await expect(drawing.getByText(drawnTitle)).toBeVisible();
+    await expect(title).toBeFocused();
+    const focusTime = Date.now();
+    await expect.poll(() => Date.now() - focusTime).toBeGreaterThan(400);
+    const initialScroll = await page.evaluate(() => {
+      const initial = window.scrollY;
+      document.documentElement.dataset.pinchMoved = '';
+      window.addEventListener('scroll', () => {
+        if (window.scrollY !== initial)
+          document.documentElement.dataset.pinchMoved = String(window.scrollY);
+      });
+      return initial;
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+    const pinchTime = Date.now();
+    await expect.poll(() => Date.now() - pinchTime).toBeGreaterThan(450);
+    expect(await page.evaluate(() => document.documentElement.dataset.pinchMoved)).toBe('');
+    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await title.blur();
+    await scrollChartTo(hero, 30);
+    await expect(pin).toBeHidden();
+  });
 
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
   test('reduced motion leaves each demo in its end state without a playbar', async ({ page }) => {
@@ -172,6 +247,9 @@ test('the fine pointer keeps the hero control in its inspector without playbars'
   await page.goto('/');
   const hero = page.getByRole('region', { name: landingCopy.headline });
   await scrollChartTo(hero);
+  await expect(page.getByRole('region', { name: 'Pinned chart', includeHidden: true })).toHaveCount(
+    0,
+  );
   const control = hero.getByRole('button', { name: 'Pause demo' });
   await expect(control).toBeVisible();
   const tabs = await hero.getByRole('tablist', { name: 'Inspector' }).boundingBox();
