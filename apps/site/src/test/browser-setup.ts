@@ -23,14 +23,20 @@ document.head.prepend(layerOrder);
 // A static CSS import runs before this module's body and would set the layer order first.
 await import('@opendata-ai/openchart-vanilla/styles.css');
 await import('../lib/fonts');
-// Load the typography selected by global.css before an island's first measurement.
+// Load every registered face of the page families before the first measurement.
 // Documents without page styles only register the faces; they do not use them.
 beforeAll(async () => {
   const styles = getComputedStyle(document.documentElement);
   const families = ['--font-sans', '--font-display', '--font-mono']
-    .map((property) => styles.getPropertyValue(property).trim())
+    .map((property) =>
+      styles.getPropertyValue(property).split(',')[0]?.trim().replaceAll(/['"]/g, ''),
+    )
     .filter(Boolean);
-  await Promise.all(families.map((family) => document.fonts.load(`16px ${family}`)));
+  await Promise.all(
+    [...document.fonts]
+      .filter((face) => families.includes(face.family.replaceAll(/["']/g, '')))
+      .map((face) => face.load()),
+  );
 });
 
 const noScrollbars = document.createElement('style');

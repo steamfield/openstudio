@@ -3,7 +3,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { loadMotionTools } from '../../scripts/motion/register';
-import { drag } from '..';
+import { drag, withoutFocusMove } from '..';
 import { gsapCursor } from '../player/cursor';
 import { readerControl } from './describe-demo';
 import { holdClock, recordFocusMoves, releaseClock, walkScript } from './landing-demo';
@@ -190,4 +190,55 @@ it.each([
   expect(document.activeElement?.getAttribute('aria-label')).toBe(
     kind === 'unrestored' ? 'Inside chart' : 'Reader control',
   );
+});
+
+it('accepts chart focus restored to the page body by blur', async () => {
+  await render(
+    <section aria-label="Body recorder">
+      <svg role="img" aria-label="Chart" tabIndex={-1}>
+        <title>Chart</title>
+      </svg>
+    </section>,
+  );
+  const root = page.getByRole('region', { name: 'Body recorder' });
+  const chart = root.getByRole('img', { name: 'Chart' }).element();
+  if (!(chart instanceof SVGElement)) throw new Error('Missing chart');
+  const recording = recordFocusMoves(root, document.body);
+  onTestFinished(recording.stop);
+  const bodyAttributes = new MutationObserver(() => {});
+  bodyAttributes.observe(document.body, { attributes: true });
+  onTestFinished(() => bodyAttributes.disconnect());
+  withoutFocusMove(() => chart.focus());
+  await Promise.resolve();
+  expect({
+    moves: recording.moves(),
+    active: document.activeElement?.tagName,
+    tabIndex: document.body.getAttribute('tabindex'),
+    bodyAttributes: bodyAttributes.takeRecords().map((record) => record.attributeName),
+  }).toEqual({ moves: [], active: 'BODY', tabIndex: null, bodyAttributes: [] });
+});
+
+it('does not cancel a reader scroll when the action focuses without scrolling', async () => {
+  await render(
+    <section aria-label="Scroll fixture" style={{ height: 4000 }}>
+      <svg role="img" aria-label="Scroll chart" tabIndex={-1}>
+        <title>Scroll chart</title>
+      </svg>
+    </section>,
+  );
+  const chart = page.getByRole('img', { name: 'Scroll chart' }).element();
+  if (!(chart instanceof SVGElement)) throw new Error('Missing chart');
+  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  window.scrollTo({ top: 1500, behavior: 'smooth' });
+  await expect.poll(() => window.scrollY > 0 && window.scrollY < 1500).toBe(true);
+  const during = window.scrollY;
+  // OpenChart #177 must supply preventScroll. This checks that our wrapper then
+  // leaves the reader's scroll alone, rather than cancelling on any focus move.
+  withoutFocusMove(() => chart.focus({ preventScroll: true }));
+  expect({ active: document.activeElement?.tagName, y: window.scrollY }).toEqual({
+    active: 'BODY',
+    y: during,
+  });
+  await expect.poll(() => window.scrollY).toBe(1500);
 });

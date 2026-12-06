@@ -133,7 +133,8 @@ export function holdClock({
 
 /**
  * Record focusin, permitting only a chart SVG and synchronous restoration to
- * `active`. OpenChart still emits blur/focusout during that pair; this recorder
+ * `active` (including blur back to body without another focusin). OpenChart
+ * still emits blur/focusout during that pair; this recorder
  * does not suppress those events or promise their absence to other listeners.
  */
 export function recordFocusMoves(root: Locator, active: Element | null) {
@@ -151,10 +152,10 @@ export function recordFocusMoves(root: Locator, active: Element | null) {
         element instanceof SVGElement &&
         root.element().contains(element) &&
         chartSvgs.includes(element.closest('svg')) &&
-        batch[index + 1] === active &&
+        (batch[index + 1] === active || index === batch.length - 1) &&
         document.activeElement === active
       ) {
-        index += 1;
+        if (batch[index + 1] === active) index += 1;
       } else moves.push(element.getAttribute('aria-label') ?? element.tagName);
     }
     batch.length = 0;

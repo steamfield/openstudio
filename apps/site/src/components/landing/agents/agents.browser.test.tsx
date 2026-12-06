@@ -11,6 +11,7 @@ import '../../../styles/landing.css';
 import '../../../demo/styles/demo-still.css';
 import '../../shared/chart-fonts';
 import '../../../lib/fonts';
+import { AgentDemo } from '@steamfield/ui/react/agent-demo';
 import { within } from '@testing-library/dom';
 import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -636,12 +637,22 @@ describe('the agents demo', () => {
     window.scrollBy({ top: 100, behavior: 'instant' });
     const message = request.element().getBoundingClientRect();
     const pane = screen.transcript.element().getBoundingClientRect();
+    const dots = thinking.element().getBoundingClientRect();
     expect({
+      beside: dots.right <= message.left,
+      withinRow: dots.top >= message.top && dots.bottom <= message.bottom,
       request: fitsViewport(message),
       uncut: message.top >= pane.top && message.bottom <= pane.bottom,
       thinking: fitsViewport(thinking.element().getBoundingClientRect()),
       chart: fitsViewport(screen.chart.element().getBoundingClientRect()),
-    }).toEqual({ request: true, uncut: true, thinking: true, chart: true });
+    }).toEqual({
+      beside: true,
+      withinRow: true,
+      request: true,
+      uncut: true,
+      thinking: true,
+      chart: true,
+    });
   });
 
   it('keeps the desktop transcript and chart at their existing heights through Next', async () => {
@@ -691,4 +702,25 @@ describe('the agents demo', () => {
     }).toEqual({ chart: true, newest: true, transcript: 128 });
     await expect.element(screen.jumps).not.toBeInTheDocument();
   });
+});
+
+it('keeps standalone thinking entries in the transcript flow on phones', async () => {
+  await page.viewport(360, 640);
+  await render(
+    <div className="agents-demo">
+      <AgentDemo
+        script={{
+          steps: [
+            { kind: 'thinking', ms: 10000 },
+            { kind: 'agent-text', text: 'Ready' },
+          ],
+        }}
+        position={{ ms: 1 }}
+        timing={{ startDelay: 0 }}
+      />
+    </div>,
+  );
+  const dots = page.getByRole('img', { name: 'Agent thinking' });
+  await expect.element(dots).toBeVisible();
+  expect(getComputedStyle(dots.element()).position).toBe('static');
 });
