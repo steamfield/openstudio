@@ -1,0 +1,252 @@
+[
+  {
+    "file": "annotate-end-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-end-mobile.png",
+    "sizeMain": [
+      1082,
+      2667
+    ],
+    "sizeBranch": [
+      1082,
+      2667
+    ],
+    "count": 42363,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1829,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1819,
+      "width": 913,
+      "height": 273
+    }
+  },
+  {
+    "file": "annotate-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 3793,
+    "maxDelta": 197,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 42363,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1239,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1229,
+      "width": 913,
+      "height": 273
+    }
+  },
+  {
+    "file": "annotate-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-5-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-still-desktop.png",
+    "sizeMain": [
+      1280,
+      988
+    ],
+    "sizeBranch": [
+      1280,
+      988
+    ],
+    "count": 5596,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-still-mobile.png",
+    "sizeMain": [
+      1082,
+      2596
+    ],
+    "sizeBranch": [
+      1082,
+      2596
+    ],
+    "count": 46328,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1758,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1748,
+      "width": 913,
+      "height": 273
+    }
+  }
+]
