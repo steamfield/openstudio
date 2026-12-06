@@ -1,6 +1,6 @@
 # Landing pages: telling OpenChart and OpenStudio apart
 
-> **Status:** DRAFT, for iteration. Nothing here is decided. Revised 2026-12-05 after a devil's-advocate review of the product strategy (see Review notes).
+> **Status:** DRAFT, for iteration. Nothing here is decided. Revised 2026-12-05 after a devil's-advocate review of the product strategy (see Review notes). The OpenStudio proposals landed 2026-12-05; the OpenChart work has not started.
 > **Author:** Riley Hilliard, drafted with Claude
 > **Date:** 2026-12-05
 > **Scope:** the landing page at `/` of openchart.steamfield.io (`~/Projects/openchart/site`) and of studio.steamfield.io (`apps/site` here). Most of the proposed work is in OpenChart. No library or editor changes.
@@ -190,8 +190,8 @@ Build one section first. The agents section is the cheapest, since its script an
 | OpenChart | README and `docs/workbench.md` | Correct repo and site URLs | Fixes a stale link |
 | OpenChart | Hero, under the two links | "Not writing code? OpenStudio is the editor built on OpenChart." | Only if referrers show non-coders arrive at `/` |
 | OpenStudio | Hero license line and footer (exist) | "built on OpenChart" | Keep |
-| OpenStudio | Agents or publish section | "Every chart is an OpenChart spec. Import one your code or agent wrote and finish it here, or take the JSON with you." | States the product's own claim and is the link |
-| OpenStudio | Run section, one line under the tabs | "Rendering charts from your own code? OpenChart is the library OpenStudio draws with." | The developer |
+| OpenStudio | Agents section; landed 2026-12-05 | "Every chart is an OpenChart spec. Import one your code or agent wrote and finish it here, or download the project and take the JSON with you." | States the product's own claim and is the link |
+| OpenStudio | Run section, one line under the tabs; landed 2026-12-05 | "Rendering charts from your own code? OpenChart is the library OpenStudio draws with." | The developer |
 
 Withdrawn from the first draft: a line on OpenStudio pointing to OpenChart for maps, sankeys and scroll stories, and a line in OpenStudio's agents section saying an agent can use OpenChart without the editor. The first sends a non-coder to a code library, advertises gaps the landing plan chose not to mention (`plans/deliver-landing-site.md:23`), and goes stale as specs 08, 17 and 18 land. The second argues against the product in the section that sells its MCP endpoint.
 
@@ -238,7 +238,7 @@ Developers expect a library's page to say it is a library and to show code early
 - [ ] OpenChart: server and CI rendering named in the publish section.
 - [ ] OpenChart: the callout section reweighted toward `onEdit`: transaction log, handler code, Undo, and an edit that survives a reload.
 - [ ] OpenChart: README and `docs/workbench.md` point at the right OpenStudio repo and site.
-- [ ] OpenStudio: the portability line and the run-section developer line.
+- [x] OpenStudio: the portability line and the run-section developer line. Done 2026-12-05.
 
 ### Should have (polish, one section first)
 
@@ -329,6 +329,8 @@ A devil's-advocate review of the first draft on 2026-12-05 checked its claims ag
 ## Handoff
 
 ### For technical planning
+
+The OpenChart work has its own technical plan, written 2026-12-05: `/Users/riley/Projects/openchart/plans/landing-library-positioning-and-polish.md` (that repository does not track `plans/`, so it exists only on this machine).
 
 **Problem:** OpenChart's landing page never says it is a library, shows its usage code last, mirrors three OpenStudio demos without saying what is library-specific, and has no path to OpenStudio.
 **Goal:** a developer sees a chart, its short spec and what the engine did in the first screen; either site says that OpenStudio opens OpenChart JSON.

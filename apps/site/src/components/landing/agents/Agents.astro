@@ -7,7 +7,7 @@
  * same session in the browser. The demo frame enters as `scale-in-media`, and
  * the island mounts its live chart only once that entrance has finished.
  */
-import { agentsLede } from '../../../landing/agents';
+import { agentsLede, agentsPortability } from '../../../landing/agents';
 import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { AgentSessionError, buildAgentSession } from './agent-session';
@@ -32,6 +32,9 @@ const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: '
         </AgentsDemo>
       </div>
     </div>
+    <p class="agents-note" data-reveal="quiet">
+      {agentsPortability.map((part) => typeof part === 'string' ? part : <a href={part.href}>{part.text}</a>)}
+    </p>
     <p class="agents-link" data-reveal="quiet">
       <a href={AGENT_DOCS}>Connect your own agent to local mode</a>
     </p>
