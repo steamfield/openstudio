@@ -1036,12 +1036,13 @@ describe('the stacked refine desk', () => {
           .getByRole('button', { name: /^(Pause|Replay) demo$/ }),
       )
       .toBeVisible();
+    // One control, whichever state the run has reached: a slow host may have finished it.
     expect(
       island
         .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
         .elements()
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Pause demo']);
+    ).toEqual([expect.stringMatching(/^(Pause|Replay) demo$/)]);
     expect(
       island.getByRole('group', { name: 'Demo controls' }).element().getBoundingClientRect().top,
     ).toBeGreaterThanOrEqual(
