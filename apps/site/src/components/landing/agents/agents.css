@@ -11,6 +11,10 @@
   .agents-demo {
     @apply mt-10 lg:mt-14;
     --sf-demo-height: 8rem;
+    /* Header rows and composer match @steamfield/ui/agent-demo/styles.css. */
+    --agents-controls-height: 2.625rem;
+    --agents-touch-controls-height: 4.375rem;
+    --agents-composer-height: 3.375rem;
     --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
     --sf-demo-bubble-bg: var(--color-panel);
@@ -66,11 +70,13 @@
   /* Visible server controls surround the finished transcript in the live chat's rows. */
   @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     .agents-demo {
-      --agents-header-height: 2.625rem;
+      --agents-header-height: var(--agents-controls-height);
     }
 
     .agents-session[data-part="agent-demo"] {
-      grid-template-rows: var(--agents-header-height) 8rem 3.375rem auto;
+      grid-template-rows: var(--agents-header-height) var(--sf-demo-height) var(
+          --agents-composer-height
+        ) auto;
     }
 
     .agents-session > [data-part="header"] {
@@ -90,7 +96,7 @@
     }
 
     .agents-session:not([data-part="agent-demo"]) > [data-static] {
-      height: 8rem;
+      height: var(--sf-demo-height);
     }
   }
 
@@ -109,7 +115,7 @@
     }
 
     .agents-start-transcript > [data-static] {
-      height: 8rem;
+      height: var(--sf-demo-height);
     }
 
     .agents-demo:has(> .agents-session > [data-part="transcript"] > [data-part="turns"]:empty)
@@ -140,7 +146,7 @@
 
     .agents-shell-composer {
       @apply border-line text-muted flex items-center justify-between border-x border-b px-3 text-sm;
-      height: 3.375rem;
+      height: var(--agents-composer-height);
     }
   }
 
@@ -185,7 +191,7 @@
       scripting: enabled
     ) {
     .agents-demo {
-      --agents-header-height: 4.375rem;
+      --agents-header-height: var(--agents-touch-controls-height);
     }
   }
 

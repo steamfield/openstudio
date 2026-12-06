@@ -15,8 +15,14 @@
  * that end state, with the build-time SVG (children) until the live chart draws.
  * A stacked run starts with the sample and a Bar chart, keeping its controls filled.
  */
-import { type ReactNode, useMemo, useRef, useState } from 'react';
-import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  DATA_EDITS,
+  DATA_SAMPLE_CSV,
+  DATA_SCRIPT,
+  DATA_STILLS,
+  dataCopy,
+} from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
@@ -55,6 +61,14 @@ export type DataDemoProps = {
   timing?: Partial<DemoTiming>;
 };
 
+/** The smaller phone still shares its paper width with the measured desktop stills. */
+export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
+
+const PAPER_STYLE: CSSProperties & Record<`--data-chart-${string}`, string> = {
+  '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
+  '--data-chart-height': `${DATA_PHONE_STILL.height}px`,
+};
+
 const TABS: readonly TabEntry<DataTab>[] = [
   { id: 'paste', name: dataCopy.pasteTab },
   { id: 'search', name: dataCopy.searchTab },
@@ -84,8 +98,11 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     [reading, picked, state.title, state.subtitle, state.source],
   );
   const spec = useMemo(
-    () => (chart?.ok ? specFor(chart.project, docked ? { chromeLayout: 'subtract' } : {}) : null),
-    [chart, docked],
+    () =>
+      chart?.ok
+        ? specFor(chart.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+        : null,
+    [chart, docked, reserveSpace],
   );
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
@@ -128,10 +145,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           : startData(),
       );
     },
-    showEnd: () => {
-      setReserveSpace(false);
-      setState(endData());
-    },
+    showEnd: () => setState(endData()),
     type: ({ element, text, complete }) => {
       if (element instanceof HTMLTextAreaElement) {
         const cell = DATA_EDITS[editCell.current];
@@ -176,7 +190,12 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   );
 
   return (
-    <div ref={root} className="data-demo" data-reserving={reserveSpace ? '' : undefined}>
+    <div
+      ref={root}
+      className="data-demo"
+      style={PAPER_STYLE}
+      data-reserving={reserveSpace ? '' : undefined}
+    >
       <div className="data-head">
         <Tabs
           tabs={TABS}

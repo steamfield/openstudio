@@ -40,8 +40,6 @@ import { useNoteDrag } from './use-note-drag';
 /** The companies, in the sample's order. */
 const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
-import './annotate.css';
-
 /** The phone's measured chart extent and the existing desktop drawing sizes. */
 export const ANNOTATE_STILL_SIZES = {
   host: ANNOTATE_CHART_SIZES.host,
@@ -153,37 +151,35 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <div className="annotate-demo">
-      <DemoDesk
-        rootRef={rootRef}
-        stageRef={stageRef}
-        hostRef={hostRef}
-        sizes={ANNOTATE_STILL_SIZES}
-        hydrated={hydrated}
-        chartState={live.state}
-        drawnHeight={docked ? 0 : drawnHeight}
-        targets={targets}
-        panelLabel={annotateCopy.panelLabel}
-        fields={
-          <AnnotateFields
-            series={SERIES}
-            highlighted={highlightedSeries(history.project)}
-            note={note}
-            draft={draft}
-            refusal={refusal}
-            disabled={!hydrated}
-            stacked={docked}
-            onHighlight={annotate.toggleHighlight}
-            onDraft={annotate.draft}
-            onCommit={annotate.commitText}
-          />
-        }
-        undoLabel={undoLabel(history)}
-        onUndo={annotate.undo}
-        player={player}
-      >
-        {children}
-      </DemoDesk>
-    </div>
+    <DemoDesk
+      rootRef={rootRef}
+      stageRef={stageRef}
+      hostRef={hostRef}
+      sizes={ANNOTATE_STILL_SIZES}
+      hydrated={hydrated}
+      chartState={live.state}
+      drawnHeight={docked ? 0 : drawnHeight}
+      targets={targets}
+      panelLabel={annotateCopy.panelLabel}
+      fields={
+        <AnnotateFields
+          series={SERIES}
+          highlighted={highlightedSeries(history.project)}
+          note={note}
+          draft={draft}
+          refusal={refusal}
+          disabled={!hydrated}
+          stacked={docked}
+          onHighlight={annotate.toggleHighlight}
+          onDraft={annotate.draft}
+          onCommit={annotate.commitText}
+        />
+      }
+      undoLabel={undoLabel(history)}
+      onUndo={annotate.undo}
+      player={player}
+    >
+      {children}
+    </DemoDesk>
   );
 }

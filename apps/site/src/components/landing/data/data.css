@@ -231,16 +231,27 @@
       display: none;
     }
 
-    .data-paper {
+    .data-demo[data-reserving] .data-paper {
+      --data-paper-inset: calc(--spacing(4) + 1px);
+      --data-chart-room: min(
+        var(--data-chart-height),
+        calc(
+          (100cqi - 2 * var(--data-paper-inset)) *
+          var(--data-chart-height) /
+          var(--data-chart-width)
+        )
+      );
       display: grid;
-      container-type: inline-size;
+      min-height: calc(var(--data-chart-room) + 2 * var(--data-paper-inset));
     }
 
-    .data-chart,
-    .data-still {
+    .data-demo[data-reserving] :is(.data-chart, .data-still) {
       grid-area: 1 / 1;
-      aspect-ratio: 316 / 500;
-      height: min(500px, calc(100cqi * 500 / 316));
+      height: var(--data-chart-room);
+    }
+
+    .data-demo[data-reserving] .data-still {
+      height: var(--data-chart-room);
     }
 
     .data-still [data-still] {

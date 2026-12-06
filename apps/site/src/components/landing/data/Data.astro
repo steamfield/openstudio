@@ -15,7 +15,7 @@ import { staticSvg } from '../../../lib/studio-demo';
 import { DemoScriptError } from '../../shared/demo-history';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endData, pickedChart, readPaste } from './data-state';
-import { DataDemo } from './DataDemo';
+import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import '../../shared/chart-fonts';
 
 const end = endData();
@@ -30,8 +30,8 @@ const stills = DATA_STILLS.map(({ id, width, height }) => ({
   svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
 }));
 const phone = staticSvg(project, {
-  width: DATA_STILLS[1].width,
-  height: 500,
+  width: DATA_PHONE_STILL.width,
+  height: DATA_PHONE_STILL.height,
   chromeLayout: 'subtract',
   idPrefix: 'data-phone',
 });

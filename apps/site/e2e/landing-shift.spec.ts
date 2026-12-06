@@ -88,11 +88,17 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
     } else {
       await expect(section.getByRole('button', { name: 'Pause the themes' })).toBeVisible();
       for (const name of names.slice(1).concat(names.slice(0, 1))) {
-        await expect(section.getByRole('button', { name, exact: true })).toHaveAttribute(
-          'aria-pressed',
-          'true',
-          { timeout: 15_000 },
-        );
+        await expect
+          .poll(
+            async () => {
+              await advanceFrames(page, 32);
+              return section
+                .getByRole('button', { name, exact: true })
+                .getAttribute('aria-pressed');
+            },
+            { timeout: 15_000, intervals: [0] },
+          )
+          .toBe('true');
       }
     }
     return;
@@ -102,10 +108,10 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
     await expect
       .poll(
         async () => {
-          await page.clock.runFor(500);
+          await advanceFrames(page, 32);
           return section.getByRole('button', { name, exact: true }).isVisible();
         },
-        { timeout: 120_000, intervals: [0] },
+        { timeout: 60_000, intervals: [0] },
       )
       .toBe(true);
     return;
@@ -152,61 +158,232 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
   }
 }
 
-/**
- * Checks every phone section's frame samples against the server list after each single scroll.
- * Desktop checks the resting sections whose server and live heights already agree.
- */
-async function expectStablePage(page: Page, reduced: boolean, desktop = false) {
-  const restingIds = [
-    'top',
-    ...(page.viewportSize()?.width === 1280 ? ['data'] : []),
-    'refine',
-    'annotate',
-    'run',
-    'start',
-  ];
+/** Each 16ms protocol step returns to the browser so React can commit between frames. */
+async function advanceFrames(page: Page, frames = 1) {
+  for (let frame = 0; frame < frames; frame += 1) await page.clock.runFor(16);
+}
+
+/** One section's server height, frame extrema and current height. */
+type SectionHeight = { id: string; load: number; min: number; max: number; rest: number };
+
+/** Records the full timeline and preserves it when a per-section comparison fails. */
+async function recordPage(
+  page: Page,
+  reduced: boolean,
+  onSection?: (after: string, heights: SectionHeight[]) => void,
+) {
   await page.clock.install();
   const { sections, destinations, release } = await serverLayout(page);
   const sampler = await sampleHeights(page);
-  const load = await sampler.evaluate((sample) => sample.read());
-  expect(load.map(({ id }) => id)).toEqual(SECTION_IDS);
-  const timeline = [{ after: 'server', heights: load }];
-  release();
-  await page.waitForLoadState('domcontentloaded');
-  for (const [index, section] of sections.entries()) {
-    const id = SECTION_IDS[index];
-    await page.evaluate(
-      (top) => window.scrollTo({ top, behavior: 'instant' }),
-      destinations[index],
-    );
-    await finishSection(page, section, id ?? '', reduced);
-    timeline.push({ after: id ?? '', heights: await sampler.evaluate((sample) => sample.read()) });
-    await expect
-      .poll(
-        async () => {
-          const heights = await sampler.evaluate((sample) => sample.read());
-          const checked = desktop ? heights.filter(({ id }) => restingIds.includes(id)) : heights;
-          return checked.map(({ id, load, min, max, rest }) => {
-            const shrink = desktop ? rest - load : min - load;
-            const grow = desktop ? rest - load : max - load;
-            return {
-              section: id,
-              shrink: shrink < -1 ? Math.round(shrink * 100) / 100 : 0,
-              grow: grow > 1 ? Math.round(grow * 100) / 100 : 0,
-            };
-          });
-        },
-        { message: `Section height changes after ${id}` },
-      )
-      .toEqual(
-        (desktop ? restingIds : SECTION_IDS).map((section) => ({ section, shrink: 0, grow: 0 })),
-      );
+  const timeline = [
+    { after: 'server', heights: await sampler.evaluate((sample) => sample.read()) },
+  ];
+  try {
+    release();
+    await page.waitForLoadState('domcontentloaded');
+    for (const [index, section] of sections.entries()) {
+      const id = SECTION_IDS[index] ?? '';
+      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), destinations[index]);
+      await finishSection(page, section, id, reduced);
+      await advanceFrames(page);
+      const heights = await sampler.evaluate((sample) => sample.read());
+      timeline.push({ after: id, heights });
+      onSection?.(id, heights);
+    }
+  } finally {
+    await sampler.evaluate((sample) => sample.stop());
+    const path = test.info().outputPath('section-heights.json');
+    await writeFile(path, JSON.stringify(timeline, null, 2));
+    await test.info().attach('section-heights', { path, contentType: 'application/json' });
   }
-  await sampler.evaluate((sample) => sample.stop());
-  const path = test.info().outputPath('section-heights.json');
-  await writeFile(path, JSON.stringify(timeline, null, 2));
-  await test.info().attach('section-heights', { path, contentType: 'application/json' });
+  return timeline;
 }
+
+/** Checks the whole phone list after each run before a shift can invalidate the next scroll. */
+async function expectStablePage(page: Page, reduced: boolean) {
+  const timeline = await recordPage(page, reduced, (after, heights) => {
+    expect(
+      heights.flatMap(({ id, load, min, max }) =>
+        Math.abs(min - load) > 1 || Math.abs(max - load) > 1
+          ? [{ section: id, shrink: min - load, grow: max - load }]
+          : [],
+      ),
+      `Section height changes after ${after}`,
+    ).toEqual([]);
+  });
+  expect(timeline[0]?.heights.map(({ id }) => id)).toEqual(SECTION_IDS);
+}
+
+/** The recorded base page at 1280px, including its existing hydration changes. */
+const DESKTOP_1280 = [
+  {
+    id: 'top',
+    load: 1201.25,
+    min: 1201.25,
+    max: 1201.25,
+    rest: 1201.25,
+  },
+  {
+    id: 'data',
+    load: 1237.28125,
+    min: 877.265625,
+    max: 1237.28125,
+    rest: 1237.28125,
+  },
+  {
+    id: 'refine',
+    load: 821.875,
+    min: 821.875,
+    max: 821.875,
+    rest: 821.875,
+  },
+  {
+    id: 'annotate',
+    load: 953.875,
+    min: 953.671875,
+    max: 953.875,
+    rest: 953.671875,
+  },
+  {
+    id: 'tables',
+    load: 831.875,
+    min: 798.453125,
+    max: 896.875,
+    rest: 798.453125,
+  },
+  {
+    id: 'agents',
+    load: 914.390625,
+    min: 914.390625,
+    max: 1008.390625,
+    rest: 1008.390625,
+  },
+  {
+    id: 'themes',
+    load: 840.296875,
+    min: 840.296875,
+    max: 896.296875,
+    rest: 896.296875,
+  },
+  {
+    id: 'publish',
+    load: 1297.9375,
+    min: 1297.9375,
+    max: 1468.59375,
+    rest: 1367.59375,
+  },
+  {
+    id: 'run',
+    load: 451.875,
+    min: 451.875,
+    max: 451.875,
+    rest: 451.875,
+  },
+  {
+    id: 'start',
+    load: 529.34375,
+    min: 529.34375,
+    max: 529.34375,
+    rest: 529.34375,
+  },
+];
+
+/** The recorded base page at 1024px, including its existing hydration changes. */
+const DESKTOP_1024 = [
+  {
+    id: 'top',
+    load: 1201.25,
+    min: 1201.25,
+    max: 1201.25,
+    rest: 1201.25,
+  },
+  {
+    id: 'data',
+    load: 1490.109375,
+    min: 945.140625,
+    max: 1490.109375,
+    rest: 1330.53125,
+  },
+  {
+    id: 'refine',
+    load: 821.875,
+    min: 821.875,
+    max: 821.875,
+    rest: 821.875,
+  },
+  {
+    id: 'annotate',
+    load: 979.875,
+    min: 979.671875,
+    max: 979.875,
+    rest: 979.671875,
+  },
+  {
+    id: 'tables',
+    load: 857.875,
+    min: 824.453125,
+    max: 922.875,
+    rest: 824.453125,
+  },
+  {
+    id: 'agents',
+    load: 966.390625,
+    min: 966.390625,
+    max: 1060.390625,
+    rest: 1060.390625,
+  },
+  {
+    id: 'themes',
+    load: 771.34375,
+    min: 771.34375,
+    max: 827.34375,
+    rest: 827.34375,
+  },
+  {
+    id: 'publish',
+    load: 1239.9375,
+    min: 1239.9375,
+    max: 1494.59375,
+    rest: 1393.59375,
+  },
+  {
+    id: 'run',
+    load: 477.875,
+    min: 477.875,
+    max: 477.875,
+    rest: 477.875,
+  },
+  {
+    id: 'start',
+    load: 588.140625,
+    min: 588.140625,
+    max: 588.140625,
+    rest: 588.140625,
+  },
+];
+
+/** Checks the whole desktop list against recorded values, rather than against its own load. */
+async function expectDesktopPage(page: Page, baseline: typeof DESKTOP_1280) {
+  const timeline = await recordPage(page, false);
+  const heights = timeline.at(-1)?.heights;
+  expect(heights?.map(({ id }) => id)).toEqual(baseline.map(({ id }) => id));
+  expect(
+    heights?.flatMap((actual, index) => {
+      const expected = baseline[index];
+      if (!expected) throw new Error(`No desktop baseline for ${actual.id}.`);
+      return (['load', 'min', 'max', 'rest'] as const).flatMap((point) =>
+        Math.abs(actual[point] - expected[point]) > 1
+          ? [{ section: actual.id, point, expected: expected[point], actual: actual[point] }]
+          : [],
+      );
+    }),
+    'Desktop matches every recorded base height within 1px',
+  ).toEqual([]);
+}
+
+// Motion cases measure 27–29 seconds, including the native carousel transitions.
+const RUN_TIMEOUT = 60_000;
+const REDUCED_TIMEOUT = 15_000;
 
 for (const viewport of [
   { width: 412, height: 839 },
@@ -218,7 +395,7 @@ for (const viewport of [
       page,
     }, info) => {
       test.skip(info.project.name !== 'mobile', 'phone layout and coarse pointer');
-      test.setTimeout(300_000);
+      test.setTimeout(reduced ? REDUCED_TIMEOUT : RUN_TIMEOUT);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
       await expectStablePage(page, reduced);
@@ -226,21 +403,80 @@ for (const viewport of [
   }
 }
 
-for (const width of [1280, 1024]) {
-  test(`S3: ${width}px unchanged resting sections retain their server heights`, async ({
+test('S1: 900px fine-pointer stacked sections keep their server heights', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'fine pointer');
+  test.setTimeout(RUN_TIMEOUT);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expectStablePage(page, false);
+});
+
+test('S3: 1280px sections match the complete base timeline', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'wide fine-pointer layout');
+  test.setTimeout(RUN_TIMEOUT);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expectDesktopPage(page, DESKTOP_1280);
+});
+
+test('S3: 1024px sections match the complete base timeline', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'wide fine-pointer layout');
+  test.setTimeout(RUN_TIMEOUT);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expectDesktopPage(page, DESKTOP_1024);
+});
+
+for (const width of [1440, 1448]) {
+  test(`S3: ${width}px desktop keeps the narrow hero's server shell hidden`, async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== 'desktop', 'fine pointer layout');
-    test.setTimeout(300_000);
+    test.skip(info.project.name !== 'desktop', 'wide window with a narrow hero container');
+    test.setTimeout(REDUCED_TIMEOUT);
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expectStablePage(page, false, true);
+    const { sections, release } = await serverLayout(page);
+    try {
+      // Reserve a classic scrollbar's 15px without changing the window's media queries.
+      await page.evaluate(() => {
+        document.documentElement.style.width = 'calc(100% - 15px)';
+      });
+      const hero = sections[0];
+      if (!hero) throw new Error('The server page has no hero section.');
+      const shell = hero.getByRole('button', { name: 'Play', exact: true, includeHidden: true });
+      await expect(shell).toBeAttached();
+      await expect(shell).toBeHidden();
+    } finally {
+      release();
+    }
   });
 }
 
 // gap-8 is the largest spacing between adjacent boxes in a stacked demo.
 const MAX_DEMO_GAP_PX = 32;
 const DEMO_IDS = ['top', 'data', 'refine', 'annotate', 'tables', 'agents', 'themes', 'publish'];
+
+/** Waits for finite native entrances while leaving paused and looping clocks alone. */
+async function waitForEntrances(root: Locator) {
+  await expect
+    .poll(() =>
+      root.evaluate(
+        (element) =>
+          element
+            .getAnimations({ subtree: true })
+            .filter(
+              (animation) =>
+                animation.playState === 'running' &&
+                (animation instanceof CSSTransition ||
+                  (animation.timeline === document.timeline &&
+                    Number.isFinite(animation.effect?.getComputedTiming().endTime))),
+            ).length,
+      ),
+    )
+    .toBe(0);
+}
 
 /** Reads exposed paper, controls, text lines and rules, clipped to their scrolling panels. */
 async function demoGaps(section: Locator) {
@@ -348,13 +584,22 @@ test('S4: 375px resting demos fit their visible boxes without reserved gaps', as
   page,
 }, info) => {
   test.skip(info.project.name !== 'mobile', 'stacked phone layout');
-  test.setTimeout(300_000);
+  test.setTimeout(RUN_TIMEOUT);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   const { sections, destinations, release } = await serverLayout(page);
   const report = [];
-  await page.clock.runFor(3100);
+  await expect
+    .poll(
+      async () => {
+        await advanceFrames(page);
+        return page.locator('html').getAttribute('data-motion-ready');
+      },
+      { intervals: [0] },
+    )
+    .toBeNull();
+  await waitForEntrances(page.getByRole('main'));
   for (const [index, section] of sections.entries()) {
     const id = SECTION_IDS[index];
     if (!id || !DEMO_IDS.includes(id)) continue;
@@ -374,19 +619,14 @@ test('S4: 375px resting demos fit their visible boxes without reserved gaps', as
       destinations[index],
     );
     await finishSection(page, section, id, false);
-    await expect
-      .poll(() =>
-        section.evaluate(
-          (element) =>
-            element
-              .getAnimations({ subtree: true })
-              .filter(
-                (animation) =>
-                  animation instanceof CSSTransition && animation.playState === 'running',
-              ).length,
-        ),
-      )
-      .toBe(0);
+    if (id === 'themes') {
+      await section.getByRole('button', { name: 'Pause the themes' }).evaluate((button) => {
+        if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+      });
+      await page.keyboard.press('Enter');
+      await expect(section.getByRole('button', { name: 'Play the themes' })).toBeVisible();
+    }
+    await waitForEntrances(section);
     report.push({ section: id, state: 'end', gaps: await demoGaps(section) });
   }
   const path = test.info().outputPath('resting-gaps.json');
@@ -400,4 +640,48 @@ test('S4: 375px resting demos fit their visible boxes without reserved gaps', as
     ),
     `Maximum demo gap: ${MAX_DEMO_GAP_PX}px (gap-8)`,
   ).toEqual([]);
+});
+
+/** The built touch layout includes the table footer without a vertical scroll range. */
+test('S5: 412px table result includes its whole footer without scrolling', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'mobile', 'touch layout');
+  test.setTimeout(15_000);
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.clock.install();
+  const { sections, destinations, release } = await serverLayout(page);
+  release();
+  await page.waitForLoadState('domcontentloaded');
+  const section = sections[4];
+  if (!section) throw new Error('The landing page has no tables section.');
+  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), destinations[4]);
+  await finishSection(page, section, 'tables', false);
+  const rows = await section.getByRole('grid').getByRole('row').all();
+  expect(
+    await Promise.all(rows.slice(1).map((row) => row.getByRole('gridcell').allTextContents())),
+  ).toEqual([
+    ['Oil', 'Fossil', '33.9', '31.5', '−2.4'],
+    ['Coal', 'Fossil', '28.9', '26.2', '−2.7'],
+    ['Gas', 'Fossil', '23.0', '23.6', '+0.6'],
+  ]);
+  const barTop = await section
+    .getByRole('group', { name: 'Demo controls' })
+    .evaluate((el) => el.getBoundingClientRect().top);
+  expect(
+    await section.getByRole('grid').evaluate((grid, barTop) => {
+      for (let box = grid.parentElement; box; box = box.parentElement) {
+        if (Math.abs(box.getBoundingClientRect().bottom - barTop) < 1)
+          return Math.max(0, box.scrollHeight - box.clientHeight);
+      }
+      throw new Error('The result has no viewport above its bar.');
+    }, barTop),
+  ).toBe(0);
+  expect(
+    await section.getByRole('link', { name: 'OpenChart', exact: true }).evaluate((el) => {
+      const footer = el.closest('svg');
+      if (!footer) throw new Error('The table credit has no footer.');
+      return footer.getBoundingClientRect().bottom;
+    }),
+  ).toBeLessThanOrEqual(barTop);
 });

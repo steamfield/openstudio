@@ -659,6 +659,37 @@ function suggestionsHeight(demo: Locator): number {
 }
 
 describe('the stacked data demo', () => {
+  test('releases the scripted chart box for a reader’s table', async () => {
+    const demo = await dockedDemo();
+    await expect.element(chart(demo)).toBeVisible();
+    const reservedHeight = chartSize(demo).height;
+    const csv = [
+      'category,value',
+      ...Array.from({ length: 40 }, (_, i) => `Category ${i + 1},${i + 1}`),
+    ].join('\n');
+    await userEvent.fill(demo.getByRole('textbox', { name: 'Paste a table', exact: true }), csv);
+    await userEvent.click(demo.getByRole('button', { name: 'Bar', exact: true }));
+    await expect
+      .element(chart(demo))
+      .toHaveAccessibleName('Bar chart showing What does your data show? (40 data points)');
+    await expect
+      .element(demo.getByRole('textbox', { name: 'Paste a table', exact: true }))
+      .toHaveValue(csv);
+    await expect.poll(() => chartSize(demo).height).not.toBe(reservedHeight);
+    await expect
+      .poll(() => {
+        const image = shownChart(demo);
+        if (!image) throw new Error('The reader’s chart has not drawn.');
+        return (
+          demo
+            .getByRole('textbox', { name: 'Title', exact: true })
+            .element()
+            .getBoundingClientRect().top - chartSvg(image).getBoundingClientRect().bottom
+        );
+      })
+      .toBeGreaterThanOrEqual(24);
+  });
+
   test('remeasures natural suggestion height at a different docked width through Replay', async () => {
     const demo = await dockedDemo();
     const bar = demo.getByRole('group', { name: 'Demo controls' });

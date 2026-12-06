@@ -14,9 +14,15 @@
   @media (width < 64rem) {
     .tables-host,
     .tables-desk .demo-fallback {
-      height: 25.375rem;
+      height: var(--tables-result-height, 25.375rem);
       min-height: 0;
       overflow-y: auto;
+    }
+  }
+
+  @media (25rem <= width < 64rem) {
+    .tables-desk {
+      --tables-result-height: 25.75rem;
     }
   }
 
