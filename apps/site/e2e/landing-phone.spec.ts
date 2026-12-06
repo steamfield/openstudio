@@ -9,31 +9,43 @@ import { REFINE_TITLE } from '../src/landing/refine';
 import { sidewaysOverflow } from './layout';
 import { test } from './test';
 
+/** Scrolls a section's chart to a viewport position. */
+async function scrollChartTo(section: Locator, offset = 400) {
+  const chart = section
+    .getByRole('img', { name: /chart showing|table:|range plot showing/i })
+    .first();
+  await chart.evaluate(
+    (element, top) =>
+      window.scrollTo({
+        top: window.scrollY + element.getBoundingClientRect().top - top,
+        behavior: 'instant',
+      }),
+    offset,
+  );
+}
+
 /** Scrolls the chart into view and checks the docked run through its end. */
 async function expectDockedRun(section: Locator, caption: string) {
-  const chart = section.getByRole('img', { name: /chart showing/i }).first();
-  await chart.evaluate((element) =>
-    window.scrollTo({
-      top: window.scrollY + element.getBoundingClientRect().top - 400,
-      behavior: 'instant',
-    }),
-  );
+  await scrollChartTo(section);
+  const chart = section
+    .getByRole('img', { name: /chart showing|table:|range plot showing/i })
+    .first();
   const bar = section.getByRole('group', { name: 'Demo controls' });
   await expect(bar).toBeVisible();
-  await chart.evaluate((element) =>
-    window.scrollTo({
-      top: window.scrollY + element.getBoundingClientRect().top - 400,
-      behavior: 'instant',
-    }),
-  );
-  await expect(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
   await expect(bar.getByText(caption, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
   const chartBox = await chart.boundingBox();
   const barBox = await bar.boundingBox();
   expect(chartBox?.y).toBeGreaterThanOrEqual(0);
   expect(chartBox?.y).toBeLessThan(812);
   expect(barBox && Math.abs(barBox.y + barBox.height - 812)).toBeLessThanOrEqual(1);
   await expect(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible({ timeout: 90_000 });
+}
+
+/** Checks that a known section exists and contains no docked control. */
+async function expectNoPlaybar(section: Locator) {
+  await expect(section).toHaveCount(1);
+  await expect(section.getByRole('group', { name: 'Demo controls' })).toHaveCount(0);
 }
 
 test.describe('phone landing demos', () => {
@@ -55,10 +67,7 @@ test.describe('phone landing demos', () => {
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
   test('refine starts as its chart enters and docks its caption until Replay', async ({ page }) => {
     await page.goto('/');
-    await expectDockedRun(
-      page.getByRole('region', { name: landingCopy.headings.refine }),
-      'Select the title',
-    );
+    await expectDockedRun(page.getByRole('region', { name: landingCopy.headings.refine }), 'Title');
   });
 
   for (const width of [360, 390]) {
@@ -67,25 +76,7 @@ test.describe('phone landing demos', () => {
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const hero = page.getByRole('region', { name: landingCopy.headline });
-      await hero
-        .getByRole('img', { name: /chart showing/i })
-        .first()
-        .evaluate((element) =>
-          window.scrollTo({
-            top: window.scrollY + element.getBoundingClientRect().top - 400,
-            behavior: 'instant',
-          }),
-        );
-      await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
-      await hero
-        .getByRole('img', { name: /chart showing/i })
-        .first()
-        .evaluate((element) =>
-          window.scrollTo({
-            top: window.scrollY + element.getBoundingClientRect().top - 400,
-            behavior: 'instant',
-          }),
-        );
+      await scrollChartTo(hero);
       await expect(
         hero
           .getByRole('group', { name: 'Demo controls' })
@@ -102,31 +93,44 @@ test.describe('phone landing demos', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const hero = page.getByRole('region', { name: landingCopy.headline });
+    await scrollChartTo(hero);
+    await expect(hero.getByRole('button', { name: 'Undo: Highlight Amazon' })).toBeEnabled();
     await expect(hero.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+    await expectNoPlaybar(hero);
+
+    const data = page.getByRole('region', { name: landingCopy.headings.data });
+    await scrollChartTo(data);
+    await data.getByRole('tab', { name: 'Search public data' }).click();
+    await expect(data.getByRole('tab', { name: 'Search public data' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await data.getByRole('tab', { name: 'Paste a table' }).click();
+    await expect(data.getByRole('tab', { name: 'Paste a table' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(data.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(DATA_TITLE);
+    await expectNoPlaybar(data);
+
+    const refine = page.getByRole('region', { name: landingCopy.headings.refine });
+    await scrollChartTo(refine);
+    await expect(refine.getByRole('button', { name: 'Select the title' })).toBeAttached();
+    await expect(refine.getByRole('img', { name: new RegExp(REFINE_TITLE) })).toBeVisible();
+    await expectNoPlaybar(refine);
+
+    const annotate = page.getByRole('region', { name: landingCopy.headings.annotate });
+    await scrollChartTo(annotate);
     await expect(
-      page
-        .getByRole('region', { name: landingCopy.headings.refine })
-        .getByRole('img', { name: new RegExp(REFINE_TITLE) }),
-    ).toBeVisible();
-    await expect(
-      page
-        .getByRole('region', { name: landingCopy.headings.data })
-        .getByRole('textbox', { name: 'Title', exact: true }),
-    ).toHaveValue(DATA_TITLE);
-    await expect(
-      page
-        .getByRole('region', { name: landingCopy.headings.annotate })
-        .getByRole('textbox', { name: 'Text' }),
-    ).toHaveValue(NOTE_TEXT);
-    await page.getByRole('heading', { name: landingCopy.headings.tables }).scrollIntoViewIfNeeded();
-    await expect(
-      page
-        .getByRole('region', { name: landingCopy.headings.tables })
-        .getByRole('searchbox', { name: 'Search table' }),
-    ).toHaveValue('');
-    await expect(
-      page.getByRole('region', { name: landingCopy.headings.tables }).getByRole('row'),
-    ).toHaveText([
+      annotate.getByRole('button', { name: 'Move the note to open space' }),
+    ).toBeAttached();
+    await expect(annotate.getByRole('textbox', { name: 'Text' })).toHaveValue(NOTE_TEXT);
+    await expectNoPlaybar(annotate);
+
+    const tables = page.getByRole('region', { name: landingCopy.headings.tables });
+    await scrollChartTo(tables);
+    await expect(tables.getByRole('searchbox', { name: 'Search table' })).toHaveValue('');
+    await expect(tables.getByRole('row')).toHaveText([
       'SourceKind20152024Change',
       'OilFossil33.931.5−2.4',
       'CoalFossil28.926.2−2.7',
@@ -134,22 +138,28 @@ test.describe('phone landing demos', () => {
       'RenewablesLow-carbon10.014.8+4.8',
       'NuclearLow-carbon4.33.9−0.4',
     ]);
-    await page.getByRole('heading', { name: landingCopy.headings.agents }).scrollIntoViewIfNeeded();
-    await expect(
-      page.getByRole('region', { name: landingCopy.headings.agents }).getByText(titleTurn.reply),
-    ).toBeVisible();
-    await page
-      .getByRole('heading', { name: landingCopy.headings.publish })
-      .scrollIntoViewIfNeeded();
-    await expect(
-      page
-        .getByRole('region', { name: landingCopy.headings.publish })
-        .getByRole('radio', { name: 'Phone' }),
-    ).toBeChecked();
-    for (const name of [landingCopy.headline, ...Object.values(landingCopy.headings)]) {
-      await expect(
-        page.getByRole('region', { name }).getByRole('group', { name: 'Demo controls' }),
-      ).toHaveCount(0);
+    await expectNoPlaybar(tables);
+
+    const agents = page.getByRole('region', { name: landingCopy.headings.agents });
+    const agentStill = await agents
+      .getByRole('img', { name: /chart showing|table:|range plot showing/i })
+      .first()
+      .elementHandle();
+    await scrollChartTo(agents);
+    await expect.poll(() => agentStill?.evaluate((element) => element.isConnected)).toBe(false);
+    await expect(agents.getByText(titleTurn.reply)).toBeVisible();
+    await expectNoPlaybar(agents);
+
+    const publish = page.getByRole('region', { name: landingCopy.headings.publish });
+    await scrollChartTo(publish);
+    await expect(publish.getByRole('radio', { name: 'Phone' })).toBeChecked();
+    await expectNoPlaybar(publish);
+    for (const name of [
+      landingCopy.headings.themes,
+      landingCopy.headings.run,
+      landingCopy.headings.start,
+    ]) {
+      await expectNoPlaybar(page.getByRole('region', { name }));
     }
   });
 });
@@ -161,15 +171,7 @@ test('the fine pointer keeps the hero control in its inspector without playbars'
   test.skip(info.project.name !== 'desktop', 'the 1280px fine-pointer layout');
   await page.goto('/');
   const hero = page.getByRole('region', { name: landingCopy.headline });
-  await hero
-    .getByRole('img', { name: /chart showing/i })
-    .first()
-    .evaluate((element) =>
-      window.scrollTo({
-        top: window.scrollY + element.getBoundingClientRect().top - 400,
-        behavior: 'instant',
-      }),
-    );
+  await scrollChartTo(hero);
   const control = hero.getByRole('button', { name: 'Pause demo' });
   await expect(control).toBeVisible();
   const tabs = await hero.getByRole('tablist', { name: 'Inspector' }).boundingBox();
