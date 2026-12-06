@@ -14,7 +14,7 @@
 
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { DemoStill, reportDemo, STACKED_QUERY, useMediaQuery, useMotionGate } from '../../../demo';
 import { AGENTS_DEMO_ID } from '../../../landing/agents';
 import { AgentChart } from './AgentChart';
@@ -82,8 +82,28 @@ export function AgentsDemo({ children }: AgentsDemoProps) {
       {stacked ? children : null}
     </AgentChart>
   );
+  const root = useRef<HTMLDivElement>(null);
+  // Marks the pane as waiting while the live transcript has no entries. CSS could read that with
+  // :has(:empty), but iPhones left the transcript hidden after its first entry arrived.
+  useLayoutEffect(() => {
+    const demo = root.current;
+    if (!demo || !motion) return;
+    const mark = () => {
+      const turns = demo.querySelector(
+        '.agents-session > [data-part="transcript"] > [data-part="turns"]',
+      );
+      demo.toggleAttribute('data-waiting', turns?.childElementCount === 0);
+    };
+    mark();
+    const watching = new MutationObserver(mark);
+    watching.observe(demo, { childList: true, subtree: true });
+    return () => {
+      watching.disconnect();
+      demo.removeAttribute('data-waiting');
+    };
+  }, [motion]);
   return (
-    <div className="agents-demo">
+    <div ref={root} className="agents-demo">
       {motion ? (
         <>
           <AgentDemo

@@ -152,12 +152,11 @@
       height: var(--sf-demo-height);
     }
 
-    .agents-demo:has(> .agents-session > [data-part="transcript"] > [data-part="turns"]:empty)
-      > .agents-start-transcript {
+    .agents-demo[data-waiting] > .agents-start-transcript {
       display: block;
     }
 
-    .agents-session > [data-part="transcript"]:has(> [data-part="turns"]:empty) {
+    .agents-demo[data-waiting] > .agents-session > [data-part="transcript"] {
       visibility: hidden;
     }
   }
