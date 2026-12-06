@@ -974,7 +974,7 @@ describe('the pinned refine fields', () => {
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     const axisField = island.getByRole('textbox', { name: 'Y axis title' });
-    await userEvent.fill(axisField, 'World energy');
+    await userEvent.fill(axisField, REFINE_AXIS_TITLE);
     await userEvent.keyboard('{Enter}');
     for (const height of [400, 320]) {
       await page.viewport(375, height);
@@ -985,7 +985,7 @@ describe('the pinned refine fields', () => {
         .toBe(200);
       await expect.element(pinnedDrawing().getByText('Energy mix', { exact: true })).toBeVisible();
       await expect
-        .element(pinnedDrawing().getByText('World energy', { exact: true }))
+        .element(pinnedDrawing().getByText(REFINE_AXIS_TITLE, { exact: true }))
         .toBeVisible();
       await expect
         .element(
@@ -994,7 +994,7 @@ describe('the pinned refine fields', () => {
         .toBeInTheDocument();
       const drawing = chartSvg(pinnedDrawing().element()).getBoundingClientRect();
       const axis = pinnedDrawing()
-        .getByText('World energy', { exact: true })
+        .getByText(REFINE_AXIS_TITLE, { exact: true })
         .element()
         .getBoundingClientRect();
       expect({ top: axis.top >= drawing.top, bottom: axis.bottom <= drawing.bottom }).toEqual({
