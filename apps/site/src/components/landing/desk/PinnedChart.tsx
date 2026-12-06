@@ -4,8 +4,22 @@ import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { compactSpec } from './compact-spec';
+import { type PinnedViewport, pinnedChartHeight, pinnedLayout } from './pinned-layout';
 
-type PinnedBox = { left: number; width: number };
+type PinnedBox = { left: number; width: number; transform: string };
+
+/** Reads only the viewport values needed by the layout calculation. */
+function readViewport(): PinnedViewport | null {
+  const viewport = window.visualViewport;
+  return viewport
+    ? {
+        height: viewport.height,
+        scale: viewport.scale,
+        offsetLeft: viewport.offsetLeft,
+        offsetTop: viewport.offsetTop,
+      }
+    : null;
+}
 
 /** Follows the visible screen height while the desk is stacked, including the phone keyboard. */
 export function usePinnedChartHeight(docked: boolean): number {
@@ -13,8 +27,7 @@ export function usePinnedChartHeight(docked: boolean): number {
   useLayoutEffect(() => {
     if (!docked) return;
     const viewport = window.visualViewport;
-    const measure = () =>
-      setHeight(Math.max(120, Math.min(256, (viewport?.height ?? window.innerHeight) - 200)));
+    const measure = () => setHeight(pinnedChartHeight(readViewport(), window.innerHeight));
     measure();
     viewport?.addEventListener('resize', measure);
     window.addEventListener('resize', measure);
@@ -36,7 +49,23 @@ function pinnedBoxHeight(chartHeight: number, style: CSSStyleDeclaration): numbe
   );
 }
 
-/** Measures the overlay without writing to the document's flow or scroll position. */
+/** Keeps a focused inspector control below the pin's visible bottom edge. */
+function revealFocusedControl(event: FocusEvent, side: HTMLElement, inset: number) {
+  if (!(event.target instanceof HTMLElement)) return;
+  const layout = pinnedLayout(
+    readViewport(),
+    window.innerHeight,
+    side.getBoundingClientRect(),
+    inset,
+  );
+  if (!layout.shown) return;
+  const top = event.target.getBoundingClientRect().top;
+  if (top >= layout.bottom) return;
+  // Integral scroll positions need the extra fraction of a pixel to uncover the whole control.
+  window.scrollBy({ top: Math.floor(top - layout.bottom), behavior: 'instant' });
+}
+
+/** Measures the overlay without changing document flow; focus alone may scroll a covered control into view. */
 function usePinnedBox(
   sideRef: RefObject<HTMLElement | null>,
   pinnedRef: RefObject<HTMLElement | null>,
@@ -47,29 +76,54 @@ function usePinnedBox(
     const side = sideRef.current;
     const pinned = pinnedRef.current;
     if (!side || !pinned) return;
+    const height = pinnedBoxHeight(chartHeight, getComputedStyle(pinned));
+    const inset = height - chartHeight;
     const measure = () => {
-      const style = getComputedStyle(pinned);
-      const height = pinnedBoxHeight(chartHeight, style);
       const inspector = side.getBoundingClientRect();
-      const visible = inspector.top <= height && inspector.bottom > height;
+      const layout = pinnedLayout(readViewport(), window.innerHeight, inspector, inset);
       setBox((before) => {
-        if (!visible) return null;
-        if (before?.left === inspector.left && before.width === inspector.width) return before;
-        return { left: inspector.left, width: inspector.width };
+        if (!layout.shown) return null;
+        if (
+          before?.left === inspector.left &&
+          before.width === inspector.width &&
+          before.transform === layout.transform
+        )
+          return before;
+        return { left: inspector.left, width: inspector.width, transform: layout.transform };
       });
     };
-    measure();
-    window.addEventListener('scroll', measure, { passive: true });
-    window.addEventListener('resize', measure);
-    const observer = new ResizeObserver(measure);
-    observer.observe(side);
-    return () => {
-      window.removeEventListener('scroll', measure);
-      window.removeEventListener('resize', measure);
-      observer.disconnect();
+    const focus = (event: FocusEvent) => {
+      if (!pinned.hidden && pinned.hasAttribute('data-drawn'))
+        revealFocusedControl(event, side, inset);
     };
+    return watchPinnedBox(side, measure, focus);
   }, [sideRef, pinnedRef, chartHeight]);
   return box;
+}
+
+/** Watches inspector geometry, visual-viewport panning and keyboard focus for one mounted pin. */
+function watchPinnedBox(
+  side: HTMLElement,
+  measure: () => void,
+  focus: (event: FocusEvent) => void,
+) {
+  const viewport = window.visualViewport;
+  measure();
+  window.addEventListener('scroll', measure, { passive: true });
+  window.addEventListener('resize', measure);
+  viewport?.addEventListener('scroll', measure, { passive: true });
+  viewport?.addEventListener('resize', measure);
+  side.addEventListener('focusin', focus);
+  const observer = new ResizeObserver(measure);
+  observer.observe(side);
+  return () => {
+    window.removeEventListener('scroll', measure);
+    window.removeEventListener('resize', measure);
+    viewport?.removeEventListener('scroll', measure);
+    viewport?.removeEventListener('resize', measure);
+    side.removeEventListener('focusin', focus);
+    observer.disconnect();
+  };
 }
 
 /** Mounts only near the inspector and retires a failed compact drawing for this docked visit. */
@@ -99,13 +153,12 @@ export function PinnedChart({
       ref={pinned}
       aria-label="Pinned chart"
       aria-hidden="true"
-      inert
       className="desk-pinned"
       hidden={!box || failed}
       data-drawn={chart.state === 'drawn' ? '' : undefined}
-      style={{ left: box?.left, width: box?.width }}
+      style={{ left: box?.left, width: box?.width, transform: box?.transform }}
     >
-      <div ref={host} className="desk-pinned-chart" style={{ height }} />
+      <div ref={host} inert className="desk-pinned-chart" style={{ height }} />
     </section>,
     document.body,
   );

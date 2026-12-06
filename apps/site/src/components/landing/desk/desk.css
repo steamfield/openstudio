@@ -79,7 +79,7 @@
 
   /* The portal escapes reveal transforms, keeping its top on the viewport. */
   .desk-pinned {
-    @apply bg-canvas border-line pointer-events-none fixed top-0 z-30 border-b p-3;
+    @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
   }
 
   .desk-pinned:not([data-drawn]) {

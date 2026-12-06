@@ -1145,6 +1145,70 @@ describe('the pinned hero chart', () => {
     await expect.element(pinnedChart()).toBeVisible();
   });
 
+  test('a tap on the pin over Replay leaves the edited project, Title and player status untouched', async () => {
+    const desk = await dockedDesk();
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    const title = 'These reader edits survive a tap';
+    await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), title);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(drawnTitle(desk, title)).toBeVisible();
+    const replay = desk.getByRole('button', { name: 'Replay demo' });
+    await expect.element(replay).toBeInTheDocument();
+    const initial = replay.element().getBoundingClientRect();
+    window.scrollTo({
+      top: initial.top + window.scrollY + initial.height / 2 - 200,
+      behavior: 'instant',
+    });
+    await expect.element(pinnedChart()).toBeVisible();
+    const before = seen(desk);
+    expect(demoControls(desk)).toEqual([{ name: 'Replay demo', inBar: true }]);
+    const button = replay.element().getBoundingClientRect();
+    const box = pinnedChart().element().getBoundingClientRect();
+    const point = {
+      x: button.left + button.width / 2 - box.left,
+      y: button.top + button.height / 2 - box.top,
+    };
+    expect(point.x).toBeGreaterThan(0);
+    expect(point.x).toBeLessThan(box.width);
+    expect(point.y).toBeGreaterThan(0);
+    expect(point.y).toBeLessThan(box.height);
+    // Skip locator hit checks so this remains a real point click when the pin stops intercepting taps.
+    await userEvent.click(pinnedChart(), { position: point, force: true });
+    await expect
+      .poll(() => ({ project: seen(desk), controls: demoControls(desk) }))
+      .toEqual({
+        project: before,
+        controls: [{ name: 'Replay demo', inBar: true }],
+      });
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(title);
+  });
+
+  test('keyboard focus reveals a Title field already inside the viewport but covered by the pin', async () => {
+    const desk = await phoneDesk();
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.click(field);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    const title = field.element().getBoundingClientRect();
+    window.scrollTo({ top: title.top + window.scrollY - 180, behavior: 'instant' });
+    await expect.element(pinnedChart()).toBeVisible();
+    expect(field.element().getBoundingClientRect().top).toBeGreaterThan(0);
+    expect(field.element().getBoundingClientRect().bottom).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.element(field).toHaveFocus();
+    await expect
+      .poll(
+        () =>
+          field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+  });
+
   test('a short page.viewport stands in for the phone keyboard: the pin and focused Title fit, then the chart restores its height', async () => {
     const desk = await phoneDesk(360, 640);
     showInspector(desk);
@@ -1153,13 +1217,20 @@ describe('the pinned hero chart', () => {
     await userEvent.fill(field, DESK_TITLE);
     const chartHeight = () => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height;
     expect(chartHeight()).toBe(256);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    // The reader has scrolled past Title while its neighbour still has focus.
+    window.scrollTo({
+      top: field.element().getBoundingClientRect().top + window.scrollY - 180,
+      behavior: 'instant',
+    });
     await page.viewport(360, 400);
-    await expect.poll(() => getComputedStyle(field.element()).scrollMarginTop).toBe('232px');
-    field.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await expect.poll(chartHeight).toBe(200);
     await page.viewport(360, 320);
-    await expect.poll(() => getComputedStyle(field.element()).scrollMarginTop).toBe('152px');
-    field.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await expect.element(pinnedChart()).toBeVisible();
     await expect.poll(chartHeight).toBe(120);
     await expect
@@ -1183,7 +1254,7 @@ describe('the pinned hero chart', () => {
     expect(Math.round(Number(clip?.getAttribute('height')) * 1000)).toBeGreaterThanOrEqual(
       Math.round(minimum * 1000),
     );
-    await userEvent.keyboard('X');
+    await userEvent.keyboard('{ArrowRight}X');
     await expect
       .poll(() => pinnedDrawing().element().getAttribute('aria-label'))
       .toBe(
@@ -1196,7 +1267,9 @@ describe('the pinned hero chart', () => {
       .toBeVisible();
     await page.viewport(360, 640);
     await expect.poll(chartHeight).toBe(256);
-    field.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await userEvent.keyboard('{Tab}');
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await expect.element(pinnedChart()).toBeVisible();
     expect(field.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
       pinnedChart().element().getBoundingClientRect().bottom,
