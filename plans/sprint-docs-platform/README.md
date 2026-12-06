@@ -67,4 +67,6 @@ Checkpoint: 75% (68 min)
 
 ## Log
 
+- Riley, 2026-12-06: time spent on design mocks (the DocsWalkthrough board and its review) does not count toward the 90-minute clock; subtract it when measuring checkpoints.
+
 - DA (sonnet) findings folded in before start: docs.ts to lane a, merge order a before c, island contract pinned, Markdown export and walkthrough build test moved to phase 2, demo line split by phase. Kept: last-updated in lane a and narrow stills in lane b (experience.md needs both).
