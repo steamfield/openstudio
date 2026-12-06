@@ -1,11 +1,11 @@
 # 27 Docs for two readers, and a shared demo kit
 
-> **Status:** PLANNED (2026-12-05). Reviewed by ce:devils-advocate on 2026-12-05; findings folded in (see Review notes). No phase has started.
+> **Status:** IN PROGRESS. Planned 2026-12-05 and reviewed by ce:devils-advocate (see Review notes); phases 1 and 2 built and live 2026-12-06.
 > **Author:** Riley Hilliard, drafted with Claude
 > **Date:** 2026-12-05
 > **Product plan:** this file. **Technical RFC:** the phase documents below (no separate `technical/27`). **Execution plan:** not written; each phase document is the input to its own `ce:deliver` plan. **Design boards:** `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (phase 3, not drawn yet).
 
-Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 on `feat/demo-kit`; phase 3 (docs platform) next.
+Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 and live; phase 2 closed on OpenChart 9.13.0, which removed the demos' engine workarounds (openchart#176, #177, #178). Phase 3 (docs platform) next.
 
 ## The documents
 
