@@ -111,7 +111,7 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
           await advanceFrames(page, 32);
           return section.getByRole('button', { name, exact: true }).isVisible();
         },
-        { timeout: 120_000, intervals: [0] },
+        { timeout: 300_000, intervals: [0] },
       )
       .toBe(true);
     return;
@@ -215,8 +215,9 @@ async function expectStablePage(page: Page, reduced: boolean) {
 }
 
 // Motion cases measure 27–29 seconds on a Mac and up to a minute on a Linux host, including
-// the native carousel transitions; CI's runners are slower again.
-const RUN_TIMEOUT = 240_000;
+// the native carousel transitions. CI's runners are slower again: one spent over two minutes
+// stepping the agents session alone (2026-12-06), so a section gets five minutes and the page ten.
+const RUN_TIMEOUT = 600_000;
 const REDUCED_TIMEOUT = 15_000;
 
 for (const viewport of [
