@@ -127,7 +127,7 @@
   }
 
   .desk-tab {
-    @apply text-muted hover:text-ink -mb-px h-10 cursor-pointer transition-chrome border-b-2 border-transparent text-sm;
+    @apply text-muted hover:text-ink -mb-px h-control cursor-pointer transition-chrome border-b-2 border-transparent text-sm;
   }
 
   .desk-tab[aria-selected="true"] {
@@ -173,7 +173,7 @@
   }
 
   .desk-type {
-    @apply text-ink-2 hover:bg-panel h-8 cursor-pointer rounded-xs transition-chrome border border-transparent px-2.5 text-left text-sm;
+    @apply text-ink-2 hover:bg-panel h-control cursor-pointer rounded-xs transition-chrome border border-transparent px-2.5 text-left text-sm;
   }
 
   .desk-type[aria-pressed="true"] {
@@ -185,7 +185,7 @@
   }
 
   .desk-input {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-8 w-full rounded-xs border px-2 text-sm;
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-control w-full rounded-xs border px-2 text-sm;
   }
 
   /* The script's selection of the field's text, in the page's selection color, before it types over it. */
@@ -198,7 +198,7 @@
   }
 
   .desk-series {
-    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
+    @apply border-line text-ink-2 flex h-control cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
   }
 
   .desk-series[data-on] {
@@ -218,7 +218,7 @@
   }
 
   .desk-undo {
-    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-8 max-w-full cursor-pointer transition-chrome text-caption truncate rounded-xs border px-3 text-left font-medium;
+    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-control max-w-full cursor-pointer transition-chrome text-caption truncate rounded-xs border px-3 text-left font-medium;
   }
 
   .desk-undo:disabled {
@@ -233,10 +233,10 @@
     @apply bg-panel;
   }
 
-  /* Phones and touch screens: every control a 44px press target. */
-  @media (max-width: 640px), (pointer: coarse) {
+  /* Touch screens: every control a 44px press target. */
+  @media (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
-      @apply h-11;
+      @apply h-control-touch;
     }
   }
 

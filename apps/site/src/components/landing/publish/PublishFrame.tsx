@@ -131,16 +131,9 @@ export function PublishFrame({
   const heightStyle: CSSProperties & {
     '--publish-phone-height': string;
     '--publish-phone-width': string;
-    '--publish-reserved-height': string;
   } = {
     '--publish-phone-height': `${narrowest.height}px`,
     '--publish-phone-width': `${narrowest.width + FRAME_BORDER_PX}px`,
-    '--publish-reserved-height': `max(${widths
-      .map(
-        ({ width, height }) =>
-          `min(${height + FRAME_BORDER_PX}px, calc(100cqi * ${(height + FRAME_BORDER_PX) / (width + FRAME_BORDER_PX)}))`,
-      )
-      .join(', ')})`,
   };
   // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that
   // width. Phone keeps the server's height where a narrow column zooms it slightly.

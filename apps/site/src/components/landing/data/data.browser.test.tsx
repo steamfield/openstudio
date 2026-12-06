@@ -15,7 +15,7 @@ import '@fontsource/inter/latin-700.css';
 import '../../../styles/global.css';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry, LIVE_UNAVAILABLE_TEXT, resolveTarget } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
@@ -661,13 +661,13 @@ describe('the data demo', () => {
 });
 
 /** A stacked island waiting off screen, with room to scroll its stage into view. */
-async function dockedDemo(width = 375, height = 812) {
+async function dockedDemo(width = 375, height = 812, coarse = true) {
   await page.viewport(width, height);
   onTestFinished(async () => {
     await page.viewport(1280, 900);
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
-  browserMatches('(pointer: coarse)', true);
+  browserMatches('(pointer: coarse)', coarse);
   holdClock();
   await render(
     <>
@@ -761,6 +761,7 @@ describe('the stacked data demo', () => {
       'category,value',
       ...Array.from({ length: 40 }, (_, i) => `Category ${i + 1},${i + 1}`),
     ].join('\n');
+    await userEvent.click(demo.getByRole('textbox', { name: 'Paste a table', exact: true }));
     await userEvent.fill(demo.getByRole('textbox', { name: 'Paste a table', exact: true }), csv);
     await userEvent.click(demo.getByRole('button', { name: 'Bar', exact: true }));
     await expect
@@ -985,8 +986,16 @@ describe('the stacked data demo', () => {
       .not.toBe(DATA_SAMPLE_CSV);
   });
 
-  test('keeps a full press target joined to the short chart or stuck at the viewport bottom without sideways scroll', async () => {
-    const demo = await dockedDemo(360, 640);
+  test.each([
+    false,
+    true,
+  ])('keeps a full press target joined to the short chart or stuck at the viewport bottom without sideways scroll (coarse: %s)', async (coarse) => {
+    const input = cdp();
+    await input.send('Emulation.setTouchEmulationEnabled', { enabled: coarse, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    const demo = await dockedDemo(360, 640, coarse);
     viewStage(demo);
     await playUntil(chart(demo));
     const drawing = chartSvg(chart(demo).element());
@@ -999,7 +1008,7 @@ describe('the stacked data demo', () => {
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
     expect(
       bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
-    ).toBeGreaterThanOrEqual(44);
+    ).toBe(coarse ? 44 : 32);
   });
 
   test.each([

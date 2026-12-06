@@ -36,7 +36,7 @@
   }
 
   .data-tab {
-    @apply text-muted hover:text-ink -mb-px h-11 cursor-pointer transition-chrome text-ui border-b-2 border-transparent;
+    @apply text-muted hover:text-ink -mb-px h-control cursor-pointer transition-chrome text-ui border-b-2 border-transparent;
   }
 
   .data-tab[aria-selected="true"] {
@@ -88,7 +88,7 @@
   }
 
   .data-button {
-    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-9 cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel h-control cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
   }
 
   .data-note {
@@ -112,7 +112,7 @@
   }
 
   .data-pick {
-    @apply text-ink-2 hover:bg-panel h-9 w-full cursor-pointer rounded-xs border transition-chrome text-ui border-transparent px-2 text-left font-medium;
+    @apply text-ink-2 hover:bg-panel h-control w-full cursor-pointer rounded-xs border transition-chrome text-ui border-transparent px-2 text-left font-medium;
   }
 
   .data-pick[aria-pressed="true"],
@@ -199,8 +199,12 @@
     @apply flex flex-wrap gap-3;
   }
 
+  .data-search-row .btn {
+    @apply h-control min-h-0 py-0;
+  }
+
   .data-field {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-11 min-w-0 flex-1 text-ui rounded-xs border px-3;
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-control min-w-0 flex-1 text-ui rounded-xs border px-3;
   }
 
   .data-examples {
@@ -208,17 +212,18 @@
   }
 
   .data-example {
-    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex min-h-11 transition-chrome text-ui items-center border-t px-2;
+    @apply border-line text-ink-2 hover:bg-panel hover:text-ink flex h-control transition-chrome text-ui items-center border-t px-2;
   }
 
   :is(.data-tab, .data-box, .data-button, .data-pick, .data-field, .data-example):focus-visible {
     @apply focus-ring;
   }
 
-  /* Phones and touch screens: every control a 44px press target, as on the desk. */
-  @media (max-width: 640px), (pointer: coarse) {
-    :is(.data-button, .data-pick) {
-      @apply h-11;
+  /* Touch screens: every control a 44px press target, as on the desk. */
+  @media (pointer: coarse) {
+    :is(.data-tab, .data-button, .data-pick, .data-field, .data-example),
+    .data-search-row .btn {
+      @apply h-control-touch;
     }
   }
   /* One chart-sized box serves the still and the live renderer. */

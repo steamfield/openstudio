@@ -18,6 +18,8 @@ export function undoText(label: string | null): string {
 export type UndoButtonProps = {
   /** The step Undo would take back, or null when there is none. */
   label: string | null;
+  /** Reserves the resting label's wrapped height on stacked demos during playback. */
+  restingLabel?: string | null;
   /** True when the button can't act: nothing to undo, or before the island hydrates. */
   disabled: boolean;
   onUndo: () => void;
@@ -27,16 +29,25 @@ export type UndoButtonProps = {
 };
 
 /** The button. */
-export function UndoButton({ label, disabled, onUndo, className, ref }: UndoButtonProps) {
+export function UndoButton({
+  label,
+  restingLabel,
+  disabled,
+  onUndo,
+  className,
+  ref,
+}: UndoButtonProps) {
   return (
     <button
       ref={ref}
       type="button"
       className={className ?? 'demo-undo'}
       disabled={disabled}
+      aria-label={restingLabel === undefined ? undefined : undoText(label)}
+      data-resting-label={restingLabel === undefined ? undefined : undoText(restingLabel)}
       onClick={onUndo}
     >
-      {undoText(label)}
+      {restingLabel === undefined ? undoText(label) : <span>{undoText(label)}</span>}
     </button>
   );
 }

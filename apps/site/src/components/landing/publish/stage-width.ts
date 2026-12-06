@@ -36,7 +36,8 @@ export function useStageWidth(stage: RefObject<HTMLElement | null>): number | nu
 
 /** The zoom that fits a `width` preview and its border into `available` px, at most 1. */
 export function fitZoom(width: number, available: number | null): number {
-  return available === null ? 1 : Math.min(1, available / (width + FRAME_BORDER_PX));
+  // Chromium keeps each border at one screen pixel even below zoom 1.
+  return available === null ? 1 : Math.min(1, Math.max(0, available - FRAME_BORDER_PX) / width);
 }
 
 /** The widest of `widths` (narrowest first) that fits `available` at zoom 1, or the narrowest. */
@@ -50,6 +51,6 @@ export function widestFitting<T extends StageWidth>(widths: readonly T[], availa
 /** The tallest any of `widths` stands on the stage at its zoom, so the page keeps its height as the width steps. */
 export function reservedHeight(widths: readonly StageWidth[], available: number | null): number {
   return Math.max(
-    ...widths.map(({ width, height }) => (height + FRAME_BORDER_PX) * fitZoom(width, available)),
+    ...widths.map(({ width, height }) => height * fitZoom(width, available) + FRAME_BORDER_PX),
   );
 }

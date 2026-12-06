@@ -3,7 +3,7 @@ import '../../styles/global.css';
 import { isInaccessible } from '@testing-library/dom';
 import { useRef, useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   COARSE_POINTER_QUERY,
@@ -92,9 +92,14 @@ function bar() {
   return page.getByRole('group', { name: 'Demo controls' });
 }
 
-/** Hold the player's clock and use its coarse-pointer path. */
-function setup() {
-  browserMatches(COARSE_POINTER_QUERY, true);
+/** Hold the player's clock with the browser and player using the same pointer. */
+async function setup(coarse = true) {
+  const input = cdp();
+  await input.send('Emulation.setTouchEmulationEnabled', { enabled: coarse, maxTouchPoints: 2 });
+  onTestFinished(async () => {
+    await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  });
+  browserMatches(COARSE_POINTER_QUERY, coarse);
   holdClock();
 }
 
@@ -122,7 +127,7 @@ function caretAfter(text: Element): DOMRect {
 }
 
 test('hides the bar when undocked', async () => {
-  setup();
+  await setup();
   const screen = await render(<Fixture />);
   await expect.element(bar()).toBeVisible();
   await screen.rerender(<Fixture docked={false} />);
@@ -130,7 +135,7 @@ test('hides the bar when undocked', async () => {
 });
 
 test('keeps the shell out of reach and the same height as the live bar', async () => {
-  setup();
+  await setup();
   await page.viewport(375, 812);
   onTestFinished(() => page.viewport(1280, 900));
   const screen = await render(
@@ -170,7 +175,7 @@ test('keeps the shell out of reach and the same height as the live bar', async (
 });
 
 test('offers Pause while waiting for the chart to enter view', async () => {
-  setup();
+  await setup();
   await render(
     <div style={{ marginTop: 1600 }}>
       <Fixture />
@@ -186,7 +191,7 @@ test('offers Pause while waiting for the chart to enter view', async () => {
 });
 
 test('pauses and resumes the real script and offers replay after it finishes', async () => {
-  setup();
+  await setup();
   await render(<Fixture />);
   const pause = bar().getByRole('button', { name: 'Pause demo' });
   await expect.element(pause).toHaveTextContent('Pause');
@@ -209,7 +214,7 @@ test('pauses and resumes the real script and offers replay after it finishes', a
 });
 
 test('shows the script captions and hides them from accessibility', async () => {
-  setup();
+  await setup();
   await render(<Fixture />);
   await expect.element(bar()).toBeVisible();
   const recorded = recordBarCaptions(bar());
@@ -252,7 +257,7 @@ test('shows the script captions and hides them from accessibility', async () => 
 });
 
 test('places short typed text at the field edge with the caret after it', async () => {
-  setup();
+  await setup();
   const screen = await render(<Fixture />);
   screen.container.style.width = '320px';
   await reach('R');
@@ -265,10 +270,11 @@ test('places short typed text at the field edge with the caret after it', async 
 });
 
 test('keeps the end of a long typed caption and its caret inside the bar', async () => {
-  setup();
+  await setup();
   const script = [click({ role: 'textbox', name: 'Title' }), wait(1000)];
   const screen = await render(<Fixture script={script} initial={LONG} />);
   screen.container.style.width = '320px';
+  await expect.element(bar()).toBeVisible();
   const height = bar().element().getBoundingClientRect().height;
   await reach(LONG);
   expect(bar().element().getBoundingClientRect().height).toBe(height);
@@ -287,7 +293,7 @@ test('keeps the end of a long typed caption and its caret inside the bar', async
 });
 
 test('keeps short text and its caret visible when its label is long', async () => {
-  setup();
+  await setup();
   const label = 'L'.repeat(200);
   const script = [click({ role: 'textbox', name: 'Title' }, { caption: label }), wait(1000)];
   const screen = await render(<Fixture script={script} initial="Revenue" />);
@@ -302,22 +308,25 @@ test('keeps short text and its caret visible when its label is long', async () =
   expect(caretAfter(text).right).toBeLessThanOrEqual(bar().element().getBoundingClientRect().right);
 });
 
-test('keeps its height and 44px control as captions change', async () => {
-  setup();
+test.each([
+  false,
+  true,
+])('keeps its height and pointer-sized control as captions change (coarse: %s)', async (coarse) => {
+  await setup(coarse);
   const screen = await render(<Fixture />);
   screen.container.style.width = '320px';
   await expect.element(bar()).toBeVisible();
   const height = bar().element().getBoundingClientRect().height;
   expect(
     bar().getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
-  ).toBeGreaterThanOrEqual(44);
+  ).toBe(coarse ? 44 : 32);
   await reach('Revenue');
   expect(bar().element().getBoundingClientRect().height).toBe(height);
   expect(bar().element().scrollWidth).toBeLessThanOrEqual(bar().element().clientWidth);
 });
 
 test.each([false, true])('sticks within its chart block (grid: %s)', async (grid) => {
-  setup();
+  await setup();
   await render(<Fixture grid={grid} tall />);
   await expect.element(bar()).toBeVisible();
   const root = bar().element();
@@ -341,7 +350,7 @@ test.each([false, true])('sticks within its chart block (grid: %s)', async (grid
 });
 
 test('shows a drag caption as a chip', async () => {
-  setup();
+  await setup();
   const script = [drag({ role: 'button', name: 'Grouped column' }, { x: 10, y: 0 }, 100)];
   await render(<Fixture script={script} />);
   await reach('Grouped column');

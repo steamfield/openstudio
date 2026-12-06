@@ -63,8 +63,8 @@ export function SearchPanel({ id, labelledBy, hidden, query, onQuery }: SearchPa
       <ul className="data-examples">
         {DATA_EXAMPLE_SEARCHES.map((example) => (
           <li key={example}>
-            <a className="data-example" href={findDataUrl(example)}>
-              {example}
+            <a className="data-example" href={findDataUrl(example)} title={example}>
+              <span className="truncate">{example}</span>
             </a>
           </li>
         ))}

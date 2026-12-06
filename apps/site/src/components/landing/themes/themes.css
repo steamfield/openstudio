@@ -17,7 +17,13 @@
   .themes-carousel {
     --themes-glide: cubic-bezier(0.32, 0.72, 0, 1);
     --themes-move: 700ms;
-    --themes-caption: 3.625rem;
+    --themes-control-height: --spacing(8);
+    --themes-caption: calc(
+      var(--themes-control-height) +
+      var(--themes-caption-padding) +
+      var(--themes-progress-height) +
+      var(--themes-progress-gap)
+    );
     --themes-render-max: 640px;
     --themes-caption-padding: --spacing(4);
     --themes-progress-height: --spacing(0.5);
@@ -102,7 +108,7 @@
   }
 
   .themes-name {
-    @apply text-muted hover:text-ink transition-chrome shrink-0 cursor-pointer font-medium;
+    @apply text-muted hover:text-ink transition-chrome h-8 shrink-0 cursor-pointer font-medium;
   }
 
   .themes-name[aria-pressed="true"] {
@@ -118,16 +124,20 @@
   }
 
   @media (pointer: coarse) {
-    .btn.themes-pause {
-      @apply h-11;
+    .themes-carousel {
+      --themes-control-height: var(--spacing-control-touch);
+    }
+
+    .btn.themes-pause,
+    .themes-name {
+      @apply h-control-touch;
     }
   }
 
   @media (width < 64rem) {
     .themes-carousel {
       --themes-caption: calc(
-        var(--text-ui) *
-        var(--leading-body) +
+        var(--themes-control-height) +
         2 *
         var(--themes-caption-padding) +
         var(--themes-progress-height) +

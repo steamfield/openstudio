@@ -292,7 +292,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
       const active = document.activeElement;
-      const focusRecord = recordFocusMoves(view.root, active);
+      const focusRecord = recordFocusMoves();
       const navigations: string[] = [],
         downloads: string[] = [];
       const scrolls: { x: number; y: number }[] = [];

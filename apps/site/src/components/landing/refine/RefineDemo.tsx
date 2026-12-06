@@ -26,7 +26,6 @@ import {
   useLiveChart,
   useMeasuredStage,
   useMediaQuery,
-  withoutFocusMove,
 } from '../../../demo';
 import {
   partTargetName,
@@ -142,7 +141,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     const key = selected ? partKey(selected) : null;
     if (!mounted || chartState !== 'drawn' || key === chartSelection.current) return;
     chartSelection.current = key;
-    withoutFocusMove(() => mounted.select(selected ? elementFor(selected) : null));
+    mounted.select(selected ? elementFor(selected) : null, { focus: false });
   }, [chart, selected, chartState]);
 
   const { stageRef, boxes, drawnHeight, measure } = useMeasuredStage(hostRef, draws, readParts, {});
@@ -213,6 +212,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
         />
       }
       undoLabel={refine.undoLabel}
+      restingUndoLabel={refineEnd().history.past.at(-1)?.label ?? null}
       onUndo={refine.undo}
       player={player}
     >

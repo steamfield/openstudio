@@ -88,7 +88,6 @@ export {
   undo,
   undoLabel,
 } from './state/demo-history';
-export { withoutFocusMove } from './state/focus';
 
 // Site-written editor lookalikes.
 

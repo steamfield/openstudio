@@ -18,7 +18,7 @@
   }
 
   .demo-playbar .demo-control {
-    @apply min-h-11 shrink-0;
+    @apply shrink-0;
   }
 
   .demo-playbar-caption {

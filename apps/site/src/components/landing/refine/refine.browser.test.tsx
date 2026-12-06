@@ -716,7 +716,12 @@ describe('the stacked refine desk', () => {
     await expect
       .poll(async () => {
         await vi.advanceTimersByTimeAsync(55);
-        return island.getByRole('textbox', { name: 'Title' }).query() !== null;
+        const title = island.getByRole('textbox', { name: 'Title' }).query();
+        return (
+          title instanceof HTMLInputElement &&
+          title.value !== SAMPLE_TITLE &&
+          REFINE_TITLE.startsWith(title.value)
+        );
       })
       .toBe(true);
     expect(
@@ -910,7 +915,7 @@ describe('the stacked refine desk', () => {
       y: window.scrollY,
     });
     expect(position()).toEqual({ active: 'BODY', x: 0, y: 0 });
-    const focus = recordFocusMoves(island, document.body);
+    const focus = recordFocusMoves();
     onTestFinished(focus.stop);
     window.scrollTo({
       top: window.scrollY + island.element().getBoundingClientRect().top,
@@ -1443,7 +1448,7 @@ it.each([
   const check = panel.getByRole('checkbox', { name: 'Highlight Renewables' }).element();
   if (!(check instanceof HTMLInputElement) || !check.labels?.[0])
     throw new Error('Missing Highlight label');
-  expect(check.labels[0].getBoundingClientRect().height).toBe(width === 640 ? 28 : 32);
+  expect(check.labels[0].getBoundingClientRect().height).toBe(28);
 });
 
 it('Refine Highlight stays disabled before hydration', () => {
@@ -1480,4 +1485,57 @@ it('Refine Highlight stays disabled before hydration', () => {
   } finally {
     host.remove();
   }
+});
+
+it('a reader smooth scroll continues to its destination through a demo selection', async () => {
+  preferReducedMotion();
+  await render(
+    <div style={{ paddingBottom: 4000 }}>
+      <Island label="Smooth scroll" />
+    </div>,
+  );
+  const island = region('Smooth scroll');
+  const target = island.getByRole('button', { name: 'Select Renewables', exact: true });
+  await expect.element(target).toBeInTheDocument();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  const focus = recordFocusMoves();
+  onTestFinished(focus.stop);
+  window.scrollTo({ top: 1500, behavior: 'smooth' });
+  await expect.poll(() => window.scrollY > 0 && window.scrollY < 1500).toBe(true);
+  // Script presses are untrusted clicks, without a reader focus action.
+  target.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await expect
+    .element(island.getByRole('checkbox', { name: 'Highlight Renewables' }))
+    .toBeChecked();
+  await expect
+    .poll(() => ({ y: window.scrollY, focusMoves: focus.moves() }))
+    .toEqual({ y: 1500, focusMoves: [] });
+});
+
+it('at 1280 the end-state Undo wraps its full label inside the button', async () => {
+  await page.viewport(1280, 800);
+  preferReducedMotion();
+  await render(<Island label="Readable Undo" />);
+  const undo = region('Readable Undo').getByRole('button', { name: AXIS_LABEL, exact: true });
+  await expect.element(undo).toBeVisible();
+  const button = undo.element();
+  const range = document.createRange();
+  range.selectNodeContents(button.firstElementChild ?? button);
+  const lines = [...range.getClientRects()];
+  const bounds = button.getBoundingClientRect();
+  expect({
+    label: button.textContent,
+    wraps: lines.length > 1,
+    fits: lines.every(
+      (line) =>
+        line.left >= bounds.left &&
+        line.right <= bounds.right &&
+        line.top >= bounds.top &&
+        line.bottom <= bounds.bottom,
+    ),
+    noOverflow:
+      button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
+    minimumHeight: bounds.height >= 28,
+  }).toEqual({ label: AXIS_LABEL, wraps: true, fits: true, noOverflow: true, minimumHeight: true });
 });

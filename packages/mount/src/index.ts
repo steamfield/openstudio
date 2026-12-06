@@ -66,8 +66,8 @@ export interface MountedVisualization {
   setDarkMode(mode: DarkMode): void;
   /** Switches interaction in place, starting or stopping the reader. @throws Never. */
   setInteraction(mode: MountOptions['interaction']): void;
-  /** Selects or deselects a part; a no-op when nothing is drawn. @throws Never. */
-  select(element: ElementRef | null): void;
+  /** Selects or deselects a part; charts focus by default, tables and maps ignore focus. A no-op when nothing is drawn. @throws Never. */
+  select(element: ElementRef | null, options?: { focus?: boolean }): void;
   /** Arms or clears a chart placement tool. @throws Never. */
   setPlacementTool(tool: AnnotationPlacementTool | null): void;
   /** Charts replay their entrance; tables and maps remount. @throws Never. */
@@ -215,11 +215,11 @@ export function mountVisualization(
         if (kind === 'table') drawn();
       });
     },
-    select(element) {
+    select(element, selectOptions) {
       attempt(() => {
         if (!renderer) return;
         selectedElement = element;
-        renderer.select?.(element);
+        renderer.select?.(element, selectOptions);
         if (kind === 'table') drawn();
       });
     },

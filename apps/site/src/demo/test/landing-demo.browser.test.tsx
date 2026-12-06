@@ -3,7 +3,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { loadMotionTools } from '../../scripts/motion/register';
-import { drag, withoutFocusMove } from '..';
+import { drag } from '..';
 import { gsapCursor } from '../player/cursor';
 import { readerControl } from './describe-demo';
 import { holdClock, recordFocusMoves, releaseClock, walkScript } from './landing-demo';
@@ -146,7 +146,7 @@ it('skips a pointer-transparent script proxy without skipping reader fields', as
 });
 
 it.each([
-  { kind: 'synchronous', expected: [] },
+  { kind: 'synchronous', expected: ['Inside chart', 'Reader control'] },
   { kind: 'unrestored', expected: ['Inside chart'] },
   { kind: 'next frame', expected: ['Inside chart', 'Reader control'] },
   { kind: 'outside', expected: ['Outside chart', 'Reader control'] },
@@ -174,7 +174,7 @@ it.each([
   if (!(reader instanceof HTMLElement) || !(chart instanceof SVGElement))
     throw new Error('Missing focus controls');
   reader.focus();
-  const recording = recordFocusMoves(root, reader);
+  const recording = recordFocusMoves();
   onTestFinished(recording.stop);
   chart.focus();
   if (kind === 'next frame')
@@ -192,53 +192,20 @@ it.each([
   );
 });
 
-it('accepts chart focus restored to the page body by blur', async () => {
+it('records chart focus followed by blur back to the body', async () => {
   await render(
-    <section aria-label="Body recorder">
-      <svg role="img" aria-label="Chart" tabIndex={-1}>
-        <title>Chart</title>
-      </svg>
-    </section>,
+    <svg role="img" aria-label="Chart" tabIndex={-1}>
+      <title>Chart</title>
+    </svg>,
   );
-  const root = page.getByRole('region', { name: 'Body recorder' });
-  const chart = root.getByRole('img', { name: 'Chart' }).element();
+  const chart = page.getByRole('img', { name: 'Chart' }).element();
   if (!(chart instanceof SVGElement)) throw new Error('Missing chart');
-  const recording = recordFocusMoves(root, document.body);
+  const recording = recordFocusMoves();
   onTestFinished(recording.stop);
-  const bodyAttributes = new MutationObserver(() => {});
-  bodyAttributes.observe(document.body, { attributes: true });
-  onTestFinished(() => bodyAttributes.disconnect());
-  withoutFocusMove(() => chart.focus());
-  await Promise.resolve();
-  expect({
-    moves: recording.moves(),
-    active: document.activeElement?.tagName,
-    tabIndex: document.body.getAttribute('tabindex'),
-    bodyAttributes: bodyAttributes.takeRecords().map((record) => record.attributeName),
-  }).toEqual({ moves: [], active: 'BODY', tabIndex: null, bodyAttributes: [] });
-});
-
-it('does not cancel a reader scroll when the action focuses without scrolling', async () => {
-  await render(
-    <section aria-label="Scroll fixture" style={{ height: 4000 }}>
-      <svg role="img" aria-label="Scroll chart" tabIndex={-1}>
-        <title>Scroll chart</title>
-      </svg>
-    </section>,
-  );
-  const chart = page.getByRole('img', { name: 'Scroll chart' }).element();
-  if (!(chart instanceof SVGElement)) throw new Error('Missing chart');
-  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  window.scrollTo({ top: 1500, behavior: 'smooth' });
-  await expect.poll(() => window.scrollY > 0 && window.scrollY < 1500).toBe(true);
-  const during = window.scrollY;
-  // OpenChart #177 must supply preventScroll. This checks that our wrapper then
-  // leaves the reader's scroll alone, rather than cancelling on any focus move.
-  withoutFocusMove(() => chart.focus({ preventScroll: true }));
-  expect({ active: document.activeElement?.tagName, y: window.scrollY }).toEqual({
+  chart.focus();
+  chart.blur();
+  expect({ moves: recording.moves(), active: document.activeElement?.tagName }).toEqual({
+    moves: ['Chart'],
     active: 'BODY',
-    y: during,
   });
-  await expect.poll(() => window.scrollY).toBe(1500);
 });
