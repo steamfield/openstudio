@@ -278,7 +278,7 @@ Lane a is the sample. The orchestrator sends Riley a phone screenshot and a shor
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | `apps/site/src/components/landing/desk/`, `apps/site/src/landing/desk.ts` | | | gpt-6.1-sol | pending | | |
-| b | M | `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/shared/demo-stills.ts`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | pending | | |
+| b | M | `apps/site/src/components/shared/pinned-chart/`, `apps/site/src/components/shared/DemoDesk.tsx`, `apps/site/src/components/shared/demo-desk.css`, `apps/site/src/components/shared/demo-stills.ts`, `apps/site/src/components/landing/refine/`, `apps/site/src/components/landing/annotate/`, `apps/site/src/landing/refine.ts`, `apps/site/src/landing/annotate.ts` | | | gpt-6.1-sol | pending | | |
 
 #### Lane a brief
 
@@ -300,7 +300,21 @@ Lane a is the sample. The orchestrator sends Riley a phone screenshot and a shor
 - Out of scope: refine and annotate (lane b, after the sample is approved), the data, tables and publish sections, changing the full chart's height.
 - Done when: `bun run test -- --project site-browser apps/site/src/components/landing/desk/desk.browser.test.tsx --maxWorkers=4`, lint and the typecheck pass, and the screenshots exist.
 
-(Lane b's brief is written after the sample is approved, from what the sample settled.)
+#### Lane b brief
+
+- Goal: refine and annotate get the hero's pinned compact chart on a phone, so a reader who has pressed a part of the chart and scrolled down to its fields still sees what the fields change.
+- What exists (lane a, read it first): `landing/desk/PinnedChart.tsx` (`PinnedChart`, `usePinnedChartHeight`, the overlay rule: shown once the panel's top edge reaches the pinned box's bottom edge, hidden when it is below that line again or the panel's bottom has passed above the box; a fixed portal on `document.body`, `aria-hidden` and `inert`; chart height `clamp(120px, visualViewport.height - 200px, 256px)`), `landing/desk/compact-spec.ts` (the hero's compact spec), the `.desk-pinned` rules and the scroll margin in `desk.css`, and the cases in `desk.browser.test.tsx`. No room is reserved in the layout, and nothing under the reader's thumb moves when the pinned chart appears or goes.
+- Runs after lane a has merged, and may also change lane a's four files it names here (`PinnedChart.tsx`, `HeroDesk.tsx`, `desk.css`, `desk.browser.test.tsx`) for the move.
+- Step 1, share it: `git mv` `PinnedChart.tsx` to `apps/site/src/components/shared/pinned-chart/PinnedChart.tsx` and its CSS rules to a `pinned-chart.css` beside it (class names lose the `desk-` prefix). `PinnedChart` takes the already compacted spec and a label for its live chart; each island derives its own compact spec. The hero keeps `compact-spec.ts` and behaves exactly as lane a left it: its cases in `desk.browser.test.tsx` pass with only import or class-free changes.
+- Step 2, refine and annotate: `DemoDesk` renders the pinned chart when the player is docked and the island's chart has drawn, against the panel of fields. Each island passes a compact spec derived from its current spec in one function (clone first). Rule for those functions: whatever the panel's fields can edit must stay visible in the compact drawing at 256px and at the keyboard heights (200px and 120px): for refine the title, the y axis title and the highlighted line; for annotate the note's text, its connector and the highlighted series. Drop only what no field edits (subtitle, source lines, watermark, unhighlighted end labels) and clamp the title to two lines. If OpenChart drops an edited part at a short height whatever the spec says, keep the taller drawing at that height instead (raise that island's minimum) and report it; do not hide the part being edited.
+- The compact drawing shows no selection outline and takes no presses; the part targets stay on the full chart.
+- Entry points: `DemoDesk` (docked, undocked, before the chart draws, failed chart), `RefineDemo`, `AnnotateDemo` (including a note mid-drag: the pinned chart is out of view then, since the full chart is under the finger), Undo in both, theme change.
+- Invalid inputs: crossing 1024px while pinned (the pinned chart goes); the compact chart failing to draw (one log, hidden, the island keeps working), as lane a's P7.
+- Test cases, in `refine.browser.test.tsx` and `annotate.browser.test.tsx`, the equivalents of lane a's P1 to P7 where they apply, at least: R1/N1. Docked and scrolled so the panel is under the pinned box, each field's edit shows in the pinned chart (refine: title keystrokes, y axis title keystrokes, Undo; annotate: note text keystrokes, highlight change, Undo), read from the pinned chart's own text. R2/N2. No control in the panel moves and `scrollY` does not change when the pinned chart appears and goes, and the gap between the playbar and the panel equals the gap with the pinned chart never mounted. R3/N3. At 1280 with a fine pointer nothing is mounted, observed or listening (no pinned element in the document). R4/N4. At the keyboard heights the edited part is still in the drawing. One shared-component case for the failed compact draw is enough.
+- Mutations: the compact spec frozen at mount; the docked guard removed; the edited part dropped from the compact spec; room reserved above the panel.
+- Look at both sections at 375 by 812 and 360 by 640 in both themes, pinned and unpinned, and at a keyboard height; save screenshots under `.vitest/` and say in the hand-off what reads well and what does not.
+- Out of scope: the scripts, the full charts, the hero's behavior, data and tables (their controls sit beside or inside the chart), a pinned chart on desktop.
+- Done when: the desk, refine and annotate browser test files, lint and the typecheck pass, and the screenshots exist.
 
 ### Phase 3: agents on a phone, phone checks on the built page, and the rulebook
 
