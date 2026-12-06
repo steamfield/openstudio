@@ -8,7 +8,7 @@
  *
  * Server render, without JavaScript and under reduced motion: the script's
  * end state, with the build-time SVG (children) standing in for the chart
- * until the live one draws. A coarse pointer autoplays with a tap ring.
+ * until the live one draws. Autoplay uses a travelling arrow on touch and desktop.
  */
 
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -18,7 +18,9 @@ import {
   COARSE_POINTER_QUERY,
   DemoDesk,
   type DemoHandlers,
+  legendForEndLabels,
   type PartTarget,
+  PHONE_QUERY,
   STACKED_QUERY,
   useDemo,
   useDemoProject,
@@ -29,6 +31,7 @@ import {
   WIDE_STACK_QUERY,
 } from '../../../demo';
 import {
+  ANNOTATE_PHONE_HEIGHT,
   ANNOTATE_SAMPLE,
   ANNOTATE_SCRIPT,
   ANNOTATE_SERIES,
@@ -83,6 +86,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const docked = useMediaQuery(STACKED_QUERY, false);
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const wideStack = useMediaQuery(WIDE_STACK_QUERY, false);
   const pointSize = pointTargetSize(useMediaQuery(COARSE_POINTER_QUERY, false));
   const canvasContext = useRef(demoContext('annotate-canvas'));
@@ -118,14 +122,32 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       return noteMoveCall(project, note.id, offset);
     });
   const note = noteOf(history.project);
-  const spec = useMemo(
-    () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
-    [history.project, wideStack],
-  );
+  const spec = useMemo(() => specFor(history.project), [history.project]);
   const compact = useCallback(
     (height: number) => compactSpec(spec, height, note?.id ?? null, draft),
     [spec, note?.id, draft],
   );
+  // The settled drawing and every drag frame use the same chart geometry.
+  const stageSpec = useCallback(
+    (project: StudioProject, draft: string | null = null) => {
+      const spec = specFor(project, wideStack ? { chromeLayout: 'subtract' } : {});
+      return phone
+        ? legendForEndLabels(
+            compactSpec(spec, ANNOTATE_PHONE_HEIGHT, noteOf(project)?.id ?? null, draft),
+          )
+        : spec;
+    },
+    [phone, wideStack],
+  );
+  const stageDraft = phone ? draft : null;
+  const mainSpec = useMemo(
+    () => stageSpec(history.project, stageDraft),
+    [stageSpec, history.project, stageDraft],
+  );
+  const latestSpec = useRef(mainSpec);
+  useLayoutEffect(() => {
+    latestSpec.current = mainSpec;
+  }, [mainSpec]);
   const latestProject = useRef(history.project);
   useLayoutEffect(() => {
     latestProject.current = history.project;
@@ -133,7 +155,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     hostRef.current?.removeAttribute(NOTE_DROP_ATTRIBUTES.y);
   }, [history.project]);
 
-  const live = useLiveChart(hostRef, spec, {
+  const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {
     interaction: 'edit',
     label: 'annotate',
     onSelect: (element) => {
@@ -203,7 +225,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         return;
       }
       mounted.update({
-        ...specFor(destination.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+        ...stageSpec(destination.project),
         animation: false,
       });
       restore = true;
@@ -230,11 +252,11 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     } finally {
       if (restore)
         mounted.update({
-          ...specFor(project, wideStack ? { chromeLayout: 'subtract' } : {}),
+          ...latestSpec.current,
           animation: false,
         });
     }
-  }, [chart, wideStack, reportDragFailure]);
+  }, [chart, stageSpec, reportDragFailure]);
   const clearDrag = () => {
     dragOrigin.current = null;
     dragOffset.current = null;
@@ -296,7 +318,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         return;
       }
       chart.current?.update({
-        ...specFor(moved.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+        ...stageSpec(moved.project),
         animation: false,
       });
       if (complete) {
@@ -314,7 +336,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const player = useDemo(rootRef, ANNOTATE_SCRIPT, handlers, {
     label: 'annotate',
     id: 'landing/annotate',
-    dock: { stageRef, docked },
+    dock: { stageRef, docked, wholeIsland: true },
   });
   useLayoutEffect(() => {
     if (player.playing || !dragOffset.current) return;

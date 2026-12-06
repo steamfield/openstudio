@@ -17,12 +17,12 @@ export const REFINE_SETUP_CALLS: readonly OperationCall[] = [
   { name: 'colors.setHighlight', input: { values: ['Renewables'] } },
 ];
 
-/**
- * The chart host's height on a phone and from 40rem: room for a two-line
- * title above a readable plot. OpenChart draws this chart exactly as
- * tall as its host.
- */
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const REFINE_PHONE_HEIGHT = 260;
+
+/** The desk's chart heights. OpenChart draws this chart as tall as its host. */
 export const REFINE_CHART_SIZES: ChartSizes = {
+  phone: REFINE_PHONE_HEIGHT,
   host: { narrow: 400, wide: 440 },
   drawn: { narrow: 400, wide: 440 },
 };

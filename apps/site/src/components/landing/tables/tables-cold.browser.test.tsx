@@ -1,5 +1,7 @@
 /** Checks a cold tables demo before any test in this file can load its renderer. */
 
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';

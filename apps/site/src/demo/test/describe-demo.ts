@@ -1,4 +1,7 @@
-/** Shared browser contract. Landing renderers need only the props their product already uses. */
+/**
+ * Shared browser contract. Landing renderers need only their existing product props.
+ * Coarse pointers use the same travelling arrow; autoplay false still waits for Play.
+ */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import {
@@ -225,34 +228,22 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         }
       }
     });
-    it('case 5: a coarse pointer autoplays with a ring; autoplay false waits for Play', async () => {
+    it('case 5: a coarse pointer gets the travelling arrow; autoplay false waits for Play', async () => {
       browserMatches(COARSE_POINTER_QUERY, true);
       holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
       const view = await mount();
       await expect
         .element(control(view, entry.kind === 'landing' ? 'Pause' : 'Play'))
         .toBeVisible();
-      if (entry.kind !== 'landing') expect(view.read()).toEqual(harness.server());
-      expect(pointer(view).query()).toBeNull();
-      const ring = view.root.getByRole('img', { name: 'Demo tap ring', includeHidden: true });
-      await expect.element(ring).toBeInTheDocument();
-      if (entry.kind !== 'landing') await press(view, 'Play');
-      await expect
-        .poll(
-          async () => {
-            await vi.advanceTimersByTimeAsync(10);
-            const element = ring.element();
-            const style = getComputedStyle(element);
-            return style.visibility === 'visible' ? Number(style.opacity) : 0;
-          },
-          { interval: 0 },
-        )
-        .toBeGreaterThan(0);
-      expect(pointer(view).query()).toBeNull();
-      await playUntil(control(view, 'Replay'));
-      expect(Number(getComputedStyle(ring.element()).opacity)).toBe(0);
+      await expect.element(pointer(view)).toBeInTheDocument();
+      if (entry.kind !== 'landing') {
+        expect(view.read()).toEqual(harness.server());
+        await press(view, 'Play');
+      }
+      await expect.element(pointer(view)).toBeVisible();
+      await playUntil(control(view, 'Replay'), { stepMs: 50 });
       expect(view.read()).toEqual(harness.server());
-      expect(pointer(view).query()).toBeNull();
+      await expect.element(pointer(view)).not.toBeVisible();
     });
     for (const takeover of ['key', 'click'])
       it(`case 6: trusted ${takeover} takeover stops the script and reader edits keep real Undo labels`, async () => {
@@ -293,7 +284,13 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       const view = await mount();
       if (entry.kind === 'landing') await press(view, 'Pause');
       await expect.element(control(view, 'Play')).toBeVisible();
-      focus(control(view, 'Play').element());
+      const play = control(view, 'Play').element();
+      if (!(play instanceof HTMLElement)) throw new TypeError('Expected an HTML Play control.');
+      // Focusing the starting control must not leave a smooth scroll running into playback.
+      play.focus({ preventScroll: true });
+      // Flush mount and focus scroll notifications before observing playback.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
       const active = document.activeElement;
       const focusRecord = recordFocusMoves(view.root, active);
       const navigations: string[] = [],

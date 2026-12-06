@@ -99,12 +99,13 @@ async function widthState(label = MAIN) {
   };
 }
 
+// The page's bordered 320px Phone frame renders a 318px chart at this effective zoom.
 const PHONE_STATE = {
   readout: 'Phone, 320 px wide',
   checked: [true, false, false],
   width: 320,
-  drawnWidth: 320,
-  zoom: 1,
+  drawnWidth: 318,
+  zoom: 0.99375,
   edge: null,
 };
 
@@ -190,6 +191,7 @@ describe('the publish frame', () => {
     document.body.append(host);
     onTestFinished(() => host.remove());
     const preview = page.getByRole('region', { name: 'Fallback preview', exact: true });
+    // The page renders 320px of drawing inside the fallback's two 1px borders.
     expect({
       images: preview
         .getByRole('img', { includeHidden: true })
@@ -199,7 +201,7 @@ describe('the publish frame', () => {
         .getByRole('img')
         .elements()
         .map((image) => Math.round(image.getBoundingClientRect().width)),
-    }).toEqual({ images: ['Fallback chart', 'Fallback chart'], visibleWidths: [322] });
+    }).toEqual({ images: ['Fallback chart', 'Fallback chart'], visibleWidths: [320] });
   });
 
   it('rests at Desktop and redraws the chart at 320, 768 and 1280 pixels as the reader picks each width', async () => {
@@ -367,11 +369,50 @@ describe('the publish frame', () => {
     },
   );
 
-  it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
+  it('under reduced motion a phone rests at Phone inside its borders and without the edge', async () => {
     await page.viewport(375, 812);
     preferReducedMotion();
     await render(<Frame />);
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+  });
+
+  it('on a phone a wider preset draws the whole chart zoomed out, in a frame no taller than the drawing', async () => {
+    await page.viewport(375, 812);
+    preferReducedMotion();
+    await render(<Frame />);
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    const { region, chart, pick } = frame();
+    /** The chart's laid-out box, its box on screen, and the frame's height below it. */
+    const boxes = () => {
+      const svg = chartSvg(chart.element());
+      const drawn = svg.getBoundingClientRect();
+      return {
+        viewBox: svg.getAttribute('viewBox'),
+        ratio: Math.round((drawn.height / drawn.width) * 100) / 100,
+        // Measured below the drawing: the toolbar above it wraps where the host's font is wider.
+        below: Math.round(region.element().getBoundingClientRect().bottom - drawn.bottom),
+        around: Math.round(region.element().getBoundingClientRect().height - drawn.height),
+      };
+    };
+    const phone = boxes();
+    // The frame's rule is zoomed with the drawing, so the space below it may lose its two pixels.
+    const sameBelow = () => {
+      const now = boxes();
+      return {
+        ...now,
+        below: Math.abs(now.below - phone.below) <= 2,
+        around: Math.abs(now.around - phone.around) <= 2,
+      };
+    };
+    for (const { label, width, height } of WIDTHS.slice(1)) {
+      await pick(label).click();
+      await expect.poll(sameBelow).toEqual({
+        viewBox: `0 0 ${width} ${height}`,
+        ratio: Math.round((height / width) * 100) / 100,
+        below: true,
+        around: true,
+      });
+    }
   });
 
   it.each([

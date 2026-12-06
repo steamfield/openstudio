@@ -1,4 +1,7 @@
-/** Node-safe demo metadata. Landing islands register when they move onto the kit. */
+/**
+ * Node-safe demo metadata. Only islands listed here hydrate, and only on the
+ * landing page, enforced by tests/build.test.ts. Metadata loaders stay lazy.
+ */
 import type { DemoCheckpoint } from './player/script';
 
 export type DemoMeta = {
@@ -12,7 +15,7 @@ export type DemoEntry = {
   island: string;
 };
 
-const entries: readonly DemoEntry[] = [
+export const demoEntries: readonly DemoEntry[] = [
   {
     id: 'landing/refine',
     kind: 'landing',
@@ -65,7 +68,7 @@ const entries: readonly DemoEntry[] = [
 
 /** Unknown ids are authoring errors, named at the lookup site. */
 export function demoEntry(id: string): DemoEntry {
-  const entry = entries.find((candidate) => candidate.id === id);
+  const entry = demoEntries.find((candidate) => candidate.id === id);
   if (!entry) throw new RangeError(`There is no demo named "${id}".`);
   return entry;
 }

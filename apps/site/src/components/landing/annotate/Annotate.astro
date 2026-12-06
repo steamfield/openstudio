@@ -6,19 +6,28 @@
  * drawn as build-time SVG at a phone's width and the desktop's (`demoStills`),
  * with the fields as the demo leaves them.
  */
-import { ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
-import { staticSvg } from '../../../lib/studio-demo';
-import { demoStills } from '../../../demo';
+import { demoStills, legendForEndLabels } from '../../../demo';
+import { ANNOTATE_PHONE_HEIGHT, ANNOTATE_SOURCE, annotateCopy } from '../../../landing/annotate';
+import { specFor, staticSvg } from '../../../lib/studio-demo';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
 import SectionHead from '../../shared/SectionHead.astro';
 import { ANNOTATE_STILL_SIZES, AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
+import { compactSpec } from './compact-spec';
 import '../../shared/chart-fonts';
 
 const { project } = annotateEnd().history;
+const phoneProject = {
+  ...project,
+  spec: legendForEndLabels(compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null)),
+};
 const stills = demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => ({
   id,
-  svg: staticSvg(project, { width, height, idPrefix: `annotate-${id}` }),
+  svg: staticSvg(id === 'narrow' ? phoneProject : project, {
+    width,
+    height: id === 'narrow' ? ANNOTATE_PHONE_HEIGHT : height,
+    idPrefix: `annotate-${id}`,
+  }),
 }));
 ---
 

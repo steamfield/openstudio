@@ -1,5 +1,7 @@
 /** Checks reset and Replay against a real table whose renderer response is still pending. */
 
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';

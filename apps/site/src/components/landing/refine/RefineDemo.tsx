@@ -6,7 +6,7 @@
  *
  * Server render, without JavaScript and under reduced motion: the script's
  * end state, with the build-time SVG (children) standing in for the chart
- * until the live one draws. A coarse pointer autoplays with a tap ring.
+ * until the live one draws. Autoplay uses a travelling arrow on touch and desktop.
  */
 
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +15,9 @@ import {
   bindField,
   DemoDesk,
   type DemoHandlers,
+  legendForEndLabels,
   type PartTarget,
+  PHONE_QUERY,
   STACKED_QUERY,
   type TargetBox,
   useDemo,
@@ -29,6 +31,7 @@ import {
 import {
   partTargetName,
   REFINE_CHART_SIZES,
+  REFINE_PHONE_HEIGHT,
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
@@ -92,6 +95,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const refine = useDemoProject({
     start: () => refineStart().history.project,
     end: () => refineEnd().history,
@@ -108,10 +112,14 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   };
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
   const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
+  const mainSpec = useMemo(
+    () => (phone ? legendForEndLabels(compact(REFINE_PHONE_HEIGHT)) : spec),
+    [phone, compact, spec],
+  );
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
   const chartSelection = useRef<string | null>(selected ? partKey(selected) : null);
 
-  const live = useLiveChart(hostRef, spec, {
+  const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {
     interaction: 'select',
     label: 'refine',
     selectedElement: selected ? elementFor(selected) : null,
@@ -158,7 +166,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const player = useDemo(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
     id: 'landing/refine',
-    dock: { stageRef, docked },
+    dock: { stageRef, docked, wholeIsland: true },
   });
 
   // The title stays editable when a stacked chart has no selected part.

@@ -26,6 +26,7 @@ import {
   type DemoProjectOptions,
   DemoStill,
   type DemoTiming,
+  PHONE_QUERY,
   STACKED_QUERY,
   StillNote,
   type TabEntry,
@@ -39,6 +40,7 @@ import {
 } from '../../../demo';
 import {
   DATA_EDITS,
+  DATA_PHONE_HEIGHT,
   DATA_SAMPLE_CSV,
   DATA_SCRIPT,
   DATA_STILLS,
@@ -73,7 +75,8 @@ export type DataDemoProps = {
 /** The smaller phone still shares its paper width with the measured desktop stills. */
 export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
 
-const PAPER_STYLE: CSSProperties & Record<`--data-chart-${string}`, string> = {
+const PAPER_STYLE: CSSProperties & Record<`--data-${string}`, string> = {
+  '--data-phone-height': `${DATA_PHONE_HEIGHT}px`,
   '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
   '--data-chart-height': `${DATA_PHONE_STILL.height}px`,
 };
@@ -103,6 +106,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const root = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const docked = useMediaQuery(STACKED_QUERY, false);
+  const phone = useMediaQuery(PHONE_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState(() => uiFor(endData()));
@@ -146,11 +150,14 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const spec = useMemo(
     () =>
       picked !== null && !project.refusal
-        ? specFor(project.project, docked && reserveSpace ? { chromeLayout: 'subtract' } : {})
+        ? specFor(
+            project.project,
+            phone || (docked && reserveSpace) ? { chromeLayout: 'subtract' } : {},
+          )
         : null,
-    [picked, project.project, project.refusal, docked, reserveSpace],
+    [picked, project.project, project.refusal, docked, phone, reserveSpace],
   );
-  const live = useLiveChart(host, spec, { label: 'data demo' });
+  const live = useLiveChart(host, hydrated ? spec : null, { label: 'data demo' });
 
   const update = (change: Partial<UiState>) => {
     if (!player.playing) setReserveSpace(false);

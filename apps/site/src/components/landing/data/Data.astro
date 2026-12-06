@@ -6,11 +6,11 @@
  * chart; and a tab with the editor's public-data search. The server render is
  * the script's end state: the edited Donut with title, subtitle and source,
  * drawn here at build time by `staticSvg` at both desktop paper widths (DATA_STILLS)
- * and the stacked phone size,
+ * and the two stacked heights,
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
-import { DATA_STILLS, dataCopy } from '../../../landing/data';
+import { DATA_PHONE_HEIGHT, DATA_STILLS, dataCopy } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endDataProject } from './data-state';
@@ -28,6 +28,12 @@ const phone = staticSvg(project, {
   chromeLayout: 'subtract',
   idPrefix: 'data-phone',
 });
+const compactPhone = staticSvg(project, {
+  width: DATA_PHONE_STILL.width,
+  height: DATA_PHONE_HEIGHT,
+  chromeLayout: 'subtract',
+  idPrefix: 'data-compact-phone',
+});
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
@@ -38,6 +44,7 @@ const phone = staticSvg(project, {
         <DataDemo client:visible>
           {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
           <div data-still="phone" set:html={phone} />
+          <div data-still="compact-phone" set:html={compactPhone} />
         </DataDemo>
       </div>
     </div>

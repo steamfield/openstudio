@@ -1,10 +1,7 @@
 /*
  * The demo pointer and its control. The cursor is an ink arrow with a paper
- * outline: no glow, no accent, no transition of its own (GSAP moves it, and
- * only while motion is on). Each press sends out a ring from the tip: an
- * accent hairline over a faint accent wash that spreads and fades, the
- * pointer's one touch of color, so a reader sees where the click landed. The control is the site's .btn .btn-sm; this
- * file only makes it 44px tall on a coarse pointer.
+ * outline, moved only by GSAP while motion is available.
+ * The control is 44px tall on a coarse pointer.
  */
 @reference "../../styles/global.css";
 
@@ -13,11 +10,6 @@
      The arrow's tip is the point it aims with. */
   .demo-pointer {
     @apply pointer-events-none invisible absolute top-0 left-0 z-2 origin-[1px_1px];
-  }
-
-  /* Centred on the press by GSAP (x, y at the tip, then -50%), above the island and under the arrow. */
-  .demo-pointer-ring {
-    @apply border-accent bg-accent/20 pointer-events-none invisible absolute top-0 left-0 z-2 size-10 rounded-full border-[1.5px];
   }
 
   .demo-pointer svg {

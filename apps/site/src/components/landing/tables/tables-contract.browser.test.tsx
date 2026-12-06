@@ -1,3 +1,5 @@
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { within } from '@testing-library/dom';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -5,7 +7,13 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
-import { browserMatches, holdClock, playUntil, rowsOf } from '../../../demo/test/landing-demo';
+import {
+  advanceDemoClock,
+  browserMatches,
+  holdClock,
+  playUntil,
+  rowsOf,
+} from '../../../demo/test/landing-demo';
 import { END_SORT, energyTable, TABLES_SCRIPT } from '../../../landing/tables';
 import { initAnalytics } from '../../../lib/analytics';
 import { fakeSdk } from '../../../lib/analytics.test-support';
@@ -109,7 +117,7 @@ it('reports tables play and pause with its registered analytics id', async () =>
 });
 
 it('pausing mid-search holds the filter deadline until playback resumes', async () => {
-  // The coarse cursor travels on the pausable clock, so held time also controls the next sort.
+  // Advance the arrow and the deadline together, including the sort after the held search.
   browserMatches(COARSE_POINTER_QUERY, true);
   holdClock();
   // Hold the renderer's input delivery so its real search remains pending.
@@ -149,7 +157,7 @@ it('pausing mid-search holds the filter deadline until playback resumes', async 
   expect(rowsOf(root)).toEqual(before);
   root.getByRole('button', { name: 'Play demo' }).element().focus();
   await userEvent.keyboard('{Enter}');
-  await vi.advanceTimersByTimeAsync(2000);
+  await advanceDemoClock(2000);
   expect(
     root
       .getByRole('columnheader', { name: /^Source/ })
@@ -169,7 +177,7 @@ it('pausing mid-search holds the filter deadline until playback resumes', async 
 });
 
 it('a filter that never lands carries on after 1.5 seconds without logging an error', async () => {
-  // The coarse cursor's travel uses held time, including the sort after the deadline.
+  // The arrow and the search deadline advance on their respective held clocks.
   browserMatches(COARSE_POINTER_QUERY, true);
   holdClock({ script: TABLES_SCRIPT });
   const errors = vi.spyOn(console, 'error');
@@ -194,10 +202,8 @@ it('a filter that never lands carries on after 1.5 seconds without logging an er
       return input instanceof HTMLInputElement ? input.value : null;
     })
     .toBe('fossil');
-  await vi.advanceTimersByTimeAsync(1600);
-  await new Promise(requestAnimationFrame);
-  await vi.advanceTimersByTimeAsync(900);
-  await new Promise(requestAnimationFrame);
+  await advanceDemoClock(1600);
+  await advanceDemoClock(900);
   expect(
     root.getByRole('columnheader', { name: /^2024/ }).element().getAttribute('aria-sort'),
   ).toBe('ascending');

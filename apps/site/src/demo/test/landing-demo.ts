@@ -57,18 +57,9 @@ export function currentCaption(bar: Locator): string | undefined {
   return caption;
 }
 
-/** Advances a coarse player's held clock without batching two typed characters. */
+/** Finishes a docked run in steps that preserve each caption and its rendered target. */
 export async function finishDockedRun(island: Locator): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        await new Promise(requestAnimationFrame);
-        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
-      },
-      { interval: 0 },
-    )
-    .toBe(true);
+  await playUntil(island.getByRole('button', { name: 'Replay demo' }), { stepMs: 55 });
 }
 
 /**
@@ -187,31 +178,41 @@ export function recordFocusMoves(root: Locator, active: Element | null) {
   };
 }
 
-/** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
-export async function playUntil(
-  locator: Locator,
-  { stepMs = 500 }: { stepMs?: number } = {},
-): Promise<void> {
+/** Steps both playback clocks until the duration or observable stopping condition is reached. */
+async function stepPlayback(ms: number, stepMs: number, finished: () => boolean): Promise<void> {
   const { gsap } = await import('gsap');
   const timeline = gsap.globalTimeline;
   const paused = timeline.paused();
   timeline.pause();
   try {
     let elapsed = 0;
-    while (locator.query() === null && elapsed < playbackBudgetMs) {
-      const step = Math.min(stepMs, playbackBudgetMs - elapsed);
+    while (!finished() && elapsed < ms) {
+      const step = Math.min(stepMs, ms - elapsed);
       await vi.advanceTimersByTimeAsync(step);
       timeline.totalTime(timeline.totalTime() + step / 1000);
       await new Promise(paint);
       elapsed += step;
     }
-    if (locator.query() !== null) return;
-    throw new Error(
-      `Demo playback did not reach ${locator} within ${playbackBudgetMs} ms of held time (script duration plus settle timeout, or the 60000 ms default).`,
-    );
   } finally {
     timeline.paused(paused);
   }
+}
+
+/** Advances both playback clocks by a measured duration, preserving intermediate renders. */
+export async function advanceDemoClock(ms: number): Promise<void> {
+  await stepPlayback(ms, 16, () => false);
+}
+
+/** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
+export async function playUntil(
+  locator: Locator,
+  { stepMs = 500 }: { stepMs?: number } = {},
+): Promise<void> {
+  await stepPlayback(playbackBudgetMs, stepMs, () => locator.query() !== null);
+  if (locator.query() !== null) return;
+  throw new Error(
+    `Demo playback did not reach ${locator} within ${playbackBudgetMs} ms of held time (script duration plus settle timeout, or the 60000 ms default).`,
+  );
 }
 
 /** The one element in `root` the target names, once it is there. */

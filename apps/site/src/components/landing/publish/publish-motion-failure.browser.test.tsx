@@ -2,7 +2,6 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { region } from '../../../demo/test/landing-demo';
 import { PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
 import { holdMotionChunk } from '../../../test/motion-failure';
@@ -36,7 +35,8 @@ it('removes the publish Play shell after motion fails and keeps the still and wi
       </PublishFrame>
     </section>,
   );
-  const island = region('Publish without motion');
+  // Found without the shared demo helpers, which load GSAP themselves and would leave no request to hold.
+  const island = page.getByRole('region', { name: 'Publish without motion', exact: true });
   const play = island.getByRole('button', { name: 'Play', exact: true, includeHidden: true });
   const still = island.getByRole('img', { name: 'The publish still' });
   const widths = () =>

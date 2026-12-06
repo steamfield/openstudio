@@ -139,6 +139,38 @@
     }
   }
 
+  @media (width < 40rem) {
+    .demo-desk {
+      @apply gap-4;
+    }
+
+    .demo-desk .demo-stage {
+      --demo-chart-height: var(--demo-phone-height);
+      --demo-still-height: var(--demo-phone-height);
+      --demo-stacked-overflow: 0px;
+    }
+
+    .demo-desk :is(.demo-chart, .demo-chart-slot, .demo-fallback) {
+      max-width: none;
+    }
+
+    .demo-desk .demo-fallback svg {
+      width: 100%;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) {
+      @apply gap-3 pt-3;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) .demo-fields {
+      @apply gap-2;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) .demo-actions {
+      @apply pt-3;
+    }
+  }
+
   @media (40rem <= width < 64rem) {
     .demo-desk .demo-stage {
       --demo-chart-height: min(

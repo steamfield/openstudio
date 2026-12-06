@@ -165,11 +165,11 @@
   }
 
   .data-still svg {
-    @apply block h-auto! w-full;
+    @apply block h-(--data-still-height,auto)! w-full;
   }
 
   .data-still [data-still="wide"],
-  .data-still [data-still="phone"] {
+  .data-still :is([data-still="phone"], [data-still="compact-phone"]) {
     @apply hidden;
   }
 
@@ -260,6 +260,29 @@
 
     .data-still svg {
       height: 100%;
+    }
+  }
+
+  @media (width < 40rem) {
+    .data-demo .data-paper,
+    .data-demo[data-reserving] .data-paper {
+      --data-chart-room: var(--data-phone-height);
+      --data-still-height: var(--data-phone-height);
+      display: grid;
+      min-height: 0;
+    }
+
+    .data-demo :is(.data-chart, .data-still) {
+      grid-area: 1 / 1;
+      height: var(--data-phone-height);
+    }
+
+    .data-still [data-still="phone"] {
+      display: none;
+    }
+
+    .data-still [data-still="compact-phone"] {
+      display: block;
     }
   }
 }

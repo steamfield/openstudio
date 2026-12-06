@@ -1,5 +1,7 @@
 /** Checks the real tables island's still and player when its renderer chunk fails to load. */
 
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
