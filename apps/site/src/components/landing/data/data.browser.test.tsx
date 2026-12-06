@@ -18,6 +18,8 @@ import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   DATA_EDITED_CSV,
+  DATA_EDITS,
+  DATA_PICK,
   DATA_SAMPLE_CSV,
   DATA_SCRIPT,
   DATA_SOURCE,
@@ -27,7 +29,13 @@ import {
 } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import { holdClock, playUntil, region } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  holdClock,
+  playUntil,
+  recordBarCaptions,
+  region,
+} from '../../../test/landing-demo';
 import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { DataDemo } from './DataDemo';
 import { endData, pickedChart, readPaste } from './data-state';
@@ -542,5 +550,455 @@ describe('the data demo', () => {
         '/app/#/new/find?q=US%20electricity%20generation%20by%20source',
       ],
     ]);
+  });
+});
+
+/** A stacked island waiting off screen, with room to scroll its stage into view. */
+async function dockedDemo(width = 375, height = 812) {
+  await page.viewport(width, height);
+  onTestFinished(async () => {
+    await page.viewport(1280, 900);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  browserMatches('(pointer: coarse)', true);
+  holdClock();
+  await render(
+    <>
+      <div style={{ height: 900 }} />
+      <section aria-label="Docked data" style={{ paddingInline: 20 }}>
+        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+      </section>
+      <div style={{ height: 900 }} />
+    </>,
+  );
+  const demo = region('Docked data');
+  const controls = width < 1024 ? demo.getByRole('group', { name: 'Demo controls' }) : demo;
+  await expect.element(controls.getByRole('button', { name: 'Pause demo' })).toBeInTheDocument();
+  await expect.poll(() => seen(demo).text).toBe('');
+  return demo;
+}
+
+/**
+ * Returns the bar's stage with the one sanctioned structural read: the bar is
+ * last in the stage's block, which has no role of its own before a chart draws.
+ * @throws {Error} The bar has no parent block.
+ */
+function stageOf(bar: Locator): HTMLElement {
+  const stage = bar.element().parentElement;
+  if (!stage) throw new Error('Demo controls has no stage block.');
+  return stage;
+}
+
+/** Scrolls the drawn chart into view, using its stage before it draws, without reader input. */
+function viewStage(demo: Locator): void {
+  const drawing = chart(demo).query();
+  const target = drawing
+    ? chartSvg(drawing)
+    : stageOf(demo.getByRole('group', { name: 'Demo controls' }));
+  window.scrollBy({ top: target.getBoundingClientRect().top - 80, behavior: 'instant' });
+}
+
+/** Waits for the browser's real visibility observation before stepping the held clock. */
+function stageOutsideViewport(stage: Element): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.at(-1)?.isIntersecting !== false) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(stage);
+    onTestFinished(() => observer.disconnect());
+  });
+}
+
+/** Waits for a painted observation with at least half the island or viewport visible. */
+function islandHalfInViewport(island: Element): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries.at(-1);
+      if (!entry?.isIntersecting) return;
+      if (entry.intersectionRatio < 0.5 && entry.intersectionRect.height < window.innerHeight / 2)
+        return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(island);
+    onTestFinished(() => observer.disconnect());
+  });
+}
+
+/** A field's initial caption and each prefix of the script's typed text. */
+function fieldCaptions(label: string, text: string): string[] {
+  return [`${label}: `, ...Array.from(text, (_, index) => `${label}: ${text.slice(0, index + 1)}`)];
+}
+
+/** The rendered suggestions list's height, including its reserved room. */
+function suggestionsHeight(demo: Locator): number {
+  return demo
+    .getByRole('list', { name: 'Suggested for your data', includeHidden: true })
+    .element()
+    .getBoundingClientRect().height;
+}
+
+describe('the stacked data demo', () => {
+  test('remeasures natural suggestion height at a different docked width through Replay', async () => {
+    const demo = await dockedDemo();
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
+    viewStage(demo);
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    const narrowHeight = list.element().getBoundingClientRect().height;
+    await page.viewport(812, 812);
+    const block = list.element();
+    const minimum = block.style.minHeight;
+    block.style.minHeight = '';
+    const naturalHeight = block.getBoundingClientRect().height;
+    block.style.minHeight = minimum;
+    expect(naturalHeight).toBeLessThan(narrowHeight);
+    bar.getByRole('button', { name: 'Replay demo' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => seen(demo).text).toBe('');
+    expect(list.element().getBoundingClientRect().height).toBe(naturalHeight);
+    expect(seen(demo).suggestions).toEqual(
+      SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: false })),
+    );
+  });
+
+  test('releases the empty placeholder when the reader taps the paste box while waiting', async () => {
+    const demo = await dockedDemo();
+    const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
+    expect(list.element().getBoundingClientRect().height).toBeGreaterThan(1);
+    await expect.element(list).toHaveAttribute('aria-hidden', 'true');
+    expect(list.element().inert).toBe(true);
+    await userEvent.click(demo.getByRole('textbox', { name: 'Paste a table', exact: true }));
+    await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+    expect({
+      height: list.element().getBoundingClientRect().height,
+      hidden: list.element().getAttribute('aria-hidden'),
+      inert: list.element().inert,
+      visibility: getComputedStyle(list.element()).visibility,
+      text: seen(demo).text,
+      suggestions: seen(demo).suggestions,
+    }).toEqual({
+      height: 1,
+      hidden: null,
+      inert: false,
+      visibility: 'visible',
+      text: '',
+      suggestions: [],
+    });
+  });
+
+  test.each([
+    375, 1280,
+  ])('suggestions start their entrance at zero opacity when the sample lands at %ipx', async (width) => {
+    document.documentElement.setAttribute('data-motion-ready', '');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    const demo = await dockedDemo(width);
+    const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
+    if (width === 375) {
+      await expect
+        .poll(() =>
+          list
+            .getByRole('listitem', { includeHidden: true })
+            .elements()
+            .map((row) => getComputedStyle(row).opacity),
+        )
+        .toEqual(['1', '1', '1']);
+    }
+    let arrival: { names: (string | null)[]; opacities: string[] } | null = null;
+    const observer = new MutationObserver(() => {
+      if (arrival || seen(demo).text !== DATA_SAMPLE_CSV) return;
+      arrival = {
+        names: list
+          .getByRole('button', { includeHidden: true })
+          .elements()
+          .map((button) => button.textContent),
+        opacities: list
+          .getByRole('listitem', { includeHidden: true })
+          .elements()
+          .map((row) => getComputedStyle(row).opacity),
+      };
+    });
+    observer.observe(demo.getByRole('tabpanel', { name: 'Paste a table' }).element(), {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    onTestFinished(() => observer.disconnect());
+    if (width === 375) viewStage(demo);
+    else demo.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return arrival;
+      })
+      .not.toBeNull();
+    expect(arrival).toEqual({ names: ['Bar', 'Column', 'Donut'], opacities: ['0', '0', '0'] });
+  });
+
+  test('docks its only control inside the chart block and reserves the sample suggestions at the start', async () => {
+    const demo = await dockedDemo();
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    const stage = stageOf(bar);
+    await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeInTheDocument();
+    expect(
+      demo
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => bar.element().contains(button)),
+    ).toEqual([true]);
+    expect(stage.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      demo
+        .getByRole('list', { name: 'Suggested for your data', includeHidden: true })
+        .element()
+        .getBoundingClientRect().bottom,
+    );
+    const startHeight = suggestionsHeight(demo);
+    viewStage(demo);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return seen(demo).text;
+      })
+      .toBe(DATA_SAMPLE_CSV);
+    expect(seen(demo).suggestions).toEqual(
+      SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: false })),
+    );
+    expect(suggestionsHeight(demo)).toBe(startHeight);
+  });
+
+  test('shows every script caption in order and keeps the chart top fixed throughout a full docked run', async () => {
+    const demo = await dockedDemo();
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    const recorder = recordBarCaptions(bar);
+    onTestFinished(recorder.stop);
+    const stage = stageOf(demo.getByRole('group', { name: 'Demo controls' }));
+    const offset = () =>
+      stage.getBoundingClientRect().top - demo.element().getBoundingClientRect().top;
+    const offsets = [offset()];
+    const observer = new MutationObserver(() => offsets.push(offset()));
+    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    viewStage(demo);
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    expect(recorder.captions()).toEqual([
+      '',
+      'Use the sample table',
+      'Bar',
+      ...DATA_EDITS.flatMap(({ party, seats }) => [party, ...fieldCaptions(party, seats)]),
+      'Column',
+      DATA_PICK.name,
+      ...fieldCaptions('Title', DATA_TITLE),
+      ...fieldCaptions('Subtitle', DATA_SUBTITLE),
+      ...fieldCaptions('Source', DATA_SOURCE),
+      '',
+    ]);
+    expect([...new Set(offsets)]).toEqual([offsets[0]]);
+    expect(seen(demo)).toEqual({
+      tab: 'Paste a table',
+      text: DATA_EDITED_CSV,
+      columns: 'party is text, seats is a number',
+      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({
+        ...entry,
+        picked: entry.name === DATA_PICK.name,
+      })),
+      title: DATA_TITLE,
+      subtitle: DATA_SUBTITLE,
+      source: DATA_SOURCE,
+      chart: `Pie chart showing ${DATA_TITLE} with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)`,
+    });
+  });
+
+  test('waits while only the controls are in view and plays when the chart is half in view', async () => {
+    const demo = await dockedDemo();
+    const stage = stageOf(demo.getByRole('group', { name: 'Demo controls' }));
+    window.scrollBy({
+      top: stage.getBoundingClientRect().top - window.innerHeight - 1,
+      behavior: 'instant',
+    });
+    await expect
+      .poll(
+        () =>
+          demo.getByRole('tab', { name: 'Paste a table' }).element().getBoundingClientRect().top,
+      )
+      .toBeGreaterThanOrEqual(0);
+    await stageOutsideViewport(stage);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await islandHalfInViewport(demo.element());
+    expect(seen(demo)).toEqual({
+      tab: 'Paste a table',
+      text: '',
+      columns: null,
+      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: false })),
+      title: null,
+      subtitle: null,
+      source: null,
+      chart: null,
+    });
+    await expect
+      .element(demo.getByRole('list', { name: 'Suggested for your data' }))
+      .not.toBeInTheDocument();
+    expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    viewStage(demo);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return seen(demo).text;
+      })
+      .toBe(DATA_SAMPLE_CSV);
+  });
+
+  test('keeps the phone bar at the viewport bottom with a full press target and no sideways scroll', async () => {
+    const demo = await dockedDemo(360, 640);
+    viewStage(demo);
+    await playUntil(chart(demo));
+    const drawing = chartSvg(chart(demo).element());
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    await expect.poll(() => bar.element().getBoundingClientRect().bottom).toBe(window.innerHeight);
+    expect(drawing.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    expect(drawing.getBoundingClientRect().top).toBeLessThan(window.innerHeight);
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+    expect(
+      bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  });
+
+  test.each([
+    { kind: 'empty', text: '', message: 'Paste a table to see how each column reads.' },
+    {
+      kind: 'refused',
+      text: 'party,seats\nGreens,41,extra',
+      message: 'Row 2 has 3 values and the header has 2 columns.',
+    },
+  ])('releases the reserved space and chart after the reader takes over with an $kind paste', async ({
+    text,
+    message,
+  }) => {
+    const demo = await dockedDemo();
+    viewStage(demo);
+    await playUntil(chart(demo));
+    const reserved = suggestionsHeight(demo);
+    const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
+    box.element().focus();
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+    await userEvent.keyboard(text || '{Backspace}');
+    await expect.element(demo.getByText(message, { exact: true })).toBeVisible();
+    await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+    expect(suggestionsHeight(demo)).toBeLessThan(reserved);
+    expect(seen(demo)).toEqual({
+      tab: 'Paste a table',
+      text,
+      columns: null,
+      suggestions: [],
+      title: null,
+      subtitle: null,
+      source: null,
+      chart: null,
+    });
+    await expect.element(chart(demo)).not.toBeInTheDocument();
+  });
+
+  test('hides the bar on Search mid-run and offers Replay on returning to Paste', async () => {
+    const demo = await dockedDemo();
+    viewStage(demo);
+    await playUntil(chart(demo));
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    demo.getByRole('tab', { name: 'Search public data' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(demo.getByRole('tabpanel', { name: 'Search public data' })).toBeVisible();
+    await expect.element(bar).not.toBeInTheDocument();
+    expect(demo.getByRole('button', { name: /^(Pause|Play|Replay) demo$/ }).elements()).toEqual([]);
+    demo.getByRole('tab', { name: 'Paste a table' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+    viewStage(demo);
+    bar.getByRole('button', { name: 'Replay demo' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => seen(demo).text).toBe('');
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    expect(seen(demo).text).toBe(DATA_EDITED_CSV);
+    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual([
+      DATA_TITLE,
+      DATA_SUBTITLE,
+      DATA_SOURCE,
+    ]);
+  });
+
+  test('finishes a run when widened and keeps Replay without reserved space when stacked again', async () => {
+    const demo = await dockedDemo();
+    viewStage(demo);
+    await playUntil(chart(demo));
+    const bar = demo.getByRole('group', { name: 'Demo controls' });
+    const stage = stageOf(bar);
+    await expect.element(bar).toBeVisible();
+    await page.viewport(1280, 900);
+    await expect
+      .poll(() => ({
+        position: getComputedStyle(stage).position,
+        top: getComputedStyle(stage).top,
+      }))
+      .toEqual({ position: 'sticky', top: '24px' });
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+    await expect
+      .element(chart(demo))
+      .toHaveAccessibleName(
+        `Pie chart showing ${DATA_TITLE} with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)`,
+      );
+    expect(seen(demo)).toEqual({
+      tab: 'Paste a table',
+      text: DATA_EDITED_CSV,
+      columns: 'party is text, seats is a number',
+      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({
+        ...entry,
+        picked: entry.name === DATA_PICK.name,
+      })),
+      title: DATA_TITLE,
+      subtitle: DATA_SUBTITLE,
+      source: DATA_SOURCE,
+      chart: `Pie chart showing ${DATA_TITLE} with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)`,
+    });
+    const columns = demo.getByText('party is text, seats is a number', { exact: true });
+    const naturalHeight = columns.element().getBoundingClientRect().height;
+    await page.viewport(375, 812);
+    await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+    expect(
+      demo
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => bar.element().contains(button)),
+    ).toEqual([true]);
+    expect(columns.element().getBoundingClientRect().height).toBe(naturalHeight);
+  });
+
+  test('keeps the laptop control beside the tabs without reserving suggestions', async () => {
+    browserMatches('(pointer: coarse)', false);
+    holdClock();
+    await render(
+      <section aria-label="Laptop data">
+        <DataDemo timing={QUICK} />
+      </section>,
+    );
+    const demo = region('Laptop data');
+    await expect.poll(() => seen(demo).text).toBe('');
+    await expect
+      .element(demo.getByRole('group', { name: 'Demo controls' }))
+      .not.toBeInTheDocument();
+    const control = demo
+      .getByRole('button', { name: 'Pause demo' })
+      .element()
+      .getBoundingClientRect();
+    const tabs = demo
+      .getByRole('tablist', { name: 'Ways to start' })
+      .element()
+      .getBoundingClientRect();
+    expect(control.top).toBeLessThan(tabs.bottom);
+    expect(control.left).toBeGreaterThanOrEqual(tabs.right);
+    const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
+    expect(list.element().getBoundingClientRect().height).toBe(1);
+    expect(list.getByRole('button', { includeHidden: true }).elements()).toEqual([]);
   });
 });
