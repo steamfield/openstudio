@@ -4,13 +4,10 @@
  * dragging the frame's right edge (a slider, so the keyboard moves it too).
  * OpenChart lays the chart out again at each width.
  *
- * On a fine pointer with motion on, the demo pointer plays PUBLISH_SCRIPT once
- * the frame is half in view: a pause on Desktop, Tablet, Phone, a slow drag of
- * the edge out through the widths between, then back to Desktop. On a coarse
- * pointer the frame rests until the reader presses Play. Elsewhere (reduced
- * motion) the frame rests at the widest preview that fits the column without
- * scaling, which is Desktop, scaled to fit, wherever the column is wider than
- * Phone and Tablet.
+ * With motion on, the pointer or tap ring plays the presets once the frame
+ * is half in view, dragging the edge where there is room. A column narrower
+ * than Desktop finishes at its resting preset; a wider column finishes at
+ * Desktop. Reduced motion rests at the widest preset that fits the column.
  *
  * Server render, before hydration and without JavaScript: the static Desktop
  * SVG (children), scaled to the column, with no toggle. If the live chart fails
@@ -21,12 +18,14 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { PUBLISH_SCRIPT, PUBLISH_SCRIPT_NO_EDGE } from '../../../landing/publish';
+import { publishScript } from '../../../landing/publish';
 import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   COARSE_POINTER_QUERY,
@@ -35,6 +34,7 @@ import {
   DemoPointer,
   useDemoPointer,
 } from '../../shared/demo-pointer';
+import { watchReaderInput } from '../../shared/demo-pointer/controller';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
@@ -51,6 +51,7 @@ import {
 /** One width the toggle offers, from core's `SIZE_PRESETS`, with the chart's height there. */
 export type FrameWidth = StageWidth & { id: string; label: string };
 
+/** The chart, width presets and accessible labels for one publish frame. */
 export type PublishFrameProps = {
   project: StudioProject;
   /** The widths, narrowest first, as the editor's Size control lists them. */
@@ -79,7 +80,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-/** The frame, its width toggle, readout and edge, and the live chart. */
+/**
+ * The frame, its width toggle, readout and edge, and the live chart.
+ * @throws {Error} No preview widths were supplied.
+ */
 export function PublishFrame({
   project,
   widths,
@@ -110,6 +114,8 @@ export function PublishFrame({
   // The edge sits beside the frame, so the frame has the stage less the edge.
   const room = available === null ? null : available - (edge ? edgePx : 0);
   const resting = room === null ? largest : widestFitting(widths, room);
+  const endWidth = available !== null && available < largest.width ? resting.width : largest.width;
+  const endLabel = widths.find((option) => option.width === endWidth)?.label ?? largest.label;
   const width = chosen ?? resting.width;
   const preset = widths.find((option) => option.width === width);
   const zoom = fitZoom(width, room);
@@ -127,10 +133,26 @@ export function PublishFrame({
     if (start) setChosen(clamp(Math.round(start.width + offset), narrowest.width, widest));
   };
 
+  // The player keeps its initial script, including its drag target, through a resize.
+  const scriptEdge = useRef<boolean | null>(null);
+  if (available !== null) scriptEdge.current ??= edge;
+  const readerOwned = useRef(false);
+  useLayoutEffect(() => {
+    const root = frame.current;
+    if (root)
+      return watchReaderInput(root, () => {
+        readerOwned.current = true;
+      });
+  }, []);
+
   const handlers: DemoHandlers = {
-    // The script starts and ends at Desktop, the width the server renders, in any column.
-    reset: () => setChosen(largest.width),
-    showEnd: () => setChosen(largest.width),
+    reset: () => {
+      readerOwned.current = false;
+      setChosen(largest.width);
+    },
+    showEnd: () => {
+      setChosen(endWidth);
+    },
     drag: ({ x, complete }) => {
       dragStart.current ??= { width: shownWidth(), x: 0 };
       dragTo(x);
@@ -138,9 +160,20 @@ export function PublishFrame({
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(frame, edge ? PUBLISH_SCRIPT : PUBLISH_SCRIPT_NO_EDGE, handlers, {
-    label: 'publish',
-  });
+  const player = useDemoPointer(
+    frame,
+    publishScript(scriptEdge.current ?? false, endLabel),
+    handlers,
+    {
+      label: 'publish',
+      dock: { stageRef: stage, docked: available === null ? null : false },
+    },
+  );
+  // A timeline keeps its initial targets. Finish at the current width after a resize,
+  // but leave the reader's own selection alone when their input ended the run.
+  useEffect(() => {
+    if (player.status === 'done' && !readerOwned.current) setChosen(endWidth);
+  }, [player.status, endWidth]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -205,7 +238,7 @@ export function PublishFrame({
           <div className="publish-device" style={{ width: `${width}px`, zoom }}>
             <div ref={host} className="publish-chart" />
           </div>
-          {controls && edge ? (
+          {controls && (edge || (player.playing && scriptEdge.current)) ? (
             <div
               role="slider"
               tabIndex={0}

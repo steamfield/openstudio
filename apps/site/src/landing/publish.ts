@@ -90,3 +90,10 @@ export const PUBLISH_SCRIPT: readonly DemoStep[] = [
 
 /** The beat where the column is too narrow for the edge (a phone): the presets alone. */
 export const PUBLISH_SCRIPT_NO_EDGE: readonly DemoStep[] = [...PRESET_BEATS, ...BACK_TO_DESKTOP];
+
+/** The preset and optional drag beats, finishing at the column's resting preset. */
+export function publishScript(edge: boolean, endLabel: string): readonly DemoStep[] {
+  const script = edge ? PUBLISH_SCRIPT : PUBLISH_SCRIPT_NO_EDGE;
+  if (endLabel === 'Desktop') return script;
+  return [...script.slice(0, -2), click({ role: 'radio', name: endLabel }), settle()];
+}

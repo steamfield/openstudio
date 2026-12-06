@@ -2,9 +2,9 @@
  * The publish frame in Chromium, with the real chart drawn through
  * `mountVisualization`: the width radios redraw the chart at each preset, the
  * frame's edge drags (or steps from the keyboard) to any width between Phone
- * and the column, and the demo pointer's script walks Tablet, Phone, a drag of
- * the edge and back to Desktop. Reduced motion leaves the frame to the reader;
- * a coarse pointer autoplays the script's beats on a held clock. The
+ * and the column. The script walks the presets and drags where the edge fits,
+ * finishing at Desktop in a wide column or the resting preset in a narrow one.
+ * Reduced motion leaves the frame to the reader; pointer runs use a held clock. The
  * live chart waits for the section's reveal entrance, with the static fallback
  * shown until then.
  */
@@ -82,6 +82,30 @@ function checked(label = MAIN): boolean[] {
     .radios.elements()
     .map((radio) => (radio as HTMLInputElement).checked);
 }
+
+/** The frame's complete visible width state, including its effective zoom. */
+async function widthState(label = MAIN) {
+  const { readout, chart, edge } = frame(label);
+  const width = await chartWidth(label);
+  const drawnWidth = chartSvg(chart.element()).getBoundingClientRect().width;
+  return {
+    readout: readout.element().textContent,
+    checked: checked(label),
+    width,
+    drawnWidth,
+    zoom: drawnWidth / width,
+    edge: edge.query() ? edgeValues(label) : null,
+  };
+}
+
+const PHONE_STATE = {
+  readout: 'Phone, 320 px wide',
+  checked: [true, false, false],
+  width: 320,
+  drawnWidth: 320,
+  zoom: 1,
+  edge: null,
+};
 
 /** The edge's slider values: its least, greatest and current width. */
 function edgeValues(label = MAIN) {
@@ -229,38 +253,116 @@ describe('the publish frame', () => {
   });
 
   it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
-    await page.viewport(390, 844);
+    await page.viewport(375, 812);
     preferReducedMotion();
     await render(<Frame />);
-    const { readout, chart, edge } = frame();
-    await expect.poll(() => chartWidth()).toBe(320);
-    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
-    expect(checked()).toEqual([true, false, false]);
-    // No room to drag beside a phone-width frame, so no edge takes any.
-    expect(edge.query()).toBeNull();
-    // Drawn at zoom 1: the chart takes the 320 px it was laid out at.
-    expect(chartSvg(chart.element()).getBoundingClientRect().width).toBe(320);
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
   });
 
-  it('on a phone autoplays the presets without dragging an edge', async () => {
-    await page.viewport(390, 844);
-    browserMatches(COARSE_POINTER_QUERY, true);
+  it.each([
+    true,
+    false,
+  ])('on a phone autoplays the presets and ends in the reduced-motion resting state (coarse pointer: %s)', async (coarse) => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, coarse);
     holdClock();
     await render(<Frame />);
     const { region } = frame();
     await expect.element(frame().readout).toHaveTextContent('Desktop, 1280 px wide');
     const shown = recordReadouts();
-    // A step that failed would log and jump to the end state, which is Desktop too.
     const error = vi.spyOn(console, 'error');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
-    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(error).not.toHaveBeenCalled();
-    expect(shown).toEqual([
-      'Desktop, 1280 px wide',
-      'Tablet, 768 px wide',
-      'Phone, 320 px wide',
-      'Desktop, 1280 px wide',
-    ]);
+    expect(shown).toEqual(['Desktop, 1280 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+  });
+
+  it.each([
+    { from: 375, to: 1440, end: 'Desktop, 1280 px wide', width: 1280 },
+    { from: 1440, to: 375, end: 'Phone, 320 px wide', width: 320 },
+  ])('crossing from $from to $to mid-run ends in the new column’s resting state', async ({
+    from,
+    to,
+    end,
+    width,
+  }) => {
+    await page.viewport(from, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Frame />);
+    const { region, readout, edge } = frame();
+    const error = vi.spyOn(console, 'error');
+    await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
+    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
+    if (from === 1440) await expect.element(edge).toBeVisible();
+    const pause = region.getByRole('button', { name: 'Pause demo' });
+    (pause.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await page.viewport(to, 812);
+    const play = region.getByRole('button', { name: 'Play demo' });
+    (play.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.poll(() => chartWidth()).toBe(width);
+    await expect.element(readout).toHaveTextContent(end);
+    expect(error).not.toHaveBeenCalled();
+    const completed = await widthState();
+
+    // The same island without a player supplies the resting state at the new width.
+    vi.useRealTimers();
+    vi.mocked(window.matchMedia).mockRestore();
+    preferReducedMotion();
+    await render(<Frame label="Resting preview" />);
+    await expect.poll(() => chartWidth('Resting preview')).toBe(width);
+    await expect.poll(() => widthState('Resting preview')).toEqual(completed);
+    if (to === 375) expect(completed).toEqual(PHONE_STATE);
+  });
+
+  it('a reader taking over a narrow run keeps their selected preset', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Frame />);
+    const { region, readout } = frame();
+    await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
+    (region.getByRole('radio', { name: 'Tablet' }).element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
+    await expect.poll(() => chartWidth()).toBe(768);
+    expect(checked()).toEqual([false, true, false]);
+
+    (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+  });
+
+  it('turning on reduced motion mid-run shows the narrow column’s resting state', async () => {
+    await page.viewport(375, 812);
+    const original = window.matchMedia.bind(window);
+    const motion = original('all');
+    let enabled = true;
+    Object.defineProperty(motion, 'matches', { get: () => enabled });
+    const preference = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) =>
+        query === '(prefers-reduced-motion: no-preference)'
+          ? motion
+          : original(query === COARSE_POINTER_QUERY ? 'all' : query),
+      );
+    onTestFinished(() => preference.mockRestore());
+    holdClock();
+    await render(<Frame />);
+    const { region, readout } = frame();
+    await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
+    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
+    await expect.element(region.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    enabled = false;
+    motion.dispatchEvent(new Event('change'));
+    await expect.element(region.getByRole('button', { name: /demo$/ })).not.toBeInTheDocument();
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
   });
 
   it('shows the static fallback until the section’s entrance ends, then draws the chart', async () => {
