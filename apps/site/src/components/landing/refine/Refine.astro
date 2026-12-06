@@ -13,13 +13,14 @@ import SectionHead from '../../shared/SectionHead.astro';
 import { demoStills } from '../../shared/demo-stills';
 import { RefineDemo } from './RefineDemo';
 import { compactSpec } from './compact-spec';
+import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
 import { refineEnd } from './refine-states';
 import '../../shared/chart-fonts';
 
 const { project } = refineEnd().history;
 const stills = demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
   id,
-  svg: staticSvg(id === 'narrow' ? { ...project, spec: compactSpec(specFor(project), REFINE_PHONE_HEIGHT) } : project, { width, height: id === 'narrow' ? REFINE_CHART_SIZES.phone : height, idPrefix: `refine-${id}` }),
+  svg: staticSvg(id === 'narrow' ? { ...project, spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)) } : project, { width, height: id === 'narrow' ? REFINE_CHART_SIZES.phone : height, idPrefix: `refine-${id}` }),
 }));
 ---
 

@@ -37,6 +37,7 @@ import {
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
+import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
@@ -61,7 +62,9 @@ function Island({ label }: { label: string }) {
           const project = annotateEnd().history.project;
           const compact = {
             ...project,
-            spec: compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null),
+            spec: legendForEndLabels(
+              compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null),
+            ),
           };
           return (
             <div

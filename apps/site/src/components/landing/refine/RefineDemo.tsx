@@ -23,6 +23,7 @@ import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
 import { type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
 import type { PartTarget, TargetBox } from '../../shared/part-targets';
+import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
@@ -70,7 +71,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const chartSelection = useRef<string | null>(null);
 
   const mainSpec = useMemo(
-    () => (phone ? compact(REFINE_PHONE_HEIGHT) : spec),
+    () => (phone ? legendForEndLabels(compact(REFINE_PHONE_HEIGHT)) : spec),
     [phone, compact, spec],
   );
   const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {

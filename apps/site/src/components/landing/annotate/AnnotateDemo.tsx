@@ -27,6 +27,7 @@ import { DemoDesk } from '../../shared/DemoDesk';
 import { undoLabel } from '../../shared/demo-history';
 import { COARSE_POINTER_QUERY, type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
 import type { PartTarget } from '../../shared/part-targets';
+import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
@@ -77,7 +78,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   });
 
   const mainSpec = useMemo(
-    () => (phone ? compact(ANNOTATE_PHONE_HEIGHT) : spec),
+    () => (phone ? legendForEndLabels(compact(ANNOTATE_PHONE_HEIGHT)) : spec),
     [phone, compact, spec],
   );
   const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {

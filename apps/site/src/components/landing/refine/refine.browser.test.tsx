@@ -36,6 +36,7 @@ import {
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
+import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
 import { PINNED_KEYBOARD_SETTLE_MS } from '../../shared/pinned-chart/pinned-focus';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { compactSpec } from './compact-spec';
@@ -59,7 +60,10 @@ const END_PANEL = {
 const STILL = demoStills(REFINE_CHART_SIZES.drawn)
   .map(({ id, width, height }) => {
     const project = refineEnd().history.project;
-    const compact = { ...project, spec: compactSpec(specFor(project), REFINE_PHONE_HEIGHT) };
+    const compact = {
+      ...project,
+      spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)),
+    };
     return `<div data-still="${id}">${staticSvg(id === 'narrow' ? compact : project, { width, height: id === 'narrow' ? REFINE_PHONE_HEIGHT : height })}</div>`;
   })
   .join('');
