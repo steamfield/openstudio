@@ -498,6 +498,8 @@ describe('the publish frame', () => {
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
     const shown = recordReadouts();
     const sliders = recordSliders();
+    // The toolbar is measured again at the new width before its control returns.
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
