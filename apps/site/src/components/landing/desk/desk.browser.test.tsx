@@ -1589,9 +1589,10 @@ describe('the pinned hero chart', () => {
     await expect.element(pinnedChart()).not.toBeVisible();
     scrollTabsTo(desk, 282);
     await expect.element(pinnedChart()).toBeVisible();
+    // The page's height carries a fraction, so an instant scroll lands within a pixel.
     expect(
       desk.getByRole('tab', { name: 'Chart type' }).element().getBoundingClientRect().top,
-    ).toBe(282);
+    ).toBeCloseTo(282, 0);
     await page.viewport(1280, 900);
     desk.element().style.width = '900px';
     await expect.element(pinnedChart()).not.toBeInTheDocument();
