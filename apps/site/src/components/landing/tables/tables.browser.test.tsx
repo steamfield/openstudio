@@ -144,13 +144,13 @@ describe('the tables demo', () => {
     // The header is pressed twice, while the bar shows the same chip throughout.
     expect(recording.captions()).toEqual([
       '',
-      'Search: ',
-      'Search: f',
-      'Search: fo',
-      'Search: fos',
-      'Search: foss',
-      'Search: fossi',
-      'Search: fossil',
+      'Search',
+      'Search f',
+      'Search fo',
+      'Search fos',
+      'Search foss',
+      'Search fossi',
+      'Search fossil',
       'Sort by 2024',
       '',
     ]);
@@ -197,7 +197,7 @@ describe('the tables demo', () => {
         bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
       ).toBeGreaterThanOrEqual(44);
     };
-    for (const caption of ['Search: fossil', 'Sort by 2024']) {
+    for (const caption of ['Search fossil', 'Sort by 2024']) {
       await expect
         .poll(async () => {
           await vi.advanceTimersByTimeAsync(25);
@@ -260,7 +260,7 @@ describe('the tables demo', () => {
         await vi.advanceTimersByTimeAsync(25);
         return recording.captions().at(-1);
       })
-      .toBe('Search: fo');
+      .toBe('Search fo');
     island.getByRole('button', { name: 'Pause demo' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();

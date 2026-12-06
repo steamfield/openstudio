@@ -413,8 +413,10 @@ describe('the stacked annotate desk', () => {
       '',
       'Highlight Amazon',
       'Add a note at Amazon’s 2024 value',
-      'Text: ',
-      ...Array.from(NOTE_TEXT, (_, index) => `Text: ${NOTE_TEXT.slice(0, index + 1)}`),
+      'Text',
+      ...Array.from(NOTE_TEXT, (_, index) => `Text ${NOTE_TEXT.slice(0, index + 1)}`).filter(
+        (value) => !value.endsWith(' '),
+      ),
       'Drag the note to open space',
       '',
     ]);

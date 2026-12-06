@@ -647,7 +647,12 @@ function islandHalfInViewport(island: Element): Promise<void> {
 
 /** A field's initial caption and each prefix of the script's typed text. */
 function fieldCaptions(label: string, text: string): string[] {
-  return [`${label}: `, ...Array.from(text, (_, index) => `${label}: ${text.slice(0, index + 1)}`)];
+  return [
+    `${label}`,
+    ...Array.from(text, (_, index) => `${label} ${text.slice(0, index + 1)}`).filter(
+      (value) => !value.endsWith(' '),
+    ),
+  ];
 }
 
 /** The rendered suggestions list's height, including its reserved room. */
@@ -825,7 +830,7 @@ describe('the stacked data demo', () => {
       '',
       'Use the sample table',
       'Bar',
-      ...DATA_EDITS.flatMap(({ party, seats }) => [party, ...fieldCaptions(party, seats)]),
+      ...DATA_EDITS.flatMap(({ party, seats }) => fieldCaptions(party, seats)),
       'Column',
       DATA_PICK.name,
       ...fieldCaptions('Title', DATA_TITLE),

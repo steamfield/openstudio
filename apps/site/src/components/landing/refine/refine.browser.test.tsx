@@ -677,14 +677,16 @@ describe('the stacked refine desk', () => {
     expect(recorded.captions()).toEqual([
       '',
       'Select the title',
-      'Title: ',
-      ...Array.from(REFINE_TITLE, (_, index) => `Title: ${REFINE_TITLE.slice(0, index + 1)}`),
+      'Title',
+      ...Array.from(REFINE_TITLE, (_, index) => `Title ${REFINE_TITLE.slice(0, index + 1)}`).filter(
+        (value) => !value.endsWith(' '),
+      ),
       'Select the vertical axis',
-      'Y axis title: ',
+      'Y axis title',
       ...Array.from(
         REFINE_AXIS_TITLE,
-        (_, index) => `Y axis title: ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
-      ),
+        (_, index) => `Y axis title ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
+      ).filter((value) => !value.endsWith(' ')),
       '',
     ]);
     expect([...offsets]).toEqual([origin]);
