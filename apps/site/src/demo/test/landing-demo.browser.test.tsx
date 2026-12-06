@@ -5,7 +5,8 @@ import { render } from 'vitest-browser-react';
 import { loadMotionTools } from '../../scripts/motion/register';
 import { drag } from '..';
 import { gsapCursor } from '../player/cursor';
-import { holdClock, walkScript } from './landing-demo';
+import { readerControl } from './describe-demo';
+import { holdClock, recordFocusMoves, releaseClock, walkScript } from './landing-demo';
 
 function DragFixture() {
   const start = useRef({ x: 0, y: 0 });
@@ -89,15 +90,12 @@ async function clockCursor() {
   };
 }
 
-it('can hold a cursor animation on the frame clock before restoring real timers', async () => {
+it('finishes GSAP travel after releasing the frame clock in the same test', async () => {
   holdClock({ frames: true });
-  const { cursor, position } = await clockCursor();
+  const { cursor, target, controller, position } = await clockCursor();
   cursor.appear();
   expect(position()).toEqual({ x: 264, y: 180 });
-});
-
-it('finishes GSAP travel after the preceding test restores the frame clock', async () => {
-  const { cursor, target, controller, position } = await clockCursor();
+  await releaseClock();
   let landed = false;
   const travel = cursor.travelTo(target, 40, controller.signal).then(
     () => {
@@ -109,4 +107,87 @@ it('finishes GSAP travel after the preceding test restores the frame clock', asy
   );
   await expect.poll(() => ({ landed, ...position() })).toEqual({ landed: true, x: 75, y: 44 });
   await travel;
+});
+
+it('keeps a pointer-transparent fields control as a takeover candidate', async () => {
+  await render(
+    <section aria-label="Takeover candidates">
+      <button type="button" className="part-target" style={{ pointerEvents: 'none' }}>
+        Chart proxy
+      </button>
+      <fieldset style={{ pointerEvents: 'none' }}>
+        <legend>Fields</legend>
+        <input aria-label="Reader field" />
+      </fieldset>
+      <button type="button">Fallback action</button>
+    </section>,
+  );
+  const root = page.getByRole('region', { name: 'Takeover candidates' });
+  const candidate = readerControl({ root }, true);
+  expect({
+    name: candidate.getAttribute('aria-label'),
+    pointerEvents: getComputedStyle(candidate).pointerEvents,
+  }).toEqual({ name: 'Reader field', pointerEvents: 'none' });
+});
+
+it('skips a pointer-transparent script proxy without skipping reader fields', async () => {
+  await render(
+    <section aria-label="Script proxy">
+      <button type="button" style={{ pointerEvents: 'none' }}>
+        Script part
+      </button>
+      <button type="button">Reader action</button>
+    </section>,
+  );
+  const root = page.getByRole('region', { name: 'Script proxy' });
+  const proxies = [{ role: 'button', name: 'Script part', proxy: 'chart part' }];
+  expect(readerControl({ root }, true, proxies).textContent).toBe('Reader action');
+  expect(readerControl({ root }, false, proxies).textContent).toBe('Script part');
+});
+
+it.each([
+  { kind: 'synchronous', expected: [] },
+  { kind: 'unrestored', expected: ['Inside chart'] },
+  { kind: 'next frame', expected: ['Inside chart', 'Reader control'] },
+  { kind: 'outside', expected: ['Outside chart', 'Reader control'] },
+])('records the $kind SVG focus path', async ({ kind, expected }) => {
+  await render(
+    <>
+      <section aria-label="Focus recorder">
+        <button type="button" aria-label="Reader control">
+          Reader
+        </button>
+        <svg role="img" aria-label="Inside chart" tabIndex={-1}>
+          <title>Inside chart</title>
+        </svg>
+      </section>
+      <svg role="img" aria-label="Outside chart" tabIndex={-1}>
+        <title>Outside chart</title>
+      </svg>
+    </>,
+  );
+  const root = page.getByRole('region', { name: 'Focus recorder' });
+  const reader = root.getByRole('button', { name: 'Reader control' }).element();
+  const chart = page
+    .getByRole('img', { name: kind === 'outside' ? 'Outside chart' : 'Inside chart' })
+    .element();
+  if (!(reader instanceof HTMLElement) || !(chart instanceof SVGElement))
+    throw new Error('Missing focus controls');
+  reader.focus();
+  const recording = recordFocusMoves(root, reader);
+  onTestFinished(recording.stop);
+  chart.focus();
+  if (kind === 'next frame')
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        reader.focus();
+        resolve();
+      }),
+    );
+  else if (kind !== 'unrestored') reader.focus();
+  await Promise.resolve();
+  expect(recording.moves()).toEqual(expected);
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(
+    kind === 'unrestored' ? 'Inside chart' : 'Reader control',
+  );
 });

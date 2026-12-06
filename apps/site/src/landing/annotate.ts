@@ -4,6 +4,7 @@
  * words beside the chart. The island and the server render build the end
  * state from these, so they can't drift apart.
  */
+import { NOTE_DROP_ATTRIBUTES } from '../components/landing/annotate/note-drop';
 import type { ChartSizes } from '../demo/authoring';
 import { click, type DemoStep, drag, settle, type } from '../demo/authoring';
 import type { NoteOffset } from '../lib/studio-annotate';
@@ -46,7 +47,7 @@ export const NOTE_TEXT = '$638 billion, up 11%';
 export const NOTE_DROP: NoteOffset = { dx: -180, dy: -30 };
 
 /** How long the pointer's drag of the note takes, in milliseconds. */
-export const NOTE_DRAG_MS = 900;
+export const NOTE_DRAG_MS = 1400;
 
 /** The chart's source line. */
 export const ANNOTATE_SOURCE = {
@@ -78,7 +79,11 @@ export const annotateTargetName = {
  */
 export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'checkbox', name: annotateTargetName.highlight(ANNOTATE_SERIES) }),
+  click({
+    role: 'button',
+    name: annotateTargetName.highlight(ANNOTATE_SERIES),
+    proxy: 'chart part',
+  }),
   settle(),
   click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES), proxy: 'chart part' }),
   settle(),
@@ -96,8 +101,8 @@ export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
 /** Travel measured by the island against a zero-offset draw, in screen pixels. */
 export function measureNoteDrop(element: HTMLElement): { x: number; y: number } {
   const host = element.closest('.demo-stage')?.querySelector<HTMLElement>('.demo-live');
-  const x = Number(host?.dataset.noteDropX);
-  const y = Number(host?.dataset.noteDropY);
+  const x = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.x) ?? undefined);
+  const y = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.y) ?? undefined);
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new Error('The annotate note has no measured drop.');
   return { x, y };

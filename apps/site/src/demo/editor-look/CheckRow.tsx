@@ -22,6 +22,7 @@ export function CheckRow({
         type="checkbox"
         aria-label={`Highlight ${series}`}
         checked={checked}
+        disabled={inert}
         aria-disabled={inert || undefined}
         title={inert ? 'Try this in the editor.' : undefined}
         onClick={(event) => {

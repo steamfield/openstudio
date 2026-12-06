@@ -30,8 +30,6 @@ export type RefineFieldsProps = {
   draft: Draft | null;
   refusal: string | null;
   disabled: boolean;
-  /** Stacked fields use the same labelled control shape for text and Highlight. */
-  stacked: boolean;
   onDraft: (field: string, text: string) => void;
   onCommit: (field: string, text: string) => void;
   onHighlight: (series: string) => void;
@@ -44,7 +42,6 @@ export function RefineFields({
   draft,
   refusal,
   disabled,
-  stacked,
   onDraft,
   onCommit,
   onHighlight,
@@ -72,15 +69,15 @@ export function RefineFields({
         />
       ) : null}
       {selected.kind === 'series' ? (
-        <div className="demo-field">
-          {stacked ? <span className="demo-label">Highlight</span> : null}
+        <fieldset className="demo-field demo-fieldset">
+          <legend className="demo-label">Highlight</legend>
           <CheckRow
             series={selected.name}
             checked={highlightedSeries(project).includes(selected.name)}
             inert={disabled}
             onChange={() => onHighlight(selected.name)}
           />
-        </div>
+        </fieldset>
       ) : null}
     </div>
   );

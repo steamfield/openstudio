@@ -7,6 +7,7 @@ import {
   type DemoEntry,
   type DemoScript,
   type DemoStep,
+  type DemoTarget,
   type DemoTiming,
   resolveTarget,
 } from '..';
@@ -15,6 +16,7 @@ import {
   holdClock,
   playUntil,
   preferReducedMotion,
+  recordFocusMoves,
   walkScript,
 } from './landing-demo';
 import { FAST_TIMING } from './timing';
@@ -64,7 +66,11 @@ function focus(element: Element) {
   if (!(element instanceof HTMLElement)) throw new TypeError('Expected an HTML control.');
   element.focus();
 }
-function readerControl<State>(view: DemoView<State>, pointer: boolean): Element {
+export function readerControl(
+  view: { root: Locator },
+  pointer: boolean,
+  proxies: readonly DemoTarget[] = [],
+): Element {
   const controls = ['textbox', 'button', 'radio', 'slider', 'checkbox', 'link'].flatMap((role) =>
     view.root.getByRole(role).elements(),
   );
@@ -73,7 +79,15 @@ function readerControl<State>(view: DemoView<State>, pointer: boolean): Element 
       element instanceof HTMLElement &&
       !element.closest('[data-demo-control]') &&
       !element.hasAttribute('disabled') &&
-      (!pointer || getComputedStyle(element).pointerEvents !== 'none'),
+      (!pointer ||
+        getComputedStyle(element).pointerEvents !== 'none' ||
+        (!element.closest('.part-target') &&
+          !proxies.some((target) =>
+            view.root
+              .getByRole(target.role, { name: target.name, exact: true })
+              .elements()
+              .includes(element),
+          ))),
   );
   if (!control) throw new Error('The demo needs a live reader control for takeover.');
   return control;
@@ -246,11 +260,18 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
         else await press(view, 'Play');
         await expect.element(pointer(view)).toBeVisible();
-        const live = readerControl(view, takeover === 'click');
+        const live = readerControl(
+          view,
+          takeover === 'click',
+          steps.flatMap((step) => ('target' in step && step.target.proxy ? [step.target] : [])),
+        );
         if (takeover === 'key') {
           focus(live);
           await userEvent.keyboard('{Shift}');
         } else {
+          // A blocked fields panel must fail before a click can take over via
+          // its ancestor and make the field clickable on a browser retry.
+          expect(getComputedStyle(live).pointerEvents).not.toBe('none');
           const label =
             live instanceof HTMLInputElement && ['radio', 'checkbox'].includes(live.type)
               ? live.labels?.[0]
@@ -271,39 +292,10 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       await expect.element(control(view, 'Play')).toBeVisible();
       focus(control(view, 'Play').element());
       const active = document.activeElement;
-      const focusMoves: string[] = [],
-        navigations: string[] = [],
+      const focusRecord = recordFocusMoves(view.root, active);
+      const navigations: string[] = [],
         downloads: string[] = [];
       const scrolls: { x: number; y: number }[] = [];
-      const batch: Element[] = [];
-      const focused = () => {
-        const target = document.activeElement;
-        if (!target) return;
-        batch.push(target);
-        if (batch.length !== 1) return;
-        queueMicrotask(() => {
-          // OpenChart.select focuses its SVG before withoutFocusMove restores
-          // the reader's control synchronously. Permit only those exact pairs.
-          const chartSvgs = view.root
-            .getByRole('img')
-            .elements()
-            .map((image) => image.closest('svg'));
-          for (let index = 0; index < batch.length; index += 1) {
-            const element = batch[index];
-            if (
-              element instanceof SVGElement &&
-              chartSvgs.includes(element.closest('svg')) &&
-              batch[index + 1] === active &&
-              document.activeElement === active
-            ) {
-              index += 1;
-              continue;
-            }
-            focusMoves.push(element.getAttribute('aria-label') ?? element.tagName);
-          }
-          batch.length = 0;
-        });
-      };
       const clicked = (event: MouseEvent) => {
         const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
         if (anchor && !event.defaultPrevented) navigations.push(anchor.getAttribute('href') ?? '');
@@ -314,12 +306,11 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         downloads.push(blob instanceof Blob ? blob.type : 'MediaSource');
         return original(blob);
       });
-      document.addEventListener('focusin', focused);
       document.addEventListener('click', clicked);
       window.addEventListener('scroll', scrolled);
       onTestFinished(() => {
         blobs.mockRestore();
-        document.removeEventListener('focusin', focused);
+        focusRecord.stop();
         document.removeEventListener('click', clicked);
         window.removeEventListener('scroll', scrolled);
       });
@@ -331,7 +322,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         x: scrollX,
         y: scrollY,
         href: location.href,
-        focusMoves,
+        focusMoves: focusRecord.moves(),
         navigations,
         downloads,
         scrolls,

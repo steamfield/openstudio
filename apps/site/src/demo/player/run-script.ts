@@ -203,7 +203,10 @@ async function playStep(
         await cursor.pressDown(timing.pressMs / 2, signal, pressed);
         const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
         for (let frame = 1; frame <= frames; frame += 1) {
-          await clock.delay(scripted.ms / frames, signal);
+          // Integer deadlines preserve the duration when timers truncate fractions.
+          const previous = Math.round(((frame - 1) * scripted.ms) / frames);
+          const next = Math.round((frame * scripted.ms) / frames);
+          await clock.delay(next - previous, signal);
           const share = easeInOut(frame / frames);
           const x = by.x * share;
           const y = by.y * share;

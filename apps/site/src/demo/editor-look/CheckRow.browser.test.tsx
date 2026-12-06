@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
+import './editor-look.css';
 import { CheckRow } from './CheckRow';
 
 function Highlight({ inert = false, series = 'Acme' }: { inert?: boolean; series?: string }) {
@@ -34,14 +36,15 @@ it('toggles a checkbox through its visible series label and keyboard', async () 
     .toHaveTextContent('None');
 });
 
-it('keeps an inert checkbox focusable and unchanged on click and Space', async () => {
+it('keeps an inert checkbox disabled and unchanged on click and Space', async () => {
   const view = await render(<Highlight inert />);
   const group = view.getByRole('group', { name: 'Highlight' });
   const check = group.getByRole('checkbox', { name: 'Highlight Acme' });
   await expect.element(check).toHaveAttribute('aria-disabled', 'true');
   await expect.element(check).toHaveAttribute('title', 'Try this in the editor.');
   await userEvent.tab();
-  await expect.element(check).toHaveFocus();
+  await expect.element(check).toBeDisabled();
+  await expect.element(check).not.toHaveFocus();
   await userEvent.keyboard(' ');
   await expect.element(check).not.toBeChecked();
   await expect
@@ -69,6 +72,22 @@ it('labels a blank series visibly and lets its label toggle the checkbox', async
   await expect
     .element(view.getByRole('status', { name: 'Highlighted series' }))
     .toHaveTextContent('Blank series');
+});
+
+it('server-renders inert inputs as natively disabled checkboxes', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToString(<Highlight inert />);
+  const input = host.querySelector('input');
+  if (!(input instanceof HTMLInputElement)) throw new Error('Missing server checkbox');
+  expect({ disabled: input.disabled, checked: input.checked }).toEqual({
+    disabled: true,
+    checked: false,
+  });
+  input.click();
+  expect({ disabled: input.disabled, checked: input.checked }).toEqual({
+    disabled: true,
+    checked: false,
+  });
 });
 
 it('uses landing row styles while keeping the visible label interactive', async () => {

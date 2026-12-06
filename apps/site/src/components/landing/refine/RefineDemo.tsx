@@ -191,7 +191,6 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
           draft={draft}
           refusal={refusal}
           disabled={!hydrated}
-          stacked={docked}
           onDraft={refine.draft}
           onCommit={(field, text) => {
             refine.draft(field, text);

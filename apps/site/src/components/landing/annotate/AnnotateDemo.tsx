@@ -11,7 +11,7 @@
  * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
 
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
   bindField,
@@ -60,6 +60,7 @@ import {
 } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
 import { compactSpec } from './compact-spec';
+import { NOTE_DROP_ATTRIBUTES } from './note-drop';
 
 function fieldCall(project: StudioProject, key: string, text: string): OperationCall | null {
   const note = noteOf(project);
@@ -100,9 +101,18 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     annotate.apply((project) => {
       const highlighted = highlightedSeries(project);
       const alone = highlighted.length === 1 && highlighted[0] === series;
-      return alone ? (toggle ? highlightCall(null) : null) : highlightCall(series);
+      const call = alone ? (toggle ? highlightCall(null) : null) : highlightCall(series);
+      if (!call) annotate.clearDraft();
+      return call;
     });
-  const addNote = () => annotate.apply((project) => (noteOf(project) ? null : ADD_NOTE_CALL));
+  const addNote = () =>
+    annotate.apply((project) => {
+      if (noteOf(project)) {
+        annotate.clearDraft();
+        return null;
+      }
+      return ADD_NOTE_CALL;
+    });
   const dropNote = (offset: NoteOffset) =>
     annotate.apply((project) => {
       const note = noteOf(project);
@@ -121,7 +131,9 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const latestProject = useRef(history.project);
   useLayoutEffect(() => {
     latestProject.current = history.project;
-  });
+    hostRef.current?.removeAttribute(NOTE_DROP_ATTRIBUTES.x);
+    hostRef.current?.removeAttribute(NOTE_DROP_ATTRIBUTES.y);
+  }, [history.project]);
 
   const live = useLiveChart(hostRef, spec, {
     interaction: 'edit',
@@ -151,8 +163,8 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     {},
   );
 
-  // Automatic note placement has no authored offset. Compare it with an
-  // immediate zero-offset draw, as the old drag did, before measuring travel.
+  // Measure the destination label itself: the engine can clamp automatic
+  // placement and a native drag can also change the annotation's anchor.
   const dragOrigin = useRef<{
     project: StudioProject;
     id: string;
@@ -160,55 +172,98 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     scale: number;
   } | null>(null);
   const dragOffset = useRef<NoteOffset | null>(null);
-  const measuredProject = useRef<StudioProject | null>(null);
-  const prepareDrag = () => {
+  const reportedDragFailure = useRef(false);
+  const reportDragFailure = useCallback((reason: unknown) => {
+    if (reportedDragFailure.current) return;
+    reportedDragFailure.current = true;
+    console.error('The annotate demo could not preview its note drag.', reason);
+  }, []);
+  const prepareDrag = useCallback(() => {
     const mounted = chart.current;
     const host = hostRef.current;
     const project = latestProject.current;
     const note = noteOf(project);
     if (!mounted || !host || !note) return;
-    const noteElement = () =>
-      host.querySelector(`.oc-annotation-text[data-annotation-id="${CSS.escape(note.id)}"]`);
-    const before = noteElement()?.getBoundingClientRect();
-    if (!before) return;
-    const zero = runOperation(
-      project,
-      noteMoveCall(project, note.id, { dx: 0, dy: 0 }),
-      demoContext('preview'),
-    );
-    if (!zero.ok) throw new Error(zero.message);
-    mounted.update({
-      ...specFor(zero.project, wideStack ? { chromeLayout: 'subtract' } : {}),
-      animation: false,
-    });
-    const after = noteElement()?.getBoundingClientRect();
-    const svg = host.querySelector('svg');
-    const scale = svg?.viewBox.baseVal.width
-      ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
-      : 1;
-    const from =
-      before && after
-        ? { dx: (before.left - after.left) / scale, dy: (before.top - after.top) / scale }
-        : note.offset;
-    mounted.update({
-      ...specFor(project, wideStack ? { chromeLayout: 'subtract' } : {}),
-      animation: false,
-    });
-    measuredProject.current = project;
-    dragOrigin.current = { project, id: note.id, from, scale };
-    host.dataset.noteDropX = String((NOTE_DROP.dx - from.dx) * scale);
-    host.dataset.noteDropY = String((NOTE_DROP.dy - from.dy) * scale);
-  };
+    dragOrigin.current = null;
+    host.removeAttribute(NOTE_DROP_ATTRIBUTES.x);
+    host.removeAttribute(NOTE_DROP_ATTRIBUTES.y);
+    let restore = false;
+    try {
+      const noteElement = () =>
+        host.querySelector(
+          `.oc-annotation-text[data-annotation-id="${CSS.escape(note.id)}"] .oc-annotation-label`,
+        );
+      const before = noteElement()?.getBoundingClientRect();
+      if (!before) return;
+      const destination = runOperation(
+        project,
+        noteMoveCall(project, note.id, NOTE_DROP),
+        demoContext('preview'),
+      );
+      if (!destination.ok) {
+        reportDragFailure(destination.message);
+        return;
+      }
+      mounted.update({
+        ...specFor(destination.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+        animation: false,
+      });
+      restore = true;
+      const after = noteElement()?.getBoundingClientRect();
+      const svg = host.querySelector('svg');
+      const scale = svg?.viewBox.baseVal.width
+        ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+        : 1;
+      if (!after || !Number.isFinite(scale) || scale <= 0) {
+        reportDragFailure('The note drawing has no measurable scale.');
+        return;
+      }
+      const by = { x: after.left - before.left, y: after.top - before.top };
+      const from = { dx: NOTE_DROP.dx - by.x / scale, dy: NOTE_DROP.dy - by.y / scale };
+      if (!Number.isFinite(from.dx) || !Number.isFinite(from.dy)) {
+        reportDragFailure('The note drawing has no finite position.');
+        return;
+      }
+      dragOrigin.current = { project, id: note.id, from, scale };
+      host.setAttribute(NOTE_DROP_ATTRIBUTES.x, String(by.x));
+      host.setAttribute(NOTE_DROP_ATTRIBUTES.y, String(by.y));
+    } catch (error) {
+      reportDragFailure(error);
+    } finally {
+      if (restore)
+        mounted.update({
+          ...specFor(project, wideStack ? { chromeLayout: 'subtract' } : {}),
+          animation: false,
+        });
+    }
+  }, [chart, wideStack, reportDragFailure]);
   const clearDrag = () => {
     dragOrigin.current = null;
     dragOffset.current = null;
   };
-  useLayoutEffect(() => {
-    if (live.state === 'drawn' && measuredProject.current !== history.project && note) {
+  useEffect(() => {
+    let cancelled = false;
+    const project = history.project;
+    const prepareAfterDraw = async () => {
+      await live.settle();
+      // Draw notifications precede OpenChart's per-frame transition. Leave
+      // that transition in charge until its SVG relinquishes the drawing.
+      while (
+        !cancelled &&
+        latestProject.current === project &&
+        hostRef.current?.querySelector('svg')?.classList.contains('oc-transitioning')
+      ) {
+        await new Promise(requestAnimationFrame);
+      }
+      if (cancelled || latestProject.current !== project) return;
       prepareDrag();
       measure();
-    }
-  });
+    };
+    void prepareAfterDraw();
+    return () => {
+      cancelled = true;
+    };
+  }, [history.project, live.settle, prepareDrag, measure]);
   const handlers: DemoHandlers = {
     reset: () => {
       clearDrag();
@@ -228,6 +283,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         dx: origin.from.dx + x / origin.scale,
         dy: origin.from.dy + y / origin.scale,
       };
+      if (!Number.isFinite(offset.dx) || !Number.isFinite(offset.dy)) {
+        reportDragFailure('The drag frame has no finite note offset.');
+        return;
+      }
       dragOffset.current = offset;
       if (complete) {
         dropNote({ dx: Math.round(offset.dx), dy: Math.round(offset.dy) });
@@ -238,7 +297,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
           noteMoveCall(origin.project, origin.id, offset),
           demoContext('preview'),
         );
-        if (!moved.ok) throw new Error(moved.message);
+        if (!moved.ok) {
+          reportDragFailure(moved.message);
+          return;
+        }
         chart.current?.update({
           ...specFor(moved.project, wideStack ? { chromeLayout: 'subtract' } : {}),
           animation: false,

@@ -37,7 +37,7 @@ it('names the panel group and lets its child controls act', async () => {
     .toHaveTextContent('Acme');
 });
 
-it('keeps the inert group out of the tab order while its inert child stays focusable', async () => {
+it('keeps the inert group and disabled child out of the tab order', async () => {
   const view = await render(<Panel inert />);
   const panel = view.getByRole('group', { name: 'Fields for the selected part' });
   const check = panel.getByRole('checkbox', { name: 'Highlight Acme' });
@@ -46,7 +46,8 @@ it('keeps the inert group out of the tab order while its inert child stays focus
     await expect.element(control).toHaveAttribute('title', 'Try this in the editor.');
   }
   await userEvent.tab();
-  await expect.element(check).toHaveFocus();
+  await expect.element(check).toBeDisabled();
+  await expect.element(view.getByRole('button', { name: 'Continue' })).toHaveFocus();
   await expect.element(panel).not.toHaveFocus();
   await userEvent.keyboard(' ');
   await expect.element(check).not.toBeChecked();

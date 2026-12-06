@@ -1131,6 +1131,28 @@ describe('touch playback and captions', () => {
     expect(cursorIn(region).query()).toBeNull();
   });
 
+  test('a drag with fractional frame times lands at its full duration', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <Fixture
+        label="Timed drag"
+        script={[drag({ role: 'textbox', name: 'Title' }, { x: 90, y: 18 }, 101)]}
+        trace={[]}
+        timing={{ moveMs: 1000, pressMs: 200 }}
+      />,
+    );
+    const region = island('Timed drag');
+    await renderedWhen(() => region.getByText('Player: playing').query() !== null);
+    await vi.advanceTimersByTimeAsync(0);
+    // Travel takes 1000 ms and press-down 100 ms. At 100 ms of a 101 ms
+    // drag, only its first two frames have landed; the final frame is still due.
+    await advanceDemoClock(1200);
+    expect(seen(region)).toEqual(view({ ...START, saved: '69.99999999999999,13.999999999999998' }));
+    await advanceDemoClock(1);
+    expect(seen(region)).toEqual(view({ ...START, saved: '90,18' }));
+  });
+
   test('reports every fixture caption in order, keeps it through waits, and clears it at the end', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();

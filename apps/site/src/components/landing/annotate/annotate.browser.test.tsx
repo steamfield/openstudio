@@ -11,7 +11,13 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { COARSE_POINTER_QUERY, demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
+import {
+  COARSE_POINTER_QUERY,
+  DEFAULT_TIMING,
+  demoEntry,
+  LIVE_UNAVAILABLE_TEXT,
+  PRESSED_ATTRIBUTE,
+} from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
@@ -28,17 +34,20 @@ import { scriptTargets } from '../../../demo/test/script-targets';
 import {
   ANNOTATE_CHART_SIZES,
   ANNOTATE_SCRIPT,
+  ANNOTATE_SERIES,
   annotateTargetName,
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
 import { initAnalytics } from '../../../lib/analytics';
 import { fakeSdk } from '../../../lib/analytics.test-support';
+import { seriesNames } from '../../../lib/studio-data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
+import { NOTE_DROP_ATTRIBUTES } from './note-drop';
 
 const MOVE_LABEL = `Undo: Move the note “${NOTE_TEXT}”`;
 
@@ -126,13 +135,35 @@ describe('the annotate demo', () => {
 
     const walked = await walkScript(island.element() as HTMLElement, ANNOTATE_SCRIPT);
     expect(walked).toHaveLength(scriptTargets(ANNOTATE_SCRIPT).length);
+    const first = walked[0];
+    if (!first) throw new Error('The script reached no press target.');
+    expect({
+      role: first.localName,
+      name: first.getAttribute('aria-label'),
+      onChart: island.getByRole('group', { name: 'Parts of the chart' }).element().contains(first),
+    }).toEqual({ role: 'button', name: annotateTargetName.highlight('Amazon'), onChart: true });
     expect(walked.map((element) => element.localName)).toEqual([
-      'input',
+      'button',
       'button',
       'input',
       'button',
     ]);
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
+    const actual = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+    await render(<Island label="Walked drop reference" />);
+    const expected = liveChart(region('Walked drop reference'));
+    await expect.element(expected).toBeVisible();
+    const expectedPlace = notePlace(chartSvg(expected.element()), NOTE_TEXT);
+    // Native drag commits inverseLabelPlacement's anchor/offset; the script
+    // records the authored offset. Their sub-pixel rounding can differ by 1px.
+    expect({
+      actual,
+      expected: expectedPlace,
+      withinPixel: {
+        left: Math.abs(actual.left - expectedPlace.left) <= 1,
+        top: Math.abs(actual.top - expectedPlace.top) <= 1,
+      },
+    }).toEqual({ actual, expected: expectedPlace, withinPixel: { left: true, top: true } });
   });
 
   it('ends a full play in the state the server renders, with the drop as one Move step', async () => {
@@ -866,6 +897,7 @@ describeDemo(demoEntry('landing/annotate'), {
     const element = root.element();
     if (!(element instanceof HTMLElement)) throw new Error('Missing annotate root');
     await walkScript(element, [step]);
+    return true;
   },
   render: async () => {
     const rendered = await render(
@@ -933,4 +965,359 @@ it('reports reader takeover for landing/annotate', async () => {
       { demo: 'landing/annotate', page: location.pathname, action: 'takeover' },
     ],
   ]);
+});
+
+function highlightOptions(island: Locator) {
+  return island.getByRole('group', { name: 'Highlight', exact: true });
+}
+function appleStroke(island: Locator) {
+  const mark = liveChart(island)
+    .getByLabelText('Apple: line with 6 data points', { exact: true })
+    .element();
+  const path = mark.matches('path') ? mark : mark.querySelector('path');
+  if (!path) throw new Error('Missing drawn Apple stroke');
+  return path;
+}
+
+it('Highlight eases the line stroke with a note present', async () => {
+  browserMatches(COARSE_POINTER_QUERY, true);
+  holdClock();
+  await render(<Island label="Stroke transition" />);
+  const island = region('Stroke transition');
+  await finishDockedRun(island);
+  await expect.element(liveChart(island).getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+  const before = getComputedStyle(appleStroke(island)).stroke;
+  const values: string[] = [];
+  const sample = () => {
+    const value = getComputedStyle(appleStroke(island)).stroke;
+    if (values.at(-1) !== value) values.push(value);
+  };
+  const observer = new MutationObserver(sample);
+  observer.observe(chartSvg(liveChart(island).element()), { attributes: true, subtree: true });
+  onTestFinished(() => observer.disconnect());
+  sample();
+  await highlightOptions(island).getByText('Apple', { exact: true }).click();
+  await expect.poll(() => getComputedStyle(appleStroke(island)).stroke).toBe('rgb(82, 82, 91)');
+  sample();
+  expect({
+    start: values[0],
+    end: values.at(-1),
+    intermediate: values.some((value) => value !== before && value !== 'rgb(82, 82, 91)'),
+  }).toEqual({ start: 'rgb(212, 212, 216)', end: 'rgb(82, 82, 91)', intermediate: true });
+});
+
+function BaseHighlightOptions() {
+  return (
+    <section className="demo-desk" aria-label="Base options">
+      <section className="demo-panel">
+        <div className="demo-fields">
+          <fieldset className="demo-field demo-fieldset">
+            <legend className="demo-label">Highlight</legend>
+            <div className="demo-options">
+              {seriesNames(annotateEnd().history.project).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="demo-option"
+                  aria-pressed={name === ANNOTATE_SERIES}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </section>
+    </section>
+  );
+}
+function boxSize(element: Element) {
+  const box = element.getBoundingClientRect();
+  return { width: box.width, height: box.height };
+}
+function highlightOptionBoxes(island: Locator) {
+  const origin = highlightOptions(island).element().getBoundingClientRect();
+  return highlightOptions(island)
+    .getByRole('checkbox')
+    .elements()
+    .map((element) => {
+      if (!(element instanceof HTMLInputElement) || !element.labels?.[0])
+        throw new Error('Missing checkbox label');
+      const box = element.labels[0].getBoundingClientRect();
+      return {
+        name: element.getAttribute('aria-label'),
+        left: box.left - origin.left,
+        top: box.top - origin.top,
+        width: box.width,
+        height: box.height,
+        border: getComputedStyle(element.labels[0]).borderTopWidth,
+      };
+    });
+}
+it.each([
+  1280, 375,
+])('Highlight keeps its base row box and stable option positions at %ipx', async (width) => {
+  await page.viewport(width, 900);
+  onTestFinished(() => page.viewport(1280, 900));
+  preferReducedMotion();
+  await render(
+    <>
+      <Island label="Option dimensions" />
+      <BaseHighlightOptions />
+    </>,
+  );
+  const island = region('Option dimensions');
+  const base = region('Base options').getByRole('group', { name: 'Highlight', exact: true });
+  const group = highlightOptions(island);
+  expect(boxSize(group.element())).toEqual(boxSize(base.element()));
+  const before = highlightOptionBoxes(island);
+  expect(before.map(({ border }) => border)).toEqual(['0px', '0px', '0px', '0px', '0px']);
+  await group.getByText('Apple', { exact: true }).click();
+  expect(highlightOptionBoxes(island)).toEqual(before);
+});
+
+it('Annotate checkboxes stay disabled before hydration', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToString(<Island label="Annotate server" />);
+  document.body.append(host);
+  try {
+    const checks = region('Annotate server').getByRole('checkbox').elements();
+    const read = () =>
+      checks.map((check) => {
+        if (!(check instanceof HTMLInputElement)) throw new Error('Expected checkbox');
+        return {
+          name: check.getAttribute('aria-label'),
+          disabled: check.disabled,
+          checked: check.checked,
+        };
+      });
+    const expected = seriesNames(annotateEnd().history.project).map((name) => ({
+      name: `Highlight ${name}`,
+      disabled: true,
+      checked: name === ANNOTATE_SERIES,
+    }));
+    expect(read()).toEqual(expected);
+    checks.forEach((check) => {
+      if (check instanceof HTMLInputElement) check.click();
+    });
+    expect(read()).toEqual(expected);
+  } finally {
+    host.remove();
+  }
+});
+
+it('Pressing the highlighted chart line drops an open note draft', async () => {
+  browserMatches(COARSE_POINTER_QUERY, true);
+  holdClock();
+  await render(<Island label="No-op draft" />);
+  const island = region('No-op draft');
+  const field = island.getByRole('textbox', { name: 'Text', exact: true });
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        const input = field.query();
+        return (
+          input instanceof HTMLInputElement &&
+          input.value.length > NOTE_FIRST_TEXT.length &&
+          input.value.length < NOTE_TEXT.length
+        );
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+  const target = island.getByRole('button', { name: 'Highlight Amazon', exact: true });
+  target.element().focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(field).toHaveValue(NOTE_FIRST_TEXT);
+  expect({
+    highlighted: highlightOptions(island)
+      .getByRole('checkbox', { checked: true })
+      .elements()
+      .map((element) => element.getAttribute('aria-label')),
+    undo: island.getByRole('button', { name: /^Undo:/ }).element().textContent,
+  }).toEqual({
+    highlighted: ['Highlight Amazon'],
+    undo: `Undo: Add the note “${NOTE_FIRST_TEXT}”`,
+  });
+});
+
+it('A failed note measurement logs once and leaves Annotate usable', async () => {
+  preferReducedMotion();
+  const nativeRect = Element.prototype.getBoundingClientRect;
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    if (this.classList.contains('oc-annotation-label')) return new DOMRect(Number.NaN, 0, 20, 20);
+    return nativeRect.call(this);
+  });
+  const errors: unknown[][] = [];
+  const consoleError = vi
+    .spyOn(console, 'error')
+    .mockImplementation((...args: unknown[]) => errors.push(args));
+  onTestFinished(() => {
+    rect.mockRestore();
+    consoleError.mockRestore();
+  });
+  await render(<Island label="Failed measurement" />);
+  const island = region('Failed measurement');
+  await expect
+    .poll(() =>
+      errors.filter((entry) => entry[0] === 'The annotate demo could not preview its note drag.'),
+    )
+    .toEqual([
+      [
+        'The annotate demo could not preview its note drag.',
+        'The note drawing has no finite position.',
+      ],
+    ]);
+  await highlightOptions(island).getByText('Apple', { exact: true }).click();
+  await expect.element(island.getByRole('button', { name: 'Undo: Highlight Apple' })).toBeVisible();
+  await expect.element(liveChart(island).getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+  await expect
+    .poll(() => chartSvg(liveChart(island).element()).classList.contains('oc-transitioning'))
+    .toBe(false);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(
+    errors.filter((entry) => entry[0] === 'The annotate demo could not preview its note drag.'),
+  ).toEqual([
+    [
+      'The annotate demo could not preview its note drag.',
+      'The note drawing has no finite position.',
+    ],
+  ]);
+});
+
+it('Invalid drag frames leave the note and Undo history unchanged', async () => {
+  browserMatches(COARSE_POINTER_QUERY, true);
+  holdClock();
+  const nativeRect = SVGSVGElement.prototype.getBoundingClientRect;
+  const rect = vi
+    .spyOn(SVGSVGElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: SVGSVGElement) {
+      const box = nativeRect.call(this);
+      return new DOMRect(box.x, box.y, 1e-300, box.height);
+    });
+  const errors: unknown[][] = [];
+  const consoleError = vi
+    .spyOn(console, 'error')
+    .mockImplementation((...args: unknown[]) => errors.push(args));
+  onTestFinished(() => {
+    rect.mockRestore();
+    consoleError.mockRestore();
+  });
+  await render(<Island label="Failed preview" />);
+  const island = region('Failed preview');
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        return (
+          island
+            .getByRole('button', { name: `Undo: Edit the note “${NOTE_FIRST_TEXT}”` })
+            .query() !== null
+        );
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+  island.getByRole('button', { name: 'Pause demo' }).element().focus();
+  await userEvent.keyboard('{Enter}');
+  const host = island.element().querySelector<HTMLElement>('.demo-live');
+  if (!host) throw new Error('Missing measured chart host');
+  await expect.poll(() => host.hasAttribute(NOTE_DROP_ATTRIBUTES.x)).toBe(true);
+  host.setAttribute(NOTE_DROP_ATTRIBUTES.x, String(Number.MAX_VALUE));
+  island.getByRole('button', { name: 'Play demo' }).element().focus();
+  await userEvent.keyboard('{Enter}');
+  await finishDockedRun(island);
+  expect(errors).toEqual([
+    [
+      'The annotate demo could not preview its note drag.',
+      'The drag frame has no finite note offset.',
+    ],
+  ]);
+  await expect.element(liveChart(island).getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+  await expect
+    .element(island.getByRole('button', { name: `Undo: Edit the note “${NOTE_FIRST_TEXT}”` }))
+    .toBeVisible();
+});
+
+it('The note reaches its drop after 1400ms of dragging', async () => {
+  await page.viewport(375, 812);
+  const originalMedia = window.matchMedia.bind(window);
+  let reduced = true;
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    if (query === COARSE_POINTER_QUERY) return originalMedia('all');
+    if (query === '(prefers-reduced-motion: no-preference)')
+      return originalMedia(reduced ? 'not all' : 'all');
+    return originalMedia(query);
+  });
+  onTestFinished(() => media.mockRestore());
+  const reference = await render(<Island label="Timed drop reference" />);
+  const referenceChart = liveChart(region('Timed drop reference'));
+  await expect.element(referenceChart).toBeVisible();
+  const position = (drawing: Element) => {
+    const origin = drawing.getBoundingClientRect();
+    const box = page
+      .elementLocator(drawing)
+      .getByText(NOTE_TEXT, { exact: true })
+      .element()
+      .getBoundingClientRect();
+    return { left: box.left - origin.left, top: box.top - origin.top };
+  };
+  const end = notePlace(chartSvg(referenceChart.element()), NOTE_TEXT);
+  await reference.unmount();
+  reduced = false;
+  holdClock();
+  const clockTime = () => {
+    const time = vi.getMockedSystemTime();
+    if (!time) throw new Error('The demo clock is not held.');
+    return time.getTime();
+  };
+  let pressedAt: number | null = null;
+  const observer = new MutationObserver((records) => {
+    for (const { target } of records) {
+      if (
+        target instanceof HTMLElement &&
+        target.getAttribute('aria-label') === annotateTargetName.note &&
+        target.hasAttribute(PRESSED_ATTRIBUTE)
+      )
+        pressedAt ??= clockTime();
+    }
+  });
+  observer.observe(document.body, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: [PRESSED_ATTRIBUTE],
+  });
+  onTestFinished(() => observer.disconnect());
+  await render(<Island label="Timed drag" />);
+  const island = region('Timed drag');
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        await new Promise(requestAnimationFrame);
+        return pressedAt !== null;
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+  if (pressedAt === null) throw new Error('The note was never pressed.');
+  // The press-down precedes the drag. Nothing after this point auto-advances
+  // the held clock: observe the drawing before and after the duration boundary.
+  const startedAt = pressedAt + DEFAULT_TIMING.pressMs / 2;
+  await vi.advanceTimersByTimeAsync(startedAt + 1366 - clockTime());
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(undoButton(island).element().textContent).toBe(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+  const before = position(chartSvg(liveChart(island).element()));
+  await vi.advanceTimersByTimeAsync(33);
+  expect(undoButton(island).element().textContent).toBe(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+  await vi.advanceTimersByTimeAsync(1);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(position(chartSvg(liveChart(island).element()))).not.toEqual(before);
+  expect({
+    place: notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT),
+    undo: undoButton(island).element().textContent,
+  }).toEqual({ place: end, undo: MOVE_LABEL });
 });

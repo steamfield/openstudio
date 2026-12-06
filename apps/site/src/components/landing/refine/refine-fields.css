@@ -2,7 +2,7 @@
 
 @layer components {
   /* Match refine's text fields at narrow widths with a mouse; touch keeps 44px. */
-  @media (width < 40rem) and (pointer: fine) {
+  @media (width <= 40rem) and (pointer: fine) {
     .refine-fields .demo-check {
       @apply h-control;
     }

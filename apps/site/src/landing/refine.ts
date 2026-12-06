@@ -55,7 +55,6 @@ export const refineCopy = {
   nothingSelected: 'Click the title, an axis or a line on the chart.',
   titleField: 'Title',
   axisTitleField: (axis: 'x' | 'y') => `${axis.toUpperCase()} axis title`,
-  highlight: (series: string) => `Highlight ${series}`,
 };
 
 /** The accessible name of the target over a chart part, which the pointer and keyboard readers press. */

@@ -10,6 +10,7 @@ import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { loadMotionTools } from '../../scripts/motion/register';
 import {
   compileScript,
+  type DemoOffset,
   type DemoScript,
   type DemoStep,
   type DemoTarget,
@@ -101,9 +102,23 @@ export function preferReducedMotion(): void {
 // Keep a real paint boundary even when a caller holds animation-frame timers too.
 const paint = requestAnimationFrame.bind(window);
 let playbackBudgetMs = 60_000;
+let heldFrames = false;
+
+/** Restore timers and rebind GSAP to the real animation-frame clock. */
+export async function releaseClock(): Promise<void> {
+  const frames = heldFrames;
+  heldFrames = false;
+  playbackBudgetMs = 60_000;
+  vi.useRealTimers();
+  if (frames) {
+    const { gsap } = await loadMotionTools();
+    gsap.ticker.sleep();
+    gsap.ticker.wake();
+  }
+}
 
 /**
- * Holds the player's clock for the rest of the test: timeouts, and with
+ * Holds the player's clock until releaseClock or test cleanup: timeouts, and with
  * `frames` also animation frames and `performance`, for a player that paces
  * itself by frame. The clock then moves only when the test advances it, as
  * `playUntil` does.
@@ -122,15 +137,55 @@ export function holdClock({
   const timeouts = ['setTimeout', 'clearTimeout'] as const;
   const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
   vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
-  onTestFinished(async () => {
-    vi.useRealTimers();
-    playbackBudgetMs = 60_000;
-    if (frames) {
-      const { gsap } = await loadMotionTools();
-      gsap.ticker.sleep();
-      gsap.ticker.wake();
+  heldFrames ||= frames;
+  onTestFinished(releaseClock);
+}
+
+/**
+ * Record focusin, permitting only a chart SVG and synchronous restoration to
+ * `active`. OpenChart still emits blur/focusout during that pair; this recorder
+ * does not suppress those events or promise their absence to other listeners.
+ */
+export function recordFocusMoves(root: Locator, active: Element | null) {
+  const moves: string[] = [];
+  const batch: Element[] = [];
+  let stopped = false;
+  const flush = () => {
+    const chartSvgs = root
+      .getByRole('img')
+      .elements()
+      .map((image) => image.closest('svg'));
+    for (let index = 0; index < batch.length; index += 1) {
+      const element = batch[index];
+      if (
+        element instanceof SVGElement &&
+        root.element().contains(element) &&
+        chartSvgs.includes(element.closest('svg')) &&
+        batch[index + 1] === active &&
+        document.activeElement === active
+      ) {
+        index += 1;
+      } else moves.push(element.getAttribute('aria-label') ?? element.tagName);
     }
-  });
+    batch.length = 0;
+  };
+  const focused = () => {
+    const target = document.activeElement;
+    if (!target) return;
+    batch.push(target);
+    if (batch.length === 1)
+      queueMicrotask(() => {
+        if (!stopped) flush();
+      });
+  };
+  document.addEventListener('focusin', focused);
+  return {
+    moves: () => [...moves],
+    stop: () => {
+      document.removeEventListener('focusin', focused);
+      stopped = true;
+    },
+  };
 }
 
 /** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
@@ -216,7 +271,11 @@ export async function walkScript(
 ): Promise<HTMLElement[]> {
   const elements: HTMLElement[] = [];
   for (const step of steps) {
-    if (step.kind === 'move') {
+    if (step.kind === 'settle') {
+      await new Promise(requestAnimationFrame);
+      while (root.querySelector('svg.oc-transitioning')) await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    } else if (step.kind === 'move') {
       elements.push(await resolved(root, step.target));
     } else if (step.kind === 'click') {
       const element = await resolved(root, step.target);
@@ -226,7 +285,18 @@ export async function walkScript(
       const element = await resolved(root, step.target);
       elements.push(element);
       element.scrollIntoView({ block: 'center' });
-      const by = typeof step.by === 'function' ? step.by(element) : step.by;
+      let by: DemoOffset | undefined;
+      await expect
+        .poll(() => {
+          try {
+            by = typeof step.by === 'function' ? step.by(element) : step.by;
+            return true;
+          } catch (error) {
+            return String(error);
+          }
+        })
+        .toBe(true);
+      if (!by) throw new Error('The reader drag has no measured distance.');
       const box = element.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;

@@ -4,6 +4,7 @@
  * chart. The island owns every value.
  */
 import { CheckRow, DraftField } from '../../../demo';
+import './annotate-fields.css';
 import { annotateCopy } from '../../../landing/annotate';
 import type { Note } from './annotate-states';
 
@@ -39,15 +40,17 @@ export function AnnotateFields({
     <div className="demo-fields">
       <fieldset className="demo-field demo-fieldset">
         <legend className="demo-label">{annotateCopy.highlightLabel}</legend>
-        <div className="demo-options">
+        <div className="demo-options annotate-options">
           {series.map((name) => (
-            <CheckRow
-              key={name}
-              series={name}
-              checked={highlighted.includes(name)}
-              inert={disabled}
-              onChange={() => onHighlight(name)}
-            />
+            <div className="annotate-option" key={name}>
+              <span className="annotate-option-size" data-series={name} aria-hidden="true" />
+              <CheckRow
+                series={name}
+                checked={highlighted.includes(name)}
+                inert={disabled}
+                onChange={() => onHighlight(name)}
+              />
+            </div>
           ))}
         </div>
       </fieldset>
