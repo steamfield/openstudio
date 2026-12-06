@@ -14,6 +14,7 @@
  * kept for the island's life, because the player reads it once when it starts.
  * `docked: null` holds the player until the island knows its layout.
  * A change to `docked` restarts the player, like motion or the pointer type.
+ * A reader's pause before the one play survives those restarts.
  *
  * The script and timing are read when the player starts, so a new array or
  * object each render changes nothing mid-play; module constants are still the
@@ -107,6 +108,7 @@ export function useDemoPointer(
   const timingRef = useRef(timing);
   // Survives the controller: one play per mount, whichever controller ran it.
   const playedRef = useRef(false);
+  const pausedRef = useRef(false);
   const warnedMissingStageRef = useRef(false);
   useLayoutEffect(() => {
     handlersRef.current = handlers;
@@ -118,6 +120,7 @@ export function useDemoPointer(
     const root = rootRef.current;
     if (!root) return;
     return watchReaderInput(root, () => {
+      pausedRef.current = false;
       if (!controllerRef.current) playedRef.current = true;
     });
   }, [rootRef]);
@@ -133,6 +136,7 @@ export function useDemoPointer(
       );
     }
     const played = playedRef.current;
+    const paused = pausedRef.current;
     const controller = createDemoController({
       root,
       watched,
@@ -148,12 +152,13 @@ export function useDemoPointer(
       onStatus: (next, sync) => (sync ? flushSync(() => setStatus(next)) : setStatus(next)),
       label,
       played,
+      paused,
       onPlayed: () => {
         playedRef.current = true;
       },
     });
     controllerRef.current = controller;
-    setStatus(played ? 'done' : 'waiting');
+    setStatus(played ? 'done' : paused ? 'paused' : 'waiting');
     return () => {
       controller.dispose();
       controllerRef.current = null;
@@ -169,8 +174,17 @@ export function useDemoPointer(
     caption,
     cursorRef,
     ringRef,
-    play: () => controllerRef.current?.play(),
-    pause: () => controllerRef.current?.pause(),
-    replay: () => controllerRef.current?.replay(),
+    play: () => {
+      pausedRef.current = false;
+      controllerRef.current?.play();
+    },
+    pause: () => {
+      pausedRef.current = true;
+      controllerRef.current?.pause();
+    },
+    replay: () => {
+      pausedRef.current = false;
+      controllerRef.current?.replay();
+    },
   };
 }
