@@ -27,6 +27,7 @@ import {
   holdClock,
   playUntil,
   preferReducedMotion,
+  recordBarCaptions,
   region,
 } from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
@@ -547,5 +548,326 @@ describe('the hero desk', () => {
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
     await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+  });
+});
+
+/** A frame whose width can differ from the viewport, with room to approach either end by scrolling. */
+async function dockedDesk(width = 335, viewport = { width: 375, height: 812 }) {
+  await page.viewport(viewport.width, viewport.height);
+  onTestFinished(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    await page.viewport(1280, 900);
+  });
+  holdClock();
+  browserMatches(COARSE_POINTER_QUERY, true);
+  await render(
+    <section aria-label="Docked desk" className="desk-frame" style={{ width, marginBlock: 1000 }}>
+      <HeroDesk timing={SLOW_TYPING}>
+        <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
+      </HeroDesk>
+    </section>,
+  );
+  const desk = region('Docked desk');
+  await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+  await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(SAMPLE_TITLE));
+  await expect
+    .element(
+      desk.getByRole('table', {
+        name: `Data table: Line chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      }),
+    )
+    .toBeInTheDocument();
+  return desk;
+}
+
+/** Scrolls without reader input inside the island, keeping the player's stage gate in charge. */
+function showChart(desk: Locator) {
+  const top = chart(desk).element().getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: top - 30, behavior: 'instant' });
+}
+
+/** Every demo control's accessible name and its membership in the playbar. */
+function demoControls(desk: Locator) {
+  const bar = desk.getByRole('group', { name: 'Demo controls' }).query();
+  return desk
+    .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+    .elements()
+    .map((button) => ({
+      name: button.getAttribute('aria-label'),
+      inBar: bar?.contains(button) ?? false,
+    }));
+}
+
+describe('the stacked hero desk', () => {
+  test('the first demo control is docked while the unrevealed paper lifts beyond its bottom margin', async () => {
+    await page.viewport(375, 812);
+    onTestFinished(async () => {
+      await page.viewport(1280, 900);
+      document.documentElement.removeAttribute('data-motion-ready');
+    });
+    holdClock();
+    browserMatches(COARSE_POINTER_QUERY, true);
+    document.documentElement.setAttribute('data-motion-ready', '');
+    const desk = region('Unrevealed desk');
+    const controls: ReturnType<typeof demoControls>[] = [];
+    const sample = () => {
+      if (!desk.query()) return;
+      const next = demoControls(desk);
+      if (next.length && JSON.stringify(controls.at(-1)) !== JSON.stringify(next))
+        controls.push(next);
+    };
+    const observer = new MutationObserver(sample);
+    observer.observe(document.body, { subtree: true, childList: true });
+    onTestFinished(() => observer.disconnect());
+    const frameStyle = { width: 335, '--sf-reveal-lift': '24px' };
+    await render(
+      <section aria-label="Unrevealed desk" className="desk-frame" style={frameStyle} data-reveal>
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
+        </HeroDesk>
+      </section>,
+    );
+    await expect.element(desk.getByRole('button', { name: 'Pause demo' })).toBeInTheDocument();
+    sample();
+    expect(controls).toEqual([[{ name: 'Pause demo', inBar: true }]]);
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeInTheDocument();
+    const paper = bar.element().parentElement;
+    if (!paper) throw new Error('The desk bar has no paper.');
+    const style = getComputedStyle(paper);
+    expect(new DOMMatrixReadOnly(style.transform).m42).toBe(24);
+    expect(24).toBeGreaterThan(Number.parseFloat(style.marginBottom));
+    expect(desk.element().hasAttribute('data-revealed')).toBe(false);
+    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(SAMPLE_TITLE));
+  });
+
+  test('the measured frame puts one control inside the paper and returns it to the inspector at the exact breakpoint', async () => {
+    const desk = await dockedDesk(335, { width: 1280, height: 900 });
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeInTheDocument();
+    expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: true }]);
+    // The role query finds the bar; this assertion checks its required containing block, not a selector.
+    expect(bar.element().parentElement?.contains(chart(desk).element())).toBe(true);
+    expect(bar.element().parentElement?.lastElementChild?.getAttribute('aria-label')).toBe(
+      'Demo controls',
+    );
+    expect(
+      bar
+        .element()
+        .parentElement?.contains(desk.getByRole('tablist', { name: 'Inspector' }).element()),
+    ).toBe(false);
+    desk.element().style.width = '900px';
+    await expect.element(bar).not.toBeInTheDocument();
+    expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: false }]);
+    const undo = desk.getByRole('button', { name: NOTHING_TO_UNDO }).element();
+    const control = desk.getByRole('button', { name: 'Pause demo' }).element();
+    expect(undo.parentElement?.contains(control)).toBe(true);
+    expect(control.getBoundingClientRect().left).toBeGreaterThan(
+      chart(desk).element().getBoundingClientRect().right,
+    );
+    desk.element().style.width = '335px';
+    await expect.element(bar).toBeInTheDocument();
+    expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: true }]);
+  });
+
+  test('a full docked run mirrors every caption and keeps the paper top still through reset and live drawing', async () => {
+    const desk = await dockedDesk();
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeInTheDocument();
+    const recording = recordBarCaptions(bar);
+    onTestFinished(recording.stop);
+    const offsets: number[] = [];
+    const sample = () =>
+      offsets.push(
+        (bar.element().parentElement?.getBoundingClientRect().top ?? 0) -
+          desk.element().getBoundingClientRect().top,
+      );
+    sample();
+    const observer = new MutationObserver(sample);
+    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    showChart(desk);
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+    expect(recording.captions()).toEqual([
+      '',
+      'Grouped column',
+      'Line',
+      'Refine',
+      'Title: Amazon pulls away from its peers',
+      'Title: ',
+      'Title: A',
+      'Title: Am',
+      'Title: Ama',
+      'Title: Amaz',
+      'Title: Amazo',
+      'Title: Amazon',
+      'Title: Amazon ',
+      'Title: Amazon n',
+      'Title: Amazon no',
+      'Title: Amazon now',
+      'Title: Amazon now ',
+      'Title: Amazon now o',
+      'Title: Amazon now ou',
+      'Title: Amazon now out',
+      'Title: Amazon now outs',
+      'Title: Amazon now outse',
+      'Title: Amazon now outsel',
+      'Title: Amazon now outsell',
+      'Title: Amazon now outsells',
+      'Title: Amazon now outsells ',
+      'Title: Amazon now outsells A',
+      'Title: Amazon now outsells Ap',
+      'Title: Amazon now outsells App',
+      'Title: Amazon now outsells Appl',
+      'Title: Amazon now outsells Apple',
+      'Title: Amazon now outsells Apple ',
+      'Title: Amazon now outsells Apple a',
+      'Title: Amazon now outsells Apple an',
+      'Title: Amazon now outsells Apple and',
+      'Title: Amazon now outsells Apple and ',
+      'Title: Amazon now outsells Apple and M',
+      'Title: Amazon now outsells Apple and Me',
+      'Title: Amazon now outsells Apple and Met',
+      'Title: Amazon now outsells Apple and Meta',
+      'Title: Amazon now outsells Apple and Meta ',
+      'Title: Amazon now outsells Apple and Meta c',
+      'Title: Amazon now outsells Apple and Meta co',
+      'Title: Amazon now outsells Apple and Meta com',
+      'Title: Amazon now outsells Apple and Meta comb',
+      'Title: Amazon now outsells Apple and Meta combi',
+      'Title: Amazon now outsells Apple and Meta combin',
+      'Title: Amazon now outsells Apple and Meta combine',
+      'Title: Amazon now outsells Apple and Meta combined',
+      'Highlight Amazon',
+      '',
+    ]);
+    expect([...new Set(offsets)]).toEqual([offsets[0]]);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return seen(desk);
+      })
+      .toEqual({
+        chart: `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+        colors: colorMap('Amazon'),
+        endLabels: [],
+        tab: 'Refine',
+        chartType: 'Line',
+        title: DESK_TITLE,
+        highlighted: ['Amazon'],
+        undo: 'Undo: Highlight Amazon',
+      });
+  });
+
+  test('the paper gates playback when only the inspector is visible, then plays when the chart is half visible', async () => {
+    const desk = await dockedDesk();
+    const tabs = desk.getByRole('tablist', { name: 'Inspector' });
+    tabs.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await expect.poll(() => chart(desk).element().getBoundingClientRect().bottom).toBeLessThan(0);
+    // Scroll geometry is synchronous; the stage's intersection report arrives on a later frame.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect
+      .poll(() => seen(desk))
+      .toEqual({
+        chart: `Line chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+        colors: colorMap(),
+        endLabels: [
+          'Amazon: $638',
+          'Apple: $396',
+          'Alphabet: $350',
+          'Microsoft: $262',
+          'Meta: $164',
+        ],
+        tab: 'Chart type',
+        chartType: 'Line',
+        title: SAMPLE_TITLE,
+        highlighted: [],
+        undo: NOTHING_TO_UNDO,
+      });
+    showChart(desk);
+    await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+  });
+
+  test('at 360 by 640 the running bar rests at the viewport bottom with a thumb-sized control and no horizontal scroll', async () => {
+    const desk = await dockedDesk(335, { width: 360, height: 640 });
+    showChart(desk);
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+        return recordText();
+      })
+      .toBe('Grouped column');
+    function recordText() {
+      return bar.element().textContent?.replace('Pause', '');
+    }
+    expect(chart(desk).element().getBoundingClientRect().top).toBe(30);
+    expect(bar.element().getBoundingClientRect().bottom).toBe(640);
+    expect(document.documentElement.scrollWidth).toBe(360);
+    expect(
+      bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  });
+
+  test('stacked panels reserve the taller height and keep inactive controls hidden from readers and target resolution', async () => {
+    const desk = await dockedDesk();
+    const panel = (name: string) => desk.getByRole('tabpanel', { name, includeHidden: true });
+    const height = () =>
+      desk.getByRole('button', { name: NOTHING_TO_UNDO }).element().getBoundingClientRect().bottom -
+      desk.getByRole('tablist', { name: 'Inspector' }).element().getBoundingClientRect().top;
+    const before = height();
+    await expect.element(desk.getByRole('button', { name: 'Grouped column' })).toBeVisible();
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+    expect(getComputedStyle(panel('Refine').element()).display).toBe('grid');
+    expect(getComputedStyle(panel('Refine').element()).visibility).toBe('hidden');
+    expect(() => resolveTarget(desk.element(), { role: 'textbox', name: 'Title' })).toThrow();
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toBeVisible();
+    await expect
+      .element(desk.getByRole('button', { name: 'Grouped column' }))
+      .not.toBeInTheDocument();
+    expect(getComputedStyle(panel('Chart type').element()).visibility).toBe('hidden');
+    expect(height()).toBe(before);
+    desk.element().style.width = '900px';
+    await page.viewport(1280, 900);
+    await expect.poll(() => getComputedStyle(panel('Chart type').element()).display).toBe('none');
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    await expect.element(desk.getByRole('button', { name: 'Grouped column' })).toBeVisible();
+    expect(getComputedStyle(panel('Refine').element()).display).toBe('none');
+  });
+
+  test('widening a running frame ends at Replay in the inspector foot with one control throughout', async () => {
+    const desk = await dockedDesk(335, { width: 1280, height: 900 });
+    showChart(desk);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+        return desk.getByRole('tab', { name: 'Refine', selected: true }).query() !== null;
+      })
+      .toBe(true);
+    const controls: ReturnType<typeof demoControls>[] = [];
+    const observer = new MutationObserver(() => controls.push(demoControls(desk)));
+    observer.observe(desk.element(), { childList: true, subtree: true });
+    onTestFinished(() => observer.disconnect());
+    expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: true }]);
+    desk.element().style.width = '900px';
+    await expect
+      .element(desk.getByRole('group', { name: 'Demo controls' }))
+      .not.toBeInTheDocument();
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    expect(demoControls(desk)).toEqual([{ name: 'Replay demo', inBar: false }]);
+    expect(controls.every((sample) => sample.length === 1)).toBe(true);
+    await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toBeChecked();
+    await expect
+      .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
+      .toBeVisible();
+    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
   });
 });

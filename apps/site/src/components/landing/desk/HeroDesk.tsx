@@ -7,9 +7,8 @@
  *
  * The pointer player plays the desk's script once the hero's entrance is over
  * (src/landing/desk.ts). The server render, and the island under reduced
- * motion, on a coarse pointer and before GSAP loads, is the script's end
- * state, with the build-time SVGs (children) on the paper until the live chart
- * draws. The controls work for the reader before, during and after the script.
+ * motion and before GSAP loads, is the script's end state, with the build-time
+ * SVGs (children) on the paper until the live chart draws. The controls work for the reader before, during and after the script.
  */
 import {
   type CSSProperties,
@@ -25,6 +24,7 @@ import { runOperation, specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
   type DemoHandlers,
+  DemoPlaybar,
   DemoPointer,
   type DemoTiming,
   useDemoPointer,
@@ -45,6 +45,7 @@ import {
   undoLabel,
   undoPress,
 } from './desk-state';
+import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
 
 const DESK_HEIGHTS: CSSProperties & {
@@ -55,6 +56,7 @@ const DESK_HEIGHTS: CSSProperties & {
   '--desk-height-narrow': `${DESK_STILLS[1].height}px`,
 };
 
+/** Inputs for the live desk and its build-time chart fallback. */
 export type HeroDeskProps = {
   /** The start and end states drawn at build time at each paper width, until the live chart draws. */
   children?: ReactNode;
@@ -67,6 +69,9 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const hydrated = useHydrated();
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const docked = useDeskDocked(root, paper, side);
   const [state, setState] = useState<DeskState>(endDesk);
   const { project, draft, context } = state;
   const drafting = hasTitleDraft(state);
@@ -95,6 +100,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const player = useDemoPointer(root as RefObject<HTMLElement | null>, DESK_SCRIPT, handlers, {
     label: 'hero desk',
     timing,
+    dock: { stageRef: paper, docked },
   });
 
   const series = seriesNames(state.project);
@@ -104,7 +110,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
 
   return (
     <div ref={root} className="desk" style={DESK_HEIGHTS}>
-      <div className="desk-paper" data-motion-part>
+      <div ref={paper} className="desk-paper" data-motion-part>
         {showStill ? (
           <div className="desk-still" data-state={isStartDesk(state.project) ? 'start' : 'end'}>
             {children}
@@ -114,8 +120,9 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
           <div ref={host} className="desk-chart" />
         </div>
         <StillNote failed={chart.state === 'failed'} className="desk-still-note" />
+        <DemoPlaybar player={player} />
       </div>
-      <div className="desk-side" inert={!hydrated}>
+      <div ref={side} className="desk-side" inert={!hydrated}>
         <DeskInspector
           tab={state.tab}
           chartType={state.project.chartType}
@@ -126,7 +133,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
           refusal={state.refusal}
           undoLabel={undoLabel(state)}
           canUndo={canUndo(state)}
-          control={<DemoControl player={player} className="desk-control" />}
+          control={!player.docked ? <DemoControl player={player} className="desk-control" /> : null}
           onTab={(tab) => setState((before) => ({ ...before, tab }))}
           onChartType={(choice: DeskChartType) =>
             setState((before) =>
