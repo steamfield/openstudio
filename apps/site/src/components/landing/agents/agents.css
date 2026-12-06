@@ -29,17 +29,9 @@
     --sf-demo-accent-fg: var(--color-canvas);
   }
 
-  /* Live entries can enter 18px below their resting place, including while paused.
-     Static transcripts keep the package's tighter padding: they never animate. */
-  .agents-demo [data-part="agent-demo"]:not([data-static]) [data-part="turns"] {
-    @apply max-lg:relative max-lg:pb-5;
-  }
-
-  /* Messages enter by 12px, less than tool cards. Keep their bottom clearance
-     tight enough for the whole request to remain above the chart at rest too. */
-  .agents-demo [data-part="agent-demo"]:not([data-static])
-    [data-part="turns"]:has(> :is([data-part="message"], [data-part="thinking"]):last-child) {
-    @apply max-lg:pb-3;
+  /* The newest live entry can enter 18px below its resting place. */
+  .agents-demo [data-part="turns"] {
+    @apply max-lg:pb-5;
   }
 
   .agents-demo [data-part="submit"] {
@@ -112,7 +104,22 @@
     display: none;
   }
 
-  @media (width < 64rem) {
+  @media (width < 40rem) {
+    /* Static transcripts never animate; keep the package's tighter padding. */
+    .agents-demo [data-static] [data-part="turns"] {
+      @apply pb-4;
+    }
+
+    .agents-demo [data-part="agent-demo"]:not([data-static]) [data-part="turns"] {
+      @apply relative;
+    }
+
+    /* Messages enter by 12px, less than tool cards. Keep their clearance tight. */
+    .agents-demo [data-part="agent-demo"]:not([data-static])
+      [data-part="turns"]:has(> :is([data-part="message"], [data-part="thinking"]):last-child) {
+      @apply pb-3;
+    }
+
     /* Use the phone's available line length so a wrapped request and the chart
        stay together without making the transcript taller. */
     .agents-demo [data-from="user"] [data-part="text"] {
@@ -125,10 +132,13 @@
       @apply pl-10;
     }
 
-    .agents-demo [data-part="thinking"] {
+    /* left-5 mirrors the package's 1.25rem turn padding. Standalone dots stay in flow. */
+    .agents-demo [data-from="user"][data-phase="thinking"] + [data-part="thinking"] {
       @apply absolute bottom-3 left-5;
     }
+  }
 
+  @media (width < 64rem) {
     .agents-demo {
       position: relative;
     }

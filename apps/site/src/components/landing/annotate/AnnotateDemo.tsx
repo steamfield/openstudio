@@ -224,6 +224,8 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         reportDragFailure(destination.message);
         return;
       }
+      // Until https://github.com/tryopendata/openchart/issues/178 is fixed,
+      // animated and unanimated draws place inline y-axis labels differently.
       mounted.update({
         ...stageSpec(destination.project),
         animation: false,
