@@ -19,8 +19,9 @@ export type ChartHeights = Readonly<Record<StillId, number>>;
 /**
  * A chart's host height, and the height OpenChart draws the chart at in that
  * host. A table's host has no height (the table sizes itself), only a drawn one.
+ * A desk's optional phone height sizes its compact drawing below 40rem.
  */
-export type ChartSizes = { host?: ChartHeights; drawn: ChartHeights };
+export type ChartSizes = { host?: ChartHeights; drawn: ChartHeights; phone?: number };
 
 /** One still: its `data-still` name, and the width and height it is drawn at, in CSS pixels. */
 export type StillSize = { id: StillId; width: number; height?: number };
@@ -38,8 +39,9 @@ export function demoStills(heights?: ChartHeights): StillSize[] {
 }
 
 /** The custom properties the desks size the chart host and the still's box from. */
-export function chartHeightStyle({ host, drawn }: ChartSizes): CSSProperties {
+export function chartHeightStyle({ host, drawn, phone }: ChartSizes): CSSProperties {
   return {
+    ...(phone !== undefined && { '--demo-phone-height': `${phone}px` }),
     ...(host && { '--demo-host-narrow': `${host.narrow}px`, '--demo-host-wide': `${host.wide}px` }),
     '--demo-drawn-narrow': `${drawn.narrow}px`,
     '--demo-drawn-wide': `${drawn.wide}px`,

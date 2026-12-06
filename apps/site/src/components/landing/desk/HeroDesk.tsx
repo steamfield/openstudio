@@ -21,15 +21,18 @@ import {
   type DemoProjectOptions,
   DemoStill,
   type DemoTiming,
+  PHONE_QUERY,
   PinnedChart,
   StillNote,
   useDemo,
   useDemoProject,
   useHydrated,
   useLiveChart,
+  useMediaQuery,
   usePinnedChartHeight,
 } from '../../../demo';
 import {
+  DESK_PHONE_HEIGHT,
   DESK_SCRIPT,
   DESK_STILLS,
   type DeskChartType,
@@ -53,9 +56,11 @@ const PROJECT_OPTIONS = {
 } satisfies DemoProjectOptions;
 
 const DESK_HEIGHTS: CSSProperties & {
+  '--desk-phone-height': string;
   '--desk-height-wide': string;
   '--desk-height-narrow': string;
 } = {
+  '--desk-phone-height': `${DESK_PHONE_HEIGHT}px`,
   '--desk-height-wide': `${DESK_STILLS[0].height}px`,
   '--desk-height-narrow': `${DESK_STILLS[1].height}px`,
 };
@@ -86,7 +91,15 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const project = state.project;
   const draft = state.draftValue?.text ?? titleOf(project);
   const spec = useMemo(() => specFor(project, { chromeLayout: 'subtract' }), [project]);
-  const chart = useLiveChart(host, spec, { label: 'hero desk', waitForEntrance: false });
+  const phone = useMediaQuery(PHONE_QUERY, false);
+  const mainSpec = useMemo(
+    () => (phone ? compactSpec(spec, DESK_PHONE_HEIGHT) : spec),
+    [phone, spec],
+  );
+  const chart = useLiveChart(host, hydrated ? mainSpec : null, {
+    label: 'hero desk',
+    waitForEntrance: false,
+  });
   const compact = useMemo(
     () => (docked && chart.state === 'drawn' ? compactSpec(spec, pinnedHeight) : null),
     [docked, chart.state, spec, pinnedHeight],
@@ -116,7 +129,7 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     id: 'landing/hero',
     label: 'hero desk',
     timing,
-    dock: { stageRef: paper, docked },
+    dock: { stageRef: paper, docked, wholeIsland: true },
   });
 
   const series = seriesNames(state.project);

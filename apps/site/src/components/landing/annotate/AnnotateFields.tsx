@@ -3,8 +3,7 @@
  * Highlight choice of one company, and the note's Text once a note is on the
  * chart. The island owns every value.
  */
-import { CheckRow, DraftField } from '../../../demo';
-import './annotate-fields.css';
+import { DraftField, RadioRow } from '../../../demo';
 import { annotateCopy } from '../../../landing/annotate';
 import type { Note } from './annotate-states';
 
@@ -38,22 +37,13 @@ export function AnnotateFields({
 }: AnnotateFieldsProps) {
   return (
     <div className="demo-fields">
-      <fieldset className="demo-field demo-fieldset">
-        <legend className="demo-label">{annotateCopy.highlightLabel}</legend>
-        <div className="demo-options annotate-options">
-          {series.map((name) => (
-            <div className="annotate-option" key={name}>
-              <span className="annotate-option-size" data-series={name} aria-hidden="true" />
-              <CheckRow
-                series={name}
-                checked={highlighted.includes(name)}
-                inert={disabled}
-                onChange={() => onHighlight(name)}
-              />
-            </div>
-          ))}
-        </div>
-      </fieldset>
+      <RadioRow
+        legend={annotateCopy.highlightLabel}
+        options={series.map((name) => ({ value: name, label: name }))}
+        value={highlighted[0] ?? null}
+        inert={disabled}
+        onChange={onHighlight}
+      />
       <h3 className="demo-part">{annotateCopy.notesHeading}</h3>
       {note ? (
         <DraftField

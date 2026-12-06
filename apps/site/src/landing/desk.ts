@@ -12,8 +12,7 @@ export const DESK_SAMPLE = 'line';
 
 /**
  * The paper's chart width with the desk at full size, and at a 390px phone,
- * and the imposed figure heights. Below the wide breakpoint the slot keeps
- * the narrow height at every width; stills fit it without stretching. Both
+ * and the imposed figure heights above the compact phone breakpoint. Both
  * stills and the live chart fit chrome inside that height, so reset and title
  * wrapping keep the room reserved; desk.browser.test.tsx checks the sizes.
  */
@@ -21,6 +20,9 @@ export const DESK_STILLS = [
   { id: 'wide', width: 600, height: 571 },
   { id: 'narrow', width: 298, height: 661 },
 ] as const;
+
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const DESK_PHONE_HEIGHT = 200;
 
 /** The title the script types over the sample's own. */
 export const DESK_TITLE = 'Amazon now outsells Apple and Meta combined';

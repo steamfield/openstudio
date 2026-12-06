@@ -21,6 +21,7 @@ async function serverLayout(page: Page) {
   const sections = NAMES.map((name) => page.getByRole('region', { name, exact: true }));
   for (const section of sections) await expect(section).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
+  const stacked = await page.evaluate(() => matchMedia('(width < 64rem)').matches);
   const destinations = await Promise.all(
     sections.map(async (section, index) => {
       const image =
@@ -30,10 +31,13 @@ async function serverLayout(page: Page) {
               .getByRole('img')
           : section.getByRole('img').first();
       const target = (await image.count()) ? image : section;
-      return target.evaluate((element) => {
+      const wholeIsland =
+        stacked && ['top', 'refine', 'annotate'].includes(SECTION_IDS[index] ?? '');
+      return target.evaluate((element, wholeIsland) => {
         const box = element.getBoundingClientRect();
+        if (wholeIsland) return window.scrollY + box.top;
         return window.scrollY + box.y + box.height / 2 - window.innerHeight / 2;
-      });
+      }, wholeIsland);
     }),
   );
   return { sections, destinations, release };
@@ -226,7 +230,7 @@ const REDUCED_TIMEOUT = 15_000;
 
 for (const viewport of [
   { width: 412, height: 839 },
-  { width: 375, height: 812 },
+  { width: 375, height: 667 },
   { width: 360, height: 640 },
 ]) {
   for (const reduced of [false, true]) {
@@ -408,7 +412,7 @@ test('S4: 375px resting demos fit their visible boxes without reserved gaps', as
 }, info) => {
   test.skip(info.project.name !== 'mobile', 'stacked phone layout');
   test.setTimeout(RUN_TIMEOUT);
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   const { sections, destinations, release } = await serverLayout(page);

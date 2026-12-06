@@ -183,7 +183,7 @@ async function playStep(
       report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.press(timing.pressMs, signal, pressed);
+        await cursor.press(timing.pressMs, signal);
         const element = resolveTarget(root, scripted.target);
         if (scripted.kind === 'paste') island.paste?.({ element, text: scripted.text });
         else if (scripted.kind === 'dropFile') island.drop?.({ element, file: scripted.file });
@@ -200,7 +200,7 @@ async function playStep(
       report(captionFor(scripted, pressed));
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
-        await cursor.pressDown(timing.pressMs / 2, signal, pressed);
+        await cursor.pressDown(timing.pressMs / 2, signal);
         const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
         for (let frame = 1; frame <= frames; frame += 1) {
           // Integer deadlines preserve the duration when timers truncate fractions.

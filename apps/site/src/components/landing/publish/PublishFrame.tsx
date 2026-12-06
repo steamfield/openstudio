@@ -4,7 +4,7 @@
  * dragging the frame's right edge (a slider, so the keyboard moves it too).
  * OpenChart lays the chart out again at each width.
  *
- * With motion on, the pointer or tap ring plays the presets once the frame
+ * With motion on, the travelling arrow plays the presets once the frame
  * is half in view, dragging the edge where there is room. With a draggable
  * edge the run finishes at Desktop; without an edge it finishes at the resting
  * preset. Gaining or losing the edge ends a run and rebuilds its player for
@@ -142,10 +142,16 @@ export function PublishFrame({
       )
       .join(', ')})`,
   };
-  const spec = useMemo(
-    () => specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) }),
-    [project, width, stacked],
-  );
+  // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that width.
+  const scaled = zoom < 1;
+  const scaledHeight = stacked && scaled ? preset?.height : undefined;
+  const spec = useMemo(() => {
+    const sized = specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) });
+    // The chart measures its host after the zoom, so a zoomed frame states its height in the spec.
+    return scaledHeight === undefined || 'type' in sized
+      ? sized
+      : { ...sized, height: scaledHeight };
+  }, [project, width, stacked, scaledHeight]);
   const live = useLiveChart(host, spec, { label: 'publish' });
   const showFallback = !hydrated || live.state !== 'drawn';
   const controls = hydrated && live.state !== 'failed';
@@ -296,6 +302,7 @@ export function PublishFrame({
       <div
         ref={stage}
         className="publish-stage"
+        data-scaled={scaled ? '' : undefined}
         style={
           hydrated && !stacked ? { minHeight: `${reservedHeight(widths, room)}px` } : undefined
         }

@@ -6,14 +6,14 @@
  * The player runs only once GSAP has loaded through `useMotionTools`, so under
  * reduced motion, before GSAP loads and when it fails to load, it does nothing
  * and the island keeps its server render or the reader's own changes. On
- * a coarse pointer it plays with a tap ring instead of an arrow.
+ * a coarse pointer it plays with the same travelling arrow.
  *
  * A docked island renders `<DemoPlaybar player={player} />` as the last child
  * of the stage's block and its panel's `<DemoControl>` only while
  * `!player.docked`. `stageRef` points at an element mounted with the root and
  * kept for the island's life, because the player reads it once when it starts.
  * `docked: null` holds the player until the island knows its layout.
- * A change to `docked` restarts the player, like motion or the pointer type.
+ * A change to `docked` restarts the player, like motion availability.
  * A reader's pause before the one play survives those restarts.
  * `autoplay: false` waits in ready on either pointer. A still-state seek
  * selects a chapter without applying a checkpoint.
@@ -34,27 +34,32 @@ import {
   type DemoStatus,
   watchReaderInput,
 } from '../player/controller';
-import { gsapCursor, silentCursor, tapCursor } from '../player/cursor';
+import { gsapCursor, silentCursor } from '../player/cursor';
+import { type PerformedStep, performStep } from '../player/perform-step';
 import {
   compileScript,
   type DemoCheckpoint,
   type DemoScript,
+  type DemoStep,
   type DemoTiming,
 } from '../player/script';
 import { reportDemo } from './report-demo';
-import { useMediaQuery } from './use-media-query';
 import { useMotionTools } from './use-motion-tools';
 
-/** The query under which a demo uses a tap ring instead of an arrow. */
+/** The query for touch-sized controls; every pointer uses the same arrow. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
 /**
  * Where an island's playbar docks: inside `stageRef`'s element, the block
  * that holds the chart, while `docked` is true, which the island sets while
- * it stacks its chart over its controls. While docked the stage alone decides
- * whether the island is in view. Null holds the player until layout is known.
+ * it stacks its chart over its controls. `wholeIsland` requires 85% of the
+ * island in view instead of half the stage. Null holds playback until layout is known.
  */
-export type DemoDock = { stageRef: RefObject<HTMLElement | null>; docked: boolean | null };
+export type DemoDock = {
+  stageRef: RefObject<HTMLElement | null>;
+  docked: boolean | null;
+  wholeIsland?: boolean;
+};
 
 /** Options for one island's player. */
 export type DemoOptions = {
@@ -78,21 +83,21 @@ export type DemoPlayer = {
   status: DemoStatus;
   /** True after motion failed to load; omitted by players that cannot report availability. */
   unavailable?: boolean;
-  /** True while the script is mid-run (playing or paused): skip side effects such as downloads. */
+  /** True while the script or a reader-started gesture runs: skip side effects such as downloads. */
   playing: boolean;
-  /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
-  cursor: 'arrow' | 'tap' | null;
+  /** The travelling arrow on every pointer, or none without motion. */
+  cursor: 'arrow' | null;
   /** True while the island says it stacks (`dock.docked`). */
   docked: boolean;
   /** The control the script is using now, for the playbar; null when no script is running. */
   caption: DemoCaption | null;
   /** Attached by `<DemoPointer>` to the cursor element. */
   cursorRef: RefObject<HTMLDivElement | null>;
-  /** Attached by `<DemoPointer>` to the ring a press sends out. */
-  ringRef: RefObject<HTMLDivElement | null>;
   /** Starts a ready demo or continues a paused run. */
   play: () => void;
   pause: () => void;
+  /** Runs one reader-started gesture with the script’s clock and handlers. */
+  perform: (step: DemoStep) => Promise<void>;
   /** Resets the island and plays the script again. */
   replay: () => void;
 };
@@ -113,10 +118,10 @@ export function useDemo(
   const { timing, label = 'landing', autoplay = true, id, dock } = options;
   const docked = dock ? dock.docked : false;
   const stageRef = dock?.stageRef;
+  const wholeIsland = dock?.wholeIsland ?? false;
   const [unavailable, setUnavailable] = useState(false);
   const motionFailed = useCallback(() => setUnavailable(true), []);
   const tools = useMotionTools(`the ${label} demo`, motionFailed);
-  const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [chapters, setChapters] = useState<readonly { caption: string }[]>(() =>
     compileScript(script, timing).chapters.map(({ caption }) => ({ caption })),
@@ -127,8 +132,8 @@ export function useDemo(
     playing: false,
   });
   const cursorRef = useRef<HTMLDivElement | null>(null);
-  const ringRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<DemoController | null>(null);
+  const performedRef = useRef<PerformedStep | null>(null);
   const handlersRef = useRef(handlers);
   const scriptRef = useRef(script);
   const timingRef = useRef(timing);
@@ -145,16 +150,26 @@ export function useDemo(
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    return watchReaderInput(root, () => {
+    const cancel = () => {
+      performedRef.current?.cancel();
+      performedRef.current = null;
+    };
+    const stop = watchReaderInput(root, (event) => {
+      if (performedRef.current?.ownsInput(event)) return;
+      cancel();
       pausedRef.current = false;
       if (!controllerRef.current) playedRef.current = true;
     });
+    return () => {
+      stop();
+      cancel();
+    };
   }, [rootRef]);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!tools || !root || docked === null) return;
-    const watched = docked ? (stageRef?.current ?? root) : root;
+    const watched = docked && !wholeIsland ? (stageRef?.current ?? root) : root;
     if (docked && !stageRef?.current && !warnedMissingStageRef.current) {
       warnedMissingStageRef.current = true;
       console.warn(
@@ -176,13 +191,12 @@ export function useDemo(
       onChapter: setChapterIndex,
       onEvent: (event) => reportDemo(id, event),
       watched,
+      visibleShare: docked && wholeIsland ? 0.85 : 0.5,
       onCaption: setCaption,
       handlers: () => handlersRef.current,
       makeCursor: (clock) => {
         const cursor = cursorRef.current;
-        if (coarse)
-          return ringRef.current ? tapCursor(ringRef.current, tools, clock) : silentCursor(clock);
-        return cursor ? gsapCursor(cursor, root, tools, ringRef.current) : silentCursor(clock);
+        return cursor ? gsapCursor(cursor, root, tools) : silentCursor(clock);
       },
       onStatus: (status, sync, playing) => {
         const update = () => setPlayback({ status, playing });
@@ -203,7 +217,7 @@ export function useDemo(
       controllerRef.current = null;
       setPlayback({ status: 'still', playing: false });
     };
-  }, [tools, coarse, docked, rootRef, label, stageRef, autoplay, id]);
+  }, [tools, docked, wholeIsland, rootRef, label, stageRef, autoplay, id]);
 
   return {
     chapters,
@@ -220,11 +234,10 @@ export function useDemo(
     status,
     unavailable,
     playing,
-    cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
+    cursor: tools === null ? null : 'arrow',
     docked: docked === true,
     caption,
     cursorRef,
-    ringRef,
     play: () => {
       pausedRef.current = false;
       controllerRef.current?.play();
@@ -232,6 +245,17 @@ export function useDemo(
     pause: () => {
       pausedRef.current = true;
       controllerRef.current?.pause();
+    },
+    perform: async (step) => {
+      const controller = controllerRef.current;
+      if (controller) return controller.perform(step);
+      const root = rootRef.current;
+      if (!root || performedRef.current) return;
+      playedRef.current = true;
+      const current = performStep(root, step, () => handlersRef.current, false, label);
+      performedRef.current = current;
+      await current.done;
+      if (performedRef.current === current) performedRef.current = null;
     },
     replay: () => {
       pausedRef.current = false;

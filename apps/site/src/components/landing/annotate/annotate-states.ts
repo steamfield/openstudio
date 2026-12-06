@@ -39,9 +39,9 @@ export function annotateContext(): OperationContext {
   return demoContext('annotate');
 }
 
-/** Highlights `series` alone, or turns the highlight off when it is the one highlighted. */
-export function highlightCall(series: string | null): OperationCall {
-  return { name: 'colors.setHighlight', input: { values: series === null ? [] : [series] } };
+/** Highlights `series` alone. */
+export function highlightCall(series: string): OperationCall {
+  return { name: 'colors.setHighlight', input: { values: [series] } };
 }
 
 /** Adds a text note at Amazon's 2024 value, starting with that value. */

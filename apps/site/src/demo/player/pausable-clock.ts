@@ -62,6 +62,7 @@ export function createPausableClock(): PausableClock {
     delay(ms, signal) {
       return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(abortError());
+        if (ms <= 0 && !paused) return resolve();
         const entry: Pending = {
           remaining: ms,
           startedAt: 0,

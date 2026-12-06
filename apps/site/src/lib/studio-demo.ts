@@ -126,6 +126,18 @@ export interface StaticSvgOptions {
  */
 export function staticSvg(project: StudioProject, options: StaticSvgOptions): string {
   const spec = specFor(project, { width: options.width, chromeLayout: options.chromeLayout });
+  return staticSpecSvg(spec, options);
+}
+
+/**
+ * A spec drawn as standalone SVG, for a still whose spec an island adjusts
+ * before drawing. Build time only.
+ * @throws {Error} When OpenChart cannot draw the spec.
+ */
+export function staticSpecSvg(
+  spec: SupportedSpec,
+  options: Omit<StaticSvgOptions, 'chromeLayout'>,
+): string {
   return renderStaticSVG(spec, {
     width: options.width,
     height: options.height,

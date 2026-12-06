@@ -96,6 +96,7 @@ export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
+export { RadioRow } from './editor-look/RadioRow';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
@@ -115,7 +116,7 @@ export { PinnedChart, usePinnedChartHeight } from './react/pinned-chart/PinnedCh
 export { PINNED_KEYBOARD_SETTLE_MS } from './react/pinned-chart/pinned-focus';
 export { reportDemo } from './react/report-demo';
 export type { DemoDock } from './react/use-demo';
-export { STACKED_QUERY, WIDE_STACK_QUERY } from './react/use-media-query';
+export { PHONE_QUERY, STACKED_QUERY, WIDE_STACK_QUERY } from './react/use-media-query';
 export { useMotionGate } from './react/use-motion-gate';
 export { useStage } from './react/use-stage';
 export { type DemoEntry, type DemoMeta, demoEntry } from './registry';

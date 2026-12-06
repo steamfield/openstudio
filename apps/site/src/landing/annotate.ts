@@ -12,9 +12,11 @@ import type { NoteOffset } from '../lib/studio-annotate';
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
 export const ANNOTATE_SAMPLE = 'line';
 
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const ANNOTATE_PHONE_HEIGHT = 240;
+
 /**
- * The chart host's height on a phone and from 40rem, and the height OpenChart
- * draws the chart at in it. A live draw of this chart adds the room its
+ * The full chart's host and drawing heights. A live draw of this chart adds the room its
  * title, subtitle, source and footer take below and above a plot as tall as
  * the host, so it runs past the host by that much (measured at the stills'
  * widths; a static render keeps to the height it is given). The still's box
@@ -25,8 +27,9 @@ export const ANNOTATE_CHART_SIZES: ChartSizes = {
   drawn: { narrow: 557, wide: 582 },
 };
 
-/** The still's phone height is the measured extent of the live OpenChart drawing. */
+/** The desk's chart heights, including the compact phone drawing. */
 export const ANNOTATE_STILL_SIZES: ChartSizes = {
+  phone: ANNOTATE_PHONE_HEIGHT,
   host: ANNOTATE_CHART_SIZES.host,
   drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
 };
@@ -78,6 +81,14 @@ export const annotateTargetName = {
   note: 'Move the note to open space',
 };
 
+/** Shared by the script and the note proxy's keyboard action. */
+export const NOTE_MOVE_STEP = drag(
+  { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
+  (element) => measureNoteDrop(element),
+  NOTE_DRAG_MS,
+  { caption: 'Drag the note to open space' },
+);
+
 /**
  * The beat, once the chart has drawn: highlight Amazon, add a note at its 2024
  * point, write the note (it commits with the last character, as Enter would),
@@ -95,12 +106,7 @@ export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
   type({ role: 'textbox', name: annotateCopy.textField }, NOTE_TEXT),
   settle(),
-  drag(
-    { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
-    (element) => measureNoteDrop(element),
-    NOTE_DRAG_MS,
-    { caption: 'Drag the note to open space' },
-  ),
+  NOTE_MOVE_STEP,
   settle(),
 ];
 

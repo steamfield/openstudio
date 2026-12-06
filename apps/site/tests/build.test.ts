@@ -754,7 +754,8 @@ describe('landing demo kit output', () => {
       segment: [...css.matchAll(/\.demo-segment\{[^}]*cursor:pointer[^}]*\}/g)].map(
         () => '.demo-segment',
       ),
-      still: css.match(/\.demo-fallback svg\{/g),
+      // Match the base selector itself, excluding the phone desk's contextual width override.
+      still: css.match(/(?<=[{}])\.demo-fallback svg\{/g),
     }).toEqual({ segment: ['.demo-segment'], still: ['.demo-fallback svg{'] });
   });
 });

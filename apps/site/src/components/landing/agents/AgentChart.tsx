@@ -10,6 +10,7 @@ import { type ReactNode, useMemo, useRef } from 'react';
 import { STACKED_QUERY, undoText, useLiveChart, useMediaQuery } from '../../../demo';
 import { specFor } from '../../../lib/studio-demo';
 import type { ChangeState } from './agent-session';
+import { stackedSpec } from './stacked-spec';
 
 /** The chart's accessible name, which says what it is beside. */
 export const CHART_LABEL = 'Chart the assistant is changing';
@@ -32,7 +33,7 @@ export function AgentChart({ state, restingUndo, children }: AgentChartProps) {
   const project = state?.project ?? null;
   const stacked = useMediaQuery(STACKED_QUERY, false);
   const spec = useMemo(
-    () => (project ? specFor(project, stacked ? { chromeLayout: 'subtract' } : {}) : null),
+    () => (project ? (stacked ? stackedSpec(project) : specFor(project)) : null),
     [project, stacked],
   );
   const live = useLiveChart(host, spec, { label: 'agents demo' });

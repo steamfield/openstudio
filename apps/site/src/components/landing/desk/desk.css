@@ -61,7 +61,7 @@
     @apply block w-full;
   }
 
-  .desk-still [data-still="wide"] {
+  .desk-still :is([data-still="wide"], [data-still="phone"]) {
     @apply hidden;
   }
 
@@ -278,6 +278,23 @@
         aspect-ratio: 600 / 571;
         max-height: var(--desk-height-wide);
       }
+    }
+  }
+
+  @media (width < 40rem) {
+    .desk-chart-slot,
+    .desk-still {
+      height: var(--desk-phone-height);
+      max-height: none;
+      aspect-ratio: auto;
+    }
+
+    .desk-still [data-still="phone"] {
+      @apply block;
+    }
+
+    .desk-still :is([data-still="narrow"], [data-still="wide"]) {
+      @apply hidden;
     }
   }
 }

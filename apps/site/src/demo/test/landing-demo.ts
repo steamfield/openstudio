@@ -57,18 +57,9 @@ export function currentCaption(bar: Locator): string | undefined {
   return caption;
 }
 
-/** Advances a coarse player's held clock without batching two typed characters. */
+/** Finishes a docked run in steps that preserve each caption and its rendered target. */
 export async function finishDockedRun(island: Locator): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        await new Promise(requestAnimationFrame);
-        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
-      },
-      { interval: 0 },
-    )
-    .toBe(true);
+  await playUntil(island.getByRole('button', { name: 'Replay demo' }), { stepMs: 55 });
 }
 
 /**
@@ -185,6 +176,25 @@ export function recordFocusMoves(root: Locator, active: Element | null) {
       stopped = true;
     },
   };
+}
+
+/** Advances both playback clocks by a measured duration, preserving intermediate renders. */
+export async function advanceDemoClock(ms: number): Promise<void> {
+  const { gsap } = await import('gsap');
+  const timeline = gsap.globalTimeline;
+  const paused = timeline.paused();
+  timeline.pause();
+  try {
+    for (let elapsed = 0; elapsed < ms; ) {
+      const step = Math.min(16, ms - elapsed);
+      await vi.advanceTimersByTimeAsync(step);
+      timeline.totalTime(timeline.totalTime() + step / 1000);
+      await new Promise(paint);
+      elapsed += step;
+    }
+  } finally {
+    timeline.paused(paused);
+  }
 }
 
 /** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
