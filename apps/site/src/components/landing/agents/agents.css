@@ -1,6 +1,6 @@
-/*
+/**
  * The agents section: the chat in the first five of the twelve columns and the
- * chart in the last seven from 1024px, the chart under the chat below that.
+ * chart in the last seven from 1024px, the chart under a short transcript below that.
  * The package's rules sit in `@layer sf`; these sit in `components`, after it,
  * so they win. The `--sf-*` properties theme the package with the site's tokens.
  */
@@ -10,7 +10,7 @@
 @layer components {
   .agents-demo {
     @apply mt-10 lg:mt-14;
-    --sf-demo-height: 26rem;
+    --sf-demo-height: 8rem;
     --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
     --sf-demo-bubble-bg: var(--color-panel);
@@ -23,6 +23,11 @@
     /* The composer is inert, so its submit key stays neutral: accent marks real actions. */
     --sf-demo-accent-strong: var(--color-ink);
     --sf-demo-accent-fg: var(--color-canvas);
+  }
+
+  /* The newest entry can enter 18px below its resting place, including while paused. */
+  .agents-demo [data-part="turns"] {
+    @apply pb-5 lg:pb-4;
   }
 
   .agents-demo [data-part="submit"] {
@@ -108,8 +113,9 @@
     @apply text-muted flex h-104 items-center justify-center text-sm lg:h-auto lg:flex-1;
   }
 
+  /* Reserve three wrapped lines so the card's bottom stays put as the Undo label changes. */
   .agents-undo {
-    @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm;
+    @apply border-line text-ink-2 leading-body min-h-24 border-t px-5 py-3 text-sm lg:min-h-0;
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */
