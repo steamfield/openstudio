@@ -36,6 +36,7 @@ import {
   annotateCopy,
   annotateTargetName,
   NOTE_DROP,
+  NOTE_MOVE_STEP,
 } from '../../../landing/annotate';
 import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
 import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
@@ -94,11 +95,11 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   });
   const { history, refusal } = annotate;
   const draft = annotate.draftValue?.text ?? null;
-  const highlight = (series: string, toggle = false) =>
+  const highlight = (series: string) =>
     annotate.apply((project) => {
       const highlighted = highlightedSeries(project);
       const alone = highlighted.length === 1 && highlighted[0] === series;
-      const call = alone ? (toggle ? highlightCall(null) : null) : highlightCall(series);
+      const call = alone ? null : highlightCall(series);
       if (!call) annotate.clearDraft();
       return call;
     });
@@ -285,23 +286,22 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         return;
       }
       dragOffset.current = offset;
+      const moved = runOperation(
+        origin.project,
+        noteMoveCall(origin.project, origin.id, offset),
+        demoContext('preview'),
+      );
+      if (!moved.ok) {
+        reportDragFailure(moved.message);
+        return;
+      }
+      chart.current?.update({
+        ...specFor(moved.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+        animation: false,
+      });
       if (complete) {
         dropNote({ dx: Math.round(offset.dx), dy: Math.round(offset.dy) });
         clearDrag();
-      } else {
-        const moved = runOperation(
-          origin.project,
-          noteMoveCall(origin.project, origin.id, offset),
-          demoContext('preview'),
-        );
-        if (!moved.ok) {
-          reportDragFailure(moved.message);
-          return;
-        }
-        chart.current?.update({
-          ...specFor(moved.project, wideStack ? { chromeLayout: 'subtract' } : {}),
-          animation: false,
-        });
       }
     },
     settle: async () => {
@@ -317,7 +317,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     dock: { stageRef, docked },
   });
   useLayoutEffect(() => {
-    if (player.status === 'playing' || player.status === 'paused' || !dragOffset.current) return;
+    if (player.playing || !dragOffset.current) return;
     // A reader taking over drops the note where the runner stopped.
     const offset = dragOffset.current;
     clearDrag();
@@ -347,7 +347,16 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       id: 'note',
       name: annotateTargetName.note,
       box: boxes.note,
-      onPress: () => dropNote(NOTE_DROP),
+      onPress: () => {
+        if (!player.playing) {
+          prepareDrag();
+          if (!dragOrigin.current) {
+            dropNote(NOTE_DROP);
+            return;
+          }
+        }
+        void player.perform(NOTE_MOVE_STEP);
+      },
     });
   }
 
@@ -372,7 +381,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
           refusal={refusal}
           disabled={!hydrated}
           stacked={docked}
-          onHighlight={(series) => highlight(series, true)}
+          onHighlight={highlight}
           onDraft={(text) => annotate.draft('note', text)}
           onCommit={(text) => {
             annotate.draft('note', text);

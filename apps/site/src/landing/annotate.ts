@@ -78,6 +78,14 @@ export const annotateTargetName = {
   note: 'Move the note to open space',
 };
 
+/** Shared by the script and the note proxy's keyboard action. */
+export const NOTE_MOVE_STEP = drag(
+  { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
+  (element) => measureNoteDrop(element),
+  NOTE_DRAG_MS,
+  { caption: 'Drag the note to open space' },
+);
+
 /**
  * The beat, once the chart has drawn: highlight Amazon, add a note at its 2024
  * point, write the note (it commits with the last character, as Enter would),
@@ -95,12 +103,7 @@ export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
   type({ role: 'textbox', name: annotateCopy.textField }, NOTE_TEXT),
   settle(),
-  drag(
-    { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
-    (element) => measureNoteDrop(element),
-    NOTE_DRAG_MS,
-    { caption: 'Drag the note to open space' },
-  ),
+  NOTE_MOVE_STEP,
   settle(),
 ];
 

@@ -35,10 +35,12 @@ import {
   watchReaderInput,
 } from '../player/controller';
 import { gsapCursor, silentCursor, tapCursor } from '../player/cursor';
+import { type PerformedStep, performStep } from '../player/perform-step';
 import {
   compileScript,
   type DemoCheckpoint,
   type DemoScript,
+  type DemoStep,
   type DemoTiming,
 } from '../player/script';
 import { reportDemo } from './report-demo';
@@ -78,7 +80,7 @@ export type DemoPlayer = {
   status: DemoStatus;
   /** True after motion failed to load; omitted by players that cannot report availability. */
   unavailable?: boolean;
-  /** True while the script is mid-run (playing or paused): skip side effects such as downloads. */
+  /** True while a script is playing or paused, or a reader step is active: skip side effects such as downloads. */
   playing: boolean;
   /** The pointer `<DemoPointer>` draws: an arrow for a fine pointer, a tap ring for a coarse one, none without motion. */
   cursor: 'arrow' | 'tap' | null;
@@ -92,6 +94,11 @@ export type DemoPlayer = {
   ringRef: RefObject<HTMLDivElement | null>;
   /** Starts a ready demo or continues a paused run. */
   play: () => void;
+  /** Runs a reader's step on the runner clock, without reset or pointer travel.
+   * Ignores requests during a run; without motion, applies the step immediately.
+   * Further input outside the target, Tab or unmount finishes a drag at its destination.
+   */
+  perform: (step: DemoStep) => Promise<void>;
   pause: () => void;
   /** Resets the island and plays the script again. */
   replay: () => void;
@@ -129,6 +136,7 @@ export function useDemo(
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<DemoController | null>(null);
+  const performedRef = useRef<PerformedStep | null>(null);
   const handlersRef = useRef(handlers);
   const scriptRef = useRef(script);
   const timingRef = useRef(timing);
@@ -145,10 +153,20 @@ export function useDemo(
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    return watchReaderInput(root, () => {
+    const cancel = () => {
+      performedRef.current?.cancel();
+      performedRef.current = null;
+    };
+    const stop = watchReaderInput(root, (event) => {
+      if (performedRef.current?.ownsInput(event)) return;
+      cancel();
       pausedRef.current = false;
       if (!controllerRef.current) playedRef.current = true;
     });
+    return () => {
+      stop();
+      cancel();
+    };
   }, [rootRef]);
 
   useEffect(() => {
@@ -232,6 +250,17 @@ export function useDemo(
     pause: () => {
       pausedRef.current = true;
       controllerRef.current?.pause();
+    },
+    perform: async (step) => {
+      const controller = controllerRef.current;
+      if (controller) return controller.perform(step);
+      const root = rootRef.current;
+      if (!root || performedRef.current) return;
+      playedRef.current = true;
+      const current = performStep(root, step, () => handlersRef.current, false, label);
+      performedRef.current = current;
+      await current.done;
+      if (performedRef.current === current) performedRef.current = null;
     },
     replay: () => {
       pausedRef.current = false;

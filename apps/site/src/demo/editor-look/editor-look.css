@@ -40,6 +40,36 @@
     @apply accent-ink size-icon cursor-pointer;
   }
 
+  .demo-radio {
+    @apply text-ink-2 grid h-8 cursor-pointer px-1 text-sm;
+  }
+
+  .demo-radio[data-on] {
+    @apply text-ink font-semibold;
+  }
+
+  .demo-radio-content,
+  .demo-radio-size {
+    @apply col-start-1 row-start-1;
+  }
+
+  .demo-radio-content {
+    @apply flex items-center gap-2;
+  }
+
+  .demo-radio input {
+    @apply accent-ink size-icon cursor-pointer;
+  }
+
+  /* Reserve the selected label's width without adding it to the reading tree. */
+  .demo-radio-size {
+    @apply invisible pl-6 font-semibold;
+  }
+
+  .demo-radio-size::after {
+    content: attr(data-label);
+  }
+
   .demo-segments {
     @apply border-line-strong flex gap-6 border-b text-ui;
   }
@@ -70,8 +100,15 @@
 
   @media (max-width: 640px), (pointer: coarse) {
     .demo-check,
+    .demo-radio,
     .demo-paste-button {
       @apply h-control-touch;
+    }
+  }
+
+  @media (pointer: fine) {
+    .demo-radio {
+      @apply h-control;
     }
   }
 
