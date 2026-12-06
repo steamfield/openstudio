@@ -185,7 +185,7 @@ describe('the tables demo', () => {
     holdClock();
     await render(
       <>
-        <div style={{ height: 300 }} />
+        <div style={{ height: 1400 }} />
         <Island label="Phone" />
         <div style={{ height: 800 }} />
       </>,
@@ -194,14 +194,32 @@ describe('the tables demo', () => {
     const bar = island.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeVisible();
     await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    const recording = recordBarCaptions(bar);
+    onTestFinished(() => recording.stop());
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
     const grid = island.getByRole('grid').element();
-    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 300);
-    expect(Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
-    expect(grid.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
-    expect(
-      bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
-    ).toBeGreaterThanOrEqual(44);
+    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 400);
+    const measure = () => {
+      expect(Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
+      expect(island.getByRole('grid').element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        0,
+      );
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+      expect(
+        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(44);
+    };
+    for (const caption of ['Search: fossil', 'Sort by 2024']) {
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(25);
+          return recording.captions().at(-1);
+        })
+        .toBe(caption);
+      measure();
+    }
   });
 
   it('waits until the table stage is half visible before playing', async () => {
@@ -235,9 +253,28 @@ describe('the tables demo', () => {
     await page.viewport(375, 812);
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
-    await render(<Island label="Resize" />);
+    await render(
+      <>
+        <div style={{ height: 1400 }} />
+        <Island label="Resize" />
+        <div style={{ height: 800 }} />
+      </>,
+    );
     const island = region('Resize');
     await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    const recording = recordBarCaptions(island.getByRole('group', { name: 'Demo controls' }));
+    onTestFinished(() => recording.stop());
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    const grid = island.getByRole('grid').element();
+    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 100);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        return recording.captions().at(-1);
+      })
+      .toBe('Search: fo');
     island.getByRole('button', { name: 'Pause demo' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();

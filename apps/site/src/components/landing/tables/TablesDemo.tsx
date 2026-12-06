@@ -5,14 +5,13 @@
  * hydrates, so its rows' staggered entrance plays as the frame fades in and the
  * table already fills the figure's width when it shows. The demo pointer
  * plays TABLES_SCRIPT once: it types "fossil" into the search, then sorts by
- * 2024 high to low.
+ * 2024 high to low. Below 1024px its control and captions dock in the stage.
  *
- * Server render, without JavaScript and under reduced motion: every row, by
- * 2024 high to low, with the build-time
- * stills (children) standing in for the table until the live one draws. The
- * search stays the reader's: mount draws a table as its spec orders it and
- * can't start it searched, so a searched end state would draw every row and
- * filter them a moment later.
+ * Server render, without JavaScript and under reduced motion: every row, by 2024
+ * high to low, with the build-time stills (children) standing in for the table
+ * until the live one draws. The search stays the reader's: mount draws a table
+ * as its spec orders it and can't start it searched, so a searched end state
+ * would draw every row and filter them a moment later.
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE_SIZES, TABLES_SCRIPT } from '../../../landing/tables';
