@@ -74,14 +74,6 @@
     @apply -mx-3 -mb-3 mt-3;
   }
 
-  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-    @container (width < 56.25rem) {
-      .desk-paper {
-        min-height: calc(var(--desk-figure-height) + 1.625rem + var(--demo-playbar-height));
-      }
-    }
-  }
-
   .desk-side {
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
@@ -112,6 +104,14 @@
 
     .desk-side {
       @apply border-t-0 border-l;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @container (width < 56.25rem) {
+      .desk-paper > .demo-playbar-shell {
+        display: flex;
+      }
     }
   }
 
@@ -228,6 +228,45 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
+    }
+  }
+
+  /* Compact fields keep both resting tabs filled at the same tight height. */
+  @container (width < 56.25rem) {
+    .desk-still svg {
+      height: 100%;
+    }
+
+    .desk-field {
+      @apply grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2;
+    }
+
+    .desk-field .desk-label {
+      @apply mb-0;
+    }
+
+    .desk-highlight {
+      @apply grid-cols-3;
+    }
+
+    .desk-highlight legend {
+      @apply col-span-3;
+    }
+
+    .desk-chart-slot,
+    .desk-still {
+      height: auto;
+      width: 100%;
+      aspect-ratio: 298 / 661;
+      max-height: var(--desk-height-narrow);
+    }
+  }
+  @container (40.75rem <= width < 56.25rem) {
+    .desk-chart-slot,
+    .desk-still {
+      height: auto;
+      aspect-ratio: 600 / 571;
+      max-height: var(--desk-height-wide);
     }
   }
 }

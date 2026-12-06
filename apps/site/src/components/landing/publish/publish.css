@@ -14,26 +14,61 @@
     @apply relative;
   }
 
-  .publish-toolbar-reserve {
+  .publish-frame .publish-toolbar-reserve {
     @apply hidden;
   }
 
-  /* The preview and toolbar keep their full run's room before either hydrates. */
-  @media (width < 64rem) and (scripting: enabled) {
+  .publish-control-shell {
+    display: none;
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .publish-control-shell {
+      display: inline-flex;
+    }
+  }
+
+  .publish-fallback-phone {
+    display: none;
+  }
+
+  /* The Phone drawing and its controls fill the stacked resting frame. */
+  @media (width < 64rem) {
     .publish-frame {
       @apply @container;
     }
 
-    .publish-toolbar-reserve {
-      @apply block h-25;
-    }
-
-    .publish-toolbar {
-      @apply h-21;
-    }
-
     .publish-stage {
-      height: var(--publish-reserved-height);
+      height: calc(var(--publish-phone-height) + 2px);
+    }
+
+    .publish-frame:not([data-measured]) > .publish-toolbar:not(.publish-toolbar-reserve) {
+      display: none;
+    }
+
+    .publish-chart {
+      height: var(--publish-phone-height);
+    }
+
+    .publish-fallback-wide {
+      display: none;
+    }
+
+    .publish-fallback-phone {
+      display: block;
+      width: min(100%, 322px);
+    }
+  }
+
+  @media (width < 64rem) and (scripting: enabled) {
+    .publish-frame .publish-toolbar-reserve {
+      display: flex;
+    }
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: reduce) {
+    .publish-frame .demo-control {
+      display: none;
     }
   }
 
@@ -118,7 +153,7 @@
     @apply focus-ring;
   }
 
-  /* The static Desktop SVG scales to the column; it carries its own pixel height. */
+  /* Each static SVG scales to its frame and carries its own pixel height. */
   .publish-fallback {
     @apply border-line border;
   }
@@ -178,6 +213,12 @@
 
   .publish-not-yet {
     @apply text-muted text-ui mt-4;
+  }
+
+  @media (width >= 64rem) {
+    .publish-frame .publish-toolbar-reserve {
+      display: none;
+    }
   }
 
   /* 44px press targets wherever the pointer is a finger. */

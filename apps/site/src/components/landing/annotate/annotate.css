@@ -1,25 +1,61 @@
-/** The stacked annotate desk holds one chart box and one inspector box throughout playback. */
+/** The stacked desk fits its resting fields and chart without empty panel padding. */
 @reference "../../../styles/global.css";
 
 @layer components {
-  @media (width < 64rem) and (scripting: enabled) {
+  @media (width < 64rem) {
     .annotate-demo .demo-stage {
-      --demo-chart-room: var(--demo-drawn-narrow);
-      height: calc(var(--demo-chart-room) + var(--demo-bar-room, 0px));
+      container-type: inline-size;
+      --annotate-chart-height: min(
+        var(--demo-drawn-narrow),
+        calc(100cqi * var(--demo-drawn-narrow) / 335px)
+      );
     }
 
-    .annotate-demo .demo-panel {
-      @apply h-96;
+    .annotate-demo .demo-stage[data-docked] > .demo-chart[data-drawn] {
+      margin-bottom: calc(var(--annotate-chart-height) - var(--demo-host-height));
+    }
+
+    .annotate-demo .demo-chart {
+      --demo-host-height: calc(
+        var(--annotate-chart-height) -
+        var(--demo-drawn-narrow) +
+        var(--demo-host-narrow)
+      );
+      margin-bottom: calc(var(--annotate-chart-height) - var(--demo-host-height));
+      position: relative;
+      max-width: 335px;
+    }
+
+    .annotate-demo .demo-fallback {
+      height: var(--annotate-chart-height);
+      position: absolute;
+      max-width: 335px;
+      inset: 0 0 auto;
     }
 
     .annotate-demo .demo-actions {
-      @apply min-h-21;
+      min-height: 0;
+    }
+
+    .annotate-demo .demo-undo {
+      @apply block h-11 min-w-0 max-w-full truncate;
     }
   }
 
-  @media (40rem <= width < 64rem) and (scripting: enabled) {
+  @media (40rem <= width < 64rem) {
     .annotate-demo .demo-stage {
-      --demo-chart-room: var(--demo-drawn-wide);
+      --annotate-chart-height: min(
+        var(--demo-drawn-wide),
+        calc(100cqi * var(--demo-drawn-wide) / 880px)
+      );
+    }
+
+    .annotate-demo .demo-chart {
+      --demo-host-height: var(--annotate-chart-height);
+    }
+
+    .annotate-demo :is(.demo-chart, .demo-fallback) {
+      max-width: none;
     }
   }
 }

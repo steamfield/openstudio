@@ -5,7 +5,8 @@
  * demo), the column types and suggested charts core gives it, and the picked
  * chart; and a tab with the editor's public-data search. The server render is
  * the script's end state: the edited Donut with title, subtitle and source,
- * drawn here at build time by `staticSvg` at both paper widths (DATA_STILLS),
+ * drawn here at build time by `staticSvg` at both desktop paper widths (DATA_STILLS)
+ * and the stacked phone size,
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
@@ -28,6 +29,12 @@ const stills = DATA_STILLS.map(({ id, width, height }) => ({
   id,
   svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
 }));
+const phone = staticSvg(project, {
+  width: DATA_STILLS[1].width,
+  height: 500,
+  chromeLayout: 'subtract',
+  idPrefix: 'data-phone',
+});
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
@@ -37,6 +44,7 @@ const stills = DATA_STILLS.map(({ id, width, height }) => ({
       <div data-motion="scale-in-media">
         <DataDemo client:visible>
           {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
+          <div data-still="phone" set:html={phone} />
         </DataDemo>
       </div>
     </div>

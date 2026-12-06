@@ -42,17 +42,28 @@ const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
 import './annotate.css';
 
+/** The phone's measured chart extent and the existing desktop drawing sizes. */
+export const ANNOTATE_STILL_SIZES = {
+  host: ANNOTATE_CHART_SIZES.host,
+  drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
+};
+
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
+  const docked = useMediaQuery('(max-width: 1023.98px)', false);
+  const wideStack = useMediaQuery('(min-width: 640px) and (max-width: 1023.98px)', false);
   const pointSize = pointTargetSize(useMediaQuery(COARSE_POINTER_QUERY, false));
   const tools = useMotionTools('the annotate demo');
   const annotate = useAnnotateState();
   const { history, draft, refusal } = annotate.state;
   const note = noteOf(history.project);
-  const spec = useMemo(() => specFor(history.project), [history.project]);
+  const spec = useMemo(
+    () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+    [history.project, wideStack],
+  );
   const latestProject = useRef(history.project);
   useLayoutEffect(() => {
     latestProject.current = history.project;
@@ -102,7 +113,6 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const docked = useMediaQuery('(max-width: 1023.98px)', false);
   const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, {
     label: 'annotate',
     dock: { stageRef, docked },
@@ -148,10 +158,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         rootRef={rootRef}
         stageRef={stageRef}
         hostRef={hostRef}
-        sizes={ANNOTATE_CHART_SIZES}
+        sizes={ANNOTATE_STILL_SIZES}
         hydrated={hydrated}
         chartState={live.state}
-        drawnHeight={drawnHeight}
+        drawnHeight={docked ? 0 : drawnHeight}
         targets={targets}
         panelLabel={annotateCopy.panelLabel}
         fields={
@@ -162,6 +172,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
             draft={draft}
             refusal={refusal}
             disabled={!hydrated}
+            stacked={docked}
             onHighlight={annotate.toggleHighlight}
             onDraft={annotate.draft}
             onCommit={annotate.commitText}

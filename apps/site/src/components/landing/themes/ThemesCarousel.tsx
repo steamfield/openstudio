@@ -157,7 +157,13 @@ export function ThemesCarousel({
             {paused ? 'Play' : 'Pause'}
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className="themes-controls themes-controls-shell" aria-hidden="true" inert>
+          <button type="button" className="btn btn-sm themes-pause" tabIndex={-1} disabled>
+            Pause
+          </button>
+        </div>
+      )}
     </div>
   );
 }

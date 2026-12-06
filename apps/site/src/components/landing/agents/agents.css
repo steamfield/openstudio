@@ -63,7 +63,7 @@
     @apply mt-8 lg:mt-0;
   }
 
-  /* The finished transcript occupies the live chat's header, transcript and composer. */
+  /* Visible server controls surround the finished transcript in the live chat's rows. */
   @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     .agents-demo {
       --agents-header-height: 2.625rem;
@@ -90,8 +90,94 @@
     }
 
     .agents-session:not([data-part="agent-demo"]) > [data-static] {
-      @apply flex flex-col justify-end;
-      height: calc(var(--agents-header-height) + 8rem + 3.375rem);
+      height: 8rem;
+    }
+  }
+
+  .agents-start-transcript {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    .agents-demo {
+      position: relative;
+    }
+
+    .agents-start-transcript {
+      position: absolute;
+      inset: var(--agents-header-height) 0 auto;
+    }
+
+    .agents-start-transcript > [data-static] {
+      height: 8rem;
+    }
+
+    .agents-demo:has(> .agents-session > [data-part="transcript"] > [data-part="turns"]:empty)
+      > .agents-start-transcript {
+      display: block;
+    }
+
+    .agents-session > [data-part="transcript"]:has(> [data-part="turns"]:empty) {
+      visibility: hidden;
+    }
+  }
+
+  .agents-shell-header,
+  .agents-shell-composer {
+    display: none;
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .agents-shell-header {
+      @apply border-line text-muted flex flex-wrap items-center justify-between gap-2 border px-3 text-sm;
+      height: var(--agents-header-height);
+    }
+
+    .agents-shell-header button {
+      @apply border-line rounded-xs border px-3;
+      min-height: 1.75rem;
+    }
+
+    .agents-shell-composer {
+      @apply border-line text-muted flex items-center justify-between border-x border-b px-3 text-sm;
+      height: 3.375rem;
+    }
+  }
+
+  .agents-chart [data-still="narrow"] {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    .agents-stage .agents-figure {
+      display: grid;
+      position: relative;
+    }
+
+    .agents-chart {
+      grid-area: 1 / 1;
+    }
+
+    .agents-chart[data-loading] {
+      @apply invisible absolute inset-x-0 top-0;
+    }
+
+    .agents-chart [data-still="narrow"] {
+      display: block;
+    }
+
+    .agents-chart [data-still="wide"] {
+      display: none;
+    }
+  }
+
+  @media (40rem <= width < 64rem) {
+    .agents-chart [data-still="wide"] {
+      display: block;
+    }
+
+    .agents-chart [data-still="narrow"] {
+      display: none;
     }
   }
 
@@ -145,7 +231,8 @@
     @apply h-104 min-w-0 overflow-y-auto lg:h-auto lg:min-h-0 lg:flex-1;
   }
 
-  .agents-chart > svg {
+  .agents-chart > svg,
+  .agents-chart [data-still] > svg {
     @apply block size-full;
   }
 
@@ -153,9 +240,25 @@
     @apply text-muted flex h-104 items-center justify-center text-sm lg:h-auto lg:flex-1;
   }
 
-  /* Reserve three wrapped lines on stacked layouts so the card's bottom stays put. */
+  /* The completed label sizes the row while shorter live labels occupy the same box. */
   .agents-undo {
-    @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm max-lg:min-h-24;
+    @apply border-line text-ink-2 leading-body border-t px-5 py-3 text-sm;
+  }
+
+  @media (width < 64rem) {
+    .agents-undo[data-resting-undo] {
+      display: grid;
+    }
+
+    .agents-undo[data-resting-undo]::before {
+      content: attr(data-resting-undo);
+      visibility: hidden;
+      grid-area: 1 / 1;
+    }
+
+    .agents-undo > span {
+      grid-area: 1 / 1;
+    }
   }
 
   /* The plan and the change list read as the editor's text, not tool output. */

@@ -93,7 +93,10 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const { stageRef, boxes, drawnHeight, measure } = useMeasuredStage(hostRef, draws, readParts, {});
 
   const handlers: DemoHandlers = {
-    reset: refine.reset,
+    reset: () => {
+      refine.reset();
+      if (docked) refine.select({ kind: 'title' });
+    },
     showEnd: refine.showEnd,
     type: ({ element, text, complete }) => {
       const field = element.dataset.field;
@@ -112,6 +115,9 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     dock: { stageRef, docked },
   });
 
+  // The title stays editable when a stacked chart has no selected part.
+  const fieldPart: Part | null = selected ?? (docked ? { kind: 'title' } : null);
+
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];
     return box
@@ -128,16 +134,17 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
         sizes={REFINE_CHART_SIZES}
         hydrated={hydrated}
         chartState={live.state}
-        drawnHeight={drawnHeight}
+        drawnHeight={docked ? 0 : drawnHeight}
         targets={targets}
         panelLabel={refineCopy.panelLabel}
         fields={
           <RefineFields
             project={history.project}
-            selected={selected}
+            selected={fieldPart}
             draft={draft}
             refusal={refusal}
             disabled={!hydrated}
+            stacked={docked}
             onDraft={refine.draft}
             onCommit={refine.commit}
             onHighlight={refine.toggleHighlight}

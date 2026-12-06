@@ -1,25 +1,63 @@
-/** The stacked refine desk holds one chart box and one inspector box throughout playback. */
+/** The stacked desk fits its resting fields and chart without empty panel padding. */
 @reference "../../../styles/global.css";
 
 @layer components {
-  @media (width < 64rem) and (scripting: enabled) {
+  @media (width < 64rem) {
     .refine-demo .demo-stage {
-      --demo-chart-room: var(--demo-drawn-narrow);
-      height: calc(var(--demo-chart-room) + var(--demo-bar-room, 0px));
+      container-type: inline-size;
     }
 
-    .refine-demo .demo-panel {
-      @apply h-56;
+    .refine-demo .demo-chart {
+      --demo-host-height: min(
+        var(--demo-drawn-narrow),
+        calc(100cqi * var(--demo-drawn-narrow) / 335px)
+      );
+      position: relative;
+      max-width: 335px;
+    }
+
+    .refine-demo .demo-stage[data-docked] > .demo-chart[data-drawn] {
+      margin-bottom: 0;
+    }
+
+    .refine-demo .demo-fallback {
+      height: min(var(--demo-drawn-narrow), calc(100cqi * var(--demo-drawn-narrow) / 335px));
+      position: absolute;
+      max-width: 335px;
+      inset: 0 0 auto;
     }
 
     .refine-demo .demo-actions {
-      @apply min-h-21;
+      min-height: 0;
+    }
+
+    .refine-demo .demo-undo {
+      @apply block h-11 min-w-0 max-w-full truncate;
+    }
+
+    .refine-demo .demo-fields:has(> .demo-option) {
+      gap: 0.375rem;
+    }
+
+    .refine-demo .demo-fields:has(> .demo-option) > .demo-part {
+      margin-bottom: 0.625rem;
     }
   }
 
-  @media (40rem <= width < 64rem) and (scripting: enabled) {
-    .refine-demo .demo-stage {
-      --demo-chart-room: var(--demo-drawn-wide);
+  @media (40rem <= width < 64rem) {
+    .refine-demo :is(.demo-chart, .demo-fallback) {
+      max-width: none;
+    }
+
+    .refine-demo .demo-chart {
+      --demo-host-height: min(
+        var(--demo-drawn-wide),
+        calc(100cqi * var(--demo-drawn-wide) / 880px)
+      );
+    }
+
+    .refine-demo .demo-fallback {
+      height: min(var(--demo-drawn-wide), calc(100cqi * var(--demo-drawn-wide) / 880px));
     }
   }
 }

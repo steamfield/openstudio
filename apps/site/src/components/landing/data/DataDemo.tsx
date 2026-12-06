@@ -13,6 +13,7 @@
  * keystroke. The server render, and the
  * island under reduced motion and before GSAP loads, is
  * that end state, with the build-time SVG (children) until the live chart draws.
+ * A stacked run starts with the sample and a Bar chart, keeping its controls filled.
  */
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
@@ -82,7 +83,10 @@ export function DataDemo({ children, timing }: DataDemoProps) {
       }),
     [reading, picked, state.title, state.subtitle, state.source],
   );
-  const spec = useMemo(() => (chart?.ok ? specFor(chart.project) : null), [chart]);
+  const spec = useMemo(
+    () => (chart?.ok ? specFor(chart.project, docked ? { chromeLayout: 'subtract' } : {}) : null),
+    [chart, docked],
+  );
   const live = useLiveChart(host, spec, { label: 'data demo' });
 
   const update = (change: Partial<DataState>) => {
@@ -111,7 +115,18 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     reset: () => {
       editCell.current = 0;
       setReserveSpace(true);
-      setState(startData());
+      setState(
+        docked
+          ? {
+              ...endData(),
+              text: DATA_SAMPLE_CSV,
+              picked: 'bar',
+              title: '',
+              subtitle: '',
+              source: '',
+            }
+          : startData(),
+      );
     },
     showEnd: () => {
       setReserveSpace(false);
@@ -141,7 +156,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
     dock: { stageRef, docked },
     timing,
   });
-  const showStill = live.state !== 'drawn' && isEndData(state);
+  const showStill = live.state !== 'drawn' && (docked || isEndData(state));
   const hasSuggestions = reading.kind === 'read' && reading.suggestions.length > 0;
 
   const paper = (

@@ -116,25 +116,35 @@
     }
   }
 
+  @media (width < 64rem) {
+    .themes-slide[data-focused] .themes-chart {
+      padding-bottom: 0.5rem;
+    }
+
+    .themes-controls {
+      margin-top: 1rem;
+    }
+  }
+
   @media (width < 64rem) and (scripting: enabled) {
     .themes-stage {
-      height: calc(min(100cqi, 640px) * var(--themes-narrow-aspect) + 15rem);
+      height: calc(min(100cqi, 640px) * var(--themes-narrow-aspect) + 13.625rem);
     }
   }
 
   @media (40rem <= width < 64rem) and (scripting: enabled) {
     .themes-stage {
-      height: calc(min(100cqi, 640px) * var(--themes-aspect) + 15rem);
+      height: calc(min(100cqi, 640px) * var(--themes-aspect) + 13.625rem);
     }
   }
 
-  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-    .themes-carousel {
-      @apply pb-17;
-    }
+  .themes-controls-shell {
+    display: none;
+  }
 
-    .themes-controls {
-      @apply -mb-17;
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .themes-controls-shell {
+      display: flex;
     }
   }
 

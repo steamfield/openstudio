@@ -9,7 +9,7 @@
  * fill, line-strong edge).
  * Nothing here styles what OpenChart draws.
  *
- * The paper's chart area is 37.5rem wherever the output column has room
+ * On wide layouts the paper's chart area is 37.5rem wherever the output column has room
  * (39.625rem with the paper's 1rem padding and 1px borders), and the output
  * column is a size container, so Data.astro's two stills (DATA_STILLS: that
  * width and a 390px phone's) are picked by the room the paper has.
@@ -140,29 +140,6 @@
     @apply w-full;
   }
 
-  /* The same paper and field boxes hold the empty, drawing and completed states. */
-  @media (width < 64rem) and (scripting: enabled) {
-    .data-demo[data-reserving] .data-columns {
-      @apply min-h-12;
-    }
-
-    .data-output {
-      min-height: calc(42rem + var(--demo-bar-room, 0px));
-    }
-
-    .data-paper {
-      @apply h-168;
-    }
-
-    .data-still {
-      @apply absolute inset-4;
-    }
-
-    .data-fields[data-placeholder] {
-      @apply invisible min-h-62.5;
-    }
-  }
-
   .data-paper {
     @apply bg-panel border-line relative max-w-[39.625rem] border p-4;
   }
@@ -191,7 +168,8 @@
     @apply block h-auto! w-full;
   }
 
-  .data-still [data-still="wide"] {
+  .data-still [data-still="wide"],
+  .data-still [data-still="phone"] {
     @apply hidden;
   }
 
@@ -241,6 +219,36 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.data-button, .data-pick) {
       @apply h-11;
+    }
+  }
+  /* One chart-sized box serves the still and the live renderer. */
+  @media (width < 64rem) {
+    .data-still [data-still="phone"] {
+      display: block;
+    }
+
+    .data-still :is([data-still="wide"], [data-still="narrow"]) {
+      display: none;
+    }
+
+    .data-paper {
+      display: grid;
+      container-type: inline-size;
+    }
+
+    .data-chart,
+    .data-still {
+      grid-area: 1 / 1;
+      aspect-ratio: 316 / 500;
+      height: min(500px, calc(100cqi * 500 / 316));
+    }
+
+    .data-still [data-still] {
+      height: 100%;
+    }
+
+    .data-still svg {
+      height: 100%;
     }
   }
 }
