@@ -128,9 +128,11 @@ export function PublishFrame({
   const zoom = fitZoom(width, room);
   const heightStyle: CSSProperties & {
     '--publish-phone-height': string;
+    '--publish-phone-width': string;
     '--publish-reserved-height': string;
   } = {
     '--publish-phone-height': `${narrowest.height}px`,
+    '--publish-phone-width': `${narrowest.width + FRAME_BORDER_PX}px`,
     '--publish-reserved-height': `max(${widths
       .map(
         ({ width, height }) =>

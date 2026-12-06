@@ -13,10 +13,10 @@
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  ANNOTATE_CHART_SIZES,
   ANNOTATE_SAMPLE,
   ANNOTATE_SCRIPT,
   ANNOTATE_SERIES,
+  ANNOTATE_STILL_SIZES,
   annotateCopy,
   annotateTargetName,
 } from '../../../landing/annotate';
@@ -41,11 +41,8 @@ import { useNoteDrag } from './use-note-drag';
 /** The companies, in the sample's order. */
 const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
 
-/** The phone's measured chart extent and the existing desktop drawing sizes. */
-export const ANNOTATE_STILL_SIZES = {
-  host: ANNOTATE_CHART_SIZES.host,
-  drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
-};
+/** The still sizes used by the server render. */
+export { ANNOTATE_STILL_SIZES } from '../../../landing/annotate';
 
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function AnnotateDemo({ children }: { children?: ReactNode }) {
