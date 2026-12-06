@@ -4,7 +4,7 @@
  * words beside the chart. The island and the server render build the end
  * state from these, so they can't drift apart.
  */
-import { NOTE_DROP_ATTRIBUTES } from '../components/landing/annotate/note-drop';
+import { MEASURE_NOTE_DROP, NOTE_DROP_ATTRIBUTES } from '../components/landing/annotate/note-drop';
 import type { ChartSizes } from '../demo/authoring';
 import { click, type DemoStep, drag, settle, type } from '../demo/authoring';
 import type { NoteOffset } from '../lib/studio-annotate';
@@ -113,6 +113,7 @@ export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
 /** Travel measured by the island against a zero-offset draw, in screen pixels. */
 export function measureNoteDrop(element: HTMLElement): { x: number; y: number } {
   const host = element.closest('.demo-stage')?.querySelector<HTMLElement>('.demo-live');
+  host?.dispatchEvent(new Event(MEASURE_NOTE_DROP));
   const x = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.x) ?? undefined);
   const y = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.y) ?? undefined);
   if (!Number.isFinite(x) || !Number.isFinite(y))

@@ -53,7 +53,7 @@ import { chartSvg } from '../../../test/chart-svg';
 import { AnnotateDemo } from './AnnotateDemo';
 import { annotateEnd } from './annotate-states';
 import { compactSpec } from './compact-spec';
-import { NOTE_DROP_ATTRIBUTES } from './note-drop';
+import { MEASURE_NOTE_DROP, NOTE_DROP_ATTRIBUTES } from './note-drop';
 
 const MOVE_LABEL = `Undo: Move the note “${NOTE_TEXT}”`;
 
@@ -1251,6 +1251,60 @@ it('Pressing the highlighted chart line drops an open note draft', async () => {
   });
 });
 
+it('Note edits keep every y-axis tick aligned with its gridline before dragging', async () => {
+  holdClock();
+  await render(<Island label="Aligned note edits" />);
+  const island = region('Aligned note edits');
+  const expectedTicks = ['100', '200', '300', '400', '500', '600'].map((value) => ({
+    value,
+    offset: 0,
+  }));
+  for (const [label, text] of [
+    [`Undo: Add the note “${NOTE_FIRST_TEXT}”`, NOTE_FIRST_TEXT],
+    [`Undo: Edit the note “${NOTE_FIRST_TEXT}”`, NOTE_TEXT],
+  ]) {
+    await playUntil(island.getByRole('button', { name: label, exact: true }), { stepMs: 55 });
+    island.getByRole('button', { name: 'Pause demo', exact: true }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    const svg = chartSvg(liveChart(island).element());
+    await expect
+      .poll(async () => {
+        await advanceDemoClock(55);
+        return svg.classList.contains('oc-transitioning');
+      })
+      .toBe(false);
+    const position = (element: SVGGraphicsElement, x: string, y: string) => {
+      const matrix = element.getCTM();
+      if (!matrix) throw new Error('The axis element has no coordinate transform');
+      return new DOMPoint(
+        Number(element.getAttribute(x)),
+        Number(element.getAttribute(y)),
+      ).matrixTransform(matrix).y;
+    };
+    const ticks = [
+      ...svg.querySelectorAll<SVGGraphicsElement>('.oc-axis-y text[data-tick-key]'),
+    ].map((tick) => {
+      const value = tick.getAttribute('data-tick-key');
+      const gridline = svg.querySelector<SVGGraphicsElement>(
+        `.oc-gridline[data-tick-key="${value}"]`,
+      );
+      if (!gridline) throw new Error(`Missing gridline for ${value}`);
+      return {
+        value: tick.textContent,
+        offset: position(tick, 'x', 'y') - position(gridline, 'x1', 'y1'),
+      };
+    });
+    expect({
+      ticks,
+      text: (
+        island.getByRole('textbox', { name: 'Text', exact: true }).element() as HTMLInputElement
+      ).value,
+      undo: undoButton(island).element().textContent,
+    }).toEqual({ ticks: expectedTicks, text, undo: label });
+    await island.getByRole('button', { name: 'Play demo', exact: true }).click();
+  }
+});
+
 it('A failed note measurement logs once and leaves Annotate usable', async () => {
   preferReducedMotion();
   const nativeRect = Element.prototype.getBoundingClientRect;
@@ -1270,6 +1324,10 @@ it('A failed note measurement logs once and leaves Annotate usable', async () =>
   });
   await render(<Island label="Failed measurement" />);
   const island = region('Failed measurement');
+  const move = island.getByRole('button', { name: annotateTargetName.note });
+  await expect.element(move).toBeVisible();
+  move.element().focus();
+  await userEvent.keyboard('{Enter}');
   await expect
     .poll(() =>
       errors.filter((entry) => entry[0] === 'The annotate demo could not preview its note drag.'),
@@ -1334,8 +1392,10 @@ it('Invalid drag frames leave the note and Undo history unchanged', async () => 
   await userEvent.keyboard('{Enter}');
   const host = island.element().querySelector<HTMLElement>('.demo-live');
   if (!host) throw new Error('Missing measured chart host');
-  await expect.poll(() => host.hasAttribute(NOTE_DROP_ATTRIBUTES.x)).toBe(true);
-  host.setAttribute(NOTE_DROP_ATTRIBUTES.x, String(Number.MAX_VALUE));
+  const corruptMeasurement = () =>
+    host.setAttribute(NOTE_DROP_ATTRIBUTES.x, String(Number.MAX_VALUE));
+  host.addEventListener(MEASURE_NOTE_DROP, corruptMeasurement);
+  onTestFinished(() => host.removeEventListener(MEASURE_NOTE_DROP, corruptMeasurement));
   island.getByRole('button', { name: 'Play demo' }).element().focus();
   await userEvent.keyboard('{Enter}');
   await finishDockedRun(island);

@@ -64,7 +64,7 @@ import {
 } from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
 import { compactSpec } from './compact-spec';
-import { NOTE_DROP_ATTRIBUTES } from './note-drop';
+import { MEASURE_NOTE_DROP, NOTE_DROP_ATTRIBUTES } from './note-drop';
 
 function fieldCall(project: StudioProject, key: string, text: string): OperationCall | null {
   const note = noteOf(project);
@@ -262,28 +262,16 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     dragOffset.current = null;
   };
   useEffect(() => {
-    let cancelled = false;
-    const project = history.project;
-    const prepareAfterDraw = async () => {
-      await live.settle();
-      // Draw notifications precede OpenChart's per-frame transition. Leave
-      // that transition in charge until its SVG relinquishes the drawing.
-      while (
-        !cancelled &&
-        latestProject.current === project &&
-        hostRef.current?.querySelector('svg')?.classList.contains('oc-transitioning')
-      ) {
-        await new Promise(requestAnimationFrame);
-      }
-      if (cancelled || latestProject.current !== project) return;
-      prepareDrag();
-      measure();
+    const host = hostRef.current;
+    if (!host) return;
+    // Measurement redraws without animation. Doing that after every note edit
+    // interrupts the chart's transition and replaces its settled axis drawing.
+    const prepare = () => {
+      if (dragOrigin.current?.project !== latestProject.current) prepareDrag();
     };
-    void prepareAfterDraw();
-    return () => {
-      cancelled = true;
-    };
-  }, [history.project, live.settle, prepareDrag, measure]);
+    host.addEventListener(MEASURE_NOTE_DROP, prepare);
+    return () => host.removeEventListener(MEASURE_NOTE_DROP, prepare);
+  }, [prepareDrag]);
   const handlers: DemoHandlers = {
     reset: () => {
       clearDrag();
@@ -327,8 +315,6 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       }
     },
     settle: async () => {
-      await live.settle();
-      prepareDrag();
       await live.settle();
       flushSync(measure);
     },
