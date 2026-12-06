@@ -1,8 +1,8 @@
 /** Keeps inspector focus visible as the keyboard changes the visual viewport. */
 import { focusedScroll, settledFieldScroll } from './pinned-layout';
 
-/** Quiet interval after the last viewport resize before placing a focused text field. */
-export const PINNED_KEYBOARD_SETTLE_MS = 100;
+/** Safari can pan a quarter second after resizing, so both events must become quiet. */
+export const PINNED_KEYBOARD_SETTLE_MS = 350;
 
 type FocusView = {
   layout: () => { shown: boolean; bottom: number };
@@ -38,7 +38,7 @@ function coveredFocus(side: HTMLElement, pinned: HTMLElement, view: FocusView) {
   const reveal = () => {
     const target = document.activeElement;
     if (!(target instanceof HTMLElement) || !side.contains(target)) return;
-    if (pinned.hidden || !pinned.hasAttribute('data-drawn')) return;
+    if (!pinned.hasAttribute('data-drawn')) return;
     const top = focusedScroll(view.layout(), target.getBoundingClientRect());
     if (top !== 0) window.scrollBy({ top, behavior: 'instant' });
   };
@@ -52,65 +52,67 @@ function coveredFocus(side: HTMLElement, pinned: HTMLElement, view: FocusView) {
   return { cancel, reveal, schedule };
 }
 
-/** Debounces height changes while preserving ordinary viewport events for covered controls. */
-function settledHeight(side: HTMLElement, view: FocusView, cancelCovered: () => void) {
+/** Keeps a keyboard transition open until viewport events stop or the reader takes over. */
+function keyboardTransition(side: HTMLElement, view: FocusView, cancelCovered: () => void) {
   let height = view.height();
   let timer: number | null = null;
-  const cancel = () => {
+  const close = () => {
     if (timer !== null) window.clearTimeout(timer);
     timer = null;
   };
-  const resize = () => {
-    const next = view.height();
-    const changed = next !== height;
-    height = next;
-    if (!textField(side)) {
-      cancel();
-      return false;
-    }
-    if (!changed && timer === null) return false;
+  const restart = () => {
+    if (!textField(side)) return false;
     cancelCovered();
-    cancel();
+    close();
     timer = window.setTimeout(() => {
       timer = null;
       alignTextField(side, view);
     }, PINNED_KEYBOARD_SETTLE_MS);
     return true;
   };
-  return { cancel, resize, pending: () => timer !== null };
+  const resize = () => {
+    const next = view.height();
+    const changed = next !== height;
+    height = next;
+    return (changed || timer !== null) && restart();
+  };
+  return { close, focus: restart, resize, scroll: () => timer !== null && restart() };
 }
 
 /** Watches focus and viewport events for one docked, working chart and releases all pending work. */
 export function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, view: FocusView) {
   const covered = coveredFocus(side, pinned, view);
-  const keyboard = settledHeight(side, view, covered.cancel);
+  const keyboard = keyboardTransition(side, view, covered.cancel);
   const scroll = () => {
-    if (!keyboard.pending()) covered.schedule();
+    keyboard.scroll();
   };
   const resize = () => {
     if (!keyboard.resize()) covered.schedule();
   };
   const focus = () => {
-    if (keyboard.pending()) return;
     covered.reveal();
-    covered.schedule();
+    if (!keyboard.focus()) covered.schedule();
   };
-  const blur = () => {
+  const cancel = () => {
     covered.cancel();
-    keyboard.cancel();
+    keyboard.close();
   };
   const viewport = window.visualViewport;
   const resizeTarget = viewport ?? window;
   side.addEventListener('focusin', focus);
-  side.addEventListener('focusout', blur);
+  side.addEventListener('focusout', cancel);
   resizeTarget.addEventListener('resize', resize);
   viewport?.addEventListener('scroll', scroll, { passive: true });
-  covered.schedule();
+  document.addEventListener('pointerdown', cancel, { passive: true });
+  document.addEventListener('touchstart', cancel, { passive: true });
+  if (!keyboard.focus()) covered.schedule();
   return () => {
-    blur();
+    cancel();
     side.removeEventListener('focusin', focus);
-    side.removeEventListener('focusout', blur);
+    side.removeEventListener('focusout', cancel);
     resizeTarget.removeEventListener('resize', resize);
     viewport?.removeEventListener('scroll', scroll);
+    document.removeEventListener('pointerdown', cancel);
+    document.removeEventListener('touchstart', cancel);
   };
 }

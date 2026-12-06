@@ -7,7 +7,7 @@ import { compactSpec } from './compact-spec';
 import { watchPinnedFocus } from './pinned-focus';
 import { type PinnedViewport, pinnedChartHeight, pinnedLayout } from './pinned-layout';
 
-type PinnedBox = { left: number; width: number; transform: string };
+type PinnedBox = { left: number; width: number };
 
 /** Reads only the viewport values needed by the layout calculation. */
 function readViewport(): PinnedViewport | null {
@@ -40,55 +40,46 @@ export function usePinnedChartHeight(docked: boolean): number {
   return height;
 }
 
-/** Includes the canvas padding and bottom hairline in the pinning boundary. */
-function pinnedBoxHeight(chartHeight: number, style: CSSStyleDeclaration): number {
-  return (
-    chartHeight +
-    Number.parseFloat(style.paddingTop) +
-    Number.parseFloat(style.paddingBottom) +
-    Number.parseFloat(style.borderBottomWidth)
-  );
-}
-
-/** Measures the overlay without changing document flow and caches its padding and border per height. */
+/** Measures the overlay in rect space, caching its bottom between viewport changes. */
 function usePinnedGeometry(
   sideRef: RefObject<HTMLElement | null>,
   pinnedRef: RefObject<HTMLElement | null>,
-  chartHeight: number,
 ) {
-  const insetRef = useRef(0);
   const [box, setBox] = useState<PinnedBox | null>(null);
   useLayoutEffect(() => {
     const side = sideRef.current;
     const pinned = pinnedRef.current;
     if (!side || !pinned) return;
-    const height = pinnedBoxHeight(chartHeight, getComputedStyle(pinned));
-    const inset = height - chartHeight;
-    insetRef.current = inset;
-    const measure = () => {
+    let bottom = 0;
+    const measure = (viewportChanged = false) => {
+      const viewport = readViewport();
       const inspector = side.getBoundingClientRect();
-      const layout = pinnedLayout(readViewport(), window.innerHeight, inspector, inset);
+      let layout = pinnedLayout(viewport, window.innerHeight, inspector, { bottom });
+      if (viewportChanged) {
+        pinned.style.transform = layout.transform;
+        bottom = pinned.getBoundingClientRect().bottom;
+        layout = pinnedLayout(viewport, window.innerHeight, inspector, { bottom });
+      }
       setBox((before) => {
         if (!layout.shown) return null;
-        if (
-          before?.left === inspector.left &&
-          before.width === inspector.width &&
-          before.transform === layout.transform
-        )
-          return before;
-        return { left: inspector.left, width: inspector.width, transform: layout.transform };
+        if (before?.left === inspector.left && before.width === inspector.width) return before;
+        return { left: inspector.left, width: inspector.width };
       });
     };
-    return watchPinnedBox(side, measure);
-  }, [sideRef, pinnedRef, chartHeight]);
-  return { box, insetRef };
+    return watchPinnedBox(
+      side,
+      pinned,
+      () => measure(),
+      () => measure(true),
+    );
+  }, [sideRef, pinnedRef]);
+  return box;
 }
 
 /** Keeps focus tracking alive across the chart's height changes, but not after a failed draw. */
 function usePinnedFocus(
   sideRef: RefObject<HTMLElement | null>,
   pinnedRef: RefObject<HTMLElement | null>,
-  insetRef: RefObject<number>,
   failed: boolean,
 ) {
   useLayoutEffect(() => {
@@ -101,28 +92,34 @@ function usePinnedFocus(
           readViewport(),
           window.innerHeight,
           side.getBoundingClientRect(),
-          insetRef.current,
+          pinned.getBoundingClientRect(),
         ),
       height: () => Math.round(window.visualViewport?.height ?? window.innerHeight),
     });
-  }, [sideRef, pinnedRef, insetRef, failed]);
+  }, [sideRef, pinnedRef, failed]);
 }
 
 /** Watches inspector geometry and visual-viewport panning for one mounted pin. */
-function watchPinnedBox(side: HTMLElement, measure: () => void) {
+function watchPinnedBox(
+  side: HTMLElement,
+  pinned: HTMLElement,
+  measure: () => void,
+  measureViewport: () => void,
+) {
   const viewport = window.visualViewport;
-  measure();
+  measureViewport();
   window.addEventListener('scroll', measure, { passive: true });
-  window.addEventListener('resize', measure);
-  viewport?.addEventListener('scroll', measure, { passive: true });
-  viewport?.addEventListener('resize', measure);
-  const observer = new ResizeObserver(measure);
+  window.addEventListener('resize', measureViewport);
+  viewport?.addEventListener('scroll', measureViewport, { passive: true });
+  viewport?.addEventListener('resize', measureViewport);
+  const observer = new ResizeObserver(measureViewport);
   observer.observe(side);
+  observer.observe(pinned);
   return () => {
     window.removeEventListener('scroll', measure);
-    window.removeEventListener('resize', measure);
-    viewport?.removeEventListener('scroll', measure);
-    viewport?.removeEventListener('resize', measure);
+    window.removeEventListener('resize', measureViewport);
+    viewport?.removeEventListener('scroll', measureViewport);
+    viewport?.removeEventListener('resize', measureViewport);
     observer.disconnect();
   };
 }
@@ -138,10 +135,10 @@ export function PinnedChart({
   sideRef: RefObject<HTMLElement | null>;
 }) {
   const pinned = useRef<HTMLElement>(null);
-  const { box, insetRef } = usePinnedGeometry(sideRef, pinned, height);
+  const box = usePinnedGeometry(sideRef, pinned);
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  usePinnedFocus(sideRef, pinned, insetRef, failed);
+  usePinnedFocus(sideRef, pinned, failed);
   const compact = useMemo(() => compactSpec(spec, height), [spec, height]);
   const chart = useLiveChart(host, box && !failed ? compact : null, {
     label: 'pinned hero desk',
@@ -156,9 +153,8 @@ export function PinnedChart({
       aria-label="Pinned chart"
       aria-hidden="true"
       className="desk-pinned"
-      hidden={!box || failed}
-      data-drawn={chart.state === 'drawn' ? '' : undefined}
-      style={{ left: box?.left, width: box?.width, transform: box?.transform }}
+      data-drawn={box && !failed && chart.state === 'drawn' ? '' : undefined}
+      style={{ left: box?.left, width: box?.width }}
     >
       <div ref={host} inert className="desk-pinned-chart" style={{ height }} />
     </section>,

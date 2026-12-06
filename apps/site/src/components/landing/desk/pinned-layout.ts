@@ -14,17 +14,17 @@ export function pinnedChartHeight(viewport: PinnedViewport | null, fallbackHeigh
   return Math.max(120, Math.min(256, height - 200));
 }
 
-/** Positions the pin and its visibility boundary inside the visual viewport. */
+/** Places the pin in the layout viewport and compares rects in the same coordinate space. */
 export function pinnedLayout(
   viewport: PinnedViewport | null,
   fallbackHeight: number,
   inspector: { top: number; bottom: number },
-  inset: number,
+  box: { bottom: number },
 ) {
   const chartHeight = pinnedChartHeight(viewport, fallbackHeight);
   const left = viewport?.offsetLeft ?? 0;
   const top = viewport?.offsetTop ?? 0;
-  const bottom = top + chartHeight + inset;
+  const bottom = box.bottom;
   return {
     chartHeight,
     transform: `translate(${left}px, ${top}px)`,
@@ -42,7 +42,7 @@ export function focusedScroll(
   return Math.floor(focused.top - layout.bottom);
 }
 
-/** Places a text field eight pixels below the new pin after a keyboard height change. */
+/** Places a text field eight pixels below the new pin after the keyboard transition settles. */
 export function settledFieldScroll(layout: { bottom: number }, focused: { top: number }): number {
   return Math.round(focused.top - layout.bottom - 8);
 }

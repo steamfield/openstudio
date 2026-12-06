@@ -82,6 +82,7 @@
     @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
   }
 
+  /* The invisible shell keeps its rect measurable before the drawing is needed. */
   .desk-pinned:not([data-drawn]) {
     @apply invisible;
   }
@@ -150,6 +151,10 @@
 
     .desk-panel {
       grid-area: 2 / 1;
+    }
+
+    .desk-types {
+      @apply content-start;
     }
 
     .desk-refusal {
