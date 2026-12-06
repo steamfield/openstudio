@@ -7,7 +7,7 @@
  * assembler. studio-export.test.ts checks the list against `embedFolder`'s output.
  */
 
-import { click, type DemoStep, drag, settle, wait } from '../demo';
+import { click, type DemoStep, drag, settle, wait } from '../demo/authoring';
 
 /** Core's sample the section draws: the life-expectancy dot chart. */
 export const PUBLISH_SAMPLE = 'change';

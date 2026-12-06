@@ -4,7 +4,7 @@
  * at run time (src/lib/studio-data.ts); this module only says them in words.
  */
 import { site } from '../config';
-import { click, type DemoStep, settle, type, wait } from '../demo';
+import { click, type DemoStep, settle, type, wait } from '../demo/authoring';
 import type { ColumnReading, FieldType, GalleryTypeId } from '../lib/studio-data';
 
 /** Seats won by each party in a fictional 300-seat parliament. Made up for the demo. */

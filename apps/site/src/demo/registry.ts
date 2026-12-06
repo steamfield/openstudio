@@ -1,0 +1,22 @@
+/** Node-safe demo metadata. Landing islands register when they move onto the kit. */
+import type { DemoCheckpoint } from './player/script';
+
+export type DemoMeta = {
+  title: string;
+  chapters: readonly { caption: string; checkpoint: DemoCheckpoint }[];
+};
+export type DemoEntry = {
+  id: string;
+  kind: 'landing' | 'walkthrough' | 'transcript';
+  meta: () => Promise<DemoMeta>;
+  island: string;
+};
+
+const entries: readonly DemoEntry[] = [];
+
+/** Unknown ids are authoring errors, named at the lookup site. */
+export function demoEntry(id: string): DemoEntry {
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry) throw new RangeError(`There is no demo named "${id}".`);
+  return entry;
+}

@@ -23,13 +23,13 @@ export type ChartHeights = Readonly<Record<StillId, number>>;
 export type ChartSizes = { host?: ChartHeights; drawn: ChartHeights };
 
 /** One still: its `data-still` name, and the width and height it is drawn at, in CSS pixels. */
-export type DemoStill = { id: StillId; width: number; height?: number };
+export type StillSize = { id: StillId; width: number; height?: number };
 
 /** The width each still is drawn at. */
 export const STILL_WIDTHS: Readonly<Record<StillId, number>> = { narrow: 335, wide: 880 };
 
 /** Both stills, narrow first, at `heights` when the section's host has them. */
-export function demoStills(heights?: ChartHeights): DemoStill[] {
+export function demoStills(heights?: ChartHeights): StillSize[] {
   return (['narrow', 'wide'] as const).map((id) => ({
     id,
     width: STILL_WIDTHS[id],

@@ -1,4 +1,4 @@
-/** The only import path for islands and docs using the shared demo kit. */
+/** Public runtime API for islands. Pure metadata imports ./authoring instead. */
 export type {
   DemoController,
   DemoEvent,
@@ -46,10 +46,10 @@ export {
   type ChartHeights,
   type ChartSizes,
   chartHeightStyle,
-  type DemoStill,
   demoStills,
   STILL_WIDTHS,
   type StillId,
+  type StillSize,
 } from './react/demo-stills';
 export {
   boxAroundPoint,
@@ -103,3 +103,8 @@ export {
   type UndoButtonProps,
   undoText,
 } from './editor-look/UndoButton';
+export { DemoFrame, type DemoFrameProps } from './react/DemoFrame';
+export { DemoStill, type DemoStillProps } from './react/DemoStill';
+export { type DemoEntry, type DemoMeta, demoEntry } from './registry';
+export { bindField } from './state/bind-field';
+export { type DemoProjectOptions, useDemoProject } from './state/use-demo-project';

@@ -37,6 +37,10 @@
     @apply h-(--demo-drawn-narrow) sm:h-(--demo-drawn-wide);
   }
 
+  .demo-footer {
+    @apply lg:col-span-12;
+  }
+
   .demo-panel {
     @apply border-line-strong flex min-w-0 flex-col gap-5 border-t pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6;
   }
