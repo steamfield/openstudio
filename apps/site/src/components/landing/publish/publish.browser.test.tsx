@@ -367,13 +367,11 @@ describe('the publish frame', () => {
     };
     for (const { label, width, height } of WIDTHS.slice(1)) {
       await pick(label).click();
-      await expect
-        .poll(sameAround)
-        .toEqual({
-          viewBox: `0 0 ${width} ${height}`,
-          ratio: Math.round((height / width) * 100) / 100,
-          around: true,
-        });
+      await expect.poll(sameAround).toEqual({
+        viewBox: `0 0 ${width} ${height}`,
+        ratio: Math.round((height / width) * 100) / 100,
+        around: true,
+      });
     }
   });
 

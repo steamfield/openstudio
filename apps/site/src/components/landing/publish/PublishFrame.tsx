@@ -146,7 +146,9 @@ export function PublishFrame({
   const spec = useMemo(() => {
     const sized = specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) });
     // The chart measures its host after the zoom, so a zoomed frame states its height in the spec.
-    return scaledHeight === undefined || 'type' in sized ? sized : { ...sized, height: scaledHeight };
+    return scaledHeight === undefined || 'type' in sized
+      ? sized
+      : { ...sized, height: scaledHeight };
   }, [project, width, stacked, scaledHeight]);
   const live = useLiveChart(host, spec, { label: 'publish' });
   const showFallback = !hydrated || live.state !== 'drawn';
