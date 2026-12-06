@@ -239,6 +239,31 @@ test.describe('phone landing demos', () => {
   });
 });
 
+// Boundary: the built, hydrated page in a wide window whose hero column is narrow enough to stack.
+test('a 1440px window with a classic scrollbar keeps the hydrated hero undocked', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'wide window with a narrow hero container');
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('/');
+  // Reserve a classic scrollbar's 15px without changing the window's media queries.
+  await page.evaluate(() => {
+    document.documentElement.style.width = 'calc(100% - 15px)';
+  });
+  const hero = page.getByRole('region', { name: landingCopy.headline });
+  const control = hero.getByRole('button', { name: 'Pause demo' });
+  await expect(control).toBeVisible();
+  const tabs = await hero.getByRole('tablist', { name: 'Inspector' }).boundingBox();
+  const button = await control.boundingBox();
+  expect(
+    button && tabs && button.x >= tabs.x && button.x + button.width <= tabs.x + tabs.width,
+  ).toBe(true);
+  await expect(hero.getByRole('group', { name: 'Demo controls' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Pinned chart', includeHidden: true })).toHaveCount(
+    0,
+  );
+});
+
 // Boundary: the built, hydrated page with real scrolling and the real stage observer.
 test('the fine pointer keeps the hero control in its inspector without playbars', async ({
   page,

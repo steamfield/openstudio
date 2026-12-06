@@ -25,7 +25,7 @@ import type { PartTarget, TargetBox } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import { compactSpec } from './compact-spec';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
@@ -112,7 +112,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const docked = useMediaQuery('(max-width: 1023.98px)', false);
+  const docked = useMediaQuery(STACKED_QUERY, false);
   const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
     dock: { stageRef, docked },

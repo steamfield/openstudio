@@ -9,7 +9,7 @@ import { type ReactNode, useMemo, useRef } from 'react';
 import { specFor } from '../../../lib/studio-demo';
 import { undoText } from '../../shared/UndoButton';
 import { useLiveChart } from '../../shared/use-live-chart';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import type { ChangeState } from './agent-session';
 
 /** The chart's accessible name, which says what it is beside. */
@@ -31,7 +31,7 @@ type AgentChartProps = {
 export function AgentChart({ state, restingUndo, children }: AgentChartProps) {
   const host = useRef<HTMLDivElement>(null);
   const project = state?.project ?? null;
-  const stacked = useMediaQuery('(max-width: 1023.98px)', false);
+  const stacked = useMediaQuery(STACKED_QUERY, false);
   const spec = useMemo(
     () => (project ? specFor(project, stacked ? { chromeLayout: 'subtract' } : {}) : null),
     [project, stacked],

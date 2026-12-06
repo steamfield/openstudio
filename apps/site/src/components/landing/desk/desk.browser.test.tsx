@@ -647,7 +647,7 @@ describe('the stacked hero desk', () => {
   });
 
   test('the measured frame puts one control inside the paper and returns it to the inspector at the exact breakpoint', async () => {
-    const desk = await dockedDesk(335, { width: 1280, height: 900 });
+    const desk = await dockedDesk(335, { width: 1000, height: 900 });
     const bar = desk.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeInTheDocument();
     expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: true }]);
@@ -673,6 +673,10 @@ describe('the stacked hero desk', () => {
     desk.element().style.width = '335px';
     await expect.element(bar).toBeInTheDocument();
     expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: true }]);
+    // From 64rem the page is not stacked, so a narrow desk column keeps its inspector control.
+    await page.viewport(1280, 900);
+    await expect.element(bar).not.toBeInTheDocument();
+    expect(demoControls(desk)).toEqual([{ name: 'Pause demo', inBar: false }]);
   });
 
   test('a full docked run mirrors every caption and keeps the paper top still through reset and live drawing', async () => {
@@ -847,7 +851,7 @@ describe('the stacked hero desk', () => {
   });
 
   test('widening a running frame ends at Replay in the inspector foot with one control throughout', async () => {
-    const desk = await dockedDesk(335, { width: 1280, height: 900 });
+    const desk = await dockedDesk(335, { width: 1000, height: 900 });
     showChart(desk);
     await expect
       .poll(async () => {
@@ -1576,7 +1580,12 @@ describe('the pinned hero chart', () => {
       text.textContent?.startsWith('Amazon now'),
     );
     expect(titleText?.querySelectorAll('tspan').length).toBe(2);
-    expect(titleText?.textContent).toBe('Amazon now outsells Apple andMeta combined across the…');
+    // Where the two lines break depends on the host's font metrics, so compare without spaces:
+    // the drawn text is the start of the title, cut short and ended with an ellipsis.
+    const drawn = (titleText?.textContent ?? '').replaceAll(' ', '');
+    expect(drawn.endsWith('…')).toBe(true);
+    expect(drawn.length).toBeLessThan(title.replaceAll(' ', '').length);
+    expect(title.replaceAll(' ', '').startsWith(drawn.slice(0, -1))).toBe(true);
     const clip = svg.querySelector('clipPath rect');
     expect(Number(clip?.getAttribute('height'))).toBeGreaterThanOrEqual(120);
     expect(document.documentElement.scrollWidth).toBe(360);

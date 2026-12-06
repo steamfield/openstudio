@@ -27,7 +27,7 @@ import { chartHeightStyle } from '../../shared/demo-stills';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import { enterSearch, whenFiltered } from './table-search';
 import { END_PROJECT, START_PROJECT } from './table-states';
 import '../../shared/demo-still.css';
@@ -86,7 +86,7 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       await live.settle();
     },
   };
-  const docked = useMediaQuery('(max-width: 1023.98px)', false);
+  const docked = useMediaQuery(STACKED_QUERY, false);
   const player = useDemoPointer(rootRef, TABLES_SCRIPT, handlers, {
     label: 'tables',
     dock: { stageRef, docked },

@@ -16,7 +16,7 @@ import type { DemoView } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
 import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
 import { useHydrated } from '../../shared/use-hydrated';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';
@@ -72,7 +72,7 @@ function FinishedSession({ children }: { children?: ReactNode }) {
 export function AgentsDemo({ children }: AgentsDemoProps) {
   const hydrated = useHydrated();
   const motionOk = useMediaQuery(MOTION_OK_QUERY, true);
-  const stacked = useMediaQuery('(max-width: 1023.98px)', false);
+  const stacked = useMediaQuery(STACKED_QUERY, false);
   const stage = (view: DemoView<SessionBody>) => (
     <AgentChart
       state={changeInView(session, view) ?? (stacked ? lastState : null)}

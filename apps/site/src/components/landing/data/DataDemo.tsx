@@ -36,7 +36,7 @@ import { StillNote } from '../../shared/StillNote';
 import { type TabEntry, Tabs, useTabIds } from '../../shared/Tabs';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import {
   type DataState,
   type DataTab,
@@ -80,7 +80,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const ids = useTabIds<DataTab>();
   const root = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const docked = useMediaQuery('(max-width: 1023.98px)', false);
+  const docked = useMediaQuery(STACKED_QUERY, false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
   const [state, setState] = useState<DataState>(endData);

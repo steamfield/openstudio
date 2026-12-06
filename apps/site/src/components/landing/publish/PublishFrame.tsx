@@ -41,7 +41,7 @@ import {
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import {
   FRAME_BORDER_PX,
   fitZoom,
@@ -100,7 +100,7 @@ export function PublishFrame({
   phone,
 }: PublishFrameProps) {
   const hydrated = useHydrated();
-  const stacked = useMediaQuery('(max-width: 1023.98px)', false);
+  const stacked = useMediaQuery(STACKED_QUERY, false);
   const radioName = useId();
   const frame = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
