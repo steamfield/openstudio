@@ -64,7 +64,7 @@ export function DataDemo({ children, timing }: DataDemoProps) {
   const hydrated = useHydrated();
   const ids = useTabIds<DataTab>();
   const root = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const docked = useMediaQuery('(max-width: 1023.98px)', false);
   const host = useRef<HTMLDivElement>(null);
   const editCell = useRef(0);
@@ -188,7 +188,9 @@ export function DataDemo({ children, timing }: DataDemoProps) {
           chart={paper}
           stageRef={stageRef}
           playbar={<DemoPlaybar player={player} />}
-          reserveSuggestions={player.docked && reserveSpace}
+          reserveSuggestions={
+            player.docked && reserveSpace && (player.status !== 'done' || reading.kind === 'read')
+          }
           onText={setText}
           onSample={() => setText(DATA_SAMPLE_CSV)}
           onPick={(next) => update({ picked: next })}

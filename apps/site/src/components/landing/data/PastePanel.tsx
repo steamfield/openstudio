@@ -4,9 +4,9 @@
  * the paper the chart draws on (`chart`, the island's live host), and the
  * picked chart's text fields, in that order: the order a phone reads them in,
  * so the chart follows the pick. From 1024px the paper takes its own column
- * beside the rest (data.css). It measures the sample list while the script owns
- * a stacked layout, keeping
- * room for its suggestions before they appear. The island reads the paste and
+ * beside the rest (data.css). It reserves measured room for stacked playback
+ * and keeps a readable result still until reader input. A stopped run with no
+ * readable paste releases that room. The island reads the paste and
  * runs the pick and the text operations.
  */
 import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -44,7 +44,9 @@ export type PastePanelProps = {
   fields: ChartText | null;
   /** The chart's paper: the live host and, until it draws, the build-time still. */
   chart: ReactNode;
-  stageRef: RefObject<HTMLElement | null>;
+  /** The chart block the player watches while docked. */
+  stageRef: RefObject<HTMLDivElement | null>;
+  /** The bar rendered last in the chart block. */
   playbar: ReactNode;
   /** Holds the script's measured space until reader input releases it. */
   reserveSuggestions: boolean;
@@ -63,13 +65,15 @@ export function PastePanel(props: PastePanelProps) {
   const placeholder = reserving && !read;
   const shown = placeholder && SAMPLE.kind === 'read' ? SAMPLE : read;
   const suggestions = shown?.suggestions ?? [];
+  const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const height = useReservedHeight(listRef, reserving);
+  const height = useReservedHeight(listRef, panelRef, reserving);
   const columnsRef = useRef<HTMLParagraphElement>(null);
-  const columnsHeight = useReservedHeight(columnsRef, reserving);
+  const columnsHeight = useReservedHeight(columnsRef, panelRef, reserving);
   const revealed = useRevealAgain((read?.suggestions ?? []).map((entry) => entry.type).join(' '));
   return (
     <div
+      ref={panelRef}
       id={props.id}
       role="tabpanel"
       aria-labelledby={props.labelledBy}
@@ -106,7 +110,7 @@ export function PastePanel(props: PastePanelProps) {
           {columnsLine(reading)}
         </p>
       </div>
-      <section className="data-picks" aria-label="Chart suggestions">
+      <div className="data-picks">
         <h3 className="data-label">{dataCopy.suggestionsHeading}</h3>
         {read && suggestions.length === 0 ? (
           <p className="data-note">{dataCopy.suggestionsEmpty}</p>
@@ -123,7 +127,11 @@ export function PastePanel(props: PastePanelProps) {
           data-revealed={revealed ? '' : undefined}
         >
           {suggestions.map(({ type, name }) => (
-            <li key={type} className="data-suggestion" data-motion-part>
+            <li
+              key={placeholder ? `placeholder-${type}` : type}
+              className="data-suggestion"
+              data-motion-part
+            >
               <button
                 type="button"
                 className="data-pick"
@@ -140,11 +148,11 @@ export function PastePanel(props: PastePanelProps) {
           ))}
         </ul>
         <output className="data-refusal">{props.refusal}</output>
-      </section>
-      <section ref={props.stageRef} className="data-output" aria-label="Chart preview">
+      </div>
+      <div ref={props.stageRef} className="data-output">
         {props.chart}
         {props.playbar}
-      </section>
+      </div>
       {props.fields === null ? null : (
         <div className="data-fields">
           {TEXT_FIELDS.map(({ key, label }) => (
@@ -177,17 +185,37 @@ function columnsLine(reading: PasteReading): string {
   }
 }
 
-/** Holds a rendered block's room while the script owns the stacked panel, including the empty columns line. */
-function useReservedHeight(ref: RefObject<HTMLElement | null>, reserve: boolean): number {
+/** Returns the natural height of ref while reserve is true, remeasured when the panel's width changes. */
+function useReservedHeight(
+  ref: RefObject<HTMLElement | null>,
+  panelRef: RefObject<HTMLDivElement | null>,
+  reserve: boolean,
+): number {
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
     const block = ref.current;
-    if (!reserve || !block) return;
-    const measure = () => setHeight(block.getBoundingClientRect().height);
+    const panel = panelRef.current;
+    if (!reserve || !block || !panel) return;
+    const measure = () => {
+      const minimum = block.style.minHeight;
+      block.style.minHeight = '';
+      const naturalHeight = block.getBoundingClientRect().height;
+      block.style.minHeight = minimum;
+      setHeight(naturalHeight);
+    };
+    let width = panel.getBoundingClientRect().width;
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(block);
-    return () => observer.disconnect();
-  }, [ref, reserve]);
+    const observer = new ResizeObserver(() => {
+      const nextWidth = panel.getBoundingClientRect().width;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      measure();
+    });
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      setHeight(0);
+    };
+  }, [ref, panelRef, reserve]);
   return height;
 }
