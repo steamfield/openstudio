@@ -79,7 +79,7 @@ function panelOf(island: Locator) {
   const panel = island.getByRole('region', { name: 'Annotate' });
   return {
     pressed: panel
-      .getByRole('checkbox', { checked: true })
+      .getByRole('radio', { checked: true })
       .elements()
       .map((checkbox) =>
         checkbox instanceof HTMLInputElement ? checkbox.labels?.[0]?.textContent : null,
@@ -794,7 +794,7 @@ describe('the pinned annotate fields', () => {
     await undoButton(island).click();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
     await island
-      .getByRole('group', { name: 'Highlight' })
+      .getByRole('radiogroup', { name: 'Highlight' })
       .getByText('Apple', { exact: true })
       .click();
     await expect.element(pinnedDrawing().getByText('Apple', { exact: true })).toBeVisible();
@@ -928,7 +928,7 @@ describeDemo(demoEntry('landing/annotate'), {
       },
       edit: async () => {
         await root
-          .getByRole('group', { name: 'Highlight', exact: true })
+          .getByRole('radiogroup', { name: 'Highlight', exact: true })
           .getByText('Apple', { exact: true })
           .click();
       },
@@ -970,7 +970,7 @@ it('reports reader takeover for landing/annotate', async () => {
 });
 
 function highlightOptions(island: Locator) {
-  return island.getByRole('group', { name: 'Highlight', exact: true });
+  return island.getByRole('radiogroup', { name: 'Highlight', exact: true });
 }
 function appleStroke(island: Locator) {
   const mark = liveChart(island)
@@ -1040,14 +1040,14 @@ function boxSize(element: Element) {
 function highlightOptionBoxes(island: Locator) {
   const origin = highlightOptions(island).element().getBoundingClientRect();
   return highlightOptions(island)
-    .getByRole('checkbox')
+    .getByRole('radio')
     .elements()
     .map((element) => {
       if (!(element instanceof HTMLInputElement) || !element.labels?.[0])
-        throw new Error('Missing checkbox label');
+        throw new Error('Missing radio label');
       const box = element.labels[0].getBoundingClientRect();
       return {
-        name: element.getAttribute('aria-label'),
+        name: element.value,
         left: box.left - origin.left,
         top: box.top - origin.top,
         width: box.width,
@@ -1078,23 +1078,23 @@ it.each([
   expect(highlightOptionBoxes(island)).toEqual(before);
 });
 
-it('Annotate checkboxes stay disabled before hydration', () => {
+it('Annotate radios stay disabled before hydration', () => {
   const host = document.createElement('div');
   host.innerHTML = renderToString(<Island label="Annotate server" />);
   document.body.append(host);
   try {
-    const checks = region('Annotate server').getByRole('checkbox').elements();
+    const checks = region('Annotate server').getByRole('radio').elements();
     const read = () =>
       checks.map((check) => {
-        if (!(check instanceof HTMLInputElement)) throw new Error('Expected checkbox');
+        if (!(check instanceof HTMLInputElement)) throw new Error('Expected radio');
         return {
-          name: check.getAttribute('aria-label'),
+          name: check.value,
           disabled: check.disabled,
           checked: check.checked,
         };
       });
     const expected = seriesNames(annotateEnd().history.project).map((name) => ({
-      name: `Highlight ${name}`,
+      name,
       disabled: true,
       checked: name === ANNOTATE_SERIES,
     }));
@@ -1134,12 +1134,12 @@ it('Pressing the highlighted chart line drops an open note draft', async () => {
   await expect.element(field).toHaveValue(NOTE_FIRST_TEXT);
   expect({
     highlighted: highlightOptions(island)
-      .getByRole('checkbox', { checked: true })
+      .getByRole('radio', { checked: true })
       .elements()
-      .map((element) => element.getAttribute('aria-label')),
+      .map((element) => (element instanceof HTMLInputElement ? element.value : null)),
     undo: island.getByRole('button', { name: /^Undo:/ }).element().textContent,
   }).toEqual({
-    highlighted: ['Highlight Amazon'],
+    highlighted: ['Amazon'],
     undo: `Undo: Add the note “${NOTE_FIRST_TEXT}”`,
   });
 });
@@ -1322,4 +1322,108 @@ it('The note reaches its drop after 1400ms of dragging', async () => {
     place: notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT),
     undo: undoButton(island).element().textContent,
   }).toEqual({ place: end, undo: MOVE_LABEL });
+});
+
+it('Highlight chooses one series and a repeated choice adds no Undo step', async () => {
+  preferReducedMotion();
+  await render(<Island label="One highlight" />);
+  const island = region('One highlight');
+  const group = highlightOptions(island);
+  const names = seriesNames(annotateEnd().history.project);
+  expect(
+    group
+      .getByRole('radio')
+      .elements()
+      .map((radio) => {
+        if (!(radio instanceof HTMLInputElement)) throw new Error('Missing radio');
+        return radio.value;
+      }),
+  ).toEqual(names);
+  await group.getByText('Apple', { exact: true }).click();
+  await group.getByText('Apple', { exact: true }).click();
+  await userEvent.keyboard(' ');
+  expect(panelOf(island)).toEqual({
+    pressed: ['Apple'],
+    fields: [`Text: ${NOTE_TEXT}`],
+    undo: 'Undo: Highlight Apple',
+  });
+  expect(await undoAll(island)).toEqual(['Undo: Highlight Apple', ...END_STEPS]);
+});
+
+it.each([
+  true,
+  false,
+])('the keyboard note move shares the scripted drop (motion: %s)', async (motion) => {
+  const originalMedia = window.matchMedia.bind(window);
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    if (query === COARSE_POINTER_QUERY) return originalMedia('all');
+    if (query === '(prefers-reduced-motion: no-preference)')
+      return originalMedia(motion ? 'all' : 'not all');
+    return originalMedia(query);
+  });
+  onTestFinished(() => media.mockRestore());
+  holdClock();
+  await render(<Island label="Keyboard drop" />);
+  const island = region('Keyboard drop');
+  if (motion) await finishDockedRun(island);
+  await expect.element(liveChart(island)).toBeVisible();
+  let drawn = '';
+  await expect
+    .poll(() => {
+      const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
+      const stable = place === drawn;
+      drawn = place;
+      return (
+        stable && !chartSvg(liveChart(island).element()).classList.contains('oc-transitioning')
+      );
+    })
+    .toBe(true);
+  const end = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+  await undoButton(island).click();
+  await expect
+    .element(undoButton(island))
+    .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+  await expect
+    .poll(() => chartSvg(liveChart(island).element()).classList.contains('oc-transitioning'))
+    .toBe(false);
+  // A stable drawing lets the island measure travel before the keyboard press.
+  let last = '';
+  await expect
+    .poll(() => {
+      const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
+      const stable = place === last;
+      last = place;
+      return stable;
+    })
+    .toBe(true);
+  const before = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+  expect(before).not.toEqual(end);
+  const target = island.getByRole('button', { name: annotateTargetName.note });
+  target.element().focus();
+  await userEvent.keyboard('{Enter}');
+  if (motion) {
+    await vi.advanceTimersByTimeAsync(700);
+    await new Promise(requestAnimationFrame);
+    const halfway = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+    expect({
+      atStart: JSON.stringify(halfway) === JSON.stringify(before),
+      atEnd: JSON.stringify(halfway) === JSON.stringify(end),
+    }).toEqual({ atStart: false, atEnd: false });
+    expect(undoButton(island).element().textContent).toBe(
+      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
+    );
+    await vi.advanceTimersByTimeAsync(699);
+    expect(undoButton(island).element().textContent).toBe(
+      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
+    );
+    await vi.advanceTimersByTimeAsync(1);
+  } else {
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  await new Promise(requestAnimationFrame);
+  expect({
+    place: notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT),
+    undo: undoButton(island).element().textContent,
+  }).toEqual({ place: end, undo: MOVE_LABEL });
+  expect(await undoAll(island)).toEqual(END_STEPS);
 });

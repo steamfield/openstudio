@@ -24,9 +24,10 @@
 import type { DemoCaption } from './caption';
 import type { CursorMover } from './cursor';
 import { abortError, createPausableClock, isAbort, type PausableClock } from './pausable-clock';
+import { type PerformedStep, performStep } from './perform-step';
 import { DemoTargetError, resolveTarget } from './resolve-target';
 import { type RunIsland, runScript } from './run-script';
-import type { DemoCheckpoint, DemoTarget, DemoTimeline } from './script';
+import type { DemoCheckpoint, DemoStep, DemoTarget, DemoTimeline } from './script';
 import { type Stage, stageInView, watchStage } from './stage';
 
 /**
@@ -123,6 +124,8 @@ export type DemoController = {
   seek(chapter: number): Promise<void>;
   /** Starts a ready demo or continues a paused run. */
   play(): void;
+  /** Runs one reader step without reset or pointer travel; ignored during another run. */
+  perform(step: DemoStep): Promise<void>;
   pause(): void;
   /** Resets the island and plays the script again. */
   replay(): void;
@@ -175,9 +178,10 @@ export function createDemoController(options: ControllerOptions): DemoController
   let scripted = false;
   let run: { abort: AbortController; clock: PausableClock; cursor: CursorMover } | null = null;
 
+  let performed: PerformedStep | null = null;
   let reportedPlaying = false;
   const setStatus = (next: DemoStatus, sync = false) => {
-    const playing = run !== null;
+    const playing = run !== null || performed !== null;
     if (next === status && playing === reportedPlaying) return;
     status = next;
     reportedPlaying = playing;
@@ -196,9 +200,16 @@ export function createDemoController(options: ControllerOptions): DemoController
     }
   };
 
+  const endPerformed = () => {
+    const current = performed;
+    performed = null;
+    current?.cancel();
+  };
+
   /** Ends the current run, if any, and hides its cursor. */
   const endRun = () => {
     onCaption(null);
+    endPerformed();
     if (!run) return;
     run.abort.abort(abortError());
     run.cursor.hide();
@@ -279,6 +290,10 @@ export function createDemoController(options: ControllerOptions): DemoController
   };
 
   const onReaderInput = () => {
+    if (performed) {
+      endPerformed();
+      setStatus(status, true);
+    }
     if (status !== 'waiting' && status !== 'playing' && status !== 'paused' && !scripted) return;
     clearPosition();
     readerPaused = false;
@@ -379,7 +394,7 @@ export function createDemoController(options: ControllerOptions): DemoController
       return status;
     },
     get playing() {
-      return run !== null;
+      return run !== null || performed !== null;
     },
     get chapterIndex() {
       return chapterIndex;
@@ -394,7 +409,24 @@ export function createDemoController(options: ControllerOptions): DemoController
       if (!applyCheckpoint) throw new TypeError(`The ${label} demo needs applyCheckpoint to seek.`);
       return seekChapter(index, applyCheckpoint);
     },
+    async perform(step) {
+      if (disposed || run || performed || seekState === 'pending') return;
+      onReaderInput();
+      // A reader step owns the island even when autoplay has not started.
+      clearPosition();
+      scripted = false;
+      readerPaused = false;
+      onPlayed();
+      const current = performStep(root, step, handlers, true, label);
+      performed = current;
+      setStatus('done');
+      await current.done;
+      if (performed !== current) return;
+      performed = null;
+      setStatus('done');
+    },
     play() {
+      if (performed) return;
       if (seekState === 'pending') return;
       if (status === 'ready' || (status === 'paused' && seekState === 'held')) {
         if (position === null) {
