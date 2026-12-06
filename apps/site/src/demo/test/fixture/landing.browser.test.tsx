@@ -100,6 +100,8 @@ function server() {
 describeDemo(ENTRY, {
   script: SCRIPT,
   server,
+  // Returning false leaves the reader walk to perform each ordinary step.
+  act: async () => false,
   edited: () => ({ project: 'Reader', title: 'Reader', undo: 'Undo: Set the title to “Reader”' }),
   render: async (...args: []) => {
     expect(args).toEqual([]);

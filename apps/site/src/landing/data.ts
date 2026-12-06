@@ -179,3 +179,7 @@ export const DATA_SCRIPT: readonly DemoStep[] = [
     wait(650),
   ]),
 ];
+
+/** Registry metadata; landing playback has one implicit chapter. */
+export const title = 'Data';
+export const chapters = [];

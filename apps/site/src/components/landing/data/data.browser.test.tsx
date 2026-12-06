@@ -17,7 +17,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type DemoTiming, resolveTarget } from '../../../demo';
+import { demoEntry, resolveTarget } from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
   holdClock,
@@ -25,6 +26,7 @@ import {
   recordBarCaptions,
   region,
 } from '../../../demo/test/landing-demo';
+import { FAST_TIMING } from '../../../demo/test/timing';
 import {
   DATA_EDITED_CSV,
   DATA_EDITS,
@@ -36,22 +38,13 @@ import {
   DATA_SUBTITLE,
   DATA_TITLE,
 } from '../../../landing/data';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import { DataDemo } from './DataDemo';
 import { endData, pickedChart, readPaste } from './data-state';
 
-/**
- * The pointer at a quick pace. The settle limit is the player's clock, which the
- * tests advance faster than a real draw can finish on a busy runner, so it is
- * set past anything a condition wait can advance it by.
- */
-const QUICK: Partial<DemoTiming> = {
-  moveMs: 30,
-  pressMs: 10,
-  perCharacterMs: 5,
-  settleTimeoutMs: 600_000,
-};
 const TARGETS = DATA_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
@@ -178,7 +171,7 @@ async function playedDemo(label = 'Data demo') {
   holdClock();
   await render(
     <section aria-label={label} style={{ paddingInline: 20 }}>
-      <DataDemo timing={QUICK} />
+      <DataDemo timing={FAST_TIMING} />
     </section>,
   );
   const demo = region(label);
@@ -225,7 +218,7 @@ describe('the data demo', () => {
     holdClock();
     await render(
       <section aria-label="Data beats">
-        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+        <DataDemo timing={{ ...FAST_TIMING, perCharacterMs: 40 }} />
       </section>,
     );
     const demo = region('Data beats');
@@ -588,7 +581,7 @@ async function dockedDemo(width = 375, height = 812) {
     <>
       <div style={{ height: 900 }} />
       <section aria-label="Docked data" style={{ paddingInline: 20 }}>
-        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+        <DataDemo timing={{ ...FAST_TIMING, perCharacterMs: 40 }} />
       </section>
       <div style={{ height: 900 }} />
     </>,
@@ -1035,7 +1028,7 @@ describe('the stacked data demo', () => {
     holdClock();
     await render(
       <section aria-label="Laptop data">
-        <DataDemo timing={QUICK} />
+        <DataDemo timing={FAST_TIMING} />
       </section>,
     );
     const demo = region('Laptop data');
@@ -1057,4 +1050,105 @@ describe('the stacked data demo', () => {
     expect(list.element().getBoundingClientRect().height).toBe(1);
     expect(list.getByRole('button', { includeHidden: true }).elements()).toEqual([]);
   });
+});
+
+let contractEditCell = 0;
+function contractServer() {
+  const server = showServerRender('Data contract server');
+  try {
+    return seen(server);
+  } finally {
+    server.element().remove();
+  }
+}
+
+const CONTRACT_LABEL = 'Data contract';
+describeDemo(demoEntry('landing/data'), {
+  script: DATA_SCRIPT,
+  server: contractServer,
+  edited: () => ({
+    ...contractServer(),
+    title: 'Reader',
+    chart:
+      'Pie chart showing Reader with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)',
+  }),
+  act: async (step, root) => {
+    if (step.kind !== 'type' || step.target.name !== 'Paste a table') return false;
+    const box = root.getByRole('textbox', { name: 'Paste a table', exact: true });
+    const element = box.element();
+    if (!(element instanceof HTMLTextAreaElement)) throw new Error('Expected the paste box');
+    const cell = DATA_EDITS[contractEditCell++];
+    if (!cell) throw new Error('Unexpected CSV edit');
+    await box.fill(
+      element.value
+        .split('\n')
+        .map((row) => (row.startsWith(`${cell.party},`) ? `${cell.party},${step.text}` : row))
+        .join('\n'),
+    );
+    return true;
+  },
+  render: async () => {
+    contractEditCell = 0;
+    const rendered = await render(
+      <section aria-label={CONTRACT_LABEL} style={{ paddingInline: 20 }}>
+        <DataDemo timing={FAST_TIMING} />
+      </section>,
+    );
+    const root = region(CONTRACT_LABEL);
+    // Reduced motion keeps the authored project; normal playback starts with an empty chart.
+    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches)
+      await expect.element(chart(root)).toBeVisible();
+    return {
+      root,
+      read: () => seen(root),
+      reset: async () => {
+        const box = root.getByRole('textbox', { name: 'Paste a table', exact: true });
+        await box.fill('other,value\na,1\nb,2');
+        await box.fill('');
+      },
+      edit: async () => {
+        await root
+          .getByRole('textbox', { name: 'Paste a table', exact: true })
+          .fill(DATA_EDITED_CSV);
+        await root.getByRole('button', { name: 'Donut', exact: true }).click();
+        for (const [name, text] of [
+          ['Title', 'Reader'],
+          ['Subtitle', DATA_SUBTITLE],
+          ['Source', DATA_SOURCE],
+        ]) {
+          await root.getByRole('textbox', { name, exact: true }).fill(text);
+        }
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+test('data demo reports the reader takeover with its registered analytics id', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(
+    <section aria-label="Data analytics">
+      <DataDemo timing={FAST_TIMING} />
+    </section>,
+  );
+  const root = region('Data analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  await root.getByRole('textbox', { name: 'Paste a table', exact: true }).click();
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/data', action: 'play', page: location.pathname },
+    ],
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/data', action: 'takeover', page: location.pathname },
+    ],
+  ]);
 });

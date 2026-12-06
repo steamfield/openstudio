@@ -38,7 +38,7 @@ export type LandingHarness<State> = {
   render: () => Promise<DemoView<State>>;
   server: () => State;
   edited: (before: State) => State;
-  act?: (step: DemoStep, root: Locator) => Promise<void>;
+  act?: (step: DemoStep, root: Locator) => Promise<boolean>;
 };
 export type ChapterView<State> = DemoView<State> & {
   seek: (index: number) => Promise<void>;
@@ -114,12 +114,11 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
           await expect
             .poll(() => resolveTarget(htmlRoot(view), step.target))
             .toBeInstanceOf(HTMLElement);
+        if (await harness.act?.(step, view.root)) continue;
         if (step.kind === 'paste' || step.kind === 'dropFile' || step.kind === 'drag') {
-          if (!harness.act)
-            throw new Error(
-              `The ${entry.id} harness must provide the reader's ${step.kind} gesture.`,
-            );
-          await harness.act(step, view.root);
+          throw new Error(
+            `The ${entry.id} harness must provide the reader's ${step.kind} gesture.`,
+          );
         } else await walkScript(htmlRoot(view), [step]);
       }
       expect(view.read()).toEqual(harness.server());

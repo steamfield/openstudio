@@ -10,6 +10,7 @@
  * runs the pick and the text operations.
  */
 import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PasteBox } from '../../../demo';
 import {
   columnTypesSentence,
   DATA_SAMPLE_CSV,
@@ -82,17 +83,13 @@ export function PastePanel(props: PastePanelProps) {
       className="data-paste"
     >
       <div className="data-input">
-        <label className="data-label" htmlFor={`${ids}-box`}>
-          {dataCopy.pasteLabel}
-        </label>
-        <textarea
-          id={`${ids}-box`}
-          className="data-box"
-          rows={8}
-          spellCheck={false}
+        <PasteBox
+          label="Paste a table"
+          labelClassName="data-label"
+          textareaClassName="data-box"
           placeholder={dataCopy.pastePlaceholder}
           value={text}
-          onChange={(event) => props.onText(event.target.value)}
+          onChange={props.onText}
         />
         <p className="data-sample">
           <button type="button" className="data-button" onClick={props.onSample}>

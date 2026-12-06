@@ -82,3 +82,7 @@ export const DESK_SCRIPT: readonly DemoStep[] = [
   click({ role: 'checkbox', name: highlightName(DESK_HIGHLIGHT) }),
   settle(),
 ];
+
+/** Registry metadata; landing playback has one implicit chapter. */
+export const title = 'Hero desk';
+export const chapters = [];

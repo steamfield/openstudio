@@ -6,7 +6,9 @@ export type PasteBoxProps = {
   placeholder?: string;
   value: string;
   onChange: (value: string) => void;
-  onSubmit: (value: string) => void;
+  onSubmit?: (value: string) => void;
+  labelClassName?: string;
+  textareaClassName?: string;
   textareaRef?: Ref<HTMLTextAreaElement>;
   inert?: boolean;
 };
@@ -17,6 +19,8 @@ export function PasteBox({
   value,
   onChange,
   onSubmit,
+  labelClassName = 'demo-paste-label',
+  textareaClassName = 'demo-paste-box',
   textareaRef,
   inert,
 }: PasteBoxProps) {
@@ -26,16 +30,16 @@ export function PasteBox({
       className="demo-paste"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!inert) onSubmit(value);
+        if (!inert) onSubmit?.(value);
       }}
     >
-      <label className="demo-paste-label" htmlFor={id}>
+      <label className={labelClassName} htmlFor={id}>
         {label}
       </label>
       <textarea
         id={id}
         ref={textareaRef}
-        className="demo-paste-box"
+        className={textareaClassName}
         placeholder={placeholder}
         rows={8}
         spellCheck={false}
@@ -47,14 +51,16 @@ export function PasteBox({
           if (!inert) onChange(event.target.value);
         }}
       />
-      <button
-        type="submit"
-        className="demo-paste-button"
-        aria-disabled={inert || undefined}
-        title={inert ? 'Try this in the editor.' : undefined}
-      >
-        Create chart
-      </button>
+      {onSubmit ? (
+        <button
+          type="submit"
+          className="demo-paste-button"
+          aria-disabled={inert || undefined}
+          title={inert ? 'Try this in the editor.' : undefined}
+        >
+          Create chart
+        </button>
+      ) : null}
     </form>
   );
 }

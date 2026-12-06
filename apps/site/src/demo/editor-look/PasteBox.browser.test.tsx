@@ -82,3 +82,31 @@ it('accepts the landing paste label and placeholder without changing submission'
     .element(view.getByRole('status', { name: 'Submitted data' }))
     .toHaveTextContent('City,Sales Austin,42');
 });
+
+function LivePaste() {
+  const [value, setValue] = useState('City,Sales');
+  return (
+    <>
+      <style>{'.landing-label { line-height: 21px; } .landing-box { line-height: 25px; }'}</style>
+      <PasteBox
+        label="Paste a table"
+        labelClassName="landing-label"
+        textareaClassName="landing-box"
+        value={value}
+        onChange={setValue}
+      />
+    </>
+  );
+}
+
+it('edits a live paste with landing styles and no submit action', async () => {
+  const view = await render(<LivePaste />);
+  const box = view.getByRole('textbox', { name: 'Paste a table', exact: true });
+  await box.fill('City,Sales\nAustin,42');
+  await expect.element(box).toHaveValue('City,Sales\nAustin,42');
+  expect(view.getByRole('button').elements()).toEqual([]);
+  expect(
+    getComputedStyle(view.getByText('Paste a table', { exact: true }).element()).lineHeight,
+  ).toBe('21px');
+  expect(getComputedStyle(box.element()).lineHeight).toBe('25px');
+});

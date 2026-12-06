@@ -71,3 +71,25 @@ it('labels a blank series visibly and lets its label toggle the checkbox', async
     .element(view.getByRole('status', { name: 'Highlighted series' }))
     .toHaveTextContent('Blank series');
 });
+
+it('uses landing row styles while keeping the visible label interactive', async () => {
+  function LandingHighlight() {
+    const [checked, setChecked] = useState(false);
+    return (
+      <>
+        <style>{'.landing-series { font-size: 19px; }'}</style>
+        <CheckRow
+          className="landing-series"
+          series="Acme"
+          checked={checked}
+          onChange={setChecked}
+        />
+      </>
+    );
+  }
+  const view = await render(<LandingHighlight />);
+  const label = view.getByText('Acme', { exact: true });
+  expect(getComputedStyle(label.element()).fontSize).toBe('19px');
+  await label.click();
+  await expect.element(view.getByRole('checkbox', { name: 'Highlight Acme' })).toBeChecked();
+});
