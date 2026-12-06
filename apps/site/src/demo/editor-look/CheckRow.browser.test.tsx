@@ -5,7 +5,6 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import '../../styles/global.css';
 import '../styles/demo-desk.css';
-import './editor-look.css';
 import { CheckRow } from './CheckRow';
 
 function Highlight({ inert = false, series = 'Acme' }: { inert?: boolean; series?: string }) {

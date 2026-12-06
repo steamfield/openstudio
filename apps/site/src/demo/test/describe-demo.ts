@@ -145,7 +145,8 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
   const finish = async (view: DemoView<State>) => {
     if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
     else await press(view, 'Play');
-    await playUntil(control(view, 'Replay'));
+    // Give initial chart draws paint boundaries within the held-time budget.
+    await playUntil(control(view, 'Replay'), { stepMs: 50 });
   };
   const advancePastScript = (timing = FAST_TIMING) =>
     vi.advanceTimersByTimeAsync(
@@ -166,7 +167,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       await press(view, 'Replay');
       // Replay must actually start another run before its final state can count as success.
       expect(control(view, 'Pause').query()).not.toBeNull();
-      await playUntil(control(view, 'Replay'));
+      await playUntil(control(view, 'Replay'), { stepMs: 50 });
       expect(view.read()).toEqual(harness.server());
     });
     if (guided)
@@ -263,7 +264,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         const live = readerControl(
           view,
           takeover === 'click',
-          steps.flatMap((step) => ('target' in step && step.target.proxy ? [step.target] : [])),
+          timeline.steps.flatMap(({ step }) =>
+            'target' in step && step.target.proxy ? [step.target] : [],
+          ),
         );
         if (takeover === 'key') {
           focus(live);
