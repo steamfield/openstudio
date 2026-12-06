@@ -187,6 +187,12 @@ async function until(_page: Page, condition: () => Promise<boolean>, description
 
 async function picture(section: Locator, file: string, viewport = false) {
   await fonts(section.page());
+  // OpenChart's frame-driven transitions are not exposed by getAnimations().
+  await expect
+    .poll(() =>
+      section.evaluate((element) => element.querySelector('svg.oc-transitioning') !== null),
+    )
+    .toBe(false);
   if (!viewport)
     await section.evaluate((element) =>
       window.scrollTo({
@@ -256,7 +262,7 @@ async function picture(section: Locator, file: string, viewport = false) {
   throw new Error(`Pixels did not settle for ${file}`);
 }
 
-/** The live chart stage is also the visibility gate on stacked layouts. */
+/** Compact phone demos watch the whole island; data and tables watch the stage. */
 async function focusStage(
   page: Page,
   island: Island,
@@ -271,7 +277,7 @@ async function focusStage(
   await expect(
     page.locator(`astro-island[component-export="${island.component}"]`),
   ).not.toHaveAttribute('ssr', '');
-  if (mobile && island.mobileStop && island.name !== 'publish') {
+  if (mobile && (island.name === 'data' || island.name === 'tables')) {
     const bar = section.getByRole('group', { name: 'Demo controls', exact: true });
     await bar.waitFor();
     await bar.evaluate((element, behavior) => {
@@ -434,7 +440,7 @@ async function capture(
           }
           await expect(
             section.getByRole('img', { name: 'Demo pointer', includeHidden: true }),
-          ).toHaveCount(0);
+          ).toHaveCount(1);
           await picture(section, `${island.name}-step-1-mobile.png`, true);
           await page.evaluate(() => {
             if (window.landingCapture) window.landingCapture.armed = false;
