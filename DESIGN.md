@@ -235,6 +235,7 @@ The marketing and docs site in `apps/site` follows the six rules and the Do not 
 | Theme | Follows `prefers-color-scheme`, with a toggle that remembers the choice. The editor stays light until its dark mode ships |
 | Axis rule | Opens every landing section, once per section (the editor allows it once per page) |
 | Motion | Only the `@steamfield/ui/reveal` roles (`lift-xs` to `lift-xl`, `wipe`, `quiet`, `scale-in-media`, `blur-in-soft`, `slide-in-chip`, and staggered `data-motion-part` rows), plus the landing demos' scripted pointer (each press sends a ring out from its tip, an `accent` hairline over a faint wash that spreads and fades) and the themes carousel, whose frames grow and shrink around static renders every 3 seconds behind a Pause button, with no crossfade. An entrance or a carousel moves the frame around a chart, never its marks. Nothing starts hidden without JavaScript or under reduced motion |
+| Landing demos | On touch, a demo plays once by itself when half its chart is in view. A press draws a ring where the arrow would click, and the reader’s first tap in the demo stops it. On a stacked layout, the control and a caption naming the control in use sit in a bar under the chart, pinned to the viewport bottom while the chart crosses it. The hero pins a compact live drawing of its chart over its fields while a reader works in them; it overlays the fields, reserves no room, takes no presses and shrinks with the phone keyboard. Refine and annotate do the same |
 | Selection | The docs sidebar marks the current page with ink at weight 600 and the outline's current heading with ink at weight 500. The search dialog's active result takes a `panel` fill and an ink title at weight 600. Never a leading accent rule. Selected text, and the desk demo's field while its script selects it, take `accent-wash` |
 | Links | Prose links and text links may be `accent`, underlined on hover. Any other link may turn `accent` on hover, such as the docs pager's next and previous links |
 | Docs menu | On phones the docs navigation is a native `<details>`, so it opens without JavaScript. It is the only `<details>` on the site |
@@ -284,3 +285,5 @@ Reviewers check a diff against this list. Items marked `design-rules` are checke
 | Set text under 11px, or in a color fainter than `muted` | Review |
 | Write a kicker above a heading, a numbered label for something that is not a step, or a heading that coaches ("Make the message clear") | Review |
 | Add an onboarding tour, an illustration or empty-state artwork | Review |
+| Let a demo control change a chart the reader cannot see | Review |
+| Put a second demo control in one island | Review |
