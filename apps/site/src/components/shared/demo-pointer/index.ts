@@ -14,6 +14,8 @@
  */
 export type { DemoCaption } from './caption';
 export type { DemoHandlers, DemoStatus } from './controller';
+/** Watches reader takeover using the player's input rules. */
+export { watchReaderInput } from './controller';
 export { DemoControl } from './DemoControl';
 export { DemoPlaybar } from './DemoPlaybar';
 export { DemoPointer } from './DemoPointer';

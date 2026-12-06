@@ -4,13 +4,11 @@
  * dragging the frame's right edge (a slider, so the keyboard moves it too).
  * OpenChart lays the chart out again at each width.
  *
- * On a fine pointer with motion on, the demo pointer plays PUBLISH_SCRIPT once
- * the frame is half in view: a pause on Desktop, Tablet, Phone, a slow drag of
- * the edge out through the widths between, then back to Desktop. On a coarse
- * pointer the frame rests until the reader presses Play. Elsewhere (reduced
- * motion) the frame rests at the widest preview that fits the column without
- * scaling, which is Desktop, scaled to fit, wherever the column is wider than
- * Phone and Tablet.
+ * With motion on, the pointer or tap ring plays the presets once the frame
+ * is half in view, dragging the edge where there is room. With a draggable
+ * edge the run finishes at Desktop; without an edge it finishes at the resting
+ * preset. Gaining or losing the edge ends a run and rebuilds its player for
+ * the column. Reduced motion rests at the widest preset that fits the column.
  *
  * Server render, before hydration and without JavaScript: the static Desktop
  * SVG (children), scaled to the column, with no toggle. If the live chart fails
@@ -21,12 +19,14 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { PUBLISH_SCRIPT, PUBLISH_SCRIPT_NO_EDGE } from '../../../landing/publish';
+import { publishScript } from '../../../landing/publish';
 import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   COARSE_POINTER_QUERY,
@@ -34,6 +34,7 @@ import {
   type DemoHandlers,
   DemoPointer,
   useDemoPointer,
+  watchReaderInput,
 } from '../../shared/demo-pointer';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
@@ -51,6 +52,7 @@ import {
 /** One width the toggle offers, from core's `SIZE_PRESETS`, with the chart's height there. */
 export type FrameWidth = StageWidth & { id: string; label: string };
 
+/** The chart, width presets and accessible labels for one publish frame. */
 export type PublishFrameProps = {
   project: StudioProject;
   /** The widths, narrowest first, as the editor's Size control lists them. */
@@ -79,7 +81,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-/** The frame, its width toggle, readout and edge, and the live chart. */
+/**
+ * The frame, its width toggle, readout and edge, and the live chart.
+ * @throws {Error} No preview widths were supplied.
+ */
 export function PublishFrame({
   project,
   widths,
@@ -110,6 +115,8 @@ export function PublishFrame({
   // The edge sits beside the frame, so the frame has the stage less the edge.
   const room = available === null ? null : available - (edge ? edgePx : 0);
   const resting = room === null ? largest : widestFitting(widths, room);
+  const endWidth = edge ? largest.width : resting.width;
+  const endLabel = widths.find((option) => option.width === endWidth)?.label ?? largest.label;
   const width = chosen ?? resting.width;
   const preset = widths.find((option) => option.width === width);
   const zoom = fitZoom(width, room);
@@ -127,10 +134,30 @@ export function PublishFrame({
     if (start) setChosen(clamp(Math.round(start.width + offset), narrowest.width, widest));
   };
 
+  // Hold the player until its script matches the measured column's edge.
+  const [scriptEdge, setScriptEdge] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (available !== null && scriptEdge !== edge) setScriptEdge(edge);
+  }, [available, edge, scriptEdge]);
+  const readerOwned = useRef(false);
+  useLayoutEffect(() => {
+    const root = frame.current;
+    if (root)
+      return watchReaderInput(root, () => {
+        readerOwned.current = true;
+      });
+  }, []);
+
   const handlers: DemoHandlers = {
-    // The script starts and ends at Desktop, the width the server renders, in any column.
-    reset: () => setChosen(largest.width),
-    showEnd: () => setChosen(largest.width),
+    reset: () => {
+      readerOwned.current = false;
+      dragStart.current = null;
+      setChosen(largest.width);
+    },
+    showEnd: () => {
+      dragStart.current = null;
+      setChosen(endWidth);
+    },
     drag: ({ x, complete }) => {
       dragStart.current ??= { width: shownWidth(), x: 0 };
       dragTo(x);
@@ -138,12 +165,19 @@ export function PublishFrame({
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(frame, edge ? PUBLISH_SCRIPT : PUBLISH_SCRIPT_NO_EDGE, handlers, {
+  const player = useDemoPointer(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
     label: 'publish',
+    dock: { stageRef: stage, docked: scriptEdge === null || scriptEdge !== edge ? null : false },
   });
+  // Rebuilding a completed player leaves its width untouched. Follow the column's
+  // end state unless the reader has taken over.
+  useEffect(() => {
+    if (player.status === 'done' && !readerOwned.current) setChosen(endWidth);
+  }, [player.status, endWidth]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    readerOwned.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragStart.current = { width: shownWidth(), x: event.clientX };
   };
@@ -155,6 +189,7 @@ export function PublishFrame({
     dragStart.current = null;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    readerOwned.current = true;
     const step = event.shiftKey ? KEY_STEP_PX * 5 : KEY_STEP_PX;
     const next: Record<string, number> = {
       ArrowLeft: shownWidth() - step,
