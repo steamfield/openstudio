@@ -65,7 +65,7 @@ export type DemoEvent =
 
 const liveControllers = new Set<{ active: () => boolean; pause: () => void }>();
 /** Watches trusted reader input, excluding demo controls and the start of a touch scroll. */
-export function watchReaderInput(root: HTMLElement, onInput: () => void): () => void {
+export function watchReaderInput(root: HTMLElement, onInput: (event: Event) => void): () => void {
   const input = (event: Event) => {
     if (!event.isTrusted) return;
     if (
@@ -75,7 +75,7 @@ export function watchReaderInput(root: HTMLElement, onInput: () => void): () => 
     )
       return;
     if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
-    onInput();
+    onInput(event);
   };
   for (const type of TAKEOVER_EVENTS) root.addEventListener(type, input, { capture: true });
   return () => {
@@ -118,7 +118,7 @@ export type DemoController = {
   readonly status: DemoStatus;
   /** The current chapter, initially zero (also zero for flat scripts). */
   readonly chapterIndex: number;
-  /** True only while a run is playing or held. */
+  /** True while a script is playing or held, or a reader step is active. */
   readonly playing: boolean;
   /** Restores a chapter without playing any steps or waiting on the stage. */
   seek(chapter: number): Promise<void>;
@@ -289,7 +289,8 @@ export function createDemoController(options: ControllerOptions): DemoController
     startWhenReady();
   };
 
-  const onReaderInput = () => {
+  const onReaderInput = (event?: Event) => {
+    if (event && performed?.ownsInput(event)) return;
     if (performed) {
       endPerformed();
       setStatus(status, true);
@@ -411,19 +412,20 @@ export function createDemoController(options: ControllerOptions): DemoController
     },
     async perform(step) {
       if (disposed || run || performed || seekState === 'pending') return;
+      const after = status === 'ready' ? 'ready' : 'done';
       onReaderInput();
       // A reader step owns the island even when autoplay has not started.
       clearPosition();
       scripted = false;
       readerPaused = false;
-      onPlayed();
+      if (after !== 'ready') onPlayed();
       const current = performStep(root, step, handlers, true, label);
       performed = current;
-      setStatus('done');
+      setStatus(after);
       await current.done;
       if (performed !== current) return;
       performed = null;
-      setStatus('done');
+      setStatus(after);
     },
     play() {
       if (performed) return;

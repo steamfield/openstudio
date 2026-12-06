@@ -25,6 +25,10 @@ function Choice({ inert = false, initial = 'Amazon' }: { inert?: boolean; initia
 it('chooses one series through labels and arrow keys, retaining a checked choice on Space', async () => {
   const view = await render(<Choice />);
   const group = view.getByRole('radiogroup', { name: 'Highlight' });
+  expect(group.elements()).toHaveLength(1);
+  expect(view.getByRole('group', { name: 'Highlight', exact: true }).elements()).toEqual([]);
+  await userEvent.tab();
+  await expect.element(group.getByRole('radio', { name: 'Amazon', exact: true })).toHaveFocus();
   const selected = () =>
     group
       .getByRole('radio', { checked: true })

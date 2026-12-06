@@ -1038,24 +1038,24 @@ function boxSize(element: Element) {
   return { width: box.width, height: box.height };
 }
 function highlightOptionBoxes(island: Locator) {
-  const origin = highlightOptions(island).element().getBoundingClientRect();
-  return highlightOptions(island)
-    .getByRole('radio')
-    .elements()
-    .map((element) => {
-      if (!(element instanceof HTMLInputElement) || !element.labels?.[0])
-        throw new Error('Missing radio label');
-      const box = element.labels[0].getBoundingClientRect();
-      return {
-        name: element.value,
-        left: box.left - origin.left,
-        top: box.top - origin.top,
-        width: box.width,
-        height: box.height,
-        border: getComputedStyle(element.labels[0]).borderTopWidth,
-      };
-    });
+  const group = highlightOptions(island);
+  const origin = group.element().getBoundingClientRect();
+  return seriesNames(annotateEnd().history.project).map((name) => {
+    const element = group.getByRole('radio', { name, exact: true }).element();
+    if (!(element instanceof HTMLInputElement) || !element.labels?.[0])
+      throw new Error('Missing radio label');
+    const box = element.labels[0].getBoundingClientRect();
+    return {
+      name,
+      left: box.left - origin.left,
+      top: box.top - origin.top,
+      width: box.width,
+      height: box.height,
+      border: getComputedStyle(element.labels[0]).borderTopWidth,
+    };
+  });
 }
+
 it.each([
   1280, 375,
 ])('Highlight keeps its base row box and stable option positions at %ipx', async (width) => {
@@ -1083,12 +1083,15 @@ it('Annotate radios stay disabled before hydration', () => {
   host.innerHTML = renderToString(<Island label="Annotate server" />);
   document.body.append(host);
   try {
-    const checks = region('Annotate server').getByRole('radio').elements();
+    const names = seriesNames(annotateEnd().history.project);
+    const checks = names.map((name) =>
+      region('Annotate server').getByRole('radio', { name, exact: true }).element(),
+    );
     const read = () =>
-      checks.map((check) => {
+      checks.map((check, index) => {
         if (!(check instanceof HTMLInputElement)) throw new Error('Expected radio');
         return {
-          name: check.value,
+          name: names[index],
           disabled: check.disabled,
           checked: check.checked,
         };
@@ -1426,4 +1429,82 @@ it.each([
     undo: undoButton(island).element().textContent,
   }).toEqual({ place: end, undo: MOVE_LABEL });
   expect(await undoAll(island)).toEqual(END_STEPS);
+});
+
+/** Reach the script's pre-move state through Play and Undo, with a settled drawing. */
+async function keyboardNote() {
+  browserMatches(COARSE_POINTER_QUERY, true);
+  holdClock();
+  await render(<Island label="Reader note" />);
+  const island = region('Reader note');
+  await finishDockedRun(island);
+  const end = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+  await undoButton(island).click();
+  let last = '';
+  await expect
+    .poll(() => {
+      const svg = chartSvg(liveChart(island).element());
+      const place = JSON.stringify(notePlace(svg, NOTE_TEXT));
+      const stable = last === place;
+      last = place;
+      return stable && !svg.classList.contains('oc-transitioning');
+    })
+    .toBe(true);
+  const target = island.getByRole('button', { name: annotateTargetName.note });
+  target.element().focus();
+  return { island, end, target };
+}
+
+it('a repeated Enter on the moving note finishes at the drop with one Undo step', async () => {
+  const { island, end } = await keyboardNote();
+  await userEvent.keyboard('{Enter}');
+  await vi.advanceTimersByTimeAsync(700);
+  await userEvent.keyboard('{Enter}');
+  expect(undoButton(island).element().textContent).toBe(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+  expect(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT)).not.toEqual(end);
+  await vi.advanceTimersByTimeAsync(1400);
+  await new Promise(requestAnimationFrame);
+  expect(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT)).toEqual(end);
+  expect(await undoAll(island)).toEqual(END_STEPS);
+});
+
+it('Tab during a keyboard note move finishes at the drop with one Undo step', async () => {
+  const { island, end } = await keyboardNote();
+  await userEvent.keyboard('{Enter}');
+  await vi.advanceTimersByTimeAsync(300);
+  await userEvent.keyboard('{Tab}');
+  await vi.advanceTimersByTimeAsync(1400);
+  await new Promise(requestAnimationFrame);
+  expect(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT)).toEqual(end);
+  expect(await undoAll(island)).toEqual(END_STEPS);
+});
+
+it('a failed keyboard note measurement still commits the drop once', async () => {
+  const { island, end } = await keyboardNote();
+  const nativeRect = Element.prototype.getBoundingClientRect;
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    if (this.classList.contains('oc-annotation-label')) return new DOMRect(Number.NaN, 0, 20, 20);
+    return nativeRect.call(this);
+  });
+  const errors: unknown[][] = [];
+  const logging = vi
+    .spyOn(console, 'error')
+    .mockImplementation((...args: unknown[]) => errors.push(args));
+  onTestFinished(() => {
+    rect.mockRestore();
+    logging.mockRestore();
+  });
+  await userEvent.keyboard('{Enter}');
+  rect.mockRestore();
+  await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
+  await expect.poll(() => notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT)).toEqual(end);
+  expect(await undoAll(island)).toEqual(END_STEPS);
+  expect(errors).toEqual([
+    [
+      'The annotate demo could not preview its note drag.',
+      'The note drawing has no finite position.',
+    ],
+  ]);
 });

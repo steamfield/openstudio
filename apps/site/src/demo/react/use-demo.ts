@@ -96,7 +96,7 @@ export type DemoPlayer = {
   play: () => void;
   /** Runs a reader's step on the runner clock, without reset or pointer travel.
    * Ignores requests during a run; without motion, applies the step immediately.
-   * Further reader input or unmount drops an unfinished drag at its last frame.
+   * Further input outside the target, Tab or unmount finishes a drag at its destination.
    */
   perform: (step: DemoStep) => Promise<void>;
   pause: () => void;
@@ -157,7 +157,8 @@ export function useDemo(
       performedRef.current?.cancel();
       performedRef.current = null;
     };
-    const stop = watchReaderInput(root, () => {
+    const stop = watchReaderInput(root, (event) => {
+      if (performedRef.current?.ownsInput(event)) return;
       cancel();
       pausedRef.current = false;
       if (!controllerRef.current) playedRef.current = true;

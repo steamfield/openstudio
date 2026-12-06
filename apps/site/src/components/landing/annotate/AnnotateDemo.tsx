@@ -348,7 +348,13 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       name: annotateTargetName.note,
       box: boxes.note,
       onPress: () => {
-        prepareDrag();
+        if (!player.playing) {
+          prepareDrag();
+          if (!dragOrigin.current) {
+            dropNote(NOTE_DROP);
+            return;
+          }
+        }
         void player.perform(NOTE_MOVE_STEP);
       },
     });
