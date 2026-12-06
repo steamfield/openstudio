@@ -7,8 +7,8 @@
  * plays TABLES_SCRIPT once: it types "fossil" into the search, then sorts by
  * 2024 high to low.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: every row, by 2024 high to low, with the build-time
+ * Server render, without JavaScript and under reduced motion: every row, by
+ * 2024 high to low, with the build-time
  * stills (children) standing in for the table until the live one draws. The
  * search stays the reader's: mount draws a table as its spec orders it and
  * can't start it searched, so a searched end state would draw every row and
@@ -20,6 +20,7 @@ import { specFor } from '../../../lib/studio-demo';
 import {
   DemoControl,
   type DemoHandlers,
+  DemoPlaybar,
   DemoPointer,
   useDemoPointer,
 } from '../../shared/demo-pointer';
@@ -27,6 +28,7 @@ import { chartHeightStyle } from '../../shared/demo-stills';
 import { StillNote } from '../../shared/StillNote';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
+import { useMediaQuery } from '../../shared/use-media-query';
 import { enterSearch, whenFiltered } from './table-search';
 import { END_PROJECT, START_PROJECT } from './table-states';
 import '../../shared/demo-still.css';
@@ -38,6 +40,7 @@ type Phase = 'start' | 'end';
 /** The island. `children` is the build-time stills of the end state (`demoStills`). */
 export function TablesDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const [phase, setPhase] = useState<Phase>('end');
@@ -84,19 +87,22 @@ export function TablesDemo({ children }: { children?: ReactNode }) {
       await live.settle();
     },
   };
-  const player = useDemoPointer(rootRef, TABLES_SCRIPT, handlers, { label: 'tables' });
+  const docked = useMediaQuery('(max-width: 1023.98px)', false);
+  const player = useDemoPointer(rootRef, TABLES_SCRIPT, handlers, {
+    label: 'tables',
+    dock: { stageRef, docked },
+  });
   const drawn = hydrated && live.state === 'drawn';
 
   return (
     <div ref={rootRef} className="tables-desk" style={chartHeightStyle(TABLE_SIZES)}>
-      <div className="demo-stage">
+      <div ref={stageRef} className="demo-stage">
         {drawn ? null : <div className="demo-fallback">{children}</div>}
         <div ref={hostRef} className="tables-host demo-live" data-drawn={drawn ? '' : undefined} />
         <StillNote failed={live.state === 'failed'} />
+        <DemoPlaybar player={player} />
       </div>
-      <div className="tables-actions">
-        <DemoControl player={player} />
-      </div>
+      <div className="tables-actions">{!player.docked && <DemoControl player={player} />}</div>
       <DemoPointer player={player} />
     </div>
   );
