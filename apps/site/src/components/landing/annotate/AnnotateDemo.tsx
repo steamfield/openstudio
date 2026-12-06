@@ -18,6 +18,7 @@ import {
   COARSE_POINTER_QUERY,
   DemoDesk,
   type DemoHandlers,
+  legendForEndLabels,
   type PartTarget,
   PHONE_QUERY,
   STACKED_QUERY,
@@ -131,7 +132,9 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     (project: StudioProject, draft: string | null = null) => {
       const spec = specFor(project, wideStack ? { chromeLayout: 'subtract' } : {});
       return phone
-        ? compactSpec(spec, ANNOTATE_PHONE_HEIGHT, noteOf(project)?.id ?? null, draft)
+        ? legendForEndLabels(
+            compactSpec(spec, ANNOTATE_PHONE_HEIGHT, noteOf(project)?.id ?? null, draft),
+          )
         : spec;
     },
     [phone, wideStack],

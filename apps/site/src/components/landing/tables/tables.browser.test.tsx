@@ -255,14 +255,21 @@ describe('the tables demo', () => {
     await expect
       .poll(() => rowsOf(island))
       .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
-    const grid = island.getByRole('grid').element();
-    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 100);
+    // The arrow presses the search box, so the box has to be on screen with the grid.
+    const search = island.getByRole('searchbox', { name: 'Search table' }).element();
+    window.scrollTo(0, search.getBoundingClientRect().top + window.scrollY - 100);
+    // One short step per frame, so the pause lands while the search is still being typed.
     await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(25);
-        return recording.captions().at(-1);
-      })
-      .toBe('Search fo');
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(10);
+          await new Promise(requestAnimationFrame);
+          return recording.captions().includes('Search fo');
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
+    expect(recording.captions().at(-1)).toBe('Search fo');
     island.getByRole('button', { name: 'Pause demo' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();

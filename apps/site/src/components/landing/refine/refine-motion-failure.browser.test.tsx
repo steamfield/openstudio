@@ -2,7 +2,6 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { region } from '../../../demo/test/landing-demo';
 import { REFINE_AXIS_TITLE } from '../../../landing/refine';
 import { holdMotionChunk } from '../../../test/motion-failure';
 import { RefineDemo } from './RefineDemo';
@@ -23,7 +22,8 @@ it('removes the shared Play shell after motion fails and keeps the still and end
       </RefineDemo>
     </section>,
   );
-  const island = region('Refine without motion');
+  // Found without the shared demo helpers, which load GSAP themselves and would leave no request to hold.
+  const island = page.getByRole('region', { name: 'Refine without motion', exact: true });
   const play = island.getByRole('button', { name: 'Play', exact: true, includeHidden: true });
   const still = island.getByRole('img', { name: 'The refine still' });
   const title = island.getByRole('textbox', { name: 'Y axis title', exact: true });

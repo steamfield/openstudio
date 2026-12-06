@@ -16,10 +16,12 @@ import {
   demoEntry,
   demoStills,
   LIVE_UNAVAILABLE_TEXT,
+  legendForEndLabels,
   PRESSED_ATTRIBUTE,
 } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
+  advanceDemoClock,
   browserMatches,
   currentCaption,
   finishDockedRun,
@@ -68,7 +70,7 @@ const STILLS = demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }
   const { project } = annotateEnd().history;
   const phoneProject = {
     ...project,
-    spec: compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null),
+    spec: legendForEndLabels(compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null)),
   };
   return {
     id,
@@ -414,8 +416,10 @@ describe('the stacked annotate desk', () => {
     await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
     await expect
       .poll(async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        return island.getByRole('textbox', { name: 'Text' }).query() !== null;
+        await advanceDemoClock(55);
+        // The empty disabled field is also in the waiting still; wait for the script's note.
+        const field = island.getByRole('textbox', { name: 'Text' }).query();
+        return field !== null && !field.hasAttribute('disabled');
       })
       .toBe(true);
     expect(

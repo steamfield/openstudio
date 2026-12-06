@@ -1884,6 +1884,11 @@ describe('the pinned hero chart', () => {
       errors.push(String(message));
       original(message, ...rest);
     });
+    // OpenChart redraws the main chart once when its resize observer first reports, outside the
+    // mount's error path; let that pass so only the pinned chart draws while measurement fails.
+    await expect
+      .poll(() => chart(desk).element().closest('[data-oc-render-gen]') !== null)
+      .toBe(true);
     failNewContexts = true;
     showInspector(desk);
     await expect

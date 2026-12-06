@@ -6,7 +6,7 @@
  * at a phone's width and the desktop's (`demoStills`), and the fields for the
  * vertical axis, so readers without JavaScript see what the demo ends on.
  */
-import { demoStills } from '../../../demo';
+import { demoStills, legendForEndLabels } from '../../../demo';
 import { REFINE_CHART_SIZES, REFINE_PHONE_HEIGHT, REFINE_SOURCE, refineCopy } from '../../../landing/refine';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import PublishedFigure from '../../shared/PublishedFigure.astro';
@@ -17,7 +17,7 @@ import { refineEnd } from './refine-states';
 import '../../shared/chart-fonts';
 
 const { project } = refineEnd().history;
-const phoneProject = { ...project, spec: compactSpec(specFor(project), REFINE_PHONE_HEIGHT) };
+const phoneProject = { ...project, spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)) };
 const stills = demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
   id,
   svg: staticSvg(id === 'narrow' ? phoneProject : project, {

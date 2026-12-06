@@ -111,7 +111,7 @@ export type { StepOptions } from './player/script';
 export { DemoFrame, type DemoFrameProps } from './react/DemoFrame';
 export { DemoPlaybar } from './react/DemoPlaybar';
 export { DemoStill, type DemoStillProps } from './react/DemoStill';
-export { compactSpec, compactTitle } from './react/pinned-chart/compact-spec';
+export { compactSpec, compactTitle, legendForEndLabels } from './react/pinned-chart/compact-spec';
 export { PinnedChart, usePinnedChartHeight } from './react/pinned-chart/PinnedChart';
 export { PINNED_KEYBOARD_SETTLE_MS } from './react/pinned-chart/pinned-focus';
 export { reportDemo } from './react/report-demo';

@@ -2,7 +2,9 @@
 import { compactSpec as compactChartSpec, compactTitle } from '../../../demo';
 import type { SupportedSpec } from '../../../lib/studio-demo';
 
-/** Caps the chart title at one line and lays the axis title flat, where its full text fits. */
+/**
+ * Caps the chart title at one line, lays the axis title flat where its full text fits.
+ */
 export function compactSpec(spec: SupportedSpec, height: number): SupportedSpec {
   const compact = compactChartSpec(spec, height);
   if ('type' in compact) return compact;

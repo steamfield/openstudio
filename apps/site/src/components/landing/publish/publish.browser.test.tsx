@@ -382,27 +382,34 @@ describe('the publish frame', () => {
     await render(<Frame />);
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
     const { region, chart, pick } = frame();
-    /** The chart's laid-out box, its box on screen, and the frame's height around it. */
+    /** The chart's laid-out box, its box on screen, and the frame's height below it. */
     const boxes = () => {
       const svg = chartSvg(chart.element());
       const drawn = svg.getBoundingClientRect();
       return {
         viewBox: svg.getAttribute('viewBox'),
         ratio: Math.round((drawn.height / drawn.width) * 100) / 100,
+        // Measured below the drawing: the toolbar above it wraps where the host's font is wider.
+        below: Math.round(region.element().getBoundingClientRect().bottom - drawn.bottom),
         around: Math.round(region.element().getBoundingClientRect().height - drawn.height),
       };
     };
     const phone = boxes();
-    // The frame's rule is zoomed with the drawing, so the space around it may lose its two pixels.
-    const sameAround = () => {
+    // The frame's rule is zoomed with the drawing, so the space below it may lose its two pixels.
+    const sameBelow = () => {
       const now = boxes();
-      return { ...now, around: Math.abs(now.around - phone.around) <= 2 };
+      return {
+        ...now,
+        below: Math.abs(now.below - phone.below) <= 2,
+        around: Math.abs(now.around - phone.around) <= 2,
+      };
     };
     for (const { label, width, height } of WIDTHS.slice(1)) {
       await pick(label).click();
-      await expect.poll(sameAround).toEqual({
+      await expect.poll(sameBelow).toEqual({
         viewBox: `0 0 ${width} ${height}`,
         ratio: Math.round((height / width) * 100) / 100,
+        below: true,
         around: true,
       });
     }

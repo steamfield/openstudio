@@ -18,6 +18,7 @@ import {
   demoEntry,
   demoStills,
   LIVE_UNAVAILABLE_TEXT,
+  legendForEndLabels,
   PINNED_KEYBOARD_SETTLE_MS,
   STILL_WIDTHS,
 } from '../../../demo';
@@ -68,7 +69,10 @@ const END_PANEL = {
 /** The build-time still Refine.astro inlines, from the same end state and sizes. */
 const STILLS = demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => {
   const { project } = refineEnd().history;
-  const phoneProject = { ...project, spec: compactSpec(specFor(project), REFINE_PHONE_HEIGHT) };
+  const phoneProject = {
+    ...project,
+    spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)),
+  };
   return {
     id,
     svg: staticSvg(id === 'narrow' ? phoneProject : project, {
