@@ -100,6 +100,7 @@ The scaffold commits the types, `tapCursor`, `captionFor` and `DemoPlaybar` as s
 
 ### Phase 1: the player on touch screens, and the playbar component (MVP)
 
+Scaffold: 2bab35125e0b7e28995cdcab8fa3aedfaf784494
 Demo: `bun run --cwd apps/site dev`, open http://127.0.0.1:4321/ at 375 px wide with touch emulation: each demo plays by itself when its island is half in view, with a ring on each press and no arrow. The playbar is exercised by its own browser test until phase 2 mounts it.
 Test cases: in the lane briefs below.
 
