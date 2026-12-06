@@ -610,6 +610,40 @@ describe('the agents demo', () => {
     await expectTurn(screen, 5);
   });
 
+  it('keeps the paused request and thinking dots readable after their entrances finish', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(360, 640);
+    await press(screen.jumps.getByRole('button', { name: '5', exact: true }));
+    const request = screen.transcript.getByText(new RegExp(`${literal(titleTurn.request)}$`));
+    await playToChange(request);
+    const thinking = screen.transcript.getByRole('img', { name: 'Agent thinking' });
+    await playToChange(thinking);
+    await Promise.all(
+      [request, thinking]
+        .flatMap((entry) => entry.element().getAnimations())
+        .map((animation) => animation.finished),
+    );
+    await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+    screen.jumps
+      .getByRole('button', { name: '1', exact: true })
+      .element()
+      .scrollIntoView({ block: 'start', behavior: 'instant' });
+    window.scrollBy({ top: 100, behavior: 'instant' });
+    const message = request.element().getBoundingClientRect();
+    const pane = screen.transcript.element().getBoundingClientRect();
+    expect({
+      request: fitsViewport(message),
+      uncut: message.top >= pane.top && message.bottom <= pane.bottom,
+      thinking: fitsViewport(thinking.element().getBoundingClientRect()),
+      chart: fitsViewport(screen.chart.element().getBoundingClientRect()),
+    }).toEqual({ request: true, uncut: true, thinking: true, chart: true });
+  });
+
   it('keeps the desktop transcript and chart at their existing heights through Next', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo();
