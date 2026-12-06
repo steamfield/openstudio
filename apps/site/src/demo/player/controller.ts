@@ -7,6 +7,11 @@
  * - `manual` (a coarse pointer): the island keeps its end state until the
  *   reader presses Play; the beats then run without a cursor.
  *
+ * `autoplay: false` keeps either pointer in `ready` until Play. Seeking stops
+ * playback and restores a chapter checkpoint, without waiting for the stage;
+ * Play continues there, while Replay resets to chapter zero. Starting or
+ * resuming one demo pauses every other playing controller on the page.
+ *
  * Playback holds while the reader has paused it, less than half the island is in view or
  * the tab is hidden, and continues when all three clear. The reader's first
  * trusted mouse press, click or key inside the island (outside the demo
@@ -19,14 +24,15 @@
  */
 import type { CursorMover } from './cursor';
 import { abortError, createPausableClock, isAbort, type PausableClock } from './pausable-clock';
+import { DemoTargetError, resolveTarget } from './resolve-target';
 import { type RunIsland, runScript } from './run-script';
-import type { DemoTimeline } from './script';
+import type { DemoCheckpoint, DemoTarget, DemoTimeline } from './script';
 import { type Stage, watchStage } from './stage';
 
 /**
  * Where the demo is:
  * - `still`: no motion (reduced motion, GSAP loading or failed); the island shows its end state.
- * - `ready`: a coarse pointer; the end state shows until the reader presses Play.
+ * - `ready`: manual playback or a seek; waits for the reader to press Play.
  * - `waiting`: in its start state, waiting to be in view.
  * - `playing`, `paused`: the script is running, or held by the reader.
  * - `done`: played to the end, or stopped by the reader.
@@ -50,12 +56,23 @@ const TAKEOVER_EVENTS = ['pointerdown', 'click', 'keydown'] as const;
 /** Pointers whose press may begin a scroll rather than a press of the island. */
 const TOUCHLIKE = new Set(['touch', 'pen']);
 
+export type DemoEvent =
+  | { kind: 'play' | 'pause' | 'replay' | 'done' | 'takeover' }
+  | { kind: 'seek'; chapter: number }
+  | { kind: 'error'; message: string };
+
+const liveControllers = new Set<{ status: () => DemoStatus; pause: () => void }>();
+
 /** What a controller is built from. */
 export type ControllerOptions = {
   root: HTMLElement;
   timeline: DemoTimeline;
   /** The island's current handlers, read each time one is needed. */
   handlers: () => DemoHandlers;
+  autoplay: boolean;
+  onEvent?: (event: DemoEvent) => void;
+  onChapter?: (index: number) => void;
+  applyCheckpoint?: (checkpoint: DemoCheckpoint) => Promise<void>;
   mode: 'auto' | 'manual';
   /** The cursor for one run, on that run's clock. */
   makeCursor: (clock: PausableClock) => CursorMover;
@@ -75,7 +92,11 @@ export type ControllerOptions = {
 
 /** The reader's controls over a demo. */
 export type DemoController = {
-  /** Starts a coarse-pointer demo, or continues a paused one. */
+  /** The current chapter, initially zero (also zero for flat scripts). */
+  readonly chapterIndex: number;
+  /** Restores a chapter without playing any steps or waiting on the stage. */
+  seek(chapter: number): Promise<void>;
+  /** Starts a ready demo or continues a paused run. */
   play(): void;
   pause(): void;
   /** Resets the island and plays the script again. */
@@ -87,9 +108,27 @@ export type DemoController = {
 /** Starts a controller for one island. */
 export function createDemoController(options: ControllerOptions): DemoController {
   const { root, timeline, handlers, mode, makeCursor, onStatus, label, played, onPlayed } = options;
-  let status: DemoStatus = played ? 'done' : mode === 'auto' ? 'waiting' : 'ready';
+  const auto = options.autoplay && mode === 'auto';
+  let status: DemoStatus = played ? 'done' : auto ? 'waiting' : 'ready';
   let stage: Stage = { ready: false, offscreen: true, hidden: false };
   let readerPaused = false;
+  let chapterIndex = 0;
+  let position: number | null = null;
+  let revision = 0;
+  let disposed = false;
+  let positionedCursor: { clock: PausableClock; cursor: CursorMover; target: DemoTarget } | null =
+    null;
+  const emit = (event: DemoEvent) => options.onEvent?.(event);
+  const reportChapter = (index: number) => {
+    chapterIndex = index;
+    options.onChapter?.(index);
+  };
+  const clearPosition = () => {
+    revision += 1;
+    position = null;
+    positionedCursor?.cursor.hide();
+    positionedCursor = null;
+  };
   // True while the island shows a state the script put it in and the reader hasn't taken over.
   let scripted = false;
   let run: { abort: AbortController; clock: PausableClock; cursor: CursorMover } | null = null;
@@ -120,12 +159,24 @@ export function createDemoController(options: ControllerOptions): DemoController
     run = null;
   };
 
-  const startRun = () => {
+  const startRun = (kind: 'play' | 'replay' = 'play') => {
     endRun();
-    const clock = createPausableClock();
-    const current = { abort: new AbortController(), clock, cursor: makeCursor(clock) };
+    for (const other of liveControllers) {
+      if (other !== live && other.status() === 'playing') other.pause();
+    }
+    const from = position === null ? 0 : timeline.chapters[position].startStep;
+    const clock = positionedCursor?.clock ?? createPausableClock();
+    const current = {
+      abort: new AbortController(),
+      clock,
+      cursor: positionedCursor?.cursor ?? makeCursor(clock),
+    };
+    positionedCursor = null;
+    position = null;
+    revision += 1;
     run = current;
     onPlayed();
+    emit({ kind });
     setStatus(readerPaused ? 'paused' : 'playing');
     applyHolds();
     // Forwarded, not snapshotted: each call reaches the island's latest handlers, whose
@@ -133,29 +184,32 @@ export function createDemoController(options: ControllerOptions): DemoController
     const island: RunIsland = {
       type: (typing) => handlers().type?.(typing),
       drag: (dragging) => handlers().drag?.(dragging),
+      paste: (pasting) => handlers().paste?.(pasting),
+      drop: (dropping) => handlers().drop?.(dropping),
       settle: () => handlers().settle?.() ?? Promise.resolve(),
     };
     const context = {
       root,
+      onChapter: reportChapter,
       island,
       cursor: current.cursor,
       clock,
       signal: current.abort.signal,
     };
-    runScript(timeline, context).then(
+    runScript(timeline, context, { from }).then(
       () => {
         if (run !== current) return;
         endRun();
         scripted = false;
         setStatus('done');
+        emit({ kind: 'done' });
       },
       (error: unknown) => {
         if (isAbort(error) || run !== current) return;
         // A broken script (a renamed control, a failed redraw) still leaves the island whole.
-        console.error(
-          `The ${label} demo stopped before its end, so it shows its end state.`,
-          error,
-        );
+        const message = `The ${label} demo stopped before its end, so it shows its end state.`;
+        console.error(message, error);
+        emit({ kind: 'error', message });
         endRun();
         scripted = false;
         handlers().showEnd();
@@ -166,7 +220,7 @@ export function createDemoController(options: ControllerOptions): DemoController
 
   /** Starts the auto demo once the stage allows and the reader hasn't paused it. */
   const startWhenReady = () => {
-    if (mode === 'auto' && status === 'waiting' && stage.ready && !readerPaused) startRun();
+    if (auto && status === 'waiting' && stage.ready && !readerPaused) startRun();
   };
 
   const onStage = (next: Stage) => {
@@ -186,49 +240,133 @@ export function createDemoController(options: ControllerOptions): DemoController
       return;
     }
     if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
-    if (status !== 'waiting' && status !== 'playing' && status !== 'paused') return;
+    if (status !== 'waiting' && status !== 'playing' && status !== 'paused' && !scripted) return;
+    clearPosition();
     endRun();
     scripted = false;
     onPlayed();
     // Applied before the event reaches the island, so its handler already sees the script stopped.
     setStatus('done', true);
+    emit({ kind: 'takeover' });
   };
 
-  if (mode === 'auto' && !played) {
+  if (auto && !played) {
     handlers().reset();
     scripted = true;
   }
   const stopWatching = watchStage(root, onStage);
   for (const type of TAKEOVER_EVENTS) root.addEventListener(type, onReaderInput, { capture: true });
 
+  const pause = () => {
+    if (status !== 'waiting' && status !== 'playing') return;
+    readerPaused = true;
+    setStatus('paused');
+    emit({ kind: 'pause' });
+    applyHolds();
+  };
+  const live = { status: () => status, pause };
+  liveControllers.add(live);
+
+  const seekChapter = async (
+    index: number,
+    applyCheckpoint: (checkpoint: DemoCheckpoint) => Promise<void>,
+  ) => {
+    const previousPosition = position;
+    const previousCursor = positionedCursor;
+    const previousScripted = scripted;
+    endRun();
+    setStatus('ready', true);
+    positionedCursor?.cursor.hide();
+    positionedCursor = null;
+    readerPaused = false;
+    const request = ++revision;
+    scripted = true;
+    try {
+      await applyCheckpoint(timeline.chapters[index].checkpoint);
+      if (disposed || request !== revision) return;
+      position = index;
+      const first = timeline.steps[timeline.chapters[index].startStep].step;
+      if ('target' in first) {
+        const clock = createPausableClock();
+        const cursor = makeCursor(clock);
+        const element = resolveTarget(root, first.target);
+        positionedCursor = { clock, cursor, target: first.target };
+        cursor.place(element);
+      }
+      setStatus('ready');
+      reportChapter(index);
+      emit({ kind: 'seek', chapter: index });
+    } catch (error) {
+      if (disposed || request !== revision) return;
+      positionedCursor?.cursor.hide();
+      positionedCursor = previousCursor;
+      if (positionedCursor) {
+        try {
+          positionedCursor.cursor.place(resolveTarget(root, positionedCursor.target));
+        } catch (restoreError) {
+          // A failed redraw may have removed the previous target altogether.
+          if (!(restoreError instanceof DemoTargetError)) throw restoreError;
+        }
+      }
+      position = previousPosition;
+      scripted = previousScripted;
+      setStatus('ready');
+      const message = `The ${label} demo could not seek to chapter ${index}.`;
+      console.error(message, error);
+      emit({ kind: 'error', message });
+    }
+  };
+
   return {
+    get chapterIndex() {
+      return chapterIndex;
+    },
+    seek(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= timeline.chapters.length) {
+        throw new RangeError(
+          `Chapter index ${index} is outside ${timeline.chapters.length} chapters.`,
+        );
+      }
+      const applyCheckpoint = options.applyCheckpoint;
+      if (!applyCheckpoint) throw new TypeError(`The ${label} demo needs applyCheckpoint to seek.`);
+      return seekChapter(index, applyCheckpoint);
+    },
     play() {
       if (status === 'ready') {
-        handlers().reset();
+        if (position === null) {
+          handlers().reset();
+          if (timeline.chapters.length) reportChapter(0);
+        }
+        readerPaused = false;
         scripted = true;
         startRun();
         return;
       }
       if (!readerPaused) return;
       readerPaused = false;
-      if (status === 'paused') setStatus(run ? 'playing' : 'waiting');
+      if (status === 'paused') {
+        for (const other of liveControllers)
+          if (other !== live && other.status() === 'playing') other.pause();
+        setStatus(run ? 'playing' : 'waiting');
+        if (run) emit({ kind: 'play' });
+      }
       applyHolds();
       startWhenReady();
     },
-    pause() {
-      if (status !== 'waiting' && status !== 'playing') return;
-      readerPaused = true;
-      setStatus('paused');
-      applyHolds();
-    },
+    pause,
     replay() {
+      clearPosition();
+      if (timeline.chapters.length) reportChapter(0);
       endRun();
       readerPaused = false;
       handlers().reset();
       scripted = true;
-      startRun();
+      startRun('replay');
     },
     dispose() {
+      disposed = true;
+      clearPosition();
+      liveControllers.delete(live);
       stopWatching();
       for (const type of TAKEOVER_EVENTS) {
         root.removeEventListener(type, onReaderInput, { capture: true });

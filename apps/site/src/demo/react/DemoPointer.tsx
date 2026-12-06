@@ -6,7 +6,7 @@
  * invisible until the script starts.
  */
 import '../styles/demo-pointer.css';
-import type { DemoPlayer } from './use-demo-pointer';
+import type { DemoPlayer } from './use-demo';
 
 /** The arrow's outline, tip at the top-left corner of a 16 by 22 box. */
 const ARROW_PATH = 'M1 1 L1 17.5 L5.2 13.6 L8 20.4 L10.9 19.2 L8.2 12.6 L14 12.4 Z';
@@ -18,6 +18,7 @@ export function DemoPointer({ player }: { player: DemoPlayer }) {
     <>
       <div ref={player.ringRef} className="demo-pointer-ring" aria-hidden="true" />
       <div ref={player.cursorRef} className="demo-pointer" aria-hidden="true">
+        <span data-demo-file hidden className="demo-pointer-file" />
         {/* Named so a test can find it among hidden elements; aria-hidden above keeps it from readers. */}
         <svg role="img" aria-label="Demo pointer" viewBox="0 0 16 22" width="16" height="22">
           <path d={ARROW_PATH} />

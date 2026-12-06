@@ -15,7 +15,7 @@ import {
   DemoDesk,
   type DemoHandlers,
   undoLabel,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
   useMeasuredStage,
@@ -106,7 +106,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, { label: 'refine' });
+  const player = useDemo(rootRef, REFINE_SCRIPT, handlers, { label: 'refine' });
 
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];

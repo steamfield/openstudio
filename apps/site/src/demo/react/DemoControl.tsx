@@ -7,7 +7,7 @@
  */
 import '../styles/demo-pointer.css';
 import { CONTROL_ATTRIBUTE, type DemoStatus } from '../player/controller';
-import type { DemoPlayer } from './use-demo-pointer';
+import type { DemoPlayer } from './use-demo';
 
 type ControlFace = { text: string; name: string; act: (player: DemoPlayer) => void };
 

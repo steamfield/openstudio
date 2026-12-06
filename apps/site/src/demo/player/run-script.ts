@@ -12,14 +12,19 @@
  *   or download follows; any other side effect is the island's to skip while
  *   `playing`. While pressed the control carries `data-demo-pressed`, for its
  *   pressed look.
+ * - paste and dropFile travel and press without clicking or dispatching DOM
+ *   paste/drop events, then hand the complete text or file to the island.
  * - typing hands the island the text typed so far, one character at a time;
  *   the island owns the field's value.
  * - a drag presses the control and hands the island how far the pointer has
  *   moved since, once a frame (eased in and out), then lets go; the island
- *   moves the control. The control carries `data-demo-pressed` throughout.
+ *   moves the control. A function `by` measures its offset once, after travel.
+ *   The control carries `data-demo-pressed` throughout.
  * - a settle awaits the island's redraw, for at most `settleTimeoutMs` of
  *   running time; past that it fails with a DemoSettleError.
  *
+ * Playback starts at step `from`, ignoring earlier timing, and holds on the
+ * pausable clock between chapters (never before the first played chapter).
  * The run resolves when the last step ends and rejects with an AbortError when
  * `signal` aborts, or with the error a step hit (a missing target, a redraw
  * that failed or never came).
@@ -27,7 +32,7 @@
 import type { CursorMover } from './cursor';
 import type { PausableClock } from './pausable-clock';
 import { resolveTarget } from './resolve-target';
-import type { DemoStep, DemoTarget, DemoTimeline, DemoTiming } from './script';
+import type { DemoFile, DemoStep, DemoTarget, DemoTimeline, DemoTiming } from './script';
 
 /** A settle step whose redraw never resolved within the timing's `settleTimeoutMs`. */
 export class DemoSettleError extends Error {
@@ -50,6 +55,10 @@ export type DemoDragging = { element: HTMLElement; x: number; y: number; complet
 
 /** What a run needs from the island. */
 export type RunIsland = {
+  /** Receives the complete text after a press; omitted handlers simply continue. */
+  paste?: (pasting: { element: HTMLElement; text: string }) => void;
+  /** Receives the file after a press; no DOM clipboard or drag events are dispatched. */
+  drop?: (dropping: { element: HTMLElement; file: DemoFile }) => void;
   /** Sets the field to the text typed so far; commits it when `complete`. */
   type?: (typing: DemoTyping) => void;
   /** Moves the dragged control to follow the pointer; commits the move when `complete`. */
@@ -60,6 +69,8 @@ export type RunIsland = {
 
 /** Everything a run plays with. */
 export type RunContext = {
+  /** Reports each chapter as it starts, after the preceding chapter hold. */
+  onChapter?: (index: number) => void;
   root: HTMLElement;
   island: RunIsland;
   cursor: CursorMover;
@@ -149,19 +160,27 @@ async function playStep(
     case 'move':
       await reach(scripted.target, timing, context);
       return;
+    case 'paste':
+    case 'dropFile':
     case 'click': {
+      if (scripted.kind === 'dropFile') cursor.carry(scripted.file);
       const pressed = await reach(scripted.target, timing, context);
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
         await cursor.press(timing.pressMs, signal);
-        dispatchClick(resolveTarget(root, scripted.target));
+        const element = resolveTarget(root, scripted.target);
+        if (scripted.kind === 'paste') island.paste?.({ element, text: scripted.text });
+        else if (scripted.kind === 'dropFile') island.drop?.({ element, file: scripted.file });
+        else dispatchClick(element);
       } finally {
         pressed.removeAttribute(PRESSED_ATTRIBUTE);
+        cursor.carry(null);
       }
       return;
     }
     case 'drag': {
       const pressed = await reach(scripted.target, timing, context);
+      const by = typeof scripted.by === 'function' ? scripted.by(pressed) : scripted.by;
       pressed.setAttribute(PRESSED_ATTRIBUTE, '');
       try {
         await cursor.pressDown(timing.pressMs / 2, signal);
@@ -169,8 +188,8 @@ async function playStep(
         for (let frame = 1; frame <= frames; frame += 1) {
           await clock.delay(scripted.ms / frames, signal);
           const share = easeInOut(frame / frames);
-          const x = scripted.by.x * share;
-          const y = scripted.by.y * share;
+          const x = by.x * share;
+          const y = by.y * share;
           cursor.dragBy(x, y);
           const element = resolveTarget(root, scripted.target);
           island.drag?.({ element, x, y, complete: frame === frames });
@@ -195,12 +214,22 @@ async function playStep(
   }
 }
 
-/** Plays `timeline` from its first step to its last. */
-export async function runScript(timeline: DemoTimeline, context: RunContext): Promise<void> {
+/** Plays from step `from`, spending no time on earlier steps or their chapter holds. */
+export async function runScript(
+  timeline: DemoTimeline,
+  context: RunContext,
+  { from = 0 }: { from?: number } = {},
+): Promise<void> {
   const { cursor, clock, signal } = context;
   await clock.whenRunning(signal);
   cursor.appear();
   for (const [index, { step }] of timeline.steps.entries()) {
+    if (index < from) continue;
+    const chapterIndex = timeline.chapters.findIndex((chapter) => chapter.startStep === index);
+    if (chapterIndex >= 0) {
+      if (index > from) await clock.delay(timeline.timing.chapterHoldMs, signal);
+      context.onChapter?.(chapterIndex);
+    }
     await clock.whenRunning(signal);
     await playStep(index + 1, step, timeline.timing, context);
     if (signal.aborted) throw signal.reason;

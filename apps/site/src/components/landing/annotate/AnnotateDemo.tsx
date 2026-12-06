@@ -18,7 +18,7 @@ import {
   DemoDesk,
   type DemoHandlers,
   undoLabel,
-  useDemoPointer,
+  useDemo,
   useHydrated,
   useLiveChart,
   useMeasuredStage,
@@ -104,7 +104,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, { label: 'annotate' });
+  const player = useDemo(rootRef, ANNOTATE_SCRIPT, handlers, { label: 'annotate' });
   const drag = useNoteDrag({
     chart,
     host: hostRef,

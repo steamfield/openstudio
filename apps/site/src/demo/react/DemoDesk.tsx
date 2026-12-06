@@ -14,7 +14,7 @@ import { DemoPointer } from './DemoPointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
 import { StillNote } from './StillNote';
-import type { DemoPlayer } from './use-demo-pointer';
+import type { DemoPlayer } from './use-demo';
 import type { LiveChartState } from './use-live-chart';
 import '../styles/demo-still.css';
 import '../styles/demo-desk.css';

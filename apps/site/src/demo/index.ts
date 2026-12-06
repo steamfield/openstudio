@@ -1,5 +1,10 @@
 /** The only import path for islands and docs using the shared demo kit. */
-export type { DemoHandlers, DemoStatus } from './player/controller';
+export type {
+  DemoController,
+  DemoEvent,
+  DemoHandlers,
+  DemoStatus,
+} from './player/controller';
 export { DemoTargetError, resolveTarget } from './player/resolve-target';
 export {
   type DemoDragging,
@@ -7,19 +12,27 @@ export {
   type DemoTyping,
   INERT_SELECTOR,
   PRESSED_ATTRIBUTE,
+  type RunIsland,
 } from './player/run-script';
 export {
+  chapter,
   click,
   compileScript,
   DEFAULT_TIMING,
+  type DemoChapter,
+  type DemoCheckpoint,
+  type DemoFile,
   type DemoOffset,
+  type DemoScript,
   type DemoStep,
   type DemoTarget,
   type DemoTimeline,
   type DemoTiming,
   describeTarget,
   drag,
+  dropFile,
   move,
+  paste,
   settle,
   type TimedStep,
   type,
@@ -48,10 +61,10 @@ export {
 export { LIVE_UNAVAILABLE_TEXT, NO_SCRIPT_TEXT, StillNote } from './react/StillNote';
 export {
   COARSE_POINTER_QUERY,
+  type DemoOptions,
   type DemoPlayer,
-  type DemoPointerOptions,
-  useDemoPointer,
-} from './react/use-demo-pointer';
+  useDemo,
+} from './react/use-demo';
 export { useHydrated } from './react/use-hydrated';
 export {
   type LiveChart,
