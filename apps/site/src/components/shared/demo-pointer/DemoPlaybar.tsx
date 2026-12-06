@@ -11,7 +11,8 @@ export function DemoPlaybar({ player, className }: { player: DemoPlayer; classNa
   if (!player.docked || player.status === 'still') return null;
   const caption = player.caption;
   return (
-    <div
+    <fieldset
+      aria-label="Demo controls"
       className={className ? `demo-playbar ${className}` : 'demo-playbar'}
       {...{ [CONTROL_ATTRIBUTE]: '' }}
     >
@@ -33,6 +34,6 @@ export function DemoPlaybar({ player, className }: { player: DemoPlayer; classNa
           </span>
         ) : null}
       </div>
-    </div>
+    </fieldset>
   );
 }

@@ -93,7 +93,7 @@ type FixtureProps = {
   redrawEachFrame?: boolean;
   /** A whenDrawn that never resolves. */
   neverDrawn?: boolean;
-  docked?: boolean;
+  docked?: boolean | null;
   nullStage?: boolean;
   onCaption?: (caption: DemoCaption | null) => void;
   drawPointer?: boolean;
@@ -1174,6 +1174,112 @@ describe('touch playback and captions', () => {
     expect(seen(region)).toEqual(view(END));
   });
 
+  test('an unmeasured dock with no stage holds its end state without controls or a warning', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const warning = vi.spyOn(console, 'warn');
+    await render(<Fixture label="Unmeasured" docked={null} nullStage />);
+    const region = island('Unmeasured');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    await whenInViewport(region.element(), true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: still', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
+    expect(captionIn(region).element().textContent).toBe('null');
+    expect(region.getByRole('button', { name: /^(Play|Pause|Replay) demo$/ }).query()).toBeNull();
+    expect(warning.mock.calls).toEqual([]);
+  });
+
+  test('measuring a dock as stacked resets once and plays once when its stage comes into view', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Measured stage" docked={null} />);
+    const region = island('Measured stage');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
+    const shown = ['Chart type: Grouped column'];
+    const observer = new MutationObserver(() => {
+      const text = region.getByText(/^Chart type:/).element().textContent ?? '';
+      if (shown.at(-1) !== text) shown.push(text);
+    });
+    observer.observe(region.element(), { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    await screen.rerender(<Fixture label="Measured stage" docked />);
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(START));
+    expect(region.getByText('Docked: true', { exact: true }).query()).not.toBeNull();
+    const stage = region.getByRole('region', { name: 'Stage' }).element();
+    expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await whenInViewport(region.element(), true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    stage.scrollIntoView({ block: 'center' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    expect(seen(region)).toEqual(view(END));
+    region.element().scrollIntoView({ block: 'start' });
+    await whenInViewport(stage, false);
+    stage.scrollIntoView({ block: 'center' });
+    await whenInViewport(stage, true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(shown).toEqual([
+      'Chart type: Grouped column',
+      'Chart type: Line',
+      'Chart type: Grouped column',
+    ]);
+  });
+
+  test('measuring a dock as unstacked lets the root decide when to play', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(
+      <section aria-label="Measured root window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Measured root" docked={null} />
+      </section>,
+    );
+    const region = island('Measured root');
+    await expect
+      .element(region.getByRole('img', { name: 'Demo tap ring', includeHidden: true }))
+      .toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Player: still', { exact: true }).query()).not.toBeNull();
+    await screen.rerender(
+      <section aria-label="Measured root window" style={{ height: 40, overflow: 'hidden' }}>
+        <Fixture label="Measured root" docked={false} />
+      </section>,
+    );
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(START));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(region.getByText('Player: waiting', { exact: true })).toBeVisible();
+    expect(seen(region)).toEqual(view(START));
+    island('Measured root window').element().style.height = '100vh';
+    const stage = region.getByRole('region', { name: 'Stage' }).element();
+    expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+        return control(region, 'Replay demo').query() !== null;
+      })
+      .toBe(true);
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
+  });
+
   test('turning docking on mid-play ends the run and the replacement controller stays done', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
@@ -1192,6 +1298,27 @@ describe('touch playback and captions', () => {
     expect(seen(region)).toEqual(view(END));
     expect(captionIn(region).element().textContent).toBe('null');
     expect(region.getByText('Docked: true').query()).not.toBeNull();
+  });
+
+  test('undocking mid-play ends the run and the replacement controller stays done', async () => {
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const screen = await render(<Fixture label="Undock" timing={TYPING} docked />);
+    const region = island('Undock');
+    await expect.element(control(region, 'Pause demo')).toBeInTheDocument();
+    region.getByRole('region', { name: 'Stage' }).element().scrollIntoView({ block: 'center' });
+    await typedUpTo(region.getByRole('textbox', { name: 'Title' }), 'R');
+    expect(seen(region)).toEqual(view(FIRST_LETTER));
+    expect(captionIn(region).element().textContent).toBe(
+      JSON.stringify({ kind: 'type', label: 'Title', text: 'R' }),
+    );
+    await screen.rerender(<Fixture label="Undock" timing={TYPING} docked={false} />);
+    expect(seen(region)).toEqual(view(END));
+    expect(captionIn(region).element().textContent).toBe('null');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.element(control(region, 'Replay demo')).toBeInTheDocument();
+    expect(seen(region)).toEqual(view(END));
+    expect(region.getByText('Docked: false', { exact: true }).query()).not.toBeNull();
   });
 
   test('reader input before motion tools are available preserves their change while an untouched island resets', async () => {
