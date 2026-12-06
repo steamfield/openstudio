@@ -16,6 +16,7 @@ import {
 import { type TabIds, Tabs, useTabIds } from '../../shared/Tabs';
 import { UndoButton } from '../../shared/UndoButton';
 
+/** The inspector values and the actions reported to its desk. */
 export type DeskInspectorProps = {
   tab: DeskTabId;
   /** The chart type the project is drawn as, such as "line". */

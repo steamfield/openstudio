@@ -69,6 +69,10 @@
     @apply mt-2;
   }
 
+  .desk-paper > .demo-playbar {
+    @apply -mx-3 -mb-3 mt-3;
+  }
+
   .desk-side {
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
@@ -116,6 +120,26 @@
 
   .desk-panel {
     @apply grid gap-4 px-3 py-4;
+  }
+
+  /* Both panels reserve their height while stacked; hidden controls stay inaccessible. */
+  @container (width < 56.25rem) {
+    .desk-inspector {
+      @apply grid;
+      grid-template-rows: auto 1fr auto auto;
+    }
+
+    .desk-panel {
+      grid-area: 2 / 1;
+    }
+
+    .desk-refusal {
+      grid-area: 3 / 1;
+    }
+
+    .desk-foot {
+      grid-area: 4 / 1;
+    }
   }
 
   .desk-label {
@@ -191,6 +215,16 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
+    }
+  }
+}
+
+/* Preflight hides [hidden] with an important base rule, so this override shares its layer. */
+@layer base {
+  @container (width < 56.25rem) {
+    .desk-panel[hidden] {
+      display: grid !important;
+      visibility: hidden;
     }
   }
 }
