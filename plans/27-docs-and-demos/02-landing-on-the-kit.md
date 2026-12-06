@@ -123,3 +123,19 @@ Lanes run filtered tests only. The full gate runs at the phase landing.
 - `grep` finds `[data-demo-pressed]` rules only in the kit's stylesheets (`src/demo/styles/`, `src/demo/editor-look/`) or on a control the island owns and no kit component draws (the hero's chart-type buttons, data's picks, publish's edge), and no `useOnScreen`, `use-refine-state`, `use-annotate-state`, `note-drag` or `keep-focus` in `apps/site/src/`.
 - `components/shared/demo-pointer/` no longer exists.
 - `plans/27-docs-and-demos/README.md` Progress and the `plans/README.md` row are updated.
+
+## As built (2026-12-06)
+
+All eight islands moved onto the kit in four lanes on `feat/demo-kit`, each reviewed and sent back until it held. Where the build differs from the sections above:
+
+| Area | As built |
+| --- | --- |
+| Frames | Hero and data keep their own frames, and tables keeps its panel-less stage: `DemoFrame` is the refine/annotate grid. Hosting them needs layout and class slots, a controls-before-chart order (data) and a no-panel mode (tables). The hero keeps its native Title field: `DraftField` lacks its select wash and blur-to-Undo |
+| Pressed styles | Kit components' pressed rules live in the kit's CSS, and each kit component imports its own stylesheet. Island-owned controls no kit component draws keep theirs (`.desk-type`, `.data-pick`, publish's edge) |
+| `describeDemo` | Themes and agents don't fit it (not pointer scripts); their own tests cover cases 1, 2, 4 and the takeover and side-effect parts of 6 and 7. The contract gained: `harness.act` may handle any step (`Promise<boolean>`, unhandled steps walk by default); case 1 records the reset and every post-step state, requires one to differ from the server render, and checks reset leaves the end state unless the harness declares `roundTrip` (publish: Desktop to Desktop); click takeover goes through a radio or checkbox's visible label and skips only chart proxies; case 7 allows one focus move onto the demo's own chart SVG restored in the same step (OpenChart's `select()` focuses the SVG with no opt-out) |
+| Test helpers | `playUntil` advances held timers and GSAP together within a held-time budget (`holdClock({ script, timing })`, else 60 s), with an optional step; `releaseClock` wakes GSAP's ticker after a frames hold |
+| Player | Settle handlers get a pausable `delay` and an abort signal (tables carries on after 1.5 s of player time when its filter never lands); drag frames sum exactly to the requested duration; `reportDemo` is the one builder of `demo_interacted` |
+| Highlight | A checkbox in refine and annotate (`CheckRow`), "Highlight" labelled in every layout. Refine keeps 28 px rows on narrow screens with a mouse, where the hero's rows grow to 44 px: a size the two islands differ on, left for later |
+| Annotate | The note drag runs on the runner's measured drag at 1,400 ms; the runner eases quadratically at 30 fps where the old tween used `power2.inOut` at display rate. A walked reader drag lands within 1 CSS px of the scripted end (OpenChart's native drag commits a different anchor and offset) |
+| Themes | Its dwell starts once its section has finished entering (DESIGN.md), later than before |
+| Registry | Hero, data, refine, annotate, tables, publish, themes and agents, each with an analytics id |
