@@ -1,5 +1,6 @@
 /** Browser coverage for the docked demo control and caption. */
 import '../../../styles/global.css';
+import { isInaccessible } from '@testing-library/dom';
 import { createRef } from 'react';
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -24,11 +25,19 @@ function player(status: DemoStatus = 'playing', caption: DemoCaption | null = nu
   };
 }
 
-function bar() {
-  const button = page.getByRole('button', { name: /demo$/ }).element();
-  const root = button.parentElement;
+function rootOf(container: HTMLElement): Element {
+  const root = container.firstElementChild;
   if (!root) throw new Error('Missing bar');
   return root;
+}
+
+function visibleCaretAfter(text: Element): DOMRect {
+  const rect = text.getBoundingClientRect();
+  const caret = document.elementFromPoint(rect.right + 0.5, (rect.top + rect.bottom) / 2);
+  if (!caret || getComputedStyle(caret).backgroundColor === 'rgba(0, 0, 0, 0)') {
+    throw new Error('Caret is not visible after text');
+  }
+  return caret.getBoundingClientRect();
 }
 
 const typed: DemoCaption = { kind: 'type', label: 'Title', text: 'Revenue' };
@@ -37,14 +46,16 @@ test('hides the control and caption when undocked or still', async () => {
   const p = player('playing', typed);
   const screen = await render(<DemoPlaybar player={p} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  await expect.element(page.getByText('Revenue', { exact: true })).toBeVisible();
   await screen.rerender(<DemoPlaybar player={{ ...p, docked: false }} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).not.toBeInTheDocument();
-  expect(document.body.textContent).not.toContain('Revenue');
+  expect(screen.container).toBeEmptyDOMElement();
   await screen.rerender(<DemoPlaybar player={p} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  await expect.element(page.getByText('Revenue', { exact: true })).toBeVisible();
   await screen.rerender(<DemoPlaybar player={{ ...p, status: 'still' }} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).not.toBeInTheDocument();
-  expect(document.body.textContent).not.toContain('Revenue');
+  expect(screen.container).toBeEmptyDOMElement();
 });
 
 test.each([
@@ -59,32 +70,53 @@ test.each([
   expect(p[action]).toHaveBeenCalledOnce();
 });
 
+test('starts short text at the field edge with the caret after it', async () => {
+  const screen = await render(<DemoPlaybar player={player('playing', typed)} />);
+  screen.container.style.width = '320px';
+  const label = page.getByText('Title', { exact: true }).element().getBoundingClientRect();
+  const text = page.getByText('Revenue', { exact: true }).element();
+  const rect = text.getBoundingClientRect();
+  // The gap, field border and field padding locate its content start.
+  expect(Math.abs(rect.left - (label.right + 8 + 1 + 8))).toBeLessThanOrEqual(1);
+  const caret = visibleCaretAfter(text);
+  expect(Math.abs(caret.left - rect.right)).toBeLessThanOrEqual(1);
+});
+
 test('keeps the end of a long typed caption and its caret inside the bar', async () => {
   const text = `${'A'.repeat(115)}END!!`;
-  await render(
-    <div style={{ width: 320 }}>
-      <DemoPlaybar player={player('playing', { kind: 'type', label: 'Title', text })} />
-    </div>,
+  const screen = await render(
+    <DemoPlaybar player={player('playing', { kind: 'type', label: 'Title', text })} />,
   );
+  screen.container.style.width = '320px';
   await expect.element(page.getByText('Title', { exact: true })).toBeVisible();
-  await expect.element(page.getByText(text, { exact: true })).toBeInTheDocument();
-  const root = bar();
   const fieldText = page.getByText(text, { exact: true }).element();
-  const caret = fieldText.nextElementSibling;
-  if (!caret || !root.parentElement) throw new Error('Missing field');
   const range = document.createRange();
   range.setStart(fieldText.firstChild!, 115);
   range.setEnd(fieldText.firstChild!, 120);
   const end = range.getBoundingClientRect();
-  expect(end.right).toBeLessThanOrEqual(caret.getBoundingClientRect().left + 1);
-  expect(end.left).toBeGreaterThanOrEqual(
-    fieldText.parentElement!.getBoundingClientRect().left - 1,
+  const root = rootOf(screen.container).getBoundingClientRect();
+  expect(document.elementFromPoint(end.left + 1, (end.top + end.bottom) / 2)).toBe(fieldText);
+  const caret = visibleCaretAfter(fieldText);
+  expect(caret.right).toBeLessThanOrEqual(root.right);
+  expect(caret.right).toBeLessThanOrEqual(innerWidth);
+  expect(root.width).toBeLessThanOrEqual(320);
+});
+
+test('truncates a long label while keeping typed text and caret visible', async () => {
+  const label = 'L'.repeat(200);
+  const screen = await render(
+    <DemoPlaybar player={player('playing', { kind: 'type', label, text: 'Revenue' })} />,
   );
-  expect(caret.getBoundingClientRect().right).toBeLessThanOrEqual(
-    root.getBoundingClientRect().right,
-  );
-  expect(root.getBoundingClientRect().width).toBeLessThanOrEqual(
-    root.parentElement.getBoundingClientRect().width,
+  screen.container.style.width = '360px';
+  const labelElement = page.getByText(label, { exact: true }).element();
+  const text = page.getByText('Revenue', { exact: true }).element();
+  const rect = text.getBoundingClientRect();
+  expect(labelElement.scrollWidth).toBeGreaterThan(labelElement.clientWidth);
+  expect(getComputedStyle(labelElement).textOverflow).toBe('ellipsis');
+  expect(document.elementFromPoint(rect.left + 1, (rect.top + rect.bottom) / 2)).toBe(text);
+  expect(document.elementFromPoint(rect.right - 1, (rect.top + rect.bottom) / 2)).toBe(text);
+  expect(visibleCaretAfter(text).right).toBeLessThanOrEqual(
+    rootOf(screen.container).getBoundingClientRect().right,
   );
 });
 
@@ -93,25 +125,35 @@ test.each(['press', 'drag'] as const)('%s shows its caption as a chip', async (k
   await expect.element(page.getByText('Grouped column', { exact: true })).toBeVisible();
   const chip = page.getByText('Grouped column', { exact: true }).element();
   expect(getComputedStyle(chip).textOverflow).toBe('ellipsis');
+  const textRect = chip.getBoundingClientRect();
+  const background = document.elementFromPoint(
+    textRect.left - 6,
+    (textRect.top + textRect.bottom) / 2,
+  );
+  if (!background) throw new Error('Missing chip background');
+  const backgroundRect = background.getBoundingClientRect();
+  expect(
+    Math.abs((textRect.top + textRect.bottom - backgroundRect.top - backgroundRect.bottom) / 2),
+  ).toBeLessThanOrEqual(0.25);
 });
 
 test('hides the caption from accessibility and marks the whole bar as a control', async () => {
-  await render(<DemoPlaybar player={player('playing', typed)} />);
-  await expect.element(page.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  const screen = await render(<DemoPlaybar player={player('playing', typed)} />);
+  const button = page.getByRole('button', { name: 'Pause demo' });
+  await expect.element(button).toBeVisible();
   const caption = page.getByText('Revenue', { exact: true }).element();
-  expect(caption.closest('[aria-hidden="true"]')).not.toBeNull();
-  expect(bar().hasAttribute(CONTROL_ATTRIBUTE)).toBe(true);
-  expect(bar().contains(caption)).toBe(true);
+  const root = rootOf(screen.container);
+  expect(isInaccessible(caption)).toBe(true);
+  expect(button.element().closest(`[${CONTROL_ATTRIBUTE}]`)).not.toBeNull();
+  expect(caption.closest(`[${CONTROL_ATTRIBUTE}]`)).toBe(root);
+  expect(root.contains(button.element())).toBe(true);
 });
 
 test('keeps its height and touch target for empty and long captions', async () => {
   const p = player();
-  const screen = await render(
-    <div style={{ width: 320 }}>
-      <DemoPlaybar player={p} />
-    </div>,
-  );
-  const height = bar().getBoundingClientRect().height;
+  const screen = await render(<DemoPlaybar player={p} />);
+  screen.container.style.width = '320px';
+  const height = rootOf(screen.container).getBoundingClientRect().height;
   expect(
     page.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
@@ -122,16 +164,10 @@ test('keeps its height and touch target for empty and long captions', async () =
     { kind: 'press', label: '' },
     { kind: 'type', label: 'L'.repeat(200), text: '' },
   ] satisfies DemoCaption[]) {
-    await screen.rerender(
-      <div style={{ width: 320 }}>
-        <DemoPlaybar player={{ ...p, caption }} />
-      </div>,
-    );
-    expect(bar().getBoundingClientRect().height).toBe(height);
-    const region = bar().querySelector('[aria-hidden="true"]');
-    const box = region?.lastElementChild;
-    expect(box?.getBoundingClientRect().height).toBe(28);
-    expect(bar().scrollWidth).toBeLessThanOrEqual(bar().clientWidth);
+    await screen.rerender(<DemoPlaybar player={{ ...p, caption }} />);
+    const root = rootOf(screen.container);
+    expect(root.getBoundingClientRect().height).toBe(height);
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   }
 });
 
@@ -140,23 +176,31 @@ test.each([false, true])('sticks within its chart block (grid: %s)', async (grid
     <div style={{ display: grid ? 'grid' : 'block' }}>
       <div>
         <div style={{ height: 1400 }}>Chart</div>
-        <DemoPlaybar player={player()} />
+        <DemoPlaybar player={player('playing', typed)} />
       </div>
       {grid && <div style={{ height: 500 }}>Next section</div>}
     </div>,
   );
-  const root = bar();
-  const container = root.parentElement;
-  if (!container) throw new Error('Missing chart block');
+  const root = page
+    .getByText('Revenue', { exact: true })
+    .element()
+    .closest(`[${CONTROL_ATTRIBUTE}]`);
+  if (!root) throw new Error('Missing bar');
+  const chart = page.getByText('Chart', { exact: true }).element();
   window.scrollTo(0, 0);
   await expect
     .poll(() => Math.abs(root.getBoundingClientRect().bottom - innerHeight))
     .toBeLessThanOrEqual(1);
-  window.scrollTo(0, container.getBoundingClientRect().bottom + scrollY - innerHeight + 100);
+  window.scrollTo(
+    0,
+    chart.getBoundingClientRect().bottom +
+      root.getBoundingClientRect().height +
+      scrollY -
+      innerHeight +
+      100,
+  );
   await expect
-    .poll(() =>
-      Math.abs(root.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom),
-    )
+    .poll(() => Math.abs(root.getBoundingClientRect().top - chart.getBoundingClientRect().bottom))
     .toBeLessThanOrEqual(1);
   window.scrollTo(0, 0);
 });

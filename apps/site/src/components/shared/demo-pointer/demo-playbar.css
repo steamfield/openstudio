@@ -16,11 +16,15 @@
   }
 
   .demo-playbar-label {
-    @apply text-label text-ink-2 min-w-0 shrink truncate;
+    @apply text-label text-ink-2 min-w-0 max-w-[40%] shrink truncate;
   }
 
   .demo-playbar-field {
     @apply border-line-control bg-canvas text-ink flex h-7 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-xs border px-2 text-sm;
+  }
+
+  .demo-playbar-field-content {
+    @apply flex min-w-full flex-none items-center;
   }
 
   .demo-playbar-text {
@@ -33,6 +37,10 @@
   }
 
   .demo-playbar-chip {
-    @apply bg-ink text-canvas h-7 min-w-0 truncate rounded-xs border border-ink px-3 text-sm leading-7;
+    @apply bg-ink text-canvas inline-flex h-7 min-w-0 items-center rounded-xs border border-ink px-3 text-sm;
+  }
+
+  .demo-playbar-chip-label {
+    @apply min-w-0 truncate;
   }
 }

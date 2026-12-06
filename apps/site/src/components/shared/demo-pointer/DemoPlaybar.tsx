@@ -1,10 +1,12 @@
-/** The sticky control and mirrored caption for a docked demo. */
+/** The sticky demo bar mirrors the control the script is using for a reader who can see only the chart. */
 import './demo-playbar.css';
 import { CONTROL_ATTRIBUTE } from './controller';
 import { DemoControl } from './DemoControl';
 import type { DemoPlayer } from './use-demo-pointer';
 
-/** Shows the docked player's control and current caption. */
+/** Shows the docked player's control and caption, or nothing when undocked or still.
+ * The caption is hidden from assistive technology because the real control carries the semantics.
+ */
 export function DemoPlaybar({ player, className }: { player: DemoPlayer; className?: string }) {
   if (!player.docked || player.status === 'still') return null;
   const caption = player.caption;
@@ -19,12 +21,16 @@ export function DemoPlaybar({ player, className }: { player: DemoPlayer; classNa
           <>
             <span className="demo-playbar-label">{caption.label}</span>
             <span className="demo-playbar-field">
-              <span className="demo-playbar-text">{caption.text}</span>
-              <span className="demo-playbar-caret" />
+              <span className="demo-playbar-field-content">
+                <span className="demo-playbar-text">{caption.text}</span>
+                <span className="demo-playbar-caret" />
+              </span>
             </span>
           </>
         ) : caption ? (
-          <span className="demo-playbar-chip">{caption.label}</span>
+          <span className="demo-playbar-chip">
+            <span className="demo-playbar-chip-label">{caption.label}</span>
+          </span>
         ) : null}
       </div>
     </div>
