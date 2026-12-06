@@ -49,6 +49,8 @@ export type DemoFrameProps = {
   fields: ReactNode;
   /** The step Undo would take back, or null when there is none. */
   undoLabel: string | null;
+  /** The server's resting Undo label, to keep stacked playback the same height. */
+  restingUndoLabel?: string | null;
   onUndo: () => void;
   player: DemoPlayer;
   /** The build-time stills of the end state (`demoStills`). */
@@ -81,6 +83,7 @@ export function DemoFrame({
   panelLabel,
   fields,
   undoLabel,
+  restingUndoLabel,
   onUndo,
   player,
   children,
@@ -134,6 +137,7 @@ export function DemoFrame({
         <div className="demo-actions">
           <UndoButton
             label={undoLabel}
+            restingLabel={restingUndoLabel}
             disabled={!hydrated || undoLabel === null}
             onUndo={onUndo}
           />

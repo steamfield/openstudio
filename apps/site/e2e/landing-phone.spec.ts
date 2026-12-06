@@ -3,7 +3,7 @@ import { expect, type Locator } from '@playwright/test';
 import { titleTurn } from '../src/landing/agents';
 import { NOTE_TEXT } from '../src/landing/annotate';
 import { landingCopy } from '../src/landing/copy';
-import { DATA_TITLE } from '../src/landing/data';
+import { DATA_EXAMPLE_SEARCHES, DATA_TITLE, dataCopy } from '../src/landing/data';
 import { DESK_TITLE } from '../src/landing/desk';
 import { REFINE_TITLE } from '../src/landing/refine';
 import { sidewaysOverflow } from './layout';
@@ -301,5 +301,97 @@ test('the fine pointer keeps the hero control in its inspector without playbars'
         .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ }),
     ).toBeVisible();
     await expect(page.getByRole('group', { name: 'Demo controls' })).toHaveCount(0);
+  }
+});
+
+// Boundary: built-page press-target measurements with real fine and coarse pointers, at both widths.
+test('landing controls use pointer size independently of viewport width', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const width of [1280, 360]) {
+    for (const hasTouch of [false, true]) {
+      const context = await browser.newContext({
+        baseURL,
+        viewport: { width, height: width === 360 ? 640 : 800 },
+        hasTouch,
+        reducedMotion: 'reduce',
+      });
+      const page = await context.newPage();
+      await page.goto('/');
+      const expected = hasTouch ? 44 : 28;
+      const cases = [
+        { name: landingCopy.headline, role: 'tab' as const, control: 'Refine' },
+        { name: landingCopy.headline, role: 'textbox' as const, control: 'Title' },
+        { name: landingCopy.headings.data, role: 'tab' as const, control: 'Paste a table' },
+        {
+          name: landingCopy.headings.data,
+          role: 'button' as const,
+          control: 'Use the sample table',
+        },
+        { name: landingCopy.headings.refine, role: 'textbox' as const, control: 'Y axis title' },
+        { name: landingCopy.headings.annotate, role: 'radio' as const, control: 'Amazon' },
+        { name: landingCopy.headings.publish, role: 'radio' as const, control: 'Phone' },
+        { name: landingCopy.headings.themes, role: 'button' as const, control: 'Broadsheet' },
+      ];
+      for (const item of cases) {
+        const section = page.getByRole('region', { name: item.name, exact: true });
+        await section.scrollIntoViewIfNeeded();
+        const control = section.getByRole(item.role, { name: item.control, exact: true });
+        await expect(control).toBeAttached();
+        await expect
+          .poll(
+            () =>
+              control.evaluate((el) => {
+                const target =
+                  el instanceof HTMLInputElement && ['radio', 'checkbox'].includes(el.type)
+                    ? el.closest('label')
+                    : el;
+                return target?.getBoundingClientRect().height;
+              }),
+            { message: `${width}px ${hasTouch ? 'coarse' : 'fine'} ${item.name}: ${item.control}` },
+          )
+          .toBe(!hasTouch && item.name === landingCopy.headings.themes ? 32 : expected);
+      }
+      const data = page.getByRole('region', { name: landingCopy.headings.data, exact: true });
+      await data.getByRole('tab', { name: 'Search public data', exact: true }).click();
+      const searchControls = [
+        data.getByRole('textbox', { name: dataCopy.searchLabel, exact: true }),
+        data.getByRole('link', { name: dataCopy.searchAction, exact: true }),
+        ...DATA_EXAMPLE_SEARCHES.map((name) => data.getByRole('link', { name, exact: true })),
+      ];
+      const edge = page
+        .getByRole('region', { name: landingCopy.headings.publish, exact: true })
+        .getByRole('slider');
+      await expect
+        .poll(async () => ({
+          search: await Promise.all(
+            searchControls.map((control) =>
+              control.evaluate((el) => el.getBoundingClientRect().height),
+            ),
+          ),
+          edge:
+            width === 1280 ? await edge.evaluate((el) => el.getBoundingClientRect().height) : null,
+        }))
+        .toEqual({
+          search: Array(searchControls.length).fill(expected),
+          edge: width === 1280 ? expected : null,
+        });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const agents = page.getByRole('region', { name: landingCopy.headings.agents, exact: true });
+      await agents.scrollIntoViewIfNeeded();
+      const controls = agents.getByRole('button', {
+        name: /^(Play|Pause|Replay|Next|Playback speed 1x|[1-5])$/,
+      });
+      await expect(agents.getByRole('button', { name: 'Next', exact: true })).toBeAttached();
+      await expect
+        .poll(() =>
+          controls.evaluateAll((elements) =>
+            elements.map((el) => el.getBoundingClientRect().height),
+          ),
+        )
+        .toEqual(Array(8).fill(hasTouch ? 44 : 32));
+      await context.close();
+    }
   }
 });

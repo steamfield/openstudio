@@ -100,7 +100,7 @@
 
   /* The frame the chart lays out in, ruled so its width reads as it changes. */
   .publish-device {
-    @apply border-line border;
+    @apply border-line box-content border;
   }
 
   /* The frame and its edge side by side, the edge's grip centred on the frame's height. */
@@ -120,12 +120,12 @@
    * pointer lands on the rules.
    */
   .publish-edge {
-    @apply flex h-14 w-4 shrink-0 cursor-col-resize touch-none items-center justify-center gap-[3px] outline-none;
+    @apply flex h-control w-4 shrink-0 cursor-col-resize touch-none items-center justify-center gap-[3px] outline-none;
   }
 
   .publish-edge::before,
   .publish-edge::after {
-    @apply bg-line-strong h-8 w-px transition-chrome;
+    @apply bg-line-strong h-4 w-px transition-chrome;
     content: "";
   }
 
@@ -216,7 +216,12 @@
   /* 44px press targets wherever the pointer is a finger. */
   @media (pointer: coarse) {
     .publish-edge {
-      @apply w-11;
+      @apply h-control-touch w-11;
+    }
+
+    .publish-edge::before,
+    .publish-edge::after {
+      @apply h-8;
     }
 
     .publish-docs {

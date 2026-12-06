@@ -23,13 +23,13 @@
     @apply bg-ink text-canvas border-ink hover:bg-ink;
   }
 
-  /* At least 32px; a long label wraps inside it rather than out of it. */
+  /* History labels wrap like the editor’s wrapping buttons. */
   .demo-undo {
-    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center text-caption rounded-xs border px-3 py-1 text-left font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-control min-w-0 items-center text-caption rounded-xs border px-3 py-1 text-left whitespace-normal break-words font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
   }
 
   .demo-check {
-    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
+    @apply border-line text-ink-2 flex h-control cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
   }
 
   .demo-check[data-on] {
@@ -41,7 +41,7 @@
   }
 
   .demo-radio {
-    @apply text-ink-2 grid h-8 cursor-pointer px-1 text-sm;
+    @apply text-ink-2 grid h-control cursor-pointer px-1 text-sm;
   }
 
   .demo-radio[data-on] {
@@ -75,7 +75,7 @@
   }
 
   .demo-segment {
-    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-chrome;
+    @apply text-muted hover:text-ink -mb-px flex h-control cursor-pointer items-center border-b-2 border-transparent transition-chrome;
   }
 
   .demo-segment:has(input:checked) {
@@ -95,30 +95,36 @@
   }
 
   .demo-paste-button {
-    @apply border-line-strong bg-canvas text-ink hover:bg-panel mt-3 h-9 cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel mt-3 h-control cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
   }
 
-  @media (max-width: 640px), (pointer: coarse) {
-    .demo-check,
-    .demo-radio,
-    .demo-paste-button {
-      @apply h-control-touch;
+  /* The resting label sizes the button while shorter scripted labels share its grid cell. */
+  @media (width < 64rem) {
+    .demo-undo[data-resting-label] {
+      @apply grid;
     }
-  }
 
-  @media (pointer: fine) {
-    .demo-radio {
-      @apply h-control;
+    .demo-undo[data-resting-label]::before {
+      content: attr(data-resting-label);
+      visibility: hidden;
+      grid-area: 1 / 1;
+    }
+
+    .demo-undo[data-resting-label] > span {
+      grid-area: 1 / 1;
     }
   }
 
   @media (pointer: coarse) {
-    .demo-segment {
+    .demo-check,
+    .demo-radio,
+    .demo-paste-button,
+    .demo-segment,
+    .demo-input,
+    .demo-option {
       @apply h-control-touch;
     }
 
-    .demo-input,
-    .demo-option,
     .demo-undo {
       @apply min-h-control-touch;
     }

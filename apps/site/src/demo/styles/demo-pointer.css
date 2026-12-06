@@ -25,10 +25,10 @@
     @apply border-line-control bg-canvas text-ink absolute top-5 left-3 whitespace-nowrap rounded-xs border px-2 py-1 text-xs;
   }
 
-  /* The header's small outlined button (.btn .btn-sm in global.css), a touch target on a coarse pointer. */
+  /* Playback uses the Site's small button size, with 44px touch targets. */
   @media (pointer: coarse) {
     .btn.demo-control {
-      @apply min-h-11;
+      @apply h-control-touch;
     }
   }
 }

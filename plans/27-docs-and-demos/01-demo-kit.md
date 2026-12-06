@@ -7,6 +7,8 @@ Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, rem
 
 ### As built (2026-12-06)
 
+- Phase 2 upgrades OpenChart to 9.13.0. The temporary focus-restoration helper was removed; demos pass `{ focus: false }` through mount. The shared contract rejects every focus move, even one restored in the same step.
+
 - No re-export files. The move updated every importer instead, because a re-export left at an old path breaks git's rename detection. Islands import the kit through `src/demo/index.ts`; kit files import each other directly.
 - Metadata modules (`src/landing/*.ts`, later `src/docs-demos/**`) import `src/demo/authoring.ts`, a pure entry point. `site-boundary.test.ts` walks their runtime imports transitively and fails on React, GSAP, `@openstudio/mount`, `.tsx`, CSS or `src/demo/react/`, naming the chain.
 - `FieldRow` was dropped: `DraftField` is the kit's text row, and nothing else would use it.
@@ -59,7 +61,7 @@ Test helpers: `src/test/landing-demo.ts` (`region`, `browserMatches`, `preferRed
 | State hooks of one shape | `use-refine-state.ts:35`, `use-annotate-state.ts:27`, `desk-state.ts` (`applyCall`, `startDesk`, `endDesk`) |
 | Start and end functions | `startDesk`/`endDesk`, `startData`/`endData`, `refineStart`/`refineEnd`, `annotateStart`/`annotateEnd`, `START_PROJECT`/`END_PROJECT` |
 | Draft-then-commit typing | HeroDesk (`:89-92`), Refine (`dataset.field` routing), Annotate |
-| `withoutFocusMove` | Only in `refine/keep-focus.ts`, though any demo that selects chart parts needs it |
+| Selection focus | OpenChart 9.13.0 and mount accept `{ focus: false }`; demos select without moving focus or interrupting a reader’s scroll |
 | Scheduling outside the clock | `table-search.ts:34`'s 1.5 s `setTimeout` deadline; `use-reveal-again.ts:22` frame waits |
 | Fast test timing | `QUICK` in `desk.browser.test.tsx:38` and `data.browser.test.tsx:41`; only HeroDesk and DataDemo accept a `timing` prop |
 | `demoInteracted` | Defined in `lib/events.ts:11`; nothing fires it |
@@ -108,7 +110,6 @@ apps/site/src/demo/
     use-demo-project.ts    replaces use-refine-state, use-annotate-state, desk-state's hook part
     demo-history.ts        moved
     bind-field.ts
-    focus.ts               withoutFocusMove, moved from refine/keep-focus.ts
   styles/
     demo.css               pressed, pointer, ring, still (one copy of each)
   registry.ts              demo id -> metadata module and island loader

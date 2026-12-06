@@ -99,13 +99,13 @@ async function widthState(label = MAIN) {
   };
 }
 
-// The page's bordered 320px Phone frame renders a 318px chart at this effective zoom.
+// The readout names the chart width; the border sits outside it.
 const PHONE_STATE = {
   readout: 'Phone, 320 px wide',
   checked: [true, false, false],
   width: 320,
-  drawnWidth: 318,
-  zoom: 0.99375,
+  drawnWidth: 320,
+  zoom: 1,
   edge: null,
 };
 
@@ -244,6 +244,9 @@ describe('the publish frame', () => {
 
     await expect.element(readout).toHaveTextContent('Custom, 520 px wide');
     await expect.poll(() => chartWidth()).toBe(520);
+    await expect
+      .poll(() => chartSvg(frame().chart.element()).getBoundingClientRect().width)
+      .toBe(520);
     expect(checked()).toEqual([false, false, false]);
     expect(edgeValues().now).toBe(520);
     // The edge stands where the drop was, beside a frame drawn at its full 520 px.
@@ -677,4 +680,74 @@ describe('the publish frame', () => {
     await expect.element(edge).not.toBeInTheDocument();
     await expect.element(region.getByText(/px wide/)).not.toBeInTheDocument();
   });
+});
+
+it.each([
+  1440, 1280, 375, 360,
+])('the drawn widths, readout and slider agree and fit the stage at %i', async (viewport) => {
+  await page.viewport(viewport, 812);
+  preferReducedMotion();
+  await render(<Frame />);
+  const { chart, pick, edge, readout } = frame();
+  await expect.element(chart).toBeVisible();
+  const fit = (gapAt: 'stage' | 'device' = 'stage') => {
+    const svg = chartSvg(chart.element());
+    const device = svg.parentElement?.parentElement;
+    const sizer = device?.parentElement;
+    const stage = sizer?.parentElement;
+    if (!device || !sizer || !stage) throw new Error('Missing publish frame');
+    const drawn = svg.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    return {
+      // OpenChart draws at the advertised layout width. Zoom fits the whole frame, including borders.
+      width: svg.viewBox.baseVal.width,
+      hostWidth: device.clientWidth,
+      drawn: Math.round(drawn.width),
+      fitted: Math.round(sizer.getBoundingClientRect().right) <= Math.round(box.right),
+      bottomGap: Math.round(
+        (gapAt === 'device' ? device.getBoundingClientRect().bottom : box.bottom) - drawn.bottom,
+      ),
+    };
+  };
+  for (const preset of WIDTHS) {
+    await pick(preset.label).click();
+    await expect.element(readout).toHaveTextContent(`${preset.label}, ${preset.width} px wide`);
+    await expect.poll(() => fit().width).toBe(preset.width);
+    const state = fit();
+    const svg = chartSvg(chart.element());
+    const device = svg.parentElement?.parentElement;
+    const zoom = Number.parseFloat((device as HTMLElement).style.zoom);
+    expect({ width: state.hostWidth, drawn: state.drawn, fitted: state.fitted }).toEqual({
+      width: preset.width,
+      drawn: Math.round(preset.width * zoom),
+      fitted: true,
+    });
+    if (edge.query()) {
+      const values = edgeValues();
+      expect(values).toEqual({
+        min: 320,
+        max: Math.min(1280, viewport - 16 - 2),
+        now: Math.min(preset.width, values.max),
+      });
+    } else {
+      expect(state.bottomGap).toBeGreaterThanOrEqual(0);
+      expect(state.bottomGap).toBeLessThanOrEqual(2);
+    }
+  }
+  if (edge.query()) {
+    edge.element().focus();
+    await userEvent.keyboard('{Home}{ArrowRight}');
+    await expect.element(readout).toHaveTextContent('Custom, 330 px wide');
+    // The wide stage reserves space across presets; the custom frame itself fits its drawing.
+    await expect
+      .poll(() => fit('device'))
+      .toEqual({
+        width: 330,
+        hostWidth: 330,
+        drawn: 330,
+        fitted: true,
+        bottomGap: 1,
+      });
+    expect(edgeValues().now).toBe(330);
+  }
 });

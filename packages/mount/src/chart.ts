@@ -58,7 +58,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
         chart.getInteraction() !== 'read'
       ) {
         const selected = updateOptions.selectedElement;
-        if (selected) chart.select(selected);
+        if (selected) chart.select(selected, { focus: false });
         else chart.deselect();
       }
     },
@@ -68,9 +68,9 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       chart.setInteraction(mode);
       if (mode === 'read') startReader();
     },
-    select(element) {
+    select(element, selectOptions) {
       if (chart.getInteraction() === 'read') return;
-      if (element) chart.select(element);
+      if (element) chart.select(element, selectOptions);
       else chart.deselect();
     },
     setPlacementTool(tool) {

@@ -4,7 +4,6 @@
  * axis, and Highlight for a series. The island owns every value.
  */
 import { CheckRow, DraftField } from '../../../demo';
-import './refine-fields.css';
 import { refineCopy } from '../../../landing/refine';
 import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import type { StudioProject } from '../../../lib/studio-demo';

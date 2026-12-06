@@ -131,51 +131,17 @@ export function holdClock({
   onTestFinished(releaseClock);
 }
 
-/**
- * Record focusin, permitting only a chart SVG and synchronous restoration to
- * `active` (including blur back to body without another focusin). OpenChart
- * still emits blur/focusout during that pair; this recorder
- * does not suppress those events or promise their absence to other listeners.
- */
-export function recordFocusMoves(root: Locator, active: Element | null) {
+/** Records every focus move during playback, including a synchronous move and restore. */
+export function recordFocusMoves() {
   const moves: string[] = [];
-  const batch: Element[] = [];
-  let stopped = false;
-  const flush = () => {
-    const chartSvgs = root
-      .getByRole('img')
-      .elements()
-      .map((image) => image.closest('svg'));
-    for (let index = 0; index < batch.length; index += 1) {
-      const element = batch[index];
-      if (
-        element instanceof SVGElement &&
-        root.element().contains(element) &&
-        chartSvgs.includes(element.closest('svg')) &&
-        (batch[index + 1] === active || index === batch.length - 1) &&
-        document.activeElement === active
-      ) {
-        if (batch[index + 1] === active) index += 1;
-      } else moves.push(element.getAttribute('aria-label') ?? element.tagName);
-    }
-    batch.length = 0;
-  };
   const focused = () => {
     const target = document.activeElement;
-    if (!target) return;
-    batch.push(target);
-    if (batch.length === 1)
-      queueMicrotask(() => {
-        if (!stopped) flush();
-      });
+    if (target) moves.push(target.getAttribute('aria-label') ?? target.tagName);
   };
   document.addEventListener('focusin', focused);
   return {
     moves: () => [...moves],
-    stop: () => {
-      document.removeEventListener('focusin', focused);
-      stopped = true;
-    },
+    stop: () => document.removeEventListener('focusin', focused),
   };
 }
 

@@ -12,8 +12,8 @@
     @apply mt-10 lg:mt-14;
     --sf-demo-height: 8rem;
     /* Header rows and composer match @steamfield/ui/agent-demo/styles.css. */
-    --agents-controls-height: 2.625rem;
-    --agents-touch-controls-height: 4.375rem;
+    --agents-controls-height: calc(2rem + 0.5rem + 2px);
+    --agents-touch-controls-height: calc(var(--spacing-control-touch) + 1rem + 2px);
     --agents-composer-height: 3.375rem;
     --sf-font-size: var(--text-sm);
     --sf-demo-subtle-bg: var(--color-panel);
@@ -27,6 +27,27 @@
     /* The composer is inert, so its submit key stays neutral: accent marks real actions. */
     --sf-demo-accent-strong: var(--color-ink);
     --sf-demo-accent-fg: var(--color-canvas);
+  }
+
+  /* A denser header keeps the established chart and transcript heights. */
+  .agents-demo [data-part="header"] {
+    @apply py-1;
+  }
+
+  .agents-demo [data-part="control"],
+  .agents-shell-header button {
+    @apply h-8 min-h-0 py-0;
+  }
+
+  @media (pointer: coarse) {
+    .agents-demo [data-part="header"] {
+      @apply py-2;
+    }
+
+    .agents-demo [data-part="control"],
+    .agents-shell-header button {
+      @apply h-control-touch;
+    }
   }
 
   /* The newest live entry can enter 18px below its resting place. */
@@ -174,7 +195,6 @@
 
     .agents-shell-header button {
       @apply border-line rounded-xs border px-3;
-      min-height: 1.75rem;
     }
 
     .agents-shell-composer {

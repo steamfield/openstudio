@@ -224,8 +224,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         reportDragFailure(destination.message);
         return;
       }
-      // Until https://github.com/tryopendata/openchart/issues/178 is fixed,
-      // animated and unanimated draws place inline y-axis labels differently.
+      // Measure the destination synchronously, then restore before paint.
       mounted.update({
         ...stageSpec(destination.project),
         animation: false,
@@ -267,7 +266,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     const host = hostRef.current;
     if (!host) return;
     // Measurement redraws without animation. Doing that after every note edit
-    // interrupts the chart's transition and replaces its settled axis drawing.
+    // interrupts the chart's transition.
     const prepare = () => {
       if (dragOrigin.current?.project !== latestProject.current) prepareDrag();
     };
@@ -307,6 +306,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         reportDragFailure(moved.message);
         return;
       }
+      // Each drag frame follows the pointer immediately; the committed drop may animate.
       chart.current?.update({
         ...stageSpec(moved.project),
         animation: false,
@@ -400,6 +400,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
         />
       }
       undoLabel={annotate.undoLabel}
+      restingUndoLabel={annotateEnd().history.past.at(-1)?.label ?? null}
       onUndo={annotate.undo}
       player={player}
     >

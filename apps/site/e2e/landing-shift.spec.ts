@@ -83,6 +83,10 @@ async function finishSection(page: Page, section: Locator, id: string, reduced: 
   if (id === 'themes') {
     const names = ['Broadsheet', 'Quarterly', 'Loud'];
     if (reduced) {
+      // The server's buttons are attached before this client:visible island hydrates.
+      await expect(
+        section.locator('astro-island[component-export="ThemesCarousel"]'),
+      ).not.toHaveAttribute('ssr', '');
       const loud = section.getByRole('button', { name: 'Loud', exact: true });
       await loud.evaluate((button) => {
         if (button instanceof HTMLElement) button.focus({ preventScroll: true });

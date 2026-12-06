@@ -9,7 +9,7 @@ import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoStills } from '../../../demo';
 import {
@@ -168,6 +168,11 @@ describe('the tables demo', () => {
   });
 
   it('keeps the phone bar at the viewport bottom with a touch-sized control and no page overflow', async () => {
+    const input = cdp();
+    await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
     await page.viewport(360, 640);
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();

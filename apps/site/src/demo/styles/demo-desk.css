@@ -135,7 +135,13 @@
       min-height: 0;
     }
     .demo-desk .demo-undo {
-      @apply block h-11 min-w-0 max-w-full truncate;
+      @apply min-h-control min-w-0 max-w-full;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .demo-desk .demo-undo {
+      @apply min-h-control-touch;
     }
   }
 

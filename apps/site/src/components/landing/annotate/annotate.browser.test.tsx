@@ -1627,3 +1627,38 @@ it('a failed keyboard note measurement still commits the drop once', async () =>
     ],
   ]);
 });
+
+it.each([
+  'drop commit',
+  'run end',
+])('every inline y label stays 6px above its gridline after %s', async (stage) => {
+  holdClock();
+  await render(<Island label="Inline ticks" />);
+  const island = region('Inline ticks');
+  await playUntil(
+    island.getByRole('button', { name: `Undo: Add the note “${NOTE_FIRST_TEXT}”`, exact: true }),
+    { stepMs: 50 },
+  );
+  await playUntil(island.getByRole('button', { name: MOVE_LABEL, exact: true }), { stepMs: 50 });
+  if (stage === 'run end') await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+  const ticks = () => {
+    const svg = chartSvg(liveChart(island).element());
+    const lines = [...svg.querySelectorAll('.oc-gridline')].filter(
+      (line) => line.getAttribute('y1') === line.getAttribute('y2'),
+    );
+    return [...svg.querySelectorAll('text.oc-axis-tick-inline')].map((label) => {
+      const grid = lines.find(
+        (line) => line.getAttribute('data-tick-key') === label.getAttribute('data-tick-key'),
+      );
+      return {
+        text: label.textContent,
+        offset: grid
+          ? Math.round((Number(label.getAttribute('y')) - Number(grid.getAttribute('y1'))) * 100) /
+            100
+          : null,
+      };
+    });
+  };
+  const expected = ['100', '200', '300', '400', '500', '600'].map((text) => ({ text, offset: -6 }));
+  await expect.poll(ticks).toEqual(expected);
+});

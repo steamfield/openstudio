@@ -811,6 +811,7 @@ describe('the stacked hero desk', () => {
   });
 
   test('at 360 by 640 the running bar sits under the chart with a thumb-sized control and no horizontal scroll', async () => {
+    await touchPointer();
     const desk = await dockedDesk(335, { width: 360, height: 640 });
     showChart(desk);
     const bar = desk.getByRole('group', { name: 'Demo controls' });
@@ -1016,11 +1017,8 @@ async function phoneDesk(width = 375, height = 812) {
 
 /** Puts the Title field below the compact drawing without focusing or taking over scrolling. */
 function showInspector(desk: Locator) {
-  const field = desk.getByRole('textbox', { name: 'Title' }).element();
-  window.scrollTo({
-    top: field.getBoundingClientRect().top + window.scrollY - 330,
-    behavior: 'instant',
-  });
+  // Keep the inspector across the pin boundary with either 28px or 44px rows.
+  scrollTabsTo(desk, 260);
 }
 
 /**
@@ -1435,7 +1433,7 @@ describe('the pinned hero chart', () => {
     await page.viewport(1280, 900);
     await expect
       .poll(() => options.map((option) => option.element().getBoundingClientRect().height))
-      .toEqual([32, 32, 32]);
+      .toEqual([28, 28, 28]);
     expect(gaps()).toEqual([4, 4]);
     expect(phoneGaps).toEqual(gaps());
   });
