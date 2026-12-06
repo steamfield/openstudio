@@ -2,7 +2,7 @@
 import '../../../styles/global.css';
 import { isInaccessible } from '@testing-library/dom';
 import { createRef } from 'react';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { recordBarCaptions } from '../../../test/landing-demo';
@@ -49,13 +49,54 @@ test('hides the control and caption when undocked or still', async () => {
   await expect.element(page.getByText('Revenue', { exact: true })).toBeVisible();
   await screen.rerender(<DemoPlaybar player={{ ...p, docked: false }} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).not.toBeInTheDocument();
-  expect(screen.container).toBeEmptyDOMElement();
+  await expect.element(page.getByRole('group', { name: 'Demo controls' })).not.toBeInTheDocument();
+  await expect.element(page.getByText('Revenue', { exact: true })).not.toBeInTheDocument();
   await screen.rerender(<DemoPlaybar player={p} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).toBeVisible();
   await expect.element(page.getByText('Revenue', { exact: true })).toBeVisible();
   await screen.rerender(<DemoPlaybar player={{ ...p, status: 'still' }} />);
   await expect.element(page.getByRole('button', { name: 'Pause demo' })).not.toBeInTheDocument();
-  expect(screen.container).toBeEmptyDOMElement();
+  await expect.element(page.getByRole('group', { name: 'Demo controls' })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole('button', { name: 'Play', exact: true, includeHidden: true }))
+    .not.toBeVisible();
+});
+
+test('fills the stacked server bar with one inert control before the accessible player replaces it', async () => {
+  await page.viewport(375, 812);
+  onTestFinished(() => page.viewport(1280, 900));
+  const p = player('playing');
+  const screen = await render(
+    <div className="demo-stage">
+      <DemoPlaybar player={p} />
+    </div>,
+  );
+  const live = bar();
+  await expect.element(live).toBeVisible();
+  const height = live.element().getBoundingClientRect().height;
+  await screen.rerender(
+    <div className="demo-stage">
+      <DemoPlaybar player={{ ...p, status: 'still', docked: false }} />
+    </div>,
+  );
+  const shell = page.getByRole('button', { name: 'Play', exact: true, includeHidden: true });
+  await expect.element(shell).toBeVisible();
+  await expect.element(shell).toBeDisabled();
+  expect({
+    height: shell.element().parentElement?.getBoundingClientRect().height,
+    hidden: shell.element().parentElement?.getAttribute('aria-hidden'),
+    inert: shell.element().parentElement?.hasAttribute('inert'),
+    tabIndex: shell.element().getAttribute('tabindex'),
+  }).toEqual({ height, hidden: 'true', inert: true, tabIndex: '-1' });
+  await expect.element(live).not.toBeInTheDocument();
+  await screen.rerender(
+    <div className="demo-stage">
+      <DemoPlaybar player={p} />
+    </div>,
+  );
+  await expect.element(live).toBeVisible();
+  await expect.element(shell).not.toBeInTheDocument();
+  await page.viewport(1280, 900);
 });
 
 test.each([

@@ -346,12 +346,12 @@ describe('the publish frame', () => {
     holdClock();
     await render(<Frame />);
     const { region } = frame();
-    await expect.element(frame().readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.element(frame().readout).toHaveTextContent('Phone, 320 px wide');
     const shown = recordReadouts();
     const error = vi.spyOn(console, 'error');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     expect(error).not.toHaveBeenCalled();
-    expect(shown).toEqual(['Desktop, 1280 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
+    expect(shown).toEqual(['Phone, 320 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
   });
 
@@ -461,14 +461,9 @@ describe('the publish frame', () => {
     const sliders = recordSliders();
     (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
-    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.element(readout).toHaveTextContent('Phone, 320 px wide');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
-    expect(shown).toEqual([
-      'Phone, 320 px wide',
-      'Desktop, 1280 px wide',
-      'Tablet, 768 px wide',
-      'Phone, 320 px wide',
-    ]);
+    expect(shown).toEqual(['Phone, 320 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
     expect(sliders).toEqual([false]);
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
     expect(error).not.toHaveBeenCalled();
@@ -528,7 +523,11 @@ describe('the publish frame', () => {
 
     (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
-    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+    await expect.element(region.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(region.getByRole('button', { name: 'Play demo' })).toBeVisible();
+    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    await userEvent.keyboard('{Enter}');
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
   });

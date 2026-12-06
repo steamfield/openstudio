@@ -28,6 +28,7 @@ function aspectOf(svg: string): number {
   return box && box[2] && box[3] ? box[3] / box[2] : 1;
 }
 
+const narrowAspect = Math.max(...narrow.map((render) => aspectOf(render.svg)));
 const aspect = Math.max(...wide.map((render) => aspectOf(render.svg)));
 const themes = wide.map(({ id, name, note }) => ({ id, name, note }));
 const slides = wide.map((render, index) => ({ wide: render.svg, narrow: narrow[index]?.svg ?? '' }));
@@ -37,7 +38,7 @@ const slides = wide.map((render, index) => ({ wide: render.svg, narrow: narrow[i
   <div class="landing-container">
     <SectionHead id="themes">{THEMES_LEDE}</SectionHead>
     <PublishedFigure class="figure-hairline">
-      <ThemesCarousel client:visible themes={themes} aspect={aspect}>
+      <ThemesCarousel client:visible themes={themes} aspect={aspect} narrowAspect={narrowAspect}>
         <div slot="slide0" class="themes-drawings"><div data-render="narrow" set:html={slides[0]?.narrow} /><div data-render="wide" set:html={slides[0]?.wide} /></div>
         <div slot="slide1" class="themes-drawings"><div data-render="narrow" set:html={slides[1]?.narrow} /><div data-render="wide" set:html={slides[1]?.wide} /></div>
         <div slot="slide2" class="themes-drawings"><div data-render="narrow" set:html={slides[2]?.narrow} /><div data-render="wide" set:html={slides[2]?.wide} /></div>

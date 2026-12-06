@@ -380,7 +380,14 @@ describe('the stacked annotate desk', () => {
       gap:
         Math.round(bar.element().getBoundingClientRect().top) -
         Math.round(chartSvg(chart.element()).getBoundingClientRect().bottom),
-    }).toEqual({ height: ANNOTATE_CHART_SIZES.drawn.wide, gap: 0 });
+    }).toEqual({
+      height: Math.round(
+        (chartSvg(chart.element()).getBoundingClientRect().width *
+          ANNOTATE_CHART_SIZES.drawn.wide) /
+          880,
+      ),
+      gap: 0,
+    });
   });
 
   it('shows every caption in order with one stage origin through the full run, then clears the caption', async () => {
@@ -433,26 +440,30 @@ describe('the stacked annotate desk', () => {
     const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
     await expect.element(liveChart(island)).toBeInTheDocument();
     const box = chartSvg(chartImage.element()).getBoundingClientRect();
-    window.scrollTo({ top: window.scrollY + box.top + box.height * 0.6, behavior: 'instant' });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    window.scrollTo({
+      top: window.scrollY + box.top + box.height * 0.6,
+      behavior: 'instant',
+    });
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(panelOf(island)).toEqual({ fields: [], pressed: [], undo: 'Nothing to undo yet' });
+    expect(panelOf(island)).toEqual({
+      fields: ['Text: '],
+      pressed: [],
+      undo: 'Nothing to undo yet',
+    });
+    await expect.element(island.getByRole('textbox', { name: 'Text', exact: true })).toBeDisabled();
     await expect.element(island.getByRole('button', { name: 'Nothing to undo yet' })).toBeVisible();
     const before = chartSvg(chartImage.element()).getBoundingClientRect();
     expect(before.top).toBeLessThan(0);
     expect(before.bottom).toBeLessThan(before.height / 2);
-    // The watched block includes the bar as well as the chart.
-    const barHeight = island
-      .getByRole('group', { name: 'Demo controls' })
-      .element()
-      .getBoundingClientRect().height;
-    const halfStage = (before.height + barHeight) / 2;
+    // The watched block includes the chart's reserved room and its bar.
+    const halfStage = (bar.element().getBoundingClientRect().bottom - before.top) / 2;
     window.scrollTo({
       top: window.scrollY + before.top - window.innerHeight + halfStage + 2,
       behavior: 'instant',
     });
-    const bar = island.getByRole('group', { name: 'Demo controls' });
     await expect
       .poll(
         async () => {
@@ -468,7 +479,7 @@ describe('the stacked annotate desk', () => {
         await vi.advanceTimersByTimeAsync(55);
         return panelOf(island);
       })
-      .toEqual({ pressed: ['Amazon'], fields: [], undo: 'Undo: Highlight Amazon' });
+      .toEqual({ pressed: ['Amazon'], fields: ['Text: '], undo: 'Undo: Highlight Amazon' });
   });
 
   it('sticks the bar under the thumb at 360 by 640 while the chart top is visible', async () => {

@@ -10,7 +10,12 @@ import {
   type ThemeDemo,
   themesChart,
 } from '../../../landing/themes';
-import { demoContext, runOperation, sampleProject } from '../../../lib/studio-demo';
+import {
+  demoContext,
+  runOperation,
+  type StaticSvgOptions,
+  sampleProject,
+} from '../../../lib/studio-demo';
 import { builtInThemeInput, measuredSvg } from '../../../lib/studio-export';
 
 /** One theme's render, ready for the page. */
@@ -46,10 +51,12 @@ export async function themeRenders(
         throw new ThemeRefusedError(`${file}: theme.apply refused ${demo.name}. ${result.message}`);
       }
       const id = demo.kind === 'built-in' ? demo.id : demo.file.id;
-      const svg = await measuredSvg(result.project, {
+      const options: StaticSvgOptions = {
         width,
         idPrefix: `theme-${id}-${width}`,
-      });
+        ...(width === THEME_RENDER_WIDTHS.narrow ? { height: 400, chromeLayout: 'subtract' } : {}),
+      };
+      const svg = await measuredSvg(result.project, options);
       return { id, name: demo.name, note: demo.note, svg };
     }),
   );

@@ -1,4 +1,4 @@
-/*
+/**
  * The hero desk: the chart's paper on the `panel` desk, and the inspector
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
@@ -25,6 +25,7 @@
   }
 
   .desk-paper {
+    --desk-figure-height: var(--desk-height-narrow);
     @apply bg-canvas border-line relative m-3 min-w-0 border p-3;
   }
 
@@ -77,7 +78,31 @@
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
   }
 
+  /* The portal escapes reveal transforms, keeping its top on the viewport. */
+  .desk-pinned {
+    @apply bg-canvas border-line fixed top-0 z-30 border-b p-3;
+  }
+
+  /* The invisible shell keeps its rect measurable before the drawing is needed. */
+  .desk-pinned:not([data-drawn]) {
+    @apply invisible;
+  }
+
+  .desk-pinned-chart {
+    @apply min-w-0;
+  }
+
+  @container (width < 56.25rem) {
+    .desk-side :is(button, input) {
+      scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
+    }
+  }
+
   @container (min-width: 40.75rem) {
+    .desk-paper {
+      --desk-figure-height: var(--desk-height-wide);
+    }
+
     .desk-chart-slot,
     .desk-still {
       @apply h-(--desk-height-wide);
@@ -99,6 +124,14 @@
 
     .desk-side {
       @apply border-t-0 border-l;
+    }
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @container (width < 56.25rem) {
+      .desk-paper > .demo-playbar-shell {
+        display: flex;
+      }
     }
   }
 
@@ -125,12 +158,16 @@
   /* Both panels reserve their height while stacked; hidden controls stay inaccessible. */
   @container (width < 56.25rem) {
     .desk-inspector {
-      @apply grid;
+      @apply grid grid-cols-1;
       grid-template-rows: auto 1fr auto auto;
     }
 
     .desk-panel {
       grid-area: 2 / 1;
+    }
+
+    .desk-types {
+      @apply content-start;
     }
 
     .desk-refusal {
@@ -215,6 +252,47 @@
   @media (max-width: 640px), (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
       @apply h-11;
+    }
+  }
+
+  @media (width < 64rem) {
+    /* Compact fields keep both resting tabs filled at the same tight height. */
+    @container (width < 56.25rem) {
+      .desk-still svg {
+        height: 100%;
+      }
+
+      .desk-field {
+        @apply grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2;
+      }
+
+      .desk-field .desk-label {
+        @apply mb-0;
+      }
+
+      .desk-highlight {
+        @apply grid-cols-3;
+      }
+
+      .desk-highlight legend {
+        @apply col-span-3;
+      }
+
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        width: 100%;
+        aspect-ratio: 298 / 661;
+        max-height: var(--desk-height-narrow);
+      }
+    }
+    @container (40.75rem <= width < 56.25rem) {
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        aspect-ratio: 600 / 571;
+        max-height: var(--desk-height-wide);
+      }
     }
   }
 }

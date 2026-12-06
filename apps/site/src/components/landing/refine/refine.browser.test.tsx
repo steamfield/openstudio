@@ -515,6 +515,45 @@ function targetsCoverParts(island: Locator, title: string) {
 }
 
 describe('the stacked refine desk', () => {
+  it('keeps the phone inspector filled at one height for text, Highlight and a cleared selection', async () => {
+    await page.viewport(375, 812);
+    preferReducedMotion();
+    await render(<Island label="Phone fields" />);
+    const island = region('Phone fields');
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    const title = island.getByRole('button', { name: 'Select the title', exact: true });
+    await expect.element(title).toBeVisible();
+    title.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    const height = panel.element().getBoundingClientRect().height;
+    island.getByRole('button', { name: 'Select Renewables', exact: true }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(panel.getByText('Highlight', { exact: true })).toBeVisible();
+    await expect.poll(() => panel.element().getBoundingClientRect().height).toBe(height);
+    expect(panelOf(island)).toEqual({
+      heading: 'Renewables',
+      fields: [],
+      pressed: ['Highlight Renewables'],
+      undo: AXIS_LABEL,
+    });
+    title.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Escape}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    await expect.poll(() => panel.element().getBoundingClientRect().height).toBe(height);
+    expect(panelOf(island)).toEqual({
+      heading: 'Title',
+      fields: [`Title: ${REFINE_TITLE}`],
+      pressed: [],
+      undo: AXIS_LABEL,
+    });
+  });
+
   it.each([
     375, 1280,
   ])('moves its one control across 1024px mid-run from %ipx and finishes with Replay', async (width) => {
@@ -606,7 +645,13 @@ describe('the stacked refine desk', () => {
       gap:
         Math.round(bar.element().getBoundingClientRect().top) -
         Math.round(chartSvg(chart.element()).getBoundingClientRect().bottom),
-    }).toEqual({ height: REFINE_CHART_SIZES.drawn.wide, gap: 0 });
+    }).toEqual({
+      height: Math.round(
+        (chartSvg(chart.element()).getBoundingClientRect().width * REFINE_CHART_SIZES.drawn.wide) /
+          880,
+      ),
+      gap: 0,
+    });
   });
 
   it('shows every caption in order with one stage origin through the full run, then clears the caption', async () => {
@@ -664,8 +709,8 @@ describe('the stacked refine desk', () => {
     await new Promise(requestAnimationFrame);
     await vi.advanceTimersByTimeAsync(2000);
     expect(panelOf(island)).toEqual({
-      heading: null,
-      fields: [],
+      heading: 'Title',
+      fields: [`Title: ${SAMPLE_TITLE}`],
       pressed: [],
       undo: 'Nothing to undo yet',
     });

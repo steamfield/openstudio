@@ -1,10 +1,20 @@
-/* The docked demo control and its mirrored field or pressed option. */
+/** The docked demo control and its mirrored field or pressed option. */
 @reference "../../../styles/global.css";
 
 @layer components {
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    :is(.demo-stage, .data-output) > .demo-playbar-shell {
+      display: flex;
+    }
+  }
+
   .demo-playbar {
     @apply bg-canvas border-line-strong sticky bottom-0 z-1 flex min-w-0 items-center gap-3 border-t px-3 py-2;
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .demo-playbar-shell {
+    display: none;
   }
 
   .demo-playbar .demo-control {
