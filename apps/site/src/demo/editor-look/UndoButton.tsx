@@ -1,3 +1,4 @@
+/** Imitates apps/web/src/editor/HistoryButtons.tsx. */
 /**
  * A demo's Undo button, named the way the editor's is: "Undo: " and the last
  * step's operation label, or "Nothing to undo yet" before the first change.

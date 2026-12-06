@@ -1,0 +1,28 @@
+/** Imitates apps/web/src/steps/visualize/refine/HighlightRows.tsx. */
+export type CheckRowProps = {
+  series: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  inert?: boolean;
+};
+
+export function CheckRow({ series, checked, onChange, inert }: CheckRowProps) {
+  return (
+    <label className="demo-check" data-on={checked ? '' : undefined}>
+      <input
+        type="checkbox"
+        aria-label={`Highlight ${series}`}
+        checked={checked}
+        aria-disabled={inert || undefined}
+        title={inert ? 'Try this in the editor.' : undefined}
+        onClick={(event) => {
+          if (inert) event.preventDefault();
+        }}
+        onChange={(event) => {
+          if (!inert) onChange(event.target.checked);
+        }}
+      />
+      <span>{series || 'Blank series'}</span>
+    </label>
+  );
+}

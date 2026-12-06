@@ -6,6 +6,7 @@
  * `[data-motion-part]`, so they follow each other in as the hero enters.
  */
 import { type ReactNode, type RefObject, useRef } from 'react';
+import { type TabIds, Tabs, UndoButton, useTabIds } from '../../../demo';
 import {
   DESK_CHART_TYPES,
   DESK_TABS,
@@ -13,8 +14,6 @@ import {
   type DeskTabId,
   highlightName,
 } from '../../../landing/desk';
-import { type TabIds, Tabs, useTabIds } from '../../shared/Tabs';
-import { UndoButton } from '../../shared/UndoButton';
 
 export type DeskInspectorProps = {
   tab: DeskTabId;

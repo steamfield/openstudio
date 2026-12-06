@@ -3,8 +3,8 @@
  * Highlight choice of one company, and the note's Text once a note is on the
  * chart. The island owns every value.
  */
+import { DraftField } from '../../../demo';
 import { annotateCopy } from '../../../landing/annotate';
-import { DraftField } from '../../shared/DraftField';
 import type { Note } from './annotate-states';
 
 export type AnnotateFieldsProps = {

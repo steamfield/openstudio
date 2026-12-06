@@ -75,3 +75,18 @@ export {
   undoLabel,
 } from './state/demo-history';
 export { withoutFocusMove } from './state/focus';
+
+// Site-written editor lookalikes.
+
+export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
+export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
+export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
+export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
+export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
+export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
+export {
+  NOTHING_TO_UNDO,
+  UndoButton,
+  type UndoButtonProps,
+  undoText,
+} from './editor-look/UndoButton';

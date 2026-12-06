@@ -24,12 +24,12 @@ import {
   COARSE_POINTER_QUERY,
   type DemoTiming,
   LIVE_UNAVAILABLE_TEXT,
+  NOTHING_TO_UNDO,
   resolveTarget,
 } from '../../../demo';
 import { browserMatches, holdClock, playUntil, region } from '../../../demo/test/landing-demo';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
 import { chartSvg } from '../../../test/chart-svg';
-import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
 import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
 

@@ -3,10 +3,10 @@
  * editor's own labels: the Title field for the title, the axis title for an
  * axis, and Highlight for a series. The island owns every value.
  */
+import { DraftField } from '../../../demo';
 import { refineCopy } from '../../../landing/refine';
 import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import type { StudioProject } from '../../../lib/studio-demo';
-import { DraftField } from '../../shared/DraftField';
 import { axisTitleOf, type Draft, type Part } from './refine-states';
 
 /** The field id of a part's text field: the title, or one axis's title. */

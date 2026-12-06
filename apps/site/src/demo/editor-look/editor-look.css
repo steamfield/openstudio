@@ -2,7 +2,7 @@
 
 @layer components {
   .demo-input {
-    @apply border-line-control bg-canvas text-ink h-7 w-full rounded-xs border px-2 text-sm disabled:opacity-100;
+    @apply border-line-control bg-canvas text-ink h-control w-full rounded-xs border px-2 text-sm disabled:opacity-100;
   }
 
   .demo-input[aria-invalid="true"] {
@@ -10,7 +10,7 @@
   }
 
   .demo-option {
-    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-7 items-center transition-chrome rounded-xs border px-3 text-sm disabled:hover:bg-canvas;
+    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-control items-center transition-chrome rounded-xs border px-3 text-sm disabled:hover:bg-canvas;
   }
 
   .demo-option[aria-pressed="true"],
@@ -23,11 +23,62 @@
     @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-8 items-center text-caption rounded-xs border px-3 py-1 text-left font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
   }
 
+  .demo-check {
+    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
+  }
+
+  .demo-check[data-on] {
+    @apply text-ink font-semibold;
+  }
+
+  .demo-check input {
+    @apply accent-ink size-icon cursor-pointer;
+  }
+
+  .demo-segments {
+    @apply border-line-strong flex gap-6 border-b text-ui;
+  }
+
+  .demo-segment {
+    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-chrome;
+  }
+
+  .demo-segment:has(input:checked) {
+    @apply text-ink border-accent;
+  }
+
+  .demo-segment:has(input:focus-visible) {
+    @apply focus-ring;
+  }
+
+  .demo-paste-label {
+    @apply text-ink-2 text-caption mb-2 block font-semibold;
+  }
+
+  .demo-paste-box {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y text-caption rounded-xs border p-3 font-mono leading-6;
+  }
+
+  .demo-paste-button {
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel mt-3 h-9 cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
+  }
+
+  @media (max-width: 640px), (pointer: coarse) {
+    .demo-check,
+    .demo-paste-button {
+      @apply h-control-touch;
+    }
+  }
+
   @media (pointer: coarse) {
+    .demo-segment {
+      @apply h-control-touch;
+    }
+
     .demo-input,
     .demo-option,
     .demo-undo {
-      @apply min-h-11;
+      @apply min-h-control-touch;
     }
   }
 }
