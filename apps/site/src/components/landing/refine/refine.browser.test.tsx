@@ -31,6 +31,7 @@ import {
   playUntil,
   preferReducedMotion,
   recordBarCaptions,
+  recordFocusMoves,
   region,
   stageOffset,
   walkScript,
@@ -888,6 +889,47 @@ describe('the stacked refine desk', () => {
     });
     await playUntil(island.getByRole('button', { name: 'Replay demo' }));
     expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('keeps page-body focus and scroll through a docked selection and playback', async () => {
+    await page.viewport(375, 667);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div style={{ paddingBlock: 1000, paddingInline: 20 }}>
+        <Island label="Body focus" />
+      </div>,
+    );
+    const island = region('Body focus');
+    await expect
+      .element(island.getByRole('group', { name: 'Parts of the chart' }))
+      .toBeInTheDocument();
+    const position = () => ({
+      active: document.activeElement?.tagName,
+      x: window.scrollX,
+      y: window.scrollY,
+    });
+    expect(position()).toEqual({ active: 'BODY', x: 0, y: 0 });
+    const focus = recordFocusMoves(island, document.body);
+    onTestFinished(focus.stop);
+    window.scrollTo({
+      top: window.scrollY + island.element().getBoundingClientRect().top,
+      behavior: 'instant',
+    });
+    await finishDockedRun(island);
+    expect({
+      ...position(),
+      panel: panelOf(island),
+      focusMoves: focus.moves(),
+      bodyTabIndex: document.body.getAttribute('tabindex'),
+    }).toEqual({
+      active: 'BODY',
+      x: 0,
+      y: 1000,
+      panel: END_PANEL,
+      focusMoves: [],
+      bodyTabIndex: null,
+    });
   });
 
   it.each([
