@@ -1,12 +1,38 @@
-/**
- * The demo's bar on a stacked layout, docked under the chart: the Pause, Play
- * or Replay control and a caption that mirrors the control the script is
- * using, so a reader who can see only the chart knows why it changed. It
- * sticks to the bottom of the viewport while the chart crosses it.
- */
+/** The sticky demo bar mirrors the control the script is using for a reader who can see only the chart. */
+import './demo-playbar.css';
+import { CONTROL_ATTRIBUTE } from './controller';
+import { DemoControl } from './DemoControl';
 import type { DemoPlayer } from './use-demo-pointer';
 
-/** The bar for `player`, or nothing while it isn't docked or has no motion. */
-export function DemoPlaybar(_props: { player: DemoPlayer; className?: string }) {
-  return null;
+/** Shows the docked player's control and caption, or nothing when undocked or still.
+ * The caption is hidden from assistive technology because the real control carries the semantics.
+ */
+export function DemoPlaybar({ player, className }: { player: DemoPlayer; className?: string }) {
+  if (!player.docked || player.status === 'still') return null;
+  const caption = player.caption;
+  return (
+    <div
+      className={className ? `demo-playbar ${className}` : 'demo-playbar'}
+      {...{ [CONTROL_ATTRIBUTE]: '' }}
+    >
+      <DemoControl player={player} />
+      <div className="demo-playbar-caption" aria-hidden="true">
+        {caption?.kind === 'type' ? (
+          <>
+            <span className="demo-playbar-label">{caption.label}</span>
+            <span className="demo-playbar-field">
+              <span className="demo-playbar-field-content">
+                <span className="demo-playbar-text">{caption.text}</span>
+                <span className="demo-playbar-caret" />
+              </span>
+            </span>
+          </>
+        ) : caption ? (
+          <span className="demo-playbar-chip">
+            <span className="demo-playbar-chip-label">{caption.label}</span>
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
