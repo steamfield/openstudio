@@ -25,6 +25,18 @@ const entries: readonly DemoEntry[] = [
     meta: () => import('../landing/publish').then((module) => module.publishMeta),
     island: 'PublishFrame',
   },
+  {
+    id: 'landing/themes',
+    kind: 'landing',
+    meta: () => import('../landing/themes').then((module) => module.themesMeta),
+    island: 'ThemesCarousel',
+  },
+  {
+    id: 'landing/agents',
+    kind: 'transcript',
+    meta: () => import('../landing/agents').then((module) => module.agentsMeta),
+    island: 'AgentsDemo',
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

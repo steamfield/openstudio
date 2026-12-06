@@ -14,17 +14,9 @@
  * server render is the first theme in focus, with every render visible.
  */
 
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
-import { useMediaQuery } from '../../../demo';
-import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import { DemoControl, reportDemo, useMotionGate, useStage } from '../../../demo';
+import { THEMES_DEMO_ID } from '../../../landing/themes';
 import './themes.css';
 
 /** How many slots the carousel has (`slide0` to `slide2`); Themes.astro checks its themes against it. */
@@ -59,22 +51,6 @@ type Props = {
 /** How long each theme stays in focus before the carousel moves to the next, in milliseconds. */
 const THEMES_INTERVAL = 3000;
 
-/** True while at least half of `element` is on screen. */
-function useOnScreen(element: RefObject<HTMLElement | null>): boolean {
-  const [onScreen, setOnScreen] = useState(false);
-  useEffect(() => {
-    const target = element.current;
-    if (!target) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setOnScreen(entry?.isIntersecting ?? false),
-      { threshold: 0.5 },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [element]);
-  return onScreen;
-}
-
 /** The three theme frames and their playback control. */
 export function ThemesCarousel({
   themes,
@@ -93,9 +69,18 @@ export function ThemesCarousel({
   // Bumped on every focus change, so the progress line restarts even when focus lands where it was.
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
-  const motion = useMediaQuery(MOTION_OK_QUERY, false);
-  const onScreen = useOnScreen(rootRef);
-  const cycling = motion && !paused && onScreen;
+  const { motion } = useMotionGate();
+  const stage = useStage(rootRef);
+  const status = !motion ? 'still' : paused ? 'paused' : 'playing';
+  const cycling = status === 'playing' && stage.ready && !stage.offscreen && !stage.hidden;
+  const play = () => {
+    setPaused(false);
+    reportDemo(THEMES_DEMO_ID, { kind: 'play' });
+  };
+  const pause = () => {
+    setPaused(true);
+    reportDemo(THEMES_DEMO_ID, { kind: 'pause' });
+  };
 
   const show = (index: number) => {
     setFocus(index);
@@ -136,7 +121,10 @@ export function ThemesCarousel({
                     id={nameId(theme.id)}
                     className="themes-name"
                     aria-pressed={focused}
-                    onClick={() => show(index)}
+                    onClick={() => {
+                      show(index);
+                      reportDemo(THEMES_DEMO_ID, { kind: 'seek', chapter: index });
+                    }}
                   >
                     {theme.name}
                   </button>
@@ -149,14 +137,11 @@ export function ThemesCarousel({
       </ul>
       {motion ? (
         <div className="themes-controls">
-          <button
-            type="button"
-            className="btn btn-sm themes-pause"
-            aria-label={paused ? 'Play the themes' : 'Pause the themes'}
-            onClick={() => setPaused((was) => !was)}
-          >
-            {paused ? 'Play' : 'Pause'}
-          </button>
+          <DemoControl
+            className="themes-pause"
+            player={{ status, play, pause }}
+            labels={{ Play: 'Play the themes', Pause: 'Pause the themes' }}
+          />
         </div>
       ) : (
         <div className="themes-controls themes-controls-shell" aria-hidden="true" inert>

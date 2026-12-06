@@ -26,8 +26,6 @@
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { track } from '../../lib/analytics';
-import { Events } from '../../lib/events';
 import type { DemoCaption } from '../player/caption';
 import {
   createDemoController,
@@ -43,6 +41,7 @@ import {
   type DemoScript,
   type DemoTiming,
 } from '../player/script';
+import { reportDemo } from './report-demo';
 import { useMediaQuery } from './use-media-query';
 import { useMotionTools } from './use-motion-tools';
 
@@ -171,15 +170,7 @@ export function useDemo(
         return handlersRef.current.applyCheckpoint;
       },
       onChapter: setChapterIndex,
-      onEvent: (event) => {
-        if (id)
-          track(Events.demoInteracted, {
-            demo: id,
-            page: location.pathname,
-            action: event.kind,
-            ...(event.kind === 'seek' ? { chapter: event.chapter } : {}),
-          });
-      },
+      onEvent: (event) => reportDemo(id, event),
       watched,
       onCaption: setCaption,
       handlers: () => handlersRef.current,
