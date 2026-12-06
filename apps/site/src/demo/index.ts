@@ -96,7 +96,7 @@ export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
-export { RadioRow } from './editor-look/RadioRow';
+export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {

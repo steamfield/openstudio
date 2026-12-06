@@ -8,7 +8,7 @@
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -106,7 +106,9 @@ function panelOf(island: Locator) {
     pressed: panel
       .getByRole('radio', { checked: true })
       .elements()
-      .map((radio) => (radio instanceof HTMLInputElement ? radio.value : null)),
+      .map((radio) =>
+        radio instanceof HTMLInputElement ? radio.labels?.[0]?.textContent?.trim() : null,
+      ),
     fields: panel
       .getByRole('textbox')
       .elements()
@@ -142,7 +144,7 @@ async function undoAll(island: Locator): Promise<string[]> {
   return labels;
 }
 
-afterEach(async () => {
+beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 

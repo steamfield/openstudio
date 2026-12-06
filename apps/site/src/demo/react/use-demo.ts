@@ -83,7 +83,7 @@ export type DemoPlayer = {
   status: DemoStatus;
   /** True after motion failed to load; omitted by players that cannot report availability. */
   unavailable?: boolean;
-  /** True while the script or a reader-started gesture runs: skip side effects such as downloads. */
+  /** True while a script is playing or paused, or a reader step is active: skip side effects such as downloads. */
   playing: boolean;
   /** The travelling arrow on every pointer, or none without motion. */
   cursor: 'arrow' | null;
@@ -96,7 +96,11 @@ export type DemoPlayer = {
   /** Starts a ready demo or continues a paused run. */
   play: () => void;
   pause: () => void;
-  /** Runs one reader-started gesture with the script’s clock and handlers. */
+  /**
+   * Runs a reader's step on the script's clock, without reset or pointer travel.
+   * Ignores requests during a run; without motion, applies the step immediately.
+   * Further input outside the target, Tab or unmount finishes a drag at its destination.
+   */
   perform: (step: DemoStep) => Promise<void>;
   /** Resets the island and plays the script again. */
   replay: () => void;

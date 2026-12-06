@@ -817,8 +817,9 @@ describe('the stacked hero desk', () => {
     await playUntil(bar.getByText('Grouped column', { exact: true }), { stepMs: 20 });
     const drawing = chartSvg(chart(desk).element()).getBoundingClientRect();
     const barBox = bar.element().getBoundingClientRect();
-    expect(drawing.top).toBeCloseTo(30, 0);
-    expect(barBox.top).toBeGreaterThanOrEqual(drawing.bottom);
+    expect(drawing.top).toBe(30);
+    // Main's paper leaves its 12px padding between the SVG and the playbar.
+    expect(barBox.top).toBe(drawing.bottom + 12);
     expect(barBox.bottom).toBeLessThanOrEqual(window.innerHeight);
     expect(document.documentElement.scrollWidth).toBe(360);
     expect(

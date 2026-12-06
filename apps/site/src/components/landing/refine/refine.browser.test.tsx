@@ -10,7 +10,7 @@ import { isInaccessible } from '@testing-library/dom';
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -127,7 +127,7 @@ function panelOf(island: Locator) {
   };
 }
 
-afterEach(async () => {
+beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
@@ -534,7 +534,7 @@ describe('the refine demo', () => {
 });
 
 /** Each named target covers the drawn text or series it selects. */
-function targetsCoverParts(island: Locator, title: string) {
+function targetsCoverParts(island: Locator, title: string, horizontalTicks: readonly string[]) {
   const chart = chartTitled(island, title);
   const parts: [string, Locator[]][] = [
     [
@@ -551,12 +551,7 @@ function targetsCoverParts(island: Locator, title: string) {
     ],
     [
       'Select the horizontal axis',
-      [
-        ...['2015', '2022'].map((tick) => chart.getByText(tick, { exact: true })),
-        ...['2018', '2021']
-          .map((tick) => chart.getByText(tick, { exact: true }))
-          .filter((tick) => tick.query() !== null),
-      ],
+      horizontalTicks.map((tick) => chart.getByText(tick, { exact: true })),
     ],
     ...['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'].map(
       (series): [string, Locator[]] => [
@@ -565,7 +560,7 @@ function targetsCoverParts(island: Locator, title: string) {
       ],
     ),
   ];
-  return parts.map(([name, drawings]) => {
+  const targets = parts.map(([name, drawings]) => {
     const box = island.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
     return {
       name,
@@ -580,6 +575,13 @@ function targetsCoverParts(island: Locator, title: string) {
       }),
     };
   });
+  return {
+    horizontalTicks: chart
+      .getByText(/^\d{4}$/)
+      .elements()
+      .map((tick) => tick.textContent),
+    targets,
+  };
 }
 
 describe('the stacked refine desk', () => {
@@ -948,8 +950,14 @@ describe('the stacked refine desk', () => {
     expect(chartSvg(image.element()).getBoundingClientRect().bottom).toBeLessThan(0);
   });
 
-  it('keeps the targets over the drawn parts after a docked run and a title redraw', async () => {
-    await page.viewport(375, 812);
+  it.each([
+    { width: 375, horizontalTicks: ['2015', '2018', '2021', '2022'] },
+    { width: 768, horizontalTicks: ['2015', '2017', '2019', '2021', '2022'] },
+  ])('keeps the targets over the drawn parts after a docked run and a title redraw at $width px', async ({
+    width,
+    horizontalTicks,
+  }) => {
+    await page.viewport(width, 812);
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
     await render(<Island label="Targets" />);
@@ -966,7 +974,13 @@ describe('the stacked refine desk', () => {
       'Select Renewables',
       'Select Nuclear',
     ].map((name) => ({ name, covers: true }));
-    await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expectedTargets);
+    const expected = {
+      horizontalTicks,
+      targets: expectedTargets,
+    };
+    await expect
+      .poll(() => targetsCoverParts(island, REFINE_TITLE, horizontalTicks))
+      .toEqual(expected);
     const chart = chartTitled(island, REFINE_TITLE);
     const chartBox = chartSvg(chart.element()).getBoundingClientRect();
     const barBox = island
@@ -994,9 +1008,10 @@ describe('the stacked refine desk', () => {
         targetsCoverParts(
           island,
           'Renewables are growing across the entire world primary energy mix',
+          horizontalTicks,
         ),
       )
-      .toEqual(expectedTargets);
+      .toEqual(expected);
   });
 
   it('keeps the failed chart still and its error above the docked bar', async () => {

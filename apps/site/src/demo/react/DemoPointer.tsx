@@ -2,8 +2,7 @@
  * The drawn pointer: an ink arrow with a paper outline, hidden from assistive
  * technology and from the pointer, positioned against the island's root (give
  * the root `position: relative`). It renders only when the player has a cursor
- * to move, and stays
- * invisible until the script starts.
+ * to move, and stays invisible until the script starts.
  */
 import '../styles/demo-pointer.css';
 import type { DemoPlayer } from './use-demo';

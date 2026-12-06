@@ -1,4 +1,7 @@
-/** Node-safe demo metadata. Landing islands register when they move onto the kit. */
+/**
+ * Node-safe demo metadata. Only islands listed here hydrate, and only on the
+ * landing page, enforced by tests/build.test.ts. Metadata loaders stay lazy.
+ */
 import type { DemoCheckpoint } from './player/script';
 
 export type DemoMeta = {

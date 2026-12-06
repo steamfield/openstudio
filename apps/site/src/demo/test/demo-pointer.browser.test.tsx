@@ -1164,9 +1164,9 @@ describe('touch playback and captions', () => {
     await vi.advanceTimersByTimeAsync(0);
     // Travel takes 1000 ms and press-down 100 ms. At 100 ms of a 101 ms
     // drag, only its first two frames have landed; the final frame is still due.
-    await advanceDemoClock(1200);
+    await advanceTimersAndFrame(1200);
     expect(seen(region)).toEqual(view({ ...START, saved: '69.99999999999999,13.999999999999998' }));
-    await advanceDemoClock(1);
+    await advanceTimersAndFrame(1);
     expect(seen(region)).toEqual(view({ ...START, saved: '90,18' }));
   });
 
@@ -1798,7 +1798,6 @@ describe('the pointer press and drag', () => {
   ])('a %s coarse pointer travels to the control before pressing and shrinks on press', async (coarse) => {
     browserMatches(COARSE_POINTER_QUERY, coarse);
     holdClock();
-    gsap.globalTimeline.timeScale(1);
     await render(
       <Fixture
         label="Arrow"
@@ -1844,7 +1843,6 @@ describe('the pointer press and drag', () => {
 
   test('a drag holds the press and moves the control with the pointer to where it lets go', async () => {
     holdClock();
-    gsap.globalTimeline.timeScale(1);
     await render(<KnobFixture label="Drags" />);
     const drags = island('Drags');
     await expect.element(cursorIn(drags)).toBeVisible();
@@ -1984,7 +1982,7 @@ function capturesFor(sdk: ReturnType<typeof fakeSdk>, id: string) {
       typeof call[2] === 'object' && call[2] !== null && 'demo' in call[2] && call[2].demo === id,
   );
 }
-async function advanceDemoClock(ms: number) {
+async function advanceTimersAndFrame(ms: number) {
   await vi.advanceTimersByTimeAsync(ms);
   await new Promise(requestAnimationFrame);
 }
@@ -2468,7 +2466,7 @@ describe('chaptered demos', () => {
     const deadline = performance.now() + 5000;
     while (!trace.some((entry) => entry.startsWith('drag:'))) {
       if (performance.now() > deadline) throw new Error('The first drag frame never arrived');
-      await advanceDemoClock(5);
+      await advanceTimersAndFrame(5);
     }
     linked.player.pause();
     await status(region, 'paused');

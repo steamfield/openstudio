@@ -1,8 +1,9 @@
 /**
  * The drawn pointer travels to controls and dips for a press on every pointer.
+ * It can also hold a press and glide for a drag, through pressDown, dragBy and release.
  * GSAP moves only the cursor, never the island or its chart. Coordinates are
  * measured against its containing block so it tracks targets as the page scrolls.
- * Without motion, silentCursor keeps the same pace on the clock.
+ * When no arrow is mounted, silentCursor keeps the same pace on the clock.
  */
 import type { gsap as Gsap } from 'gsap';
 import { abortError, type PausableClock } from './pausable-clock';
