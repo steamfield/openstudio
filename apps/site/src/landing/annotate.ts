@@ -24,6 +24,12 @@ export const ANNOTATE_CHART_SIZES: ChartSizes = {
   drawn: { narrow: 557, wide: 582 },
 };
 
+/** The still's phone height is the measured extent of the live OpenChart drawing. */
+export const ANNOTATE_STILL_SIZES: ChartSizes = {
+  host: ANNOTATE_CHART_SIZES.host,
+  drawn: { ...ANNOTATE_CHART_SIZES.drawn, narrow: 553 },
+};
+
 /** The series the pointer highlights. */
 export const ANNOTATE_SERIES = 'Amazon';
 

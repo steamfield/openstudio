@@ -12,7 +12,7 @@
 import { type CSSProperties, type ReactNode, type RefObject, useMemo, useRef } from 'react';
 import type { SupportedSpec } from '../../lib/studio-demo';
 import { DemoControl, DemoPlaybar, type DemoPlayer, DemoPointer } from './demo-pointer';
-import { type ChartSizes, chartHeightStyle } from './demo-stills';
+import { type ChartSizes, chartHeightStyle, STILL_WIDTHS } from './demo-stills';
 import { type PartTarget, PartTargets } from './part-targets';
 import { PinnedChart, usePinnedChartHeight } from './pinned-chart/PinnedChart';
 import { StillNote } from './StillNote';
@@ -79,8 +79,14 @@ export function DemoDesk({
     () => (player.docked && drawn ? compactSpec(pinnedHeight) : null),
     [compactSpec, pinnedHeight, player.docked, drawn],
   );
-  const chartStyle: CSSProperties & { '--demo-stacked-overflow': string } = {
+  const chartStyle: CSSProperties & {
+    '--demo-stacked-overflow': string;
+    '--demo-still-narrow-width': string;
+    '--demo-still-wide-width': string;
+  } = {
     ...chartHeightStyle(sizes),
+    '--demo-still-narrow-width': `${STILL_WIDTHS.narrow}px`,
+    '--demo-still-wide-width': `${STILL_WIDTHS.wide}px`,
     '--demo-stacked-overflow': `${sizes.drawn.narrow - (sizes.host?.narrow ?? sizes.drawn.narrow)}px`,
   };
   const stageStyle =
