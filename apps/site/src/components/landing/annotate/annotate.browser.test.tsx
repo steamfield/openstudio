@@ -2,8 +2,7 @@
  * The annotate demo in Chromium, with the real revenue chart drawn through
  * `mountVisualization` in edit mode and the real operations behind every
  * change. Reduced motion leaves the island to the reader in its end state; a
- * coarse pointer runs the player's beats, the note's drag included, through
- * Play at the page's own pace.
+ * coarse pointer autoplays the player's beats, the note's drag included, at the page's own pace.
  */
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -129,7 +128,6 @@ describe('the annotate demo', () => {
     document.body.append(serverIsland);
     await render(<Island label="Played" />);
     const played = region('Played');
-    await played.getByRole('button', { name: 'Play demo' }).click();
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
     await expect
       .element(undoButton(played))

@@ -5,9 +5,8 @@
  *
  * The player runs only once GSAP has loaded through `useMotionTools`, so under
  * reduced motion, before GSAP loads and when it fails to load, it does nothing
- * and the island keeps its server render, which is the script's end state. On
- * a coarse pointer it never plays by itself; the control's Play runs the beats
- * without a cursor.
+ * and the island keeps its server render or the reader's own changes. On
+ * a coarse pointer it plays with a tap ring instead of an arrow.
  *
  * The script and timing are read when the player starts, so a new array or
  * object each render changes nothing mid-play; module constants are still the
@@ -26,11 +25,12 @@ import {
   type DemoController,
   type DemoHandlers,
   type DemoStatus,
+  watchReaderInput,
 } from './controller';
-import { gsapCursor, silentCursor } from './cursor';
+import { gsapCursor, silentCursor, tapCursor } from './cursor';
 import { compileScript, type DemoStep, type DemoTiming } from './script';
 
-/** The query under which a demo shows its end state and waits for Play. */
+/** The query under which a demo uses a tap ring instead of an arrow. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
 /**
@@ -66,7 +66,7 @@ export type DemoPlayer = {
   cursorRef: RefObject<HTMLDivElement | null>;
   /** Attached by `<DemoPointer>` to the ring a press sends out. */
   ringRef: RefObject<HTMLDivElement | null>;
-  /** Starts a coarse-pointer demo, or continues a paused one. */
+  /** Continues a paused demo. */
   play: () => void;
   pause: () => void;
   /** Resets the island and plays the script again. */
@@ -86,9 +86,12 @@ export function useDemoPointer(
   handlers: DemoHandlers,
   options: DemoPointerOptions = {},
 ): DemoPlayer {
-  const { timing, label = 'landing' } = options;
+  const { timing, label = 'landing', dock } = options;
+  const docked = dock?.docked ?? false;
+  const stageRef = dock?.stageRef;
   const tools = useMotionTools(`the ${label} demo`);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY, false);
+  const [caption, setCaption] = useState<DemoCaption | null>(null);
   const [status, setStatus] = useState<DemoStatus>('still');
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
@@ -98,27 +101,43 @@ export function useDemoPointer(
   const timingRef = useRef(timing);
   // Survives the controller: one play per mount, whichever controller ran it.
   const playedRef = useRef(false);
+  const warnedMissingStageRef = useRef(false);
   useLayoutEffect(() => {
     handlersRef.current = handlers;
     scriptRef.current = script;
     timingRef.current = timing;
   });
 
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return watchReaderInput(root, () => {
+      if (!controllerRef.current) playedRef.current = true;
+    });
+  }, [rootRef]);
+
   useEffect(() => {
     const root = rootRef.current;
     if (!tools || !root) return;
-    const mode = coarse ? 'manual' : 'auto';
+    const watched = docked ? (stageRef?.current ?? root) : root;
+    if (docked && !stageRef?.current && !warnedMissingStageRef.current) {
+      warnedMissingStageRef.current = true;
+      console.warn(
+        `The ${label} demo is docked without a stage, so its root decides when it is in view.`,
+      );
+    }
     const played = playedRef.current;
     const controller = createDemoController({
       root,
+      watched,
+      onCaption: setCaption,
       timeline: compileScript(scriptRef.current, timingRef.current),
       handlers: () => handlersRef.current,
-      mode,
       makeCursor: (clock) => {
         const cursor = cursorRef.current;
-        return mode === 'auto' && cursor
-          ? gsapCursor(cursor, root, tools, ringRef.current)
-          : silentCursor(clock);
+        if (coarse)
+          return ringRef.current ? tapCursor(ringRef.current, tools, clock) : silentCursor(clock);
+        return cursor ? gsapCursor(cursor, root, tools, ringRef.current) : silentCursor(clock);
       },
       onStatus: (next, sync) => (sync ? flushSync(() => setStatus(next)) : setStatus(next)),
       label,
@@ -128,20 +147,20 @@ export function useDemoPointer(
       },
     });
     controllerRef.current = controller;
-    setStatus(played ? 'done' : mode === 'auto' ? 'waiting' : 'ready');
+    setStatus(played ? 'done' : 'waiting');
     return () => {
       controller.dispose();
       controllerRef.current = null;
       setStatus('still');
     };
-  }, [tools, coarse, rootRef, label]);
+  }, [tools, coarse, docked, rootRef, label, stageRef]);
 
   return {
     status,
     playing: status === 'playing' || status === 'paused',
-    cursor: tools !== null && !coarse ? 'arrow' : null,
-    docked: false,
-    caption: null,
+    cursor: tools === null ? null : coarse ? 'tap' : 'arrow',
+    docked,
+    caption,
     cursorRef,
     ringRef,
     play: () => controllerRef.current?.play(),

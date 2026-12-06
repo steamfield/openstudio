@@ -22,7 +22,13 @@ import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
 import { chartSvg } from '../../../test/chart-svg';
-import { browserMatches, holdClock, playUntil, region } from '../../../test/landing-demo';
+import {
+  browserMatches,
+  holdClock,
+  playUntil,
+  preferReducedMotion,
+  region,
+} from '../../../test/landing-demo';
 import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
 import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
@@ -194,6 +200,7 @@ async function playedDesk(label = 'Hero desk') {
   await render(<Desk label={label} timing={QUICK} />);
   const desk = region(label);
   await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+  await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
   // The script's last redraw has drawn: the chart names the title the script typed.
   await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
   // OpenChart's highlight transition has finished: Amazon keeps its color and the rest are muted.
@@ -417,6 +424,31 @@ describe('the hero desk', () => {
       .toBeVisible();
   });
 
+  test('a failed chart under reduced motion keeps the completed inspector and still', async () => {
+    preferReducedMotion();
+    failChartMeasurement();
+    await render(
+      <section aria-label="Reduced failed desk" className="desk-frame">
+        <HeroDesk timing={QUICK}>
+          <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
+        </HeroDesk>
+      </section>,
+    );
+    const desk = region('Reduced failed desk');
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+    expect(seen(desk)).toEqual({
+      chart: `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      colors: colorMap('Amazon'),
+      endLabels: END_LABELS,
+      tab: 'Refine',
+      chartType: 'Line',
+      title: DESK_TITLE,
+      highlighted: ['Amazon'],
+      undo: 'Undo: Highlight Amazon',
+    });
+  });
+
   test('a failed chart keeps a still matching the script’s start and completed inspector', async () => {
     holdClock();
     browserMatches(COARSE_POINTER_QUERY, true);
@@ -431,11 +463,10 @@ describe('the hero desk', () => {
     );
     const desk = region('Failed desk');
     await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
-    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
-    await userEvent.click(desk.getByRole('button', { name: 'Play demo' }));
     await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
     await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
     await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
     expect(seen(desk)).toEqual({
@@ -492,10 +523,9 @@ describe('the hero desk', () => {
     );
     const desk = region('Entering desk');
     await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
-    await userEvent.click(desk.getByRole('button', { name: 'Play demo' }));
     await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
     await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
-    // Play reset the desk while the browser dependency still prevents any live draw.
+    // The player reset the desk while the browser dependency still prevents any live draw.
     expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
     measurement.mockRestore();
     await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
@@ -515,6 +545,7 @@ describe('the hero desk', () => {
     desk.element().setAttribute('data-revealed', 'true');
     await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
   });
 });

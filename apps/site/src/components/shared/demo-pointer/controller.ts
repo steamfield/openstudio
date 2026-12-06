@@ -2,21 +2,20 @@
  * The player's state machine, apart from React. One controller lives while
  * motion is on for an island and plays its script at most once on its own:
  *
- * - `auto` (a fine pointer): it puts the island in its start state at once,
- *   waits until the stage is ready (half in view, entrance over), then plays.
- * - `manual` (a coarse pointer): the island keeps its end state until the
- *   reader presses Play; the beats then run without a cursor.
+ * It puts the island in its start state at once, waits until the watched
+ * stage is ready (half in view, entrance over), then plays.
  *
- * Playback holds while the reader has paused it, less than half the island is in view or
+ * Playback holds while the reader has paused it, less than half the watched stage is in view or
  * the tab is hidden, and continues when all three clear. The reader's first
  * trusted mouse press, click or key inside the island (outside the demo
  * control) stops it for good where it is; the island is theirs from then on.
  * A finger or pen touching down doesn't count, since it may be a scroll; the
  * click a tap ends in does. Replay resets the island and plays again.
- * Disposing a controller mid-script (motion or the pointer changed) puts the
+ * Disposing a controller mid-script (motion, pointer or docking changed) puts the
  * island back in its end state, and a controller made after the script's one
  * play starts `done`.
  */
+import type { DemoCaption } from './caption';
 import type { CursorMover } from './cursor';
 import { abortError, createPausableClock, isAbort, type PausableClock } from './pausable-clock';
 import { type RunIsland, runScript } from './run-script';
@@ -26,12 +25,11 @@ import { type Stage, watchStage } from './stage';
 /**
  * Where the demo is:
  * - `still`: no motion (reduced motion, GSAP loading or failed); the island shows its end state.
- * - `ready`: a coarse pointer; the end state shows until the reader presses Play.
  * - `waiting`: in its start state, waiting to be in view.
  * - `playing`, `paused`: the script is running, or held by the reader.
  * - `done`: played to the end, or stopped by the reader.
  */
-export type DemoStatus = 'still' | 'ready' | 'waiting' | 'playing' | 'paused' | 'done';
+export type DemoStatus = 'still' | 'waiting' | 'playing' | 'paused' | 'done';
 
 /** What the island gives the player. Every handler is the island's own state change. */
 export type DemoHandlers = RunIsland & {
@@ -50,13 +48,33 @@ const TAKEOVER_EVENTS = ['pointerdown', 'click', 'keydown'] as const;
 /** Pointers whose press may begin a scroll rather than a press of the island. */
 const TOUCHLIKE = new Set(['touch', 'pen']);
 
+/** Watches trusted reader input, excluding demo controls and the start of a touch scroll. */
+export function watchReaderInput(root: HTMLElement, onInput: () => void): () => void {
+  const input = (event: Event) => {
+    if (!event.isTrusted) return;
+    if (
+      event instanceof PointerEvent &&
+      event.type === 'pointerdown' &&
+      TOUCHLIKE.has(event.pointerType)
+    )
+      return;
+    if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
+    onInput();
+  };
+  for (const type of TAKEOVER_EVENTS) root.addEventListener(type, input, { capture: true });
+  return () => {
+    for (const type of TAKEOVER_EVENTS) root.removeEventListener(type, input, { capture: true });
+  };
+}
+
 /** What a controller is built from. */
 export type ControllerOptions = {
   root: HTMLElement;
+  watched: HTMLElement;
+  onCaption: (caption: DemoCaption | null) => void;
   timeline: DemoTimeline;
   /** The island's current handlers, read each time one is needed. */
   handlers: () => DemoHandlers;
-  mode: 'auto' | 'manual';
   /** The cursor for one run, on that run's clock. */
   makeCursor: (clock: PausableClock) => CursorMover;
   /** Called with each new status; `sync` asks for it to be applied before the current event goes on. */
@@ -75,7 +93,7 @@ export type ControllerOptions = {
 
 /** The reader's controls over a demo. */
 export type DemoController = {
-  /** Starts a coarse-pointer demo, or continues a paused one. */
+  /** Continues a paused demo. */
   play(): void;
   pause(): void;
   /** Resets the island and plays the script again. */
@@ -84,10 +102,24 @@ export type DemoController = {
   dispose(): void;
 };
 
-/** Starts a controller for one island. */
+/**
+ * Starts a controller for one island.
+ * @throws An island's reset handler fails during construction.
+ */
 export function createDemoController(options: ControllerOptions): DemoController {
-  const { root, timeline, handlers, mode, makeCursor, onStatus, label, played, onPlayed } = options;
-  let status: DemoStatus = played ? 'done' : mode === 'auto' ? 'waiting' : 'ready';
+  const {
+    root,
+    watched,
+    timeline,
+    handlers,
+    makeCursor,
+    onStatus,
+    onCaption,
+    label,
+    played,
+    onPlayed,
+  } = options;
+  let status: DemoStatus = played ? 'done' : 'waiting';
   let stage: Stage = { ready: false, offscreen: true, hidden: false };
   let readerPaused = false;
   // True while the island shows a state the script put it in and the reader hasn't taken over.
@@ -114,6 +146,7 @@ export function createDemoController(options: ControllerOptions): DemoController
 
   /** Ends the current run, if any, and hides its cursor. */
   const endRun = () => {
+    onCaption(null);
     if (!run) return;
     run.abort.abort(abortError());
     run.cursor.hide();
@@ -121,7 +154,6 @@ export function createDemoController(options: ControllerOptions): DemoController
   };
 
   const startRun = () => {
-    endRun();
     const clock = createPausableClock();
     const current = { abort: new AbortController(), clock, cursor: makeCursor(clock) };
     run = current;
@@ -137,6 +169,9 @@ export function createDemoController(options: ControllerOptions): DemoController
     };
     const context = {
       root,
+      caption: (caption: DemoCaption) => {
+        if (run === current && !current.abort.signal.aborted) onCaption(caption);
+      },
       island,
       cursor: current.cursor,
       clock,
@@ -166,7 +201,7 @@ export function createDemoController(options: ControllerOptions): DemoController
 
   /** Starts the auto demo once the stage allows and the reader hasn't paused it. */
   const startWhenReady = () => {
-    if (mode === 'auto' && status === 'waiting' && stage.ready && !readerPaused) startRun();
+    if (status === 'waiting' && stage.ready && !readerPaused) startRun();
   };
 
   const onStage = (next: Stage) => {
@@ -175,17 +210,7 @@ export function createDemoController(options: ControllerOptions): DemoController
     startWhenReady();
   };
 
-  const onReaderInput = (event: Event) => {
-    if (!event.isTrusted) return;
-    // A finger or pen going down may be the start of a scroll; the click a tap ends in takes over.
-    if (
-      event instanceof PointerEvent &&
-      event.type === 'pointerdown' &&
-      TOUCHLIKE.has(event.pointerType)
-    ) {
-      return;
-    }
-    if (event.target instanceof Element && event.target.closest(`[${CONTROL_ATTRIBUTE}]`)) return;
+  const onReaderInput = () => {
     if (status !== 'waiting' && status !== 'playing' && status !== 'paused') return;
     endRun();
     scripted = false;
@@ -194,21 +219,15 @@ export function createDemoController(options: ControllerOptions): DemoController
     setStatus('done', true);
   };
 
-  if (mode === 'auto' && !played) {
+  if (!played) {
     handlers().reset();
     scripted = true;
   }
-  const stopWatching = watchStage(root, onStage);
-  for (const type of TAKEOVER_EVENTS) root.addEventListener(type, onReaderInput, { capture: true });
+  const stopWatching = watchStage(watched, onStage);
+  const stopReaderInput = watchReaderInput(root, onReaderInput);
 
   return {
     play() {
-      if (status === 'ready') {
-        handlers().reset();
-        scripted = true;
-        startRun();
-        return;
-      }
       if (!readerPaused) return;
       readerPaused = false;
       if (status === 'paused') setStatus(run ? 'playing' : 'waiting');
@@ -230,9 +249,7 @@ export function createDemoController(options: ControllerOptions): DemoController
     },
     dispose() {
       stopWatching();
-      for (const type of TAKEOVER_EVENTS) {
-        root.removeEventListener(type, onReaderInput, { capture: true });
-      }
+      stopReaderInput();
       endRun();
       if (scripted) handlers().showEnd();
       scripted = false;
