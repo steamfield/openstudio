@@ -77,8 +77,6 @@ export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
   click({ role: 'button', name: partTargetName.axis(REFINE_AXIS) }),
   settle(),
-  type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE, {
-    caption: 'Axis title',
-  }),
+  type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE),
   settle(),
 ];

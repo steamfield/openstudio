@@ -22,11 +22,14 @@ import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
   browserMatches,
+  currentCaption,
+  finishDockedRun,
   holdClock,
   playUntil,
   preferReducedMotion,
   recordBarCaptions,
   region,
+  stageOffset,
   walkScript,
 } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
@@ -467,36 +470,6 @@ describe('the refine demo', () => {
   });
 });
 
-/** Reads the bar's current visible caption and releases its observer. */
-function currentCaption(bar: Locator): string | undefined {
-  const recorded = recordBarCaptions(bar);
-  const caption = recorded.captions()[0];
-  recorded.stop();
-  return caption;
-}
-
-/** Advances a coarse player's held clock without batching two typed characters. */
-async function finishDockedRun(island: Locator): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        await new Promise(requestAnimationFrame);
-        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
-      },
-      { interval: 0 },
-    )
-    .toBe(true);
-}
-
-/** The stage's top inside the island, independent of page scroll. */
-function stageOffset(island: Locator): number {
-  return Math.round(
-    island.getByLabelText('Chart stage', { exact: true }).element().getBoundingClientRect().top -
-      island.element().getBoundingClientRect().top,
-  );
-}
-
 /** Each named target covers the drawn text or series it selects. */
 function targetsCoverParts(island: Locator, title: string) {
   const chart = chartTitled(island, title);
@@ -568,12 +541,19 @@ describe('the stacked refine desk', () => {
     if (width === 375) {
       await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
       await expect
-        .element(
-          island
-            .getByLabelText('Chart stage', { exact: true })
-            .getByRole('group', { name: 'Demo controls' }),
+        .element(panel.getByRole('group', { name: 'Demo controls' }))
+        .not.toBeInTheDocument();
+      await expect
+        .poll(
+          () =>
+            Math.round(bar.element().getBoundingClientRect().top) -
+            Math.round(
+              chartSvg(
+                island.getByRole('img', { name: /^Line chart showing/ }).element(),
+              ).getBoundingClientRect().bottom,
+            ),
         )
-        .toBeVisible();
+        .toBe(0);
       await expect
         .element(panel.getByRole('button', { name: 'Pause demo' }))
         .not.toBeInTheDocument();
@@ -594,15 +574,39 @@ describe('the stacked refine desk', () => {
       await expect.element(bar).not.toBeInTheDocument();
       await expect.element(panel.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     } else {
+      await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible();
       await expect
-        .element(
-          island
-            .getByLabelText('Chart stage', { exact: true })
-            .getByRole('group', { name: 'Demo controls' })
-            .getByRole('button', { name: 'Replay demo' }),
+        .element(panel.getByRole('group', { name: 'Demo controls' }))
+        .not.toBeInTheDocument();
+      await expect
+        .poll(
+          () =>
+            Math.round(bar.element().getBoundingClientRect().top) -
+            Math.round(
+              chartSvg(
+                island.getByRole('img', { name: /^Line chart showing/ }).element(),
+              ).getBoundingClientRect().bottom,
+            ),
         )
-        .toBeVisible();
+        .toBe(0);
     }
+  });
+
+  it('joins the bar to the wide chart at 768px while docked', async () => {
+    await page.viewport(768, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Wide dock" />);
+    const island = region('Wide dock');
+    await finishDockedRun(island);
+    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    expect({
+      height: Math.round(chartSvg(chart.element()).getBoundingClientRect().height),
+      gap:
+        Math.round(bar.element().getBoundingClientRect().top) -
+        Math.round(chartSvg(chart.element()).getBoundingClientRect().bottom),
+    }).toEqual({ height: REFINE_CHART_SIZES.drawn.wide, gap: 0 });
   });
 
   it('shows every caption in order with one stage origin through the full run, then clears the caption', async () => {
@@ -613,6 +617,7 @@ describe('the stacked refine desk', () => {
     const island = region('Captions');
     const bar = island.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeVisible();
+    await expect.element(island.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
     const recorded = recordBarCaptions(bar);
     const origin = stageOffset(island);
     const offsets = new Set([origin]);
@@ -629,10 +634,10 @@ describe('the stacked refine desk', () => {
       'Title: ',
       ...Array.from(REFINE_TITLE, (_, index) => `Title: ${REFINE_TITLE.slice(0, index + 1)}`),
       'Select the vertical axis',
-      'Axis title: ',
+      'Y axis title: ',
       ...Array.from(
         REFINE_AXIS_TITLE,
-        (_, index) => `Axis title: ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
+        (_, index) => `Y axis title: ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
       ),
       '',
     ]);
@@ -651,9 +656,9 @@ describe('the stacked refine desk', () => {
       </div>,
     );
     const island = region('Visibility');
-    const stage = island.getByLabelText('Chart stage', { exact: true });
+    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
     await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
-    const box = stage.element().getBoundingClientRect();
+    const box = chartSvg(chartImage.element()).getBoundingClientRect();
     window.scrollTo({ top: window.scrollY + box.top + box.height * 0.6, behavior: 'instant' });
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
@@ -665,11 +670,17 @@ describe('the stacked refine desk', () => {
       undo: 'Nothing to undo yet',
     });
     await expect.element(island.getByRole('button', { name: 'Nothing to undo yet' })).toBeVisible();
-    const before = stage.element().getBoundingClientRect();
+    const before = chartSvg(chartImage.element()).getBoundingClientRect();
     expect(before.top).toBeLessThan(0);
     expect(before.bottom).toBeLessThan(before.height / 2);
+    // The watched block includes the bar as well as the chart.
+    const barHeight = island
+      .getByRole('group', { name: 'Demo controls' })
+      .element()
+      .getBoundingClientRect().height;
+    const halfStage = (before.height + barHeight) / 2;
     window.scrollTo({
-      top: window.scrollY + before.top - window.innerHeight + before.height / 2 + 2,
+      top: window.scrollY + before.top - window.innerHeight + halfStage + 2,
       behavior: 'instant',
     });
     await finishDockedRun(island);
@@ -686,10 +697,10 @@ describe('the stacked refine desk', () => {
       </div>,
     );
     const island = region('Thumb');
-    const stage = island.getByLabelText('Chart stage', { exact: true });
+    const chartImage = island.getByRole('img', { name: /^Line chart showing/ });
     await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
     window.scrollTo({
-      top: window.scrollY + stage.element().getBoundingClientRect().top - 240,
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
       behavior: 'instant',
     });
     const bar = island.getByRole('group', { name: 'Demo controls' });
@@ -699,6 +710,22 @@ describe('the stacked refine desk', () => {
         return currentCaption(bar);
       })
       .toBe('Select the title');
+    window.scrollTo({
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top,
+      behavior: 'instant',
+    });
+    await expect
+      .poll(
+        () =>
+          Math.round(bar.element().getBoundingClientRect().top) -
+          Math.round(chartSvg(chartImage.element()).getBoundingClientRect().bottom),
+      )
+      .toBe(0);
+    window.scrollTo({
+      top: window.scrollY + chartSvg(chartImage.element()).getBoundingClientRect().top - 240,
+      behavior: 'instant',
+    });
+    await expect.poll(() => Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
     expect({
       bottom: Math.round(bar.element().getBoundingClientRect().bottom),
       chartTop: Math.round(
@@ -718,7 +745,6 @@ describe('the stacked refine desk', () => {
     await render(<Island label="Targets" />);
     const island = region('Targets');
     await finishDockedRun(island);
-    const stage = island.getByLabelText('Chart stage', { exact: true });
     const target = island.getByRole('button', { name: 'Select the title', exact: true });
     const expectedTargets = [
       'Select the title',
@@ -733,14 +759,11 @@ describe('the stacked refine desk', () => {
     await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expectedTargets);
     const chart = chartTitled(island, REFINE_TITLE);
     const chartBox = chartSvg(chart.element()).getBoundingClientRect();
-    const barBox = stage
+    const barBox = island
       .getByRole('group', { name: 'Demo controls' })
       .element()
       .getBoundingClientRect();
-    expect({
-      sameTop: Math.round(chartBox.top - stage.element().getBoundingClientRect().top),
-      belowChart: barBox.top >= chartBox.bottom,
-    }).toEqual({ sameTop: 0, belowChart: true });
+    expect(barBox.top).toBeGreaterThanOrEqual(chartBox.bottom);
     (target.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
     await expect
@@ -779,11 +802,10 @@ describe('the stacked refine desk', () => {
     await render(<Island label="Failed" />);
     const island = region('Failed');
     await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true })).toBeVisible();
-    const stage = island.getByLabelText('Chart stage', { exact: true });
-    await expect.element(stage.getByRole('img')).toBeVisible();
+    await expect.element(island.getByRole('img')).toBeVisible();
     await expect
       .element(
-        stage
+        island
           .getByRole('group', { name: 'Demo controls' })
           .getByRole('button', { name: /^(Pause|Replay) demo$/ }),
       )
@@ -795,7 +817,7 @@ describe('the stacked refine desk', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Pause demo']);
     expect(
-      stage.getByRole('group', { name: 'Demo controls' }).element().getBoundingClientRect().top,
+      island.getByRole('group', { name: 'Demo controls' }).element().getBoundingClientRect().top,
     ).toBeGreaterThanOrEqual(
       island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true }).element().getBoundingClientRect()
         .bottom,

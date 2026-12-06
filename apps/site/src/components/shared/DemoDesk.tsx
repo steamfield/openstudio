@@ -67,7 +67,7 @@ export function DemoDesk({
     drawn && drawnHeight > 0
       ? {
           minHeight: drawnHeight,
-          '--demo-measured-height': player.docked ? `${drawnHeight}px` : undefined,
+          '--demo-measured-height': `${drawnHeight}px`,
         }
       : undefined;
   return (
@@ -75,7 +75,6 @@ export function DemoDesk({
       <div
         ref={stageRef}
         className="demo-stage"
-        {...(player.docked ? { role: 'graphics-document', 'aria-label': 'Chart stage' } : {})}
         data-docked={player.docked ? '' : undefined}
         style={stageStyle}
       >
