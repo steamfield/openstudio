@@ -979,6 +979,38 @@ function inspectorPosition(desk: Locator) {
 }
 
 describe('the pinned hero chart', () => {
+  test('at 375 by 812 compact grouped columns label only the highlighted series and none without a highlight', async () => {
+    const desk = await phoneDesk(375, 812);
+    await userEvent.click(desk.getByRole('tab', { name: 'Chart type' }));
+    scrollTabsTo(desk, 330);
+    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const values = () =>
+      pinnedDrawing()
+        .getByText(/^\$[\d,]+$/)
+        .elements()
+        .filter((label) => label.checkVisibility())
+        .map((label) => label.textContent);
+    await expect.poll(values).toEqual(['$280', '$386', '$470', '$514', '$574', '$638']);
+    const highlight = desk.getByRole('group', { name: 'Highlight' });
+    await userEvent.click(highlight.getByText('Amazon', { exact: true }));
+    await expect
+      .element(desk.getByRole('checkbox', { name: 'Highlight Amazon' }))
+      .not.toBeChecked();
+    await expect.poll(values).toEqual([]);
+    await userEvent.click(highlight.getByText('Apple', { exact: true }));
+    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Apple' })).toBeChecked();
+    await expect.poll(values).toEqual(['$268', '$296', '$378', '$387', '$387', '$396']);
+    await expect
+      .element(
+        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
+      )
+      .toBeVisible();
+    await pinnedChart().screenshot({ path: '../../../../../../.vitest/hero-seven-labels.png' });
+  });
+
   test('page.viewport stands in for a keyboard settling around a low focused Title, then leaves manual scrolling alone', async () => {
     const desk = await phoneDesk(375, 844);
     const field = desk.getByRole('textbox', { name: 'Title' });
