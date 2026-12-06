@@ -64,7 +64,7 @@ function focus(element: Element) {
   if (!(element instanceof HTMLElement)) throw new TypeError('Expected an HTML control.');
   element.focus();
 }
-function readerControl<State>(view: DemoView<State>): Element {
+function readerControl<State>(view: DemoView<State>, pointer: boolean): Element {
   const controls = ['textbox', 'button', 'radio', 'slider', 'checkbox', 'link'].flatMap((role) =>
     view.root.getByRole(role).elements(),
   );
@@ -72,7 +72,8 @@ function readerControl<State>(view: DemoView<State>): Element {
     (element) =>
       element instanceof HTMLElement &&
       !element.closest('[data-demo-control]') &&
-      !element.hasAttribute('disabled'),
+      !element.hasAttribute('disabled') &&
+      (!pointer || getComputedStyle(element).pointerEvents !== 'none'),
   );
   if (!control) throw new Error('The demo needs a live reader control for takeover.');
   return control;
@@ -245,7 +246,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
         else await press(view, 'Play');
         await expect.element(pointer(view)).toBeVisible();
-        const live = readerControl(view);
+        const live = readerControl(view, takeover === 'click');
         if (takeover === 'key') {
           focus(live);
           await userEvent.keyboard('{Shift}');
@@ -274,12 +275,35 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         navigations: string[] = [],
         downloads: string[] = [];
       const scrolls: { x: number; y: number }[] = [];
-      const focused = () =>
-        focusMoves.push(
-          document.activeElement?.getAttribute('aria-label') ??
-            document.activeElement?.tagName ??
-            '',
-        );
+      const batch: Element[] = [];
+      const focused = () => {
+        const target = document.activeElement;
+        if (!target) return;
+        batch.push(target);
+        if (batch.length !== 1) return;
+        queueMicrotask(() => {
+          // OpenChart.select focuses its SVG before withoutFocusMove restores
+          // the reader's control synchronously. Permit only those exact pairs.
+          const chartSvgs = view.root
+            .getByRole('img')
+            .elements()
+            .map((image) => image.closest('svg'));
+          for (let index = 0; index < batch.length; index += 1) {
+            const element = batch[index];
+            if (
+              element instanceof SVGElement &&
+              chartSvgs.includes(element.closest('svg')) &&
+              batch[index + 1] === active &&
+              document.activeElement === active
+            ) {
+              index += 1;
+              continue;
+            }
+            focusMoves.push(element.getAttribute('aria-label') ?? element.tagName);
+          }
+          batch.length = 0;
+        });
+      };
       const clicked = (event: MouseEvent) => {
         const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
         if (anchor && !event.defaultPrevented) navigations.push(anchor.getAttribute('href') ?? '');

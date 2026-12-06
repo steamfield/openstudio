@@ -166,6 +166,9 @@ function StateIsland({ draftUndo = false }: { draftUndo?: boolean }) {
       >
         Unknown field
       </button>
+      <button type="button" onClick={project.clearDraft}>
+        Clear draft
+      </button>
       <button type="button" onClick={project.undo}>
         Undo
       </button>
@@ -390,4 +393,21 @@ it('field calls preview and commit using the note id in the latest committed pro
   expect(snapshot()).toEqual(expected);
   await userEvent.keyboard('{Enter}');
   expect(snapshot()).toEqual({ ...expected, undo: 'Edit the note “Note”' });
+});
+
+it('clears a draft and refusal without changing the committed project or Undo label', async () => {
+  await render(<StateIsland />);
+  const committed = snapshot();
+  const field = root().getByRole('textbox', { name: 'Title', exact: true });
+  await field.fill('Preview only');
+  expect(snapshot()).toEqual({ ...committed, title: 'Preview only' });
+  await click('Refuse');
+  await expect
+    .element(root().getByLabelText('Refusal'))
+    .toHaveTextContent('“key” must be one of title, subtitle, source, byline, footer.');
+  await click('Clear draft');
+  expect(snapshot()).toEqual(committed);
+  await expect.element(field).toHaveValue('Finished');
+  await expect.element(root().getByLabelText('Draft')).toHaveTextContent('null');
+  await expect.element(root().getByLabelText('Refusal')).toHaveTextContent('No refusal');
 });

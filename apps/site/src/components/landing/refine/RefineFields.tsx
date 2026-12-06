@@ -3,7 +3,8 @@
  * editor's own labels: the Title field for the title, the axis title for an
  * axis, and Highlight for a series. The island owns every value.
  */
-import { DraftField } from '../../../demo';
+import { CheckRow, DraftField } from '../../../demo';
+import './refine-fields.css';
 import { refineCopy } from '../../../landing/refine';
 import { highlightedSeries, titleOf } from '../../../lib/studio-data';
 import type { StudioProject } from '../../../lib/studio-demo';
@@ -52,7 +53,7 @@ export function RefineFields({
   const field = textFieldOf(selected);
   const typed = draft && draft.field === field ? draft.text : null;
   return (
-    <div className="demo-fields">
+    <div className="demo-fields refine-fields">
       <h3 className="demo-part">{partHeading(selected)}</h3>
       {field && selected.kind !== 'series' ? (
         <DraftField
@@ -70,17 +71,16 @@ export function RefineFields({
           onCommit={(text) => onCommit(field, text)}
         />
       ) : null}
-      {selected.kind === 'series' && stacked ? <span className="demo-label">Highlight</span> : null}
       {selected.kind === 'series' ? (
-        <button
-          type="button"
-          className="demo-option"
-          aria-pressed={highlightedSeries(project).includes(selected.name)}
-          disabled={disabled}
-          onClick={() => onHighlight(selected.name)}
-        >
-          {refineCopy.highlight(selected.name)}
-        </button>
+        <div className="demo-field">
+          {stacked ? <span className="demo-label">Highlight</span> : null}
+          <CheckRow
+            series={selected.name}
+            checked={highlightedSeries(project).includes(selected.name)}
+            inert={disabled}
+            onChange={() => onHighlight(selected.name)}
+          />
+        </div>
       ) : null}
     </div>
   );

@@ -14,6 +14,18 @@ export type DemoEntry = {
 
 const entries: readonly DemoEntry[] = [
   {
+    id: 'landing/refine',
+    kind: 'landing',
+    island: 'RefineDemo',
+    meta: async () => (await import('../landing/refine')).meta,
+  },
+  {
+    id: 'landing/annotate',
+    kind: 'landing',
+    island: 'AnnotateDemo',
+    meta: async () => (await import('../landing/annotate')).meta,
+  },
+  {
     id: 'landing/tables',
     kind: 'landing',
     meta: () => import('../landing/tables').then((module) => module.tablesMeta),

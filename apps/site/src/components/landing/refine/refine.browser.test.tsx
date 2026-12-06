@@ -15,10 +15,12 @@ import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   COARSE_POINTER_QUERY,
+  demoEntry,
   demoStills,
   LIVE_UNAVAILABLE_TEXT,
   PINNED_KEYBOARD_SETTLE_MS,
 } from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
   currentCaption,
@@ -38,6 +40,8 @@ import {
   REFINE_SCRIPT,
   REFINE_TITLE,
 } from '../../../landing/refine';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
@@ -97,9 +101,9 @@ function panelOf(island: Locator) {
         return `${field.labels?.[0]?.textContent}: ${field.value}`;
       }),
     pressed: panel
-      .getByRole('button', { pressed: true })
+      .getByRole('checkbox', { checked: true })
       .elements()
-      .map((button) => button.textContent),
+      .map((checkbox) => checkbox.getAttribute('aria-label')),
     undo: island.getByRole('button', { name: /^(Undo:|Nothing to undo)/ }).element().textContent,
   };
 }
@@ -281,7 +285,7 @@ describe('the refine demo', () => {
       })
       .toBe('Renewables');
     await expect
-      .element(island.getByRole('button', { name: 'Highlight Renewables', pressed: true }))
+      .element(island.getByRole('checkbox', { name: 'Highlight Renewables', checked: true }))
       .toBeVisible();
     expect(panelOf(island)).toEqual({
       heading: 'Renewables',
@@ -289,7 +293,10 @@ describe('the refine demo', () => {
       pressed: ['Highlight Renewables'],
       undo: AXIS_LABEL,
     });
-    await island.getByRole('button', { name: 'Highlight Renewables' }).click();
+    const highlight = island.getByRole('checkbox', { name: 'Highlight Renewables' }).element();
+    if (!(highlight instanceof HTMLInputElement) || !highlight.labels?.[0])
+      throw new Error('Missing Highlight label');
+    await userEvent.click(highlight.labels[0]);
     expect(panelOf(island)).toEqual({
       heading: 'Renewables',
       fields: [],
@@ -298,7 +305,7 @@ describe('the refine demo', () => {
     });
     await island.getByRole('button', { name: 'Undo: Turn off highlight' }).click();
     await expect
-      .element(island.getByRole('button', { name: 'Highlight Renewables', pressed: true }))
+      .element(island.getByRole('checkbox', { name: 'Highlight Renewables', checked: true }))
       .toBeVisible();
     expect(
       island
@@ -1137,4 +1144,94 @@ describe('the pinned refine fields', () => {
     expect(gap()).toBe(neverMountedGap);
     expect(fieldGap()).toBe(neverMountedFieldGap);
   });
+});
+
+/** The contract reads the same fields and drawing name in SSR and live output. */
+function contractRead(island: Locator) {
+  return {
+    panel: panelOf(island),
+    chart: island
+      .getByRole('img', { name: /^Line chart showing/ })
+      .element()
+      .getAttribute('aria-label'),
+  };
+}
+function contractServer() {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<Island label="Contract server" />);
+  document.body.append(container);
+  try {
+    return contractRead(region('Contract server'));
+  } finally {
+    container.remove();
+  }
+}
+describeDemo(demoEntry('landing/refine'), {
+  script: REFINE_SCRIPT,
+  server: contractServer,
+  edited: (before) => ({
+    ...before,
+    panel: {
+      heading: 'Title',
+      fields: ['Title: Reader title'],
+      pressed: [],
+      undo: 'Undo: Set the title to “Reader title”',
+    },
+    chart: lineChartName('Reader title'),
+  }),
+  render: async () => {
+    const rendered = await render(<Island label="Contract" />);
+    const root = region('Contract');
+    await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    // Before selection this panel has only keyboard proxies; wait for its first editable field.
+    await expect.element(root.getByRole('textbox')).toBeVisible();
+    return {
+      root,
+      read: () => contractRead(root),
+      reset: async () => {
+        const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
+        while (!undo.element().hasAttribute('disabled')) await undo.click();
+      },
+      edit: async () => {
+        const title = root.getByRole('button', { name: 'Select the title', exact: true });
+        title.element().focus();
+        await userEvent.keyboard('{Enter}');
+        await root.getByRole('textbox', { name: 'Title', exact: true }).fill('Reader title');
+        await userEvent.keyboard('{Enter}');
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+it('reports reader takeover for landing/refine', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_refine_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(<Island label="Analytics" />);
+  const root = region('Analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  const target = root.getByRole('button', { name: 'Select the title' });
+  await expect.element(target).toBeInTheDocument();
+  target.element().focus();
+  await userEvent.keyboard('{Shift}');
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(
+    sdk.calls.filter(
+      (call) =>
+        call[1] === 'demo_interacted' &&
+        typeof call[2] === 'object' &&
+        call[2] !== null &&
+        'action' in call[2] &&
+        call[2].action === 'takeover',
+    ),
+  ).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/refine', page: location.pathname, action: 'takeover' },
+    ],
+  ]);
 });

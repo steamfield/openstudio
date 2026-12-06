@@ -14,18 +14,18 @@
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  bindField,
   COARSE_POINTER_QUERY,
   DemoDesk,
   type DemoHandlers,
   type PartTarget,
   STACKED_QUERY,
-  undoLabel,
   useDemo,
+  useDemoProject,
   useHydrated,
   useLiveChart,
   useMeasuredStage,
   useMediaQuery,
-  useMotionTools,
   WIDE_STACK_QUERY,
 } from '../../../demo';
 import {
@@ -35,15 +35,39 @@ import {
   ANNOTATE_SERIES,
   annotateCopy,
   annotateTargetName,
+  NOTE_DROP,
 } from '../../../landing/annotate';
+import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
 import { highlightedSeries, seriesNames } from '../../../lib/studio-data';
-import { sampleProject, specFor } from '../../../lib/studio-demo';
+import {
+  demoContext,
+  type OperationCall,
+  runOperation,
+  type StudioProject,
+  sampleProject,
+  specFor,
+} from '../../../lib/studio-demo';
 import { AnnotateFields } from './AnnotateFields';
-import { noteOf } from './annotate-states';
+import {
+  ADD_NOTE_CALL,
+  annotateContext,
+  annotateEnd,
+  annotateStart,
+  highlightCall,
+  noteMoveCall,
+  noteOf,
+  noteTextCall,
+} from './annotate-states';
 import { type AnnotateBoxes, measureAnnotateTargets, pointTargetSize } from './annotate-targets';
 import { compactSpec } from './compact-spec';
-import { useAnnotateState } from './use-annotate-state';
-import { useNoteDrag } from './use-note-drag';
+
+function fieldCall(project: StudioProject, key: string, text: string): OperationCall | null {
+  const note = noteOf(project);
+  return key === 'note' && note ? noteTextCall(note.id, text) : null;
+}
+function fieldValue(project: StudioProject, key: string): string | undefined {
+  return key === 'note' ? noteOf(project)?.text : undefined;
+}
 
 /** The companies, in the sample's order. */
 const SERIES = seriesNames(sampleProject(ANNOTATE_SAMPLE));
@@ -62,9 +86,29 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
   const docked = useMediaQuery(STACKED_QUERY, false);
   const wideStack = useMediaQuery(WIDE_STACK_QUERY, false);
   const pointSize = pointTargetSize(useMediaQuery(COARSE_POINTER_QUERY, false));
-  const tools = useMotionTools('the annotate demo');
-  const annotate = useAnnotateState();
-  const { history, draft, refusal } = annotate.state;
+  const canvasContext = useRef(demoContext('annotate-canvas'));
+  const annotate = useDemoProject({
+    start: () => annotateStart().history.project,
+    end: () => annotateEnd().history,
+    context: annotateContext,
+    fieldCall,
+    fieldValue,
+  });
+  const { history, refusal } = annotate;
+  const draft = annotate.draftValue?.text ?? null;
+  const highlight = (series: string, toggle = false) =>
+    annotate.apply((project) => {
+      const highlighted = highlightedSeries(project);
+      const alone = highlighted.length === 1 && highlighted[0] === series;
+      return alone ? (toggle ? highlightCall(null) : null) : highlightCall(series);
+    });
+  const addNote = () => annotate.apply((project) => (noteOf(project) ? null : ADD_NOTE_CALL));
+  const dropNote = (offset: NoteOffset) =>
+    annotate.apply((project) => {
+      const note = noteOf(project);
+      if (!note || (note.offset.dx === offset.dx && note.offset.dy === offset.dy)) return null;
+      return noteMoveCall(project, note.id, offset);
+    });
   const note = noteOf(history.project);
   const spec = useMemo(
     () => specFor(history.project, wideStack ? { chromeLayout: 'subtract' } : {}),
@@ -83,9 +127,12 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     interaction: 'edit',
     label: 'annotate',
     onSelect: (element) => {
-      if (element.type === 'series' && element.series !== null) annotate.highlight(element.series);
+      if (element.type === 'series' && element.series !== null) highlight(element.series);
     },
-    onEdit: annotate.canvasEdit,
+    onEdit: (transaction) =>
+      annotate.apply((project) =>
+        canvasEditCall(project, transaction, canvasContext.current.newId),
+      ),
   });
   const { chart, draws } = live;
 
@@ -104,35 +151,118 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
     {},
   );
 
+  // Automatic note placement has no authored offset. Compare it with an
+  // immediate zero-offset draw, as the old drag did, before measuring travel.
+  const dragOrigin = useRef<{
+    project: StudioProject;
+    id: string;
+    from: NoteOffset;
+    scale: number;
+  } | null>(null);
+  const dragOffset = useRef<NoteOffset | null>(null);
+  const measuredProject = useRef<StudioProject | null>(null);
+  const prepareDrag = () => {
+    const mounted = chart.current;
+    const host = hostRef.current;
+    const project = latestProject.current;
+    const note = noteOf(project);
+    if (!mounted || !host || !note) return;
+    const noteElement = () =>
+      host.querySelector(`.oc-annotation-text[data-annotation-id="${CSS.escape(note.id)}"]`);
+    const before = noteElement()?.getBoundingClientRect();
+    if (!before) return;
+    const zero = runOperation(
+      project,
+      noteMoveCall(project, note.id, { dx: 0, dy: 0 }),
+      demoContext('preview'),
+    );
+    if (!zero.ok) throw new Error(zero.message);
+    mounted.update({
+      ...specFor(zero.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+      animation: false,
+    });
+    const after = noteElement()?.getBoundingClientRect();
+    const svg = host.querySelector('svg');
+    const scale = svg?.viewBox.baseVal.width
+      ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+      : 1;
+    const from =
+      before && after
+        ? { dx: (before.left - after.left) / scale, dy: (before.top - after.top) / scale }
+        : note.offset;
+    mounted.update({
+      ...specFor(project, wideStack ? { chromeLayout: 'subtract' } : {}),
+      animation: false,
+    });
+    measuredProject.current = project;
+    dragOrigin.current = { project, id: note.id, from, scale };
+    host.dataset.noteDropX = String((NOTE_DROP.dx - from.dx) * scale);
+    host.dataset.noteDropY = String((NOTE_DROP.dy - from.dy) * scale);
+  };
+  const clearDrag = () => {
+    dragOrigin.current = null;
+    dragOffset.current = null;
+  };
+  useLayoutEffect(() => {
+    if (live.state === 'drawn' && measuredProject.current !== history.project && note) {
+      prepareDrag();
+      measure();
+    }
+  });
   const handlers: DemoHandlers = {
     reset: () => {
-      drag.cancel();
+      clearDrag();
+      canvasContext.current = demoContext('annotate-canvas');
       annotate.reset();
     },
     showEnd: () => {
-      drag.cancel();
+      clearDrag();
+      canvasContext.current = demoContext('annotate-canvas');
       annotate.showEnd();
     },
-    type: ({ text, complete }) => {
-      if (complete) annotate.commitText(text);
-      else annotate.draft(text);
+    type: bindField(annotate, (element) => element.dataset.field ?? null),
+    drag: ({ x, y, complete }) => {
+      const origin = dragOrigin.current;
+      if (!origin) return;
+      const offset = {
+        dx: origin.from.dx + x / origin.scale,
+        dy: origin.from.dy + y / origin.scale,
+      };
+      dragOffset.current = offset;
+      if (complete) {
+        dropNote({ dx: Math.round(offset.dx), dy: Math.round(offset.dy) });
+        clearDrag();
+      } else {
+        const moved = runOperation(
+          origin.project,
+          noteMoveCall(origin.project, origin.id, offset),
+          demoContext('preview'),
+        );
+        if (!moved.ok) throw new Error(moved.message);
+        chart.current?.update({
+          ...specFor(moved.project, wideStack ? { chromeLayout: 'subtract' } : {}),
+          animation: false,
+        });
+      }
     },
     settle: async () => {
-      await drag.whenIdle();
+      await live.settle();
+      prepareDrag();
       await live.settle();
       flushSync(measure);
     },
   };
   const player = useDemo(rootRef, ANNOTATE_SCRIPT, handlers, {
     label: 'annotate',
+    id: 'landing/annotate',
     dock: { stageRef, docked },
   });
-  const drag = useNoteDrag({
-    chart,
-    host: hostRef,
-    tools,
-    player,
-    onDrop: annotate.dropNote,
+  useLayoutEffect(() => {
+    if (player.status === 'playing' || player.status === 'paused' || !dragOffset.current) return;
+    // A reader taking over drops the note where the runner stopped.
+    const offset = dragOffset.current;
+    clearDrag();
+    dropNote({ dx: Math.round(offset.dx), dy: Math.round(offset.dy) });
   });
 
   const targets: PartTarget[] = [];
@@ -141,7 +271,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       id: 'line',
       name: annotateTargetName.highlight(ANNOTATE_SERIES),
       box: boxes.line,
-      onPress: () => annotate.highlight(ANNOTATE_SERIES),
+      onPress: () => highlight(ANNOTATE_SERIES),
     });
   }
   if (boxes.point && !note) {
@@ -149,7 +279,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       id: 'point',
       name: annotateTargetName.point(ANNOTATE_SERIES),
       box: boxes.point,
-      onPress: annotate.addNote,
+      onPress: addNote,
       pressable: true,
     });
   }
@@ -158,7 +288,7 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       id: 'note',
       name: annotateTargetName.note,
       box: boxes.note,
-      onPress: () => drag.start(history.project),
+      onPress: () => dropNote(NOTE_DROP),
     });
   }
 
@@ -183,12 +313,15 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
           refusal={refusal}
           disabled={!hydrated}
           stacked={docked}
-          onHighlight={annotate.toggleHighlight}
-          onDraft={annotate.draft}
-          onCommit={annotate.commitText}
+          onHighlight={(series) => highlight(series, true)}
+          onDraft={(text) => annotate.draft('note', text)}
+          onCommit={(text) => {
+            annotate.draft('note', text);
+            annotate.commit('note');
+          }}
         />
       }
-      undoLabel={undoLabel(history)}
+      undoLabel={annotate.undoLabel}
       onUndo={annotate.undo}
       player={player}
     >

@@ -7,6 +7,7 @@
  */
 import { expect, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
+import { loadMotionTools } from '../../scripts/motion/register';
 import {
   compileScript,
   type DemoScript,
@@ -121,9 +122,14 @@ export function holdClock({
   const timeouts = ['setTimeout', 'clearTimeout'] as const;
   const frameClock = ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
   vi.useFakeTimers({ toFake: frames ? [...timeouts, ...frameClock] : [...timeouts] });
-  onTestFinished(() => {
+  onTestFinished(async () => {
     vi.useRealTimers();
     playbackBudgetMs = 60_000;
+    if (frames) {
+      const { gsap } = await loadMotionTools();
+      gsap.ticker.sleep();
+      gsap.ticker.wake();
+    }
   });
 }
 
@@ -216,6 +222,26 @@ export async function walkScript(
       const element = await resolved(root, step.target);
       elements.push(element);
       await press(element);
+    } else if (step.kind === 'drag') {
+      const element = await resolved(root, step.target);
+      elements.push(element);
+      element.scrollIntoView({ block: 'center' });
+      const by = typeof step.by === 'function' ? step.by(element) : step.by;
+      const box = element.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      // Chart proxies let the mouse through to the renderer's real drag target.
+      const hit = document.elementFromPoint(x, y);
+      const source = hit && !element.contains(hit) ? hit : element;
+      const origin = source.getBoundingClientRect();
+      const destination =
+        source instanceof SVGElement ? (source.ownerSVGElement ?? source) : source;
+      const destinationBox = destination.getBoundingClientRect();
+      await userEvent.dragAndDrop(source, destination, {
+        sourcePosition: { x: x - origin.left, y: y - origin.top },
+        targetPosition: { x: x - destinationBox.left + by.x, y: y - destinationBox.top + by.y },
+        steps: 12,
+      });
     } else if (step.kind === 'type') {
       const element = await resolved(root, step.target);
       elements.push(element);

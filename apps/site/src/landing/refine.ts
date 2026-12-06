@@ -71,12 +71,15 @@ export const partTargetName = {
  */
 export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: partTargetName.title }),
+  click({ role: 'button', name: partTargetName.title, proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.titleField }, REFINE_TITLE),
   settle(),
-  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS) }),
+  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS), proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE),
   settle(),
 ];
+
+/** Registry metadata for the landing demo’s implicit chapter. */
+export const meta = { title: 'Refine', chapters: [] };

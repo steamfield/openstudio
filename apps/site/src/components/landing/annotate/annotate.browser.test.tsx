@@ -11,7 +11,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { COARSE_POINTER_QUERY, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
+import { COARSE_POINTER_QUERY, demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
   currentCaption,
@@ -31,6 +32,8 @@ import {
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
@@ -67,9 +70,11 @@ function panelOf(island: Locator) {
   const panel = island.getByRole('region', { name: 'Annotate' });
   return {
     pressed: panel
-      .getByRole('button', { pressed: true })
+      .getByRole('checkbox', { checked: true })
       .elements()
-      .map((button) => button.textContent),
+      .map((checkbox) =>
+        checkbox instanceof HTMLInputElement ? checkbox.labels?.[0]?.textContent : null,
+      ),
     fields: panel
       .getByRole('textbox')
       .elements()
@@ -122,7 +127,7 @@ describe('the annotate demo', () => {
     const walked = await walkScript(island.element() as HTMLElement, ANNOTATE_SCRIPT);
     expect(walked).toHaveLength(scriptTargets(ANNOTATE_SCRIPT).length);
     expect(walked.map((element) => element.localName)).toEqual([
-      'button',
+      'input',
       'button',
       'input',
       'button',
@@ -757,7 +762,7 @@ describe('the pinned annotate fields', () => {
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
     await island
       .getByRole('group', { name: 'Highlight' })
-      .getByRole('button', { name: 'Apple', exact: true })
+      .getByText('Apple', { exact: true })
       .click();
     await expect.element(pinnedDrawing().getByText('Apple', { exact: true })).toBeVisible();
     await expect
@@ -814,4 +819,118 @@ describe('the pinned annotate fields', () => {
         .toBeInTheDocument();
     }
   });
+});
+
+/** The contract reads the same fields and drawing name in SSR and live output. */
+function contractRead(island: Locator) {
+  return {
+    panel: panelOf(island),
+    chart: island
+      .getByRole('img', { name: /^Line chart showing/ })
+      .element()
+      .getAttribute('aria-label'),
+  };
+}
+function contractServer() {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(
+    <section aria-label="Contract server">
+      <AnnotateDemo>
+        <div
+          dangerouslySetInnerHTML={{
+            __html: staticSvg(annotateEnd().history.project, {
+              width: 880,
+              height: ANNOTATE_CHART_SIZES.drawn.wide,
+              idPrefix: 'contract-annotate',
+            }),
+          }}
+        />
+      </AnnotateDemo>
+    </section>,
+  );
+  document.body.append(container);
+  try {
+    return contractRead(region('Contract server'));
+  } finally {
+    container.remove();
+  }
+}
+describeDemo(demoEntry('landing/annotate'), {
+  script: ANNOTATE_SCRIPT,
+  server: contractServer,
+  edited: (before) => ({
+    ...before,
+    panel: { ...before.panel, pressed: ['Apple'], undo: 'Undo: Highlight Apple' },
+  }),
+  act: async (step, root) => {
+    const element = root.element();
+    if (!(element instanceof HTMLElement)) throw new Error('Missing annotate root');
+    await walkScript(element, [step]);
+  },
+  render: async () => {
+    const rendered = await render(
+      <section aria-label="Contract">
+        <AnnotateDemo>
+          <div
+            dangerouslySetInnerHTML={{
+              __html: staticSvg(annotateEnd().history.project, {
+                width: 880,
+                height: ANNOTATE_CHART_SIZES.drawn.wide,
+                idPrefix: 'contract-annotate-live',
+              }),
+            }}
+          />
+        </AnnotateDemo>
+      </section>,
+    );
+    const root = region('Contract');
+    await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    return {
+      root,
+      read: () => contractRead(root),
+      reset: async () => {
+        const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
+        while (!undo.element().hasAttribute('disabled')) await undo.click();
+      },
+      edit: async () => {
+        await root
+          .getByRole('group', { name: 'Highlight', exact: true })
+          .getByText('Apple', { exact: true })
+          .click();
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+it('reports reader takeover for landing/annotate', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_annotate_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(<Island label="Analytics" />);
+  const root = region('Analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  const target = root.getByRole('button', { name: 'Add a note at Amazon’s 2024 value' });
+  await expect.element(target).toBeInTheDocument();
+  target.element().focus();
+  await userEvent.keyboard('{Shift}');
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(
+    sdk.calls.filter(
+      (call) =>
+        call[1] === 'demo_interacted' &&
+        typeof call[2] === 'object' &&
+        call[2] !== null &&
+        'action' in call[2] &&
+        call[2].action === 'takeover',
+    ),
+  ).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/annotate', page: location.pathname, action: 'takeover' },
+    ],
+  ]);
 });

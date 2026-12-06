@@ -105,6 +105,7 @@ export function useDemoProject(options: DemoProjectOptions) {
       }
       apply(call);
     },
+    clearDraft: () => update({ ...current.current, draft: null, refusal: null }),
     undo: () => {
       const before = current.current;
       const draft = before.draft;

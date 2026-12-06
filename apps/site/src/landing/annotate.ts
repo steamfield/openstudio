@@ -5,7 +5,7 @@
  * state from these, so they can't drift apart.
  */
 import type { ChartSizes } from '../demo/authoring';
-import { click, type DemoStep, settle, type } from '../demo/authoring';
+import { click, type DemoStep, drag, settle, type } from '../demo/authoring';
 import type { NoteOffset } from '../lib/studio-annotate';
 
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
@@ -46,7 +46,7 @@ export const NOTE_TEXT = '$638 billion, up 11%';
 export const NOTE_DROP: NoteOffset = { dx: -180, dy: -30 };
 
 /** How long the pointer's drag of the note takes, in milliseconds. */
-export const NOTE_DRAG_MS = 1400;
+export const NOTE_DRAG_MS = 900;
 
 /** The chart's source line. */
 export const ANNOTATE_SOURCE = {
@@ -78,15 +78,30 @@ export const annotateTargetName = {
  */
 export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: annotateTargetName.highlight(ANNOTATE_SERIES) }),
+  click({ role: 'checkbox', name: annotateTargetName.highlight(ANNOTATE_SERIES) }),
   settle(),
-  click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES) }),
+  click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES), proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: annotateCopy.textField }, NOTE_TEXT),
   settle(),
-  click(
-    { role: 'button', name: annotateTargetName.note },
+  drag(
+    { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
+    (element) => measureNoteDrop(element),
+    NOTE_DRAG_MS,
     { caption: 'Drag the note to open space' },
   ),
   settle(),
 ];
+
+/** Travel measured by the island against a zero-offset draw, in screen pixels. */
+export function measureNoteDrop(element: HTMLElement): { x: number; y: number } {
+  const host = element.closest('.demo-stage')?.querySelector<HTMLElement>('.demo-live');
+  const x = Number(host?.dataset.noteDropX);
+  const y = Number(host?.dataset.noteDropY);
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw new Error('The annotate note has no measured drop.');
+  return { x, y };
+}
+
+/** Registry metadata for the landing demo’s implicit chapter. */
+export const meta = { title: 'Annotate', chapters: [] };
