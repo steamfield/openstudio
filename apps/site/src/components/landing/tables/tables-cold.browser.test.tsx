@@ -57,13 +57,13 @@ it('waits for a cold renderer response before playing the table script', async (
     .toHaveValue('fossil');
   expect(recording.captions()).toEqual([
     '',
-    'Search: ',
-    'Search: f',
-    'Search: fo',
-    'Search: fos',
-    'Search: foss',
-    'Search: fossi',
-    'Search: fossil',
+    'Search',
+    'Search f',
+    'Search fo',
+    'Search fos',
+    'Search foss',
+    'Search fossi',
+    'Search fossil',
     'Sort by 2024',
     '',
   ]);
