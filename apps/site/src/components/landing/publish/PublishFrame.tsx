@@ -142,8 +142,9 @@ export function PublishFrame({
       )
       .join(', ')})`,
   };
-  // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that width.
-  const scaled = zoom < 1;
+  // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that
+  // width. Phone keeps the server's height where a narrow column zooms it slightly.
+  const scaled = zoom < 1 && width > narrowest.width;
   const scaledHeight = stacked && scaled ? preset?.height : undefined;
   const spec = useMemo(() => {
     const sized = specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) });

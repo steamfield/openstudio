@@ -212,7 +212,8 @@ async function expectStablePage(page: Page, reduced: boolean) {
   const timeline = await recordPage(page, reduced, (after, heights) => {
     expect(
       heights.flatMap(({ id, load, min, max }) =>
-        Math.abs(min - load) > 1 || Math.abs(max - load) > 1
+        // The publish frame is as tall as the preset it shows zoomed out, so it may shrink, never grow.
+        (id !== 'publish' && Math.abs(min - load) > 1) || Math.abs(max - load) > 1
           ? [{ section: id, shrink: min - load, grow: max - load }]
           : [],
       ),
