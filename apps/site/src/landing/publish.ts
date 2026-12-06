@@ -7,7 +7,7 @@
  * assembler. studio-export.test.ts checks the list against `embedFolder`'s output.
  */
 
-import { click, type DemoStep, drag, settle, wait } from '../components/shared/demo-pointer';
+import { click, type DemoStep, drag, settle, wait } from '../demo/authoring';
 
 /** Core's sample the section draws: the life-expectancy dot chart. */
 export const PUBLISH_SAMPLE = 'change';
@@ -97,3 +97,6 @@ export function publishScript(edge: boolean, endLabel: string): readonly DemoSte
   if (edge || endLabel === 'Desktop') return script;
   return [...script.slice(0, -2), click({ role: 'radio', name: endLabel }), settle()];
 }
+
+/** Registry metadata; landing scripts have one implicit chapter. */
+export const publishMeta = { title: 'Preview published widths', chapters: [] };

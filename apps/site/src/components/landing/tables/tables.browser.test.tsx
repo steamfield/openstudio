@@ -4,12 +4,14 @@
  * leaves the island to the reader as it loads; a coarse pointer runs the
  * player's beats automatically at the page's own pace.
  */
+
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { TABLES_SCRIPT } from '../../../landing/tables';
-import { staticSvg } from '../../../lib/studio-demo';
+import { COARSE_POINTER_QUERY, demoStills } from '../../../demo';
 import {
   browserMatches,
   holdClock,
@@ -19,10 +21,10 @@ import {
   region,
   rowsOf,
   walkScript,
-} from '../../../test/landing-demo';
-import { scriptTargets } from '../../../test/script-targets';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { demoStills } from '../../shared/demo-stills';
+} from '../../../demo/test/landing-demo';
+import { scriptTargets } from '../../../demo/test/script-targets';
+import { TABLES_SCRIPT } from '../../../landing/tables';
+import { staticSvg } from '../../../lib/studio-demo';
 import { TablesDemo } from './TablesDemo';
 import { END_PROJECT } from './table-states';
 
@@ -141,21 +143,19 @@ describe('the tables demo', () => {
     await playUntil(island.getByRole('button', { name: 'Replay demo' }));
     recording.stop();
     observer.disconnect();
-    // The header is pressed twice, while the bar shows the same chip throughout. Which typed
-    // prefixes reach the screen depends on how many characters a frame holds, so the prefixes
-    // may thin out but never arrive out of order; the playbar's own test pins every prefix.
-    const typed = ['f', 'fo', 'fos', 'foss', 'fossi'].map((text) => `Search ${text}`);
-    const captions = recording.captions();
-    expect(captions.filter((caption) => !typed.includes(caption))).toEqual([
+    // The header is pressed twice, while the bar shows the same chip throughout.
+    expect(recording.captions()).toEqual([
       '',
       'Search',
+      'Search f',
+      'Search fo',
+      'Search fos',
+      'Search foss',
+      'Search fossi',
       'Search fossil',
       'Sort by 2024',
       '',
     ]);
-    const prefixes = captions.filter((caption) => typed.includes(caption));
-    expect(prefixes).toEqual(typed.filter((caption) => prefixes.includes(caption)));
-    expect(captions.slice(2, 2 + prefixes.length)).toEqual(prefixes);
     expect([...new Set(offsets)]).toEqual([0]);
     expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
     await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'descending');
@@ -269,6 +269,7 @@ describe('the tables demo', () => {
         { interval: 0 },
       )
       .toBe(true);
+    expect(recording.captions().at(-1)).toBe('Search fo');
     island.getByRole('button', { name: 'Pause demo' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();

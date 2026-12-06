@@ -10,51 +10,50 @@
  * motion and before GSAP loads, is the script's end state, with the build-time
  * SVGs (children) on the paper until the live chart draws. The controls work for the reader before, during and after the script.
  */
+
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+  bindField,
+  DemoControl,
+  type DemoHandlers,
+  DemoPlaybar,
+  DemoPointer,
+  type DemoProjectOptions,
+  DemoStill,
+  type DemoTiming,
+  PHONE_QUERY,
+  PinnedChart,
+  StillNote,
+  useDemo,
+  useDemoProject,
+  useHydrated,
+  useLiveChart,
+  useMediaQuery,
+  usePinnedChartHeight,
+} from '../../../demo';
 import {
   DESK_PHONE_HEIGHT,
   DESK_SCRIPT,
   DESK_STILLS,
   type DeskChartType,
+  type DeskTabId,
 } from '../../../landing/desk';
 import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
-import { runOperation, specFor } from '../../../lib/studio-demo';
-import {
-  DemoControl,
-  type DemoHandlers,
-  DemoPlaybar,
-  DemoPointer,
-  type DemoTiming,
-  useDemoPointer,
-} from '../../shared/demo-pointer';
-import { PinnedChart, usePinnedChartHeight } from '../../shared/pinned-chart/PinnedChart';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { PHONE_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { compactSpec } from './compact-spec';
 import { DeskInspector } from './DeskInspector';
-import {
-  applyCall,
-  canUndo,
-  type DeskState,
-  endDesk,
-  hasTitleDraft,
-  isStartDesk,
-  startDesk,
-  titleCall,
-  undoLabel,
-  undoPress,
-} from './desk-state';
+import { endDesk, isStartDesk, startDesk, titleCall } from './desk-state';
 import { useDeskDocked } from './use-desk-docked';
 import './desk.css';
+
+const PROJECT_OPTIONS = {
+  start: () => startDesk().project,
+  end: endDesk,
+  context: () => demoContext('desk'),
+  fieldCall: (_project, key, text) => (key === 'title' ? titleCall(text) : null),
+  fieldValue: (project, key) => (key === 'title' ? titleOf(project) : undefined),
+  draftUndo: true,
+} satisfies DemoProjectOptions;
 
 const DESK_HEIGHTS: CSSProperties & {
   '--desk-phone-height': string;
@@ -86,13 +85,12 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const inspectorStyle: CSSProperties & { '--desk-pinned-chart-height': string } = {
     '--desk-pinned-chart-height': `${pinnedHeight}px`,
   };
-  const [state, setState] = useState<DeskState>(endDesk);
-  const { project, draft, context } = state;
-  const drafting = hasTitleDraft(state);
-  const spec = useMemo(() => {
-    const preview = drafting ? runOperation(project, titleCall(draft), context) : null;
-    return specFor(preview?.ok ? preview.project : project, { chromeLayout: 'subtract' });
-  }, [project, draft, context, drafting]);
+  const [tab, setTab] = useState<DeskTabId>('refine');
+  const [selecting, setSelecting] = useState(false);
+  const state = useDemoProject(PROJECT_OPTIONS);
+  const project = state.project;
+  const draft = state.draftValue?.text ?? titleOf(project);
+  const spec = useMemo(() => specFor(project, { chromeLayout: 'subtract' }), [project]);
   const phone = useMediaQuery(PHONE_QUERY, false);
   const mainSpec = useMemo(
     () => (phone ? compactSpec(spec, DESK_PHONE_HEIGHT) : spec),
@@ -107,23 +105,28 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     [docked, chart.state, spec, pinnedHeight],
   );
 
-  const commitTitle = (text: string) =>
-    setState((before) =>
-      text === titleOf(before.project)
-        ? { ...before, selecting: false }
-        : applyCall(before, titleCall(text)),
-    );
-
+  const typeTitle = bindField(state, (element) =>
+    element instanceof HTMLInputElement ? 'title' : null,
+  );
   const handlers: DemoHandlers = {
-    reset: () => setState(startDesk()),
-    showEnd: () => setState(endDesk()),
-    type: ({ text, complete }) => {
-      setState((before) => ({ ...before, draft: text, selecting: false }));
-      if (complete) commitTitle(text);
+    reset: () => {
+      state.reset();
+      setTab('chart-type');
+      setSelecting(false);
+    },
+    showEnd: () => {
+      state.showEnd();
+      setTab('refine');
+      setSelecting(false);
+    },
+    type: (typing) => {
+      setSelecting(false);
+      typeTitle(typing);
     },
     settle: chart.settle,
   };
-  const player = useDemoPointer(root as RefObject<HTMLElement | null>, DESK_SCRIPT, handlers, {
+  const player = useDemo(root, DESK_SCRIPT, handlers, {
+    id: 'landing/hero',
     label: 'hero desk',
     timing,
     dock: { stageRef: paper, docked, wholeIsland: true },
@@ -138,9 +141,9 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
     <div ref={root} className="desk" style={DESK_HEIGHTS}>
       <div ref={paper} className="desk-paper" data-motion-part>
         {showStill ? (
-          <div className="desk-still" data-state={isStartDesk(state.project) ? 'start' : 'end'}>
+          <DemoStill variant="desk" state={isStartDesk(state.history.project) ? 'start' : 'end'}>
             {children}
-          </div>
+          </DemoStill>
         ) : null}
         <div className="desk-chart-slot" data-drawn={chart.state === 'drawn' ? '' : undefined}>
           <div ref={host} className="desk-chart" />
@@ -155,37 +158,48 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
         inert={!hydrated}
       >
         <DeskInspector
-          tab={state.tab}
+          tab={tab}
           chartType={state.project.chartType}
-          draft={state.draft}
-          selecting={state.selecting}
+          draft={draft}
+          selecting={selecting}
           series={series}
           highlighted={highlighted}
           refusal={state.refusal}
-          undoLabel={undoLabel(state)}
-          canUndo={canUndo(state)}
+          undoLabel={state.undoLabel}
+          canUndo={state.undoLabel !== null}
           control={!player.docked ? <DemoControl player={player} className="desk-control" /> : null}
-          onTab={(tab) => setState((before) => ({ ...before, tab }))}
-          onChartType={(choice: DeskChartType) =>
-            setState((before) =>
-              applyCall(before, { name: 'chartType.choose', input: { type: choice.type } }),
-            )
-          }
-          onTitleClick={() => {
-            if (player.playing) setState((before) => ({ ...before, selecting: true }));
+          onTab={setTab}
+          onChartType={(choice: DeskChartType) => {
+            state.apply({ name: 'chartType.choose', input: { type: choice.type } });
+            setSelecting(false);
           }}
-          onDraft={(draft) => setState((before) => ({ ...before, draft, selecting: false }))}
-          onCommitTitle={() => commitTitle(state.draft)}
-          onHighlight={(name, on) =>
-            setState((before) => {
-              const current = highlightedSeries(before.project);
-              const values = seriesNames(before.project).filter((candidate) =>
+          onTitleClick={() => {
+            if (player.playing) setSelecting(true);
+          }}
+          onDraft={(text) => {
+            state.draft('title', text);
+            // Returning to the committed value leaves the previous Undo step available.
+            if (text === titleOf(state.history.project)) state.commit('title');
+            setSelecting(false);
+          }}
+          onCommitTitle={() => {
+            state.commit('title');
+            setSelecting(false);
+          }}
+          onHighlight={(name, on) => {
+            state.apply((project) => {
+              const current = highlightedSeries(project);
+              const values = seriesNames(project).filter((candidate) =>
                 candidate === name ? on : current.includes(candidate),
               );
-              return applyCall(before, { name: 'colors.setHighlight', input: { values } });
-            })
-          }
-          onUndo={() => setState(undoPress)}
+              return { name: 'colors.setHighlight', input: { values } };
+            });
+            setSelecting(false);
+          }}
+          onUndo={() => {
+            state.undo();
+            setSelecting(false);
+          }}
         />
       </div>
       <DemoPointer player={player} />

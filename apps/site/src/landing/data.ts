@@ -3,8 +3,8 @@
  * the `data` beat). The column types and suggested chart types come from core
  * at run time (src/lib/studio-data.ts); this module only says them in words.
  */
-import { click, type DemoStep, settle, type, wait } from '../components/shared/demo-pointer';
 import { site } from '../config';
+import { click, type DemoStep, settle, type, wait } from '../demo/authoring';
 import type { ColumnReading, FieldType, GalleryTypeId } from '../lib/studio-data';
 
 /** Seats won by each party in a fictional 300-seat parliament. Made up for the demo. */
@@ -182,3 +182,7 @@ export const DATA_SCRIPT: readonly DemoStep[] = [
     wait(650),
   ]),
 ];
+
+/** Registry metadata; landing playback has one implicit chapter. */
+export const title = 'Data';
+export const chapters = [];

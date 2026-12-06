@@ -262,6 +262,7 @@
       height: 100%;
     }
   }
+
   @media (width < 40rem) {
     .data-demo .data-paper,
     .data-demo[data-reserving] .data-paper {

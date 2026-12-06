@@ -1,6 +1,6 @@
 # 27 Phase 2: the landing page on the kit
 
-> **Status:** PLANNED (2026-12-05). Starts after phase 1. Size M (four lanes, a few days each).
+> **Status:** BUILT (2026-12-06) on `feat/demo-kit`: every island on the kit and registered, main's phone rework ported, parity captured against main `3b3cc0d` in `baseline/`. Lands on main after the full gate.
 > **Product plan:** [README.md](README.md). **Previous:** [01-demo-kit.md](01-demo-kit.md). **Next:** [03-docs-platform.md](03-docs-platform.md).
 
 The eight landing islands move onto the kit with no change a reader can see. They keep following `plans/deliver-landing-site.md`, "Motion: demos that play themselves" (L105-155):
@@ -49,7 +49,7 @@ There are four lanes. Each owns its islands' folders under `components/landing/`
 | Change | Detail |
 | --- | --- |
 | State | `use-refine-state.ts` and `use-annotate-state.ts` are deleted in favor of `useDemoProject` |
-| Fields | `RefineFields.tsx` and `AnnotateFields.tsx` become compositions of `FieldRow`, `CheckRow` and `InspectorPanel` |
+| Fields | `RefineFields.tsx` and `AnnotateFields.tsx` become compositions of `DraftField`, `CheckRow` and `InspectorPanel` |
 | Highlight | Changes from a pressed button to `CheckRow`, a checkbox. This is the listed assertion change (parity gate, item 1). Scripts change `click({role: 'button', name: 'Highlight X'})` to `role: 'checkbox'`. The chart-part press targets keep role `button` and get `proxy: 'chart part'` |
 | Drag | AnnotateDemo's note drag moves to the runner's `drag` with a measured `by` (`by: el => measureNoteDrop(el)`). The script's last `click(note)` becomes `drag(note, measure, 900)`. `note-drag.ts` and `use-note-drag.ts` are deleted, along with the second `useMotionTools` call (`AnnotateDemo.tsx:49`) |
 | Focus | `refine/keep-focus.ts` is deleted; the kit's `withoutFocusMove` replaces it |
@@ -77,11 +77,11 @@ There are four lanes. Each owns its islands' folders under `components/landing/`
 ### Every island
 
 - Registers in `src/demo/registry.ts` (`kind: 'landing'`, `autoplay: true`) and calls `describeDemo` in its browser test. Landing scripts have one implicit chapter, so contract cases 3, 8, 9 and 10 don't apply.
-- Imports only from `src/demo/index.ts`.
+- Imports only from `src/demo/index.ts`; its `src/landing/<id>.ts` metadata imports only `src/demo/authoring.ts`.
+- Its test calls `describeDemo(demoEntry('landing/<id>'), harness)` with the landing harness (no test-only props on the island). `src/demo/test/fixture/landing.browser.test.tsx` is the model.
 
 ### Last lane to land
 
-- Deletes the phase 1 re-exports in `components/shared/` and `components/shared/demo-pointer/`.
 - Replaces `site.islands` in `src/config.ts` with the registry. `tests/build.test.ts:360` reads the registry's landing entries. The landing-only rule itself changes in phase 3.
 
 ## Parity gate
@@ -120,6 +120,22 @@ Lanes run filtered tests only. The full gate runs at the phase landing.
 ## Done when
 
 - The parity gate holds.
-- `grep` finds no `[data-demo-pressed]` rule outside `src/demo/styles/demo.css`, and no `useOnScreen`, `use-refine-state`, `use-annotate-state`, `note-drag` or `keep-focus` in `apps/site/src/`.
+- `grep` finds `[data-demo-pressed]` rules only in the kit's stylesheets (`src/demo/styles/`, `src/demo/editor-look/`) or on a control the island owns and no kit component draws (the hero's chart-type buttons, data's picks, publish's edge), and no `useOnScreen`, `use-refine-state`, `use-annotate-state`, `note-drag` or `keep-focus` in `apps/site/src/`.
 - `components/shared/demo-pointer/` no longer exists.
 - `plans/27-docs-and-demos/README.md` Progress and the `plans/README.md` row are updated.
+
+## As built (2026-12-06)
+
+All eight islands moved onto the kit in four lanes on `feat/demo-kit`, each reviewed and sent back until it held. Where the build differs from the sections above:
+
+| Area | As built |
+| --- | --- |
+| Frames | Hero and data keep their own frames, and tables keeps its panel-less stage: `DemoFrame` is the refine/annotate grid. Hosting them needs layout and class slots, a controls-before-chart order (data) and a no-panel mode (tables). The hero keeps its native Title field: `DraftField` lacks its select wash and blur-to-Undo |
+| Pressed styles | Kit components' pressed rules live in the kit's CSS, and each kit component imports its own stylesheet. Island-owned controls no kit component draws keep theirs (`.desk-type`, `.data-pick`, publish's edge) |
+| `describeDemo` | Themes and agents don't fit it (not pointer scripts); their own tests cover cases 1, 2, 4 and the takeover and side-effect parts of 6 and 7. The contract gained: `harness.act` may handle any step (`Promise<boolean>`, unhandled steps walk by default); case 1 records the reset and every post-step state, requires one to differ from the server render, and checks reset leaves the end state unless the harness declares `roundTrip` (publish: Desktop to Desktop); click takeover goes through a radio or checkbox's visible label and skips only chart proxies; case 7 allows one focus move onto the demo's own chart SVG restored in the same step (OpenChart's `select()` focuses the SVG with no opt-out) |
+| Test helpers | `playUntil` advances held timers and GSAP together within a held-time budget (`holdClock({ script, timing })`, else 60 s), with an optional step; `releaseClock` wakes GSAP's ticker after a frames hold |
+| Player | Settle handlers get a pausable `delay` and an abort signal (tables carries on after 1.5 s of player time when its filter never lands); drag frames sum exactly to the requested duration; `reportDemo` is the one builder of `demo_interacted` |
+| Highlight | Refine: a checkbox (`CheckRow`), one series on or off, "Highlight" labelled in every layout. Annotate: one series at a time, so a radio group (`RadioRow`, user's decision 2026-12-06); choosing the checked series again does nothing, and the old second-press toggle-off is gone. Refine keeps 28 px rows on narrow screens with a mouse, where the hero's rows grow to 44 px: a size the two islands differ on, left for later |
+| Annotate | The note drag runs on the runner's measured drag at 1,400 ms; the runner eases quadratically at 30 fps where the old tween used `power2.inOut` at display rate. A walked reader drag lands within 1 CSS px of the scripted end (OpenChart's native drag commits a different anchor and offset). A keyboard press on the note's chart proxy runs the script's drag step through `player.perform(step)`, so it animates as before (user's decision 2026-12-06) |
+| Themes | Its dwell starts once its section has finished entering (DESIGN.md), later than before |
+| Registry | Hero, data, refine, annotate, tables, publish, themes and agents, each with an analytics id |

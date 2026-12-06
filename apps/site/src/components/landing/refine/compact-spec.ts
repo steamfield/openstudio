@@ -1,9 +1,6 @@
 /** Fits refine above its fields with a single-line title beside the keyboard. */
+import { compactSpec as compactChartSpec, compactTitle } from '../../../demo';
 import type { SupportedSpec } from '../../../lib/studio-demo';
-import {
-  compactSpec as compactChartSpec,
-  compactTitle,
-} from '../../shared/pinned-chart/compact-spec';
 
 /**
  * Caps the chart title at one line, lays the axis title flat where its full text fits.

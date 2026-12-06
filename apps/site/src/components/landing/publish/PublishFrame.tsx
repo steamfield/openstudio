@@ -16,32 +16,35 @@
  * to load. If the live chart fails to draw, the still stays and the toggle and
  * edge go, since they could change nothing.
  */
+
 import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { publishScript } from '../../../landing/publish';
-import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   COARSE_POINTER_QUERY,
   DemoControl,
   type DemoHandlers,
   DemoPointer,
-  useDemoPointer,
+  DemoStill,
+  SegmentedRow,
+  STACKED_QUERY,
+  StillNote,
+  useDemo,
+  useHydrated,
+  useLiveChart,
+  useMediaQuery,
   watchReaderInput,
-} from '../../shared/demo-pointer';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+} from '../../../demo';
+import { publishScript } from '../../../landing/publish';
+import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
   FRAME_BORDER_PX,
   fitZoom,
@@ -101,7 +104,6 @@ export function PublishFrame({
 }: PublishFrameProps) {
   const hydrated = useHydrated();
   const stacked = useMediaQuery(STACKED_QUERY, false);
-  const radioName = useId();
   const frame = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -195,7 +197,8 @@ export function PublishFrame({
     },
     settle: live.settle,
   };
-  const player = useDemoPointer(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
+  const player = useDemo(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
+    id: 'landing/publish',
     label: 'publish',
     dock: { stageRef: stage, docked: scriptEdge === null || scriptEdge !== edge ? null : false },
   });
@@ -237,9 +240,9 @@ export function PublishFrame({
 
   const toolbarShell = player.unavailable ? null : (
     <div className="publish-toolbar publish-toolbar-reserve" aria-hidden="true" inert>
-      <div className="publish-widths">
+      <div className="demo-segments">
         {widths.map((option) => (
-          <span key={option.id} className="publish-width">
+          <span key={option.id} className="demo-segment">
             {option.label}
           </span>
         ))}
@@ -268,21 +271,15 @@ export function PublishFrame({
     >
       {controls ? (
         <div className="publish-toolbar">
-          <div role="radiogroup" aria-label={groupLabel} className="publish-widths">
-            {widths.map((option) => (
-              <label key={option.id} className="publish-width">
-                <input
-                  type="radio"
-                  name={radioName}
-                  className="sr-only"
-                  value={option.id}
-                  checked={option.width === width}
-                  onChange={() => setChosen(option.width)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
+          <SegmentedRow
+            legend={groupLabel}
+            options={widths.map((option) => ({ value: option.id, label: option.label }))}
+            value={preset?.id ?? null}
+            onChange={(id) => {
+              const option = widths.find((candidate) => candidate.id === id);
+              if (option) setChosen(option.width);
+            }}
+          />
           <div className="publish-actions">
             <p className="publish-readout">{`${preset?.label ?? customLabel}, ${width} px wide`}</p>
             <DemoControl player={player} />
@@ -313,8 +310,12 @@ export function PublishFrame({
       >
         {showFallback ? (
           <>
-            <div className="publish-fallback publish-fallback-wide">{children}</div>
-            <div className="publish-fallback publish-fallback-phone">{phone ?? children}</div>
+            <DemoStill variant="publish" className="publish-fallback-wide">
+              {children}
+            </DemoStill>
+            <DemoStill variant="publish" className="publish-fallback-phone">
+              {phone ?? children}
+            </DemoStill>
           </>
         ) : null}
         <div className="publish-sizer" data-drawn={showFallback ? undefined : ''}>

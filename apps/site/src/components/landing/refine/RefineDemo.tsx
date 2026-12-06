@@ -6,10 +6,28 @@
  *
  * Server render, without JavaScript and under reduced motion: the script's
  * end state, with the build-time SVG (children) standing in for the chart
- * until the live one draws. Every pointer autoplays with a travelling arrow.
+ * until the live one draws. Autoplay uses a travelling arrow on touch and desktop.
  */
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
+
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import {
+  bindField,
+  DemoDesk,
+  type DemoHandlers,
+  legendForEndLabels,
+  type PartTarget,
+  PHONE_QUERY,
+  STACKED_QUERY,
+  type TargetBox,
+  useDemo,
+  useDemoProject,
+  useHydrated,
+  useLiveChart,
+  useMeasuredStage,
+  useMediaQuery,
+  withoutFocusMove,
+} from '../../../demo';
 import {
   partTargetName,
   REFINE_CHART_SIZES,
@@ -17,23 +35,38 @@ import {
   REFINE_SCRIPT,
   refineCopy,
 } from '../../../landing/refine';
-import { seriesNames } from '../../../lib/studio-data';
-import { specFor } from '../../../lib/studio-demo';
-import { DemoDesk } from '../../shared/DemoDesk';
-import { undoLabel } from '../../shared/demo-history';
-import { type DemoHandlers, useDemoPointer } from '../../shared/demo-pointer';
-import type { PartTarget, TargetBox } from '../../shared/part-targets';
-import { legendForEndLabels } from '../../shared/pinned-chart/compact-spec';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { useMeasuredStage } from '../../shared/use-measured-stage';
-import { PHONE_QUERY, STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
+import { type OperationCall, type StudioProject, specFor } from '../../../lib/studio-demo';
 import { compactSpec } from './compact-spec';
-import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
-import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
+import {
+  axisTitleOf,
+  elementFor,
+  type Part,
+  partFrom,
+  partKey,
+  refineContext,
+  refineEnd,
+  refineStart,
+} from './refine-states';
 import { measureParts } from './refine-targets';
-import { useRefineState } from './use-refine-state';
+
+function fieldCall(_project: StudioProject, key: string, text: string): OperationCall | null {
+  if (key === 'title') return { name: 'text.set', input: { key, text } };
+  if (key === 'axis:x' || key === 'axis:y')
+    return {
+      name: 'axis.setTitle',
+      input: { axis: key === 'axis:x' ? 'x' : 'y', title: text },
+    };
+  return null;
+}
+
+function fieldValue(project: StudioProject, key: string): string | undefined {
+  if (key === 'title') return titleOf(project);
+  if (key === 'axis:x' || key === 'axis:y')
+    return axisTitleOf(project, key === 'axis:x' ? 'x' : 'y');
+  return undefined;
+}
 
 /** A 200px drawing leaves room for a touch field above the phone keyboard. */
 const PINNED_MIN_HEIGHT = 200;
@@ -62,18 +95,30 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
-  const refine = useRefineState();
-  const { history, selected, draft, refusal } = refine.state;
   const phone = useMediaQuery(PHONE_QUERY, false);
+  const refine = useDemoProject({
+    start: () => refineStart().history.project,
+    end: () => refineEnd().history,
+    context: refineContext,
+    fieldCall,
+    fieldValue,
+  });
+  const { history, draftValue, refusal } = refine;
+  const draft = draftValue ? { field: draftValue.key, text: draftValue.text } : null;
+  const [selected, setSelected] = useState<Part | null>(() => refineEnd().selected);
+  const select = (part: Part | null) => {
+    refine.clearDraft();
+    setSelected(part);
+  };
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
   const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
-  // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
-  const chartSelection = useRef<string | null>(null);
-
   const mainSpec = useMemo(
     () => (phone ? legendForEndLabels(compact(REFINE_PHONE_HEIGHT)) : spec),
     [phone, compact, spec],
   );
+  // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
+  const chartSelection = useRef<string | null>(selected ? partKey(selected) : null);
+
   const live = useLiveChart(hostRef, hydrated ? mainSpec : null, {
     interaction: 'select',
     label: 'refine',
@@ -81,18 +126,18 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     onSelect: (element) => {
       const part = partFrom(element);
       chartSelection.current = part ? partKey(part) : null;
-      refine.select(part);
+      select(part);
     },
     onDeselect: () => {
       chartSelection.current = null;
-      refine.select(null);
+      select(null);
     },
   });
   const { chart, draws } = live;
 
   // Tells the chart about a selection made in the fields, once it has drawn.
   const chartState = live.state;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mounted = chart.current;
     const key = selected ? partKey(selected) : null;
     if (!mounted || chartState !== 'drawn' || key === chartSelection.current) return;
@@ -105,23 +150,22 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const handlers: DemoHandlers = {
     reset: () => {
       refine.reset();
-      if (docked) refine.select({ kind: 'title' });
+      setSelected(docked ? { kind: 'title' } : null);
     },
-    showEnd: refine.showEnd,
-    type: ({ element, text, complete }) => {
-      const field = element.dataset.field;
-      if (!field) return;
-      if (complete) refine.commit(field, text);
-      else refine.draft(field, text);
+    showEnd: () => {
+      refine.showEnd();
+      setSelected(refineEnd().selected);
     },
+    type: bindField(refine, (element) => element.dataset.field ?? null),
     settle: async () => {
       await live.settle();
       flushSync(measure);
     },
   };
   const docked = useMediaQuery(STACKED_QUERY, false);
-  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
+  const player = useDemo(rootRef, REFINE_SCRIPT, handlers, {
     label: 'refine',
+    id: 'landing/refine',
     dock: { stageRef, docked, wholeIsland: true },
   });
 
@@ -131,7 +175,7 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];
     return box
-      ? [{ id: partKey(part), name: targetName(part), box, onPress: () => refine.select(part) }]
+      ? [{ id: partKey(part), name: targetName(part), box, onPress: () => select(part) }]
       : [];
   });
 
@@ -155,13 +199,20 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
           draft={draft}
           refusal={refusal}
           disabled={!hydrated}
-          stacked={docked}
           onDraft={refine.draft}
-          onCommit={refine.commit}
-          onHighlight={refine.toggleHighlight}
+          onCommit={(field, text) => {
+            refine.draft(field, text);
+            refine.commit(field);
+          }}
+          onHighlight={(series) =>
+            refine.apply((project) => ({
+              name: 'colors.setHighlight',
+              input: { values: highlightedSeries(project).includes(series) ? [] : [series] },
+            }))
+          }
         />
       }
-      undoLabel={undoLabel(history)}
+      undoLabel={refine.undoLabel}
       onUndo={refine.undo}
       player={player}
     >

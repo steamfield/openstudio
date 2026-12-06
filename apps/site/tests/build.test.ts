@@ -22,6 +22,7 @@ import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { site } from '../src/config';
+import { demoEntries } from '../src/demo/registry';
 import {
   agentsPortability,
   findDataTurn,
@@ -31,6 +32,9 @@ import {
   titleTurn,
 } from '../src/landing/agents';
 import { type LinkedCopyPart, landingCopy } from '../src/landing/copy';
+import { PUBLISH_SAMPLE } from '../src/landing/publish';
+import { sampleProject } from '../src/lib/studio-demo';
+import { measuredSvg, previewFrames } from '../src/lib/studio-export';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
 const absolute = (path: string) => new URL(path, site.url).href;
@@ -357,12 +361,40 @@ describe('the whole site', () => {
     expect(problems).toEqual([]);
   });
 
-  it('hydrates only the islands site.islands lists, and only on the landing page', () => {
+  it('keeps the themes island static chunk graph free of OpenChart', () => {
+    const home = page('dist', 'index.html');
+    const island = [...home.querySelectorAll('astro-island')].find(
+      (element) => JSON.parse(element.getAttribute('opts') ?? '{}').name === 'ThemesCarousel',
+    );
+    const entry = island?.getAttribute('component-url');
+    if (!entry) throw new Error('Missing themes island entry');
+    const reached = new Map<string, string>();
+    const pending = [entry.slice(1)];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (reached.has(file)) continue;
+      const source = read('dist', file);
+      reached.set(file, source);
+      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*)["'](\.[^"']+\.js)["']/g)) {
+        pending.push(new URL(match[1] ?? '', `https://dist.invalid/${file}`).pathname.slice(1));
+      }
+    }
+    // This diagnostic is emitted by OpenChart's chart engine, including when
+    // bundled into a generically named shared chunk rather than chart.*.js.
+    expect(
+      [...reached]
+        .filter(([, source]) => source.includes('encoding.key is ignored on bars'))
+        .map(([file]) => file),
+    ).toEqual([]);
+  });
+
+  it('hydrates exactly the registered islands, and only on the landing page', () => {
     const islands = (file: string) =>
       [...page('dist', file).querySelectorAll('astro-island')].map(
         (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
       );
-    expect([...new Set(islands('index.html'))].sort()).toEqual([...site.islands].sort());
+    expect([...new Set(islands('index.html'))].sort()).toEqual(
+      demoEntries.map((entry) => entry.island).sort(),
+    );
     expect(
       htmlFiles('dist').filter((file) => file !== 'index.html' && islands(file).length > 0),
     ).toEqual([]);
@@ -678,5 +710,52 @@ describe('analytics in the build', () => {
         `connect-src 'self' ${host} https://api.github.com`,
       );
     });
+  });
+});
+
+describe('landing demo kit output', () => {
+  it('renders the measured Desktop and Phone stills that Publish.astro supplies', async () => {
+    const project = sampleProject(PUBLISH_SAMPLE);
+    const [phone, , desktop] = await previewFrames(project);
+    const phoneOptions = {
+      width: phone.width,
+      height: phone.height,
+      chromeLayout: 'subtract',
+      idPrefix: 'publish-phone',
+    };
+    const expected = await Promise.all([
+      measuredSvg(project, { width: desktop.width, idPrefix: 'publish' }),
+      measuredSvg(project, phoneOptions),
+    ]);
+    const doc = page('dist', 'index.html');
+    const publish = doc.getElementById('publish');
+    const drawn = ['wide', 'phone'].map((size) =>
+      publish?.querySelector(`.publish-fallback-${size} svg`),
+    );
+    const sizeOf = (svg: { getAttribute(name: string): string | null } | null | undefined) => ({
+      width: svg?.getAttribute('width'),
+      height: svg?.getAttribute('height'),
+      viewBox: svg?.getAttribute('viewBox'),
+    });
+    expect(drawn.map(sizeOf)).toEqual(
+      expected.map((svg) => {
+        const rendered = new window.DOMParser().parseFromString(svg, 'image/svg+xml');
+        return sizeOf(rendered.documentElement);
+      }),
+    );
+  });
+
+  it('emits the segmented-row and still base rules once across the built CSS', () => {
+    const css = readdirSync('dist/_astro')
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => read('dist/_astro', file))
+      .join('\n');
+    expect({
+      segment: [...css.matchAll(/\.demo-segment\{[^}]*cursor:pointer[^}]*\}/g)].map(
+        () => '.demo-segment',
+      ),
+      // Match the base selector itself, excluding the phone desk's contextual width override.
+      still: css.match(/(?<=[{}])\.demo-fallback svg\{/g),
+    }).toEqual({ segment: ['.demo-segment'], still: ['.demo-fallback svg{'] });
   });
 });

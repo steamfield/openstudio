@@ -6,8 +6,8 @@
  * can't drift apart.
  */
 import type { SortState, TableSpec } from '@opendata-ai/openchart-core';
-import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
-import type { ChartSizes } from '../components/shared/demo-stills';
+import type { ChartSizes } from '../demo/authoring';
+import { click, type DemoStep, settle, type } from '../demo/authoring';
 import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opendata';
 
 /** What the pointer types into the table's search: it matches the Kind column's fossil rows. */
@@ -142,3 +142,6 @@ export const TABLES_SCRIPT: readonly DemoStep[] = [
   click({ role: 'button', name: tableControlName.sort(SORT_COLUMN.label) }),
   settle(),
 ];
+
+/** Registry metadata; landing scripts have one implicit chapter. */
+export const tablesMeta = { title: 'Search and sort a table', chapters: [] };

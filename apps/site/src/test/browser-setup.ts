@@ -1,8 +1,9 @@
 /**
  * Loads what the landing page loads for every island before any browser test
- * mounts one: OpenChart's stylesheet, which pages/index.astro imports once
- * for the page. Without it a live chart lays out as it never would on the
- * page (an auto-height host grows on every draw, the table loses its layout).
+ * mounts one: BaseLayout's layer order, then OpenChart's stylesheet, which
+ * pages/index.astro imports once for the page. Without them a live chart lays
+ * out as it never would on the page (an auto-height host grows on every draw,
+ * the table loses its layout).
  *
  * Then pins the one rendering difference between test hosts: the scrollbar.
  * Headless Chromium hides scrollbars everywhere, but where the system's bars
@@ -10,7 +11,13 @@
  * reserves 15px, which macOS's overlay bars and every phone don't. With no
  * scrollbars at all, a 390px viewport lays out 390px wide on every host.
  */
-import '@opendata-ai/openchart-vanilla/styles.css';
+import { layerOrderStyle } from '../scripts/inline/layer-order';
+
+const layerOrder = document.createElement('style');
+layerOrder.textContent = layerOrderStyle;
+document.head.prepend(layerOrder);
+// A static CSS import runs before this module's body and would set the layer order first.
+await import('@opendata-ai/openchart-vanilla/styles.css');
 
 const noScrollbars = document.createElement('style');
 noScrollbars.textContent = '* { scrollbar-width: none; }';

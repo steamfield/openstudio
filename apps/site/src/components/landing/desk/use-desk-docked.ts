@@ -1,6 +1,7 @@
 /** Measures whether the desk's inspector sits below its paper. */
+
 import { type RefObject, useLayoutEffect, useState } from 'react';
-import { STACKED_QUERY } from '../../shared/use-media-query';
+import { STACKED_QUERY } from '../../../demo';
 
 /**
  * Holds the player until layout is measured, then follows the desk's container layout

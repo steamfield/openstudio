@@ -4,8 +4,9 @@
  * words beside the chart. The island and the server render build the end
  * state from these, so they can't drift apart.
  */
-import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
-import type { ChartSizes } from '../components/shared/demo-stills';
+import { MEASURE_NOTE_DROP, NOTE_DROP_ATTRIBUTES } from '../components/landing/annotate/note-drop';
+import type { ChartSizes } from '../demo/authoring';
+import { click, type DemoStep, drag, settle, type } from '../demo/authoring';
 import type { NoteOffset } from '../lib/studio-annotate';
 
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
@@ -15,8 +16,7 @@ export const ANNOTATE_SAMPLE = 'line';
 export const ANNOTATE_PHONE_HEIGHT = 240;
 
 /**
- * The chart host's height on a phone and from 40rem, and the height OpenChart
- * draws the chart at in it. A live draw of this chart adds the room its
+ * The full chart's host and drawing heights. A live draw of this chart adds the room its
  * title, subtitle, source and footer take below and above a plot as tall as
  * the host, so it runs past the host by that much (measured at the stills'
  * widths; a static render keeps to the height it is given). The still's box
@@ -27,7 +27,7 @@ export const ANNOTATE_CHART_SIZES: ChartSizes = {
   drawn: { narrow: 557, wide: 582 },
 };
 
-/** The still's phone height is the measured extent of the live OpenChart drawing. */
+/** The desk's chart heights, including the compact phone drawing. */
 export const ANNOTATE_STILL_SIZES: ChartSizes = {
   phone: ANNOTATE_PHONE_HEIGHT,
   host: ANNOTATE_CHART_SIZES.host,
@@ -81,6 +81,14 @@ export const annotateTargetName = {
   note: 'Move the note to open space',
 };
 
+/** Shared by the script and the note proxy's keyboard action. */
+export const NOTE_MOVE_STEP = drag(
+  { role: 'button', name: annotateTargetName.note, proxy: 'chart part' },
+  (element) => measureNoteDrop(element),
+  NOTE_DRAG_MS,
+  { caption: 'Drag the note to open space' },
+);
+
 /**
  * The beat, once the chart has drawn: highlight Amazon, add a note at its 2024
  * point, write the note (it commits with the last character, as Enter would),
@@ -88,15 +96,30 @@ export const annotateTargetName = {
  */
 export const ANNOTATE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: annotateTargetName.highlight(ANNOTATE_SERIES) }),
+  click({
+    role: 'button',
+    name: annotateTargetName.highlight(ANNOTATE_SERIES),
+    proxy: 'chart part',
+  }),
   settle(),
-  click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES) }),
+  click({ role: 'button', name: annotateTargetName.point(ANNOTATE_SERIES), proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: annotateCopy.textField }, NOTE_TEXT),
   settle(),
-  click(
-    { role: 'button', name: annotateTargetName.note },
-    { caption: 'Drag the note to open space' },
-  ),
+  NOTE_MOVE_STEP,
   settle(),
 ];
+
+/** Travel measured by the island against a zero-offset draw, in screen pixels. */
+export function measureNoteDrop(element: HTMLElement): { x: number; y: number } {
+  const host = element.closest('.demo-stage')?.querySelector<HTMLElement>('.demo-live');
+  host?.dispatchEvent(new Event(MEASURE_NOTE_DROP));
+  const x = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.x) ?? undefined);
+  const y = Number(host?.getAttribute(NOTE_DROP_ATTRIBUTES.y) ?? undefined);
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw new Error('The annotate note has no measured drop.');
+  return { x, y };
+}
+
+/** Registry metadata for the landing demo’s implicit chapter. */
+export const meta = { title: 'Annotate', chapters: [] };

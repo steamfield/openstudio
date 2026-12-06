@@ -2,7 +2,7 @@
  * The tables demo: OpenChart's table across the figure, with the demo control
  * below it from 1024px. Below 1024px the control is in the stage's playbar and
  * .tables-actions is empty. The stacked table scrolls inside the height of its searched result. Nothing here styles what OpenChart draws; the stage and
- * its stills are shared/demo-still.css.
+ * its stills are demo/styles/demo-still.css.
  */
 @reference "../../../styles/global.css";
 

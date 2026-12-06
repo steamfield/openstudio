@@ -1,0 +1,74 @@
+/**
+ * Node-safe demo metadata. Only islands listed here hydrate, and only on the
+ * landing page, enforced by tests/build.test.ts. Metadata loaders stay lazy.
+ */
+import type { DemoCheckpoint } from './player/script';
+
+export type DemoMeta = {
+  title: string;
+  chapters: readonly { caption: string; checkpoint: DemoCheckpoint }[];
+};
+export type DemoEntry = {
+  id: string;
+  kind: 'landing' | 'walkthrough' | 'transcript';
+  meta: () => Promise<DemoMeta>;
+  island: string;
+};
+
+export const demoEntries: readonly DemoEntry[] = [
+  {
+    id: 'landing/refine',
+    kind: 'landing',
+    island: 'RefineDemo',
+    meta: async () => (await import('../landing/refine')).meta,
+  },
+  {
+    id: 'landing/annotate',
+    kind: 'landing',
+    island: 'AnnotateDemo',
+    meta: async () => (await import('../landing/annotate')).meta,
+  },
+  {
+    id: 'landing/tables',
+    kind: 'landing',
+    meta: () => import('../landing/tables').then((module) => module.tablesMeta),
+    island: 'TablesDemo',
+  },
+  {
+    id: 'landing/publish',
+    kind: 'landing',
+    meta: () => import('../landing/publish').then((module) => module.publishMeta),
+    island: 'PublishFrame',
+  },
+  {
+    id: 'landing/themes',
+    kind: 'landing',
+    meta: () => import('../landing/themes').then((module) => module.themesMeta),
+    island: 'ThemesCarousel',
+  },
+  {
+    id: 'landing/agents',
+    kind: 'transcript',
+    meta: () => import('../landing/agents').then((module) => module.agentsMeta),
+    island: 'AgentsDemo',
+  },
+  {
+    id: 'landing/hero',
+    kind: 'landing',
+    meta: () => import('../landing/desk'),
+    island: 'HeroDesk',
+  },
+  {
+    id: 'landing/data',
+    kind: 'landing',
+    meta: () => import('../landing/data'),
+    island: 'DataDemo',
+  },
+];
+
+/** Unknown ids are authoring errors, named at the lookup site. */
+export function demoEntry(id: string): DemoEntry {
+  const entry = demoEntries.find((candidate) => candidate.id === id);
+  if (!entry) throw new RangeError(`There is no demo named "${id}".`);
+  return entry;
+}

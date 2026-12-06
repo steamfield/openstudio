@@ -7,6 +7,7 @@
  * them, so every chart and Undo label in the demo is the editor's own.
  */
 import { site } from '../config';
+import type { DemoMeta } from '../demo/authoring';
 import type { LinkedCopyPart } from './copy';
 import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opendata';
 
@@ -126,3 +127,7 @@ export const titleTurn = {
   source: OPENDATA_SOURCE,
   reply: 'The source line now names Our World in Data and the dataset.',
 };
+
+export const AGENTS_DEMO_ID = 'landing/agents';
+
+export const agentsMeta: DemoMeta = { title: 'Assistant session', chapters: [] };

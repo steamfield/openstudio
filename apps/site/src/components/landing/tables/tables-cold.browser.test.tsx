@@ -1,7 +1,11 @@
 /** Checks a cold tables demo before any test in this file can load its renderer. */
+
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { COARSE_POINTER_QUERY } from '../../../demo';
 import {
   browserMatches,
   holdClock,
@@ -9,8 +13,7 @@ import {
   recordBarCaptions,
   region,
   rowsOf,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
+} from '../../../demo/test/landing-demo';
 import { TablesDemo } from './TablesDemo';
 
 it('waits for a cold renderer response before playing the table script', async () => {

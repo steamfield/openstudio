@@ -4,7 +4,7 @@
  * the `desk` beat). The operation calls the script's clicks make are listed too,
  * so the server render draws the same end state the script reaches.
  */
-import { click, type DemoStep, settle, type, wait } from '../components/shared/demo-pointer';
+import { click, type DemoStep, settle, type, wait } from '../demo/authoring';
 import type { OperationCall } from '../lib/studio-demo';
 
 /** Core's revenue sample: five companies' annual revenue as a line chart. */
@@ -12,8 +12,7 @@ export const DESK_SAMPLE = 'line';
 
 /**
  * The paper's chart width with the desk at full size, and at a 390px phone,
- * and the imposed figure heights. Below the wide breakpoint the slot keeps
- * the narrow height at every width; stills fit it without stretching. Both
+ * and the imposed figure heights above the compact phone breakpoint. Both
  * stills and the live chart fit chrome inside that height, so reset and title
  * wrapping keep the room reserved; desk.browser.test.tsx checks the sizes.
  */
@@ -85,3 +84,7 @@ export const DESK_SCRIPT: readonly DemoStep[] = [
   click({ role: 'checkbox', name: highlightName(DESK_HIGHLIGHT) }),
   settle(),
 ];
+
+/** Registry metadata; landing playback has one implicit chapter. */
+export const title = 'Hero desk';
+export const chapters = [];

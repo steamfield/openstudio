@@ -1,7 +1,8 @@
 /** Fits the hero's live spec into the chart pinned above its inspector. */
+
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { compactTitle } from '../../../demo';
 import type { SupportedSpec } from '../../../lib/studio-demo';
-import { compactTitle } from '../../shared/pinned-chart/compact-spec';
 
 /** Keeps value labels on highlighted series without introducing a color highlight. */
 function compactLabels(spec: ChartSpec): ChartSpec['labels'] {

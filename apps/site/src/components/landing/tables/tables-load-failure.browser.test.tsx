@@ -1,15 +1,18 @@
 /** Checks the real tables island's still and player when its renderer chunk fails to load. */
+
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { COARSE_POINTER_QUERY } from '../../../demo';
 import {
   browserMatches,
   holdClock,
   holdRendererChunk,
   playUntil,
   region,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
+} from '../../../demo/test/landing-demo';
 import { TablesDemo } from './TablesDemo';
 
 it('a failed renderer releases settle and leaves the still and failure note', async () => {

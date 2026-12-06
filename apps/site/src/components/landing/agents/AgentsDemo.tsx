@@ -11,12 +11,12 @@
  * until the import produces its first result. Under reduced motion the island keeps
  * the finished transcript and draws the last chart live, with no clock running.
  */
+
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
 import type { ReactNode } from 'react';
-import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
-import { useHydrated } from '../../shared/use-hydrated';
-import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
+import { DemoStill, reportDemo, STACKED_QUERY, useMediaQuery, useMotionGate } from '../../../demo';
+import { AGENTS_DEMO_ID } from '../../../landing/agents';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';
@@ -34,12 +34,14 @@ type AgentsDemoProps = {
 /** The completed transcript fills the waiting pane until its first live message. */
 function FinishedTranscript() {
   return (
-    <StaticTranscript
-      script={session.script}
-      tools={AGENTS_TOOLS}
-      labels={AGENTS_LABELS}
-      renderToolBody={renderSessionBody}
-    />
+    <DemoStill>
+      <StaticTranscript
+        script={session.script}
+        tools={AGENTS_TOOLS}
+        labels={AGENTS_LABELS}
+        renderToolBody={renderSessionBody}
+      />
+    </DemoStill>
   );
 }
 
@@ -70,8 +72,7 @@ function FinishedSession({ children }: { children?: ReactNode }) {
 
 /** The chat beside the chart, and the fallback when nothing may play. */
 export function AgentsDemo({ children }: AgentsDemoProps) {
-  const hydrated = useHydrated();
-  const motionOk = useMediaQuery(MOTION_OK_QUERY, true);
+  const { hydrated, motion } = useMotionGate();
   const stacked = useMediaQuery(STACKED_QUERY, false);
   const stage = (view: DemoView<SessionBody>) => (
     <AgentChart
@@ -83,7 +84,7 @@ export function AgentsDemo({ children }: AgentsDemoProps) {
   );
   return (
     <div className="agents-demo">
-      {hydrated && motionOk ? (
+      {motion ? (
         <>
           <AgentDemo
             className="agents-session"
@@ -95,6 +96,7 @@ export function AgentsDemo({ children }: AgentsDemoProps) {
             labels={AGENTS_LABELS}
             renderToolBody={renderSessionBody}
             stage={stage}
+            onComplete={() => reportDemo(AGENTS_DEMO_ID, { kind: 'done' })}
           />
           {stacked ? (
             <div className="agents-start-transcript">

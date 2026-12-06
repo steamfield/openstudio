@@ -8,23 +8,24 @@
  * live chart waits for the section's reveal entrance, with the static fallback
  * shown until then.
  */
+
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { PUBLISH_DRAG_PX, PUBLISH_SAMPLE, publishCopy } from '../../../landing/publish';
 import { sampleProject } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
+import { type FrameWidth, PublishFrame } from './PublishFrame';
+import '../../../styles/global.css';
+import './publish.css';
+import { COARSE_POINTER_QUERY, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import {
   browserMatches,
   holdClock,
   playUntil,
   preferReducedMotion,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
-import { type FrameWidth, PublishFrame } from './PublishFrame';
-import '../../../styles/global.css';
-import './publish.css';
+} from '../../../demo/test/landing-demo';
 
 /** What Publish.astro passes: core's presets, with stand-in heights for the reserved space. */
 const WIDTHS: FrameWidth[] = [
@@ -98,12 +99,13 @@ async function widthState(label = MAIN) {
   };
 }
 
+// The page's bordered 320px Phone frame renders a 318px chart at this effective zoom.
 const PHONE_STATE = {
   readout: 'Phone, 320 px wide',
   checked: [true, false, false],
   width: 320,
-  drawnWidth: 320,
-  zoom: 1,
+  drawnWidth: 318,
+  zoom: 0.99375,
   edge: null,
 };
 
@@ -171,6 +173,37 @@ afterEach(() => {
 });
 
 describe('the publish frame', () => {
+  it('without a phone slot keeps both server drawings and caps the visible phone fallback', async () => {
+    await page.viewport(375, 812);
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(
+      <PublishFrame
+        project={PROJECT}
+        widths={WIDTHS}
+        groupLabel={publishCopy.widthGroup}
+        frameLabel="Fallback preview"
+        resizeLabel={publishCopy.resizeLabel}
+        customLabel={publishCopy.customLabel}
+      >
+        <svg role="img" aria-label="Fallback chart" width="880" height="400" />
+      </PublishFrame>,
+    );
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    const preview = page.getByRole('region', { name: 'Fallback preview', exact: true });
+    // The page renders 320px of drawing inside the fallback's two 1px borders.
+    expect({
+      images: preview
+        .getByRole('img', { includeHidden: true })
+        .elements()
+        .map((image) => image.getAttribute('aria-label')),
+      visibleWidths: preview
+        .getByRole('img')
+        .elements()
+        .map((image) => Math.round(image.getBoundingClientRect().width)),
+    }).toEqual({ images: ['Fallback chart', 'Fallback chart'], visibleWidths: [320] });
+  });
+
   it('rests at Desktop and redraws the chart at 320, 768 and 1280 pixels as the reader picks each width', async () => {
     preferReducedMotion();
     await render(<Frame />);
@@ -336,7 +369,7 @@ describe('the publish frame', () => {
     },
   );
 
-  it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
+  it('under reduced motion a phone rests at Phone inside its borders and without the edge', async () => {
     await page.viewport(375, 812);
     preferReducedMotion();
     await render(<Frame />);
@@ -358,13 +391,18 @@ describe('the publish frame', () => {
         ratio: Math.round((drawn.height / drawn.width) * 100) / 100,
         // Measured below the drawing: the toolbar above it wraps where the host's font is wider.
         below: Math.round(region.element().getBoundingClientRect().bottom - drawn.bottom),
+        around: Math.round(region.element().getBoundingClientRect().height - drawn.height),
       };
     };
     const phone = boxes();
     // The frame's rule is zoomed with the drawing, so the space below it may lose its two pixels.
     const sameBelow = () => {
       const now = boxes();
-      return { ...now, below: Math.abs(now.below - phone.below) <= 2 };
+      return {
+        ...now,
+        below: Math.abs(now.below - phone.below) <= 2,
+        around: Math.abs(now.around - phone.around) <= 2,
+      };
     };
     for (const { label, width, height } of WIDTHS.slice(1)) {
       await pick(label).click();
@@ -372,6 +410,7 @@ describe('the publish frame', () => {
         viewBox: `0 0 ${width} ${height}`,
         ratio: Math.round((height / width) * 100) / 100,
         below: true,
+        around: true,
       });
     }
   });

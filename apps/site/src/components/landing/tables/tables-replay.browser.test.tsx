@@ -1,7 +1,11 @@
 /** Checks reset and Replay against a real table whose renderer response is still pending. */
+
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { COARSE_POINTER_QUERY } from '../../../demo';
 import {
   browserMatches,
   holdClock,
@@ -9,8 +13,7 @@ import {
   recordBarCaptions,
   region,
   rowsOf,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
+} from '../../../demo/test/landing-demo';
 import { TablesDemo } from './TablesDemo';
 
 it('Replay waits for the latest reset while the cold table renderer is loading', async () => {

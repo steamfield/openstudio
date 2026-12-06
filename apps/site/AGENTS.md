@@ -23,7 +23,8 @@ Biome runs from the root (`bun run lint`) and skips `.astro` files.
 ## Where things live
 
 ```
-src/config.ts          name, URLs, nav, footer, landing islands, docs areas and sections, blog tags
+src/config.ts          name, URLs, nav, footer, docs areas and sections, blog tags
+src/demo/registry.ts   demo entries and their hydrating island names; metadata loads lazily
 src/landing/copy.ts    landing words: headline, lede, section headings in page order, run options
 src/content/docs/      site-only docs pages (.mdx), grouped by section
 src/content.config.ts  collections: site docs, the repository's docs/*.md that declare a `section`, blog posts
@@ -40,10 +41,10 @@ e2e/                   Playwright and axe
 
 ## Conventions
 
-- To dock an island, pass `dock` to `useDemoPointer`, render `<DemoPlaybar>` last in the chart's block, and render the panel's `<DemoControl>` only while `!player.docked`, so the island keeps one demo control. Test captions with `recordBarCaptions` from `src/test/landing-demo.ts`. The contract is in `use-demo-pointer.ts`.
+- To dock an island, pass `dock` to `useDemo`, render `<DemoPlaybar>` last in the chart's block, and render the panel's `<DemoControl>` only while `!player.docked`, so the island keeps one demo control. Test captions with `recordBarCaptions` from `src/demo/test/landing-demo.ts`. The contract is in `src/demo/react/use-demo.ts`.
 - Nothing lists pages by hand. A repository doc becomes a page when its frontmatter declares `section` (and `slug`, `order`); navigation, pager, Markdown exports, `llms.txt`, sitemap and social cards derive from the collections. Contributor docs (`docs/architecture.md`, `docs/testing.md`, `docs/authoring.md`, `docs/mcp-architecture.md`) stay unpublished; links to them go to GitHub.
 - `src/lib/collection.ts` is the only `astro:content` import outside routes. `src/lib/analytics.ts` is the only `posthog-js` import.
-- Only components named in `site.islands` hydrate, and only on the landing page; the build test enforces it.
+- Only components named in `src/demo/registry.ts` hydrate, and only on the landing page; the build test enforces it.
 - No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts and styles written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script or style there or the browser blocks it; `tests/build.test.ts` fails on one without its hash. Style attributes are allowed (Shiki colors code with them).
 - PostHog loads nothing from its CDN (`disable_external_dependency_loading`). An extension it needs, such as web vitals, is imported into the bundle in `analytics.ts`.
 - Colors are tokens in both theme blocks of `src/styles/global.css`. Motion uses `@steamfield/ui/reveal` roles; without JavaScript or under reduced motion nothing starts hidden.

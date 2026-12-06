@@ -5,11 +5,10 @@
  * once the frame's entrance ends, redrawing in place so each change plays
  * OpenChart's own transition (a table after a chart mounts fresh).
  */
+
 import { type ReactNode, useMemo, useRef } from 'react';
+import { STACKED_QUERY, undoText, useLiveChart, useMediaQuery } from '../../../demo';
 import { specFor } from '../../../lib/studio-demo';
-import { undoText } from '../../shared/UndoButton';
-import { useLiveChart } from '../../shared/use-live-chart';
-import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import type { ChangeState } from './agent-session';
 import { stackedSpec } from './stacked-spec';
 

@@ -5,16 +5,20 @@
  * chart; under reduced motion the finished session shows with nothing playing.
  * The player's clock is held, so playback moves only when a test advances it.
  */
-
 import '@steamfield/ui/reveal/styles.css';
 import '../../../styles/global.css';
 import '../../../styles/landing.css';
+import '../../../demo/styles/demo-still.css';
 import '../../shared/chart-fonts';
 import '../../../lib/fonts';
+import { within } from '@testing-library/dom';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { demoEntry } from '../../../demo';
+import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo';
 import {
   findDataTurn,
   highlightTurn,
@@ -23,10 +27,13 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
-import { holdClock, preferReducedMotion } from '../../../test/landing-demo';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
+import { chartSvg } from '../../../test/chart-svg';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
+const DEMO_ID = demoEntry('landing/agents').id;
 const PLAN_TITLE = findDataTurn.proposal.title;
 const SERIES = ['Coal', 'Oil', 'Gas', 'Nuclear', 'Renewables'] as const;
 /** .agents-stage's hairline, outside the figure and the Undo line. */
@@ -217,6 +224,110 @@ function newestChange(screen: Awaited<ReturnType<typeof renderDemo>>, turn: numb
 }
 
 describe('the agents demo', () => {
+  it.each([
+    'server',
+    'waiting',
+  ])('keeps the %s static transcript box at its phone height', async (mode) => {
+    holdClock({ frames: true });
+    const screen =
+      mode === 'server'
+        ? await render(
+            <section
+              aria-label="Server agents"
+              dangerouslySetInnerHTML={{ __html: renderToString(<AgentsDemo />) }}
+            />,
+          )
+        : (
+            await renderDemo((demo) => (
+              <section aria-label="Waiting agents" style={{ paddingBlock: 1000 }}>
+                {demo}
+              </section>
+            ))
+          ).screen;
+    await page.viewport(375, 812);
+    const transcript = screen.getByRole('group', { name: 'Assistant session' });
+    await expect.element(transcript).toBeVisible();
+    const box = transcript.element().closest('[data-static]');
+    if (!box) throw new Error('The waiting transcript must be static.');
+    const height = getComputedStyle(box).getPropertyValue('--sf-demo-height');
+    const expected =
+      Number.parseFloat(height) *
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(height).toBe('8rem');
+    expect(box.getBoundingClientRect().height).toBe(expected);
+  });
+
+  it('keeps the server chart drawing filling its frame beside the transcript still', async () => {
+    await page.viewport(1280, 900);
+    const html = renderToString(
+      <AgentsDemo>
+        <svg
+          role="img"
+          aria-label="Finished chart"
+          viewBox="0 0 640 420"
+          width="640"
+          height="420"
+        />
+      </AgentsDemo>,
+    );
+    const screen = await render(<div dangerouslySetInnerHTML={{ __html: html }} />);
+    const chart = screen.getByRole('figure', { name: CHART_LABEL });
+    const box = (element: Element) => {
+      const bounds = element.getBoundingClientRect();
+      return { width: Math.round(bounds.width), height: Math.round(bounds.height) };
+    };
+    expect(box(chart.getByRole('img', { name: 'Finished chart' }).element())).toEqual(
+      box(chart.element()),
+    );
+  });
+
+  it('full playback and Replay match the server transcript and Undo without moving the reader', async () => {
+    const sdk = fakeSdk();
+    await initAnalytics({ key: 'test-key', site: 'openstudio' }, sdk.load);
+    sdk.fireLoaded();
+    const server = document.createElement('div');
+    server.innerHTML = renderToString(<AgentsDemo />);
+    const serverTranscript = within(server).getByRole('group', { name: 'Assistant session' });
+    const expected = {
+      transcript: serverTranscript.textContent,
+      undo: within(server).getByText(/^Undo: /).textContent,
+    };
+    holdClock({ frames: true });
+    const screen = await renderDemo();
+    const read = () => ({
+      transcript: screen.transcript.element().textContent,
+      undo: screen.screen.getByText(/^Undo: /).element().textContent,
+    });
+    await playUntil(screen.screen.getByRole('button', { name: 'Replay', exact: true }));
+    await expectTurn(screen, 5);
+    expect(read()).toEqual(expected);
+    const replay = screen.screen.getByRole('button', { name: 'Replay', exact: true });
+    const element = replay.element();
+    if (!(element instanceof HTMLElement)) throw new Error('Replay must be focusable.');
+    element.focus();
+    const before = { x: scrollX, y: scrollY, href: location.href };
+    const downloads = vi.spyOn(URL, 'createObjectURL');
+    onTestFinished(() => downloads.mockRestore());
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(screen.screen.getByRole('button', { name: 'Pause', exact: true }))
+      .toBeVisible();
+    await playUntil(replay);
+    await expectTurn(screen, 5);
+    expect(read()).toEqual(expected);
+    expect({
+      x: scrollX,
+      y: scrollY,
+      href: location.href,
+      focused: document.activeElement === element,
+      downloads: downloads.mock.calls,
+    }).toEqual({ ...before, focused: true, downloads: [] });
+    expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
+      ['capture', 'demo_interacted', { demo: DEMO_ID, page: location.pathname, action: 'done' }],
+      ['capture', 'demo_interacted', { demo: DEMO_ID, page: location.pathname, action: 'done' }],
+    ]);
+  });
+
   it('fills the waiting phone transcript with the finished session until the first live request', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo((demo) => (
@@ -438,6 +549,32 @@ describe('the agents demo', () => {
     expect(offsets).toEqual(Array(5).fill(offsets[0]));
   });
 
+  it('keeps the full highlighted plot height while the title request is paused', async () => {
+    holdClock({ frames: true });
+    const screen = await renderDemo((demo) => (
+      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+        <div className="landing-container">{demo}</div>
+      </section>
+    ));
+    await page.viewport(360, 640);
+    await press(screen.jumps.getByRole('button', { name: '5', exact: true }));
+    const request = screen.transcript.getByText(new RegExp(`${literal(titleTurn.request)}$`));
+    await playToChange(request);
+    await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+    await expect
+      .element(screen.screen.getByText(TURNS[3]?.undo ?? '', { exact: true }))
+      .toBeVisible();
+    await expect
+      .poll(() => {
+        const svg = chartSvg(screen.chart.getByRole('img').element());
+        return {
+          svgHeight: svg.getBoundingClientRect().height,
+          plotHeight: Number(svg.querySelector('clipPath rect')?.getAttribute('height')),
+        };
+      })
+      .toEqual({ svgHeight: 416, plotHeight: 183.5 });
+  });
+
   it('keeps the longest request fully wrapped above the chart while paused and crossing 1024px', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo((demo) => (
@@ -484,9 +621,10 @@ describe('the agents demo', () => {
       figure: Math.round(screen.chart.element().getBoundingClientRect().height),
     };
     expect(before.transcript).toBe(480);
-    expect(before.chart).toBe(534);
-    // The fixed outer card can hide a smaller figure when Undo takes more space.
-    expect(before.figure).toBe(485);
+    // The page renders this card height with its bordered header and composer.
+    expect(before.chart).toBe(576);
+    // The page's bordered card leaves this figure height above the Undo line.
+    expect(before.figure).toBe(527);
     await press(screen.screen.getByRole('button', { name: 'Next', exact: true }));
     await playUntil(screen.screen.getByText(TURNS[2]?.undo ?? '', { exact: true }));
     expect({
@@ -497,7 +635,12 @@ describe('the agents demo', () => {
   });
 
   it('keeps the finished phone transcript and chart together under reduced motion', async () => {
-    preferReducedMotion();
+    onTestFinished(async () => {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    });
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
     const screen = await renderDemo((demo) => (
       <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
         <div className="landing-container">{demo}</div>

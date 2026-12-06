@@ -10,6 +10,7 @@
  * the site's base styles load as they do on the page, so the desk lays out at
  * its real size and the live chart sets its text as the stills do.
  */
+
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
@@ -21,14 +22,15 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
-  DESK_PHONE_HEIGHT,
-  DESK_SCRIPT,
-  DESK_STILLS,
-  DESK_TITLE,
-  type DeskChartType,
-} from '../../../landing/desk';
-import { specFor, staticSvg } from '../../../lib/studio-demo';
-import { chartSvg } from '../../../test/chart-svg';
+  COARSE_POINTER_QUERY,
+  type DemoTiming,
+  demoEntry,
+  LIVE_UNAVAILABLE_TEXT,
+  NOTHING_TO_UNDO,
+  PINNED_KEYBOARD_SETTLE_MS,
+  resolveTarget,
+} from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
   holdClock,
@@ -36,29 +38,26 @@ import {
   preferReducedMotion,
   recordBarCaptions,
   region,
-} from '../../../test/landing-demo';
-import { COARSE_POINTER_QUERY, type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
-import { PINNED_KEYBOARD_SETTLE_MS } from '../../shared/pinned-chart/pinned-focus';
-import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
-import { NOTHING_TO_UNDO } from '../../shared/UndoButton';
+} from '../../../demo/test/landing-demo';
+import { FAST_TIMING } from '../../../demo/test/timing';
+import {
+  DESK_PHONE_HEIGHT,
+  DESK_SCRIPT,
+  DESK_STILLS,
+  DESK_TITLE,
+  type DeskChartType,
+} from '../../../landing/desk';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
+import { specFor, staticSvg } from '../../../lib/studio-demo';
+import { chartSvg } from '../../../test/chart-svg';
 import { compactSpec } from './compact-spec';
 import { endDesk } from './desk-state';
 import { deskStills } from './desk-stills';
 import { HeroDesk } from './HeroDesk';
 
-/**
- * The pointer at a quick pace. The settle limit is the player's clock, which the
- * tests advance faster than a real draw can finish on a busy runner, so it is
- * set past anything a condition wait can advance it by.
- */
-const QUICK: Partial<DemoTiming> = {
-  moveMs: 30,
-  pressMs: 10,
-  perCharacterMs: 5,
-  settleTimeoutMs: 600_000,
-};
 /** Typing slow enough, on a held clock, to press between two characters. */
-const SLOW_TYPING: Partial<DemoTiming> = { ...QUICK, perCharacterMs: 200 };
+const SLOW_TYPING: Partial<DemoTiming> = { ...FAST_TIMING, perCharacterMs: 200 };
 const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 const SERIES = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
 /** The sample's own series colors, before anything is highlighted. */
@@ -208,7 +207,7 @@ function failChartMeasurement() {
 /** Renders a live desk and waits until its script has played to the end. */
 async function playedDesk(label = 'Hero desk') {
   holdClock();
-  await render(<Desk label={label} timing={QUICK} />);
+  await render(<Desk label={label} timing={FAST_TIMING} />);
   const desk = region(label);
   await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
   await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
@@ -440,7 +439,7 @@ describe('the hero desk', () => {
     failChartMeasurement();
     await render(
       <section aria-label="Reduced failed desk" className="desk-frame">
-        <HeroDesk timing={QUICK}>
+        <HeroDesk timing={FAST_TIMING}>
           <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
         </HeroDesk>
       </section>,
@@ -467,7 +466,7 @@ describe('the hero desk', () => {
     failChartMeasurement();
     await render(
       <section aria-label="Failed desk" className="desk-frame">
-        <HeroDesk timing={QUICK}>
+        <HeroDesk timing={FAST_TIMING}>
           <div dangerouslySetInnerHTML={{ __html: stills }} />
         </HeroDesk>
       </section>,
@@ -494,8 +493,8 @@ describe('the hero desk', () => {
 
   test.each([
     { id: 'wide', frameWidth: 900, width: 600, height: DESK_STILLS[0].height },
-    { id: 'middle', frameWidth: 500, width: 448, height: DESK_PHONE_HEIGHT },
-  ])('the $id paper keeps a chart at full height across reset and draws before the entrance ends', async (size) => {
+    { id: 'phone', frameWidth: 500, width: 448, height: DESK_PHONE_HEIGHT },
+  ])('the $id paper keeps its chart height across reset and draws before the entrance ends', async (size) => {
     await page.viewport(size.id === 'wide' ? 1280 : 390, 900);
     holdClock();
     document.documentElement.setAttribute('data-motion-ready', '');
@@ -527,7 +526,7 @@ describe('the hero desk', () => {
         style={{ width: frameWidth }}
         data-reveal
       >
-        <HeroDesk timing={QUICK}>
+        <HeroDesk timing={FAST_TIMING}>
           <div dangerouslySetInnerHTML={{ __html: stills }} />
         </HeroDesk>
       </section>,
@@ -555,7 +554,7 @@ describe('the hero desk', () => {
     ]);
     desk.element().setAttribute('data-revealed', 'true');
     await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
-    if (size.id === 'middle') {
+    if (size.id === 'phone') {
       await page.viewport(600, 900);
       desk.element().scrollIntoView({ block: 'start' });
     }
@@ -598,7 +597,7 @@ async function dockedDesk(width = 335, viewport = { width: 375, height: 812 }) {
 
 /** Scrolls without reader input inside the island, keeping the player's stage gate in charge. */
 function showChart(desk: Locator) {
-  const top = chart(desk).element().getBoundingClientRect().top + window.scrollY;
+  const top = chartSvg(chart(desk).element()).getBoundingClientRect().top + window.scrollY;
   window.scrollTo({ top: top - 30, behavior: 'instant' });
 }
 
@@ -638,7 +637,7 @@ describe('the stacked hero desk', () => {
     const frameStyle = { width: 335, '--sf-reveal-lift': '24px' };
     await render(
       <section aria-label="Unrevealed desk" className="desk-frame" style={frameStyle} data-reveal>
-        <HeroDesk timing={QUICK}>
+        <HeroDesk timing={FAST_TIMING}>
           <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
         </HeroDesk>
       </section>,
@@ -708,7 +707,7 @@ describe('the stacked hero desk', () => {
     observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
     onTestFinished(() => observer.disconnect());
     showChart(desk);
-    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
     expect(recording.captions()).toEqual([
       '',
@@ -775,34 +774,62 @@ describe('the stacked hero desk', () => {
       });
   });
 
-  test('waits while only the chart is on screen and starts with the controls visible', async () => {
+  test('waits with only the inspector or only the chart visible and plays when both are in view', async () => {
     const desk = await dockedDesk(335, { width: 375, height: 667 });
-    const box = chartSvg(chart(desk).element()).getBoundingClientRect();
-    window.scrollTo({
-      top: window.scrollY + box.top - window.innerHeight + box.height,
-      behavior: 'instant',
-    });
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-    const before = seen(desk);
-    for (let beat = 0; beat < 10; beat++) {
-      await vi.advanceTimersByTimeAsync(3000);
+    const drawing = () => chartSvg(chart(desk).element()).getBoundingClientRect();
+    const tabs = desk.getByRole('tablist', { name: 'Inspector' });
+    const start = {
+      chart: `Line chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+      colors: colorMap(),
+      endLabels: [],
+      tab: 'Chart type',
+      chartType: 'Line',
+      title: SAMPLE_TITLE,
+      highlighted: [],
+      undo: NOTHING_TO_UNDO,
+    };
+    const expectWaiting = async () => {
+      // The observer reports on a later frame than the scroll, and the arrow travels between beats.
       await new Promise(requestAnimationFrame);
-    }
-    expect(seen(desk)).toEqual(before);
-    expect(before.title).toBe(SAMPLE_TITLE);
-    expect(before.undo).toBe(NOTHING_TO_UNDO);
+      await new Promise(requestAnimationFrame);
+      for (let beat = 0; beat < 10; beat++) {
+        await vi.advanceTimersByTimeAsync(3000);
+        await new Promise(requestAnimationFrame);
+      }
+      expect(seen(desk)).toEqual(start);
+    };
+    tabs.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await expect.poll(() => drawing().bottom).toBeLessThan(0);
+    await expectWaiting();
+    window.scrollBy({ top: drawing().bottom - window.innerHeight, behavior: 'instant' });
+    expect(drawing().top).toBeGreaterThanOrEqual(0);
+    expect(tabs.element().getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    await expectWaiting();
     showChart(desk);
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
     await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
   });
 
+  test('at 360 by 640 the running bar sits under the chart with a thumb-sized control and no horizontal scroll', async () => {
+    const desk = await dockedDesk(335, { width: 360, height: 640 });
+    showChart(desk);
+    const bar = desk.getByRole('group', { name: 'Demo controls' });
+    await playUntil(bar.getByText('Grouped column', { exact: true }), { stepMs: 20 });
+    const drawing = chartSvg(chart(desk).element()).getBoundingClientRect();
+    const barBox = bar.element().getBoundingClientRect();
+    expect(drawing.top).toBe(30);
+    // Main's paper leaves its 12px padding between the SVG and the playbar.
+    expect(barBox.top).toBe(drawing.bottom + 12);
+    expect(barBox.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(document.documentElement.scrollWidth).toBe(360);
+    expect(
+      bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  });
+
   test('fits the phone chart, bar and whole panel in one screen', async () => {
     const desk = await dockedDesk(335, { width: 375, height: 667 });
-    window.scrollTo({
-      top: window.scrollY + desk.element().getBoundingClientRect().top,
-      behavior: 'instant',
-    });
+    window.scrollBy({ top: desk.element().getBoundingClientRect().top, behavior: 'instant' });
     await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
     const drawing = chartSvg(chart(desk).element()).getBoundingClientRect();
     const bar = desk
@@ -839,7 +866,11 @@ describe('the stacked hero desk', () => {
       (text) => getComputedStyle(text).fontSize,
     );
     server.element().remove();
-    await render(<Desk label="Live box" />);
+    await render(
+      <section aria-label="Live box" className="desk-frame" style={{ width: 335 }}>
+        <HeroDesk />
+      </section>,
+    );
     const desk = region('Live box');
     await expect.element(desk.getByRole('table')).toBeInTheDocument();
     await expect.element(chart(desk)).toBeVisible();
@@ -852,8 +883,6 @@ describe('the stacked hero desk', () => {
         intrinsicHeight: svg.viewBox.baseVal.height,
       };
     };
-    // The frame occupies the same width as the page's phone desk.
-    desk.element().style.width = '335px';
     await expect.poll(measured).toEqual({ width: box.width, height: box.height, intrinsicHeight });
     expect(
       [...chartSvg(chart(desk).element()).querySelectorAll('text')]
@@ -1019,13 +1048,14 @@ function scrollTabsTo(desk: Locator, top: number) {
 
 /** Every active control's viewport position and the page's exact scroll offset. */
 function inspectorPosition(desk: Locator) {
+  const drawing = chartSvg(chart(desk).element());
   return {
     scrollY: window.scrollY,
     controls: (['tab', 'textbox', 'checkbox', 'button'] as const).flatMap((role) =>
       desk
         .getByRole(role)
         .elements()
-        .filter((control) => !chartSvg(chart(desk).element()).contains(control))
+        .filter((control) => !drawing.contains(control))
         .map((control) => ({
           name: control.getAttribute('aria-label') ?? control.textContent,
           top: control.getBoundingClientRect().top,
@@ -1580,7 +1610,7 @@ describe('the pinned hero chart', () => {
     await render(
       <div style={{ paddingBlock: 1000 }}>
         <section aria-label="Phone desk" className="desk-frame" style={{ width: 335 }}>
-          <HeroDesk timing={QUICK}>
+          <HeroDesk timing={FAST_TIMING}>
             <div dangerouslySetInnerHTML={{ __html: stillsHtml() }} />
           </HeroDesk>
         </section>
@@ -1836,6 +1866,18 @@ describe('the pinned hero chart', () => {
   });
 
   test('a compact draw failure hides it, logs once, and leaves the inspector working', async () => {
+    const liveContexts = new WeakSet<CanvasRenderingContext2D>();
+    const measureText = CanvasRenderingContext2D.prototype.measureText;
+    let failNewContexts = false;
+    // A pending OpenChart resize can still measure the main chart while the pin first mounts.
+    const measurement = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(function (this: CanvasRenderingContext2D, text: string) {
+        if (failNewContexts && !liveContexts.has(this))
+          throw new Error('Chart text measurement is unavailable');
+        liveContexts.add(this);
+        return measureText.call(this, text);
+      });
     const desk = await phoneDesk();
     const errors: string[] = [];
     const original = console.error;
@@ -1848,7 +1890,7 @@ describe('the pinned hero chart', () => {
     await expect
       .poll(() => chart(desk).element().closest('[data-oc-render-gen]') !== null)
       .toBe(true);
-    const measurement = failChartMeasurement();
+    failNewContexts = true;
     showInspector(desk);
     await expect
       .poll(() => errors)
@@ -1868,4 +1910,138 @@ describe('the pinned hero chart', () => {
       'The pinned hero desk chart did not draw: Chart text measurement is unavailable',
     ]);
   });
+});
+
+/** Durable project output; the parity cases above wait for and assert every animated series color. */
+function contractRead(root: Locator) {
+  const state = seen(root);
+  return {
+    chart: state.chart,
+    endLabels: state.endLabels,
+    tab: state.tab,
+    chartType: state.chartType,
+    title: state.title,
+    highlighted: state.highlighted,
+    undo: state.undo,
+  };
+}
+
+function contractServer() {
+  const server = showServerRender('Hero contract server');
+  try {
+    return contractRead(server);
+  } finally {
+    server.element().remove();
+  }
+}
+
+const CONTRACT_LABEL = 'Hero contract';
+describeDemo(demoEntry('landing/hero'), {
+  script: DESK_SCRIPT,
+  server: contractServer,
+  edited: (before) => ({
+    ...before,
+    tab: 'Refine',
+    title: 'Reader',
+    chart: before.chart?.replace(/showing .* from/, 'showing Reader from') ?? null,
+    undo: 'Undo: Set the title to “Reader”',
+  }),
+  render: async () => {
+    const rendered = await render(<Desk label={CONTRACT_LABEL} timing={FAST_TIMING} />);
+    const root = region(CONTRACT_LABEL);
+    await expect.element(chart(root)).toBeVisible();
+    return {
+      root,
+      read: () => contractRead(root),
+      reset: async () => {
+        while (root.getByRole('button', { name: /^Undo: / }).query()) {
+          await root.getByRole('button', { name: /^Undo: / }).click();
+        }
+        await root.getByRole('tab', { name: 'Chart type', exact: true }).click();
+      },
+      edit: async () => {
+        await root.getByRole('tab', { name: 'Refine', exact: true }).click();
+        await root.getByRole('textbox', { name: 'Title', exact: true }).fill('Reader');
+        await userEvent.keyboard('{Enter}');
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+test('hero demo reports the reader takeover with its registered analytics id', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(<Desk label="Hero analytics" timing={FAST_TIMING} />);
+  const root = region('Hero analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  await root.getByRole('tab', { name: 'Refine', exact: true }).click();
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/hero', action: 'play', page: location.pathname },
+    ],
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/hero', action: 'takeover', page: location.pathname },
+    ],
+  ]);
+});
+
+test('restoring the committed title before Undo still undoes the highlight', async () => {
+  const desk = await playedDesk();
+  const before = seen(desk);
+  const field = desk.getByRole('textbox', { name: 'Title', exact: true });
+  await field.fill('Temporary title');
+  await expect.element(drawnTitle(desk, 'Temporary title')).toBeVisible();
+  await field.fill(DESK_TITLE);
+  const undo = desk.getByRole('button', { name: 'Undo: Highlight Amazon', exact: true });
+  await expect.element(undo).toBeVisible();
+  await undo.click();
+  await expect
+    .poll(() => seen(desk))
+    .toEqual({
+      ...before,
+      colors: colorMap(),
+      endLabels: ['Amazon: 638', 'Apple: 396', 'Alphabet: 350', 'Microsoft: 262', 'Meta: 164'],
+      highlighted: [],
+      undo: `Undo: Set the title to “${DESK_TITLE}”`,
+    });
+});
+
+test('a failed live chart keeps the start still while the title is drafted', async () => {
+  const stills = stillsHtml();
+  holdClock({ script: DESK_SCRIPT, timing: FAST_TIMING });
+  document.documentElement.setAttribute('data-motion-ready', '');
+  onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+  failChartMeasurement();
+  await render(
+    <section aria-label="Drafting failed desk" className="desk-frame" data-reveal>
+      <HeroDesk timing={FAST_TIMING}>
+        <div dangerouslySetInnerHTML={{ __html: stills }} />
+      </HeroDesk>
+    </section>,
+  );
+  const desk = region('Drafting failed desk');
+  await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+  await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+  await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
+  await desk.getByRole('tab', { name: 'Refine', exact: true }).click();
+  const before = seen(desk);
+  await desk.getByRole('textbox', { name: 'Title', exact: true }).fill('Reader draft');
+  expect(seen(desk)).toEqual({
+    ...before,
+    title: 'Reader draft',
+    undo: 'Undo: Set the title to “Reader draft”',
+  });
+  await desk
+    .getByRole('button', { name: 'Undo: Set the title to “Reader draft”', exact: true })
+    .click();
+  expect(seen(desk)).toEqual(before);
 });

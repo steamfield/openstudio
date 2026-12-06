@@ -1,0 +1,56 @@
+/** The docked demo control and its mirrored field or pressed option. */
+@reference "../../styles/global.css";
+
+@layer components {
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    :is(.demo-stage, .data-output) > .demo-playbar-shell {
+      display: flex;
+    }
+  }
+
+  .demo-playbar {
+    @apply bg-canvas border-line-strong sticky bottom-0 z-1 flex min-w-0 items-center gap-3 border-t px-3 py-2;
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .demo-playbar-shell {
+    display: none;
+  }
+
+  .demo-playbar .demo-control {
+    @apply min-h-11 shrink-0;
+  }
+
+  .demo-playbar-caption {
+    @apply flex min-w-0 flex-1 items-center gap-2 overflow-hidden;
+  }
+
+  .demo-playbar-label {
+    @apply text-label text-ink-2 min-w-0 max-w-[40%] shrink truncate;
+  }
+
+  .demo-playbar-field {
+    @apply border-line-control bg-canvas text-ink flex h-7 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-xs border px-2 text-sm;
+  }
+
+  .demo-playbar-field-content {
+    @apply flex min-w-full flex-none items-center;
+  }
+
+  .demo-playbar-text {
+    @apply shrink-0 whitespace-nowrap;
+  }
+
+  .demo-playbar-caret {
+    @apply bg-accent h-4 shrink-0;
+    width: 1.5px;
+  }
+
+  .demo-playbar-chip {
+    @apply bg-ink text-canvas inline-flex h-7 min-w-0 items-center rounded-xs border border-ink px-3 text-sm;
+  }
+
+  .demo-playbar-chip-label {
+    @apply min-w-0 truncate;
+  }
+}

@@ -1,6 +1,6 @@
 /** Previews the note draft in annotate's compact drawing. */
+import { compactSpec as compactChartSpec } from '../../../demo';
 import type { SupportedSpec } from '../../../lib/studio-demo';
-import { compactSpec as compactChartSpec } from '../../shared/pinned-chart/compact-spec';
 
 /** Maps the current draft onto a clone before fitting the drawing above its fields. */
 export function compactSpec(

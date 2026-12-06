@@ -95,7 +95,7 @@
       grid-row: 4;
     }
 
-    .agents-session:not([data-part="agent-demo"]) > [data-static] {
+    .agents-session:not([data-part="agent-demo"]) > .demo-fallback > [data-static] {
       height: var(--sf-demo-height);
     }
   }
@@ -114,7 +114,7 @@
       inset: var(--agents-header-height) 0 auto;
     }
 
-    .agents-start-transcript > [data-static] {
+    .agents-start-transcript > .demo-fallback > [data-static] {
       height: var(--sf-demo-height);
     }
 

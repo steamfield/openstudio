@@ -1,9 +1,22 @@
 # 27 Phase 1: the demo kit
 
-> **Status:** PLANNED (2026-12-05). Size M (about a week across two lanes).
+> **Status:** DONE (2026-12-06), on `feat/demo-kit`. Built in four Codex runs (the move, the player, `editor-look/`, then state and the contract), each reviewed by opus. "As built" below records where the code differs from this design.
 > **Product plan:** [README.md](README.md). **Next:** [02-landing-on-the-kit.md](02-landing-on-the-kit.md). **Experience:** [experience.md](experience.md).
 
-Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, removes the duplication between islands, and adds what docs walkthroughs need: chapters, checkpoints, seek, paste, file drop, a no-autoplay mode, and one test contract. Readers see no change. The landing islands keep importing the old paths through temporary re-exports until phase 2.
+Phase 1 moves the landing's demo code into one kit at `apps/site/src/demo/`, removes the duplication between islands, and adds what docs walkthroughs need: chapters, checkpoints, seek, paste, file drop, a no-autoplay mode, and one test contract. Readers see no change.
+
+### As built (2026-12-06)
+
+- No re-export files. The move updated every importer instead, because a re-export left at an old path breaks git's rename detection. Islands import the kit through `src/demo/index.ts`; kit files import each other directly.
+- Metadata modules (`src/landing/*.ts`, later `src/docs-demos/**`) import `src/demo/authoring.ts`, a pure entry point. `site-boundary.test.ts` walks their runtime imports transitively and fails on React, GSAP, `@openstudio/mount`, `.tsx`, CSS or `src/demo/react/`, naming the chain.
+- `FieldRow` was dropped: `DraftField` is the kit's text row, and nothing else would use it.
+- `useDemoProject` takes `context` as a factory, `fieldCall(project, key, text)` and `fieldValue(project, key)`, and a `draftUndo` option (the hero's Undo drops an open draft). `apply` takes a call or a function of the latest project, and records nothing for `null` or an unchanged project. A refused checkpoint changes nothing and rethrows. `end()` may return a history, so the server-rendered Undo label survives.
+- `DemoStill` adds no sizing of its own: none of the five still blocks reserved height on the still (the island root or the publish stage does). Per-chapter stills are React nodes for now; phase 3 needs a shape Astro can pass.
+- `seek` returns a promise. Under reduced motion it moves `chapterIndex` without applying a checkpoint, for stepping through stills. Resuming from Pause sends a `play` event.
+- The site carries the editor's size tokens in rem (`--spacing-control` 1.75rem and so on), so landing sizes don't change; `tokens.test.ts` converts at 16px. The site's `focus-ring` utility now reads `--focus-ring`.
+- Sizes where the lookalikes still differ from the editor, kept for phase 2's pixel parity: chrome transition 150 vs 160 ms; inputs and options 14px vs 13px; Undo and checkbox rows 32px vs 28px; paste buttons 36px; the paste box 8 rows at 13/24 vs 12 rows at 12/16; publish's underlined width options vs the editor's filled segment.
+- The mobile-landing merge keeps the player in the kit layout. Landing demos autoplay with a travelling arrow for every pointer. Docked desks start only when 85% of the whole island is in view. `autoplay: false` keeps `ready` and the end state until Play; autoplay seeks pause at their checkpoint. A refused seek preserves a resting status (including Replay after completion); an interrupted run waits for Play. Case 5 checks landing autoplay with the travelling arrow on every pointer, while walkthroughs wait for Play. Step captions feed the docked playbar independently of chapter captions and the optional frame footer. The frame also owns the compact pinned chart. Refine tracks the selection supplied at mount and synchronizes it before paint, clearing its end-state axis outline at the first settle.
+- The site package declares its side effects (CSS, font registrations, config validation and browser entry scripts). Unused barrel exports then drop out, keeping ThemesCarousel’s static chunk graph free of chart code.
 
 ## What exists
 
@@ -62,7 +75,7 @@ Two lanes, in order: 1b starts after 1a lands, because both touch `demo-desk.css
 **Lane 1a** owns:
 - `src/demo/` except `editor-look/`
 - `src/test/landing-demo.ts` and `src/test/script-targets.ts` (moved)
-- the re-exports in `components/shared/`
+- importers of the moved files (import lines only)
 
 **Lane 1b** owns:
 - `src/demo/editor-look/`, adding files only
@@ -105,7 +118,7 @@ apps/site/src/demo/
     landing-demo.ts  script-targets.ts   moved from src/test/
 ```
 
-Files move with `git mv`. Each moved file's old path keeps a one-line re-export until phase 2 deletes it.
+Files move with `git mv`, and importers are updated in the same commit.
 
 ### Types and APIs
 
@@ -202,7 +215,7 @@ The controller also forwards `paste` and `drop` to the island. Today it passes o
 
 It ignores the stage hold, because the click that called it may have scrolled the page. It never replays earlier steps: that would cost a clamped `setTimeout` per typed character and a redraw per keystroke, show visible flicker, and could stall under `applyHolds` (`controller.ts:104`).
 
-There is one playing demo per page. A module-level set of controllers lets `play()` pause any other controller that is `playing`. The landing is unaffected, because its rule (half in view) rarely puts two in view at once, but it gets the same guard.
+There is one visible, playing demo per page. A module-level set of controllers lets `play()` pause another playing controller only when its stage is neither offscreen nor hidden. Landing runs held by their stage keep their automatic hold and resume when the reader returns, without a reader `pause` event. The guard rechecks viewport geometry so a fast scroll cannot turn a pending observer update into a reader pause.
 
 ```ts
 // react/use-demo.ts
@@ -297,7 +310,7 @@ Existing cases stay unchanged (`:357-756`, plus press ring `:868`, drag `:900`, 
 | 2 | A full play under `FAST_TIMING` ends with the same project, Undo label and visible field values as the server-rendered still | All |
 | 3 | For each chapter `k`, `seek(k)` produces the same project and UI state as playing chapters `0..k-1` | Chaptered |
 | 4 | Reduced motion: the still shows, with no pointer and no Play. Walkthroughs: each chapter's still, reached with Back and Next | All |
-| 5 | Coarse pointer: Play and no cursor | All |
+| 5 | Every pointer gets the travelling arrow: landing autoplays, docked desks start at 85% of the whole island in view, and walkthroughs wait for Play | All |
 | 6 | A trusted click or key ends the script; the island stays usable and its live controls run real operations | All |
 | 7 | Playing never moves focus, scrolls the page, navigates or downloads | All |
 | 8 | `autoplay: false`: nothing plays until Play, and a second demo's Play pauses the first | Docs |
@@ -323,7 +336,7 @@ Metadata modules live in `src/landing/<id>.ts` (landing, as today) and `src/docs
 
 - The player test passes, with the new cases.
 - `describeDemo` runs against a two-chapter fixture demo in `src/demo/test/fixture/`, and each contract case was seen failing once.
-- The landing's per-island browser tests pass untouched, against the re-exports.
+- The landing's per-island browser tests pass with only import lines changed.
 - `bun run lint`, `bun run --cwd apps/site check` and `bunx vitest run --project site-browser src/demo` pass.
 
 ## 1b. `editor-look/`
@@ -335,7 +348,6 @@ One module of site-written editor chrome, built from the site's tokens. `W` is `
 | `Tabs` | `components/shared/Tabs.tsx` + `tab-keys.ts` | `W/ui/Tabs.tsx` | `tablist`/`tab`, with the editor's tab names |
 | `UndoButton` | `components/shared/UndoButton.tsx` | `W/editor/HistoryButtons.tsx` | Keeps today's visible text as its name: `Undo: <label>` (label as core returns it, first letter not lowercased) or `Nothing to undo yet`. The editor's icon button is named `Undo` and lowercases the label in its tooltip; targets use `/^Undo\b/` to match both, and the landing's assertions stay unchanged in phase 2 |
 | `DraftField` | `components/shared/DraftField.tsx` | `W/steps/DraftTextField.tsx` | `textbox "<label>"` |
-| `FieldRow` | Text rows in `DeskInspector`, `RefineFields`, `AnnotateFields` | `W/ui/Field.tsx`, `TextField.tsx` | `textbox` with its label |
 | `CheckRow` | Highlight rows in hero, refine, annotate | `W/steps/visualize/refine/HighlightRows.tsx` | `checkbox "Highlight <series>"` |
 | `SegmentedRow` | Publish width radios | `W/ui/Segmented.tsx` | `radiogroup` / `radio` |
 | `InspectorPanel` | Panel shells in the three inspectors | `W/ui/Section.tsx` in the inspector | `region` or `group` named by the panel |

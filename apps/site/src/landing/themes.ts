@@ -5,6 +5,7 @@
  * `.theme.json` files the editor's theme library imports and exports.
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { DemoMeta } from '../demo/authoring';
 import type { StudioTheme } from '../lib/studio-export';
 import { countryElectricityShare } from './opendata';
 import loud from './themes/loud.theme.json';
@@ -91,3 +92,7 @@ export const THEMES_LEDE =
  * as smaller previews of the same drawing.
  */
 export const THEME_RENDER_WIDTHS = { narrow: 340, wide: 640 } as const;
+
+export const THEMES_DEMO_ID = 'landing/themes';
+
+export const themesMeta: DemoMeta = { title: 'The chart in three themes', chapters: [] };

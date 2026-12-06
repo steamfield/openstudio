@@ -7,6 +7,7 @@
  * load as they do on the page, so the paper lays out at its real width and the
  * live chart sets its text as the stills do.
  */
+
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
@@ -16,6 +17,17 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { demoEntry, LIVE_UNAVAILABLE_TEXT, resolveTarget } from '../../../demo';
+import { describeDemo } from '../../../demo/test/describe-demo';
+import {
+  browserMatches,
+  holdClock,
+  playUntil,
+  preferReducedMotion,
+  recordBarCaptions,
+  region,
+} from '../../../demo/test/landing-demo';
+import { FAST_TIMING } from '../../../demo/test/timing';
 import {
   DATA_EDITED_CSV,
   DATA_EDITS,
@@ -28,31 +40,13 @@ import {
   DATA_SUBTITLE,
   DATA_TITLE,
 } from '../../../landing/data';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import {
-  browserMatches,
-  holdClock,
-  playUntil,
-  recordBarCaptions,
-  region,
-} from '../../../test/landing-demo';
-import { type DemoTiming, resolveTarget } from '../../shared/demo-pointer';
-import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
-import { DataDemo } from './DataDemo';
-import { endData, pickedChart, readPaste } from './data-state';
+import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { endDataProject } from './data-state';
 
-/**
- * The pointer at a quick pace. The settle limit is the player's clock, which the
- * tests advance faster than a real draw can finish on a busy runner, so it is
- * set past anything a condition wait can advance it by.
- */
-const QUICK: Partial<DemoTiming> = {
-  moveMs: 30,
-  pressMs: 10,
-  perCharacterMs: 5,
-  settleTimeoutMs: 600_000,
-};
 const TARGETS = DATA_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
@@ -179,7 +173,7 @@ async function playedDemo(label = 'Data demo') {
   holdClock();
   await render(
     <section aria-label={label} style={{ paddingInline: 20 }}>
-      <DataDemo timing={QUICK} />
+      <DataDemo timing={FAST_TIMING} />
     </section>,
   );
   const demo = region(label);
@@ -190,17 +184,14 @@ async function playedDemo(label = 'Data demo') {
 
 /** The island's server markup with the build-time chart in its slot, as Data.astro renders it, unhydrated. */
 function showServerRender(label: string): Locator {
-  const end = endData();
-  const picked = pickedChart(readPaste(end.text), end.picked, end);
-  if (!picked?.ok) throw new Error('The sample makes no chart.');
-  const { project } = picked;
+  const project = endDataProject();
   const stills =
     DATA_STILLS.map(
       ({ id, width, height }) =>
         `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `data-${id}` })}</div>`,
     ).join('') +
-    `<div data-still="compact-phone">${staticSvg(project, { width: DATA_STILLS[1].width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>` +
-    `<div data-still="phone">${staticSvg(project, { width: DATA_STILLS[1].width, height: 500, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>`;
+    `<div data-still="phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_STILL.height, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>` +
+    `<div data-still="compact-phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
@@ -224,12 +215,13 @@ afterEach(() => {
 describe('the data demo', () => {
   test('a failed phone draw keeps the short still and editable title fields', async () => {
     await page.viewport(375, 667);
-    browserMatches('(prefers-reduced-motion: no-preference)', false);
+    preferReducedMotion();
     const server = showServerRender('Failed phone still');
     const image = shownChart(server);
     if (!image) throw new Error('The phone still was not rendered.');
     const svg = chartSvg(image).outerHTML;
     const box = chartSize(server);
+    expect(box.height).toBe(DATA_PHONE_HEIGHT);
     const before = seen(server);
     server.element().remove();
     const measurement = vi
@@ -262,7 +254,7 @@ describe('the data demo', () => {
     holdClock();
     await render(
       <section aria-label="Data beats">
-        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+        <DataDemo timing={{ ...FAST_TIMING, perCharacterMs: 40 }} />
       </section>,
     );
     const demo = region('Data beats');
@@ -352,14 +344,30 @@ describe('the data demo', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { width: 375, chartWidth: 301 },
+    { width: 360, chartWidth: 286 },
+  ])('fits the still inside the tight phone paper at $width pixels', async ({
+    width,
+    chartWidth,
+  }) => {
+    await page.viewport(width, 812);
+    const server = showServerRender('Tight phone paper');
+    expect(chartSize(server)).toEqual({
+      width: expect.closeTo(chartWidth, 1),
+      height: DATA_PHONE_HEIGHT,
+    });
+  });
+
   test('keeps the phone still and live drawing in the same box across 40rem', async () => {
     await page.viewport(375, 667);
-    browserMatches('(prefers-reduced-motion: no-preference)', false);
+    preferReducedMotion();
     const server = showServerRender('Phone still');
     const still = shownChart(server);
     if (!still) throw new Error('No phone still was drawn.');
-    const stillBox = chartSvg(still).getBoundingClientRect();
-    const intrinsicHeight = chartSvg(still).viewBox.baseVal.height;
+    const stillSvg = chartSvg(still);
+    const stillBox = stillSvg.getBoundingClientRect();
+    const intrinsicHeight = stillSvg.viewBox.baseVal.height;
     server.element().remove();
     await render(
       <section aria-label="Phone live" style={{ paddingInline: 20 }}>
@@ -665,7 +673,7 @@ async function dockedDemo(width = 375, height = 812) {
     <>
       <div style={{ height: 900 }} />
       <section aria-label="Docked data" style={{ paddingInline: 20 }}>
-        <DataDemo timing={{ ...QUICK, perCharacterMs: 40 }} />
+        <DataDemo timing={{ ...FAST_TIMING, perCharacterMs: 40 }} />
       </section>
       <div style={{ height: 900 }} />
     </>,
@@ -742,8 +750,11 @@ function suggestionsHeight(demo: Locator): number {
 }
 
 describe('the stacked data demo', () => {
-  test('keeps the fixed phone chart box for a reader’s table', async () => {
-    const demo = await dockedDemo();
+  test.each([
+    { layout: 'phone', width: 375, fixed: true },
+    { layout: 'stacked tablet', width: 768, fixed: false },
+  ])('fits a reader’s table in the $layout chart box', async ({ width, fixed }) => {
+    const demo = await dockedDemo(width);
     await expect.element(chart(demo)).toBeVisible();
     const reservedHeight = chartSize(demo).height;
     const csv = [
@@ -758,7 +769,10 @@ describe('the stacked data demo', () => {
     await expect
       .element(demo.getByRole('textbox', { name: 'Paste a table', exact: true }))
       .toHaveValue(csv);
-    await expect.poll(() => chartSize(demo).height).toBe(reservedHeight);
+    if (fixed) {
+      expect(reservedHeight).toBe(DATA_PHONE_HEIGHT);
+      await expect.poll(() => chartSize(demo).height).toBe(reservedHeight);
+    } else await expect.poll(() => chartSize(demo).height).not.toBe(reservedHeight);
     await expect
       .poll(() => {
         const image = shownChart(demo);
@@ -903,7 +917,7 @@ describe('the stacked data demo', () => {
     observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
     onTestFinished(() => observer.disconnect());
     viewStage(demo);
-    await playUntil(bar.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
     expect(recorder.captions()).toEqual([
       '',
       'Use the sample table',
@@ -1117,7 +1131,7 @@ describe('the stacked data demo', () => {
     holdClock();
     await render(
       <section aria-label="Laptop data">
-        <DataDemo timing={QUICK} />
+        <DataDemo timing={FAST_TIMING} />
       </section>,
     );
     const demo = region('Laptop data');
@@ -1139,4 +1153,105 @@ describe('the stacked data demo', () => {
     expect(list.element().getBoundingClientRect().height).toBe(1);
     expect(list.getByRole('button', { includeHidden: true }).elements()).toEqual([]);
   });
+});
+
+let contractEditCell = 0;
+function contractServer() {
+  const server = showServerRender('Data contract server');
+  try {
+    return seen(server);
+  } finally {
+    server.element().remove();
+  }
+}
+
+const CONTRACT_LABEL = 'Data contract';
+describeDemo(demoEntry('landing/data'), {
+  script: DATA_SCRIPT,
+  server: contractServer,
+  edited: () => ({
+    ...contractServer(),
+    title: 'Reader',
+    chart:
+      'Pie chart showing Reader with 6 series (Social Democrats, Conservatives, Greens, Liberals, Left Alliance, Independents) (6 data points)',
+  }),
+  act: async (step, root) => {
+    if (step.kind !== 'type' || step.target.name !== 'Paste a table') return false;
+    const box = root.getByRole('textbox', { name: 'Paste a table', exact: true });
+    const element = box.element();
+    if (!(element instanceof HTMLTextAreaElement)) throw new Error('Expected the paste box');
+    const cell = DATA_EDITS[contractEditCell++];
+    if (!cell) throw new Error('Unexpected CSV edit');
+    await box.fill(
+      element.value
+        .split('\n')
+        .map((row) => (row.startsWith(`${cell.party},`) ? `${cell.party},${step.text}` : row))
+        .join('\n'),
+    );
+    return true;
+  },
+  render: async () => {
+    contractEditCell = 0;
+    const rendered = await render(
+      <section aria-label={CONTRACT_LABEL} style={{ paddingInline: 20 }}>
+        <DataDemo timing={FAST_TIMING} />
+      </section>,
+    );
+    const root = region(CONTRACT_LABEL);
+    // Reduced motion keeps the authored project; normal playback starts with an empty chart.
+    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches)
+      await expect.element(chart(root)).toBeVisible();
+    return {
+      root,
+      read: () => seen(root),
+      reset: async () => {
+        const box = root.getByRole('textbox', { name: 'Paste a table', exact: true });
+        await box.fill('other,value\na,1\nb,2');
+        await box.fill('');
+      },
+      edit: async () => {
+        await root
+          .getByRole('textbox', { name: 'Paste a table', exact: true })
+          .fill(DATA_EDITED_CSV);
+        await root.getByRole('button', { name: 'Donut', exact: true }).click();
+        for (const [name, text] of [
+          ['Title', 'Reader'],
+          ['Subtitle', DATA_SUBTITLE],
+          ['Source', DATA_SOURCE],
+        ]) {
+          await root.getByRole('textbox', { name, exact: true }).fill(text);
+        }
+      },
+      unmount: rendered.unmount,
+    };
+  },
+});
+
+test('data demo reports the reader takeover with its registered analytics id', async () => {
+  const sdk = fakeSdk();
+  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
+  sdk.fireLoaded();
+  sdk.calls.length = 0;
+  holdClock();
+  await render(
+    <section aria-label="Data analytics">
+      <DataDemo timing={FAST_TIMING} />
+    </section>,
+  );
+  const root = region('Data analytics');
+  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  await root.getByRole('textbox', { name: 'Paste a table', exact: true }).click();
+  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/data', action: 'play', page: location.pathname },
+    ],
+    [
+      'capture',
+      'demo_interacted',
+      { demo: 'landing/data', action: 'takeover', page: location.pathname },
+    ],
+  ]);
 });

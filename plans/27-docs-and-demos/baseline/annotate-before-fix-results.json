@@ -1,0 +1,177 @@
+[
+  {
+    "file": "annotate-end-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 3793,
+    "maxDelta": 197,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 6634,
+    "maxDelta": 239,
+    "region": {
+      "x": 77,
+      "y": 356,
+      "width": 1156,
+      "height": 417
+    },
+    "crop": {
+      "left": 67,
+      "top": 346,
+      "width": 1176,
+      "height": 437
+    }
+  },
+  {
+    "file": "annotate-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 6634,
+    "maxDelta": 239,
+    "region": {
+      "x": 77,
+      "y": 356,
+      "width": 1156,
+      "height": 417
+    },
+    "crop": {
+      "left": 67,
+      "top": 346,
+      "width": 1176,
+      "height": 437
+    }
+  },
+  {
+    "file": "annotate-step-5-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-still-desktop.png",
+    "sizeMain": [
+      1280,
+      988
+    ],
+    "sizeBranch": [
+      1280,
+      988
+    ],
+    "count": 5596,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  }
+]

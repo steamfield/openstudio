@@ -7,7 +7,14 @@ import { END_SORT, energyTable, START_SORT } from '../../../landing/tables';
 import { type StudioProject, sampleProject } from '../../../lib/studio-demo';
 
 /** The table as the script starts: every row, by source. */
-export const START_PROJECT: StudioProject = sampleProject(energyTable(START_SORT));
+export function start(): StudioProject {
+  return sampleProject(energyTable(START_SORT));
+}
 
 /** The table as the island loads and the server renders it: every row, by 2024 high to low. */
-export const END_PROJECT: StudioProject = sampleProject(energyTable(END_SORT));
+export function end(): StudioProject {
+  return sampleProject(energyTable(END_SORT));
+}
+
+/** Immutable build-time project shared by the Astro still and its parity checks. */
+export const END_PROJECT = end();

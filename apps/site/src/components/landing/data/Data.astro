@@ -6,25 +6,18 @@
  * chart; and a tab with the editor's public-data search. The server render is
  * the script's end state: the edited Donut with title, subtitle and source,
  * drawn here at build time by `staticSvg` at both desktop paper widths (DATA_STILLS)
- * and the stacked phone size,
+ * and the two stacked heights,
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
 import { DATA_PHONE_HEIGHT, DATA_STILLS, dataCopy } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
-import { DemoScriptError } from '../../shared/demo-history';
 import SectionHead from '../../shared/SectionHead.astro';
-import { endData, pickedChart, readPaste } from './data-state';
+import { endDataProject } from './data-state';
 import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import '../../shared/chart-fonts';
 
-const end = endData();
-const chart = pickedChart(readPaste(end.text), end.picked, end);
-if (!chart?.ok)
-  throw new DemoScriptError(
-    `The data demo's sample does not make its chart (${chart?.message ?? 'nothing was picked'}). Update DATA_EDITS or DATA_PICK in src/landing/data.ts to match core.`,
-  );
-const { project } = chart;
+const project = endDataProject();
 const stills = DATA_STILLS.map(({ id, width, height }) => ({
   id,
   svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
@@ -35,7 +28,12 @@ const phone = staticSvg(project, {
   chromeLayout: 'subtract',
   idPrefix: 'data-phone',
 });
-const compactPhone = staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' });
+const compactPhone = staticSvg(project, {
+  width: DATA_PHONE_STILL.width,
+  height: DATA_PHONE_HEIGHT,
+  chromeLayout: 'subtract',
+  idPrefix: 'data-compact-phone',
+});
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
