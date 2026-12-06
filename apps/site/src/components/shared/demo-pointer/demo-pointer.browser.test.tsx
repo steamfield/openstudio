@@ -1672,9 +1672,13 @@ describe('the pointer press and drag', () => {
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
     expect(Math.max(...lefts)).toBeLessThanOrEqual(KNOB_DRAG);
     expect(Math.round((frames.at(-1)?.knob.left ?? 0) - from)).toBe(KNOB_DRAG);
-    // The pointer moves with it: the arrow's tip keeps the same place on the knob.
+    // The pointer moves with it: the arrow's tip keeps the same place on the knob. The pointer
+    // moves at once and the knob on React's next render, so a frame between the two shows the
+    // knob one drag step behind; a pointer that left the knob would be the whole drag apart.
     const grips = held.map((frame) => frame.tip - frame.knob.left);
-    expect(Math.max(...grips) - Math.min(...grips)).toBeLessThan(2);
+    const step = Math.max(...lefts.slice(1).map((left, index) => left - (lefts[index] ?? 0)));
+    expect(Math.max(...grips) - Math.min(...grips)).toBeLessThan(step + 2);
+    expect(step).toBeLessThan(KNOB_DRAG / 2);
     expect(knob.element().hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     expect(knob.element().getAttribute('aria-valuenow')).toBe(String(KNOB_DRAG));
   });

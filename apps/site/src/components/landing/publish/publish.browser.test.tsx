@@ -284,51 +284,57 @@ describe('the publish frame', () => {
     expect(checked()).toEqual([false, false, true]);
   });
 
-  it('at 1280 a fine-pointer run with an edge keeps the Desktop ending in a column narrower than Desktop', async () => {
-    await page.viewport(1280, 900);
-    browserMatches(COARSE_POINTER_QUERY, false);
-    holdClock();
-    await render(
-      <div className="page-container">
-        <Frame />
-      </div>,
-    );
-    const { region, readout, edge } = frame();
-    await expect.element(edge).toBeVisible();
-    await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
-    await expect.poll(() => chartWidth()).toBe(1280);
-    expect(region.element().clientWidth).toBeLessThan(1280);
-    const desktop = await widthState();
-    expect(desktop.checked).toEqual([false, false, true]);
-    expect(desktop.zoom).toBeLessThan(1);
-    const shown = recordReadouts();
-    const error = vi.spyOn(console, 'error');
-    await expect
-      .poll(
-        async () => {
-          await vi.advanceTimersByTimeAsync(500);
-          return region.getByRole('button', { name: 'Replay demo' }).query() !== null;
-        },
-        { interval: 0 },
-      )
-      .toBe(true);
-    expect(error).not.toHaveBeenCalled();
+  // The run redraws a 1280px chart at each preset and through the drag; on CI's runners those
+  // real redraws take longer than the 5 s default wait, so this run gets 20 s inside a 30 s test.
+  it(
+    'at 1280 a fine-pointer run with an edge keeps the Desktop ending in a column narrower than Desktop',
+    { timeout: 30_000 },
+    async () => {
+      await page.viewport(1280, 900);
+      browserMatches(COARSE_POINTER_QUERY, false);
+      holdClock();
+      await render(
+        <div className="page-container">
+          <Frame />
+        </div>,
+      );
+      const { region, readout, edge } = frame();
+      await expect.element(edge).toBeVisible();
+      await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
+      await expect.poll(() => chartWidth()).toBe(1280);
+      expect(region.element().clientWidth).toBeLessThan(1280);
+      const desktop = await widthState();
+      expect(desktop.checked).toEqual([false, false, true]);
+      expect(desktop.zoom).toBeLessThan(1);
+      const shown = recordReadouts();
+      const error = vi.spyOn(console, 'error');
+      await expect
+        .poll(
+          async () => {
+            await vi.advanceTimersByTimeAsync(500);
+            return region.getByRole('button', { name: 'Replay demo' }).query() !== null;
+          },
+          { interval: 0, timeout: 20_000 },
+        )
+        .toBe(true);
+      expect(error).not.toHaveBeenCalled();
 
-    const custom = shown.filter((text) => text.startsWith('Custom'));
-    expect(shown).toEqual([
-      'Desktop, 1280 px wide',
-      'Tablet, 768 px wide',
-      'Phone, 320 px wide',
-      ...custom,
-      'Desktop, 1280 px wide',
-    ]);
-    const dragged = custom.map((text) => Number(/(\d+) px/.exec(text)?.[1]));
-    expect(dragged.length).toBeGreaterThan(5);
-    expect(dragged).toEqual([...dragged].sort((a, b) => a - b));
-    expect(dragged[0]).toBeGreaterThan(320);
-    expect(dragged.at(-1)).toBe(320 + PUBLISH_DRAG_PX);
-    await expect.poll(() => widthState()).toEqual(desktop);
-  });
+      const custom = shown.filter((text) => text.startsWith('Custom'));
+      expect(shown).toEqual([
+        'Desktop, 1280 px wide',
+        'Tablet, 768 px wide',
+        'Phone, 320 px wide',
+        ...custom,
+        'Desktop, 1280 px wide',
+      ]);
+      const dragged = custom.map((text) => Number(/(\d+) px/.exec(text)?.[1]));
+      expect(dragged.length).toBeGreaterThan(5);
+      expect(dragged).toEqual([...dragged].sort((a, b) => a - b));
+      expect(dragged[0]).toBeGreaterThan(320);
+      expect(dragged.at(-1)).toBe(320 + PUBLISH_DRAG_PX);
+      await expect.poll(() => widthState()).toEqual(desktop);
+    },
+  );
 
   it('under reduced motion a phone rests at Phone, unscaled and without the edge', async () => {
     await page.viewport(375, 812);
