@@ -11,6 +11,7 @@ import { undoText } from '../../shared/UndoButton';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { STACKED_QUERY, useMediaQuery } from '../../shared/use-media-query';
 import type { ChangeState } from './agent-session';
+import { stackedSpec } from './stacked-spec';
 
 /** The chart's accessible name, which says what it is beside. */
 export const CHART_LABEL = 'Chart the assistant is changing';
@@ -33,7 +34,7 @@ export function AgentChart({ state, restingUndo, children }: AgentChartProps) {
   const project = state?.project ?? null;
   const stacked = useMediaQuery(STACKED_QUERY, false);
   const spec = useMemo(
-    () => (project ? specFor(project, stacked ? { chromeLayout: 'subtract' } : {}) : null),
+    () => (project ? (stacked ? stackedSpec(project) : specFor(project)) : null),
     [project, stacked],
   );
   const live = useLiveChart(host, spec, { label: 'agents demo' });
