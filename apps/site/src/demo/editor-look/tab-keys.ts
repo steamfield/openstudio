@@ -1,3 +1,4 @@
+/** Imitates apps/web/src/ui/Tabs.tsx. */
 /**
  * Keyboard movement in a landing island's tablist, as the ARIA tabs pattern
  * has it with automatic activation: the arrow keys move to the next or

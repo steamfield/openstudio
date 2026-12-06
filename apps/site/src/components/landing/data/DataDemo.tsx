@@ -21,13 +21,15 @@ import {
   DemoPointer,
   type DemoTiming,
   StillNote,
+  type TabEntry,
+  Tabs,
   useDemoPointer,
   useHydrated,
   useLiveChart,
+  useTabIds,
 } from '../../../demo';
 import { DATA_EDITS, DATA_SAMPLE_CSV, DATA_SCRIPT, dataCopy } from '../../../landing/data';
 import { specFor } from '../../../lib/studio-demo';
-import { type TabEntry, Tabs, useTabIds } from '../../shared/Tabs';
 import {
   type DataState,
   type DataTab,

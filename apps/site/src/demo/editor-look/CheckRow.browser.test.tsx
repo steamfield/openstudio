@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import '../../styles/global.css';
+import '../styles/demo-desk.css';
+import './editor-look.css';
+import { CheckRow } from './CheckRow';
+
+function Highlight({ inert = false, series = 'Acme' }: { inert?: boolean; series?: string }) {
+  const [checked, setChecked] = useState(false);
+  return (
+    <fieldset>
+      <legend>Highlight</legend>
+      <CheckRow series={series} checked={checked} onChange={setChecked} inert={inert} />
+      <output aria-label="Highlighted series">{checked ? series || 'Blank series' : 'None'}</output>
+    </fieldset>
+  );
+}
+
+it('toggles a checkbox through its visible series label and keyboard', async () => {
+  const view = await render(<Highlight />);
+  const group = view.getByRole('group', { name: 'Highlight' });
+  const check = group.getByRole('checkbox', { name: 'Highlight Acme' });
+  await expect.element(check).not.toBeChecked();
+  await group.getByText('Acme', { exact: true }).click();
+  await expect.element(check).toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('Acme');
+  await userEvent.keyboard(' ');
+  await expect.element(check).not.toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('None');
+});
+
+it('keeps an inert checkbox focusable and unchanged on click and Space', async () => {
+  const view = await render(<Highlight inert />);
+  const group = view.getByRole('group', { name: 'Highlight' });
+  const check = group.getByRole('checkbox', { name: 'Highlight Acme' });
+  await expect.element(check).toHaveAttribute('aria-disabled', 'true');
+  await expect.element(check).toHaveAttribute('title', 'Try this in the editor.');
+  await userEvent.tab();
+  await expect.element(check).toHaveFocus();
+  await userEvent.keyboard(' ');
+  await expect.element(check).not.toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('None');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(check).not.toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('None');
+  await group.getByText('Acme', { exact: true }).click({ force: true });
+  await expect.element(check).not.toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('None');
+});
+
+it('labels a blank series visibly and lets its label toggle the checkbox', async () => {
+  const view = await render(<Highlight series="" />);
+  const group = view.getByRole('group', { name: 'Highlight' });
+  const check = group.getByRole('checkbox', { name: 'Highlight', exact: true });
+  await expect.element(check).not.toBeChecked();
+  await group.getByText('Blank series', { exact: true }).click();
+  await expect.element(check).toBeChecked();
+  await expect
+    .element(view.getByRole('status', { name: 'Highlighted series' }))
+    .toHaveTextContent('Blank series');
+});

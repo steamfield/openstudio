@@ -6,9 +6,8 @@
  * OpenChart's own transition (a table after a chart mounts fresh).
  */
 import { type ReactNode, useMemo, useRef } from 'react';
-import { useLiveChart } from '../../../demo';
+import { undoText, useLiveChart } from '../../../demo';
 import { specFor } from '../../../lib/studio-demo';
-import { undoText } from '../../shared/UndoButton';
 import type { ChangeState } from './agent-session';
 
 /** The chart's accessible name, which says what it is beside. */

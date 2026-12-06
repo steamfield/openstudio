@@ -1,3 +1,4 @@
+/** Imitates apps/web/src/ui/Tabs.tsx. */
 /**
  * A landing island's tablist, as the ARIA tabs pattern has it with automatic
  * activation: one button per tab, the selected one in the tab order, the arrow

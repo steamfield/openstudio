@@ -13,18 +13,22 @@ const css = readFileSync(fileURLToPath(new URL('./global.css', import.meta.url))
 
 type Tokens = Record<string, string>;
 
-/**
- * The `--color-*` and `--brand-*` declarations inside the first block that `opener`
- * matches, keyed without the `color-` prefix (`ink`, `brand-bar`).
- */
-function tokensIn(opener: RegExp): Tokens {
-  const start = css.search(opener);
-  if (start < 0) throw new Error(`global.css has no block matching ${opener}`);
-  const body = css.slice(start, css.indexOf('}', start));
+/** Every custom-property declaration in the first block matching `opener`. */
+function declarationsIn(source: string, opener: RegExp): Tokens {
+  const start = source.search(opener);
+  if (start < 0) throw new Error(`Missing token block: ${opener}`);
+  const body = source.slice(start, source.indexOf('}', start));
   return Object.fromEntries(
-    [...body.matchAll(/--(?:color-|(?=brand-))([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(
-      ([, name, hex]) => [name ?? '', hex ?? ''],
-    ),
+    [...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value?.trim()]),
+  );
+}
+
+/** Site colors, keyed without the Tailwind `color-` prefix. */
+function tokensIn(opener: RegExp): Tokens {
+  return Object.fromEntries(
+    Object.entries(declarationsIn(css, opener))
+      .filter(([name, value]) => /^(?:color-|brand-)/.test(name) && /^#[0-9a-f]{6}$/i.test(value))
+      .map(([name, value]) => [name.replace(/^color-/, ''), value]),
   );
 }
 
@@ -108,12 +112,7 @@ const SHARED = [
 
 /** The editor's value for each shared token inside the first block `opener` matches. */
 function editorTokens(opener: RegExp): Tokens {
-  const start = editorCss.search(opener);
-  if (start < 0) throw new Error(`tokens.css has no block matching ${opener}`);
-  const body = editorCss.slice(start, editorCss.indexOf('}', start));
-  const found = Object.fromEntries(
-    [...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(([, name, hex]) => [name, hex]),
-  );
+  const found = declarationsIn(editorCss, opener);
   return Object.fromEntries(SHARED.map((name) => [name, found[name] ?? 'missing']));
 }
 
@@ -127,5 +126,36 @@ describe("the editor's tokens", () => {
 
   it('match the dark theme', () => {
     expect(siteShared(dark)).toEqual(editorTokens(/^:root\[data-theme="dark"\] \{/m));
+  });
+});
+
+// Duration and type intentionally retain the site's current rendered values.
+const SHARED_SIZES = {
+  'control-h': 'spacing-control',
+  'control-h-touch': 'spacing-control-touch',
+  icon: 'spacing-icon',
+  'focus-ring': 'focus-ring',
+};
+
+describe("the editor's chrome sizes", () => {
+  it('keep control and icon sizes relative to the browser default font', () => {
+    const site = declarationsIn(css, /@theme static \{/);
+    expect({
+      control: site['spacing-control'],
+      touch: site['spacing-control-touch'],
+      icon: site['spacing-icon'],
+    }).toEqual({ control: '1.75rem', touch: '2.75rem', icon: '1rem' });
+  });
+
+  it('match the site theme', () => {
+    const editor = declarationsIn(editorCss, /^:root \{/m);
+    const site = declarationsIn(css, /@theme static \{/);
+    const pixelsAt16 = (value: string | undefined) =>
+      value?.endsWith('rem') ? `${Number.parseFloat(value) * 16}px` : value;
+    expect(
+      Object.fromEntries(
+        Object.entries(SHARED_SIZES).map(([name, siteName]) => [name, pixelsAt16(site[siteName])]),
+      ),
+    ).toEqual(Object.fromEntries(Object.keys(SHARED_SIZES).map((name) => [name, editor[name]])));
   });
 });

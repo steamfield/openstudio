@@ -1,3 +1,4 @@
+/** Imitates apps/web/src/steps/DraftTextField.tsx. */
 /**
  * A demo's text field that commits the way the editor's does: typing changes
  * only the draft, and Enter or leaving the field commits it as one Undo step.

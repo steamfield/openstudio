@@ -8,7 +8,7 @@
  * before that the root's chart height (from the island's sizes) reserves it.
  */
 import type { ReactNode, RefObject } from 'react';
-import { UndoButton } from '../../components/shared/UndoButton';
+import { UndoButton } from '../editor-look/UndoButton';
 import { DemoControl } from './DemoControl';
 import { DemoPointer } from './DemoPointer';
 import { type ChartSizes, chartHeightStyle } from './demo-stills';
