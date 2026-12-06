@@ -18,7 +18,7 @@ import '@fontsource/inter/latin-700.css';
 import '../../../styles/global.css';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DESK_SCRIPT, DESK_STILLS, DESK_TITLE, type DeskChartType } from '../../../landing/desk';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
@@ -978,6 +978,107 @@ function inspectorPosition(desk: Locator) {
 }
 
 describe('the pinned hero chart', () => {
+  test('coarse pointers give Title a 16px font floor while fine pointers keep 14px', async () => {
+    const session = cdp();
+    onTestFinished(async () => {
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    const desk = await phoneDesk();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(false);
+    expect(getComputedStyle(field.element()).fontSize).toBe('14px');
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(true);
+    await expect
+      .poll(() => Number.parseFloat(getComputedStyle(field.element()).fontSize))
+      .toBeGreaterThanOrEqual(16);
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await expect.poll(() => matchMedia(COARSE_POINTER_QUERY).matches).toBe(false);
+    await expect.poll(() => getComputedStyle(field.element()).fontSize).toBe('14px');
+  });
+
+  test('a focused Title clears a settled keyboard resize and viewport scroll without fighting page scrolling', async () => {
+    const desk = await phoneDesk(360, 640);
+    showInspector(desk);
+    await expect.element(pinnedChart()).toBeVisible();
+    const field = desk.getByRole('textbox', { name: 'Title' });
+    await userEvent.click(field);
+    // Let the focus event's own frame finish before reproducing Safari's later scroll.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    // Safari may scroll after focusin, before reporting the keyboard's viewport size.
+    window.scrollBy({ top: field.element().getBoundingClientRect().top - 80, behavior: 'instant' });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    await page.viewport(360, 320);
+    await expect
+      .poll(() => ({
+        chartHeight: chartSvg(pinnedDrawing().element()).getBoundingClientRect().height,
+        below:
+          field.element().getBoundingClientRect().top >=
+          pinnedChart().element().getBoundingClientRect().bottom,
+        inside: field.element().getBoundingClientRect().bottom <= window.innerHeight,
+      }))
+      .toEqual({ chartHeight: 120, below: true, inside: true });
+    await expect.element(field).toHaveFocus();
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+    const position = () => ({
+      scrollY: window.scrollY,
+      title: field.element().getBoundingClientRect().top,
+    });
+    const checkFrames = async () => {
+      const before = position();
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        expect(position()).toEqual(before);
+      }
+    };
+    await checkFrames();
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    const manual = position();
+    await checkFrames();
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+    // These are real viewport events without replacing any viewport properties.
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.dispatchEvent(new Event('scroll'));
+    await expect
+      .poll(
+        () =>
+          field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+    expect(window.scrollY).toBeLessThan(manual.scrollY);
+    await checkFrames();
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    await checkFrames();
+    await page.viewport(360, 319);
+    await expect
+      .poll(
+        () =>
+          field.element().getBoundingClientRect().top -
+          pinnedChart().element().getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+    await checkFrames();
+    await userEvent.click(pinnedChart(), { position: { x: 5, y: 5 } });
+    await expect.element(field).not.toHaveFocus();
+    window.scrollBy({ top: 60, behavior: 'instant' });
+    await page.viewport(360, 318);
+    viewport.dispatchEvent(new Event('scroll'));
+    await checkFrames();
+    expect(field.element().getBoundingClientRect().top).toBeLessThan(
+      pinnedChart().element().getBoundingClientRect().bottom,
+    );
+  });
+
   test('typing each Title character redraws the pinned chart at the viewport top and Undo restores it', async () => {
     const desk = await phoneDesk();
     await expect.element(pinnedChart()).not.toBeVisible();

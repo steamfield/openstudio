@@ -32,3 +32,12 @@ export function pinnedLayout(
     shown: inspector.top <= bottom && inspector.bottom > bottom,
   };
 }
+
+/** Scrolls a covered focused control fully below the pin, allowing integral scroll positions. */
+export function focusedScroll(
+  layout: { shown: boolean; bottom: number },
+  focused: { top: number; bottom: number },
+): number {
+  if (!layout.shown || focused.top >= layout.bottom) return 0;
+  return Math.floor(focused.top - layout.bottom);
+}

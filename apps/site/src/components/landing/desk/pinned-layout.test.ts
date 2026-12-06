@@ -1,6 +1,6 @@
 /** The pin's viewport arithmetic without browser-specific keyboard or pinch emulation. */
 import { describe, expect, test } from 'vitest';
-import { pinnedLayout } from './pinned-layout';
+import { focusedScroll, pinnedLayout } from './pinned-layout';
 
 const inspector = { top: 200, bottom: 600 };
 
@@ -81,5 +81,27 @@ describe('the pinned chart viewport', () => {
       bottom: 205,
       shown: true,
     });
+  });
+});
+
+describe('focused controls beside a panned viewport', () => {
+  const layout = pinnedLayout(
+    { height: 320, scale: 1, offsetLeft: 12, offsetTop: 150 },
+    812,
+    { top: 100, bottom: 700 },
+    25,
+  );
+  test.each([
+    { name: 'above', rect: { top: 120, bottom: 164 }, scroll: -175 },
+    { name: 'straddling', rect: { top: 280.5, bottom: 324.5 }, scroll: -15 },
+    { name: 'below', rect: { top: 295, bottom: 339 }, scroll: 0 },
+  ])('moves a focused rect $name the visible pin line only as far as needed', ({
+    rect,
+    scroll,
+  }) => {
+    expect(focusedScroll(layout, rect)).toBe(scroll);
+  });
+  test('leaves focus alone when the pin is not shown', () => {
+    expect(focusedScroll({ ...layout, shown: false }, { top: 120, bottom: 164 })).toBe(0);
   });
 });

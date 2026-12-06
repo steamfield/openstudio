@@ -4,7 +4,12 @@ import { createPortal } from 'react-dom';
 import type { SupportedSpec } from '../../../lib/studio-demo';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { compactSpec } from './compact-spec';
-import { type PinnedViewport, pinnedChartHeight, pinnedLayout } from './pinned-layout';
+import {
+  focusedScroll,
+  type PinnedViewport,
+  pinnedChartHeight,
+  pinnedLayout,
+} from './pinned-layout';
 
 type PinnedBox = { left: number; width: number; transform: string };
 
@@ -49,23 +54,57 @@ function pinnedBoxHeight(chartHeight: number, style: CSSStyleDeclaration): numbe
   );
 }
 
-/** Keeps a focused inspector control below the pin's visible bottom edge. */
-function revealFocusedControl(event: FocusEvent, side: HTMLElement, inset: number) {
-  if (!(event.target instanceof HTMLElement)) return;
+/** Keeps the current focused inspector control below the pin's visible bottom edge. */
+function revealFocusedControl(side: HTMLElement, pinned: HTMLElement, inset: number) {
+  const target = document.activeElement;
+  if (!(target instanceof HTMLElement) || !side.contains(target)) return;
+  if (pinned.hidden || !pinned.hasAttribute('data-drawn')) return;
   const layout = pinnedLayout(
     readViewport(),
     window.innerHeight,
     side.getBoundingClientRect(),
     inset,
   );
-  if (!layout.shown) return;
-  const top = event.target.getBoundingClientRect().top;
-  if (top >= layout.bottom) return;
-  // Integral scroll positions need the extra fraction of a pixel to uncover the whole control.
-  window.scrollBy({ top: Math.floor(top - layout.bottom), behavior: 'instant' });
+  const top = focusedScroll(layout, target.getBoundingClientRect());
+  if (top !== 0) window.scrollBy({ top, behavior: 'instant' });
 }
 
-/** Measures the overlay without changing document flow; focus alone may scroll a covered control into view. */
+/** Re-checks focus after viewport changes settle, without following the reader's page scrolling. */
+function watchPinnedFocus(side: HTMLElement, pinned: HTMLElement, inset: number) {
+  let frame: number | null = null;
+  const cancel = () => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const reveal = () => revealFocusedControl(side, pinned, inset);
+  const schedule = () => {
+    if (frame !== null || !side.contains(document.activeElement)) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      reveal();
+    });
+  };
+  const focus = () => {
+    reveal();
+    schedule();
+  };
+  const viewport = window.visualViewport;
+  const resizeTarget = viewport ?? window;
+  side.addEventListener('focusin', focus);
+  side.addEventListener('focusout', cancel);
+  resizeTarget.addEventListener('resize', schedule);
+  viewport?.addEventListener('scroll', schedule, { passive: true });
+  schedule();
+  return () => {
+    cancel();
+    side.removeEventListener('focusin', focus);
+    side.removeEventListener('focusout', cancel);
+    resizeTarget.removeEventListener('resize', schedule);
+    viewport?.removeEventListener('scroll', schedule);
+  };
+}
+
+/** Measures the overlay without changing document flow and follows focused controls across viewport changes. */
 function usePinnedBox(
   sideRef: RefObject<HTMLElement | null>,
   pinnedRef: RefObject<HTMLElement | null>,
@@ -92,28 +131,24 @@ function usePinnedBox(
         return { left: inspector.left, width: inspector.width, transform: layout.transform };
       });
     };
-    const focus = (event: FocusEvent) => {
-      if (!pinned.hidden && pinned.hasAttribute('data-drawn'))
-        revealFocusedControl(event, side, inset);
+    const stopGeometry = watchPinnedBox(side, measure);
+    const stopFocus = watchPinnedFocus(side, pinned, inset);
+    return () => {
+      stopGeometry();
+      stopFocus();
     };
-    return watchPinnedBox(side, measure, focus);
   }, [sideRef, pinnedRef, chartHeight]);
   return box;
 }
 
-/** Watches inspector geometry, visual-viewport panning and keyboard focus for one mounted pin. */
-function watchPinnedBox(
-  side: HTMLElement,
-  measure: () => void,
-  focus: (event: FocusEvent) => void,
-) {
+/** Watches inspector geometry and visual-viewport panning for one mounted pin. */
+function watchPinnedBox(side: HTMLElement, measure: () => void) {
   const viewport = window.visualViewport;
   measure();
   window.addEventListener('scroll', measure, { passive: true });
   window.addEventListener('resize', measure);
   viewport?.addEventListener('scroll', measure, { passive: true });
   viewport?.addEventListener('resize', measure);
-  side.addEventListener('focusin', focus);
   const observer = new ResizeObserver(measure);
   observer.observe(side);
   return () => {
@@ -121,7 +156,6 @@ function watchPinnedBox(
     window.removeEventListener('resize', measure);
     viewport?.removeEventListener('scroll', measure);
     viewport?.removeEventListener('resize', measure);
-    side.removeEventListener('focusin', focus);
     observer.disconnect();
   };
 }
