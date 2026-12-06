@@ -8,10 +8,13 @@
 import '@steamfield/ui/reveal/styles.css';
 import '../../../styles/global.css';
 import '../../../styles/landing.css';
+import '../../../demo/styles/demo-still.css';
 import '../../shared/chart-fonts';
 import '../../../lib/fonts';
+import { within } from '@testing-library/dom';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo';
@@ -23,6 +26,8 @@ import {
   titleTurn,
 } from '../../../landing/agents';
 import { OPENDATA_SOURCE } from '../../../landing/opendata';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { CHART_LABEL } from './AgentChart';
 import { AgentsDemo } from './AgentsDemo';
 
@@ -216,6 +221,85 @@ function newestChange(screen: Awaited<ReturnType<typeof renderDemo>>, turn: numb
 }
 
 describe('the agents demo', () => {
+  it('keeps the server chart drawing filling its frame beside the transcript still', async () => {
+    await page.viewport(1280, 900);
+    const html = renderToString(
+      <AgentsDemo>
+        <svg
+          role="img"
+          aria-label="Finished chart"
+          viewBox="0 0 640 420"
+          width="640"
+          height="420"
+        />
+      </AgentsDemo>,
+    );
+    const screen = await render(<div dangerouslySetInnerHTML={{ __html: html }} />);
+    const chart = screen.getByRole('figure', { name: CHART_LABEL });
+    const box = (element: Element) => {
+      const bounds = element.getBoundingClientRect();
+      return { width: Math.round(bounds.width), height: Math.round(bounds.height) };
+    };
+    expect(box(chart.getByRole('img', { name: 'Finished chart' }).element())).toEqual(
+      box(chart.element()),
+    );
+  });
+
+  it('full playback and Replay match the server transcript and Undo without moving the reader', async () => {
+    const sdk = fakeSdk();
+    await initAnalytics({ key: 'test-key', site: 'openstudio' }, sdk.load);
+    sdk.fireLoaded();
+    const server = document.createElement('div');
+    server.innerHTML = renderToString(<AgentsDemo />);
+    const serverTranscript = within(server).getByRole('group', { name: 'Assistant session' });
+    const expected = {
+      transcript: serverTranscript.textContent,
+      undo: within(server).getByText(/^Undo: /).textContent,
+    };
+    holdClock({ frames: true });
+    const screen = await renderDemo();
+    const read = () => ({
+      transcript: screen.transcript.element().textContent,
+      undo: screen.screen.getByText(/^Undo: /).element().textContent,
+    });
+    await playUntil(screen.screen.getByRole('button', { name: 'Replay', exact: true }));
+    await expectTurn(screen, 5);
+    expect(read()).toEqual(expected);
+    const replay = screen.screen.getByRole('button', { name: 'Replay', exact: true });
+    const element = replay.element();
+    if (!(element instanceof HTMLElement)) throw new Error('Replay must be focusable.');
+    element.focus();
+    const before = { x: scrollX, y: scrollY, href: location.href };
+    const downloads = vi.spyOn(URL, 'createObjectURL');
+    onTestFinished(() => downloads.mockRestore());
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(screen.screen.getByRole('button', { name: 'Pause', exact: true }))
+      .toBeVisible();
+    await playUntil(replay);
+    await expectTurn(screen, 5);
+    expect(read()).toEqual(expected);
+    expect({
+      x: scrollX,
+      y: scrollY,
+      href: location.href,
+      focused: document.activeElement === element,
+      downloads: downloads.mock.calls,
+    }).toEqual({ ...before, focused: true, downloads: [] });
+    expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
+      [
+        'capture',
+        'demo_interacted',
+        { demo: 'landing/agents', page: location.pathname, action: 'done' },
+      ],
+      [
+        'capture',
+        'demo_interacted',
+        { demo: 'landing/agents', page: location.pathname, action: 'done' },
+      ],
+    ]);
+  });
+
   it('fills the waiting phone transcript with the finished session until the first live request', async () => {
     holdClock({ frames: true });
     const screen = await renderDemo((demo) => (

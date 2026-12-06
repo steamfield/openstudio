@@ -53,7 +53,7 @@ const BUILD_ONLY = ['src/lib/studio-export.ts', 'src/components/landing/themes/t
 
 /** The site files `file` imports by relative path, resolved against `sources` (site-relative path to text). */
 function localImports(file: string, sources: ReadonlyMap<string, string>): string[] {
-  return [...(sources.get(file) ?? '').matchAll(SPECIFIER)].flatMap(([, specifier = '']) => {
+  return runtimeImports(file, sources.get(file) ?? '').flatMap((specifier) => {
     if (!specifier.startsWith('.')) return [];
     const target = path.posix.join(path.posix.dirname(file), specifier);
     const found = [
@@ -220,6 +220,17 @@ describe('site boundary', () => {
     expect(islandReaches(sources)).toEqual([
       'src/components/landing/publish/Frame.tsx: reaches build-only src/lib/studio-export.ts',
       'src/components/landing/themes/Grid.tsx: reaches build-only src/components/landing/themes/theme-renders.ts',
+    ]);
+  });
+
+  it('ignores erased island type imports while retaining runtime imports of the same module', () => {
+    const sources = new Map([
+      ['src/components/TypeOnly.tsx', "import type { StudioTheme } from '../lib/studio-export';"],
+      ['src/components/Runtime.tsx', "import { parseTheme } from '../lib/studio-export';"],
+      ['src/lib/studio-export.ts', ''],
+    ]);
+    expect(islandReaches(sources)).toEqual([
+      'src/components/Runtime.tsx: reaches build-only src/lib/studio-export.ts',
     ]);
   });
 

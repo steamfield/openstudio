@@ -114,6 +114,8 @@ export { PinnedChart, usePinnedChartHeight } from './react/pinned-chart/PinnedCh
 export { PINNED_KEYBOARD_SETTLE_MS } from './react/pinned-chart/pinned-focus';
 export type { DemoDock } from './react/use-demo';
 export { STACKED_QUERY, WIDE_STACK_QUERY } from './react/use-media-query';
+export { useMotionGate } from './react/use-motion-gate';
+export { useStage } from './react/use-stage';
 export { type DemoEntry, type DemoMeta, demoEntry } from './registry';
 export { bindField } from './state/bind-field';
 export { type DemoProjectOptions, useDemoProject } from './state/use-demo-project';

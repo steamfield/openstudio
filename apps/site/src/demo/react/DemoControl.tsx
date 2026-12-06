@@ -9,7 +9,12 @@ import '../styles/demo-pointer.css';
 import { CONTROL_ATTRIBUTE, type DemoStatus } from '../player/controller';
 import type { DemoPlayer } from './use-demo';
 
-type ControlFace = { text: string; name: string; act: (player: DemoPlayer) => void };
+type ControlPlayer = Pick<DemoPlayer, 'status' | 'play' | 'pause' | 'replay'>;
+type ControlFace = {
+  text: 'Play' | 'Pause' | 'Replay';
+  name: string;
+  act: (player: ControlPlayer) => void;
+};
 
 const PLAY: ControlFace = { text: 'Play', name: 'Play demo', act: (player) => player.play() };
 const PAUSE: ControlFace = { text: 'Pause', name: 'Pause demo', act: (player) => player.pause() };
@@ -29,14 +34,22 @@ const FACES: Record<Exclude<DemoStatus, 'still'>, ControlFace> = {
 };
 
 /** The Pause, Play or Replay button for `player`. */
-export function DemoControl({ player, className }: { player: DemoPlayer; className?: string }) {
+export function DemoControl({
+  player,
+  className,
+  labels,
+}: {
+  player: ControlPlayer;
+  className?: string;
+  labels?: { Play?: string; Pause?: string; Replay?: string };
+}) {
   if (player.status === 'still') return null;
   const face = FACES[player.status];
   return (
     <button
       type="button"
       className={className ? `btn btn-sm demo-control ${className}` : 'btn btn-sm demo-control'}
-      aria-label={face.name}
+      aria-label={labels?.[face.text] ?? face.name}
       onClick={() => face.act(player)}
       {...{ [CONTROL_ATTRIBUTE]: '' }}
     >

@@ -12,7 +12,20 @@ export type DemoEntry = {
   island: string;
 };
 
-const entries: readonly DemoEntry[] = [];
+const entries: readonly DemoEntry[] = [
+  {
+    id: 'landing/themes',
+    kind: 'landing',
+    meta: () => import('../landing/themes').then((module) => module.themesMeta),
+    island: 'ThemesCarousel',
+  },
+  {
+    id: 'landing/agents',
+    kind: 'transcript',
+    meta: () => import('../landing/agents').then((module) => module.agentsMeta),
+    island: 'AgentsDemo',
+  },
+];
 
 /** Unknown ids are authoring errors, named at the lookup site. */
 export function demoEntry(id: string): DemoEntry {
