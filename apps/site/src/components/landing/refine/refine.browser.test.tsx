@@ -5,8 +5,10 @@
  * coarse pointer autoplays the player's beats with a tap ring at
  * the page's own pace.
  */
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -23,12 +25,14 @@ import {
   holdClock,
   playUntil,
   preferReducedMotion,
+  recordBarCaptions,
   region,
   walkScript,
 } from '../../../test/landing-demo';
 import { scriptTargets } from '../../../test/script-targets';
 import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
 import { demoStills } from '../../shared/demo-stills';
+import { LIVE_UNAVAILABLE_TEXT } from '../../shared/StillNote';
 import { RefineDemo } from './RefineDemo';
 import { refineEnd } from './refine-states';
 
@@ -460,5 +464,341 @@ describe('the refine demo', () => {
         still: Number(still.getAttribute('viewBox')?.split(' ')[3]),
       }))
       .toEqual({ live: height, still: height });
+  });
+});
+
+/** Reads the bar's current visible caption and releases its observer. */
+function currentCaption(bar: Locator): string | undefined {
+  const recorded = recordBarCaptions(bar);
+  const caption = recorded.captions()[0];
+  recorded.stop();
+  return caption;
+}
+
+/** Advances a coarse player's held clock without batching two typed characters. */
+async function finishDockedRun(island: Locator): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        await new Promise(requestAnimationFrame);
+        return island.getByRole('button', { name: 'Replay demo' }).query() !== null;
+      },
+      { interval: 0 },
+    )
+    .toBe(true);
+}
+
+/** The stage's top inside the island, independent of page scroll. */
+function stageOffset(island: Locator): number {
+  return Math.round(
+    island.getByLabelText('Chart stage', { exact: true }).element().getBoundingClientRect().top -
+      island.element().getBoundingClientRect().top,
+  );
+}
+
+/** Each named target covers the drawn text or series it selects. */
+function targetsCoverParts(island: Locator, title: string) {
+  const chart = chartTitled(island, title);
+  const parts: [string, Locator[]][] = [
+    [
+      'Select the title',
+      [
+        chart.getByText(new RegExp(`^${title.split(' ').join('\\s*')}$`), {
+          exact: true,
+        }),
+      ],
+    ],
+    [
+      'Select the vertical axis',
+      ['10', '20', '30'].map((tick) => chart.getByText(tick, { exact: true })),
+    ],
+    [
+      'Select the horizontal axis',
+      ['2015', '2018', '2021', '2022'].map((tick) => chart.getByText(tick, { exact: true })),
+    ],
+    ...['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'].map(
+      (series): [string, Locator[]] => [
+        `Select ${series}`,
+        [chart.getByLabelText(`${series}: line with 8 data points`, { exact: true })],
+      ],
+    ),
+  ];
+  return parts.map(([name, drawings]) => {
+    const box = island.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
+    return {
+      name,
+      covers: drawings.every((drawing) => {
+        const part = drawing.element().getBoundingClientRect();
+        return (
+          box.left <= part.left + 1 &&
+          box.top <= part.top + 1 &&
+          box.right >= part.right - 1 &&
+          box.bottom >= part.bottom - 1
+        );
+      }),
+    };
+  });
+}
+
+describe('the stacked refine desk', () => {
+  it.each([
+    375, 1280,
+  ])('moves its one control across 1024px mid-run from %ipx and finishes with Replay', async (width) => {
+    await page.viewport(width, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Resize" />);
+    const island = region('Resize');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        return island.getByRole('textbox', { name: 'Title' }).query() !== null;
+      })
+      .toBe(true);
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Pause demo']);
+    if (width === 375) {
+      await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+      await expect
+        .element(
+          island
+            .getByLabelText('Chart stage', { exact: true })
+            .getByRole('group', { name: 'Demo controls' }),
+        )
+        .toBeVisible();
+      await expect
+        .element(panel.getByRole('button', { name: 'Pause demo' }))
+        .not.toBeInTheDocument();
+    } else {
+      await expect.element(bar).not.toBeInTheDocument();
+      await expect.element(panel.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    }
+    await page.viewport(width === 375 ? 1280 : 375, 812);
+    await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Replay demo']);
+    expect(panelOf(island)).toEqual(END_PANEL);
+    if (width === 375) {
+      await expect.element(bar).not.toBeInTheDocument();
+      await expect.element(panel.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    } else {
+      await expect
+        .element(
+          island
+            .getByLabelText('Chart stage', { exact: true })
+            .getByRole('group', { name: 'Demo controls' })
+            .getByRole('button', { name: 'Replay demo' }),
+        )
+        .toBeVisible();
+    }
+  });
+
+  it('shows every caption in order with one stage origin through the full run, then clears the caption', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Captions" />);
+    const island = region('Captions');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    const recorded = recordBarCaptions(bar);
+    const origin = stageOffset(island);
+    const offsets = new Set([origin]);
+    const observer = new MutationObserver(() => offsets.add(stageOffset(island)));
+    observer.observe(bar.element(), { childList: true, characterData: true, subtree: true });
+    onTestFinished(() => {
+      recorded.stop();
+      observer.disconnect();
+    });
+    await finishDockedRun(island);
+    expect(recorded.captions()).toEqual([
+      '',
+      'Select the title',
+      'Title: ',
+      ...Array.from(REFINE_TITLE, (_, index) => `Title: ${REFINE_TITLE.slice(0, index + 1)}`),
+      'Select the vertical axis',
+      'Axis title: ',
+      ...Array.from(
+        REFINE_AXIS_TITLE,
+        (_, index) => `Axis title: ${REFINE_AXIS_TITLE.slice(0, index + 1)}`,
+      ),
+      '',
+    ]);
+    expect([...offsets]).toEqual([origin]);
+    expect(panelOf(island)).toEqual(END_PANEL);
+    expect(currentCaption(bar)).toBe('');
+  });
+
+  it('waits with controls in view and less than half the chart, then plays when half the stage shows', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div style={{ paddingBlock: 1000 }}>
+        <Island label="Visibility" />
+      </div>,
+    );
+    const island = region('Visibility');
+    const stage = island.getByLabelText('Chart stage', { exact: true });
+    await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
+    const box = stage.element().getBoundingClientRect();
+    window.scrollTo({ top: window.scrollY + box.top + box.height * 0.6, behavior: 'instant' });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(panelOf(island)).toEqual({
+      heading: null,
+      fields: [],
+      pressed: [],
+      undo: 'Nothing to undo yet',
+    });
+    await expect.element(island.getByRole('button', { name: 'Nothing to undo yet' })).toBeVisible();
+    const before = stage.element().getBoundingClientRect();
+    expect(before.top).toBeLessThan(0);
+    expect(before.bottom).toBeLessThan(before.height / 2);
+    window.scrollTo({
+      top: window.scrollY + before.top - window.innerHeight + before.height / 2 + 2,
+      behavior: 'instant',
+    });
+    await finishDockedRun(island);
+    expect(panelOf(island)).toEqual(END_PANEL);
+  });
+
+  it('sticks the bar under the thumb at 360 by 640 while the chart top is visible', async () => {
+    await page.viewport(360, 640);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <div style={{ paddingBlock: 1000 }}>
+        <Island label="Thumb" />
+      </div>,
+    );
+    const island = region('Thumb');
+    const stage = island.getByLabelText('Chart stage', { exact: true });
+    await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeInTheDocument();
+    window.scrollTo({
+      top: window.scrollY + stage.element().getBoundingClientRect().top - 240,
+      behavior: 'instant',
+    });
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(55);
+        return currentCaption(bar);
+      })
+      .toBe('Select the title');
+    expect({
+      bottom: Math.round(bar.element().getBoundingClientRect().bottom),
+      chartTop: Math.round(
+        chartSvg(chartTitled(island, SAMPLE_TITLE).element()).getBoundingClientRect().top,
+      ),
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      touchTarget:
+        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height >=
+        44,
+    }).toEqual({ bottom: 640, chartTop: 240, overflow: false, touchTarget: true });
+  });
+
+  it('keeps the targets over the drawn parts after a docked run and a title redraw', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Targets" />);
+    const island = region('Targets');
+    await finishDockedRun(island);
+    const stage = island.getByLabelText('Chart stage', { exact: true });
+    const target = island.getByRole('button', { name: 'Select the title', exact: true });
+    const expectedTargets = [
+      'Select the title',
+      'Select the vertical axis',
+      'Select the horizontal axis',
+      'Select Oil',
+      'Select Natural Gas',
+      'Select Coal',
+      'Select Renewables',
+      'Select Nuclear',
+    ].map((name) => ({ name, covers: true }));
+    await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expectedTargets);
+    const chart = chartTitled(island, REFINE_TITLE);
+    const chartBox = chartSvg(chart.element()).getBoundingClientRect();
+    const barBox = stage
+      .getByRole('group', { name: 'Demo controls' })
+      .element()
+      .getBoundingClientRect();
+    expect({
+      sameTop: Math.round(chartBox.top - stage.element().getBoundingClientRect().top),
+      belowChart: barBox.top >= chartBox.bottom,
+    }).toEqual({ sameTop: 0, belowChart: true });
+    (target.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(REFINE_TITLE);
+    await userEvent.fill(
+      island.getByRole('textbox', { name: 'Title', exact: true }),
+      'Renewables are growing across the entire world primary energy mix',
+    );
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(
+        chartTitled(island, 'Renewables are growing across the entire world primary energy mix'),
+      )
+      .toBeVisible();
+    await expect
+      .poll(() =>
+        targetsCoverParts(
+          island,
+          'Renewables are growing across the entire world primary energy mix',
+        ),
+      )
+      .toEqual(expectedTargets);
+  });
+
+  it('keeps the failed chart still and its error above the docked bar', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    const measure = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(() => {
+        throw new Error('Chart text measurement is unavailable');
+      });
+    onTestFinished(() => measure.mockRestore());
+    await render(<Island label="Failed" />);
+    const island = region('Failed');
+    await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true })).toBeVisible();
+    const stage = island.getByLabelText('Chart stage', { exact: true });
+    await expect.element(stage.getByRole('img')).toBeVisible();
+    await expect
+      .element(
+        stage
+          .getByRole('group', { name: 'Demo controls' })
+          .getByRole('button', { name: /^(Pause|Replay) demo$/ }),
+      )
+      .toBeVisible();
+    expect(
+      island
+        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Pause demo']);
+    expect(
+      stage.getByRole('group', { name: 'Demo controls' }).element().getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(
+      island.getByText(LIVE_UNAVAILABLE_TEXT, { exact: true }).element().getBoundingClientRect()
+        .bottom,
+    );
   });
 });

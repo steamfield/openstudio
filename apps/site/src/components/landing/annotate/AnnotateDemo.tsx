@@ -6,9 +6,9 @@
  * one (`canvas.edit`, "Move the note …"). The demo pointer plays
  * ANNOTATE_SCRIPT once, ending with a drag of the note to open space.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: the script's end state, with the build-time SVG
- * (children) standing in for the chart until the live one draws.
+ * Server render, without JavaScript and under reduced motion: the script's
+ * end state, with the build-time SVG (children) standing in for the chart
+ * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -100,7 +100,10 @@ export function AnnotateDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, { label: 'annotate' });
+  const player = useDemoPointer(rootRef, ANNOTATE_SCRIPT, handlers, {
+    label: 'annotate',
+    dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) },
+  });
   const drag = useNoteDrag({
     chart,
     host: hostRef,

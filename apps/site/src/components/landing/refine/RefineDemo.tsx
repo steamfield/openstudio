@@ -4,9 +4,9 @@
  * an axis or a line selects it through OpenChart's own selection, and the
  * fields change to that part's. The demo pointer plays REFINE_SCRIPT once.
  *
- * Server render, without JavaScript, under reduced motion and on a coarse
- * pointer before Play: the script's end state, with the build-time SVG
- * (children) standing in for the chart until the live one draws.
+ * Server render, without JavaScript and under reduced motion: the script's
+ * end state, with the build-time SVG (children) standing in for the chart
+ * until the live one draws. A coarse pointer autoplays with a tap ring.
  */
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -25,6 +25,7 @@ import type { PartTarget, TargetBox } from '../../shared/part-targets';
 import { useHydrated } from '../../shared/use-hydrated';
 import { useLiveChart } from '../../shared/use-live-chart';
 import { useMeasuredStage } from '../../shared/use-measured-stage';
+import { useMediaQuery } from '../../shared/use-media-query';
 import { withoutFocusMove } from './keep-focus';
 import { RefineFields } from './RefineFields';
 import { elementFor, type Part, partFrom, partKey, refineStart } from './refine-states';
@@ -103,7 +104,10 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
       flushSync(measure);
     },
   };
-  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, { label: 'refine' });
+  const player = useDemoPointer(rootRef, REFINE_SCRIPT, handlers, {
+    label: 'refine',
+    dock: { stageRef, docked: useMediaQuery('(max-width: 1023.98px)', false) },
+  });
 
   const targets: PartTarget[] = PARTS.flatMap((part) => {
     const box = boxes[partKey(part)];

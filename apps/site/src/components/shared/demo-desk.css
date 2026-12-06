@@ -21,6 +21,17 @@
     @apply lg:col-span-8 lg:pr-28;
   }
 
+  /* The SVG can overflow its fixed host. Reserve that overflow before the bar without resizing the host. */
+  .demo-stage[data-docked] > .demo-chart[data-drawn] {
+    margin-bottom: max(0px, calc(var(--demo-measured-height, 0px) - var(--demo-host-narrow)));
+  }
+
+  @media (min-width: 40rem) {
+    .demo-stage[data-docked] > .demo-chart[data-drawn] {
+      margin-bottom: max(0px, calc(var(--demo-measured-height, 0px) - var(--demo-host-wide)));
+    }
+  }
+
   /*
    * The section sets the heights on the desk (`chartHeightStyle`): the host's,
    * tall enough for its chart's chrome above a readable plot, and the height
