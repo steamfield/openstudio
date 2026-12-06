@@ -669,13 +669,13 @@ describe('the stacked data demo', () => {
     const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
     expect(list.element().getBoundingClientRect().height).toBeGreaterThan(1);
     await expect.element(list).toHaveAttribute('aria-hidden', 'true');
-    expect(list.element().inert).toBe(true);
+    expect(list.element().hasAttribute('inert')).toBe(true);
     await userEvent.click(demo.getByRole('textbox', { name: 'Paste a table', exact: true }));
     await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
     expect({
       height: list.element().getBoundingClientRect().height,
       hidden: list.element().getAttribute('aria-hidden'),
-      inert: list.element().inert,
+      inert: list.element().hasAttribute('inert'),
       visibility: getComputedStyle(list.element()).visibility,
       text: seen(demo).text,
       suggestions: seen(demo).suggestions,
