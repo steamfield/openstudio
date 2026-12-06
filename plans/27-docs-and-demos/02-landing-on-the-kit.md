@@ -1,6 +1,6 @@
 # 27 Phase 2: the landing page on the kit
 
-> **Status:** PLANNED (2026-12-05). Starts after phase 1. Size M (four lanes, a few days each).
+> **Status:** BUILT (2026-12-06) on `feat/demo-kit`: every island on the kit and registered, main's phone rework ported, parity captured against main `3b3cc0d` in `baseline/`. Lands on main after the full gate.
 > **Product plan:** [README.md](README.md). **Previous:** [01-demo-kit.md](01-demo-kit.md). **Next:** [03-docs-platform.md](03-docs-platform.md).
 
 The eight landing islands move onto the kit with no change a reader can see. They keep following `plans/deliver-landing-site.md`, "Motion: demos that play themselves" (L105-155):

@@ -5,7 +5,7 @@
 > **Date:** 2026-12-05
 > **Product plan:** this file. **Technical RFC:** the phase documents below (no separate `technical/27`). **Execution plan:** not written; each phase document is the input to its own `ce:deliver` plan. **Design boards:** `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (phase 3, not drawn yet).
 
-Progress: phase 1 (the demo kit) built 2026-12-06 on `feat/demo-kit`; phase 2 next.
+Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 on `feat/demo-kit`; phase 3 (docs platform) next.
 
 ## The documents
 
