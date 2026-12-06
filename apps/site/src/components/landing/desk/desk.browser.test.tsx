@@ -840,10 +840,7 @@ describe('the stacked hero desk', () => {
     expect(getComputedStyle(panel('Refine').element()).display).toBe('grid');
     expect(getComputedStyle(panel('Refine').element()).visibility).toBe('hidden');
     expect(() => resolveTarget(desk.element(), { role: 'textbox', name: 'Title' })).toThrow();
-    // A click scrolls the paper into view and advances held timers before it lands,
-    // letting autoplay change the chart and Undo label. Take over before either can run.
-    desk.getByRole('tab', { name: 'Refine' }).element().focus({ preventScroll: true });
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
     await expect.element(desk.getByRole('textbox', { name: 'Title' })).toBeVisible();
     await expect
       .element(desk.getByRole('button', { name: 'Grouped column' }))
