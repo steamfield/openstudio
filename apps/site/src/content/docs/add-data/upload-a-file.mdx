@@ -1,0 +1,56 @@
+---
+title: Upload a file
+description: Bring a CSV, TSV, XLSX or JSON file into a new chart, choose a workbook sheet and check the imported rows.
+section: add-data
+order: 2
+updated: 2026-12-06
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import UploadAFile from '../../../docs-demos/add-data/upload-a-file/UploadAFile';
+
+You'll bring a file into a new chart and check its rows before choosing how to show them. Open **New chart** in the [editor](/app/), or press Play to follow a sample workbook with two sheets.
+
+<Walkthrough demo="docs/add-data/upload-a-file">
+  <UploadAFile client:visible />
+</Walkthrough>
+
+## Choose your file
+
+Drop your file onto **Paste a table or drop a file**, or press **Choose a file**. The editor accepts CSV (comma-separated cells), TSV (tab-separated cells), Excel workbooks saved as XLSX, and JSON data or saved OpenStudio projects.
+
+Data files are limited to 5 MB and 20,000 rows. Saved OpenStudio projects can be up to 20 MB. A file within the size limit can still be refused if its imported rows take too much space, since each row stores its column headings too.
+
+For a workbook with several nonempty sheets, **Which sheet?** asks which one to use. Choose a sheet under **Sheet**, then press **Import sheet**. A workbook with one nonempty sheet imports that sheet directly. Empty sheets are left out of the choice.
+
+## Check what came in
+
+The chart opens on **Data**. Check the row and column count above the grid against your original file, then look through the rows. The first row supplies the column headings. Each heading needs a name of its own, and every row needs the same number of cells as the heading row.
+
+When a column contains only Excel numbers or only Excel dates, the editor keeps that type. For CSV and TSV, it reads the text in each column to decide its type.
+
+Go to **Visualize** to see the chart it picked. **Undo** takes back that chart choice, leaving your imported data as a table.
+
+## If your file is refused
+
+The row and size numbers in the messages below are examples. Your message uses your file's numbers.
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Choose a document smaller than 5 MB." | The imported text or the rows stored from it exceed the size limit | Remove unneeded columns or rows and import a smaller file |
+| "This file is 7.2 MB and has about 48,000 rows. Studio accepts up to 5 MB and 20,000 rows." | The file exceeds the data limits | Split the data or summarize it before importing |
+| "This sheet has 48,112 rows. Studio accepts up to 20,000 rows." | A workbook sheet exceeds the row limit | Reduce the oversized sheet before importing the workbook |
+| "Studio accepts up to 20,000 rows." | The imported table has too many data rows | Keep only the rows you need, or summarize them first |
+| "Give every column a unique, nonempty heading." | A heading is missing or repeated | Give each column a different name in the first row |
+| "Rename the reserved column heading before importing." | A heading is `__proto__`, `constructor` or `prototype` | Rename that column in the source file |
+| "Add at least one data row below the headings." | There are headings but no data | Include at least one filled row below them |
+| "Row 7 has 4 values and the header has 3 columns." | A row has a different number of cells from the headings | Correct the named row, checking for extra separators in CSV or TSV |
+| "Column headings repeated across these rows exceed the document limit. Shorten headings or reduce the data." | Long headings take too much space when stored with every row | Shorten the headings or remove unneeded rows and columns |
+| "This file is not an Excel workbook. Choose an .xlsx file, or save it as one first." | The file cannot be read as XLSX | Open it in your spreadsheet app and save it as an `.xlsx` workbook |
+| "This workbook has no rows to import." | Every sheet is empty | Add a heading row and data to a sheet, then save the workbook |
+| "The Excel reader could not load. Check the connection and try again." | The browser could not load the workbook reader | Check your connection and try importing again |
+
+## Next
+
+- [Check how columns were read](/docs/add-data/check-columns/) before you change their values.
+- [Prepare your data](/docs/add-data/prepare-your-data/) for advice on headings, dates and missing cells.

@@ -95,10 +95,12 @@ export {
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
+export { Dropzone, type DropzoneProps } from './editor-look/Dropzone';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
 export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
+export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
   NOTHING_TO_UNDO,
