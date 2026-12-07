@@ -322,6 +322,10 @@ describe('the agents demo', () => {
     await expect
       .element(screen.screen.getByRole('button', { name: 'Pause', exact: true }))
       .toBeVisible();
+    // Replay starts over: the last request, on screen before, waits for playback to reach it.
+    expect(
+      screen.transcript.getByText(new RegExp(`${literal(TURNS[4].request)}$`)).query(),
+    ).toBeNull();
     await playUntil(replay);
     await expectTurn(screen, 5);
     expect(read()).toEqual(expected);
