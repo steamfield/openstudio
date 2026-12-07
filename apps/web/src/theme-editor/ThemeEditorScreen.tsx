@@ -119,7 +119,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     }
   }, [store]);
   const load = useCallback(
-    async (themeId: string) => {
+    /** keepEdits: an automatic reload of the open theme leaves edits made while it read. */
+    async (themeId: string, { keepEdits = false } = {}) => {
       const sequence = ++loadSequence.current;
       const changing = selectedRef.current !== themeId;
       if (changing) {
@@ -136,6 +137,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       try {
         const opened = await openTheme(store, themeId);
         if (sequence !== loadSequence.current) return;
+        // Save's revision check still catches a newer stored copy.
+        if (keepEdits && !changing && dirtyRef.current) return;
         if (opened.kind === 'built-in' || opened.kind === 'stored') {
           acceptRef.current(opened.theme);
           setMeta(opened.kind === 'stored' ? opened.meta : null);
@@ -153,7 +156,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         setMessage('Themes could not be loaded. Reload the page to try again.');
       }
     },
-    [store],
+    [store, dirtyRef],
   );
   useEffect(() => {
     void refresh();
@@ -233,7 +236,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     void (async () => {
       try {
         const themeId = id ?? (await defaultTheme(store))?.id ?? 'clarity';
-        if (active) await load(themeId);
+        if (active) await load(themeId, { keepEdits: true });
       } catch (cause) {
         console.error('Themes could not be loaded.', cause);
         if (active) setMessage('Themes could not be loaded. Reload the page to try again.');
@@ -249,7 +252,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       onThemeChange((event) => {
         void refresh();
         if (event.type === 'themeChanged' && event.id === selectedRef.current && !dirtyRef.current)
-          void load(event.id);
+          void load(event.id, { keepEdits: true });
       }),
     [refresh, load, dirtyRef],
   );
