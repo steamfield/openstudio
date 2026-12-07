@@ -4,8 +4,17 @@ import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
-import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
+import {
+  type DemoRenderOptions,
+  describeDemo,
+  walkDemoAsReader,
+} from '../../../demo/test/describe-demo';
+import {
+  advanceDemoClock,
+  holdClock,
+  playUntil,
+  preferReducedMotion,
+} from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
@@ -142,6 +151,44 @@ describeDemo(demoEntry(CHECK_COLUMNS_ID), {
 });
 
 describe('W5 check columns', () => {
+  it('requires a reader hover gesture instead of silently skipping it', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    await expect(
+      walkDemoAsReader(
+        demoEntry(CHECK_COLUMNS_ID),
+        {
+          script: CHECK_COLUMNS_SCRIPT[0].steps,
+          render: mount,
+          server,
+          edited: () => numeric,
+        },
+        view,
+      ),
+    ).rejects.toThrow(
+      "The docs/add-data/check-columns harness must provide the reader's hover gesture.",
+    );
+  });
+
+  it.each([
+    [0, 'Date, as YYYY3 values, none missingFirst values202320242025'],
+    [
+      1,
+      'Text, 2 of 3 look like numbers3 values, 3 distinct, none missingFirst values120150unknown',
+    ],
+  ] as const)('keeps the hover card through chapter %i’s motion hold', async (index, text) => {
+    const timing = { ...FAST_TIMING, chapterHoldMs: 2000 };
+    holdClock({ script: CHECK_COLUMNS_SCRIPT, timing });
+    const view = await mount({ timing });
+    await view.seek(index);
+    await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
+    // The mouseout has fired, but the next chapter has not begun.
+    await advanceDemoClock(30 + (index === 0 ? 1200 : 2000) + 1000);
+    await expect.element(view.root.getByRole('tooltip')).toHaveTextContent(text);
+    await expect
+      .element(view.root.getByRole('button', { name: CAPTIONS[index], exact: true }))
+      .toHaveAttribute('aria-current', 'step');
+  });
   it('plays both core readings with their exact Undo labels and restores the previous whole table', async () => {
     holdClock({ script: CHECK_COLUMNS_SCRIPT, timing: FAST_TIMING });
     const view = await mount({ timing: FAST_TIMING });

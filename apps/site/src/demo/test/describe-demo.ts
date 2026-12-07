@@ -113,7 +113,12 @@ export async function walkDemoAsReader<State>(
         .poll(() => resolveTarget(htmlRoot(view), step.target))
         .toBeInstanceOf(HTMLElement);
     if (!(await harness.act?.(step, view.root))) {
-      if (step.kind === 'paste' || step.kind === 'dropFile' || step.kind === 'drag')
+      if (
+        step.kind === 'paste' ||
+        step.kind === 'dropFile' ||
+        step.kind === 'drag' ||
+        step.kind === 'hover'
+      )
         throw new Error(`The ${entry.id} harness must provide the reader's ${step.kind} gesture.`);
       await walkScript(htmlRoot(view), [step]);
     }

@@ -92,7 +92,18 @@ export function useCheckColumns({
     <div>
       <CheckColumnsPanel
         project={project.project}
-        ui={ui}
+        ui={
+          player.playing
+            ? {
+                card:
+                  player.chapterIndex === 0
+                    ? 'Year'
+                    : player.chapterIndex === 1
+                      ? 'Visitors'
+                      : null,
+              }
+            : ui
+        }
         undo={project.undoLabel}
         onUndo={project.undo}
         onData={() => setUi(START_UI)}

@@ -1,3 +1,7 @@
+/** W6 copies the condition builder and missing-column refusal from
+ * apps/web/src/steps/data/FilterRows.tsx. D6 does not check this copied label;
+ * filter-copy.test.ts pins the editor template and this first-condition message.
+ */
 import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {

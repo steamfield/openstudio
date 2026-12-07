@@ -63,7 +63,9 @@ function read(root: Element): State {
               ? 'checked'
               : ''
             : input.value
-          : (element.getAttribute('aria-description') ??
+          : ([...panel.querySelectorAll('[id]')].find(
+              (description) => description.id === element.getAttribute('aria-describedby'),
+            )?.textContent ??
             element.getAttribute('aria-current') ??
             ''),
       ];

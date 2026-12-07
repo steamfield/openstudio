@@ -26,6 +26,12 @@ Press the row number to open its menu. Choose **Insert row above**, **Insert row
 
 An inserted row starts empty. Its Undo label is `Add a row`. Deleting row 2 produces `Delete row 2`. Select a range spanning several rows before opening a row menu to delete them together; deleting three produces `Delete 3 rows`.
 
+## Swap rows and columns or add a column
+
+For a table entered sideways, press **Swap rows and columns** on **Data**. Each row becomes a column. The Undo label is `Swap rows and columns`.
+
+Press **Add column** to append an empty column. With three existing columns, the new heading is **Column 4** and Undo says `Add the column “Column 4”`. Rename it through its column menu, then enter its values.
+
 ## Rename, hide, delete or sort a column
 
 Press a column heading to open its menu. The **Note** column below holds context about each branch and is not used to draw the bars.
@@ -49,6 +55,12 @@ Under **Sort**, choose **Smallest first** or **Largest first**. Sorting changes 
 | Sort **Visits** smallest first | `Sort by Visits, smallest first` |
 
 Point at **Undo** to see its next change. The tooltip starts with `Undo:` and lowercases the label's first letter, for example "Undo: edit Visits, row 1". **Redo** restores a change you just undid until you make another change.
+
+## Inspect or download the rows
+
+Under **Data view**, choose **Source data** to edit the original rows or **Prepared data** to inspect the rows after recipe steps such as filtering, stacking and sorting. Prepared rows are read-only.
+
+Press **Download** and choose **Source data as CSV**, **Source data as JSON**, **Prepared data as CSV** or **Prepared data as JSON**. The menu lets you download either set of rows regardless of the view you have open.
 
 ## If an edit is refused
 

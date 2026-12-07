@@ -116,6 +116,7 @@ export {
   type UndoButtonProps,
   undoText,
 } from './editor-look/UndoButton';
+export { WalkthroughHistoryButton } from './editor-look/WalkthroughHistoryButton';
 export type { DemoCaption } from './player/caption';
 export { watchReaderInput } from './player/controller';
 export type { StepOptions } from './player/script';

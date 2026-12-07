@@ -26,6 +26,9 @@ export function CheckColumnsPanel({
   onData: () => void;
 }) {
   const description = useId();
+  const visitors = headerReading(project, 'Visitors');
+  const nearMiss = visitors.type === 'text' ? visitors.reading.nearMiss : undefined;
+  const unread = visitors.reading.unread[0];
   return (
     <InspectorPanel title="Editor">
       <nav aria-label="Steps" className="demo-segments">
@@ -66,13 +69,13 @@ export function CheckColumnsPanel({
           <path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z" />
         </svg>
       </button>
-      {columnType(project, 'Visitors') === 'text' && (
+      {nearMiss && unread !== undefined && (
         <ColumnNotice
           column="Visitors"
-          matched={2}
-          total={3}
-          row={3}
-          value="unknown"
+          matched={nearMiss.matched}
+          total={visitors.reading.total}
+          row={unread + 1}
+          value={visitors.texts[unread].trim()}
           onRead={onNumber}
         />
       )}
