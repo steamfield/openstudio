@@ -58,16 +58,16 @@ test('local-mode guidance includes logging flags, MCP bearer auth and the log di
       '| `--port <number>` | Choose a port instead of `6170` outside Docker. |',
       '| `--no-open` | Print the editor URL without opening the browser. |',
       "| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |",
-      '| `--log-level <level>` | Set the server file log level (default `info`); stderr stays at `warn`. |',
+      '| `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |',
+      '| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`. |',
       '| `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |',
       '| `--version` or `-v` | Print the installed version; use without `local`. |',
     ].join('\n'),
   );
-  expect(docs.split('\n\n').find((paragraph) => paragraph.startsWith('`.openstudio/` holds'))).toBe(
-    '`.openstudio/` holds the library index, thumbnails, temporary writes, deleted\n' +
-      'charts (kept for 30 days), the server lock and the persistent access token.\n' +
-      '`logs/` contains server activity and tool errors; with `--log-mcp-args`, it also\n' +
-      'records up to 4 KB of arguments per call. `.openstudio/.gitignore` excludes this\n' +
-      'working state from git. Keep the token private.',
+  expect(docs.split('\n\n').find((paragraph) => paragraph.startsWith('Logs live in'))).toBe(
+    'Logs live in `.openstudio/logs/`, not a top-level `logs/` folder. Arguments are\n' +
+      'omitted from tool logs unless `--log-mcp-args` is set. The generated\n' +
+      '`.openstudio/.gitignore` excludes this working state from Git; a Git commit of\n' +
+      '`charts/` alone is not a backup of the whole folder. Keep the token private.',
   );
 });
