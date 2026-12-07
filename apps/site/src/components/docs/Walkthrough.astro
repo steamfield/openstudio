@@ -97,6 +97,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
       drawsChart: (index) => index >= 1,
     };
   },
+  'docs/assistant/ask-the-assistant': async () => {
+    const w15 = await import('../../docs-demos/assistant/ask-the-assistant/ask-the-assistant');
+    const { start } = await import('../../docs-demos/assistant/ask-the-assistant/ask-the-assistant-project');
+    return { id: w15.ASK_ID, start: start(), chapters: w15.ASK_SCRIPT, endCalls: w15.END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;

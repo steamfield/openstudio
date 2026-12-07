@@ -3,6 +3,8 @@
  * pure scripts and registry metadata, for the drift check
  * (e2e/docs-demo-labels.spec.ts). Nothing here imports React, GSAP or Astro.
  */
+import * as assistantDemo from '../docs-demos/assistant/ask-the-assistant/ask-the-assistant';
+
 export type { DemoChapter, DemoStep, DemoTarget } from '../demo/authoring';
 export { chapter, click } from '../demo/authoring';
 export { demoEntries } from '../demo/registry';
@@ -37,3 +39,6 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+// W15's scripts for the root drift check.
+export const { ASK_ID, ASK_SCRIPT } = assistantDemo;
