@@ -23,7 +23,15 @@ Comparisons include **is**, **is not**, **is greater than**, **is at least**, **
 
 Press **Add condition** to combine comparisons. Under **Match**, **All conditions** keeps rows that pass every comparison; **Any condition** keeps rows that pass at least one.
 
-The recipe lists the steps applied to your source rows before the chart is drawn. Filtering leaves your source rows intact. Open **Recipe** to see the filter, then press **Remove** beside it to bring those rows back. **Undo** takes back the removal too. For this example, Undo describes the filter as “Filter rows: Trips ≥ 60”.
+The recipe lists the steps applied to your source rows before the chart is drawn. Filtering leaves your source rows intact. Open **Recipe** to see the filter, then press **Remove** beside it to bring those rows back.
+
+After **Apply filter**, Undo describes the change as “Filter rows: Trips ≥ 60” and takes back the filter. After **Remove**, it says `Remove the step “Filtered: Trips ≥ 60”` and restores the removed filter.
+
+## Stack value columns into rows
+
+If your table has separate numeric columns for **2023**, **2024** and **2025**, press **Stack columns into series** on **Data**. Under **Columns to stack**, tick those three columns. Enter `Year` in **Name column** and `Visits` in **Value column**. Press **Stack columns**.
+
+Each source row becomes three prepared rows, with the year in **Year** and its count in **Visits**. Other columns, such as **Branch**, stay on each row. The stack is a recipe step, so your source table stays intact. This example's Undo label is `Stack 3 columns into Year / Visits`.
 
 ## Summarize rows and calculate a share
 

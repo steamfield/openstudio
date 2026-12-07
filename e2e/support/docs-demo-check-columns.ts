@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-import type { DemoStep } from '../../apps/site/src/demo/player/script';
+import type { DemoStep } from '../../apps/site/src/demo/authoring';
 
 /** The shared D6 runner leaves pointer moves alone; W5 needs a real hover. */
 export async function performCheckColumns(_page: Page, step: DemoStep, locator: Locator): Promise<boolean> {
   if (step.kind !== 'hover') return false;
-  await locator.hover();
+  await locator.first().hover();
   return true;
 }

@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Dropzone, InspectorPanel, SheetPicker } from '../../../demo';
+import { Dropzone, InspectorPanel, SheetPicker, WalkthroughHistoryButton } from '../../../demo';
 import type { StudioProject } from '../../../lib/studio-demo';
 import { SHEETS } from './upload-a-file';
 import type { UploadFileUi } from './upload-a-file-ui';
@@ -63,16 +63,7 @@ export function UploadFilePanel(props: UploadFilePanelProps) {
               </a>
             ))}
           </nav>
-          <button
-            type="button"
-            className="demo-undo"
-            aria-label="Undo"
-            aria-description={props.undoLabel ?? 'Nothing to undo'}
-            disabled={!props.undoLabel}
-            onClick={props.onUndo}
-          >
-            {props.undoLabel ? `Undo: ${props.undoLabel}` : 'Nothing to undo'}
-          </button>
+          <WalkthroughHistoryButton undo={props.undoLabel} onUndo={props.onUndo} />
           {ui.screen === 'data' ? (
             <>
               <p className="demo-hint">

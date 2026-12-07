@@ -49,9 +49,11 @@ function read(root: Element) {
       element.value,
     ]),
     undo:
-      [...panel.querySelectorAll('button')]
-        .map((button) => button.textContent)
-        .find((text) => text?.startsWith('Undo:')) ?? null,
+      [...panel.querySelectorAll('[id]')].find(
+        (element) =>
+          element.id ===
+          panel.querySelector('button[aria-label="Undo"]')?.getAttribute('aria-describedby'),
+      )?.textContent ?? null,
   };
 }
 type State = ReturnType<typeof read>;
@@ -115,7 +117,7 @@ describeDemo(demoEntry(FIND_PUBLIC_DATA_ID), {
         .element();
       return image.getAttribute('aria-label') ?? image.getAttribute('alt');
     },
-    fromState: (state) => (state.undo ? DATASET.name : 'No chart yet'),
+    fromState: (state) => (state.undo === 'Use OpenData data' ? DATASET.name : 'No chart yet'),
   },
   captions: (view) =>
     view.root
@@ -130,11 +132,14 @@ describe('Find public data', () => {
     preferReducedMotion();
     const view = await mount();
     await expect
-      .element(view.root.getByRole('button', { name: 'Undo: Use OpenData data', exact: true }))
+      .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toBeEnabled();
-    await view.root.getByRole('button', { name: 'Undo: Use OpenData data', exact: true }).click();
     await expect
-      .element(view.root.getByRole('button', { name: 'Nothing to undo yet', exact: true }))
+      .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
+      .toHaveAccessibleDescription('Use OpenData data');
+    await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect
+      .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toBeDisabled();
     await expect
       .element(view.root.getByRole('img', { name: 'No chart yet', exact: true }))
@@ -142,7 +147,7 @@ describe('Find public data', () => {
     const use = view.root.getByRole('button', { name: 'Use this data', exact: true });
     await use.click();
     await expect
-      .element(view.root.getByRole('button', { name: 'Undo: Use OpenData data', exact: true }))
+      .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toBeEnabled();
     expect(view.read()).toEqual(server());
     const imported = runOperation(start(), IMPORT, demoContext('check-recording'));

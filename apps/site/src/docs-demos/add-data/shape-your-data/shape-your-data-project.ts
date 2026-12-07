@@ -2,12 +2,8 @@
 
 import { assistantReplyLabel } from '../../../lib/studio-agents';
 import { readPastedTable } from '../../../lib/studio-data';
-import {
-  demoContext,
-  type OperationCall,
-  runOperation,
-  type StudioProject,
-} from '../../../lib/studio-demo';
+import type { OperationCall, StudioProject } from '../../../lib/studio-demo';
+import { demoContext, runOperation } from '../../../lib/studio-demo-operations';
 import { SAMPLE } from './shape-your-data';
 
 export function start(): StudioProject {

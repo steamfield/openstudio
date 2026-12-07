@@ -12,10 +12,25 @@ import {
   AGENTS_TOOLS,
   renderSessionBody,
 } from '../../../components/landing/agents/transcript-parts';
-import { DatasetDetail, InspectorPanel, SearchPanel, UndoButton } from '../../../demo';
+import {
+  DatasetDetail,
+  InspectorPanel,
+  SearchPanel,
+  WalkthroughHistoryButton,
+} from '../../../demo';
+import { outlineQuery } from '../../../lib/studio-data';
 import type { FindPublicDataUi } from './find-public-data-ui';
-import { DATASET, QUERY, REQUEST, RESULT } from './fixture';
+import { DATASET, PROPOSAL, QUERY, REQUEST, RESULT } from './fixture';
 import '../../../components/landing/agents/agents.css';
+
+/** Same outline items DataPlanCard shows for the recorded SQL. */
+const outline = outlineQuery(PROPOSAL.sql, PROPOSAL.params);
+const SHAPING = [
+  ...outline.filters,
+  ...outline.grouping.map((item) => `Grouped by ${item}`),
+  ...outline.ordering.map((item) => `Sorted by ${item}`),
+  ...(outline.limit === undefined ? [] : [`First ${outline.limit} rows`]),
+];
 
 const NEW_CHART_HREF = '/app/#/new';
 const firstTurn = buildAgentSession().script;
@@ -48,9 +63,14 @@ export function FindPublicDataPanel(props: FindPublicDataPanelProps) {
       {renderSessionBody(context)}
       {context.step.body?.kind === 'custom' && context.step.body.data.kind === 'plan' ? (
         <>
-          <p className="demo-hint">
-            How it was shaped: World only, 2015 to 2024, one row per year and source.
-          </p>
+          <div className="demo-hint">
+            <h4>How it was shaped</h4>
+            <ul>
+              {SHAPING.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
           <table aria-label="First 8 rows" className="w-full text-left text-caption">
             <thead>
               <tr>
@@ -138,7 +158,7 @@ export function FindPublicDataPanel(props: FindPublicDataPanelProps) {
                 Send
               </button>
             </form>
-            <UndoButton label={props.undo} disabled={props.undo === null} onUndo={props.onUndo} />
+            <WalkthroughHistoryButton undo={props.undo} onUndo={props.onUndo} />
           </>
         ) : ui.screen === 'detail' ? (
           <DatasetDetail dataset={DATASET} onUse={props.onDataset} />

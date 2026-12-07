@@ -1,6 +1,5 @@
 /** W5 metadata. Labels: steps/data/ColumnHeader.tsx, ColumnMenu.tsx and ColumnNotices.tsx in apps/web. */
-import { chapter, click, type DemoChapter, wait } from '../../../demo/authoring';
-import { hover } from '../../../demo/player/script';
+import { chapter, click, type DemoChapter, hover, wait } from '../../../demo/authoring';
 import type { DemoMeta } from '../../../demo/registry';
 import type { OperationCall } from '../../../lib/studio-demo';
 

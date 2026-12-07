@@ -1,7 +1,8 @@
 /** Read pasted data and run real operations through the site's core seam. */
 import { playCalls } from '../../../demo/state/demo-history';
 import { highlightedSeries, readPastedTable, titleOf } from '../../../lib/studio-data';
-import { demoContext, type OperationCall, type StudioProject } from '../../../lib/studio-demo';
+import type { OperationCall, StudioProject } from '../../../lib/studio-demo';
+import { demoContext } from '../../../lib/studio-demo-operations';
 
 export const OLD_TSV =
   'Month\tPass\tTrips\n2023-01\tMonthly pass\t20\n2023-01\tStudent pass\t40\n2023-02\tMonthly pass\t25\n2023-02\tStudent pass\t70\n2023-03\tMonthly pass\t30\n2023-03\tStudent pass\t100';

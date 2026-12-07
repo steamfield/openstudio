@@ -120,7 +120,7 @@ export async function performFindPublicData(
   locator: Locator,
 ): Promise<boolean> {
   if (step.kind !== 'click' || step.target.name !== 'Send') return false;
-  await locator.click();
+  await locator.first().click();
   await expect(page.getByRole('button', { name: 'Use this data', exact: true })).toBeEnabled();
   return true;
 }

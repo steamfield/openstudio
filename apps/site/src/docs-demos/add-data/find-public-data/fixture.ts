@@ -5,6 +5,10 @@ import recording from './opendata-response.json' with { type: 'json' };
 
 const hit = recording.search.results[0];
 const meta = recording.detail.meta;
+const periodYears: [number, number] = [
+  new Date(meta.temporal_coverage_start).getUTCFullYear(),
+  new Date(meta.temporal_coverage_end).getUTCFullYear(),
+];
 const shownColumns = ['country', 'year', 'coal_share_energy', 'renewables_share_energy'];
 
 export const QUERY = recording.query;
@@ -21,8 +25,8 @@ export const DATASET = {
   rows: hit.rows,
   description: hit.description_layman,
   limitations: meta.known_limitations.slice(0, 2),
-  period: '1900–2025',
-  periodYears: [1900, 2025] as [number, number],
+  period: `${periodYears[0]}–${periodYears[1]}`,
+  periodYears,
   temporalGranularity: 'annual',
   geographicScope: 'national',
   lastUpdated: meta.last_synced_at,
