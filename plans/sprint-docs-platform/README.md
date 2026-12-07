@@ -64,10 +64,12 @@ Checkpoint: 75% (68 min)
 | --- | --- | --- | --- | --- | --- | --- |
 | a | L | apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/docs-demos/get-started/use-first-chart.tsx, apps/site/src/docs-demos/get-started/first-chart.browser.test.tsx, apps/site/src/components/docs/Walkthrough.astro, apps/site/src/demo/styles/walkthrough.css, apps/site/src/demo/react/WalkthroughIsland.tsx, apps/site/src/demo/react/WalkthroughIsland.browser.test.tsx, apps/site/src/demo/test/fixture/WalkthroughFixture.tsx, apps/site/src/lib/walkthrough-stills.ts, apps/site/src/lib/walkthrough-stills.test.ts, apps/site/e2e/walkthrough.spec.ts, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/tests/walkthrough-build.test.ts, apps/site/e2e/site.spec.ts | opus | running | sprint/docs-platform-2a | W1 page builds and passes build, axe and describeDemo |
 | b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | running | sprint/docs-platform-2b | drift spec passes and its self-test fails on a renamed target |
-| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | running | sprint/docs-platform-2c | markdown unit and build tests pass |
+| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | merged | sprint/docs-platform-2c | markdown unit and build tests pass |
 
 
 ## Log
+
+- 2/c merged (c8e2ea44..fafb64b9). Inline at merge: the .md route passes lastUpdated; docs.test.ts expects llms.txt's area sentence and Start with line. 62 build tests pass.
 
 - 1/c merged (ac60e661..736a7927). Followed the editor over the catalog: Colors starts expanded (pointed at, not clicked); the pasted table is long (Month, Pass, Trips) because a wide table gives a one-series line chart that Highlight refuses; FirstChart renders its own frame since DemoFrame can't take panel/chart nodes.
 - 1/b review (opus): 6 findings, all confirmed by reading, folded into 2/a: client:visible never hydrates under display:none; layout shift on hydration; unhashed stills under immutable cache; dev 404s and writes into dist; still vs panel mismatch after seek; four weak assertions.
