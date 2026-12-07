@@ -24,11 +24,12 @@ How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules
 | `bun run test:release` | Builds the npm package and binaries and runs them; outside the gate |
 | `bun run test:docker` | Builds and runs the image; needs Docker (`ensure-docker`); outside the gate |
 | `bun run test:e2e` | Builds, then Playwright (`e2e/`); only for the cases `docs/testing.md` keeps there |
+| `(cd apps/site && bun run build && bun run e2e)` | The site's own Playwright suite (`apps/site/e2e/`: search, analytics, walkthroughs) against a fresh site build; CI runs it, so the gate does |
 | `bun run build:deploy` | The studio.steamfield.io deploy: editor and site builds, assembled into `apps/site/dist` with the editor in `app/` (README "Deployment"); `bun run build` stays the editor alone. Build it as production does with `WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe` in front |
 | `bun test scripts/assemble-deploy.test.ts` | The deploy assembly and the editor's `/app/*` headers; in the gate |
 | `bunx playwright test -c apps/site/playwright.routes.config.ts` | The assembled deploy's routes, headers, redirects and CSPs under `wrangler dev`, after `build:deploy` with the key; in the gate |
 
-The full gate is `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test && bun run test:server && bun run test:e2e && bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts`.
+The full gate is `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test && bun run test:server && bun run test:e2e && (cd apps/site && bun run build && bun run e2e) && bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts`.
 
 ## Invariants
 
