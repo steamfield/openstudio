@@ -77,6 +77,13 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'CheckColumns',
     meta: async () => (await import('../docs-demos/add-data/check-columns/check-columns')).meta,
   },
+  {
+    id: 'docs/add-data/find-public-data',
+    kind: 'walkthrough',
+    island: 'FindPublicData',
+    meta: async () =>
+      (await import('../docs-demos/add-data/find-public-data/find-public-data')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

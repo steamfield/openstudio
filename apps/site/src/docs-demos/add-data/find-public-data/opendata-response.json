@@ -1,0 +1,1592 @@
+{
+  "recordedAt": "2026-12-06",
+  "query": "world primary energy share by source",
+  "search": {
+    "_view": "search",
+    "results": [
+      {
+        "provider": "eia",
+        "slug": "electricity-generation",
+        "name": "Global Electricity Generation",
+        "description": "CSV format with 190+ columns covering consumption, production, and generation metrics across energy sources. Rows represent country-year combinations.",
+        "description_layman": "How much electricity does each country generate, and where does it come from? This dataset shows the breakdown for nearly every nation going back decades.",
+        "rows": 23232,
+        "relevance": 1,
+        "categories": ["energy", "environment"],
+        "caveats": "Historical data before 1990 is sparse for many developing countries.",
+        "abs_confidence": 0.5774525643396314,
+        "abs_confidence_source": "semantic",
+        "matched_question": "What percentage of electricity does each country generate from renewables?",
+        "importance": 0.6751708124154335,
+        "community_label": "Energy and Environmental Impact",
+        "schema": [
+          {
+            "name": "biofuel_cons_change_pct",
+            "type": "float",
+            "description": "Value of biofuel cons change pct",
+            "sample_values": ["-21.313", "19.876", "199.155"]
+          },
+          {
+            "name": "biofuel_cons_change_twh",
+            "type": "float",
+            "description": "Value of biofuel cons change twh",
+            "sample_values": ["0.000", "0.072", "0.000"]
+          },
+          {
+            "name": "biofuel_cons_per_capita",
+            "type": "float",
+            "description": "Value of biofuel cons per capita",
+            "sample_values": ["0.000", "0.075", "0.000"]
+          },
+          {
+            "name": "biofuel_consumption",
+            "type": "float",
+            "description": "Value of biofuel consumption",
+            "sample_values": ["0.000", "0.072", "0.000"]
+          },
+          {
+            "name": "biofuel_elec_per_capita",
+            "type": "float",
+            "description": "Value of biofuel elec per capita",
+            "sample_values": ["0.000", "3.589", "0.000"]
+          },
+          {
+            "name": "biofuel_electricity",
+            "type": "float",
+            "description": "Value of biofuel electricity",
+            "sample_values": ["5.870", "42.030", "0.000"]
+          },
+          {
+            "name": "biofuel_share_elec",
+            "type": "float",
+            "description": "Value of biofuel share elec",
+            "sample_values": ["1.550", "3.290", "0.000"]
+          },
+          {
+            "name": "biofuel_share_energy",
+            "type": "float",
+            "description": "Value of biofuel share energy",
+            "sample_values": ["0.000", "0.002", "0.000"]
+          },
+          {
+            "name": "carbon_intensity_elec",
+            "type": "float",
+            "description": "Value of carbon intensity elec",
+            "sample_values": ["572.520", "569.460", "129.310"]
+          },
+          {
+            "name": "coal_cons_change_pct",
+            "type": "float",
+            "description": "Value of coal cons change pct",
+            "sample_values": ["1.721", "1.446", "0.911"]
+          },
+          {
+            "name": "coal_cons_change_twh",
+            "type": "float",
+            "description": "Value of coal cons change twh",
+            "sample_values": ["12.070", "15.024", "3.130"]
+          },
+          {
+            "name": "coal_cons_per_capita",
+            "type": "float",
+            "description": "Value of coal cons per capita",
+            "sample_values": ["1350.250", "1090.146", "33.311"]
+          },
+          {
+            "name": "coal_consumption",
+            "type": "float",
+            "description": "Value of coal consumption",
+            "sample_values": ["713.246", "1054.097", "346.643"]
+          },
+          {
+            "name": "coal_elec_per_capita",
+            "type": "float",
+            "description": "Value of coal elec per capita",
+            "sample_values": ["3.354", "267.330", "0.000"]
+          },
+          {
+            "name": "coal_electricity",
+            "type": "float",
+            "description": "Value of coal electricity",
+            "sample_values": ["76.030", "555.000", "0.110"]
+          },
+          {
+            "name": "coal_prod_change_pct",
+            "type": "float",
+            "description": "Value of coal prod change pct",
+            "sample_values": ["-6.790", "-10.476", "12.650"]
+          },
+          {
+            "name": "coal_prod_change_twh",
+            "type": "float",
+            "description": "Value of coal prod change twh",
+            "sample_values": ["0.000", "0.000", "-0.090"]
+          },
+          {
+            "name": "coal_prod_per_capita",
+            "type": "float",
+            "description": "Value of coal prod per capita",
+            "sample_values": ["0.000", "0.000", "117.009"]
+          },
+          {
+            "name": "coal_production",
+            "type": "float",
+            "description": "Value of coal production",
+            "sample_values": ["0.000", "0.000", "1.229"]
+          },
+          {
+            "name": "coal_share_elec",
+            "type": "float",
+            "description": "Value of coal share elec",
+            "sample_values": ["20.081", "43.447", "9.483"]
+          },
+          {
+            "name": "coal_share_energy",
+            "type": "float",
+            "description": "Value of coal share energy",
+            "sample_values": ["34.371", "27.342", "42.381"]
+          },
+          {
+            "name": "country",
+            "type": "string",
+            "description": "Country name",
+            "sample_values": ["ASEAN (Ember)", "ASEAN (Ember)", "Afghanistan"]
+          },
+          {
+            "name": "electricity_demand",
+            "type": "float",
+            "description": "Value of electricity demand",
+            "sample_values": ["378.610", "1277.410", "4.870"]
+          },
+          {
+            "name": "electricity_demand_per_capita",
+            "type": "float",
+            "description": "Value of electricity demand per capita",
+            "sample_values": ["148.509", "610.560", "1872.382"]
+          },
+          {
+            "name": "electricity_generation",
+            "type": "float",
+            "description": "Total electricity generation in TWh",
+            "sample_values": [378.61, 1277.41, 1.16]
+          },
+          {
+            "name": "electricity_share_energy",
+            "type": "float",
+            "description": "Value of electricity share energy",
+            "sample_values": ["15.964", "13.430", "15.947"]
+          },
+          {
+            "name": "energy_cons_change_pct",
+            "type": "float",
+            "description": "Value of energy cons change pct",
+            "sample_values": ["-58.616", "-16.439", "2.735"]
+          },
+          {
+            "name": "energy_cons_change_twh",
+            "type": "float",
+            "description": "Value of energy cons change twh",
+            "sample_values": ["-17.700", "-5.239", "55.469"]
+          },
+          {
+            "name": "energy_per_capita",
+            "type": "float",
+            "description": "Value of energy per capita",
+            "sample_values": ["1021.075", "812.082", "3943.847"]
+          },
+          {
+            "name": "energy_per_gdp",
+            "type": "float",
+            "description": "Value of energy per gdp",
+            "sample_values": ["1.037", "0.414", "3.905"]
+          },
+          {
+            "name": "fossil_cons_change_pct",
+            "type": "float",
+            "description": "Value of fossil cons change pct",
+            "sample_values": ["3.734", "2.210", "1.712"]
+          },
+          {
+            "name": "fossil_cons_change_twh",
+            "type": "float",
+            "description": "Value of fossil cons change twh",
+            "sample_values": ["70.153", "77.157", "12.734"]
+          },
+          {
+            "name": "fossil_elec_per_capita",
+            "type": "float",
+            "description": "Value of fossil elec per capita",
+            "sample_values": ["4.879", "495.164", "23.157"]
+          },
+          {
+            "name": "fossil_electricity",
+            "type": "float",
+            "description": "Electricity from fossil fuels in TWh",
+            "sample_values": [305.36, 943.42, 0.16]
+          },
+          {
+            "name": "fossil_energy_per_capita",
+            "type": "float",
+            "description": "Value of fossil energy per capita",
+            "sample_values": ["3689.168", "3689.798", "4933.329"]
+          },
+          {
+            "name": "fossil_fuel_consumption",
+            "type": "float",
+            "description": "Value of fossil fuel consumption",
+            "sample_values": ["1948.739", "3567.785", "756.536"]
+          },
+          {
+            "name": "fossil_share_elec",
+            "type": "float",
+            "description": "Value of fossil share elec",
+            "sample_values": ["80.653", "73.854", "13.793"]
+          },
+          {
+            "name": "fossil_share_energy",
+            "type": "float",
+            "description": "Value of fossil share energy",
+            "sample_values": ["93.909", "92.546", "92.494"]
+          },
+          {
+            "name": "gas_cons_change_pct",
+            "type": "float",
+            "description": "Value of gas cons change pct",
+            "sample_values": ["9.947", "4.421", "16.824"]
+          },
+          {
+            "name": "gas_cons_change_twh",
+            "type": "float",
+            "description": "Value of gas cons change twh",
+            "sample_values": ["24.542", "35.720", "1.803"]
+          },
+          {
+            "name": "gas_consumption",
+            "type": "float",
+            "description": "Value of gas consumption",
+            "sample_values": ["271.275", "843.748", "12.520"]
+          },
+          {
+            "name": "gas_elec_per_capita",
+            "type": "float",
+            "description": "Value of gas elec per capita",
+            "sample_values": ["0.000", "169.898", "0.000"]
+          },
+          {
+            "name": "gas_electricity",
+            "type": "float",
+            "description": "Value of gas electricity",
+            "sample_values": ["164.260", "374.110", "0.000"]
+          },
+          {
+            "name": "gas_energy_per_capita",
+            "type": "float",
+            "description": "Value of gas energy per capita",
+            "sample_values": ["513.553", "872.603", "2052.968"]
+          },
+          {
+            "name": "gas_prod_change_pct",
+            "type": "float",
+            "description": "Value of gas prod change pct",
+            "sample_values": ["-89.423", "-8.155", "7.419"]
+          },
+          {
+            "name": "gas_prod_change_twh",
+            "type": "float",
+            "description": "Value of gas prod change twh",
+            "sample_values": ["0.000", "0.000", "4.119"]
+          },
+          {
+            "name": "iso_code",
+            "type": "string",
+            "description": "Value of iso code",
+            "sample_values": ["AFG", "AFG", "AFG"]
+          },
+          {
+            "name": "nuclear_electricity",
+            "type": "float",
+            "description": "Electricity from nuclear in TWh",
+            "sample_values": [0, 0, 0]
+          },
+          {
+            "name": "renewables_electricity",
+            "type": "float",
+            "description": "Electricity from renewables in TWh",
+            "sample_values": [73.25, 333.99, 1]
+          },
+          {
+            "name": "year",
+            "type": "integer",
+            "description": "Year",
+            "sample_values": [2000, 2023, 1921]
+          }
+        ],
+        "views": ["all", "by-country", "latest"]
+      }
+    ],
+    "total": 1,
+    "query": "world primary energy share by source",
+    "processingTimeMs": 776
+  },
+  "detail": {
+    "_view": "dataset-info",
+    "meta": {
+      "name": "Global Electricity Generation",
+      "slug": "electricity-generation",
+      "provider": "eia",
+      "path": "/v1/datasets/eia/electricity-generation",
+      "status": "ready",
+      "rows": 23232,
+      "description": "Our World in Data global electricity generation by source. Annual data showing electricity from fossil fuels, nuclear, hydro, wind, solar, and other renewables for all countries. Essential for energy economics and climate research.",
+      "description_layman": "How much electricity does each country generate, and where does it come from? This dataset shows the breakdown for nearly every nation going back decades. You can see how much power comes from coal, natural gas, oil, nuclear plants, wind turbines, solar panels, hydroelectric dams, and other sources. It also tracks whether countries are burning more or less fossil fuel year to year, and how much electricity each person uses. It's the kind of data that shows you which countries are switching to renewables fastest and which are still heavily dependent on coal.",
+      "canonical_questions": [
+        "What percentage of electricity does each country generate from renewables?",
+        "How has coal consumption changed in my country over the past 20 years?",
+        "Which countries have the lowest carbon intensity in their electricity grid?",
+        "How much has solar and wind generation grown globally year-over-year?",
+        "What's the electricity generation per capita for different nations?"
+      ],
+      "methodology_summary": "Data compiled from national energy ministries, international energy agencies (IEA, BP), and statistical databases. Our World in Data standardizes units (terawatt-hours) and calculates derived metrics (per capita, shares, changes). Methodology varies by country and time period based on source availability.",
+      "known_limitations": [
+        "Historical data before 1990 is sparse for many developing countries.",
+        "Some small island nations and fragile states have incomplete records.",
+        "Methodology and data collection standards differ significantly by country and time period.",
+        "Biofuel and certain renewable sources may be underreported in some regions.",
+        "Carbon intensity estimates depend on fuel source assumptions and emission factors that vary."
+      ],
+      "display_name": "Global Electricity Generation",
+      "license": "unknown",
+      "landing_url": "https://github.com/owid/energy-data/blob/master/README.md",
+      "connector": "opendata/generic",
+      "available_views": [
+        {
+          "name": "timeseries",
+          "description": "All columns, sorted by time descending (most recent first)"
+        },
+        {
+          "name": "latest",
+          "description": "Electricity generation data filtered to year=2022, returning all countries sorted by total generation for the most recent available year."
+        },
+        {
+          "name": "latest-per-entity",
+          "description": "Most recent observation per entity",
+          "columns": [
+            {
+              "name": "country",
+              "type": "VARCHAR"
+            },
+            {
+              "name": "year",
+              "type": "BIGINT"
+            },
+            {
+              "name": "electricity_generation",
+              "type": "DOUBLE"
+            }
+          ]
+        },
+        {
+          "name": "ranked",
+          "description": "Entities ranked by value (most recent observation per entity)",
+          "columns": [
+            {
+              "name": "country",
+              "type": "VARCHAR"
+            },
+            {
+              "name": "year",
+              "type": "BIGINT"
+            },
+            {
+              "name": "electricity_generation",
+              "type": "DOUBLE"
+            },
+            {
+              "name": "rank",
+              "type": "BIGINT"
+            }
+          ]
+        },
+        {
+          "name": "all",
+          "description": "Full dataset without transformation"
+        },
+        {
+          "name": "by-entity",
+          "description": "Time series grouped by entity",
+          "columns": [
+            {
+              "name": "country",
+              "type": "VARCHAR"
+            },
+            {
+              "name": "year",
+              "type": "BIGINT"
+            },
+            {
+              "name": "electricity_generation",
+              "type": "DOUBLE"
+            }
+          ]
+        },
+        {
+          "name": "by-time",
+          "description": "Data grouped by time period",
+          "columns": [
+            {
+              "name": "year",
+              "type": "BIGINT"
+            }
+          ]
+        },
+        {
+          "name": "global",
+          "description": "World/global aggregate only",
+          "columns": [
+            {
+              "name": "country",
+              "type": "VARCHAR"
+            },
+            {
+              "name": "year",
+              "type": "BIGINT"
+            },
+            {
+              "name": "electricity_generation",
+              "type": "DOUBLE"
+            }
+          ]
+        },
+        {
+          "name": "by-country",
+          "description": "Annual electricity generation nested by country, with yearly time series of total generation and source breakdown (fossil, renewables, nuclear, hydro, wind, solar)."
+        }
+      ],
+      "semantic_entity": "country",
+      "semantic_time": "year",
+      "semantic_value": "electricity_generation",
+      "time_granularity": "annual",
+      "temporal_coverage_start": "1900-01-01T00:00:00Z",
+      "temporal_coverage_end": "2025-12-31T00:00:00Z",
+      "last_synced_at": "2026-03-19T15:22:31.422698Z",
+      "graph": {
+        "importance": 0.6751708124154335,
+        "bridge_score": 0.08740763126680853,
+        "community": {
+          "id": 38,
+          "label": "Energy and Environmental Impact"
+        },
+        "connection_count": 200
+      },
+      "derived_from": [],
+      "derived_into": []
+    },
+    "columns": [
+      {
+        "name": "biofuel_cons_change_pct",
+        "type": "float",
+        "description": "Value of biofuel cons change pct",
+        "distinct_count": 87,
+        "sample_values": ["-21.313", "19.876", "199.155"],
+        "fill_pct": 96.1
+      },
+      {
+        "name": "biofuel_cons_change_twh",
+        "type": "float",
+        "description": "Value of biofuel cons change twh",
+        "distinct_count": 94,
+        "sample_values": ["0.000", "0.072", "0.000"],
+        "fill_pct": 97.2
+      },
+      {
+        "name": "biofuel_cons_per_capita",
+        "type": "float",
+        "description": "Value of biofuel cons per capita",
+        "distinct_count": 74,
+        "sample_values": ["0.000", "0.075", "0.000"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "biofuel_consumption",
+        "type": "float",
+        "description": "Value of biofuel consumption",
+        "distinct_count": 95,
+        "sample_values": ["0.000", "0.072", "0.000"],
+        "fill_pct": 97.2
+      },
+      {
+        "name": "biofuel_elec_per_capita",
+        "type": "float",
+        "description": "Value of biofuel elec per capita",
+        "distinct_count": 128,
+        "sample_values": ["0.000", "3.589", "0.000"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "biofuel_electricity",
+        "type": "float",
+        "description": "Value of biofuel electricity",
+        "distinct_count": 109,
+        "sample_values": ["5.870", "42.030", "0.000"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "biofuel_share_elec",
+        "type": "float",
+        "description": "Value of biofuel share elec",
+        "distinct_count": 144,
+        "sample_values": ["1.550", "3.290", "0.000"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "biofuel_share_energy",
+        "type": "float",
+        "description": "Value of biofuel share energy",
+        "distinct_count": 83,
+        "sample_values": ["0.000", "0.002", "0.000"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "carbon_intensity_elec",
+        "type": "float",
+        "description": "Value of carbon intensity elec",
+        "distinct_count": 244,
+        "sample_values": ["572.520", "569.460", "129.310"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "coal_cons_change_pct",
+        "type": "float",
+        "description": "Value of coal cons change pct",
+        "distinct_count": 241,
+        "sample_values": ["1.721", "1.446", "0.911"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "coal_cons_change_twh",
+        "type": "float",
+        "description": "Value of coal cons change twh",
+        "distinct_count": 242,
+        "sample_values": ["12.070", "15.024", "3.130"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "coal_cons_per_capita",
+        "type": "float",
+        "description": "Value of coal cons per capita",
+        "distinct_count": 205,
+        "sample_values": ["1350.250", "1090.146", "33.311"],
+        "fill_pct": 96.6
+      },
+      {
+        "name": "coal_consumption",
+        "type": "float",
+        "description": "Value of coal consumption",
+        "distinct_count": 254,
+        "sample_values": ["713.246", "1054.097", "346.643"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "coal_elec_per_capita",
+        "type": "float",
+        "description": "Value of coal elec per capita",
+        "distinct_count": 125,
+        "sample_values": ["3.354", "267.330", "0.000"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "coal_electricity",
+        "type": "float",
+        "description": "Value of coal electricity",
+        "distinct_count": 152,
+        "sample_values": ["76.030", "555.000", "0.110"],
+        "fill_pct": 97
+      },
+      {
+        "name": "coal_prod_change_pct",
+        "type": "float",
+        "description": "Value of coal prod change pct",
+        "distinct_count": 406,
+        "sample_values": ["-6.790", "-10.476", "12.650"],
+        "fill_pct": 97.5
+      },
+      {
+        "name": "coal_prod_change_twh",
+        "type": "float",
+        "description": "Value of coal prod change twh",
+        "distinct_count": 401,
+        "sample_values": ["0.000", "0.000", "-0.090"],
+        "fill_pct": 98.7
+      },
+      {
+        "name": "coal_prod_per_capita",
+        "type": "float",
+        "description": "Value of coal prod per capita",
+        "distinct_count": 347,
+        "sample_values": ["0.000", "0.000", "117.009"],
+        "fill_pct": 98.4
+      },
+      {
+        "name": "coal_production",
+        "type": "float",
+        "description": "Value of coal production",
+        "distinct_count": 415,
+        "sample_values": ["0.000", "0.000", "1.229"],
+        "fill_pct": 98.8
+      },
+      {
+        "name": "coal_share_elec",
+        "type": "float",
+        "description": "Value of coal share elec",
+        "distinct_count": 155,
+        "sample_values": ["20.081", "43.447", "9.483"],
+        "fill_pct": 97
+      },
+      {
+        "name": "coal_share_energy",
+        "type": "float",
+        "description": "Value of coal share energy",
+        "distinct_count": 253,
+        "sample_values": ["34.371", "27.342", "42.381"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "description": "Country name",
+        "distinct_count": 313,
+        "sample_values": ["ASEAN (Ember)", "ASEAN (Ember)", "Afghanistan"]
+      },
+      {
+        "name": "electricity_demand",
+        "type": "float",
+        "description": "Value of electricity demand",
+        "distinct_count": 251,
+        "sample_values": ["378.610", "1277.410", "4.870"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "electricity_demand_per_capita",
+        "type": "float",
+        "description": "Value of electricity demand per capita",
+        "distinct_count": 250,
+        "sample_values": ["148.509", "610.560", "1872.382"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "electricity_generation",
+        "type": "float",
+        "description": "Total electricity generation in TWh",
+        "distinct_count": 312,
+        "sample_values": [378.61, 1277.41, 1.16],
+        "fill_pct": 97.1
+      },
+      {
+        "name": "electricity_share_energy",
+        "type": "float",
+        "description": "Value of electricity share energy",
+        "distinct_count": 171,
+        "sample_values": ["15.964", "13.430", "15.947"],
+        "fill_pct": 96.4
+      },
+      {
+        "name": "energy_cons_change_pct",
+        "type": "float",
+        "description": "Value of energy cons change pct",
+        "distinct_count": 529,
+        "sample_values": ["-58.616", "-16.439", "2.735"],
+        "fill_pct": 98
+      },
+      {
+        "name": "energy_cons_change_twh",
+        "type": "float",
+        "description": "Value of energy cons change twh",
+        "distinct_count": 504,
+        "sample_values": ["-17.700", "-5.239", "55.469"],
+        "fill_pct": 98.1
+      },
+      {
+        "name": "energy_per_capita",
+        "type": "float",
+        "description": "Value of energy per capita",
+        "distinct_count": 469,
+        "sample_values": ["1021.075", "812.082", "3943.847"],
+        "fill_pct": 97.7
+      },
+      {
+        "name": "energy_per_gdp",
+        "type": "float",
+        "description": "Value of energy per gdp",
+        "distinct_count": 324,
+        "sample_values": ["1.037", "0.414", "3.905"],
+        "fill_pct": 97.2
+      },
+      {
+        "name": "fossil_cons_change_pct",
+        "type": "float",
+        "description": "Value of fossil cons change pct",
+        "distinct_count": 264,
+        "sample_values": ["3.734", "2.210", "1.712"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "fossil_cons_change_twh",
+        "type": "float",
+        "description": "Value of fossil cons change twh",
+        "distinct_count": 262,
+        "sample_values": ["70.153", "77.157", "12.734"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "fossil_elec_per_capita",
+        "type": "float",
+        "description": "Value of fossil elec per capita",
+        "distinct_count": 260,
+        "sample_values": ["4.879", "495.164", "23.157"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "fossil_electricity",
+        "type": "float",
+        "description": "Electricity from fossil fuels in TWh",
+        "distinct_count": 249,
+        "sample_values": [305.36, 943.42, 0.16],
+        "fill_pct": 97
+      },
+      {
+        "name": "fossil_energy_per_capita",
+        "type": "float",
+        "description": "Value of fossil energy per capita",
+        "distinct_count": 221,
+        "sample_values": ["3689.168", "3689.798", "4933.329"],
+        "fill_pct": 96.6
+      },
+      {
+        "name": "fossil_fuel_consumption",
+        "type": "float",
+        "description": "Value of fossil fuel consumption",
+        "distinct_count": 272,
+        "sample_values": ["1948.739", "3567.785", "756.536"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "fossil_share_elec",
+        "type": "float",
+        "description": "Value of fossil share elec",
+        "distinct_count": 249,
+        "sample_values": ["80.653", "73.854", "13.793"],
+        "fill_pct": 97
+      },
+      {
+        "name": "fossil_share_energy",
+        "type": "float",
+        "description": "Value of fossil share energy",
+        "distinct_count": 257,
+        "sample_values": ["93.909", "92.546", "92.494"],
+        "fill_pct": 96.9
+      },
+      {
+        "name": "gas_cons_change_pct",
+        "type": "float",
+        "description": "Value of gas cons change pct",
+        "distinct_count": 238,
+        "sample_values": ["9.947", "4.421", "16.824"],
+        "fill_pct": 96.7
+      },
+      {
+        "name": "gas_cons_change_twh",
+        "type": "float",
+        "description": "Value of gas cons change twh",
+        "distinct_count": 240,
+        "sample_values": ["24.542", "35.720", "1.803"],
+        "fill_pct": 96.8
+      },
+      {
+        "name": "gas_consumption",
+        "type": "float"
+      },
+      {
+        "name": "gas_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "gas_electricity",
+        "type": "float"
+      },
+      {
+        "name": "gas_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "gas_prod_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "gas_prod_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "gas_prod_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "gas_production",
+        "type": "float"
+      },
+      {
+        "name": "gas_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "gas_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "gdp",
+        "type": "bigint"
+      },
+      {
+        "name": "greenhouse_gas_emissions",
+        "type": "float"
+      },
+      {
+        "name": "hydro_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "hydro_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "hydro_consumption",
+        "type": "float"
+      },
+      {
+        "name": "hydro_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "hydro_electricity",
+        "type": "float"
+      },
+      {
+        "name": "hydro_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "hydro_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "hydro_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "iso_code",
+        "type": "string"
+      },
+      {
+        "name": "low_carbon_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_consumption",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_electricity",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "low_carbon_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "net_elec_imports",
+        "type": "float"
+      },
+      {
+        "name": "net_elec_imports_share_demand",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_consumption",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_electricity",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "nuclear_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "oil_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "oil_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "oil_consumption",
+        "type": "float"
+      },
+      {
+        "name": "oil_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "oil_electricity",
+        "type": "float"
+      },
+      {
+        "name": "oil_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "oil_prod_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "oil_prod_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "oil_prod_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "oil_production",
+        "type": "float"
+      },
+      {
+        "name": "oil_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "oil_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "other_renewable_consumption",
+        "type": "float"
+      },
+      {
+        "name": "other_renewable_electricity",
+        "type": "float"
+      },
+      {
+        "name": "other_renewable_exc_biofuel_electricity",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_elec_per_capita_exc_biofuel",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_share_elec_exc_biofuel",
+        "type": "float"
+      },
+      {
+        "name": "other_renewables_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "per_capita_electricity",
+        "type": "float"
+      },
+      {
+        "name": "population",
+        "type": "bigint"
+      },
+      {
+        "name": "primary_energy_consumption",
+        "type": "float"
+      },
+      {
+        "name": "renewables_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "renewables_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "renewables_consumption",
+        "type": "float"
+      },
+      {
+        "name": "renewables_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "renewables_electricity",
+        "type": "float"
+      },
+      {
+        "name": "renewables_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "renewables_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "renewables_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "solar_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "solar_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "solar_consumption",
+        "type": "float"
+      },
+      {
+        "name": "solar_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "solar_electricity",
+        "type": "float"
+      },
+      {
+        "name": "solar_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "solar_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "solar_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "wind_cons_change_pct",
+        "type": "float"
+      },
+      {
+        "name": "wind_cons_change_twh",
+        "type": "float"
+      },
+      {
+        "name": "wind_consumption",
+        "type": "float"
+      },
+      {
+        "name": "wind_elec_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "wind_electricity",
+        "type": "float"
+      },
+      {
+        "name": "wind_energy_per_capita",
+        "type": "float"
+      },
+      {
+        "name": "wind_share_elec",
+        "type": "float"
+      },
+      {
+        "name": "wind_share_energy",
+        "type": "float"
+      },
+      {
+        "name": "year",
+        "type": "integer"
+      }
+    ]
+  },
+  "result": {
+    "columns": ["year", "source", "share"],
+    "rows": [
+      [2015, "Coal", 28.9],
+      [2015, "Oil", 33.9],
+      [2015, "Gas", 23],
+      [2015, "Nuclear", 4.3],
+      [2015, "Renewables", 10],
+      [2016, "Coal", 27.9],
+      [2016, "Oil", 34.1],
+      [2016, "Gas", 23.2],
+      [2016, "Nuclear", 4.3],
+      [2016, "Renewables", 10.4],
+      [2017, "Coal", 27.6],
+      [2017, "Oil", 34],
+      [2017, "Gas", 23.4],
+      [2017, "Nuclear", 4.2],
+      [2017, "Renewables", 10.8],
+      [2018, "Coal", 27.3],
+      [2018, "Oil", 33.5],
+      [2018, "Gas", 23.8],
+      [2018, "Nuclear", 4.2],
+      [2018, "Renewables", 11.2],
+      [2019, "Coal", 26.8],
+      [2019, "Oil", 33.2],
+      [2019, "Gas", 24],
+      [2019, "Nuclear", 4.3],
+      [2019, "Renewables", 11.7],
+      [2020, "Coal", 27],
+      [2020, "Oil", 31.3],
+      [2020, "Gas", 24.7],
+      [2020, "Nuclear", 4.2],
+      [2020, "Renewables", 12.8],
+      [2021, "Coal", 27.1],
+      [2021, "Oil", 31.5],
+      [2021, "Gas", 24.4],
+      [2021, "Nuclear", 4.2],
+      [2021, "Renewables", 12.9],
+      [2022, "Coal", 26.8],
+      [2022, "Oil", 31.9],
+      [2022, "Gas", 23.9],
+      [2022, "Nuclear", 3.9],
+      [2022, "Renewables", 13.5],
+      [2023, "Coal", 26.5],
+      [2023, "Oil", 32.1],
+      [2023, "Gas", 23.5],
+      [2023, "Nuclear", 3.9],
+      [2023, "Renewables", 13.9],
+      [2024, "Coal", 26.2],
+      [2024, "Oil", 31.5],
+      [2024, "Gas", 23.6],
+      [2024, "Nuclear", 3.9],
+      [2024, "Renewables", 14.8]
+    ]
+  },
+  "proposal": {
+    "sql": "SELECT year, source, share\nFROM (\n  UNPIVOT (\n    SELECT year,\n      coal_share_energy AS Coal,\n      oil_share_energy AS Oil,\n      gas_share_energy AS Gas,\n      nuclear_share_energy AS Nuclear,\n      renewables_share_energy AS Renewables\n    FROM eia/electricity-generation\n    WHERE country = 'World' AND year BETWEEN 2015 AND 2024\n  )\n  ON Coal, Oil, Gas, Nuclear, Renewables\n  INTO NAME source VALUE share\n)\nORDER BY year",
+    "params": [],
+    "title": "World energy mix, 2015 to 2024",
+    "description": "The share of the world’s primary energy that came from each source, by year.",
+    "dataset": "eia/electricity-generation"
+  },
+  "retrievedAt": "2026-12-03T00:00:00.000Z",
+  "importCall": {
+    "name": "data.importOpenData",
+    "input": {
+      "imported": {
+        "key": "_rowId",
+        "rows": [
+          {
+            "_rowId": "row-1",
+            "year": 2015,
+            "source": "Coal",
+            "share": 28.9
+          },
+          {
+            "_rowId": "row-2",
+            "year": 2015,
+            "source": "Oil",
+            "share": 33.9
+          },
+          {
+            "_rowId": "row-3",
+            "year": 2015,
+            "source": "Gas",
+            "share": 23
+          },
+          {
+            "_rowId": "row-4",
+            "year": 2015,
+            "source": "Nuclear",
+            "share": 4.3
+          },
+          {
+            "_rowId": "row-5",
+            "year": 2015,
+            "source": "Renewables",
+            "share": 10
+          },
+          {
+            "_rowId": "row-6",
+            "year": 2016,
+            "source": "Coal",
+            "share": 27.9
+          },
+          {
+            "_rowId": "row-7",
+            "year": 2016,
+            "source": "Oil",
+            "share": 34.1
+          },
+          {
+            "_rowId": "row-8",
+            "year": 2016,
+            "source": "Gas",
+            "share": 23.2
+          },
+          {
+            "_rowId": "row-9",
+            "year": 2016,
+            "source": "Nuclear",
+            "share": 4.3
+          },
+          {
+            "_rowId": "row-10",
+            "year": 2016,
+            "source": "Renewables",
+            "share": 10.4
+          },
+          {
+            "_rowId": "row-11",
+            "year": 2017,
+            "source": "Coal",
+            "share": 27.6
+          },
+          {
+            "_rowId": "row-12",
+            "year": 2017,
+            "source": "Oil",
+            "share": 34
+          },
+          {
+            "_rowId": "row-13",
+            "year": 2017,
+            "source": "Gas",
+            "share": 23.4
+          },
+          {
+            "_rowId": "row-14",
+            "year": 2017,
+            "source": "Nuclear",
+            "share": 4.2
+          },
+          {
+            "_rowId": "row-15",
+            "year": 2017,
+            "source": "Renewables",
+            "share": 10.8
+          },
+          {
+            "_rowId": "row-16",
+            "year": 2018,
+            "source": "Coal",
+            "share": 27.3
+          },
+          {
+            "_rowId": "row-17",
+            "year": 2018,
+            "source": "Oil",
+            "share": 33.5
+          },
+          {
+            "_rowId": "row-18",
+            "year": 2018,
+            "source": "Gas",
+            "share": 23.8
+          },
+          {
+            "_rowId": "row-19",
+            "year": 2018,
+            "source": "Nuclear",
+            "share": 4.2
+          },
+          {
+            "_rowId": "row-20",
+            "year": 2018,
+            "source": "Renewables",
+            "share": 11.2
+          },
+          {
+            "_rowId": "row-21",
+            "year": 2019,
+            "source": "Coal",
+            "share": 26.8
+          },
+          {
+            "_rowId": "row-22",
+            "year": 2019,
+            "source": "Oil",
+            "share": 33.2
+          },
+          {
+            "_rowId": "row-23",
+            "year": 2019,
+            "source": "Gas",
+            "share": 24
+          },
+          {
+            "_rowId": "row-24",
+            "year": 2019,
+            "source": "Nuclear",
+            "share": 4.3
+          },
+          {
+            "_rowId": "row-25",
+            "year": 2019,
+            "source": "Renewables",
+            "share": 11.7
+          },
+          {
+            "_rowId": "row-26",
+            "year": 2020,
+            "source": "Coal",
+            "share": 27
+          },
+          {
+            "_rowId": "row-27",
+            "year": 2020,
+            "source": "Oil",
+            "share": 31.3
+          },
+          {
+            "_rowId": "row-28",
+            "year": 2020,
+            "source": "Gas",
+            "share": 24.7
+          },
+          {
+            "_rowId": "row-29",
+            "year": 2020,
+            "source": "Nuclear",
+            "share": 4.2
+          },
+          {
+            "_rowId": "row-30",
+            "year": 2020,
+            "source": "Renewables",
+            "share": 12.8
+          },
+          {
+            "_rowId": "row-31",
+            "year": 2021,
+            "source": "Coal",
+            "share": 27.1
+          },
+          {
+            "_rowId": "row-32",
+            "year": 2021,
+            "source": "Oil",
+            "share": 31.5
+          },
+          {
+            "_rowId": "row-33",
+            "year": 2021,
+            "source": "Gas",
+            "share": 24.4
+          },
+          {
+            "_rowId": "row-34",
+            "year": 2021,
+            "source": "Nuclear",
+            "share": 4.2
+          },
+          {
+            "_rowId": "row-35",
+            "year": 2021,
+            "source": "Renewables",
+            "share": 12.9
+          },
+          {
+            "_rowId": "row-36",
+            "year": 2022,
+            "source": "Coal",
+            "share": 26.8
+          },
+          {
+            "_rowId": "row-37",
+            "year": 2022,
+            "source": "Oil",
+            "share": 31.9
+          },
+          {
+            "_rowId": "row-38",
+            "year": 2022,
+            "source": "Gas",
+            "share": 23.9
+          },
+          {
+            "_rowId": "row-39",
+            "year": 2022,
+            "source": "Nuclear",
+            "share": 3.9
+          },
+          {
+            "_rowId": "row-40",
+            "year": 2022,
+            "source": "Renewables",
+            "share": 13.5
+          },
+          {
+            "_rowId": "row-41",
+            "year": 2023,
+            "source": "Coal",
+            "share": 26.5
+          },
+          {
+            "_rowId": "row-42",
+            "year": 2023,
+            "source": "Oil",
+            "share": 32.1
+          },
+          {
+            "_rowId": "row-43",
+            "year": 2023,
+            "source": "Gas",
+            "share": 23.5
+          },
+          {
+            "_rowId": "row-44",
+            "year": 2023,
+            "source": "Nuclear",
+            "share": 3.9
+          },
+          {
+            "_rowId": "row-45",
+            "year": 2023,
+            "source": "Renewables",
+            "share": 13.9
+          },
+          {
+            "_rowId": "row-46",
+            "year": 2024,
+            "source": "Coal",
+            "share": 26.2
+          },
+          {
+            "_rowId": "row-47",
+            "year": 2024,
+            "source": "Oil",
+            "share": 31.5
+          },
+          {
+            "_rowId": "row-48",
+            "year": 2024,
+            "source": "Gas",
+            "share": 23.6
+          },
+          {
+            "_rowId": "row-49",
+            "year": 2024,
+            "source": "Nuclear",
+            "share": 3.9
+          },
+          {
+            "_rowId": "row-50",
+            "year": 2024,
+            "source": "Renewables",
+            "share": 14.8
+          }
+        ],
+        "fields": {
+          "year": "number",
+          "source": "text",
+          "share": "number"
+        },
+        "columns": {
+          "year": {
+            "format": {
+              "type": "number",
+              "number": {
+                "decimal": ".",
+                "group": "",
+                "prefix": "",
+                "suffix": "",
+                "parensNegative": false
+              }
+            },
+            "importedAs": "year"
+          },
+          "source": {
+            "format": {
+              "type": "text"
+            },
+            "importedAs": "source"
+          },
+          "share": {
+            "format": {
+              "type": "number",
+              "number": {
+                "decimal": ".",
+                "group": "",
+                "prefix": "",
+                "suffix": "",
+                "parensNegative": false
+              }
+            },
+            "importedAs": "share"
+          }
+        }
+      },
+      "mapping": {},
+      "origin": {
+        "kind": "opendata",
+        "title": "World energy mix, 2015 to 2024",
+        "datasets": ["eia/electricity-generation"],
+        "sql": "SELECT year, source, share\nFROM (\n  UNPIVOT (\n    SELECT year,\n      coal_share_energy AS Coal,\n      oil_share_energy AS Oil,\n      gas_share_energy AS Gas,\n      nuclear_share_energy AS Nuclear,\n      renewables_share_energy AS Renewables\n    FROM eia/electricity-generation\n    WHERE country = 'World' AND year BETWEEN 2015 AND 2024\n  )\n  ON Coal, Oil, Gas, Nuclear, Renewables\n  INTO NAME source VALUE share\n)\nORDER BY year",
+        "params": [],
+        "retrievedAt": "2026-12-03T00:00:00.000Z",
+        "url": "https://tryopendata.ai/datasets/eia/electricity-generation"
+      },
+      "credit": {
+        "text": "EIA",
+        "href": "https://tryopendata.ai/datasets/eia/electricity-generation"
+      }
+    }
+  }
+}

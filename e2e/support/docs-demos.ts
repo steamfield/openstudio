@@ -14,6 +14,11 @@ import {
 } from '../../apps/site/src/test/docs-demo-scripts';
 import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT } from '../../apps/site/src/docs-demos/add-data/check-columns/check-columns';
 import { performCheckColumns } from './docs-demo-check-columns';
+import {
+  FIND_PUBLIC_DATA_ID,
+  FIND_PUBLIC_DATA_SCRIPT,
+} from '../../apps/site/src/docs-demos/add-data/find-public-data/find-public-data';
+import { performFindPublicData, seedFindPublicData } from './docs-demo-find-public-data';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -65,6 +70,14 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     startModule: 'docs-demos/add-data/check-columns/check-columns-project',
     perform: performCheckColumns,
+  },
+  {
+    id: FIND_PUBLIC_DATA_ID,
+    script: FIND_PUBLIC_DATA_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/find-public-data/find-public-data-project',
+    seed: seedFindPublicData,
+    perform: performFindPublicData,
   },
 ];
 
