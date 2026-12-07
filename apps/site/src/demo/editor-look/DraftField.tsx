@@ -10,6 +10,8 @@ export type DraftFieldProps = {
   /** The field's id in the island's state; the pointer's typing names it. */
   field: string;
   label: string;
+  /** Visible row label when the accessible input name is more specific. */
+  displayLabel?: string;
   /** The committed value. */
   value: string;
   /** The text being typed, or null when the field shows its committed value. */
@@ -25,6 +27,7 @@ export type DraftFieldProps = {
 export function DraftField({
   field,
   label,
+  displayLabel,
   value,
   draft,
   disabled,
@@ -37,11 +40,12 @@ export function DraftField({
   return (
     <div className="demo-field">
       <label className="demo-label" htmlFor={id}>
-        {label}
+        {displayLabel ?? label}
       </label>
       <input
         id={id}
         className="demo-input"
+        aria-label={displayLabel ? label : undefined}
         data-field={field}
         value={draft ?? value}
         disabled={disabled}

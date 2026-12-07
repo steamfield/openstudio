@@ -1,3 +1,4 @@
+import { AXES_ID, AXES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -110,6 +111,24 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     seed: seedUploadFile,
     perform: performUploadFile,
+  },
+  {
+    id: AXES_ID,
+    script: AXES_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: AXES_ID, script: AXES_SCRIPT, pasted: {},
+        startModule: 'docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting-project',
+      }, chapter);
+      const sections = { x: 'Horizontal axis', y: 'Vertical axis', labels: 'Labels', sorting: 'Sorting', colors: 'Colors', bars: 'Bars' };
+      for (const [key, title] of Object.entries(sections)) {
+        const button = page.getByRole('button', { name: new RegExp(`^${title}`) });
+        const open = await button.getAttribute('aria-expanded') === 'true';
+        if (open !== (chapter.checkpoint.ui?.section === key)) await button.click();
+      }
+    },
   },
 ];
 

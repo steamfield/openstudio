@@ -37,3 +37,8 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export {
+  AXES_ID,
+  AXES_SCRIPT,
+} from '../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting';
