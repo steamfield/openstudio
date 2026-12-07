@@ -199,15 +199,25 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         await expect.poll(() => readChart(view).length).toBeGreaterThan(0);
         endChart = readChart(view);
         expect([...htmlRoot(view).querySelectorAll('img')]).toEqual([]);
+        // Case 3's last chapter already plays the whole script from Play, so one full play is
+        // enough here: a reader takes over and edits, and Replay must still reach the end state.
+        await press(view, 'Play');
+        focus(readerControl(view, false));
+        await userEvent.keyboard('{Shift}');
+        await expect.element(control(view, 'Replay')).toBeVisible();
+        const edited = harness.edited(view.read());
+        await view.edit();
+        await expect.poll(view.read).toEqual(edited);
+      } else {
+        await finish(view);
+        expect(view.read()).toEqual(harness.server());
       }
-      await finish(view);
-      expect(view.read()).toEqual(harness.server());
-      if (endChart) expect(readChart(view)).toEqual(endChart);
       await press(view, 'Replay');
       // Replay must actually start another run before its final state can count as success.
       expect(control(view, 'Pause').query()).not.toBeNull();
       await playUntil(control(view, 'Replay'), { stepMs: 50 });
       expect(view.read()).toEqual(harness.server());
+      if (endChart) expect(readChart(view)).toEqual(endChart);
     });
     if (guided)
       for (const [index] of chapters.entries())
