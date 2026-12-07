@@ -63,11 +63,13 @@ Checkpoint: 75% (68 min)
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | a | L | apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/docs-demos/get-started/use-first-chart.tsx, apps/site/src/docs-demos/get-started/first-chart.browser.test.tsx, apps/site/src/docs-demos/get-started/first-chart-ui.ts, apps/site/src/docs-demos/get-started/first-chart-panels.tsx, apps/site/src/docs-demos/get-started/first-chart.ts, apps/site/src/components/docs/Walkthrough.astro, apps/site/src/demo/styles/walkthrough.css, apps/site/src/demo/react/WalkthroughIsland.tsx, apps/site/src/demo/react/WalkthroughIsland.browser.test.tsx, apps/site/src/demo/test/fixture/WalkthroughFixture.tsx, apps/site/src/lib/walkthrough-stills.ts, apps/site/src/lib/walkthrough-stills.test.ts, apps/site/e2e/walkthrough.spec.ts, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/tests/walkthrough-build.test.ts, apps/site/e2e/site.spec.ts | opus | running | sprint/docs-platform-2a | W1 page builds and passes build, axe and describeDemo |
-| b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | running | sprint/docs-platform-2b | drift spec passes and its self-test fails on a renamed target |
+| b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | merged | sprint/docs-platform-2b | drift spec passes and its self-test fails on a renamed target |
 | c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | merged | sprint/docs-platform-2c | markdown unit and build tests pass |
 
 
 ## Log
+
+- 2/b merged: all seven W1 chapters find every target in the real editor. Seeds through `bun -e` because Playwright's loader can't import core's package.json; DRIFT_DEMOS lists scripts since DemoMeta has no targets. Captures hold the editor half only until the W1 page lands.
 
 - 2/c review fixes merged (START_PAGES explicit; imports dropped anywhere; components keep their indent). 256 lib tests pass.
 
