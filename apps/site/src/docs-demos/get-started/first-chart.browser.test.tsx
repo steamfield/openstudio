@@ -1,22 +1,72 @@
+/**
+ * W1 inside its walkthrough as a reader meets it: the demo contract, the
+ * editor's Undo labels chapter by chapter, no download, a second chart made
+ * the way the editor makes one, and the chart following the reader's own
+ * changes under reduced motion.
+ */
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry } from '../../demo';
+import { demoEntry, playCalls } from '../../demo';
+import {
+  type ChapterStill,
+  chapterResult,
+  STILLS_ATTRIBUTE,
+} from '../../demo/react/WalkthroughIsland';
 import { type DemoRenderOptions, describeDemo } from '../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../demo/test/timing';
+import { demoContext, staticSvg } from '../../lib/studio-demo';
 import '../../styles/global.css';
 import FirstChart from './FirstChart';
 import {
   FIRST_CHART_CHART_TITLE,
+  FIRST_CHART_END_CALLS,
+  FIRST_CHART_END_UI,
   FIRST_CHART_ID,
   FIRST_CHART_SCRIPT,
+  FIRST_CHART_TITLE,
   FIRST_CHART_TSV,
 } from './first-chart';
+import { start, stillAlt } from './first-chart-project';
+import { inEditor, uiFromCheckpoint } from './first-chart-ui';
+
+// A docs walkthrough is read on a laptop; below 640px a seek shows the chapter's result
+// instead (WalkthroughIsland.browser.test.tsx covers the phone).
+beforeEach(() => page.viewport(1280, 900));
 
 const ENTRY = demoEntry(FIRST_CHART_ID);
 const CAPTIONS = FIRST_CHART_SCRIPT.map(({ caption }) => caption);
+const GROUP = `Walkthrough: ${FIRST_CHART_TITLE}`;
+const DEFAULT_TITLE = 'What does your data show?';
+
+/**
+ * The chapter stills Walkthrough.astro lists, drawn in the browser as data
+ * URLs: each chapter's result, "No chart yet" before Create chart, named as
+ * W1's own still is.
+ */
+const STILLS: ChapterStill[] = FIRST_CHART_SCRIPT.map((_, chapter) => {
+  const result = chapterResult(
+    FIRST_CHART_SCRIPT,
+    { calls: FIRST_CHART_END_CALLS, ui: FIRST_CHART_END_UI },
+    chapter,
+  );
+  const project = inEditor(uiFromCheckpoint(result.ui).screen)
+    ? playCalls(
+        start(),
+        result.calls,
+        demoContext('first-chart', () => 1000),
+      ).project
+    : null;
+  const draw = (width: number) =>
+    `data:image/svg+xml,${encodeURIComponent(
+      project
+        ? staticSvg(project, { width, idPrefix: `w1-${chapter}-${width}` })
+        : '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    )}`;
+  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
+});
 
 /** One control as a reader meets it: its role, accessible name and visible state. */
 type Control = [role: string, name: string, state: string];
@@ -32,6 +82,9 @@ function nameOf(element: HTMLElement): string {
 }
 
 function stateOf(element: HTMLElement): string {
+  // The editor's Undo names the change in its description, not its name.
+  const described = element.getAttribute('aria-describedby');
+  if (described) return document.getElementById(described)?.textContent ?? '';
   if (element instanceof HTMLInputElement && ['radio', 'checkbox'].includes(element.type))
     return element.checked ? 'checked' : '';
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
@@ -66,25 +119,32 @@ function server(): W1State {
   }
 }
 
-const undoOf = (state: W1State) =>
-  state.find(([, name]) => /^(Undo:|Nothing to undo)/.test(name))?.[1];
+/** The chart's name as a reader gets it: the build still's alt, or W1's own still's label. */
+function chartName(root: Locator): string | null {
+  const image = root.getByRole('img', { name: /^(No chart yet|Line chart titled)/ }).element();
+  return image.getAttribute('aria-label') ?? image.getAttribute('alt');
+}
 
-/** The still each Undo label belongs with: the history it names is the chart the still draws. */
+/** What the editor's Undo describes: the change it takes back, or "Nothing to undo"; undefined off the editor's steps. */
+const undoOf = (state: W1State) => state.find(([, name]) => name === 'Undo')?.[2];
+
+/** The still each Undo description belongs with: the history it names is the chart the still draws. */
 const STILL_FOR_UNDO: Record<string, string> = {
-  'Nothing to undo yet': 'No chart yet',
-  'Undo: Change chart type to Line': 'Line chart titled “What does your data show?”',
-  [`Undo: Set the title to “${FIRST_CHART_CHART_TITLE}”`]: `Line chart titled “${FIRST_CHART_CHART_TITLE}”`,
-  'Undo: Highlight 2 series': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass and Student pass`,
-  'Undo: Highlight Monthly pass': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass`,
+  '': 'No chart yet',
+  'Nothing to undo': 'No chart yet',
+  'Change chart type to Line': `Line chart titled “${DEFAULT_TITLE}”`,
+  [`Set the title to “${FIRST_CHART_CHART_TITLE}”`]: `Line chart titled “${FIRST_CHART_CHART_TITLE}”`,
+  'Highlight 2 series': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass and Student pass`,
+  'Highlight Monthly pass': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass`,
 };
 
 /** What the panel shows after a reader creates the chart: the Data step and its Undo. */
 const AFTER_CREATE: W1State = [
   ['a', 'OpenStudio', ''],
-  ['a', 'Data', 'page'],
+  ['a', 'Data', 'step'],
   ['a', 'Visualize', ''],
   ['a', 'Publish', ''],
-  ['button', 'Undo: Change chart type to Line', ''],
+  ['button', 'Undo', 'Change chart type to Line'],
 ];
 
 async function createAsReader(root: Locator) {
@@ -96,7 +156,7 @@ async function createAsReader(root: Locator) {
 
 /** Back to the script's start the way a reader gets there: undo everything, clear the box, return to the list. */
 async function resetAsReader(root: Locator) {
-  const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
+  const undo = root.getByRole('button', { name: 'Undo', exact: true });
   while (!(undo.element() as HTMLButtonElement).disabled) await undo.click();
   const brand = root.getByRole('link', { name: 'OpenStudio', exact: true });
   if (brand.query()) await brand.click();
@@ -111,10 +171,15 @@ async function mount({
   timing,
   script,
 }: DemoRenderOptions = {}) {
-  const rendered = await render(
-    <FirstChart autoplay={autoplay} label={label} timing={timing} script={script} />,
+  // Every W1 shares the group's name, so a view is the one rendered after those already there.
+  const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
+  const inWrapper = (autoplayed: boolean) => (
+    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+      <FirstChart autoplay={autoplayed} label={label} timing={timing} script={script} />
+    </div>
   );
-  const root = page.getByRole('region', { name: label, exact: true });
+  const rendered = await render(inWrapper(autoplay));
+  const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
   return {
     root,
     unmount: rendered.unmount,
@@ -123,8 +188,7 @@ async function mount({
     seek: (index: number) =>
       root.getByRole('button', { name: CAPTIONS[index], exact: true }).click(),
     edit: () => createAsReader(root),
-    rebuild: () =>
-      rendered.rerender(<FirstChart autoplay={!autoplay} label={label} timing={timing} />),
+    rebuild: () => rendered.rerender(inWrapper(!autoplay)),
   };
 }
 
@@ -138,17 +202,12 @@ describeDemo(ENTRY, {
     return true;
   },
   still: {
-    read: (view) =>
-      view.root
-        .getByRole('img', { name: /^(No chart yet|Line chart titled)/ })
-        .element()
-        .getAttribute('aria-label'),
+    read: (view) => chartName(view.root),
     fromState: (state) => STILL_FOR_UNDO[undoOf(state) ?? ''],
   },
   captions: (view) =>
     view.root
-      .getByRole('navigation', { name: `${FIRST_CHART_ID} chapters` })
-      .getByRole('list')
+      .getByRole('list', { name: 'Steps' })
       .getByRole('button')
       .elements()
       .map((button) => button.textContent ?? ''),
@@ -173,14 +232,14 @@ describe('W1 make your first chart', () => {
     recordUndo();
     // Chapter 3 picks Line, 4 sets the title, 5 highlights the first series then
     // the story's, 6 takes back only the tick; 1, 2 and 7 change nothing.
+    // Off the editor's steps (the chart list, New chart) there is no Undo.
     expect(labels).toEqual([
-      'Undo: Highlight Monthly pass',
-      'Nothing to undo yet',
-      'Undo: Change chart type to Line',
-      `Undo: Set the title to “${FIRST_CHART_CHART_TITLE}”`,
-      'Undo: Highlight Monthly pass',
-      'Undo: Highlight 2 series',
-      'Undo: Highlight Monthly pass',
+      'Highlight Monthly pass',
+      'Change chart type to Line',
+      `Set the title to “${FIRST_CHART_CHART_TITLE}”`,
+      'Highlight Monthly pass',
+      'Highlight 2 series',
+      'Highlight Monthly pass',
     ]);
   });
 
@@ -228,8 +287,58 @@ describe('W1 make your first chart', () => {
     await userEvent.fill(view.root.getByRole('textbox', { name: 'Your data' }), 'a,b\nx,1');
     await view.root.getByRole('button', { name: 'Create chart', exact: true }).click();
     await expect
-      .element(view.root.getByRole('status'))
-      .toHaveTextContent('This demo charts its sample table. Try your own data in the editor.');
-    expect(undoOf(view.read())).toBe('Nothing to undo yet');
+      .element(
+        view.root.getByText('This demo charts its sample table. Try your own data in the editor.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    expect(undoOf(view.read())).toBe(undefined);
+  });
+
+  it('Create chart after New chart makes a new chart with its own history, as the editor does', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    const undo = view.root.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Highlight Monthly pass');
+    await view.root.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+    await createAsReader(view.root);
+    await expect.element(undo).toHaveAccessibleDescription('Change chart type to Line');
+    await undo.hover();
+    await expect
+      .element(view.root.getByText('Undo: change chart type to Line', { exact: true }))
+      .toBeVisible();
+    await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
+    await expect
+      .element(view.root.getByRole('tab', { name: 'Refine', exact: true }))
+      .toHaveAttribute('aria-selected', 'true');
+    await view.root.getByRole('tab', { name: 'Annotate', exact: true }).click();
+    await expect
+      .element(view.root.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(DEFAULT_TITLE);
+    await undo.click();
+    await expect.element(undo).toHaveAccessibleDescription('Nothing to undo');
+    await expect.element(undo).toBeDisabled();
+  });
+
+  it('under reduced motion the chart follows the reader’s own Create chart, Highlight and Undo', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    const chart = () => chartName(view.root);
+    // Chapter 2's result: the sample pasted on New chart, no chart yet.
+    await view.seek(1);
+    await expect.poll(chart).toBe('No chart yet');
+    await view.root.getByRole('button', { name: 'Create chart', exact: true }).click();
+    await expect.poll(chart).toBe(`Line chart titled “${DEFAULT_TITLE}”`);
+    await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
+    await view.root
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByText('Highlight', { exact: true })
+      .click();
+    await expect
+      .poll(chart)
+      .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass`);
+    await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(chart).toBe(`Line chart titled “${DEFAULT_TITLE}”`);
   });
 });

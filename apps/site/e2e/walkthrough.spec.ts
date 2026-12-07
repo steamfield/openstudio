@@ -1,0 +1,104 @@
+/**
+ * W1's walkthrough on the built docs page: `client:visible` hydrates it once it is
+ * scrolled to, Play works the steps, nothing below the walkthrough moves when the
+ * island replaces the server's stand-in, and without JavaScript the stand-in (the
+ * final still and the plain step list) is the whole box.
+ */
+import { expect, type Page } from '@playwright/test';
+import { FIRST_CHART_SCRIPT, FIRST_CHART_TITLE } from '../src/docs-demos/get-started/first-chart';
+import { test } from './test';
+
+const PATH = '/docs/get-started/make-your-first-chart/';
+const GROUP = `Walkthrough: ${FIRST_CHART_TITLE}`;
+const BELOW = 'What happens when you paste';
+/** The final still's alt text, OpenChart's description of the finished chart. */
+const FINAL_STILL = /^Line chart showing Student rides follow the semester/;
+
+/** Holds the bundled scripts, so the page shows only its server render until `release`. */
+async function holdScripts(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/_astro/*.js', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+/** Records the lowest and highest page offset of the heading below the walkthrough, every frame. */
+async function watchBelow(page: Page) {
+  return page.getByRole('heading', { name: BELOW }).evaluateHandle((heading) => {
+    const top = () => Math.round(heading.getBoundingClientRect().top + window.scrollY);
+    const seen = { load: top(), min: top(), max: top() };
+    let running = true;
+    const sample = () => {
+      seen.min = Math.min(seen.min, top());
+      seen.max = Math.max(seen.max, top());
+      if (running) requestAnimationFrame(sample);
+    };
+    sample();
+    return {
+      stop: () => {
+        running = false;
+        sample();
+        return seen;
+      },
+    };
+  });
+}
+
+test('the walkthrough hydrates when scrolled to, plays, and moves nothing below it', async ({
+  page,
+}) => {
+  const release = await holdScripts(page);
+  await page.goto(PATH, { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { name: BELOW })).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  // Before hydration the island is laid out but invisible, and the stand-in shows.
+  await expect(page.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+  await expect(page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` })).toBeVisible();
+  await expect(page.getByRole('group', { name: GROUP })).toBeHidden();
+  const below = await watchBelow(page);
+  release();
+  const walkthrough = page.getByRole('group', { name: GROUP });
+  await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const play = walkthrough.getByRole('button', { name: 'Play demo', exact: true });
+  await expect(play).toBeVisible();
+  await expect(walkthrough.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+  await expect(page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` })).toBeHidden();
+  const seen = await below.evaluate((watch) => watch.stop());
+  expect({ min: seen.min, max: seen.max }).toEqual({ min: seen.load, max: seen.load });
+
+  await play.click();
+  const steps = walkthrough.getByRole('list', { name: 'Steps' }).getByRole('button');
+  await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(steps.nth(1)).toHaveText(FIRST_CHART_SCRIPT[1]?.caption ?? '');
+  await expect(walkthrough.getByText('2 of 7', { exact: true })).toBeVisible();
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the final still and the plain steps are the whole walkthrough', async ({ page }) => {
+    await page.goto(PATH);
+    const steps = page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` });
+    await expect(steps.getByRole('listitem')).toHaveText(
+      FIRST_CHART_SCRIPT.map(({ caption }) => caption),
+    );
+    await expect(page.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+    await expect(page.getByRole('group', { name: GROUP })).toBeHidden();
+    // The hidden island reserves no room: the next heading follows the steps.
+    const gap = await page.evaluate(
+      ([list, heading]) => {
+        const steps = document.querySelector(`ol[aria-label="${list}"]`);
+        const next = [...document.querySelectorAll('h2')].find((h) => h.textContent === heading);
+        if (!steps || !next) throw new Error('The page lost its steps or the heading below them.');
+        return next.getBoundingClientRect().top - steps.getBoundingClientRect().bottom;
+      },
+      [`Steps: ${FIRST_CHART_TITLE}`, BELOW],
+    );
+    expect(gap).toBeLessThan(120);
+  });
+});

@@ -1,10 +1,14 @@
 /**
  * W1's island state as one hook, in the shape `WalkthroughIsland` takes
  * (README "Contracts and layout"): the player, the panel, the chart stage and
- * whether the chart failed. The player's root is the panel, where every W1
- * target lives, so the hook needs nothing from the frame around it.
+ * whether the chart failed, plus `rootRef`, which the walkthrough attaches to
+ * its frame, and `showResult` for a seek nothing will play.
+ *
+ * The chart is always drawn from the panel's project: the live chart when
+ * motion is allowed, else a still of the same project, so a reader's Create
+ * chart, Undo or Highlight shows on it either way.
  */
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   bindField,
@@ -23,7 +27,8 @@ import {
   useLiveChart,
   useMediaQuery,
 } from '../../demo';
-import { demoContext, specFor, staticSvg } from '../../lib/studio-demo';
+import { chapterResult } from '../../demo/react/WalkthroughIsland';
+import { demoContext, type StudioProject, specFor, staticSvg } from '../../lib/studio-demo';
 import {
   FIRST_CHART_END_CALLS,
   FIRST_CHART_END_UI,
@@ -47,6 +52,8 @@ export type FirstChartParts = {
   panel: ReactNode;
   chart: ReactNode;
   chartFailed: boolean;
+  showResult: (index: number) => Promise<void>;
+  rootRef: RefObject<HTMLElement | null>;
 };
 
 const SIZES = {
@@ -54,9 +61,8 @@ const SIZES = {
   host: { narrow: 320, wide: 400 },
   drawn: { narrow: 320, wide: 400 },
 };
+const END: DemoCheckpoint = { calls: FIRST_CHART_END_CALLS, ui: FIRST_CHART_END_UI };
 const END_UI = uiFromCheckpoint(FIRST_CHART_END_UI);
-/** Chapter 1's still: no chart yet. */
-const NO_CHART_STILL = 0;
 
 /** Shown when a reader presses Create chart on text other than the sample. */
 export const OWN_DATA_NOTICE =
@@ -65,19 +71,10 @@ export const OWN_DATA_NOTICE =
 const context = () => demoContext('first-chart', () => 1000);
 const end = () => playCalls(start(), FIRST_CHART_END_CALLS, context());
 
-/** The still for each chapter's start, and the end's after the last chapter; drawn once, on demand. */
-const stills = new Map<number, ReactNode>();
-function stillFor(index: number): ReactNode {
-  const cached = stills.get(index);
-  if (cached) return cached;
-  const chapter = FIRST_CHART_SCRIPT[index];
-  const ui = chapter ? uiFromCheckpoint(chapter.checkpoint.ui) : END_UI;
-  const project = inEditor(ui.screen)
-    ? playCalls(start(), chapter ? chapter.checkpoint.calls : FIRST_CHART_END_CALLS, context())
-        .project
-    : null;
+/** A still of `project` as the chart shows it, or "No chart yet" before Create chart. */
+function stillOf(project: StudioProject | null, key: string): ReactNode {
   // One still per width, as demo-still.css shows the one that fits the viewport.
-  const still = (
+  return (
     <div role="img" aria-label={stillAlt(project)}>
       {project
         ? (['narrow', 'wide'] as const).map((id) => (
@@ -89,7 +86,7 @@ function stillFor(index: number): ReactNode {
                   width: STILL_WIDTHS[id],
                   height: SIZES.drawn[id],
                   chromeLayout: 'subtract',
-                  idPrefix: `first-chart-${index}-${id}`,
+                  idPrefix: `first-chart-${key}-${id}`,
                 }),
               }}
             />
@@ -97,25 +94,23 @@ function stillFor(index: number): ReactNode {
         : null}
     </div>
   );
-  stills.set(index, still);
-  return still;
 }
 
-/** W1's player, panel and chart. Options are for tests and phase 1's frame; the defaults are the docs page's. */
+/** W1's player, panel and chart. Options are for tests; the defaults are the docs page's. */
 export function useFirstChart({
   label = FIRST_CHART_ID,
   autoplay = false,
   timing,
   script = FIRST_CHART_SCRIPT,
 }: FirstChartOptions = {}): FirstChartParts {
-  const root = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
+  // SVG ids reach url(#...) references, so keep to plain characters.
+  const stillId = useId().replace(/[^\w-]/g, '');
   const hydrated = useHydrated();
   const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<FirstChartUi>(END_UI);
   const [notice, setNotice] = useState<string | null>(null);
-  // False while the end state shows, so the end's still stands in for the chart.
-  const [positioned, setPositioned] = useState(false);
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   // Undoing Create chart's pick leaves the pasted table, which outgrows the chart's fixed stage.
   const isTable = project.project.chartType === 'table';
@@ -128,28 +123,27 @@ export function useFirstChart({
     label: 'first chart',
     waitForEntrance: false,
   });
-  const show = (next: FirstChartUi, isPositioned: boolean) => {
+  const show = (next: FirstChartUi) => {
     setUi(next);
     setNotice(null);
-    setPositioned(isPositioned);
   };
   const restore = async (checkpoint: DemoCheckpoint) => {
     const next = uiFromCheckpoint(checkpoint.ui);
     await project.applyCheckpoint(checkpoint);
-    flushSync(() => show(next, true));
+    flushSync(() => show(next));
   };
   const typing = bindField(project, (element) => element.dataset.field ?? null);
   const player = useDemo(
-    root,
+    rootRef,
     script,
     {
       reset: () => {
         project.reset();
-        show(START_UI, true);
+        show(START_UI);
       },
       showEnd: () => {
         project.showEnd();
-        show(END_UI, false);
+        show(END_UI);
       },
       paste: ({ text }) => setUi((current) => ({ ...current, pasted: text })),
       type: typing,
@@ -161,15 +155,10 @@ export function useFirstChart({
     },
     { id: FIRST_CHART_ID, label, autoplay, timing },
   );
-  // Without a running player, a seek restores the chapter here so the panel matches its still.
-  const seek = async (index: number) => {
-    const chapter = FIRST_CHART_SCRIPT[index];
-    if (player.status === 'still' && chapter) await restore(chapter.checkpoint);
-    await player.seek(index);
-  };
+  const showResult = (index: number) => restore(chapterResult(FIRST_CHART_SCRIPT, END, index));
   const colors = colorsOf(project.project);
   const panel = (
-    <div ref={root}>
+    <div>
       <FirstChartPanel
         ui={ui}
         notice={notice}
@@ -193,8 +182,16 @@ export function useFirstChart({
             setNotice(OWN_DATA_NOTICE);
             return;
           }
+          // The editor makes a new chart with its own history (apps/web/src/library/use-start-chart.ts).
+          project.reset();
           const created = project.apply({ name: 'chartType.applyFirstSuggestion', input: {} });
-          if (created.ok) setUi((current) => ({ ...current, screen: 'data' }));
+          if (created.ok)
+            setUi((current) => ({
+              ...current,
+              screen: 'data',
+              tab: START_UI.tab,
+              colorsOpen: START_UI.colorsOpen,
+            }));
         }}
         onTab={(tab) => setUi((current) => ({ ...current, tab }))}
         onToggleColors={() => setUi((current) => ({ ...current, colorsOpen: !current.colorsOpen }))}
@@ -205,6 +202,10 @@ export function useFirstChart({
   );
   const chartState = motion && showChart ? live.state : 'waiting';
   const drawn = hydrated && chartState === 'drawn';
+  const still = useMemo(
+    () => stillOf(showChart ? project.project : null, stillId),
+    [showChart, project.project, stillId],
+  );
   const chart = (
     <div
       className="demo-stage"
@@ -216,18 +217,19 @@ export function useFirstChart({
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : (
-        <DemoStill>
-          {stillFor(
-            isTable ? NO_CHART_STILL : positioned ? player.chapterIndex : FIRST_CHART_SCRIPT.length,
-          )}
-        </DemoStill>
-      )}
+      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
       <StillNote failed={chartState === 'failed'} />
     </div>
   );
-  return { player: { ...player, seek }, panel, chart, chartFailed: chartState === 'failed' };
+  return {
+    rootRef,
+    player,
+    panel,
+    chart,
+    chartFailed: chartState === 'failed',
+    showResult,
+  };
 }

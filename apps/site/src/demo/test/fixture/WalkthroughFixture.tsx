@@ -5,7 +5,6 @@
  * `Walkthrough.astro` writes, with the chapter stills drawn by OpenChart.
  */
 import { useMemo, useRef } from 'react';
-import { flushSync } from 'react-dom';
 import {
   type OperationCall,
   type StudioProject,
@@ -13,17 +12,10 @@ import {
   specFor,
   staticSvg,
 } from '../../../lib/studio-demo';
-import {
-  bindField,
-  type DemoTiming,
-  DraftField,
-  UndoButton,
-  useDemo,
-  useLiveChart,
-  useMediaQuery,
-} from '../..';
+import { bindField, type DemoTiming, DraftField, UndoButton, useDemo, useLiveChart } from '../..';
 import {
   type ChapterStill,
+  chapterResult,
   InertControl,
   STILLS_ATTRIBUTE,
   WalkthroughIsland,
@@ -90,7 +82,6 @@ export function useWalkthroughFixture({
 }: FixtureOptions = {}): Omit<WalkthroughIslandProps, 'demoId' | 'title'> {
   const rootRef = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const project = useDemoProject({
     start: walkthroughStart,
     end: () => chapterHistory(WALKTHROUGH_CAPTIONS.length - 1),
@@ -102,7 +93,8 @@ export function useWalkthroughFixture({
     const drawn = { ...specFor(project.project), animation: false } as SupportedSpec;
     return brokenChart ? ({ ...drawn, mark: 'no-such-mark' } as unknown as SupportedSpec) : drawn;
   }, [project.project, brokenChart]);
-  const live = useLiveChart(host, motion ? spec : null, { label, waitForEntrance: false });
+  // Drawn without animation, so reduced motion gets the same chart, and a reader's change shows on it.
+  const live = useLiveChart(host, spec, { label, waitForEntrance: false });
   const player = useDemo(
     rootRef,
     WALKTHROUGH_SCRIPT,
@@ -118,12 +110,8 @@ export function useWalkthroughFixture({
     },
     { id: WALKTHROUGH_ID, label, autoplay: false, timing },
   );
-  // Without motion there is no player to apply checkpoints; a step shows its result, as its still does.
-  const seek = async (index: number) => {
-    if (!motion)
-      flushSync(() => project.applyCheckpoint({ calls: WALKTHROUGH_CALLS.slice(0, index + 1) }));
-    await player.seek(index);
-  };
+  const showResult = (index: number) =>
+    project.applyCheckpoint(chapterResult(WALKTHROUGH_SCRIPT, { calls: WALKTHROUGH_CALLS }, index));
   const panel = (
     <section aria-label="Text">
       {FIELDS.map(({ key, label: fieldLabel }) => (
@@ -140,7 +128,15 @@ export function useWalkthroughFixture({
       ))}
       <InertControl>
         {(inert) => (
-          <button type="button" className="btn btn-sm" {...inert}>
+          // A real action, which InertControl must keep from running.
+          <button
+            type="button"
+            className="btn btn-sm"
+            {...inert}
+            onClick={() =>
+              project.apply({ name: 'text.set', input: { key: 'title', text: 'Themed' } })
+            }
+          >
             Theme
           </button>
         )}
@@ -154,7 +150,8 @@ export function useWalkthroughFixture({
   );
   return {
     rootRef,
-    player: { ...player, seek },
+    player,
+    showResult,
     panel,
     chart: <div ref={host} className="walkthrough-fixture-chart" />,
     chartFailed: live.state === 'failed',

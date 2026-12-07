@@ -8,6 +8,7 @@ import { test } from './test';
 
 const INTRO = '/docs/get-started/introduction/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
+const FIRST_CHART = '/docs/get-started/make-your-first-chart/';
 // The first published post and its first tag, from src/content/blog; undefined while every
 // post is still a draft, which a production build leaves out.
 const { post: POST, tag: TAG } = samplePostPages();
@@ -54,11 +55,22 @@ async function collectViolations(page: Page) {
 }
 
 /** Loads `path` in `scheme` and checks axe and the console. */
-async function expectAccessible(page: Page, path: string, scheme: 'light' | 'dark') {
+async function expectAccessible(
+  page: Page,
+  path: string,
+  scheme: 'light' | 'dark',
+  reducedMotion: 'reduce' | 'no-preference' = 'reduce',
+) {
   const errors = collectErrors(page);
-  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion });
   await page.goto(path);
   await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));
+  // A walkthrough hydrates once scrolled to; axe checks the hydrated island, not its hidden server render.
+  const walkthrough = page.getByRole('group', { name: /^Walkthrough: / });
+  if (await walkthrough.count()) {
+    await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await expect(walkthrough.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+  }
   expect(await pageViolations(page)).toEqual([]);
   // The 404 page is served with a 200 by preview, so it logs nothing either.
   expect(errors).toEqual([]);
@@ -71,6 +83,17 @@ for (const path of PAGES) {
     test(`${path} in ${scheme} passes axe with no console errors`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
       await expectAccessible(page, path, scheme);
+    });
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const motion of ['reduce', 'no-preference'] as const) {
+    test(`the walkthrough page in ${scheme}, ${motion} motion, passes axe with no console errors`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
+      await expectAccessible(page, FIRST_CHART, scheme, motion);
     });
   }
 }

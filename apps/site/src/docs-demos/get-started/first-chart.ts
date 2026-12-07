@@ -97,7 +97,8 @@ const TARGETS = {
   colors: { role: 'button', name: /^Colors/ },
   highlightMode: { role: 'radio', name: labels.highlight },
   story: { role: 'checkbox', name: labels.highlightSeries(STORY_SERIES) },
-  undo: { role: 'button', name: /^Undo\b/ },
+  // The editor's Undo is an icon button named "Undo" (apps/web/src/editor/HistoryButtons.tsx).
+  undo: { role: 'button', name: 'Undo' },
   publish: { role: 'link', name: 'Publish' },
   exportImage: { role: 'button', name: labels.exportImage },
 };
@@ -166,8 +167,8 @@ export const FIRST_CHART_SCRIPT: readonly DemoChapter[] = [
     { calls: [CREATE, SET_TITLE], ui: { ...PASTED, step: 'visualize', tab: 'annotate' } },
   ),
   chapter(
-    'Press Undo to take a change back. The button names the change it will undo.',
-    [click(TARGETS.undo), settle()],
+    'Press Undo. Point at it first to see which change it takes back.',
+    [move(TARGETS.undo), click(TARGETS.undo), settle()],
     { calls: [CREATE, SET_TITLE, HIGHLIGHT_FIRST, HIGHLIGHT_STORY], ui: ON_REFINE },
   ),
   chapter(
