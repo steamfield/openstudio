@@ -1,7 +1,7 @@
 /** D6's dialog checkpoints are reached through the editor's real controls. */
 import { expect, type Page } from '@playwright/test';
-import type { DemoChapter } from '../../apps/site/src/demo/authoring';
-import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/shape-your-data/shape-your-data';
+import type { DemoChapter } from '../../apps/site/src/test/docs-demo-scripts';
+import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { seedChapter } from './docs-demos';
 
 export async function seedShapeChapter(page: Page, chapter: DemoChapter): Promise<void> {

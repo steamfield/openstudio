@@ -1,6 +1,6 @@
 /** W2's open import dialog is UI state, restored after the shared project seed. */
 import type { Page } from '@playwright/test';
-import { PASTE_TABLE_ID, PASTE_TABLE_SCRIPT, PASTE_TABLE_TSV } from '../../apps/site/src/docs-demos/add-data/paste-a-table/paste-a-table';
+import { PASTE_TABLE_ID, PASTE_TABLE_SCRIPT, PASTE_TABLE_TSV } from '../../apps/site/src/test/docs-demo-scripts';
 import type { DemoChapter } from '../../apps/site/src/test/docs-demo-scripts';
 import { seedChapter } from './docs-demos';
 

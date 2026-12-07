@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { DemoChapter, DemoStep } from '../../apps/site/src/demo/authoring';
+import type { DemoChapter, DemoStep } from '../../apps/site/src/test/docs-demo-scripts';
 
 const WORKBOOK_PATH = fileURLToPath(new URL('../../apps/site/src/docs-demos/add-data/upload-a-file/trips.xlsx', import.meta.url));
 

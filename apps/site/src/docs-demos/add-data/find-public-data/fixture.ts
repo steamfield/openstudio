@@ -11,6 +11,8 @@ const periodYears: [number, number] = [
 ];
 const shownColumns = ['country', 'year', 'coal_share_energy', 'renewables_share_energy'];
 
+/** The whole recorded OpenData exchange, for the drift check's route stubs. */
+export const RECORDING = recording;
 export const QUERY = recording.query;
 export const REQUEST = 'How has the world’s energy mix changed since 2015?';
 export const RESULT = recording.result;

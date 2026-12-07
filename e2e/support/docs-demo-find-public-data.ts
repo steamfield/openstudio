@@ -1,16 +1,14 @@
 /** D6's real-editor setup for W4. Only the external catalog and model endpoints are recorded. */
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { DemoChapter, DemoStep } from '../../apps/site/src/demo/authoring';
+import type { DemoChapter, DemoStep } from '../../apps/site/src/test/docs-demo-scripts';
 import {
   DATASET,
   PROPOSAL,
   QUERY,
+  RECORDING as recording,
   REQUEST,
   RESULT,
-} from '../../apps/site/src/docs-demos/add-data/find-public-data/fixture';
-import recording from '../../apps/site/src/docs-demos/add-data/find-public-data/opendata-response.json' with {
-  type: 'json',
-};
+} from '../../apps/site/src/test/docs-demo-scripts';
 
 const MODEL_BASE = 'http://localhost:11434/v1';
 const datasetJson = {

@@ -1,4 +1,4 @@
-import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/upload-a-file/upload-a-file';
+import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -14,14 +14,14 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
-import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT } from '../../apps/site/src/docs-demos/add-data/check-columns/check-columns';
+import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performCheckColumns } from './docs-demo-check-columns';
 import {
   FIND_PUBLIC_DATA_ID,
   FIND_PUBLIC_DATA_SCRIPT,
-} from '../../apps/site/src/docs-demos/add-data/find-public-data/find-public-data';
+} from '../../apps/site/src/test/docs-demo-scripts';
 import { performFindPublicData, seedFindPublicData } from './docs-demo-find-public-data';
-import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/shape-your-data/shape-your-data';
+import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { seedShapeChapter } from './docs-demo-shape-your-data';
 import {
   PASTE_TABLE_ID,
