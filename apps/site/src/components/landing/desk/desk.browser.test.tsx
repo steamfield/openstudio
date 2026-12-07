@@ -899,6 +899,11 @@ describe('the stacked hero desk', () => {
 
   test('stacked panels reserve the taller height and keep inactive controls hidden from readers and target resolution', async () => {
     const desk = await dockedDesk();
+    // Take over before the paper enters view: the Refine click below scrolls it in, and the
+    // script's first press (on GSAP's real clock) would otherwise land first on a slow host.
+    desk.getByRole('tab', { name: 'Chart type' }).element().focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
+    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     const panel = (name: string) => desk.getByRole('tabpanel', { name, includeHidden: true });
     const height = () =>
       desk.getByRole('button', { name: NOTHING_TO_UNDO }).element().getBoundingClientRect().bottom -
