@@ -26,6 +26,7 @@
  * panel's project, so a reader's own change shows on it.
  */
 import {
+  type CSSProperties,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -174,6 +175,71 @@ function useAnnouncement(player: DemoPlayer): [string, (index: number) => void] 
   return [caption ? `Step ${(announced ?? 0) + 1} of ${count}: ${caption}` : '', setAnnounced];
 }
 
+/**
+ * Measures the panel in every chapter's result once, while the island is still
+ * invisible, and returns the tallest height (null until done) for the panel to
+ * hold, so seeks and chapter changes never move the page. The frame keeps its
+ * height while it measures (`lockedHeight`), so the page below doesn't move
+ * then either. The last result measured is the end state, which the island
+ * shows before Play.
+ *
+ * Holding a taller panel than the server's grows the frame once, as it
+ * hydrates. On a phone the stacked frame would grow by a whole panel just as
+ * the reader scrolls to it, so a phone keeps the server's height and lets
+ * chapters change it (phones get less polish than desktop: plan 27's log).
+ */
+function useTallestPanel(
+  frame: RefObject<HTMLDivElement | null>,
+  panel: RefObject<HTMLDivElement | null>,
+  count: number,
+  showResult: (index: number) => Promise<void>,
+  demoId: string,
+): { tallest: number | null; lockedHeight: number | null } {
+  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+  const [tallest, setTallest] = useState<number | null>(null);
+  const showResultRef = useRef(showResult);
+  useLayoutEffect(() => {
+    showResultRef.current = showResult;
+  });
+  useLayoutEffect(() => {
+    const height = frame.current?.getBoundingClientRect().height;
+    if (height !== undefined) setLockedHeight(height);
+  }, [frame]);
+  useEffect(() => {
+    if (lockedHeight === null || tallest !== null) return;
+    let cancelled = false;
+    const measure = async () => {
+      let highest = 0;
+      if (window.matchMedia(PHONE_QUERY).matches) {
+        setTallest(highest);
+        setLockedHeight(null);
+        return;
+      }
+      for (let index = 0; index < count; index++) {
+        try {
+          await showResultRef.current(index);
+        } catch (error) {
+          console.error(
+            `The ${demoId} walkthrough could not show chapter ${index + 1} to measure its panel.`,
+            error,
+          );
+          continue;
+        }
+        if (cancelled) return;
+        highest = Math.max(highest, panel.current?.getBoundingClientRect().height ?? 0);
+      }
+      if (cancelled) return;
+      setTallest(highest);
+      setLockedHeight(null);
+    };
+    void measure();
+    return () => {
+      cancelled = true;
+    };
+  }, [lockedHeight, tallest, count, demoId, panel]);
+  return { tallest, lockedHeight };
+}
+
 function Still({ still, eager }: { still: ChapterStill; eager: boolean }) {
   return (
     <picture className="walkthrough-still">
@@ -209,7 +275,18 @@ export function WalkthroughIsland({
   const [stills, setStills] = useState<ChapterStill[]>([]);
   // A seek picks the still; before one, the reader sees what they will make.
   const [positioned, setPositioned] = useState(false);
+  // True while the panel holds a chapter's result rather than a start the script can play from.
+  const [showingResult, setShowingResult] = useState(false);
   const [announcement, announce] = useAnnouncement(player);
+  const frame = useRef<HTMLDivElement | null>(null);
+  const panelCell = useRef<HTMLDivElement | null>(null);
+  const { tallest, lockedHeight } = useTallestPanel(
+    frame,
+    panelCell,
+    player.chapters.length,
+    showResult,
+    demoId,
+  );
   useLayoutEffect(() => {
     if (root.current) setStills(readStills(root.current, demoId));
   }, [demoId]);
@@ -228,6 +305,23 @@ export function WalkthroughIsland({
     announce(target);
     await player.seek(target);
     if (resultOnSeek) await showResult(target);
+    setShowingResult(resultOnSeek);
+  };
+  // The script plays a chapter from its start, so a panel left on a chapter's result goes back first.
+  const control: Pick<DemoPlayer, 'status' | 'play' | 'pause' | 'replay'> = {
+    status: player.status,
+    pause: player.pause,
+    replay: () => {
+      setShowingResult(false);
+      player.replay();
+    },
+    play: () => {
+      if (!showingResult) return player.play();
+      void player.seek(index).then(() => {
+        setShowingResult(false);
+        player.play();
+      });
+    },
   };
 
   return (
@@ -235,21 +329,31 @@ export function WalkthroughIsland({
       ref={attachRoot}
       className="walkthrough-island"
       aria-label={`Walkthrough: ${title}`}
-      data-hydrated={hydrated ? '' : undefined}
+      data-hydrated={hydrated && tallest !== null ? '' : undefined}
+      data-measuring={lockedHeight === null ? undefined : ''}
+      data-result={showingResult ? '' : undefined}
+      style={
+        {
+          '--walkthrough-frame-height': lockedHeight === null ? undefined : `${lockedHeight}px`,
+          '--walkthrough-panel-height': tallest === null ? undefined : `${tallest}px`,
+        } as CSSProperties
+      }
     >
-      <div className="walkthrough-frame">
+      <div ref={frame} className="walkthrough-frame">
         <div className="walkthrough-chart">
           <div className="walkthrough-live" data-hidden={showStill ? '' : undefined}>
             {chart}
           </div>
           {showStill && still ? <Still still={still} eager={still.chapter === last} /> : null}
         </div>
-        <div className="walkthrough-panel">{panel}</div>
+        <div ref={panelCell} className="walkthrough-panel">
+          {panel}
+        </div>
         <div className="walkthrough-bar" {...{ [CONTROL_ATTRIBUTE]: '' }}>
           {chartFailed ? (
             <p className="walkthrough-failed">{CHART_FAILED_TEXT}</p>
           ) : (
-            <DemoControl player={player} className="walkthrough-play" />
+            <DemoControl player={control} className="walkthrough-play" />
           )}
           <span className="walkthrough-count">
             {index + 1} of {count}

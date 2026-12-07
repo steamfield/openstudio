@@ -129,7 +129,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
   const guided = 'still' in harness ? harness : null;
   const timeline = compileScript(harness.script, FAST_TIMING);
   const chapters = timeline.chapters;
-  const slow = { ...FAST_TIMING, perCharacterMs: 200 };
+  // Every step kind slow, so a reader action lands before the script reaches it even while a
+  // waiting command moves the held clock on in real time on a slow host.
+  const slow = { ...FAST_TIMING, moveMs: 5_000, pressMs: 1_000, perCharacterMs: 200 };
   const mount = (options?: DemoRenderOptions) =>
     entry.kind === 'landing'
       ? harness.render()

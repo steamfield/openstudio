@@ -78,6 +78,36 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
   await expect(walkthrough.getByText('2 of 7', { exact: true })).toBeVisible();
 });
 
+for (const width of [1280, 800]) {
+  test(`at ${width}px, Next through every chapter moves nothing below the walkthrough`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'set widths on a fine pointer');
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(PATH);
+    const walkthrough = page.getByRole('group', { name: GROUP });
+    await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    await expect(walkthrough.getByRole('button', { name: 'Play demo', exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const below = await watchBelow(page);
+    const steps = walkthrough.getByRole('list', { name: 'Steps' }).getByRole('button');
+    const next = walkthrough.getByRole('button', { name: 'Next', exact: true });
+    for (let chapter = 1; chapter < FIRST_CHART_SCRIPT.length; chapter++) {
+      await next.click();
+      await expect(steps.nth(chapter)).toHaveAttribute('aria-current', 'step');
+      await expect(
+        walkthrough.getByText(`${chapter + 1} of ${FIRST_CHART_SCRIPT.length}`, { exact: true }),
+      ).toBeVisible();
+    }
+    // Two frames, so a layout change from the last seek is sampled before the watch stops.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const seen = await below.evaluate((watch) => watch.stop());
+    expect({ min: seen.min, max: seen.max }).toEqual({ min: seen.load, max: seen.load });
+  });
+}
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
