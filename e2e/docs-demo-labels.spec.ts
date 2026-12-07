@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chapter, click } from '../apps/site/src/test/docs-demo-scripts';
 import {
-  captureEditor,
+  captureSideBySide,
   DRIFT_DEMOS,
   type DriftDemo,
   expectTargets,
@@ -27,7 +27,7 @@ for (const demo of DRIFT_DEMOS) {
   for (const [index, scripted] of demo.script.entries()) {
     test(`${demo.id} chapter ${index + 1} finds its targets in the editor`, async ({ page }) => {
       await seedChapter(page, demo, scripted);
-      const capture = await captureEditor(page, demo, index);
+      const capture = await captureSideBySide(page, demo, index);
       test.info().annotations.push({ type: 'capture', description: capture });
       await expectTargets(page, demo, index);
     });
