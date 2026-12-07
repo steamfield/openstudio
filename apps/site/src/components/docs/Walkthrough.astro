@@ -132,6 +132,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
     const { start } = await import('../../docs-demos/assistant/ask-the-assistant/ask-the-assistant-project');
     return { id: w15.ASK_ID, start: start(), chapters: w15.ASK_SCRIPT, endCalls: w15.END_CALLS };
   },
+  'docs/style/use-a-theme': async () => {
+    const w12 = await import('../../docs-demos/style/use-a-theme/use-a-theme');
+    const { start } = await import('../../docs-demos/style/use-a-theme/use-a-theme-project');
+    return { id: w12.THEME_ID, start: start(), chapters: w12.THEME_SCRIPT, endCalls: w12.END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;

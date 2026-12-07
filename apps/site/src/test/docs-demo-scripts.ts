@@ -61,3 +61,5 @@ export {
 
 // W15's scripts for the root drift check.
 export const { ASK_ID, ASK_SCRIPT } = assistantDemo;
+
+export { THEME_ID, THEME_SCRIPT } from '../docs-demos/style/use-a-theme/use-a-theme';

@@ -4,6 +4,7 @@ import { TABLES_ID, TABLES_SCRIPT } from '../../apps/site/src/test/docs-demo-scr
 import { EMBED_ID, EMBED_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { EXPORT_ID, EXPORT_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { ASK_ID, ASK_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { THEME_ID, THEME_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -259,6 +260,12 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
       await page.getByRole('button', { name: 'Connect', exact: true }).click();
       await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
     },
+  },
+  {
+    id: THEME_ID,
+    script: THEME_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/style/use-a-theme/use-a-theme-project',
   },
 ];
 
