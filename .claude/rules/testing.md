@@ -33,3 +33,15 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - One case per rule, branch or contract, plus one near miss per kind of false positive. Don't repeat a case across viewports or browsers unless the behavior differs there.
 - Name each test for the behavior ("Undo after a failed draw restores the title"), not the function.
 - No new `.skip`, `.only`, `test.fixme`, `biome-ignore` or `@ts-expect-error`. The exception is the existing per-project `test.skip(info.project.name ...)` filter in Playwright specs.
+
+## Flaky tests
+
+A test that fails some runs and passes others on the same code is broken, even when the failure is in the test rather than the product. Don't rerun it until it passes, add retries, lengthen a wait or skip it.
+
+1. Load the `ce:writing-tests` skill before touching the test.
+2. Reproduce it on the Linux rr host in a loop (`rr run --host prod "for n in 1 2 3 4 5; do bun run test -- <path> -t '<name>' || break; done"`) and read the failure until you can name the cause: a race with the script or the held clock, order between tests, shared state, or a host difference.
+3. If the cause is a product bug, fix the product and keep the test.
+4. Otherwise refactor or rewrite the test so the race can't happen, or remove it when another test already asserts everything it did (list what it asserted and where each one is covered now). A rewrite may move it to the layer "Pick the layer" names.
+5. Show the fixed test passing in the same loop where it failed before, and say the cause in the commit message.
+
+Example: docs walkthrough W1 failed contract case 6 on Linux about half the time. The case's `slow` timing only slowed typing, and Vitest advances held timers in real time while `userEvent.click` waits to land. W1's first step clicks New chart 40 ms in, so on a slow host the script got there first and the reader's click waited for a link that was gone. The fix made `slow` slow every step kind.
