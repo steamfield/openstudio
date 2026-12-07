@@ -62,13 +62,13 @@ Checkpoint: 75% (68 min)
 | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/components/docs/Walkthrough.astro, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/tests/walkthrough-build.test.ts, apps/site/e2e/site.spec.ts | opus | pending | | W1 page builds and passes build, axe and describeDemo |
 | b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | pending | | drift spec passes and its self-test fails on a renamed target |
-| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts | sonnet | pending | | markdown unit and build tests pass |
+| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | pending | | markdown unit and build tests pass |
 
 
 ## Log
 
 - Riley, 2026-12-06: time spent on design mocks (the DocsWalkthrough board and its review) does not count toward the 90-minute clock; subtract it when measuring checkpoints.
-- Riley, 2026-12-06: over 90 percent of docs traffic is desktop or agents. Phone layouts of docs pages must work but get less polish than the landing's phone layout.
+- Riley, 2026-12-06: over 90 percent of docs traffic is desktop or agents. Phone layouts of docs pages must work but get less polish than the landing's phone layout. Agents matter more than phones: the Markdown export and llms.txt are a first-class entry point (lane 2/c).
 - 1/a merged (712c52d6..23cc59b7): docs-types.ts and area-search.test.ts added to its files at merge (AreaId rename; stale 'Guides' fixed inline). Builder skipped the break-once pass; the review checks it.
 
 - DA (sonnet) findings folded in before start: docs.ts to lane a, merge order a before c, island contract pinned, Markdown export and walkthrough build test moved to phase 2, demo line split by phase. Kept: last-updated in lane a and narrow stills in lane b (experience.md needs both).
