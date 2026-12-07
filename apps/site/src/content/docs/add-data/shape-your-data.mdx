@@ -1,0 +1,78 @@
+---
+title: Shape your data
+description: Keep the rows you need, summarize them, and calculate a share while preserving your source table.
+section: add-data
+order: 6
+updated: 2026-12-06
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import ShapeYourData from '../../../docs-demos/add-data/shape-your-data/ShapeYourData';
+
+You'll keep the rows you need for your chart while preserving your source table. Press Play to filter a sample of daily trips, or follow along in the [editor](/app/).
+
+<Walkthrough demo="docs/add-data/shape-your-data">
+  <ShapeYourData client:visible />
+</Walkthrough>
+
+## Filter the rows your chart uses
+
+On **Data**, press **Filter rows**. Choose a **Column**, a **Comparison** and a **Value**, then press **Apply filter**. For example, **Trips**, **is at least**, and `60` keep observations with 60 trips or more.
+
+Comparisons include **is**, **is not**, **is greater than**, **is at least**, **is less than** and **is at most**. Use **is one of** for a list of values, one per line, or **is empty** and **is not empty** to check missing cells.
+
+Press **Add condition** to combine comparisons. Under **Match**, **All conditions** keeps rows that pass every comparison; **Any condition** keeps rows that pass at least one.
+
+The recipe lists the steps applied to your source rows before the chart is drawn. Filtering leaves your source rows intact. Open **Recipe** to see the filter, then press **Remove** beside it to bring those rows back.
+
+After **Apply filter**, Undo describes the change as “Filter rows: Trips ≥ 60” and takes back the filter. After **Remove**, it says `Remove the step “Filtered: Trips ≥ 60”` and restores the removed filter.
+
+## Stack value columns into rows
+
+If your table has separate numeric columns for **2023**, **2024** and **2025**, press **Stack columns into series** on **Data**. Under **Columns to stack**, tick those three columns. Enter `Year` in **Name column** and `Visits` in **Value column**. Press **Stack columns**.
+
+Each source row becomes three prepared rows, with the year in **Year** and its count in **Visits**. Other columns, such as **Branch**, stay on each row. The stack is a recipe step, so your source table stays intact. This example's Undo label is `Stack 3 columns into Year / Visits`.
+
+## Summarize rows and calculate a share
+
+The **Summary** select on **Data** can sum, average, find the minimum or maximum, or count rows by groups. For example, group daily trips by pass type to compare the totals for monthly and annual passes.
+
+Summarizing by month or year, running totals and calculated columns are done through the assistant or an agent today. There are no Data-step controls for these tasks. Here is an example exchange using the walkthrough's daily trips:
+
+> **You:** Show the monthly total.
+>
+> **Assistant:** I added up Trips for each month of Date.
+>
+> **What changed**
+>
+> - Summarize: sum of Trips by Date (month)
+>
+> **Undo:** Assistant: Summarize: sum of Trips by Date (month)
+
+> **You:** Add a column with the share of the total.
+>
+> **Assistant:** I added Total trips across the months, then divided Trips by Total trips to make Share.
+>
+> **What changed**
+>
+> - Add the step “Derived: sum of Trips”
+> - Add the step “Derived: Share = Trips ÷ Total trips”
+>
+> **Undo:** Assistant: Add the step “Derived: sum of Trips”
+
+Each assistant reply is one Undo step, named after its first change. The second reply adds two recipe steps: one for the total and one for the division. Share is a fraction, so `0.5` means half of all trips.
+
+## If your rows don't come out right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “Choose a column for condition 1.” | A condition has no column selected | Choose **Column** for that condition, then press **Apply filter** |
+| “List at least one value for Trips.” | **is one of** has no values | Type at least one value in **Values**, one per line |
+| Fewer rows than you expected | **All conditions** requires every comparison to pass | Check each comparison, or choose **Any condition** if either match should keep a row |
+| “Group by a period only on a date column.” | The month or year grouping uses a column read as text or numbers | Read the column as a date before asking for monthly totals |
+| “Share is already a column. Choose another name.” | A calculated column would reuse an existing name | Ask for a different column name, or ask the assistant to edit the existing calculation |
+
+## Next
+
+- [Check how columns were read](/docs/add-data/check-columns/) before filtering numbers or grouping dates.
+- [Prepare your data before importing](/docs/add-data/prepare-your-data/) for larger cleanup tasks.

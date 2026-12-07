@@ -128,14 +128,12 @@ const publishedSlugs = () =>
     .sort();
 
 const DOC_PAGES = [
-  'docs/get-started/introduction/index.html',
+  'docs/get-started/what-openstudio-is/index.html',
   'docs/local-mode/overview/index.html',
   'docs/agents/connect-an-agent/index.html',
   'docs/editor/publish-and-embed/index.html',
   'docs/get-started/make-your-first-chart/index.html',
   'docs/get-started/where-your-charts-are-saved/index.html',
-  'docs/editor/data/index.html',
-  'docs/editor/public-data/index.html',
   'docs/editor/visualize/index.html',
   'docs/editor/annotate/index.html',
   'docs/editor/tables/index.html',
@@ -146,6 +144,18 @@ const DOC_PAGES = [
   'docs/project-format/studio-json/index.html',
   'docs/self-hosting/docker/index.html',
   'docs/self-hosting/static-build/index.html',
+  'docs/choose-how-to-run/compare/index.html',
+  'docs/local-mode/security-model/index.html',
+  'docs/self-hosting/back-up-and-upgrade/index.html',
+  'docs/configuration/troubleshooting/index.html',
+  'docs/configuration/reference/index.html',
+  'docs/add-data/fix-cells-and-columns/index.html',
+  'docs/add-data/prepare-your-data/index.html',
+  'docs/add-data/paste-a-table/index.html',
+  'docs/add-data/find-public-data/index.html',
+  'docs/add-data/check-columns/index.html',
+  'docs/add-data/shape-your-data/index.html',
+  'docs/add-data/upload-a-file/index.html',
 ];
 
 /**
@@ -325,9 +335,9 @@ describe('docs from the repository', () => {
     const outline = [...(current?.parentElement?.querySelectorAll('[data-toc] a') ?? [])].map((a) =>
       a.textContent?.trim(),
     );
-    const headings = [...agents.querySelectorAll('article .docs-prose h2')].map((h) =>
-      h.textContent?.trim(),
-    );
+    const headings = [
+      ...agents.querySelectorAll('article .docs-prose h2, article .docs-prose h3'),
+    ].map((h) => h.textContent?.trim());
     expect(headings.length).toBeGreaterThan(1);
     expect(outline.slice(0, headings.length)).toEqual(headings);
     expect(nav?.querySelectorAll('[data-toc]')).toHaveLength(1);
@@ -353,14 +363,14 @@ describe('docs layout', () => {
     expect(use?.nextElementSibling?.tagName).toBe('P');
     expect(run?.nextElementSibling?.tagName).toBe('P');
     expect(links(use)).toEqual([
-      '/docs/get-started/introduction/',
+      '/docs/get-started/what-openstudio-is/',
       '/docs/get-started/make-your-first-chart/',
       '/docs/get-started/where-your-charts-are-saved/',
     ]);
     expect(links(run)).toEqual([
+      '/docs/choose-how-to-run/compare/',
       '/docs/self-hosting/static-build/',
       '/docs/self-hosting/docker/',
-      '/docs/local-mode/overview/',
     ]);
     expect(links(reference)).toEqual([
       '/docs/chart-types/list/',
@@ -371,11 +381,11 @@ describe('docs layout', () => {
   });
 
   it('lists only sections that have pages in the sidebar and the area switcher', () => {
-    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
     const sections = [...doc.querySelectorAll('nav[aria-label="Docs"] > div > p')].map((p) =>
       p.textContent?.trim(),
     );
-    expect(sections).toEqual(['Get started', 'The editor (being rewritten)']);
+    expect(sections).toEqual(['Get started', 'Add your data', 'The editor (being rewritten)']);
     const switcher = [...doc.querySelectorAll('nav[aria-label="Docs areas"] a')].map((a) =>
       a.textContent?.trim(),
     );
@@ -394,19 +404,11 @@ describe('docs layout', () => {
     );
   });
 
+  // That the frontmatter date wins over the commit date is pinned in src/lib/last-updated.test.ts.
   it('shows "Last updated" from the frontmatter date, under the article and outside the search index', () => {
-    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
     const line = doc.querySelector('article [data-last-updated]');
-    const committed = spawnSync(
-      'git',
-      ['log', '-1', '--format=%cs', '--', 'src/content/docs/get-started/introduction.mdx'],
-      { encoding: 'utf8' },
-    ).stdout.trim();
-    expect(
-      committed,
-      'the frontmatter date must differ from the git date to prove it wins',
-    ).not.toBe('2026-12-03');
-    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-03');
+    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-06');
     expect(line?.hasAttribute('data-pagefind-ignore')).toBe(true);
   });
 
@@ -706,6 +708,32 @@ describe('the whole site', () => {
     expect(notFound.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, nofollow',
     );
+  });
+});
+
+describe('Run OpenStudio release claims', () => {
+  it('names no unpublished distribution outside the plan-26 note', () => {
+    const sections = docsAreas.find((area) => area.id === 'run')?.sections.map(({ id }) => id);
+    if (!sections?.length) throw new Error('Run OpenStudio has no sections');
+    const files = htmlFiles('dist').filter((file) =>
+      sections.some((section) => file.startsWith(`docs/${section}/`)),
+    );
+    const marker =
+      "OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show docker pull instead.";
+    const problems = files.flatMap((file) => {
+      const doc = page('dist', file);
+      // GitHub [!NOTE] alerts build as aside.callout-note, with a separate title.
+      // Only the note carrying the complete marker may mention future distributions.
+      for (const note of doc.querySelectorAll('aside.callout-note')) {
+        const paragraphs = [...note.querySelectorAll('p:not(.callout-title)')];
+        if (paragraphs.some((paragraph) => textOf(paragraph) === marker)) note.remove();
+      }
+      return ['@opendata-ai/openstudio', 'ghcr.io/', 'install.sh']
+        .filter((name) => doc.documentElement.outerHTML.includes(name))
+        .map((name) => `${file}: ${name}`);
+    });
+    expect(files.length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
   });
 });
 

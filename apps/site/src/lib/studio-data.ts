@@ -2,7 +2,7 @@
  * What the landing demos read from a project or a pasted table, through core's
  * own code: the import reader the editor's paste box runs, the column types it
  * finds, the chart types core suggests for them, and a chart's title, series
- * and highlight. Changes still go through `runOperation` in studio-demo.ts; this
+ * and highlight. Changes still go through `runOperation` in studio-demo-operations.ts; this
  * module only reads. Part of the site's one seam to `@openstudio/*`.
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
@@ -13,6 +13,10 @@ import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import { type FieldType, importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { tableProject } from '@openstudio/core/new-chart';
+import { cellText, columnFormat } from '@openstudio/core/reading/cells';
+import { columnSummary } from '@openstudio/core/reading/column-summary';
+import { readColumn } from '@openstudio/core/reading/detect';
+import { formatLabel } from '@openstudio/core/reading/format-label';
 import { highlightOf } from '@openstudio/core/refine/color-controls';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { StudioProject } from './studio-demo';
@@ -83,3 +87,23 @@ export function highlightedSeries(project: StudioProject): string[] {
   const chart = chartIn(project);
   return chart ? highlightOf(chart) : [];
 }
+
+/** The editor's current column format, detection, summary and first values, read through core. */
+export function readProjectColumn(project: StudioProject, column: string) {
+  const type = project.sourceFields?.[column]?.type ?? 'text';
+  const current = columnFormat(type, project.columns?.[column]?.format);
+  const values = project.source.map((row) => row[column]);
+  const texts = values.map((value) => cellText(value, current));
+  const reading = readColumn(column, texts);
+  const nearMiss = type === 'text' ? reading.nearMiss : undefined;
+  return {
+    type,
+    texts,
+    reading,
+    label: formatLabel(current, type, nearMiss && { ...nearMiss, total: reading.total }),
+    samples: texts.filter((text) => text !== '').slice(0, 3),
+    summary: columnSummary(type, values, texts),
+  };
+}
+
+export { outlineQuery } from '@openstudio/core/opendata/query-outline';

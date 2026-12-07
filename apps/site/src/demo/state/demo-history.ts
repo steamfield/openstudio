@@ -7,12 +7,8 @@
  * own. Pure, so the refine and annotate islands and their server
  * renders share it.
  */
-import {
-  type demoContext,
-  type OperationCall,
-  runOperation,
-  type StudioProject,
-} from '../../lib/studio-demo';
+import type { OperationCall, StudioProject } from '../../lib/studio-demo';
+import { type demoContext, runOperation } from '../../lib/studio-demo-operations';
 
 /** The ids and clock a demo's operations run with, as `demoContext` makes them. */
 export type OperationContext = ReturnType<typeof demoContext>;

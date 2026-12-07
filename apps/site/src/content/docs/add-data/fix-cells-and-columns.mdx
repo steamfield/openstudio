@@ -1,0 +1,78 @@
+---
+title: Fix cells and columns
+description: Correct individual cells, clear a range and manage rows and column headings in the Data step.
+section: add-data
+order: 5
+updated: 2026-12-06
+---
+
+Correct a value or heading in **Data** without importing the whole table again. Each change has its own **Undo** step.
+
+![Step 1: Edit Visits in row 1, then press Enter to save or Escape to cancel.](../../../assets/docs-captures/fix-cells-and-columns/01-edit-cell.png)
+
+## Edit a cell or clear a range
+
+Double-click a cell, or select it and press Enter. Type the replacement value. Press Enter to keep it or Escape to cancel it. Leaving the text field also keeps the edit.
+
+In the example, changing Central's **Visits** to `12500` produces the Undo label `Edit Visits, row 1`. Escape keeps the previous value and adds no Undo step.
+
+To clear several cells, select a cell and extend the range with Shift and the arrow keys. Press Delete or Backspace. Clearing four cells produces `Clear 4 cells`; clearing one produces a label such as `Edit Visits, row 1`. The cells become empty, and the rows stay in the table.
+
+## Insert or delete a row
+
+Press the row number to open its menu. Choose **Insert row above**, **Insert row below** or **Delete row**.
+
+![Step 2: Open row 2's menu to insert a row above or below it, or delete it.](../../../assets/docs-captures/fix-cells-and-columns/02-row-menu.png)
+
+An inserted row starts empty. Its Undo label is `Add a row`. Deleting row 2 produces `Delete row 2`. Select a range spanning several rows before opening a row menu to delete them together; deleting three produces `Delete 3 rows`.
+
+## Swap rows and columns or add a column
+
+For a table entered sideways, press **Swap rows and columns** on **Data**. Each row becomes a column. The Undo label is `Swap rows and columns`.
+
+Press **Add column** to append an empty column. With three existing columns, the new heading is **Column 4** and Undo says `Add the column “Column 4”`. Rename it through its column menu, then enter its values.
+
+## Rename, hide, delete or sort a column
+
+Press a column heading to open its menu. The **Note** column below holds context about each branch and is not used to draw the bars.
+
+![Step 3: Open the Note column menu to find Rename, Hide, Delete and the sort choices.](../../../assets/docs-captures/fix-cells-and-columns/03-column-menu.png)
+
+Choose **Rename**. Enter a unique heading in **Column name**, then press **Rename**. Renaming **Note** to **Branch note** produces `Rename Note to Branch note`.
+
+![Step 4: Enter Branch note in the Rename Note dialog, then press Rename.](../../../assets/docs-captures/fix-cells-and-columns/04-rename-column.png)
+
+**Hide** keeps the column in your source data and the grid, but removes it from the chart and data offered to readers. Open its menu and choose **Show** to bring it back. **Delete** removes it from the source too. Downloaded project files retain hidden source columns, so hiding is not a way to remove sensitive data from a project you share.
+
+Under **Sort**, choose **Smallest first** or **Largest first**. Sorting changes the rows the chart uses; your source rows keep their order. Switch to **Prepared data** to see the result.
+
+| Change | Undo label from the example |
+| --- | --- |
+| Hide **Note** | `Hide Note from the chart and from readers` |
+| Show **Note** | `Show Note` |
+| Delete **Note** | `Delete the column Note` |
+| Sort **Visits** largest first | `Sort by Visits, largest first` |
+| Sort **Visits** smallest first | `Sort by Visits, smallest first` |
+
+Point at **Undo** to see its next change. The tooltip starts with `Undo:` and lowercases the label's first letter, for example "Undo: edit Visits, row 1". **Redo** restores a change you just undid until you make another change.
+
+## Inspect or download the rows
+
+Under **Data view**, choose **Source data** to edit the original rows or **Prepared data** to inspect the rows after recipe steps such as filtering, stacking and sorting. Prepared rows are read-only.
+
+Press **Download** and choose **Source data as CSV**, **Source data as JSON**, **Prepared data as CSV** or **Prepared data as JSON**. The menu lets you download either set of rows regardless of the view you have open.
+
+## If an edit is refused
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Give every column a unique, nonempty heading." | The new heading is empty or already used | Enter a different heading in **Column name** |
+| "Visits is used by the chart. Choose another field first." | You tried to hide or delete a column the chart needs | Choose another values column in **Visualize** before hiding or deleting **Visits** |
+| "Keep at least one data row." | You tried to delete all the rows | Leave one row, or import replacement data |
+| "Keep at least one column." | You tried to delete the last column | Leave one column, or import replacement data |
+| "Studio accepts up to 20,000 rows." | Inserting or pasting would take the table past 20,000 rows | Delete rows you don't need, or paste fewer, then try again |
+
+## Next
+
+- [Check how columns were read](/docs/add-data/check-columns/) explains numbers, text and dates.
+- [Shape your data](/docs/add-data/shape-your-data/) filters and summarizes the rows the chart uses.

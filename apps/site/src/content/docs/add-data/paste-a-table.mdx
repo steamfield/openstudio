@@ -1,0 +1,46 @@
+---
+title: Paste a table
+description: Replace a chart's data with rows from a spreadsheet while keeping its title, colors and notes.
+section: add-data
+order: 1
+updated: 2026-12-06
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import PasteATable from '../../../docs-demos/add-data/paste-a-table/PasteATable';
+
+You'll replace the rows in an existing chart while keeping its title, colors and notes. Open your chart in the [editor](/app/) and go to **Data**, or press Play to watch the example.
+
+<Walkthrough demo="docs/add-data/paste-a-table">
+  <PasteATable client:visible />
+</Walkthrough>
+
+## What a paste turns into
+
+Copy the cells you need from your spreadsheet, including the headings. Press **Import data** on the **Data** step and paste into **Or paste data**. Each line becomes a row, and the first row supplies the column headings. Tabs separate cells copied from a spreadsheet. Commas separate cells in CSV text.
+
+After importing, turn off **First row is header** on the **Data** step if your first row contains values instead of headings. The editor gives the columns names such as **Column 1** and **Column 2**.
+
+## Keep the design or start a new chart
+
+Choose **Replace data · keep this design** under **Import action** to update a chart you've already styled. Under **Match replacement columns**, choose which new column supplies each existing column. For example, match **Trips** to **Rides** if the heading changed. The chart keeps the name **Trips**, so its design still refers to the same column.
+
+Press **Preview your data** to replace the rows. Check them on **Data**, then go to **Visualize** to check the chart and its title. A title about last year's figures may need rewriting even though the design still fits. **Undo** takes back the replacement in one step, labeled "Replace data".
+
+Choose **Start a new chart** instead when you want a separate chart with its own design. This opens the pasted table as a new chart and leaves your existing chart in your charts.
+
+The walkthrough uses illustrative monthly ride counts. Its new table renames **Trips** to **Rides** so you can see how column matching works.
+
+## If the table won't import
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Give every column a unique, nonempty heading." | A heading is blank or repeated | Give each column its own heading in your spreadsheet, then paste again |
+| "Row 7 has 4 values and the header has 3 columns." | A row is short or has an extra separator; the message names your row and counts | Fix that row in your spreadsheet. In CSV, put quotes around a cell that contains a comma |
+| "Studio accepts up to 20,000 rows." | The table exceeds the row limit | Keep only the rows you need before pasting. See [Prepare your data before importing](/docs/add-data/prepare-your-data/) |
+
+## Next
+
+- [Check how columns were read](/docs/add-data/check-columns/) if a number or date came in as text.
+- [Upload a file](/docs/add-data/upload-a-file/) to bring in a saved spreadsheet.
+

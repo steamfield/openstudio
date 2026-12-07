@@ -1,15 +1,21 @@
 ---
-title: Docker
-description: Build the local mode image from a clone and run it with a folder of charts mounted from the host.
+title: Run it with Docker
+description: Build local mode from a clone and run it with a chart folder mounted from your computer.
 section: self-hosting
 order: 2
+updated: 2026-12-06
 ---
 
-The repository's `Dockerfile` builds an image of [local mode](/docs/local-mode/overview/): the editor and its file server, saving each chart as a file in a folder you mount. There's no published image yet, so you build it from a clone.
+Run the editor and its folder server in one container, with charts kept in a host folder mounted at `/data`. This setup answers only on this computer's loopback address.
 
-## Build the image
+> [!NOTE]
+> OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show `docker pull` instead.
 
-The Dockerfile requires `BUN_VERSION`, and the version to pass is the one in the root `package.json`'s `packageManager` field. With `jq` installed:
+## 1. Check what you need
+
+You need Docker with Compose, Git and `jq`, plus a free host port 6170. The arm64 image measured 299,107,773 bytes (about 285 MiB) on December 6, 2026; allow extra disk for build layers, dependencies and your charts. Other architectures and later builds can differ. The Dockerfile reads its required Bun version from the build argument below; you don't need Bun on the host.
+
+## 2. Build the image
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -17,39 +23,113 @@ cd openstudio
 docker build --build-arg BUN_VERSION="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)" -t openstudio:local .
 ```
 
-The build installs the workspace, builds the editor and bundles the server. The final image holds only the server, its fonts and the built editor.
+The completed build reports `naming to docker.io/library/openstudio:local`. That name is your local build. The final image holds the server, fonts and editor files and defaults to the non-root `bun` user.
 
-## Run it
+## 3. Run it with your folder
 
-Create the host folder first, then mount it at `/data`:
+Create the host folder first. Run this from any directory:
 
 ```sh
 mkdir -p "$HOME/OpenStudio"
 docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local
 ```
 
-Open `http://127.0.0.1:6170/`. Charts are written to `charts/` inside the folder, owned by your user because of `--user`, and the folder outlives the container. The container needs no writable home directory or account for that user. `OPENSTUDIO_FOLDER_LABEL` only changes how the editor and the server's start-up lines name the folder, so they show your host path instead of `/data`.
+Startup prints `OpenStudio 0.1.0, local mode`, the chart folder, the editor URL, `MCP needs --token in Docker.` and the logs path. The version changes with your clone. `--user` makes writes belong to your host user; the process needs no writable home directory. `OPENSTUDIO_FOLDER_LABEL` changes the displayed folder name, not where files are written.
 
-The image's default command is `local /data --host 0.0.0.0 --no-open`. The server listens on port `6170` inside the container, and the image's health check calls `/_studio/v1/health` on that port every 10 seconds.
+Keep `127.0.0.1` in the port mapping so other computers cannot reach it. The default container command is `local /data --host 0.0.0.0 --no-open`; that bind address is inside the container. Don't pass `--port`: the image's health check expects container port 6170. To use host port 8080 instead, change the mapping to `127.0.0.1:8080:6170` and use 8080 in the browser.
 
-## Ports and the network
+## 4. Open the editor
 
-To use another host port, change only the left side of the mapping, as in `-p 127.0.0.1:8080:6170`. Don't pass `--port`: the health check expects `6170` inside the container. The editor link the server prints uses the container's port, so replace it with yours.
+Open `http://127.0.0.1:6170/`. The first run seeds a sample chart in **Charts**. New charts save under the host folder's `charts/`; stopping or removing the container keeps them there.
 
-Keep the `127.0.0.1` binding. Publishing the port on every interface puts the server on your network, and the server's Host check doesn't stop clients that aren't browsers.
+From another terminal, check the server:
 
-## Tokens and agents
+```sh
+curl -fsS http://127.0.0.1:6170/_studio/v1/health
+```
 
-On a shared machine, start the container with `--token`. Arguments after the image name replace the default command, so give the whole command:
+For this build it returns `{"version":"0.1.0"}`. Keep the server's terminal open and press Ctrl+C to stop it before using the next command.
+
+## 5. Turn on tokens for agents
+
+Arguments after the image replace the default command, so give the complete command:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" -e OPENSTUDIO_FOLDER_LABEL="$HOME/OpenStudio" openstudio:local local /data --host 0.0.0.0 --no-open --token
 ```
 
-Open the token link from the container's output; with `-d --name studio`, read it with `docker logs studio`. The first visit sets an HttpOnly, SameSite=Strict session cookie for `127.0.0.1` and drops the token from the address. After restarting the browser, open the token link again. The cookie is named `openstudio_token_<port>` after the host port in the address, so two containers on different ports keep separate sessions. Anyone who can read the folder's token file can use it.
+Startup now prints an editor link containing `?token=` and a `claude mcp add` command with a bearer header. Open that link to set an HttpOnly, SameSite=Strict session cookie; it redirects to a clean URL. After restarting the browser, use the printed link again. Anyone who can read `.openstudio/token` can use that secret.
 
-The MCP endpoint at `/mcp`, which agents connect to, is on in Docker only when the container starts with `--token`. [Working with an agent](/docs/agents/connect-an-agent/) covers connecting one.
+Docker enables `/mcp` only with `--token`. Connect an agent with the settings on [Connect an agent](/docs/agents/connect-an-agent/). Stop this container before starting Compose on the same folder and port.
 
-## Update
+## 6. Run with Compose
 
-Pull the repository and build the image again. The charts live in the mounted folder, so a new container picks them up.
+Save this as `compose.yaml` in an empty directory. It uses the local image you built; no Compose file is supplied in the repository.
+
+```yaml title="compose.yaml"
+services:
+  studio:
+    image: openstudio:local
+    user: "${STUDIO_UID}:${STUDIO_GID}"
+    ports:
+      - "127.0.0.1:6170:6170"
+    volumes:
+      - "${HOME}/OpenStudio:/data"
+    environment:
+      OPENSTUDIO_FOLDER_LABEL: "${HOME}/OpenStudio"
+    command: ["local", "/data", "--host", "0.0.0.0", "--no-open", "--token"]
+```
+
+From that directory:
+
+```sh
+export STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
+mkdir -p "$HOME/OpenStudio"
+docker compose up -d --wait
+docker compose logs studio
+curl -fsS http://127.0.0.1:6170/_studio/v1/health
+```
+
+Compose reports the container `Healthy`. The log contains the token editor link, and the health response is `{"version":"0.1.0"}` for this build. Keep the exported ids in the shell where you run later Compose commands. The image's inherited health check probes every 10 seconds.
+
+## 7. Back up and update
+
+Stop the container and copy the host folder, including `.openstudio/`, before upgrading. From the Compose directory:
+
+```sh
+docker compose down
+```
+
+From the source clone, fetch your chosen upstream changes and rebuild:
+
+```sh
+git pull --ff-only
+docker build --build-arg BUN_VERSION="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)" -t openstudio:local .
+```
+
+Return to the Compose directory:
+
+```sh
+docker compose up -d --force-recreate --wait
+```
+
+The new container reads the existing mounted charts. For the foreground `docker run` setup, stop with Ctrl+C and repeat its complete command after rebuilding instead.
+
+## 8. Know the limits
+
+The `hostGuard` accepts only loopback Host names and returns HTTP 421 for a domain, so this image can't sit behind your public domain yet. Publishing on every host interface is unsafe: a non-browser client can supply a loopback Host header. Keep the documented host-side binding.
+
+There are no accounts, roles or shared editing sessions. The token is one shared secret. Themes and uploaded fonts stay in each browser rather than the volume.
+
+## If something goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Cannot write to /data. Choose a folder you can write to.” | Host folder is not writable by the container's user | Create the folder and use the shown `--user` or Compose ids. |
+| HTTP 404 on `/mcp` | Container lacks `--token` | Recreate it with the full token command. |
+| HTTP 421 | Host header names a domain | Use the loopback URL. |
+
+## Next
+
+- [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/)
+- [Security model](/docs/local-mode/security-model/)

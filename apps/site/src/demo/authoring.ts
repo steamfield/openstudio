@@ -13,6 +13,7 @@ export {
   type DemoTiming,
   drag,
   dropFile,
+  hover,
   move,
   paste,
   type StepOptions,

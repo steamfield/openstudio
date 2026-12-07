@@ -1,3 +1,5 @@
+import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,6 +14,22 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
+import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { performCheckColumns } from './docs-demo-check-columns';
+import {
+  FIND_PUBLIC_DATA_ID,
+  FIND_PUBLIC_DATA_SCRIPT,
+} from '../../apps/site/src/test/docs-demo-scripts';
+import { performFindPublicData, seedFindPublicData } from './docs-demo-find-public-data';
+import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { seedShapeChapter } from './docs-demo-shape-your-data';
+import {
+  PASTE_TABLE_ID,
+  PASTE_TABLE_SCRIPT,
+  PASTE_TABLE_TSV,
+  PASTE_TABLE_START_MODULE,
+  seedPasteTable,
+} from './docs-demo-paste-a-table';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -28,6 +46,21 @@ export type DriftDemo = {
   script: readonly DemoChapter[];
   /** What a checkpoint's `paste` value stands for. */
   pasted: Readonly<Record<string, string>>;
+  /**
+   * The module, relative to apps/site/src and without extension, whose `start()` returns the
+   * walkthrough's start project. A checkpoint's calls run from it to make the seeded chart.
+   */
+  startModule?: string;
+  /**
+   * Opens the editor in the state `chapter` starts in, for a walkthrough the default seeding can't
+   * reach (a file upload, a dialog left open). Replaces the default seeding when present.
+   */
+  seed?: (page: Page, chapter: DemoChapter) => Promise<void>;
+  /**
+   * Does what the script does at `step` when the default can't (a file drop, a hover). Returns
+   * false to leave the step to the default.
+   */
+  perform?: (page: Page, step: DemoStep, locator: Locator) => Promise<boolean>;
 };
 
 /** The chart id the editor gives a migrated draft, which is how a seeded project opens. */
@@ -40,6 +73,43 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     id: FIRST_CHART_ID,
     script: FIRST_CHART_SCRIPT,
     pasted: { sample: FIRST_CHART_TSV },
+    startModule: 'docs-demos/get-started/first-chart-project',
+  },
+  {
+    id: CHECK_COLUMNS_ID,
+    script: CHECK_COLUMNS_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/check-columns/check-columns-project',
+    perform: performCheckColumns,
+  },
+  {
+    id: FIND_PUBLIC_DATA_ID,
+    script: FIND_PUBLIC_DATA_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/find-public-data/find-public-data-project',
+    seed: seedFindPublicData,
+    perform: performFindPublicData,
+  },
+  {
+    id: SHAPE_ID,
+    script: SHAPE_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/shape-your-data/shape-your-data-project',
+    seed: seedShapeChapter,
+  },
+  {
+    id: PASTE_TABLE_ID,
+    script: PASTE_TABLE_SCRIPT,
+    pasted: { sample: PASTE_TABLE_TSV },
+    startModule: PASTE_TABLE_START_MODULE,
+    seed: seedPasteTable,
+  },
+  {
+    id: UPLOAD_FILE_ID,
+    script: UPLOAD_FILE_SCRIPT,
+    pasted: {},
+    seed: seedUploadFile,
+    perform: performUploadFile,
   },
 ];
 
@@ -82,7 +152,8 @@ function chartHash(ui: Readonly<Record<string, string>>): string {
  */
 const PROJECT_SCRIPT = `
 import { projectAtCalls } from ${JSON.stringify(path.join(SITE_SRC, 'test/docs-demo-project'))};
-console.log(JSON.stringify(projectAtCalls(JSON.parse(process.argv[1]))));
+const { start } = await import(process.argv[2]);
+console.log(JSON.stringify(projectAtCalls(start(), JSON.parse(process.argv[1]))));
 `;
 
 /** The seeded draft's JSON text and the title the library shows for it. */
@@ -90,17 +161,18 @@ type SeededProject = { json: string; title: string };
 
 /**
  * The project the checkpoint's calls make from the walkthrough's start project.
- * @throws When `demoId` is not W1 (its start project is the only one wired here), or the seed
- * script fails, times out or prints something other than `{ project, title }`.
+ * @throws When the demo names no `startModule`, or the seed script fails, times out or prints
+ * something other than `{ project, title }`.
  */
-function projectAt(demoId: string, calls: DemoChapter['checkpoint']['calls']): SeededProject {
-  if (demoId !== FIRST_CHART_ID)
-    throw new Error(`No start project is wired for the walkthrough "${demoId}". Add it to projectAt in e2e/support/docs-demos.ts.`);
+function projectAt(demo: DriftDemo, calls: DemoChapter['checkpoint']['calls']): SeededProject {
+  const demoId = demo.id;
+  if (!demo.startModule)
+    throw new Error(`No start project is wired for the walkthrough "${demoId}". Set its startModule in DRIFT_DEMOS in e2e/support/docs-demos.ts.`);
   const failure = (reason: string) =>
     new Error(`Seeding "${demoId}" with the calls ${JSON.stringify(calls)} failed: ${reason}`);
   let output: string;
   try {
-    output = execFileSync('bun', ['-e', PROJECT_SCRIPT, JSON.stringify(calls)], {
+    output = execFileSync('bun', ['-e', PROJECT_SCRIPT, JSON.stringify(calls), path.join(SITE_SRC, demo.startModule)], {
       encoding: 'utf8',
       timeout: 30_000,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -126,6 +198,10 @@ function projectAt(demoId: string, calls: DemoChapter['checkpoint']['calls']): S
  * @throws When the checkpoint's calls refuse on the start project, or `paste` names no text.
  */
 export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChapter): Promise<void> {
+  if (demo.seed) {
+    await demo.seed(page, chapter);
+    return;
+  }
   const { calls, ui = {} } = chapter.checkpoint;
   if (ui.step === 'charts') {
     await page.goto('./#/');
@@ -144,7 +220,7 @@ export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChap
     }
     return;
   }
-  const seeded = projectAt(demo.id, calls);
+  const seeded = projectAt(demo, calls);
   await seedLegacyDraft(page, seeded.json);
   // The draft becomes the chart "legacy-draft" when the library first loads; a chart hash on that
   // first load would find nothing yet.
@@ -206,7 +282,7 @@ export async function expectTargets(
       locator.first(),
       `${demo.id}, chapter ${index + 1}: the editor has no ${describeTarget(step.target)}. Update the demo's script or lookalike to the editor's label.`,
     ).toBeAttached();
-    await perform(step, locator);
+    if (!(await demo.perform?.(page, step, locator))) await perform(step, locator);
   }
 }
 

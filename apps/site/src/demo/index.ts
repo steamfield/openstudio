@@ -32,6 +32,7 @@ export {
   describeTarget,
   drag,
   dropFile,
+  hover,
   move,
   paste,
   settle,
@@ -94,11 +95,20 @@ export {
 // Site-written editor lookalikes.
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
+export { ColumnHeader, type ColumnHeaderProps } from './editor-look/ColumnHeader';
+export { ColumnNotice } from './editor-look/ColumnNotice';
+export { DatasetDetail, type DatasetDetailProps } from './editor-look/DatasetDetail';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
+export { Dropzone, type DropzoneProps } from './editor-look/Dropzone';
+export { FilterDialog, type FilterDialogProps, type FilterDraft } from './editor-look/FilterDialog';
+export { ImportDialog, type ImportDialogProps } from './editor-look/ImportDialog';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
 export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
+export { RecipeList, type RecipeListProps } from './editor-look/RecipeList';
+export { SearchPanel, type SearchPanelProps } from './editor-look/SearchPanel';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
+export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
   NOTHING_TO_UNDO,
@@ -106,6 +116,7 @@ export {
   type UndoButtonProps,
   undoText,
 } from './editor-look/UndoButton';
+export { WalkthroughHistoryButton } from './editor-look/WalkthroughHistoryButton';
 export type { DemoCaption } from './player/caption';
 export { watchReaderInput } from './player/controller';
 export type { StepOptions } from './player/script';

@@ -7,6 +7,32 @@ export type { DemoChapter, DemoStep, DemoTarget } from '../demo/authoring';
 export { chapter, click } from '../demo/authoring';
 export { demoEntries } from '../demo/registry';
 export {
+  CHECK_COLUMNS_ID,
+  CHECK_COLUMNS_SCRIPT,
+} from '../docs-demos/add-data/check-columns/check-columns';
+export {
+  FIND_PUBLIC_DATA_ID,
+  FIND_PUBLIC_DATA_SCRIPT,
+} from '../docs-demos/add-data/find-public-data/find-public-data';
+export {
+  DATASET,
+  PROPOSAL,
+  QUERY,
+  RECORDING,
+  REQUEST,
+  RESULT,
+} from '../docs-demos/add-data/find-public-data/fixture';
+export {
+  PASTE_TABLE_ID,
+  PASTE_TABLE_SCRIPT,
+  PASTE_TABLE_TSV,
+} from '../docs-demos/add-data/paste-a-table/paste-a-table';
+export { SHAPE_ID, SHAPE_SCRIPT } from '../docs-demos/add-data/shape-your-data/shape-your-data';
+export {
+  UPLOAD_FILE_ID,
+  UPLOAD_FILE_SCRIPT,
+} from '../docs-demos/add-data/upload-a-file/upload-a-file';
+export {
   FIRST_CHART_ID,
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,

@@ -3,7 +3,7 @@ import { SEARCH_AREAS, SEARCH_UNAVAILABLE } from '../src/lib/search-index';
 import { pageViolations } from './axe';
 import { test } from './test';
 
-const DOC = '/docs/get-started/introduction/';
+const DOC = '/docs/get-started/what-openstudio-is/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
 
 /** The header's Search button. It stays hidden until search.ts wires it, so a wait for it is a wait for that. */

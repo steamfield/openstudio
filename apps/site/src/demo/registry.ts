@@ -71,6 +71,37 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'FirstChart',
     meta: async () => (await import('../docs-demos/get-started/first-chart')).meta,
   },
+  {
+    id: 'docs/add-data/check-columns',
+    kind: 'walkthrough',
+    island: 'CheckColumns',
+    meta: async () => (await import('../docs-demos/add-data/check-columns/check-columns')).meta,
+  },
+  {
+    id: 'docs/add-data/find-public-data',
+    kind: 'walkthrough',
+    island: 'FindPublicData',
+    meta: async () =>
+      (await import('../docs-demos/add-data/find-public-data/find-public-data')).meta,
+  },
+  {
+    id: 'docs/add-data/shape-your-data',
+    kind: 'walkthrough',
+    island: 'ShapeYourData',
+    meta: async () => (await import('../docs-demos/add-data/shape-your-data/shape-your-data')).meta,
+  },
+  {
+    id: 'docs/add-data/paste-a-table',
+    kind: 'walkthrough',
+    island: 'PasteATable',
+    meta: async () => (await import('../docs-demos/add-data/paste-a-table/paste-a-table')).meta,
+  },
+  {
+    id: 'docs/add-data/upload-a-file',
+    kind: 'walkthrough',
+    island: 'UploadAFile',
+    meta: async () => (await import('../docs-demos/add-data/upload-a-file/upload-a-file')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

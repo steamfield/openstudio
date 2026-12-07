@@ -47,8 +47,8 @@ Starts in the editor's Data step on an existing chart. The paste replaces the da
 | --- | --- | --- | --- |
 | 1 | In the **Data** step, press **Import data**. | `button "Import data"` | none |
 | 2 | Paste your table into **Or paste data**. | `textbox "Or paste data"` (`paste`) | none |
-| 3 | Choose **Replace data · keep this design** to keep your colors, notes and title. | `select "Import action"`, `option "Replace data · keep this design"` | none |
-| 4 | Match each column the chart uses to a column in the new table. | `select "<field>"` (one per existing field), `option "<column>"` | none |
+| 3 | Choose **Replace data · keep this design** to keep your colors, notes and title. | `button "Start a new chart Import action"`, `option "Replace data · keep this design"` | none |
+| 4 | Match each column the chart uses to a column in the new table. | `button "Month Month"`, `button "Pass Pass"`, `button "Choose replacement column Trips"`; options `Month`, `Pass`, `Rides` (after matching, the last button is `Rides Trips`) | none |
 | 5 | Press **Preview your data**. The grid shows the new rows. | `button "Preview your data"` | `data.replaceData`: `Replace data` |
 | 6 | Check the chart in **Visualize**. Undo brings back the old data in one step. | `link "Visualize"` | none |
 
@@ -83,16 +83,16 @@ The page says the assistant needs a provider connection, and links "Ask the assi
 
 ### W5 Check how columns were read (`add-data/check-columns`)
 
-Starts on Data with a table holding a mixed column ("2023", "2024", "n/a"). Six chapters.
+Starts on Data with Year (2023, 2024, 2025, read as dates) and Visitors (120, 150, "unknown"). Visitors is text because row 3 holds "unknown". Six chapters.
 
 | # | Caption | Targets | Operation, Undo label |
 | --- | --- | --- | --- |
-| 1 | Each column header shows how the editor read it: text, number or date. | `hover` on `button /^Year column/` | none |
-| 2 | Rest the pointer on a header to see its values, missing count and first rows. | (hover card shows) | none |
-| 3 | A notice says when a column has mixed values and which row holds the odd one. | none | none |
-| 4 | Press **Read as number, leave row 3 empty** to read it as numbers anyway. | `button "Read as number, leave row 3 empty"` | `data.setColumnType`: `Read <col> as number and leave 1 value empty` (exact form from `C/operations/column-type.ts:186-192`) |
-| 5 | Or open the column menu and pick **Read as** › **Date**. | `button "<col> column, … Open column menu"`, `menuitem "Date"` | `data.setColumnType`: `Read <col> as date` |
-| 6 | Undo takes a reading back. | `button /^Undo\b/` | none |
+| 1 | Point at **Year** to check how your column was read: text, number or date. | `hover` on `button "Year column, Date, as YYYY. Open column menu"` | none |
+| 2 | Rest your pointer on **Visitors** to see its values, missing count and first values. | `hover` on `button "Visitors column, Text, 2 of 3 look like numbers. Open column menu"` | none |
+| 3 | Read the mixed-values notice to find the row holding the odd value. | none | none |
+| 4 | Press **Read as number, leave row 3 empty** to use the visitor counts as numbers. | `button "Read as number, leave row 3 empty"` | `data.setColumnType`: `Read Visitors as number and leave 1 value empty` |
+| 5 | Open the **Year** column menu and choose **Number** under **Read as** to use the years as numbers. | `button "Year column, Date, as YYYY. Open column menu"`, `menuitem "Number"` | `data.setColumnType`: `Read Year as number` |
+| 6 | Press **Undo** to take back the number reading and return **Year** to dates. | `button "Undo"` | Undo takes back `Read Year as number`; its next description is `Read Visitors as number and leave 1 value empty` |
 
 Needs the `hover` player step (added in phase 5).
 
@@ -103,13 +103,13 @@ Six chapters. Summaries by period and calculated columns have no Data-step contr
 | # | Caption | Targets | Operation, Undo label |
 | --- | --- | --- | --- |
 | 1 | In the **Data** step, press **Filter rows**. | `button "Filter rows"` | none |
-| 2 | Choose a column. | `select "Column"`, `option "<col>"` | none |
-| 3 | Choose a comparison, such as **is at least**. | `select "Comparison"`, `option "is at least"` | none |
+| 2 | Choose a column. | `button "Choose a column Column"`, `option "Trips"` (the chosen trigger is `Trips Column`) | none |
+| 3 | Choose a comparison, such as **is at least**. | `button "is Comparison"`, `option "is at least"` (the chosen trigger is `is at least Comparison`) | none |
 | 4 | Type the value. | `textbox "Value"` | none |
 | 5 | Press **Apply filter**. The source rows aren't changed; the filter is a step in the recipe. | `button "Apply filter"` | `recipe.setFilter`: `Filter rows: <Col> ≥ <value>` |
 | 6 | Remove the step from **Recipe** to get every row back. | `button /^Recipe/`, `button "Remove “<step>”"` | `recipe.removeStep`: `Remove the step “<step>”` |
 
-**W6b Summarize by month, add a calculated column (transcript).** A transcript demo on the agents engine. The reader asks "Show the monthly total" and then "Add a column with the share of the total". The reply's "What changed" list shows `Summarize: Sum of <field> by <groups> and Month` and `Add the step “<step>”`. Undo names `Assistant: <first change's label>` (`C/assistant/labels.ts`). The page says plainly that these two are done through the assistant or an agent today.
+**W6b Summarize by month, add a calculated column (transcript).** A transcript demo on the agents engine. The reader asks "Show the monthly total" and then "Add a column with the share of the total". The reply's "What changed" list shows `Summarize: sum of Trips by Date (month)` and `Add the step “<step>”`. Undo names `Assistant: <first change's label>` (`C/assistant/labels.ts`). The page says plainly that these two are done through the assistant or an agent today.
 
 ## Phase 6
 

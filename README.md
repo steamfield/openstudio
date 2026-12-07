@@ -30,7 +30,15 @@ Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project
 
 ## Local mode
 
-Run `bunx @opendata-ai/openstudio local` to save charts in `~/OpenStudio` as files.
+Save charts in `~/OpenStudio` as files with Bun 1.4.2 and Node.js 24, building from a clone:
+
+```sh
+git clone https://github.com/steamfield/openstudio.git
+cd openstudio
+bun install --frozen-lockfile
+bun run --cwd apps/api build
+bun apps/api/dist/main.js local
+```
 See [local mode](docs/local-mode.md) for installation, Docker and shared-machine access.
 
 ## Develop

@@ -1,15 +1,16 @@
 ---
-title: Hosting the static build
-description: Build the editor from a clone and serve its folder from any static host. There's no server or database to run.
+title: Host the static build
+description: Build the editor from a clone and serve it over HTTPS with response headers.
 section: self-hosting
 order: 1
+updated: 2026-12-06
 ---
 
-The editor builds to one folder of static files, `apps/web/dist/`, and runs in the browser. Any host that serves files over HTTPS can run it.
+Serve the editor from `apps/web/dist/` on your own HTTPS origin. It runs in each reader's browser, with charts saved in that browser; there is no application server or database.
 
-## Build it
+## 1. Build it
 
-You need Bun, at the version in the `packageManager` field of the root `package.json`. If Node.js isn't installed, `bun run` runs the build's `node` step with Bun instead.
+Use Bun 1.4.2, the root `package.json`'s `packageManager` version, and Node.js 24. You also need Git; the header conversion below uses Python 3.
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -18,56 +19,144 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-Upload all of `apps/web/dist/`. Besides `index.html` and `assets/`, it holds the font licenses and two sign-in callback pages, `opendata-callback.html` and `openrouter-callback.html`.
+A successful run reports `built` and writes `apps/web/dist/`. Upload the whole folder, including `assets/`, font licenses, `opendata-callback.html` and `openrouter-callback.html`.
 
-`bun run preview` serves the build at `http://127.0.0.1:6008/` so you can try it before uploading.
+## 2. Send the policy as a header
 
-## Serve it
-
-Serve `apps/web/dist/` over HTTPS. The files in `assets/` have content hashes in their names, so cache them as long as you like. Have browsers revalidate the HTML files so people get a new deploy when you ship one.
-
-The folder includes a `_headers` file for Cloudflare Workers static assets. If your host doesn't read that file, set these three response headers in its configuration:
+The build puts this Content Security Policy (CSP) in every HTML entry as a meta tag:
 
 ```text
-X-Content-Type-Options: nosniff
-X-Frame-Options: SAMEORIGIN
-Referrer-Policy: strict-origin-when-cross-origin
+script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'
 ```
 
-You don't need to set a script policy. Each built HTML file carries one as a `Content-Security-Policy` meta tag.
+Send it as a `Content-Security-Policy` response header with the host examples below. After setting the header, remove the meta policy from the deploy copy so there is one place to change it. From the clone root:
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+import re
+for path in Path('apps/web/dist').glob('*.html'):
+    text = path.read_text()
+    text, count = re.subn(r'<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*"\s*/?>', '', text, flags=re.I)
+    if count != 1:
+        raise SystemExit(f'Expected one CSP meta tag in {path}, found {count}')
+    path.write_text(text)
+    print(f'Removed CSP meta tag: {path}')
+PYTHON
+```
+
+It prints `Removed CSP meta tag:` for the three HTML entries. Repeat after every build. The worker rule permits the blob worker used to download an embed. Avoid a restrictive `connect-src` unless you also allow the services authors use for their own assistant keys and sign-in.
+
+These examples match the editor's `nosniff`, `SAMEORIGIN` and `strict-origin-when-cross-origin` headers. The combined project website uses `DENY` for its own pages and replaces it with `SAMEORIGIN` under `/app/`; don't copy the website's framing rule over the editor. That combined deploy also sets `X-Robots-Tag: noindex` for `/app/*`.
+
+## 3. Configure your host
+
+### nginx
+
+Put the deploy copy at `/srv/openstudio`. Include this server block in nginx's HTTP configuration. Terminate HTTPS at your existing proxy, or add your certificate settings to the block.
+
+```nginx
+server {
+    listen 80;
+    server_name _;
+    root /srv/openstudio;
+    include /etc/nginx/mime.types;
+    index index.html;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" always;
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+```
+
+### Caddy
+
+Put the deploy copy at `/srv/openstudio`. This block uses HTTP for a local check; replace `:80` with your editor's hostname for Caddy's automatic HTTPS in production.
+
+```caddyfile
+:80 {
+    root * /srv/openstudio
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+        Cache-Control no-cache
+        Content-Security-Policy "script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+    file_server
+}
+```
+
+### Netlify
+
+Replace the deploy copy's `_headers` with this file. Set Netlify's publish directory to that copy of `apps/web/dist/`.
+
+```text title="_headers"
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: no-cache
+  Content-Security-Policy: script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'
+```
+
+### Cloudflare Pages
+
+Use the same `_headers` file above at the root of the uploaded folder. For Pages, also add an explicit `404.html` to stop its automatic SPA fallback from answering a missing script with HTML. Keep the content of your own 404 page in that file.
+
+The hosted deploy at studio.steamfield.io is a Cloudflare Workers static-assets deploy, not Pages: its assembly step copies the editor into `/app/` and omits the editor's `_headers`. It reads only the root website `_headers`, whose editor rules match `/app/*`. A Pages upload of the editor alone reads the file shown here at its own root.
+
+### S3 with CloudFront
+
+Use a private S3 bucket with CloudFront origin access control and upload the deploy copy. Set `index.html` as the distribution's default root object. An S3 object called `_headers` has no configuration effect.
+
+Create a CloudFront response headers policy with these settings, and attach it to the cache behavior serving the editor:
+
+| Policy setting | Value | Override origin |
+| --- | --- | --- |
+| Content security policy | The CSP above | Yes |
+| Content type options | `nosniff` | Yes |
+| Frame options | `SAMEORIGIN` | Yes |
+| Referrer policy | `strict-origin-when-cross-origin` | Yes |
+| Custom header `Cache-Control` | `no-cache` | Yes |
+
+Use the managed `CachingDisabled` cache policy for this conservative setup. A response headers policy changes what the browser receives; it doesn't control CloudFront's own object cache. Don't map missing assets to `index.html`. If you later enable edge caching, invalidate changed HTML on each deploy and keep its minimum TTL at zero.
 
 ## Serve it under a path
 
-The build loads its scripts, styles and fonts by relative URL, so the same folder works at the root of a host or under a path such as `https://example.org/charts/`.
-
-By default the meta tag allows `script-src 'self'`, which is any script on the host. If the editor shares its host with other pages, build with `STUDIO_CSP_SCRIPT_SRC` set to the editor's address so only scripts from its folder run:
+Assets use relative URLs, so the editor can live at `https://example.org/charts/`. Narrow its script source to that path when building:
 
 ```sh
 STUDIO_CSP_SCRIPT_SRC=https://example.org/charts/ bun run build
 ```
 
-The value must be `'self'` or an absolute `http` or `https` URL ending in `/`. Any other value stops the build with an error naming it.
+Then repeat the meta-removal step and change the response CSP's `script-src` and `worker-src` sources from `'self'` to `https://example.org/charts/`. Keep `blob:` in `worker-src` and `base-uri 'self'`. Scope the host's editor rules to `/charts/` and its files. The source must be `'self'` or an absolute HTTP(S) URL ending in `/`.
 
-## Give it a host of its own
+## Cache without keeping an old entry point
 
-Serve the editor from a host that serves nothing else. Browser storage is shared by every page on an origin (scheme, host and port), so any script on that host can read what the editor stores, including the API keys people ask it to remember. It stores one key per model provider (OpenRouter, OpenAI, Anthropic, Google Gemini or a custom endpoint) and one for OpenData.
+The examples use `Cache-Control: no-cache`, which permits storage but requires revalidation, for HTML and assets. This follows the editor's own deploy: even `assets/` revalidates, and a missing path must return a missing-file response. Never cache an HTML fallback as a script.
 
-The editor detects one shared host by name: on a `*.github.io` address, where every project site of an account shares an origin, it won't remember keys and keeps them for the open tab only. It can't detect any other shared host.
+If your host guarantees 404 for missing files, content-hashed assets can instead use `public, max-age=31536000, immutable`. HTML, callback pages and unhashed files must still revalidate. In the combined site deploy, only `/_astro/*` gets that immutable rule; the editor's `/app/assets/` does not.
 
-OpenData sign-in needs the editor on HTTPS, or on `localhost` or `127.0.0.1`.
+## Give the editor its own origin
 
-## What each browser keeps
+Every page on an origin (scheme, host and port) shares browser storage access. A script on another page of the editor's origin can read chart data and remembered service keys, even though keys are stored encrypted. Use a dedicated origin rather than a path on a site with unrelated scripts. A path-restricted CSP doesn't separate storage.
 
-Everything people make stays in their browser's IndexedDB, under your editor's origin:
+On `*.github.io`, the editor refuses **Remember on this device** and keeps keys for the open tab, because projects under one account share an origin. Other shared hosts aren't detected. OpenData sign-in needs HTTPS, `localhost` or `127.0.0.1`.
 
-| Database | What it holds |
-| --- | --- |
-| `openstudio` | The chart library |
-| `openstudio-themes` | Their themes |
-| `openstudio-keys` | Remembered service keys, encrypted |
+## If something goes wrong
 
-On the first save the editor asks the browser for persistent storage, which makes the browser less likely to evict the library. Clearing site data still deletes it, and a private window or a different browser can't see it. If IndexedDB can't open, the editor keeps charts in memory only and warns that they'll be lost.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| CSP script refusal in the browser console | Header source differs from the build's path | Align both policies and redeploy all assets. |
+| Scripts receive HTML | Host uses an index fallback for missing assets | Return 404 instead. |
+| Charts disappear on a new hostname | Browser storage belongs to the old origin | Use **Back up all** there, then **Import projects** on the new origin. |
 
-If you move the editor to a new address, charts made at the old one don't follow. Use Back up all in the library at the old address, then Import projects with that zip at the new one.
+## Next
 
-To keep charts as files in a folder that people or agents share, run [local mode](/docs/local-mode/overview/) instead.
+- [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/)
+- [Troubleshooting](/docs/configuration/troubleshooting/)

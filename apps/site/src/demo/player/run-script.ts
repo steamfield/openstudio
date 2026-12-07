@@ -12,6 +12,8 @@
  *   or download follows; any other side effect is the island's to skip while
  *   `playing`. While pressed the control carries `data-demo-pressed`, for its
  *   pressed look.
+ * - hover travels, dispatches mouse and pointer entry events, holds on the pausable
+ *   clock, then dispatches exit events, including when playback is cancelled.
  * - paste and dropFile travel and press without clicking or dispatching DOM
  *   paste/drop events, then hand the complete text or file to the island.
  * - typing hands the island the text typed so far, one character at a time;
@@ -175,6 +177,22 @@ async function playStep(
     case 'move':
       await reach(scripted.target, timing, context);
       return;
+    case 'hover': {
+      const element = await reach(scripted.target, timing, context);
+      element.dispatchEvent(
+        new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
+      );
+      element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
+      try {
+        await clock.delay(scripted.ms, signal);
+      } finally {
+        element.dispatchEvent(
+          new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }),
+        );
+        element.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window }));
+      }
+      return;
+    }
     case 'paste':
     case 'dropFile':
     case 'click': {

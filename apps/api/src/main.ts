@@ -93,21 +93,19 @@ function parseHost(host: string, docker: string | undefined): string {
   return host;
 }
 
+/** The options `openstudio local` accepts. The configuration reference documents each one but `dev-proxy`. */
+export const LOCAL_OPTIONS = {
+  port: { type: 'string' },
+  'no-open': { type: 'boolean' },
+  token: { type: 'boolean' },
+  host: { type: 'string' },
+  'dev-proxy': { type: 'string' },
+  'log-level': { type: 'string' },
+  'log-mcp-args': { type: 'boolean' },
+} as const;
+
 function localOptions(args: string[]) {
-  return parseArgs({
-    args,
-    allowPositionals: true,
-    strict: true,
-    options: {
-      port: { type: 'string' },
-      'no-open': { type: 'boolean' },
-      token: { type: 'boolean' },
-      host: { type: 'string' },
-      'dev-proxy': { type: 'string' },
-      'log-level': { type: 'string' },
-      'log-mcp-args': { type: 'boolean' },
-    },
-  });
+  return parseArgs({ args, allowPositionals: true, strict: true, options: LOCAL_OPTIONS });
 }
 
 function logOptions(values: { 'log-level'?: string; 'log-mcp-args'?: boolean }) {
