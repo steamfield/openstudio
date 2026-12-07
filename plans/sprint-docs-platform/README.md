@@ -56,16 +56,19 @@ Checkpoint: 40% (36 min)
 
 Demo: open http://localhost:4321/docs/get-started/make-your-first-chart/ after build+preview; press Play, jump to step 5, step Back; `.md` export lists the seven steps; `bun run test:e2e -- docs-demo-labels` passes.
 Depends on: phase 1
+Scaffold: 4232216a94723b01d02b8c5b7500f8598d5024fd
 Checkpoint: 75% (68 min)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/site/src/docs-demos/get-started/FirstChart.tsx, apps/site/src/components/docs/Walkthrough.astro, apps/site/src/content/docs/get-started/make-your-first-chart.mdx, apps/site/tests/walkthrough-build.test.ts, apps/site/e2e/site.spec.ts | opus | pending | | W1 page builds and passes build, axe and describeDemo |
 | b | M | e2e/docs-demo-labels.spec.ts, e2e/support/docs-demos.ts, AGENTS.md | sonnet | pending | | drift spec passes and its self-test fails on a renamed target |
-| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | pending | | markdown unit and build tests pass |
+| c | M | apps/site/src/lib/mdx-markdown.ts, apps/site/src/lib/mdx-markdown.test.ts, apps/site/src/lib/walkthrough-markdown.ts, apps/site/src/lib/docs.ts, apps/site/tests/walkthrough-markdown.test.ts, apps/site/src/pages/llms.txt.ts, apps/site/src/pages/llms-full.txt.ts | opus | running | sprint/docs-platform-2c | markdown unit and build tests pass |
 
 
 ## Log
+
+- 2/c started early from 4232216a, before phase 1 finished: it only needs lane a's docs.ts (merged) and the DemoMeta shape.
 
 - Riley, 2026-12-06: time spent on design mocks (the DocsWalkthrough board and its review) does not count toward the 90-minute clock; subtract it when measuring checkpoints.
 - Riley, 2026-12-06: over 90 percent of docs traffic is desktop or agents. Phone layouts of docs pages must work but get less polish than the landing's phone layout. Agents matter more than phones: the Markdown export and llms.txt are a first-class entry point (lane 2/c).
