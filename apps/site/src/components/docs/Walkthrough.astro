@@ -97,6 +97,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
       drawsChart: (index) => index >= 1,
     };
   },
+  'docs/make-the-chart/tables': async () => {
+    const w11 = await import('../../docs-demos/make-the-chart/tables/tables-script');
+    const { start } = await import('../../docs-demos/make-the-chart/tables/tables-project');
+    return { id: w11.TABLES_ID, start: start(), chapters: w11.TABLES_SCRIPT, endCalls: w11.TABLES_END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;

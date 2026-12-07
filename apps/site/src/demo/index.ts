@@ -114,6 +114,7 @@ export {
   type SelectRowProps,
 } from './editor-look/SelectRow';
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
+export { ShowAsRow, type ShowAsRowProps } from './editor-look/ShowAsRow';
 export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
