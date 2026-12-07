@@ -1,6 +1,6 @@
 # 27 Docs for two readers, and a shared demo kit
 
-> **Status:** IN PROGRESS. Planned 2026-12-05 and reviewed by ce:devils-advocate (see Review notes); phases 1 to 5 built 2026-12-06.
+> **Status:** IN PROGRESS. Planned 2026-12-05 and reviewed by ce:devils-advocate (see Review notes); phases 1 to 5 built 2026-12-06, phases 6 and 7 built 2026-12-07; the five-tester session is still to run.
 > **Author:** Riley Hilliard, drafted with Claude
 > **Date:** 2026-12-05
 > **Product plan:** this file. **Technical RFC:** the phase documents below (no separate `technical/27`). **Execution plan:** not written; each phase document is the input to its own `ce:deliver` plan. **Design boards:** `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (phase 3, not drawn yet).
@@ -16,13 +16,20 @@ Phases 4 and 5 built 2026-12-06 on `sprint/docs-setup-and-data` (sprint log: [..
 
 Still open from phase 3: re-measuring the walkthrough's pinned panel height when the window crosses a layout breakpoint (`useTallestPanel` in `WalkthroughIsland.tsx` measures once at hydration); docs table cells render a space before commas and periods; pasting a wide table makes a one-series line chart that Highlight refuses (the docs now point at **Stack columns into series**); the editor's Undo and Redo buttons move focus on press.
 
-Next: phase 6 ([05-product-docs.md](05-product-docs.md), W7 to W14), then the five-tester session, then phase 7.
+Phases 6 and 7 built 2026-12-07 on `sprint/docs-chart-style-share` (sprint log: [../sprint-docs-chart-style-share/README.md](../sprint-docs-chart-style-share/README.md)), as Codex lanes reviewed by opus:
+
+- Phase 6: Choose a chart type (W7), Highlight and color (W8), Axes, labels and sorting (W9), Notes and text (W10), Make a table (W11), Use a theme (W12), Make your house theme (captures), Export an image (W13) and Embed on your site (W14). New player step `scrollWithin` and `within` targets. The six `editor/*` pages are retired behind redirects (bare, trailing slash and `.md`), and the docs sidebar no longer has an Editor section.
+- Phase 7: Ask the assistant (W15) and What is sent where (a diagram).
+- D7 (2026-12-07): build-time stills removed. The live chart mounts at the end state on hydration and on every seek; readers without JavaScript get the step list.
+- Possible editor bug seen while capturing: typing right after **Duplicate to edit** on a theme can be overwritten during the route change. Not yet reproduced.
+
+Next: the five-tester session (needs people).
 
 ## The documents
 
 | Document | What it holds |
 | --- | --- |
-| This file | Problem, readers, jobs, decisions D1 to D6, scope, phases, success criteria, risks, review notes |
+| This file | Problem, readers, jobs, decisions D1 to D7, scope, phases, success criteria, risks, review notes |
 | [discovery.md](discovery.md) | How Datawrapper, Flourish and others teach with docs; demo-tool conventions and numbers; the accessibility rules that apply; how self-hostable products split their docs; Diátaxis |
 | [experience.md](experience.md) | The walkthrough's anatomy, states, interaction, copy and accessibility rules; product, setup and home page layouts |
 | [01-demo-kit.md](01-demo-kit.md) | Phase 1: the demo kit's layout, types and APIs, new player capabilities, the `describeDemo` contract, `editor-look/`, the D1 cost record |
