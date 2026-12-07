@@ -196,6 +196,34 @@ for (const [from, location, final] of CALLBACKS) {
   });
 }
 
+const MOVED_DOCS = [
+  ['/docs/get-started/your-first-chart/', '/docs/get-started/make-your-first-chart/'],
+  ['/docs/get-started/your-first-chart', '/docs/get-started/make-your-first-chart/'],
+  ['/docs/get-started/your-first-chart.md', '/docs/get-started/make-your-first-chart.md'],
+  ['/docs/agents/working-with-an-agent/', '/docs/agents/connect-an-agent/'],
+  ['/docs/agents/working-with-an-agent', '/docs/agents/connect-an-agent/'],
+  ['/docs/agents/working-with-an-agent.md', '/docs/agents/connect-an-agent.md'],
+] as const;
+
+for (const [from, location] of MOVED_DOCS) {
+  test(`the old docs URL ${from} moves permanently to ${location}`, async ({ page }) => {
+    const redirected = page.waitForResponse((response) => response.url() === `${ORIGIN}${from}`);
+    // A Markdown export is not a page the browser can show: its navigation ends as a download.
+    const landed = await page.goto(from).catch((error: Error) => {
+      if (!from.endsWith('.md') || !error.message.includes('Download is starting')) throw error;
+      return undefined;
+    });
+
+    const redirect = await redirected;
+    expect(redirect.status()).toBe(301);
+    expect(redirect.headers().location).toBe(location);
+    if (!from.endsWith('.md')) {
+      expect(landed?.status()).toBe(200);
+      expect(new URL(landed?.url() ?? '').pathname).toBe(location);
+    }
+  });
+}
+
 test("an unknown path is a 404 with the site's error page", async ({ page }) => {
   const response = await page.goto('/no-such-page/');
 

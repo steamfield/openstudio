@@ -6,7 +6,7 @@
  * view (scripts/site.ts, `setupOutlineSpy`). Below 1024px
  * the sidebar becomes a "Docs menu" disclosure that opens without JavaScript.
  * The article is what Pagefind indexes, filed under the page's area; its
- * breadcrumb, page actions and pager are left out of the index.
+ * breadcrumb, page actions, last-updated line and pager are left out of the index.
  */
 import AreaSwitcher from '../components/docs/AreaSwitcher.astro';
 import Breadcrumb from '../components/docs/Breadcrumb.astro';
@@ -17,8 +17,9 @@ import type { DocsLayoutProps } from '../lib/docs-types';
 import { searchBodyAttrs } from '../lib/search-index';
 import BaseLayout from './BaseLayout.astro';
 
-type Props = DocsLayoutProps;
-const { page, areas, nav, outline, prev, next } = Astro.props;
+/** `lastUpdated` is the page's "Last updated" date; the line is omitted when it is undefined. */
+type Props = DocsLayoutProps & { lastUpdated?: string | undefined };
+const { page, areas, nav, outline, prev, next, lastUpdated } = Astro.props;
 const area = areas.find((candidate) => candidate.id === page.area);
 const sectionLabel = nav.find((section) => section.id === page.section)?.label ?? page.section;
 ---
@@ -77,6 +78,11 @@ const sectionLabel = nav.find((section) => section.id === page.section)?.label ?
       <div class="prose docs-prose max-w-none">
         <slot />
       </div>
+      {lastUpdated && (
+        <p data-last-updated data-pagefind-ignore class="text-ink-2 text-caption mt-10">
+          Last updated {lastUpdated}
+        </p>
+      )}
       <Pager prev={prev} next={next} />
     </article>
 

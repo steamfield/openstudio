@@ -12,7 +12,7 @@ const editorUrl = '/app/';
 const openchartUrl = 'https://openchart.steamfield.io';
 
 /** Where "Make your first chart" links go: the first page a new reader needs. */
-export const DOCS_HOME = '/docs/get-started/introduction/';
+export const DOCS_HOME = '/docs/get-started/make-your-first-chart/';
 
 export const site = {
   name: 'OpenStudio',
@@ -73,23 +73,37 @@ export const blogTags = [
 /** A tag id from `blogTags`. */
 export type BlogTagId = (typeof blogTags)[number]['id'];
 
-/** The docs areas and their sidebar sections, in display order. A page's `section` frontmatter must be one of these section ids. */
+/**
+ * The docs areas and their sidebar sections, in display order. A page's `section`
+ * frontmatter must be one of these section ids. A section with no pages yet is
+ * left out of the sidebar, area switcher, docs home and search groups.
+ */
 export const docsAreas = [
   {
-    id: 'guides',
-    label: 'Guides',
+    id: 'use',
+    label: 'Use OpenStudio',
     sections: [
       { id: 'get-started', label: 'Get started' },
-      { id: 'editor', label: 'The editor' },
-      { id: 'agents', label: 'Working with agents' },
+      { id: 'add-data', label: 'Add your data' },
+      { id: 'make-the-chart', label: 'Make the chart' },
+      { id: 'style', label: 'Style' },
+      { id: 'share', label: 'Share' },
+      { id: 'assistant', label: 'The assistant' },
+      // Transitional: today's editor/*.mdx pages carry it until the rewrite moves them
+      // (the last, editor/assistant.mdx, in phase 7 of plan 27), which deletes this entry.
+      // tests/build.test.ts fails if it outlives its pages.
+      { id: 'editor', label: 'The editor (being rewritten)' },
     ],
   },
   {
-    id: 'running',
-    label: 'Running OpenStudio',
+    id: 'run',
+    label: 'Run OpenStudio',
     sections: [
-      { id: 'local-mode', label: 'Local mode' },
+      { id: 'choose-how-to-run', label: 'Choose how to run it' },
       { id: 'self-hosting', label: 'Self-hosting' },
+      { id: 'local-mode', label: 'Local mode' },
+      { id: 'agents', label: 'Agents' },
+      { id: 'configuration', label: 'Configuration' },
     ],
   },
   {

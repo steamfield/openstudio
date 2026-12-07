@@ -233,6 +233,36 @@ describe('site boundary', () => {
     expect(metadataCrossings(sources)).toEqual([]);
   });
 
+  it('keeps docs-demos metadata modules free of React, GSAP and DOM-only modules, and leaves their islands alone', () => {
+    const sources = new Map([
+      [
+        'src/docs-demos/get-started/first-chart.ts',
+        "import { meta } from './steps'; import './first-chart.css';",
+      ],
+      [
+        'src/docs-demos/get-started/steps.ts',
+        "import { useState } from 'react'; import gsap from 'gsap';",
+      ],
+      [
+        'src/docs-demos/get-started/clean.ts',
+        "import type { ReactNode } from 'react'; import { chapter } from '../../demo/player/script';",
+      ],
+      ['src/demo/player/script.ts', ''],
+      ['src/docs-demos/get-started/FirstChart.tsx', "import { useState } from 'react';"],
+      [
+        'src/docs-demos/get-started/first-chart.browser.test.tsx',
+        "import { render } from 'react';",
+      ],
+    ]);
+    expect(metadataCrossings(sources)).toEqual([
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/first-chart.css',
+      'src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/steps.ts → gsap',
+    ]);
+  });
+
   it('names runtime dependency chains and ignores erased type imports and exports', () => {
     const sources = new Map([
       [

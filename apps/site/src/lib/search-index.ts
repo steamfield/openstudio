@@ -9,12 +9,12 @@ import { docsAreas } from '../config';
 import type { AreaId } from './docs-types';
 
 /** The groups search results are filed under, in display order. */
-export type SearchArea = 'Guides' | 'Running OpenStudio' | 'Reference' | 'Blog';
+export type SearchArea = 'Use OpenStudio' | 'Run OpenStudio' | 'Reference' | 'Blog';
 
 /** Every search area, in the order the dialog shows its groups. */
 export const SEARCH_AREAS: readonly SearchArea[] = [
-  'Guides',
-  'Running OpenStudio',
+  'Use OpenStudio',
+  'Run OpenStudio',
   'Reference',
   'Blog',
 ];

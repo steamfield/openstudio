@@ -48,7 +48,7 @@ docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:6170:6170 -v "$HOME/Open
 
 Open the token link from the container's output; with `-d --name studio`, read it with `docker logs studio`. The first visit sets an HttpOnly, SameSite=Strict session cookie for `127.0.0.1` and drops the token from the address. After restarting the browser, open the token link again. The cookie is named `openstudio_token_<port>` after the host port in the address, so two containers on different ports keep separate sessions. Anyone who can read the folder's token file can use it.
 
-The MCP endpoint at `/mcp`, which agents connect to, is on in Docker only when the container starts with `--token`. [Working with an agent](/docs/agents/working-with-an-agent/) covers connecting one.
+The MCP endpoint at `/mcp`, which agents connect to, is on in Docker only when the container starts with `--token`. [Working with an agent](/docs/agents/connect-an-agent/) covers connecting one.
 
 ## Update
 

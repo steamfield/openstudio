@@ -7,6 +7,7 @@ import {
   assertUniqueIds,
   DuplicatePageError,
   docsAreasNav,
+  docsHome,
   docsNav,
   llmsFull,
   llmsIndex,
@@ -42,8 +43,10 @@ const pages = [
 describe('areaOf', () => {
   it("derives a page's area from its section", () => {
     expect(areaOf('chart-types')).toBe('reference');
-    expect(areaOf('local-mode')).toBe('running');
-    expect(areaOf('get-started')).toBe('guides');
+    expect(areaOf('local-mode')).toBe('run');
+    expect(areaOf('agents')).toBe('run');
+    expect(areaOf('get-started')).toBe('use');
+    expect(areaOf('editor')).toBe('use');
   });
 
   it('rejects a section no area declares', () => {
@@ -54,7 +57,7 @@ describe('areaOf', () => {
     expect(() => assertSection('local-mode', 'docs/local-mode.md')).not.toThrow();
     expect(() => assertSection('comparison', 'src/content/docs/editor/bars.mdx')).toThrow(
       new UnknownSectionError(
-        'src/content/docs/editor/bars.mdx has section "comparison". Use one of: get-started, editor, agents, local-mode, self-hosting, chart-types, operations, project-format.',
+        'src/content/docs/editor/bars.mdx has section "comparison". Use one of: get-started, add-data, make-the-chart, style, share, assistant, editor, choose-how-to-run, self-hosting, local-mode, agents, configuration, chart-types, operations, project-format.',
       ),
     );
   });
@@ -89,9 +92,62 @@ describe('docsNav', () => {
 
   it('lists every area with pages in the switcher, linking to its first page', () => {
     expect(docsAreasNav(pages).map(({ id, href }) => ({ id, href }))).toEqual([
-      { id: 'guides', href: '/docs/get-started/introduction/' },
+      { id: 'use', href: '/docs/get-started/introduction/' },
       { id: 'reference', href: '/docs/chart-types/bar/' },
     ]);
+  });
+
+  it('leaves out an area, and the empty sections of one, that has no pages yet', () => {
+    const onlyUse = [page('get-started/introduction'), page('editor/data')];
+    expect(docsAreasNav(onlyUse).map(({ id }) => id)).toEqual(['use']);
+    expect(docsNav(onlyUse, 'use').map(({ id }) => id)).toEqual(['get-started', 'editor']);
+    expect(docsNav(onlyUse, 'run')).toEqual([]);
+  });
+});
+
+describe('docsHome', () => {
+  const sitePages = [
+    page('get-started/make-your-first-chart', { order: 2 }),
+    page('get-started/introduction', { order: 1 }),
+    page('get-started/where-your-charts-are-saved', { order: 3 }),
+    page('make-the-chart/choose-a-type'),
+    page('self-hosting/docker'),
+    page('local-mode/overview'),
+    page('agents/connect-an-agent'),
+    page('configuration/environment'),
+    page('operations/highlight'),
+    page('chart-types/bar'),
+  ];
+
+  it('gives each track its first three pages in sidebar order, then every Reference page', () => {
+    const home = docsHome(sitePages);
+    expect(
+      home.tracks.map(({ id, label, first }) => ({ id, label, first: first.map((i) => i.id) })),
+    ).toEqual([
+      {
+        id: 'use',
+        label: 'Use OpenStudio',
+        first: [
+          'get-started/introduction',
+          'get-started/make-your-first-chart',
+          'get-started/where-your-charts-are-saved',
+        ],
+      },
+      {
+        id: 'run',
+        label: 'Run OpenStudio',
+        first: ['self-hosting/docker', 'local-mode/overview', 'agents/connect-an-agent'],
+      },
+    ]);
+    expect(home.tracks.every((track) => track.audience.length > 0)).toBe(true);
+    expect(home.reference.map((item) => item.id)).toEqual([
+      'chart-types/bar',
+      'operations/highlight',
+    ]);
+  });
+
+  it('leaves out a track with no pages', () => {
+    expect(docsHome([page('chart-types/bar')]).tracks).toEqual([]);
   });
 });
 
@@ -178,7 +234,7 @@ describe('Markdown exports', () => {
   });
 
   it('makes every link absolute: repo links as the HTML page has them, site paths and anchors on the site', () => {
-    const repoPage = page('agents/working-with-an-agent', {
+    const repoPage = page('agents/connect-an-agent', {
       title: 'Working with an agent',
       source: 'repo-md',
       repoFile: 'agents.md',
@@ -203,10 +259,10 @@ describe('Markdown exports', () => {
       [
         '# Working with an agent',
         '',
-        '> About agents/working-with-an-agent',
+        '> About agents/connect-an-agent',
         '',
         'See [Local mode](https://studio.steamfield.io/docs/local-mode/overview/#docker), [MCP](https://github.com/steamfield/openstudio/blob/main/docs/mcp-architecture.md) and [dev](https://github.com/steamfield/openstudio/blob/main/apps/api/docs/mcp.md).',
-        'The [intro](https://studio.steamfield.io/docs/get-started/introduction/), [below](https://studio.steamfield.io/docs/agents/working-with-an-agent/#tools) and [site](https://example.com/x).',
+        'The [intro](https://studio.steamfield.io/docs/get-started/introduction/), [below](https://studio.steamfield.io/docs/agents/connect-an-agent/#tools) and [site](https://example.com/x).',
         '',
         '[ref]: <https://studio.steamfield.io/docs/local-mode/overview/>',
         '',
