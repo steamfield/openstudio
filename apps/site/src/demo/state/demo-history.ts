@@ -2,8 +2,9 @@
  * A demo's undo history, as the editor keeps it: the current project and,
  * for each step back, the project before it and the label the Undo button
  * names it by; for each step Undo took back, the project Redo restores and the
- * same label. A new change clears the redo steps, as the editor's does. Every change goes through `runOperation`, so the labels are the
- * operations' own. Pure, so the refine and annotate islands and their server
+ * same label. A new change clears the redo steps, as the editor's does.
+ * Every change goes through `runOperation`, so the labels are the operations'
+ * own. Pure, so the refine and annotate islands and their server
  * renders share it.
  */
 import {
