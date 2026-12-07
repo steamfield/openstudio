@@ -1,0 +1,72 @@
+---
+/**
+ * A docs walkthrough's server part. Astro can't hydrate an island it picks
+ * from a map (the spike: NoMatchingImport), so the MDX imports the island and
+ * wraps it:
+ *
+ *   <Walkthrough demo="docs/get-started/make-your-first-chart"><FirstChart client:visible /></Walkthrough>
+ *
+ * This component draws each chapter's still at build time and writes the
+ * files under dist/_astro/walkthrough/<demo>/, lists them on the wrapper for
+ * the island (`STILLS_ATTRIBUTE`), and renders what shows before hydration and
+ * without JavaScript: the final still (fetched eagerly) and the captions as a
+ * plain ordered list. The wrapper is `not-prose`, so docs typography stays out
+ * of the demo; the frame is `data-pagefind-ignore`, so demo text stays out of
+ * search, while the caption list sits outside it and is indexed.
+ */
+import { outDir } from 'astro:config/server';
+import { fileURLToPath } from 'node:url';
+import { demoEntry } from '../../demo/registry';
+import { STILLS_ATTRIBUTE } from '../../demo/react/WalkthroughIsland';
+import {
+  stillsSourceFor,
+  UnknownWalkthroughError,
+  type WalkthroughStillsSource,
+  walkthroughStills,
+  writeStillFiles,
+} from '../../lib/walkthrough-stills';
+import '../../demo/styles/walkthrough.css';
+
+interface Props {
+  /** The walkthrough's id in src/demo/registry.ts. */
+  demo: string;
+}
+
+/** Each walkthrough's start project, checkpoints and full call list, loaded at build time. */
+const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSource>>> = {};
+
+const { demo } = Astro.props;
+const page = Astro.url.pathname;
+const entry = demoEntry(demo);
+if (entry.kind !== 'walkthrough')
+  throw new UnknownWalkthroughError(
+    `${page} has <Walkthrough demo="${demo}">, which is a ${entry.kind} demo, not a walkthrough.`,
+  );
+const meta = await entry.meta();
+const stills = await walkthroughStills(await stillsSourceFor(demo, STILLS_SOURCES, page));
+await writeStillFiles(stills.files, fileURLToPath(outDir));
+const final = stills.chapters.at(-1);
+const reserved = `--walkthrough-still-narrow: ${stills.tallest.narrow}px; --walkthrough-still-wide: ${stills.tallest.wide}px`;
+---
+
+<div
+  class="walkthrough not-prose"
+  data-walkthrough={demo}
+  style={reserved}
+  {...{ [STILLS_ATTRIBUTE]: JSON.stringify(stills.chapters) }}
+>
+  <div class="walkthrough-region" data-pagefind-ignore>
+    <slot />
+    {final && (
+      <div class="walkthrough-fallback">
+        <picture class="walkthrough-still">
+          <source media="(min-width: 40rem)" srcset={final.wide} />
+          <img src={final.narrow} alt={final.alt} loading="eager" />
+        </picture>
+      </div>
+    )}
+  </div>
+  <ol class="walkthrough-captions" aria-label={`Steps: ${meta.title}`}>
+    {meta.chapters.map(({ caption }) => <li>{caption}</li>)}
+  </ol>
+</div>

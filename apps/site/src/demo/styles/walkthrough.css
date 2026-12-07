@@ -1,0 +1,141 @@
+/*
+ * A docs walkthrough, per the DocsWalkthrough board: a square hairline frame
+ * with no fill or shadow, the chart on the left and the editor-look panel on
+ * the right behind a strong rule (chart first when stacked), the control bar
+ * under both behind a hairline, and the step list under the frame. Only Play
+ * is the filled primary. The current step is ink at weight 600, done steps
+ * secondary ink, upcoming steps muted; accent appears only on focus.
+ *
+ * Before the island hydrates, and without JavaScript, Walkthrough.astro's
+ * final still and plain caption list stand in, and the island is hidden.
+ * Walkthrough.astro sets --walkthrough-still-narrow and -wide to the tallest
+ * still at each width, so moving between chapters never moves the page.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .walkthrough {
+    @apply my-10;
+  }
+
+  .walkthrough-island:not([data-hydrated]) {
+    @apply hidden;
+  }
+
+  .walkthrough:has(.walkthrough-island[data-hydrated])
+    :is(.walkthrough-fallback, .walkthrough-captions) {
+    @apply hidden;
+  }
+
+  .walkthrough-island {
+    @apply relative m-0 min-w-0 border-0 p-0;
+  }
+
+  .walkthrough-frame,
+  .walkthrough-fallback {
+    @apply border-line bg-canvas rounded-none border;
+  }
+
+  .walkthrough-frame {
+    @apply grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
+  }
+
+  .walkthrough-chart,
+  .walkthrough-fallback {
+    @apply grid min-h-(--walkthrough-still-narrow,auto) min-w-0 p-6 sm:min-h-(--walkthrough-still-wide,auto);
+  }
+
+  /* The live chart and the still share one cell; the hidden live chart keeps its size for OpenChart. */
+  .walkthrough-chart > * {
+    @apply col-start-1 row-start-1 min-w-0;
+  }
+
+  .walkthrough-live[data-hidden] {
+    @apply invisible;
+  }
+
+  .walkthrough-still img,
+  .walkthrough-fallback img {
+    @apply block h-auto max-w-full;
+  }
+
+  .walkthrough-panel {
+    @apply border-line-strong flex min-w-0 flex-col gap-5 border-t p-6 lg:border-t-0 lg:border-l;
+  }
+
+  .walkthrough-bar {
+    @apply border-line flex flex-wrap items-center gap-3 border-t px-4 py-3 lg:col-span-2;
+  }
+
+  .walkthrough-bar .btn[aria-disabled="true"] {
+    @apply bg-panel text-muted border-line cursor-default;
+  }
+
+  .walkthrough-play[aria-label="Play demo"] {
+    @apply bg-ink text-canvas border-ink hover:bg-ink-2 hover:border-ink-2 hover:text-canvas;
+  }
+
+  .walkthrough-count {
+    @apply text-ink-2 text-caption px-2;
+  }
+
+  .walkthrough-failed {
+    @apply text-ink-2 text-caption m-0;
+  }
+
+  .walkthrough-editor {
+    @apply text-ink text-ui transition-chrome underline underline-offset-4 hover:text-accent max-sm:basis-full sm:ml-auto;
+  }
+
+  .walkthrough-editor[data-emphasis] {
+    @apply font-semibold;
+  }
+
+  .walkthrough-steps,
+  .walkthrough-captions {
+    @apply text-ui leading-body mt-5 flex list-decimal flex-col gap-2 pl-6;
+  }
+
+  .walkthrough-steps li {
+    @apply text-muted pl-1;
+  }
+
+  .walkthrough-steps li[data-step="done"] {
+    @apply text-ink-2;
+  }
+
+  .walkthrough-steps li[data-step="current"] {
+    @apply text-ink font-semibold;
+  }
+
+  .walkthrough-step {
+    @apply cursor-pointer text-left;
+    font: inherit;
+    color: inherit;
+  }
+
+  .walkthrough-captions {
+    @apply text-ink-2;
+  }
+
+  .walkthrough-announcer {
+    @apply sr-only;
+  }
+
+  /* An inert control keeps its real look: no hover change, a default cursor and the hint. */
+  .walkthrough-inert {
+    @apply relative inline-flex;
+  }
+
+  .walkthrough-inert > [aria-disabled="true"] {
+    @apply cursor-default hover:bg-canvas;
+  }
+
+  .walkthrough-tooltip {
+    @apply bg-ink text-canvas text-caption pointer-events-none absolute top-full left-0 z-10 mt-1 hidden px-2 py-1 whitespace-nowrap;
+  }
+
+  .walkthrough-inert:is(:hover, :focus-within) > .walkthrough-tooltip {
+    @apply block;
+  }
+}

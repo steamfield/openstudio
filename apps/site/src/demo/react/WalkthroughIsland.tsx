@@ -1,0 +1,258 @@
+/**
+ * The client part of a docs walkthrough: the frame (the live chart or the
+ * current chapter's still, beside the island's editor-look panel), the control
+ * bar (Play, "N of M", Back, Next, "Open in the editor"), the step list and a
+ * polite live region that reads out the caption when the chapter changes.
+ *
+ * Nothing autoplays: the island's player waits for Play. The player already
+ * pauses any other walkthrough when this one plays, holds while out of view,
+ * and hands the frame to the reader on their first press inside it. The
+ * control bar and the step list are demo controls, so pressing them never
+ * counts as taking over.
+ *
+ * A still shows instead of the live chart under reduced motion, after a failed
+ * draw, and before the reader starts the demo (on a phone or a coarse pointer
+ * until they press Play). The stills are build-time files; `Walkthrough.astro`
+ * lists them on its wrapper (`STILLS_ATTRIBUTE`), which the island reads once
+ * mounted. Before hydration the island is hidden and the wrapper's own final
+ * still and caption list stand in (walkthrough.css).
+ */
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { CONTROL_ATTRIBUTE, watchReaderInput } from '../player/controller';
+import { DemoControl } from './DemoControl';
+import { DemoPointer } from './DemoPointer';
+import { StepList } from './StepList';
+import type { DemoPlayer } from './use-demo';
+import { useHydrated } from './use-hydrated';
+import { PHONE_QUERY, useMediaQuery } from './use-media-query';
+import '../styles/walkthrough.css';
+
+/** What a walkthrough island module's hook and its page give the walkthrough. */
+export type WalkthroughIslandProps = {
+  demoId: string;
+  /** The page's task, as in "Walkthrough: Make your first chart". */
+  title: string;
+  player: DemoPlayer;
+  /** The editor-look panel. */
+  panel: ReactNode;
+  /** The live chart's host. */
+  chart: ReactNode;
+  /** True once the live chart failed to draw. */
+  chartFailed: boolean;
+  /** The ref the island's `useDemo` plays in; the walkthrough attaches it to its root. */
+  rootRef?: RefObject<HTMLElement | null>;
+};
+
+/** One chapter's still: the chart once that chapter is done, at both widths. */
+export type ChapterStill = { chapter: number; alt: string; narrow: string; wide: string };
+
+/** The wrapper attribute holding the walkthrough's `ChapterStill` list as JSON. */
+export const STILLS_ATTRIBUTE = 'data-walkthrough-stills';
+
+/** The control bar's line after a failed draw, in place of Play. */
+export const CHART_FAILED_TEXT = "This demo couldn't draw. The steps still apply.";
+
+/** The tooltip on panel controls the script doesn't use. */
+export const INERT_HINT = 'Try this in the editor.';
+
+/** Where "Open in the editor" goes: the editor, on this host. */
+export const EDITOR_HREF = '/app/';
+
+/** The props an inert control spreads: named disabled, described by the hint, and pressing it does nothing. */
+export type InertControlProps = {
+  'aria-disabled': true;
+  'aria-describedby': string;
+  onClick: (event: { preventDefault: () => void }) => void;
+};
+
+/**
+ * Wraps a panel control the script doesn't touch: it stays styled as the real
+ * control, but is `aria-disabled`, does nothing when pressed and shows "Try
+ * this in the editor." on hover and focus. Pressing it still takes the frame
+ * over, as any press inside it does.
+ */
+export function InertControl({
+  children,
+}: {
+  children: (props: InertControlProps) => ReactElement;
+}) {
+  const hint = useId();
+  return (
+    <span className="walkthrough-inert">
+      {children({
+        'aria-disabled': true,
+        'aria-describedby': hint,
+        onClick: (event) => event.preventDefault(),
+      })}
+      <span role="tooltip" id={hint} className="walkthrough-tooltip">
+        {INERT_HINT}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The stills `Walkthrough.astro` lists on the island's wrapper.
+ * @throws {SyntaxError} When the attribute is not JSON, which only a broken build writes.
+ */
+function readStills(root: HTMLElement, demoId: string): ChapterStill[] {
+  const listed = root.closest(`[${STILLS_ATTRIBUTE}]`)?.getAttribute(STILLS_ATTRIBUTE);
+  if (listed == null) {
+    console.error(
+      `The ${demoId} walkthrough has no chapter stills. Render its island inside Walkthrough.astro.`,
+    );
+    return [];
+  }
+  return JSON.parse(listed) as ChapterStill[];
+}
+
+/** Whether the reader has started the demo: playing, played, or pressed inside the frame. */
+function useStarted(root: RefObject<HTMLElement | null>, player: DemoPlayer): boolean {
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    return watchReaderInput(element, () => setTouched(true));
+  }, [root]);
+  return touched || !['still', 'ready'].includes(player.status);
+}
+
+/** The caption to read out, set when the chapter changes after mount or the reader seeks. */
+function useAnnouncement(player: DemoPlayer): [string, (index: number) => void] {
+  const [announced, setAnnounced] = useState<number | null>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setAnnounced(player.chapterIndex);
+  }, [player.chapterIndex]);
+  const count = player.chapters.length;
+  const caption = announced === null ? undefined : player.chapters[announced]?.caption;
+  return [caption ? `Step ${(announced ?? 0) + 1} of ${count}: ${caption}` : '', setAnnounced];
+}
+
+function Still({ still, eager }: { still: ChapterStill; eager: boolean }) {
+  return (
+    <picture className="walkthrough-still">
+      <source media="(min-width: 40rem)" srcSet={still.wide} />
+      <img src={still.narrow} alt={still.alt} loading={eager ? 'eager' : 'lazy'} />
+    </picture>
+  );
+}
+
+/** One docs walkthrough, around the parts its island module's hook returns. */
+export function WalkthroughIsland({
+  demoId,
+  title,
+  player,
+  panel,
+  chart,
+  chartFailed,
+  rootRef,
+}: WalkthroughIslandProps) {
+  const root = useRef<HTMLFieldSetElement | null>(null);
+  const attachRoot = useCallback(
+    (element: HTMLFieldSetElement | null) => {
+      root.current = element;
+      if (rootRef) rootRef.current = element;
+    },
+    [rootRef],
+  );
+  const hydrated = useHydrated();
+  const phone = useMediaQuery(PHONE_QUERY, false);
+  const coarse = useMediaQuery('(pointer: coarse)', false);
+  const started = useStarted(root, player);
+  const [stills, setStills] = useState<ChapterStill[]>([]);
+  // A seek picks the still; before one, the reader sees what they will make.
+  const [positioned, setPositioned] = useState(false);
+  const [announcement, announce] = useAnnouncement(player);
+  useLayoutEffect(() => {
+    if (root.current) setStills(readStills(root.current, demoId));
+  }, [demoId]);
+
+  const count = player.chapters.length;
+  const last = count - 1;
+  const index = player.chapterIndex;
+  const showStill =
+    player.status === 'still' || chartFailed || (!started && (phone || coarse || !positioned));
+  const still = stills[positioned || started ? index : last];
+  const seek = (target: number) => {
+    if (target < 0 || target > last) return;
+    setPositioned(true);
+    announce(target);
+    void player.seek(target);
+  };
+
+  return (
+    <fieldset
+      ref={attachRoot}
+      className="walkthrough-island"
+      aria-label={`Walkthrough: ${title}`}
+      data-hydrated={hydrated ? '' : undefined}
+    >
+      <div className="walkthrough-frame">
+        <div className="walkthrough-chart">
+          <div className="walkthrough-live" data-hidden={showStill ? '' : undefined}>
+            {chart}
+          </div>
+          {showStill && still ? <Still still={still} eager={still.chapter === last} /> : null}
+        </div>
+        <div className="walkthrough-panel">{panel}</div>
+        <div className="walkthrough-bar" {...{ [CONTROL_ATTRIBUTE]: '' }}>
+          {chartFailed ? (
+            <p className="walkthrough-failed">{CHART_FAILED_TEXT}</p>
+          ) : (
+            <DemoControl player={player} className="walkthrough-play" />
+          )}
+          <span className="walkthrough-count">
+            {index + 1} of {count}
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-disabled={index === 0 ? true : undefined}
+            onClick={() => seek(index - 1)}
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-disabled={index === last ? true : undefined}
+            onClick={() => seek(index + 1)}
+          >
+            Next
+          </button>
+          <a
+            className="walkthrough-editor"
+            href={EDITOR_HREF}
+            data-emphasis={player.status === 'done' ? '' : undefined}
+          >
+            Open in the editor
+          </a>
+        </div>
+      </div>
+      <div {...{ [CONTROL_ATTRIBUTE]: '' }}>
+        <StepList
+          captions={player.chapters.map(({ caption }) => caption)}
+          current={index}
+          onSeek={seek}
+        />
+      </div>
+      <output className="walkthrough-announcer">{announcement}</output>
+      <DemoPointer player={player} />
+    </fieldset>
+  );
+}
