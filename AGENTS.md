@@ -8,6 +8,9 @@ Run the root scripts from the worktree root. Vitest covers core, assistant, libr
 Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/technical/16-local-mode.md` is its RFC. Its MCP endpoint: `docs/mcp-architecture.md` (design), `apps/api/docs/mcp.md` (dev loop), `docs/agents.md` (for authors).
 How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules: `DESIGN.md`.
 
+Sessions, sprint landing branches included, work in `.claude/worktrees/<name>` (`git worktree add .claude/worktrees/<name> -b <branch> main`, then `bun install --frozen-lockfile`). The primary checkout stays on main, and merges to main happen there (`.claude/hooks/guard-primary-checkout.sh` asks before a branch switch in it).
+Work whose goal is how something looks or feels (landing demos, docs walkthroughs, editor UI polish) follows `.claude/rules/ux-polish.md`.
+
 ## Commands
 
 | Command | What it does |
