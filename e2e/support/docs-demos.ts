@@ -76,20 +76,13 @@ function chartHash(ui: Readonly<Record<string, string>>): string {
     : `#/chart/${SEEDED_CHART}/${step}`;
 }
 
-const site = (file: string) => JSON.stringify(path.join(SITE_SRC, file));
-
 /**
  * Prints `{ project, title }` for the project W1's calls make from its start project. It runs under Bun because core reads
  * its own package.json with a JSON import, which Playwright's loader refuses.
  */
 const PROJECT_SCRIPT = `
-import { start } from ${site('docs-demos/get-started/first-chart-project')};
-import { playCalls } from ${site('demo/state/demo-history')};
-import { demoContext } from ${site('lib/studio-demo')};
-import { titleOf } from ${site('lib/studio-data')};
-const calls = JSON.parse(process.argv[1]);
-const { project } = playCalls(start(), calls, demoContext('drift'));
-console.log(JSON.stringify({ project, title: titleOf(project) }));
+import { projectAtCalls } from ${JSON.stringify(path.join(SITE_SRC, 'test/docs-demo-project'))};
+console.log(JSON.stringify(projectAtCalls(JSON.parse(process.argv[1]))));
 `;
 
 /** The seeded draft's JSON text and the title the library shows for it. */

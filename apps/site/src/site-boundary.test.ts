@@ -108,9 +108,16 @@ function isMetadata(file: string): boolean {
     !/\.test\.ts$/.test(file) &&
     (/^src\/landing\/[^/]+\.ts$/.test(file) ||
       /^src\/docs-demos\/.*\.ts$/.test(file) ||
+      /^src\/test\/docs-demo-[\w-]+\.ts$/.test(file) ||
       file === 'src/demo/test/fixture/meta.ts')
   );
 }
+
+/**
+ * Metadata entries that run the real operations, so they reach `@openstudio/mount` through the
+ * seam's `studio-demo.ts` re-export; a mount import anywhere else on their path still fails.
+ */
+const RUNS_OPERATIONS = ['src/test/docs-demo-project.ts'];
 
 /** Runtime imports only: erased type imports cannot introduce a renderer dependency. */
 function runtimeImports(file: string, text: string): string[] {
@@ -156,6 +163,11 @@ function metadataCrossings(sources: ReadonlyMap<string, string>): string[] {
             `${target}/index.tsx`,
           ].find((candidate) => sources.has(candidate)) ?? target;
         const next = [...chain, resolved];
+        const viaSeam =
+          RUNS_OPERATIONS.includes(entry) &&
+          resolved === '@openstudio/mount' &&
+          file === 'src/lib/studio-demo.ts';
+        if (viaSeam) continue;
         if (
           /^(?:react|react-dom|gsap|@openstudio\/mount)(?:\/|$)/.test(resolved) ||
           /\.(?:tsx|css)$/.test(resolved) ||
