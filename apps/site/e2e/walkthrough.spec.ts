@@ -1,9 +1,4 @@
-/**
- * W1's walkthrough on the built docs page: `client:visible` hydrates it once it is
- * scrolled to, Play works the steps, nothing below the walkthrough moves when the
- * island replaces the server's stand-in, and without JavaScript the stand-in (the
- * final still and the plain step list) is the whole box.
- */
+/** Built-page hydration, stable layout and the no-JavaScript step list (D7). */
 import { expect, type Page } from '@playwright/test';
 import { FIRST_CHART_SCRIPT, FIRST_CHART_TITLE } from '../src/docs-demos/get-started/first-chart';
 import { test } from './test';
@@ -11,9 +6,6 @@ import { test } from './test';
 const PATH = '/docs/get-started/make-your-first-chart/';
 const GROUP = `Walkthrough: ${FIRST_CHART_TITLE}`;
 const BELOW = 'What happens when you paste';
-/** The final still's alt text, OpenChart's description of the finished chart. */
-const FINAL_STILL = /^Line chart showing Student rides follow the semester/;
-
 /** Holds the bundled scripts, so the page shows only its server render until `release`. */
 async function holdScripts(page: Page) {
   let release = () => {};
@@ -56,8 +48,12 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
   await page.goto(PATH, { waitUntil: 'commit' });
   await expect(page.getByRole('heading', { name: BELOW })).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
-  // Before hydration the island is laid out but invisible, and the stand-in shows.
-  await expect(page.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+  // Before hydration the invisible chart region reserves its live height beside the plain steps.
+  const reserved = page
+    .getByRole('group', { name: GROUP, includeHidden: true })
+    .getByRole('region', { name: 'Chart', exact: true, includeHidden: true });
+  const before = await reserved.evaluate((element) => element.getBoundingClientRect().height);
+  expect(before).toBeGreaterThan(0);
   await expect(page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` })).toBeVisible();
   await expect(page.getByRole('group', { name: GROUP })).toBeHidden();
   const below = await watchBelow(page);
@@ -66,7 +62,11 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
   await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const play = walkthrough.getByRole('button', { name: 'Play demo', exact: true });
   await expect(play).toBeVisible();
-  await expect(walkthrough.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+  await expect(
+    walkthrough
+      .getByRole('region', { name: 'Chart', exact: true })
+      .getByText(/Student rides follow the\s*semester/),
+  ).toBeVisible();
   await expect(page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` })).toBeHidden();
   const seen = await below.evaluate((watch) => watch.stop());
   expect({ min: seen.min, max: seen.max }).toEqual({ min: seen.load, max: seen.load });
@@ -99,7 +99,7 @@ for (const width of [1280, 800]) {
         walkthrough.getByText(`${chapter + 1} of ${FIRST_CHART_SCRIPT.length}`, { exact: true }),
       ).toBeVisible();
     }
-    // Step 1 shows the chapter's start on a fine pointer, a panel state no Next reached.
+    // Back shows each chapter's result, including the first one.
     const back = walkthrough.getByRole('button', { name: 'Back', exact: true });
     for (let chapter = FIRST_CHART_SCRIPT.length - 2; chapter >= 0; chapter--) {
       await back.click();
@@ -120,13 +120,17 @@ for (const width of [1280, 800]) {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('the final still and the plain steps are the whole walkthrough', async ({ page }) => {
+  test('the plain steps are the whole walkthrough, with no blank frame', async ({ page }) => {
     await page.goto(PATH);
     const steps = page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` });
     await expect(steps.getByRole('listitem')).toHaveText(
       FIRST_CHART_SCRIPT.map(({ caption }) => caption),
     );
-    await expect(page.getByRole('img', { name: FINAL_STILL })).toBeVisible();
+    expect(
+      await page
+        .getByRole('group', { name: GROUP, includeHidden: true })
+        .evaluate((element) => element.getBoundingClientRect().height),
+    ).toBe(0);
     await expect(page.getByRole('group', { name: GROUP })).toBeHidden();
     // The hidden island reserves no room: the next heading follows the steps.
     const gap = await page.evaluate(

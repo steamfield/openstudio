@@ -25,20 +25,6 @@ export type ThemeOptions = {
   timing?: Partial<DemoTiming>;
   script?: DemoScript;
 };
-// Scoped copies of Layout's size tokens; shared editor-look controls keep their defaults.
-const PANEL_CLASSES = [
-  'use-theme-panel -mx-3 [&_.demo-panel]:gap-2',
-  '[&_.demo-tabs]:flex-nowrap [&_.demo-tabs]:gap-4',
-  '[&_.demo-tabs>*]:text-xs [&_.demo-tabs>*]:leading-4 [&_.demo-tabs>*]:whitespace-nowrap',
-  '[&_.demo-tabs>[aria-selected=true]]:border-accent',
-  '[&_h3]:border-line [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:border-t [&_h3]:pt-3 [&_h3]:text-xs [&_h3]:leading-4',
-  '[&_section]:gap-2 [&_[role=tabpanel]]:gap-3',
-  '[&_.demo-segments]:border-line-strong [&_.demo-segments]:bg-canvas [&_.demo-segments]:min-h-control [&_.demo-segments]:w-fit [&_.demo-segments]:gap-0 [&_.demo-segments]:overflow-hidden [&_.demo-segments]:rounded-xs [&_.demo-segments]:border',
-  '[&_.demo-segment]:border-line-strong [&_.demo-segment]:text-ink-2 [&_.demo-segment]:m-0 [&_.demo-segment]:h-6.5 [&_.demo-segment]:border-b-0 [&_.demo-segment]:border-l [&_.demo-segment]:px-3 [&_.demo-segment]:text-xs [&_.demo-segment]:leading-4 [&_.demo-segment:first-child]:border-l-0',
-  '[&_.demo-segment:has(input:checked)]:bg-ink [&_.demo-segment:has(input:checked)]:text-canvas',
-  '[&_.demo-input>span:first-child]:min-w-0 [&_.demo-input>span:first-child]:truncate',
-  '[&_.btn]:text-xs [&_.btn]:leading-4',
-].join(' ');
 const SIZES = { phone: 400, host: { narrow: 400, wide: 500 }, drawn: { narrow: 400, wide: 500 } };
 const END: DemoCheckpoint = { calls: END_CALLS, ui: END_UI };
 const context = () => demoContext('use-a-theme', () => 1000);
@@ -101,10 +87,10 @@ export function useTheme({
   // The shared chart follows the page; keep this chart on its own output choice,
   // including after a page-theme change or a fresh mount.
   useEffect(() => {
-    live.chart.current?.setDarkMode(dark ? 'force' : 'off');
-  });
+    if (live.state === 'drawn') live.chart.current?.setDarkMode(dark ? 'force' : 'off');
+  }, [dark, live.state, live.chart]);
   const panel = (
-    <div className={PANEL_CLASSES}>
+    <div>
       <ThemePanel
         ui={ui}
         state={state}

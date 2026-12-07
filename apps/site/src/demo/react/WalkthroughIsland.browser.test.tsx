@@ -134,6 +134,7 @@ describe('WalkthroughIsland', () => {
   it('playing follows the steps, announces each chapter and ends done with Replay', async () => {
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: FAST_TIMING });
     const island = await mount();
+    await expect.element(control(island, 'Play')).toBeVisible();
     const said = recordAnnouncements(island);
     await press(island, 'Play');
     await expect.element(control(island, 'Pause')).toBeVisible();
@@ -198,6 +199,68 @@ describe('WalkthroughIsland', () => {
       undo: 'Undo: Set the title to “Park visits peak in July”',
     });
     await expect.element(control(island, 'Play')).toBeVisible();
+  });
+
+  it('a motion-enabled seek renders only its result, and Play then restores that chapter start', async () => {
+    const timing = { ...FAST_TIMING, moveMs: 5_000 };
+    holdClock({ script: WALKTHROUGH_SCRIPT, timing });
+    const island = await mount({ timing });
+    await expect.element(control(island, 'Play')).toBeVisible();
+    await expect.poll(() => chartShows(island, END.title)).toBe(true);
+    const chart = island.getByRole('region', { name: 'Chart' }).element();
+    let previous = chart.textContent ?? '';
+    const seen: string[] = [];
+    const record = () => {
+      // An observer runs at every DOM update, including the intermediate draw before a seek resolves.
+      const title = chart.textContent ?? '';
+      if (previous !== title) seen.push(title);
+      previous = title;
+    };
+    const observer = new MutationObserver(record);
+    observer.observe(chart, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+    await button(island, WALKTHROUGH_CAPTIONS[0]).click();
+    await expect.poll(() => chartShows(island, 'Park visits peak in July')).toBe(true);
+    observer.disconnect();
+    expect(seen).toEqual([chart.textContent]);
+    expect(chartShows(island, 'Park visits peak in July')).toBe(true);
+    await press(island, 'Play');
+    await expect.element(control(island, 'Pause')).toBeVisible();
+    await expect.poll(() => read(island).undo).toBe('Nothing to undo yet');
+    await playUntil(control(island, 'Replay'), { stepMs: 50 });
+    expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+  });
+
+  it('without motion, a result seek that finishes late keeps the later chapter current', async () => {
+    preferReducedMotion();
+    const gate = seekGate();
+    const island = await mount({ afterSeek: gate.afterSeek });
+    await expect.element(button(island, 'Next')).toBeVisible();
+    const release = gate.hold(1);
+    await button(island, WALKTHROUGH_CAPTIONS[0]).click();
+    await button(island, WALKTHROUGH_CAPTIONS[1]).click();
+    const later = {
+      title: 'Park visits peak in July',
+      subtitle: 'Monthly visitors, 2025',
+      undo: 'Undo: Set the description to “Monthly visitors, 2025”',
+      current: 1,
+      count: '2 of 3',
+    };
+    await expect.poll(() => read(island)).toEqual(later);
+    release();
+    await afterRelease();
+    expect(read(island)).toEqual(later);
+  });
+
+  it('a phone still reveals the island and steps if showing the end throws', async () => {
+    await page.viewport(390, 844);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const island = await mount({ failEnd: true });
+    await expect.element(island.getByRole('list', { name: 'Steps' })).toBeVisible();
+    expect(errors.mock.calls.map(([message]) => message)).toEqual([
+      'The test/walkthrough walkthrough could not show its end state.',
+    ]);
   });
 
   it('a reader press in the frame takes it over: Replay, live controls, inert controls do nothing', async () => {
@@ -356,7 +419,7 @@ describe('WalkthroughIsland', () => {
       const island = await phoneOnChapterTwo(gate);
       await button(island, WALKTHROUGH_CAPTIONS[0]).click();
       await expect.poll(() => read(island).current).toBe(0);
-      const release = gate.hold(1);
+      const release = gate.hold(2);
       await button(island, WALKTHROUGH_CAPTIONS[1]).click();
       await button(island, WALKTHROUGH_CAPTIONS[2]).click();
       await expect.poll(() => read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
@@ -369,7 +432,7 @@ describe('WalkthroughIsland', () => {
     it('Play pressed during a seek waits for it instead of playing against the old result', async () => {
       const gate = seekGate();
       const island = await phoneOnChapterTwo(gate);
-      const release = gate.hold(0);
+      const release = gate.hold(1);
       await button(island, 'Back').click();
       await press(island, 'Play');
       release();

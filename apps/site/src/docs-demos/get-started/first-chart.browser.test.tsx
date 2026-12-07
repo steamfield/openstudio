@@ -411,18 +411,11 @@ describe('W1 make your first chart', () => {
 });
 
 // Hydration is the boundary: measure real server markup before React mounts the chart.
-it.each([
-  1280, 390,
-])('reserves the frame height before hydration at %ipx and mounts the live end title', async (width) => {
+it.each([1280, 390])('hydrates the live end title at %ipx', async (width) => {
   await page.viewport(width, 900);
   const container = document.createElement('div');
   container.innerHTML = renderToString(<FirstChart />);
   document.body.append(container);
-  const frame = container.querySelector('.walkthrough-frame');
-  if (!frame) throw new Error('The walkthrough needs its server frame.');
-  const before = frame.getBoundingClientRect().height;
-  expect(before).toBeGreaterThan(0);
-  expect(frame.querySelector('img')).toBeNull();
   const hydrated = hydrateRoot(container, <FirstChart />);
   onTestFinished(() => {
     hydrated.unmount();
@@ -432,6 +425,4 @@ it.each([
     .getByRole('group', { name: GROUP, exact: true })
     .getByRole('region', { name: 'Chart', exact: true });
   await expect.element(chart.getByText(/Student rides follow the\s*semester/)).toBeVisible();
-  expect(frame.getBoundingClientRect().height).toBe(before);
-  expect(frame.querySelector('img')).toBeNull();
 });

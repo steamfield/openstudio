@@ -160,7 +160,11 @@ function useTallestPanel(
       if (cancelled) return;
       let highest = 0;
       if (window.matchMedia(PHONE_QUERY).matches) {
-        await showsRef.current.showEnd();
+        try {
+          await showsRef.current.showEnd();
+        } catch (error) {
+          console.error(`The ${demoId} walkthrough could not show its end state.`, error);
+        }
         if (cancelled) return;
         setTallest(highest);
         setLockedHeight(null);
@@ -260,10 +264,8 @@ export function WalkthroughIsland({
     seeking.current = action;
     announce(target);
     try {
-      const landed = await player.seek(target);
+      const landed = await player.seek(target, () => showResult(target));
       if (action !== latestAction.current || !landed) return;
-      await showResult(target);
-      if (action !== latestAction.current) return;
       setShowingResult(true);
     } finally {
       if (seeking.current === action) seeking.current = null;

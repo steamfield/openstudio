@@ -12,7 +12,13 @@ import {
   useLiveChart,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor } from '../../../lib/studio-demo';
+import { demoContext } from '../../../lib/studio-demo';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  type ImageOptions,
+  imageSize,
+  imageSpec,
+} from '../../../lib/studio-image';
 import { END_CALLS, END_UI, ID, SCRIPT, START_UI } from './export-an-image';
 import { Panel } from './export-an-image-panels';
 import { start } from './export-an-image-project';
@@ -40,23 +46,33 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     fieldValue: () => undefined,
   });
   const available = useStageWidth(stage);
-  const width =
-    (
-      { phone: 320, tablet: 768, desktop: 1280, social: 1200, square: 1080 } as Record<
-        string,
-        number
-      >
-    )[ui.size] ?? 560;
+  const options: ImageOptions = {
+    ...DEFAULT_IMAGE_OPTIONS,
+    format: ui.format,
+    size: { preset: ui.size },
+    chartOnly: ui.chartOnly,
+  };
+  const size = imageSize(options);
+  const width = size.width ?? 560;
+  // Width-only presets use the preview host's height, as the editor's export does.
+  const height = size.height ?? SIZES.host.wide;
   const spec = useMemo(
     () =>
       available === null
         ? null
         : {
-            ...specFor(project.project, { width, chromeLayout: 'subtract' }),
-            height: SIZES.host.wide,
+            ...imageSpec(project.project.spec, {
+              ...DEFAULT_IMAGE_OPTIONS,
+              format: ui.format,
+              size: { preset: ui.size },
+              chartOnly: ui.chartOnly,
+            }),
+            width,
+            height,
+            chromeLayout: 'subtract' as const,
             animation: false,
           },
-    [project.project, width, available],
+    [project.project, width, height, available, ui.format, ui.size, ui.chartOnly],
   );
   const live = useLiveChart(host, spec, { label: ID, waitForEntrance: false });
   const restore = async (checkpoint: DemoCheckpoint) => {
@@ -92,9 +108,17 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
       className="demo-stage"
       style={{ ...chartHeightStyle(SIZES), minHeight: SIZES.host.wide }}
     >
-      <div className="relative" style={{ width, zoom: fitZoom(width, available) }}>
+      <div
+        className="relative"
+        style={{ width, zoom: Math.min(fitZoom(width, available), SIZES.host.wide / height) }}
+      >
         <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
-          <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+          <div
+            ref={host}
+            className="demo-chart demo-live"
+            style={{ height }}
+            data-drawn={drawn ? '' : undefined}
+          />
         </div>
       </div>
     </div>

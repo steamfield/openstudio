@@ -1,14 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { measureParts } from '../../../components/landing/refine/refine-targets';
 import {
   bindField,
   PartTargets,
   playCalls,
-  type TargetBox,
   useDemo,
   useDemoProject,
   useLiveChart,
+  useMeasuredStage,
 } from '../../../demo';
 import type { DemoCheckpoint, DemoScript, DemoTiming } from '../../../demo/authoring';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
@@ -28,6 +28,8 @@ const context = () => demoContext('axes-labels-sorting', () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END = { calls: END_CALLS, ui: END_UI };
 const SIZES = { host: { narrow: 400, wide: 400 }, drawn: { narrow: 400, wide: 400 } };
+const readParts = (stage: HTMLElement, svg: SVGSVGElement | null) =>
+  measureParts(stage, svg, [{ kind: 'axis', axis: 'x' }]);
 export function useAxesLabelsSorting({
   label = AXES_ID,
   autoplay = false,
@@ -36,7 +38,6 @@ export function useAxesLabelsSorting({
 }: AxesOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLElement>(null);
   const [ui, setUi] = useState<AxesUi>(uiFromCheckpoint(END_UI));
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   const spec = useMemo(
@@ -51,6 +52,7 @@ export function useAxesLabelsSorting({
       if (part.type === 'axis' && part.axis !== 'y2') setUi({ section: part.axis });
     },
   });
+  const { stageRef, boxes, measure } = useMeasuredStage(host, live.draws, readParts, {});
   const restore = async (checkpoint: DemoCheckpoint) => {
     const next = uiFromCheckpoint(checkpoint.ui);
     await project.applyCheckpoint(checkpoint);
@@ -73,8 +75,12 @@ export function useAxesLabelsSorting({
       applyCheckpoint: async (checkpoint) => {
         await restore(checkpoint);
         await live.settle();
+        flushSync(measure);
       },
-      settle: live.settle,
+      settle: async () => {
+        await live.settle();
+        flushSync(measure);
+      },
     },
     { id: AXES_ID, label, autoplay, timing },
   );
@@ -96,16 +102,10 @@ export function useAxesLabelsSorting({
   );
   const state = live.state;
   const drawn = state === 'drawn';
-  const [box, setBox] = useState<TargetBox | null>(null);
-  useLayoutEffect(() => {
-    if (!stage.current || !drawn) return;
-    const svg = host.current?.querySelector('svg');
-    const measured = measureParts(stage.current, svg ?? null, [{ kind: 'axis', axis: 'x' }]);
-    setBox(measured['axis:x'] ?? null);
-  }, [drawn]);
+  const box = boxes['axis:x'];
   const chart = (
     <section
-      ref={stage}
+      ref={stageRef}
       aria-label={chartDescription(project.project)}
       className="demo-stage relative"
       style={{
@@ -125,7 +125,7 @@ export function useAxesLabelsSorting({
           {
             id: 'x',
             name: 'Select the horizontal axis',
-            box: box ?? { left: 24, top: 270, width: 220, height: 28 },
+            box: box ?? { left: 0, top: 0, width: 1, height: 1 },
             onPress: () => setUi({ section: 'x' }),
             pressable: true,
           },

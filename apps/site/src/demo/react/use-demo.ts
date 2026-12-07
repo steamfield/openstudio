@@ -81,7 +81,7 @@ export type DemoPlayer = {
   chapters: readonly { caption: string }[];
   chapterIndex: number;
   /** Resolves true once the island shows the chapter; false when the redraw failed or a later action got in first. */
-  seek: (chapter: number) => Promise<boolean>;
+  seek: (chapter: number, showResult?: () => Promise<void>) => Promise<boolean>;
   status: DemoStatus;
   /** True after motion failed to load; omitted by players that cannot report availability. */
   unavailable?: boolean;
@@ -230,18 +230,19 @@ export function useDemo(
   return {
     chapters,
     chapterIndex,
-    seek: (chapter) => {
+    seek: (chapter, showResult) => {
       if (!Number.isInteger(chapter) || chapter < 0 || chapter >= chapters.length) {
         throw new RangeError(`Chapter index ${chapter} is outside ${chapters.length} chapters.`);
       }
       const controller = controllerRef.current;
       if (controller) {
         chosenRef.current = null;
-        return controller.seek(chapter);
+        return controller.seek(chapter, showResult);
       }
+      // Choose at request time: an earlier result may finish after a later seek.
       chosenRef.current = chapter;
       setChapterIndex(chapter);
-      return Promise.resolve(true);
+      return showResult ? showResult().then(() => true) : Promise.resolve(true);
     },
     status,
     unavailable,

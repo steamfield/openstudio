@@ -133,8 +133,8 @@ describe('W11 tables', () => {
       'Change chart type to Table',
       'Show the 2024 share column as inline bars',
       'Hide table search',
-      'Show table search',
       'Show 5 rows per page',
+      'Show table search',
       'Show 10 rows per page',
     ]);
     expect(view.read()).toEqual(server());

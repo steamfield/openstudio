@@ -10,6 +10,9 @@ function Example() {
   const [selected, onData] = useState<string[]>([]);
   return (
     <EmbedPanel
+      slug="more-trips-each-year"
+      title={'More "trips" & journeys'}
+      height={321.2}
       address={address}
       onAddress={onAddress}
       code={code}
@@ -35,7 +38,17 @@ it('shows the editor’s named controls, address, code choices and downloadable 
   await expect.element(page.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
   await page.getByRole('radiogroup', { name: 'Code' }).getByText('Iframe', { exact: true }).click();
   await expect.element(page.getByRole('radio', { name: 'Iframe', exact: true })).toBeChecked();
+  await expect
+    .element(page.getByRole('region', { name: 'Embed code' }))
+    .toHaveTextContent(
+      'Embed codeCopy<iframe src="https://example.com/charts/more-trips-each-year/index.html" title="More &quot;trips&quot; &amp; journeys" width="100%" height="322" style="border:0"></iframe>',
+    );
   await page.getByText('Get the data', { exact: true }).click();
+  await expect
+    .element(page.getByRole('region', { name: 'Embed code' }))
+    .toHaveTextContent(
+      'Embed codeCopy<iframe src="https://example.com/charts/more-trips-each-year/index.html" title="More &quot;trips&quot; &amp; journeys" width="100%" height="348" style="border:0"></iframe>',
+    );
   const columns = page.getByRole('group', { name: 'Columns readers can download' });
   expect(
     columns

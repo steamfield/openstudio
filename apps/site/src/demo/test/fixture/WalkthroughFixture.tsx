@@ -68,6 +68,7 @@ export type FixtureOptions = {
   startNote?: boolean;
   /** Makes `showResult` throw for this chapter, as a failed redraw would. */
   failResult?: number;
+  failEnd?: boolean;
 };
 
 /** The fixture's walkthrough parts, as a walkthrough module's hook returns them. */
@@ -77,6 +78,7 @@ export function useWalkthroughFixture({
   brokenChart = false,
   afterSeek,
   failResult,
+  failEnd = false,
   startNote = false,
 }: FixtureOptions = {}): Omit<WalkthroughIslandProps, 'demoId' | 'title'> {
   const rootRef = useRef<HTMLElement>(null);
@@ -115,9 +117,10 @@ export function useWalkthroughFixture({
   );
   const showResult = async (index: number) => {
     if (index === failResult) throw new Error(`The fixture cannot show chapter ${index + 1}.`);
-    await project.applyCheckpoint(
-      chapterResult(WALKTHROUGH_SCRIPT, { calls: WALKTHROUGH_CALLS }, index),
-    );
+    const result = chapterResult(WALKTHROUGH_SCRIPT, { calls: WALKTHROUGH_CALLS }, index);
+    await project.applyCheckpoint(result);
+    await live.settle();
+    await afterSeek?.(result);
   };
   const showStart = (index: number) =>
     project.applyCheckpoint(WALKTHROUGH_SCRIPT[index].checkpoint);
@@ -163,7 +166,10 @@ export function useWalkthroughFixture({
     player,
     showResult,
     showStart,
-    showEnd: project.showEnd,
+    showEnd: () => {
+      if (failEnd) throw new Error('The fixture cannot show its end.');
+      project.showEnd();
+    },
     panel,
     chart: <div ref={host} style={{ height: 400 }} />,
     chartFailed: live.state === 'failed',

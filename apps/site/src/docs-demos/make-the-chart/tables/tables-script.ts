@@ -19,8 +19,8 @@ export const TABLES_END_CALLS = [
   CHOOSE_TABLE,
   SHOW_BAR,
   SEARCH_OFF,
-  SEARCH,
   PAGE_FIVE,
+  SEARCH,
   PAGE,
 ] as const;
 export const TABLES_END_UI = { step: 'visualize', tab: 'refine', column: COLUMN } as const;
@@ -41,7 +41,7 @@ export const TABLES_SCRIPT: readonly DemoChapter[] = [
     ui: { step: 'visualize', tab: 'chart-type' },
   }),
   chapter(
-    'Open Refine, then click the 2024 share column header to open its settings.',
+    'Open Refine, select the 2024 share column, then close Table columns & reading to leave room for its settings.',
     [
       click({ role: 'tab', name: 'Refine' }),
       settle(),
@@ -65,27 +65,33 @@ export const TABLES_SCRIPT: readonly DemoChapter[] = [
     { calls: [CHOOSE_TABLE], ui: { ...TABLES_END_UI, reading: 'closed' } },
   ),
   chapter(
-    'Open Table columns & reading, then turn Let readers search off and on.',
+    'Open Table columns & reading, then turn off Let readers search to remove the search box.',
     [
       click({ role: 'button', name: /^Table columns & reading/ }),
-      click({ role: 'checkbox', name: 'Let readers search' }),
-      settle(),
       click({ role: 'checkbox', name: 'Let readers search' }),
       settle(),
     ],
     { calls: [CHOOSE_TABLE, SHOW_BAR], ui: { ...TABLES_END_UI, reading: 'closed' } },
   ),
   chapter(
-    'Choose 5, then 10 in Rows per page.',
+    'Choose 5 in Rows per page to show five rows at a time.',
     [
       click({ role: 'button', name: /(^|\s)Rows per page$/ }),
       click({ role: 'option', name: '5' }),
+      settle(),
+    ],
+    { calls: [CHOOSE_TABLE, SHOW_BAR, SEARCH_OFF], ui: TABLES_END_UI },
+  ),
+  chapter(
+    'Turn on Let readers search and choose 10 in Rows per page to finish with search and ten rows per page.',
+    [
+      click({ role: 'checkbox', name: 'Let readers search' }),
       settle(),
       click({ role: 'button', name: /(^|\s)Rows per page$/ }),
       click({ role: 'option', name: '10' }),
       settle(),
     ],
-    { calls: [CHOOSE_TABLE, SHOW_BAR, SEARCH_OFF, SEARCH], ui: TABLES_END_UI },
+    { calls: [CHOOSE_TABLE, SHOW_BAR, SEARCH_OFF, PAGE_FIVE], ui: TABLES_END_UI },
   ),
 ];
 export const meta: DemoMeta = {

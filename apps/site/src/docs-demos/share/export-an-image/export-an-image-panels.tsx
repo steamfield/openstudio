@@ -29,10 +29,11 @@ export function Panel({ ui, onUi }: { ui: Ui; onUi: (ui: Ui) => void }) {
         <WalkthroughHistoryButton undo={null} onUndo={() => {}} />
       </div>
       {ui.step === 'publish' ? (
-        <div className="grid gap-3 text-caption leading-[18px] [&_.demo-hint]:text-caption [&_.demo-label]:text-label [&_.demo-input]:text-caption [&_.demo-segments]:gap-0 [&_.demo-segments]:border-b-0 [&_.demo-segment]:mb-0 [&_.demo-segment]:border [&_.demo-segment]:border-line-control [&_.demo-segment]:px-2 [&_.demo-segment]:text-caption [&_.demo-segment]:text-ink [&_.demo-segment:has(input:checked)]:bg-ink [&_.demo-segment:has(input:checked)]:text-canvas [&_.demo-segment:has(input:checked)]:border-ink">
+        <div className="grid gap-3 text-caption leading-[18px]">
           <h3 className="demo-label">Image</h3>
           <span className="demo-label">Format</span>
           <SegmentedRow
+            framed
             legend="Format"
             value={ui.format}
             options={(['png', 'svg', 'jpg', 'webp'] as const).map((value) => ({
@@ -44,7 +45,7 @@ export function Panel({ ui, onUi }: { ui: Ui; onUi: (ui: Ui) => void }) {
           <SelectRow
             label="Size"
             value={ui.size}
-            onChange={(size) => onUi({ ...ui, size })}
+            onChange={(size) => onUi({ ...ui, size: size as Ui['size'] })}
             options={[
               { value: 'chart', label: 'Chart size' },
               { value: 'phone', label: 'Phone', meta: '320 px' },
@@ -56,6 +57,7 @@ export function Panel({ ui, onUi }: { ui: Ui; onUi: (ui: Ui) => void }) {
           />
           <span className="demo-label">Scale</span>
           <SegmentedRow
+            framed
             legend="Scale"
             value="2"
             options={[
@@ -71,6 +73,7 @@ export function Panel({ ui, onUi }: { ui: Ui; onUi: (ui: Ui) => void }) {
           ) : null}
           <span className="demo-label">Background</span>
           <SegmentedRow
+            framed
             legend="Background"
             value="theme"
             options={[

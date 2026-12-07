@@ -114,6 +114,7 @@ export function AxesPanel(props: Props) {
             {axis === values.valueAxis ? (
               <SelectRow
                 label="Zero baseline"
+                displayLabel="Baseline"
                 options={BASELINES}
                 value={values.zero}
                 onChange={(choice) =>

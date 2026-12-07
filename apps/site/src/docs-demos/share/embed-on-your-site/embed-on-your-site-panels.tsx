@@ -1,13 +1,19 @@
 import { EmbedPanel, InspectorPanel, WalkthroughHistoryButton } from '../../../demo';
+import type { StudioProject } from '../../../lib/studio-demo';
+import { embedSlug, imageTitle } from '../../../lib/studio-embed';
 import type { Ui } from './embed-on-your-site-ui';
 export function Panel({
   ui,
+  project,
+  height,
   onUi,
   selected,
   onData,
   undo,
 }: {
   ui: Ui;
+  project: StudioProject;
+  height: number;
   onUi: (ui: Ui) => void;
   selected: readonly string[];
   onData: (columns: string[]) => void;
@@ -37,6 +43,9 @@ export function Panel({
         <WalkthroughHistoryButton undo={undo.label} onUndo={undo.onPress} />
       </div>
       <EmbedPanel
+        slug={embedSlug(project)}
+        title={imageTitle(project)}
+        height={height}
         address={ui.address}
         code={ui.code}
         columns={['Year', 'Trips']}

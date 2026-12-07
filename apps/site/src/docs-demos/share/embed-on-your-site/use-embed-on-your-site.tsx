@@ -9,6 +9,7 @@ import {
   useDemo,
   useDemoProject,
   useLiveChart,
+  useMeasuredStage,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import { demoContext, specFor } from '../../../lib/studio-demo';
@@ -27,10 +28,10 @@ const context = () => demoContext(ID, () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END = { calls: END_CALLS, ui: END_UI };
 const SIZES = { phone: 320, host: { narrow: 320, wide: 320 }, drawn: { narrow: 320, wide: 320 } };
+const readTargets = () => ({});
 export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT }: Options = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const [ui, setUi] = useState(() => uiFromCheckpoint(END_UI));
   const project = useDemoProject({
     start,
@@ -44,6 +45,7 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     [project.project],
   );
   const live = useLiveChart(host, spec, { label: ID, waitForEntrance: false });
+  const { stageRef, drawnHeight } = useMeasuredStage(host, live.draws, readTargets, {});
   const restore = async (checkpoint: DemoCheckpoint) => {
     await project.applyCheckpoint(checkpoint);
     flushSync(() => setUi(uiFromCheckpoint(checkpoint.ui)));
@@ -74,7 +76,7 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
 
   const chart = (
     <div
-      ref={stage}
+      ref={stageRef}
       className="demo-stage"
       style={{ ...chartHeightStyle(SIZES), minHeight: SIZES.host.wide }}
     >
@@ -89,6 +91,8 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     <>
       <Panel
         ui={ui}
+        project={project.project}
+        height={drawnHeight || SIZES.drawn.wide}
         onUi={setUi}
         selected={project.project.published?.getTheData ?? []}
         onData={(columns) =>

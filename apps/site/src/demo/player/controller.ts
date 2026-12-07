@@ -126,8 +126,9 @@ export type DemoController = {
    * Restores a chapter without playing any steps or waiting on the stage.
    * Resolves true once the island shows the chapter, false when the redraw failed
    * (logged, the island keeps what it had) or a later seek, takeover or dispose got in first.
+   * A result renderer replaces the start checkpoint and leaves the cursor hidden.
    */
-  seek(chapter: number): Promise<boolean>;
+  seek(chapter: number, showResult?: () => Promise<void>): Promise<boolean>;
   /** Starts a ready demo or continues a paused run. */
   play(): void;
   /** Runs one reader step without reset or pointer travel; ignored during another run. */
@@ -340,6 +341,7 @@ export function createDemoController(options: ControllerOptions): DemoController
   const seekChapter = async (
     index: number,
     applyCheckpoint: (checkpoint: DemoCheckpoint) => Promise<void>,
+    placeCursor = true,
   ): Promise<boolean> => {
     const previousStatus = status;
     const interrupted = run !== null;
@@ -361,7 +363,7 @@ export function createDemoController(options: ControllerOptions): DemoController
       if (disposed || request !== revision) return false;
       position = index;
       const first = timeline.steps[timeline.chapters[index].startStep].step;
-      if ('target' in first) {
+      if (placeCursor && 'target' in first) {
         const clock = createPausableClock();
         const cursor = makeCursor(clock);
         const element = resolveTarget(root, first.target);
@@ -408,15 +410,15 @@ export function createDemoController(options: ControllerOptions): DemoController
     get chapterIndex() {
       return chapterIndex;
     },
-    seek(index) {
+    seek(index, showResult) {
       if (!Number.isInteger(index) || index < 0 || index >= timeline.chapters.length) {
         throw new RangeError(
           `Chapter index ${index} is outside ${timeline.chapters.length} chapters.`,
         );
       }
-      const applyCheckpoint = options.applyCheckpoint;
+      const applyCheckpoint = showResult ?? options.applyCheckpoint;
       if (!applyCheckpoint) throw new TypeError(`The ${label} demo needs applyCheckpoint to seek.`);
-      return seekChapter(index, applyCheckpoint);
+      return seekChapter(index, applyCheckpoint, !showResult);
     },
     async perform(step) {
       if (disposed || run || performed || seekState === 'pending') return;
