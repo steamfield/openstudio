@@ -4,6 +4,58 @@ import { playwright } from '@vitest/browser-playwright';
 import { getViteConfig } from 'astro/config';
 import { defineProject } from 'vitest/config';
 
+/**
+ * Browser tests that hold or fail a module request through the page's DevTools session. Files
+ * running in parallel share that session: one file's `Fetch.enable` replaces another's patterns and
+ * its cleanup's `Fetch.disable` ends every hold, so these run one file at a time in their own project.
+ * `src/test/network-hold-tests.test.ts` checks the list against the files that call the hold helpers.
+ */
+export const NETWORK_HOLD_TESTS = [
+  'src/components/landing/publish/publish-motion-failure.browser.test.tsx',
+  'src/components/landing/refine/refine-motion-failure.browser.test.tsx',
+  'src/components/landing/tables/tables-cold.browser.test.tsx',
+  'src/components/landing/tables/tables-load-failure.browser.test.tsx',
+  'src/components/landing/tables/tables-replay.browser.test.tsx',
+  'src/demo/test/walkthrough-late-motion.browser.test.tsx',
+];
+
+/** A Chromium project for the landing islands and walkthroughs. */
+function browserProject(
+  name: string,
+  files: { include: string[]; exclude?: string[] },
+  serial = false,
+) {
+  return defineProject({
+    root: import.meta.dirname,
+    // Pre-bundled up front, so Vite doesn't find them mid-run, re-optimize and reload the page under a test.
+    optimizeDeps: {
+      include: [
+        'react',
+        'react/jsx-dev-runtime',
+        'react-dom/client',
+        'vitest-browser-react',
+        '@steamfield/ui/react/agent-demo',
+      ],
+    },
+    // Tailwind as the site build runs it, so the islands' @apply styles lay them out in tests too.
+    plugins: [tailwindcss()],
+    test: {
+      name,
+      ...files,
+      fileParallelism: !serial,
+      setupFiles: ['./src/test/browser-setup.ts'],
+      // The same 5 s condition waits the editor's browser tests use on CI's small runners.
+      expect: { poll: { timeout: 5_000 } },
+      browser: {
+        enabled: true,
+        provider: playwright(),
+        instances: [{ browser: 'chromium' }],
+        headless: true,
+      },
+    },
+  });
+}
+
 export const projects = [
   getViteConfig({
     test: {
@@ -23,34 +75,11 @@ export const projects = [
   }),
   // Landing islands mount real charts and drive real controls, which happy-dom can't
   // lay out, so their tests run in Chromium (.claude/rules/testing.md).
-  defineProject({
-    root: import.meta.dirname,
-    // Pre-bundled up front, so Vite doesn't find them mid-run, re-optimize and reload the page under a test.
-    optimizeDeps: {
-      include: [
-        'react',
-        'react/jsx-dev-runtime',
-        'react-dom/client',
-        'vitest-browser-react',
-        '@steamfield/ui/react/agent-demo',
-      ],
-    },
-    // Tailwind as the site build runs it, so the islands' @apply styles lay them out in tests too.
-    plugins: [tailwindcss()],
-    test: {
-      name: 'site-browser',
-      include: ['src/**/*.browser.test.tsx'],
-      setupFiles: ['./src/test/browser-setup.ts'],
-      // The same 5 s condition waits the editor's browser tests use on CI's small runners.
-      expect: { poll: { timeout: 5_000 } },
-      browser: {
-        enabled: true,
-        provider: playwright(),
-        instances: [{ browser: 'chromium' }],
-        headless: true,
-      },
-    },
+  browserProject('site-browser', {
+    include: ['src/**/*.browser.test.tsx'],
+    exclude: NETWORK_HOLD_TESTS,
   }),
+  browserProject('site-browser-network', { include: NETWORK_HOLD_TESTS }, true),
 ];
 
 export default { test: { projects } };
