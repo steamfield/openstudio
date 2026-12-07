@@ -1,3 +1,4 @@
+import { THEME_ID, THEME_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -110,6 +111,12 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     seed: seedUploadFile,
     perform: performUploadFile,
+  },
+  {
+    id: THEME_ID,
+    script: THEME_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/style/use-a-theme/use-a-theme-project',
   },
 ];
 

@@ -37,3 +37,5 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export { THEME_ID, THEME_SCRIPT } from '../docs-demos/style/use-a-theme/use-a-theme';
