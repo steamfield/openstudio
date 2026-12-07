@@ -263,20 +263,12 @@ describe('W1 make your first chart', () => {
     ]);
     // Visualize remembers Refine, where Colors shows what the chart highlights.
     await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
-    const ticks = () =>
-      PASS_TYPES.map((series) => [
-        series,
-        (
-          view.root
-            .getByRole('checkbox', { name: `Highlight ${series}`, exact: true })
-            .element() as HTMLInputElement
-        ).checked,
-      ]);
-    expect(ticks()).toEqual([
-      ['Monthly pass', false],
-      ['Annual pass', false],
-      ['Student pass', true],
-    ]);
+    const tick = (series: string) =>
+      view.root.getByRole('checkbox', { name: `Highlight ${series}`, exact: true });
+    for (const series of PASS_TYPES) {
+      if (series === 'Student pass') await expect.element(tick(series)).toBeChecked();
+      else await expect.element(tick(series)).not.toBeChecked();
+    }
   });
 
   it('before Play, the page shows the chart highlighting the series its title names', async () => {
@@ -403,5 +395,68 @@ describe('W1 make your first chart', () => {
       .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass`);
     await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
     await expect.element(redo).toBeDisabled();
+  });
+
+  it('typing in the Title field leaves nothing to redo, as the editor records it live', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    const undo = view.root.getByRole('button', { name: 'Undo', exact: true });
+    const redo = view.root.getByRole('button', { name: 'Redo', exact: true });
+    await undo.click();
+    await expect.element(redo).toHaveAccessibleDescription('Highlight Student pass');
+    await expect.element(redo).toBeEnabled();
+    await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
+    await view.root.getByRole('tab', { name: 'Annotate', exact: true }).click();
+    await userEvent.type(view.root.getByRole('textbox', { name: 'Title', exact: true }), '!');
+    await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
+    await expect.element(redo).toBeDisabled();
+  });
+
+  it('a new change after Undo clears Redo and the chart shows the new highlight', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    const chart = () => chartName(view.root);
+    await view.seek(1);
+    await view.root.getByRole('button', { name: 'Create chart', exact: true }).click();
+    await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
+    await view.root
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByText('Highlight', { exact: true })
+      .click();
+    await expect
+      .poll(chart)
+      .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass`);
+    await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
+    const redo = view.root.getByRole('button', { name: 'Redo', exact: true });
+    await expect.element(redo).toHaveAccessibleDescription('Highlight Monthly pass');
+    await expect.poll(chart).toBe(`Line chart titled “${DEFAULT_TITLE}”`);
+    await view.root
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByText('Highlight', { exact: true })
+      .click();
+    await view.root
+      .getByRole('tabpanel', { name: 'Refine' })
+      .getByText('Annual pass', { exact: true })
+      .click();
+    await expect
+      .poll(chart)
+      .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass and Annual pass`);
+    await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
+    await expect.element(redo).toBeDisabled();
+  });
+
+  it('seeking to an earlier chapter after Undo leaves nothing to redo and the chapter’s own state', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    await view.seek(3);
+    const checkpoint = view.read();
+    await view.seek(6);
+    await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
+    const redo = view.root.getByRole('button', { name: 'Redo', exact: true });
+    await expect.element(redo).toHaveAccessibleDescription('Highlight Student pass');
+    await view.seek(3);
+    await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
+    await expect.element(redo).toBeDisabled();
+    expect(view.read()).toEqual(checkpoint);
   });
 });

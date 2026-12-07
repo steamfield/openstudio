@@ -74,6 +74,17 @@ export function useDemoProject(options: DemoProjectOptions) {
     );
     return result;
   };
+  /** The editor records a title as you type, so an open successful draft leaves nothing to redo. */
+  const draftOpen = (from: ProjectState): boolean => {
+    const draft = from.draft;
+    if (!draft) return false;
+    const call = options.fieldCall(from.history.project, draft.key, draft.text);
+    return (
+      !!call &&
+      options.fieldValue(from.history.project, draft.key) !== draft.text &&
+      runOperation(from.history.project, call, options.context()).ok
+    );
+  };
   const preview = useMemo(() => {
     if (!state.draft) return null;
     const call = options.fieldCall(state.history.project, state.draft.key, state.draft.text);
@@ -89,7 +100,7 @@ export function useDemoProject(options: DemoProjectOptions) {
     refusal: state.refusal,
     checkpointUi: state.checkpointUi,
     undoLabel: options.draftUndo && preview ? preview.label : undoLabel(state.history),
-    redoLabel: redoLabel(state.history),
+    redoLabel: draftOpen(state) ? null : redoLabel(state.history),
     apply,
     draft: (key: string, text: string) => {
       if (options.fieldValue(current.current.history.project, key) === undefined) return;
@@ -126,6 +137,7 @@ export function useDemoProject(options: DemoProjectOptions) {
     },
     redo: () => {
       const before = current.current;
+      if (draftOpen(before)) return;
       update({ ...before, history: redo(before.history), draft: null, refusal: null });
     },
     reset: () => replace(options.start()),
