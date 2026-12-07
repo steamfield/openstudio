@@ -35,7 +35,7 @@ Scaffold: 75a2b8fb
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | L | apps/site/src/docs-demos/make-the-chart/choose-a-chart-type/, apps/site/src/content/docs/make-the-chart/choose-a-chart-type.mdx, apps/site/src/demo/editor-look/TypeGrid.tsx, apps/site/src/demo/editor-look/SuggestionRow.tsx, apps/site/src/demo/player/ | gpt-6.1-sol | running | foreman/docs6-w7 | describeDemo, D6, scrollWithin tests |
+| a | L | apps/site/src/docs-demos/make-the-chart/choose-a-chart-type/, apps/site/src/content/docs/make-the-chart/choose-a-chart-type.mdx, apps/site/src/demo/editor-look/TypeGrid.tsx, apps/site/src/demo/editor-look/SuggestionRow.tsx, apps/site/src/demo/player/ | gpt-6.1-sol | merged | foreman/docs6-w7 | describeDemo, D6, scrollWithin tests |
 | b | M | apps/site/src/docs-demos/make-the-chart/highlight-and-color/, apps/site/src/content/docs/make-the-chart/highlight-and-color.mdx | gpt-6.1-sol | merged | foreman/docs6-w8 | describeDemo, D6 |
 | c | M | apps/site/src/docs-demos/make-the-chart/axes-labels-sorting/, apps/site/src/content/docs/make-the-chart/axes-labels-sorting.mdx | gpt-6.1-sol | merged | foreman/docs6-w9 | describeDemo, D6 |
 | d | M | apps/site/src/docs-demos/make-the-chart/notes-and-text/, apps/site/src/content/docs/make-the-chart/notes-and-text.mdx, apps/site/src/demo/editor-look/ToolButtons.tsx | gpt-6.1-sol | merged | foreman/docs6-w10 | describeDemo, D6 |
