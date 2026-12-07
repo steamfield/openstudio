@@ -1,26 +1,21 @@
-import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import { suggestionCall } from '../../../lib/studio-chart-gallery';
-import { demoContext, type OperationCall, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, type OperationCall, specFor } from '../../../lib/studio-demo';
 import { CHOOSE_TYPE_ID, CHOOSE_TYPE_SCRIPT, END_CALLS, END_UI } from './choose-a-chart-type';
 import { ChooseTypePanel } from './choose-a-chart-type-panels';
-import { start, stillAlt } from './choose-a-chart-type-project';
+import { chartDescription, start } from './choose-a-chart-type-project';
 import { type ChooseTypeUi, START_UI, uiFromCheckpoint } from './choose-a-chart-type-ui';
 
 export type ChooseTypeOptions = {
@@ -41,9 +36,6 @@ export function useChooseChartType({
 }: ChooseTypeOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stillId = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [panelKey, setPanelKey] = useState(0);
   const [ui, setUi] = useState<ChooseTypeUi>(() => uiFromCheckpoint(END_UI));
   const project = useDemoProject({
@@ -57,7 +49,7 @@ export function useChooseChartType({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'choose a chart type',
     waitForEntrance: false,
   });
@@ -112,48 +104,23 @@ export function useChooseChartType({
       }
     />
   );
-  const drawn = hydrated && motion && live.state === 'drawn';
-  const still = useMemo<ReactNode>(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((width) => (
-          <div
-            key={width}
-            data-still={width}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[width],
-                height: SIZES.drawn[width],
-                chromeLayout: 'subtract',
-                idPrefix: `shape-${stillId}-${width}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, stillId],
-  );
+  const drawn = live.state === 'drawn';
   const chart = (
-    <div
+    <section
       className="demo-stage"
-      role="img"
-      aria-label={stillAlt(project.project)}
+      aria-label={chartDescription(project.project)}
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={live.state === 'failed'} />
-    </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

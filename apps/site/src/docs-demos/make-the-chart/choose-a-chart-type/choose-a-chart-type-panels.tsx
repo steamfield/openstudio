@@ -104,7 +104,8 @@ export function ChooseTypePanel({
             />
             {state.groups.map((group) => (
               <section key={group.name} className="grid gap-2 border-t border-line px-3 pt-2 pb-3">
-                <h2
+                <h4
+                  aria-level={2}
                   className="text-caption font-semibold"
                   style={{
                     margin: 0,
@@ -115,7 +116,7 @@ export function ChooseTypePanel({
                   }}
                 >
                   {group.name}
-                </h2>
+                </h4>
                 <TypeGrid
                   label={group.name}
                   tiles={group.tiles}
