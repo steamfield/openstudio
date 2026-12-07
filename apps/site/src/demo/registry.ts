@@ -102,6 +102,13 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'UploadAFile',
     meta: async () => (await import('../docs-demos/add-data/upload-a-file/upload-a-file')).meta,
   },
+  {
+    id: 'docs/make-the-chart/notes-and-text',
+    kind: 'walkthrough',
+    island: 'NotesAndText',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/notes-and-text/notes-and-text')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */
