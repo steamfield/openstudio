@@ -122,8 +122,12 @@ export type DemoController = {
   readonly chapterIndex: number;
   /** True while a script is playing or held, or a reader step is active. */
   readonly playing: boolean;
-  /** Restores a chapter without playing any steps or waiting on the stage. */
-  seek(chapter: number): Promise<void>;
+  /**
+   * Restores a chapter without playing any steps or waiting on the stage.
+   * Resolves true once the island shows the chapter, false when the redraw failed
+   * (logged, the island keeps what it had) or a later seek, takeover or dispose got in first.
+   */
+  seek(chapter: number): Promise<boolean>;
   /** Starts a ready demo or continues a paused run. */
   play(): void;
   /** Runs one reader step without reset or pointer travel; ignored during another run. */
@@ -336,7 +340,7 @@ export function createDemoController(options: ControllerOptions): DemoController
   const seekChapter = async (
     index: number,
     applyCheckpoint: (checkpoint: DemoCheckpoint) => Promise<void>,
-  ) => {
+  ): Promise<boolean> => {
     const previousStatus = status;
     const interrupted = run !== null;
     const previousReaderPaused = readerPaused;
@@ -354,7 +358,7 @@ export function createDemoController(options: ControllerOptions): DemoController
     scripted = true;
     try {
       await applyCheckpoint(timeline.chapters[index].checkpoint);
-      if (disposed || request !== revision) return;
+      if (disposed || request !== revision) return false;
       position = index;
       const first = timeline.steps[timeline.chapters[index].startStep].step;
       if ('target' in first) {
@@ -368,8 +372,9 @@ export function createDemoController(options: ControllerOptions): DemoController
       setStatus(auto ? 'paused' : 'ready');
       reportChapter(index);
       emit({ kind: 'seek', chapter: index });
+      return true;
     } catch (error) {
-      if (disposed || request !== revision) return;
+      if (disposed || request !== revision) return false;
       positionedCursor?.cursor.hide();
       positionedCursor = previousCursor;
       if (positionedCursor) {
@@ -389,6 +394,7 @@ export function createDemoController(options: ControllerOptions): DemoController
       console.error(message, error);
       emit({ kind: 'error', message });
       startWhenReady();
+      return false;
     }
   };
 

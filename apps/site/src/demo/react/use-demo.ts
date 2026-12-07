@@ -80,7 +80,8 @@ export type DemoOptions = {
 export type DemoPlayer = {
   chapters: readonly { caption: string }[];
   chapterIndex: number;
-  seek: (chapter: number) => Promise<void>;
+  /** Resolves true once the island shows the chapter; false when the redraw failed or a later action got in first. */
+  seek: (chapter: number) => Promise<boolean>;
   status: DemoStatus;
   /** True after motion failed to load; omitted by players that cannot report availability. */
   unavailable?: boolean;
@@ -240,7 +241,7 @@ export function useDemo(
       }
       chosenRef.current = chapter;
       setChapterIndex(chapter);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     status,
     unavailable,

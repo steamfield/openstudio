@@ -53,6 +53,8 @@ export type FirstChartParts = {
   chart: ReactNode;
   chartFailed: boolean;
   showResult: (index: number) => Promise<void>;
+  showStart: (index: number) => Promise<void>;
+  showEnd: () => void;
   rootRef: RefObject<HTMLElement | null>;
 };
 
@@ -127,6 +129,10 @@ export function useFirstChart({
     setUi(next);
     setNotice(null);
   };
+  const showEnd = () => {
+    project.showEnd();
+    show(END_UI);
+  };
   const restore = async (checkpoint: DemoCheckpoint) => {
     const next = uiFromCheckpoint(checkpoint.ui);
     await project.applyCheckpoint(checkpoint);
@@ -141,10 +147,7 @@ export function useFirstChart({
         project.reset();
         show(START_UI);
       },
-      showEnd: () => {
-        project.showEnd();
-        show(END_UI);
-      },
+      showEnd,
       paste: ({ text }) => setUi((current) => ({ ...current, pasted: text })),
       type: typing,
       applyCheckpoint: async (checkpoint) => {
@@ -156,6 +159,7 @@ export function useFirstChart({
     { id: FIRST_CHART_ID, label, autoplay, timing },
   );
   const showResult = (index: number) => restore(chapterResult(FIRST_CHART_SCRIPT, END, index));
+  const showStart = (index: number) => restore(FIRST_CHART_SCRIPT[index].checkpoint);
   const colors = colorsOf(project.project);
   const panel = (
     <div>
@@ -236,5 +240,7 @@ export function useFirstChart({
     chart,
     chartFailed: chartState === 'failed',
     showResult,
+    showStart,
+    showEnd,
   };
 }

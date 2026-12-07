@@ -20,6 +20,7 @@ it('a step picked before the motion tools load stays current, with the panel and
     title: (island.getByRole('textbox', { name: 'Title' }).element() as HTMLInputElement).value,
     subtitle: (island.getByRole('textbox', { name: 'Subtitle' }).element() as HTMLInputElement)
       .value,
+    undo: island.getByRole('button', { name: /^(Undo:|Nothing to undo)/ }).element().textContent,
     current: steps.elements().findIndex((step) => step.getAttribute('aria-current') === 'step'),
     count: island.getByText(/^\d of 3$/).element().textContent,
     chart: island.getByText('Park visits peak in July', { exact: true }).elements().length > 0,
@@ -29,6 +30,7 @@ it('a step picked before the motion tools load stays current, with the panel and
   const chosen = {
     title: 'Park visits peak in July',
     subtitle: 'Monthly visitors, 2025',
+    undo: 'Undo: Set the description to “Monthly visitors, 2025”',
     current: 1,
     count: '2 of 3',
     chart: true,

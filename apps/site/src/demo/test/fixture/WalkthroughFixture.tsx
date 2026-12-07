@@ -12,7 +12,15 @@ import {
   specFor,
   staticSvg,
 } from '../../../lib/studio-demo';
-import { bindField, type DemoTiming, DraftField, UndoButton, useDemo, useLiveChart } from '../..';
+import {
+  bindField,
+  type DemoCheckpoint,
+  type DemoTiming,
+  DraftField,
+  UndoButton,
+  useDemo,
+  useLiveChart,
+} from '../..';
 import {
   type ChapterStill,
   chapterResult,
@@ -72,6 +80,15 @@ export type FixtureOptions = {
   label?: string;
   /** Hands the live chart a spec OpenChart refuses, so the draw fails. */
   brokenChart?: boolean;
+  /**
+   * Runs after the player's seek has put the island in a checkpoint and the chart
+   * has redrawn, and holds the seek until it resolves; a rejection fails the seek.
+   */
+  afterSeek?: (checkpoint: DemoCheckpoint) => Promise<void>;
+  /** Adds a tall note to the panel while nothing has been edited, so chapter 1's start is its tallest state. */
+  startNote?: boolean;
+  /** Makes `showResult` throw for this chapter, as a failed redraw would. */
+  failResult?: number;
 };
 
 /** The fixture's walkthrough parts, as a walkthrough module's hook returns them. */
@@ -79,6 +96,9 @@ export function useWalkthroughFixture({
   timing = FAST_TIMING,
   label = WALKTHROUGH_ID,
   brokenChart = false,
+  afterSeek,
+  failResult,
+  startNote = false,
 }: FixtureOptions = {}): Omit<WalkthroughIslandProps, 'demoId' | 'title'> {
   const rootRef = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -105,13 +125,20 @@ export function useWalkthroughFixture({
       applyCheckpoint: async (checkpoint) => {
         await project.applyCheckpoint(checkpoint);
         await live.settle();
+        await afterSeek?.(checkpoint);
       },
       settle: live.settle,
     },
     { id: WALKTHROUGH_ID, label, autoplay: false, timing },
   );
-  const showResult = (index: number) =>
-    project.applyCheckpoint(chapterResult(WALKTHROUGH_SCRIPT, { calls: WALKTHROUGH_CALLS }, index));
+  const showResult = async (index: number) => {
+    if (index === failResult) throw new Error(`The fixture cannot show chapter ${index + 1}.`);
+    await project.applyCheckpoint(
+      chapterResult(WALKTHROUGH_SCRIPT, { calls: WALKTHROUGH_CALLS }, index),
+    );
+  };
+  const showStart = (index: number) =>
+    project.applyCheckpoint(WALKTHROUGH_SCRIPT[index].checkpoint);
   const panel = (
     <section aria-label="Text">
       {FIELDS.map(({ key, label: fieldLabel }) => (
@@ -141,6 +168,7 @@ export function useWalkthroughFixture({
           </button>
         )}
       </InertControl>
+      {startNote && project.undoLabel === null ? <div style={{ height: 700 }} /> : null}
       <UndoButton
         label={project.undoLabel}
         disabled={project.undoLabel === null}
@@ -152,6 +180,8 @@ export function useWalkthroughFixture({
     rootRef,
     player,
     showResult,
+    showStart,
+    showEnd: project.showEnd,
     panel,
     chart: <div ref={host} className="walkthrough-fixture-chart" />,
     chartFailed: live.state === 'failed',
