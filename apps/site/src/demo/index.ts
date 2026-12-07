@@ -142,12 +142,10 @@ export { useMotionGate } from './react/use-motion-gate';
 export { useStage } from './react/use-stage';
 export {
   CHART_FAILED_TEXT,
-  type ChapterStill,
   EDITOR_HREF,
   INERT_HINT,
   InertControl,
   type InertControlProps,
-  STILLS_ATTRIBUTE,
   WalkthroughIsland,
   type WalkthroughIslandProps,
 } from './react/WalkthroughIsland';

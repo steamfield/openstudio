@@ -38,14 +38,6 @@ describeDemo(ENTRY, {
     undo: 'Undo: Set the title to “Reader title”',
     fields: before.fields.map(([name, value]) => [name, name === 'Title' ? 'Reader title' : value]),
   }),
-  still: {
-    read: (view) => view.root.getByLabelText('Still text').element().textContent,
-    fromState: (state) =>
-      JSON.stringify({
-        title: state.fields.find(([name]) => name === 'Title')?.[1],
-        subtitle: state.fields.find(([name]) => name === 'Subtitle')?.[1],
-      }),
-  },
   captions: (view) =>
     view.root
       .getByRole('navigation')

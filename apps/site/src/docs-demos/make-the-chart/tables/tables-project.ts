@@ -1,7 +1,7 @@
 /** The landing energy rows, read through the same importer and operations as the editor. */
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { ENERGY_ROWS } from '../../../landing/tables';
-import { readPastedTable, titleOf } from '../../../lib/studio-data';
+import { readPastedTable } from '../../../lib/studio-data';
 import type { StudioProject } from '../../../lib/studio-demo';
 import { demoContext, runOperation } from '../../../lib/studio-demo-operations';
 import { COLUMN, SHOW_AS_OPTIONS, type ShowAs } from './tables-script';
@@ -77,7 +77,4 @@ export function showAsOptions(project: StudioProject) {
             .replace(' or fewer different values.', ' or fewer values'));
     return { ...option, isDisabled: !fit.ok, meta, reason: fit.ok ? undefined : fit.message };
   });
-}
-export function stillAlt(project: StudioProject): string {
-  return `${tableOf(project) ? 'Table' : 'Bar chart'} titled “${titleOf(project)}”`;
 }

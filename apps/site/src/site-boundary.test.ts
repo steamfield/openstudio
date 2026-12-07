@@ -49,11 +49,7 @@ function crossings(file: string, text: string): string[] {
 }
 
 /** Modules that run only at build time (they read files and render with Node-only code), so no island may reach them. */
-const BUILD_ONLY = [
-  'src/lib/studio-export.ts',
-  'src/components/landing/themes/theme-renders.ts',
-  'src/lib/walkthrough-stills.ts',
-];
+const BUILD_ONLY = ['src/lib/studio-export.ts', 'src/components/landing/themes/theme-renders.ts'];
 
 /** The site files `file` imports by relative path, resolved against `sources` (site-relative path to text). */
 function localImports(file: string, sources: ReadonlyMap<string, string>): string[] {

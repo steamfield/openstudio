@@ -17,7 +17,7 @@ export function start(): StudioProject {
   return projectForSheet(SAMPLE_SHEET);
 }
 
-export function stillAlt(project: StudioProject | null): string {
+export function chartDescription(project: StudioProject | null): string {
   return project && project.chartType !== 'table'
     ? `Line chart of trips by month: ${project.source.map((row) => `${row.Month}, ${row.Trips}`).join('; ')}.`
     : 'No chart yet';

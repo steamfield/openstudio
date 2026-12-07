@@ -2,8 +2,7 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import {
   type DemoRenderOptions,
   describeDemo,
@@ -16,32 +15,13 @@ import {
   preferReducedMotion,
 } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import CheckColumns from './CheckColumns';
-import {
-  CHECK_COLUMNS_END_CALLS,
-  CHECK_COLUMNS_END_UI,
-  CHECK_COLUMNS_ID,
-  CHECK_COLUMNS_SCRIPT,
-  CHECK_COLUMNS_TITLE,
-} from './check-columns';
-import { start, stillAlt } from './check-columns-project';
+import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT, CHECK_COLUMNS_TITLE } from './check-columns';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${CHECK_COLUMNS_TITLE}`;
 const CAPTIONS = CHECK_COLUMNS_SCRIPT.map(({ caption }) => caption);
-const STILLS: ChapterStill[] = CHECK_COLUMNS_SCRIPT.map((_, chapter) => {
-  const result = chapterResult(
-    CHECK_COLUMNS_SCRIPT,
-    { calls: CHECK_COLUMNS_END_CALLS, ui: CHECK_COLUMNS_END_UI },
-    chapter,
-  );
-  const { project } = playCalls(start(), result.calls, demoContext('w5'));
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 type State = { headers: string[]; rows: string[][]; undo: string; notice: string | null };
 const NUMBER_LABEL = 'Read Visitors as number and leave 1 value empty';
 const NOTICE =
@@ -99,9 +79,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <CheckColumns autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -128,19 +108,6 @@ describeDemo(demoEntry(CHECK_COLUMNS_ID), {
     if (step.kind !== 'hover') return false;
     await root.getByRole(step.target.role, { name: step.target.name, exact: true }).hover();
     return true;
-  },
-  still: {
-    read: (view) =>
-      view.root
-        .getByRole('img', { name: /^Year read as/ })
-        .element()
-        .getAttribute('alt') ??
-      view.root
-        .getByRole('img', { name: /^Year read as/ })
-        .element()
-        .getAttribute('aria-label'),
-    fromState: (state) =>
-      `Year read as ${state.headers[0].includes('Date') ? 'date' : 'number'}: 2023, 2024, 2025; Visitors read as ${state.notice ? 'text' : 'number'}: 120, 150, ${state.notice ? 'unknown' : 'empty'}`,
   },
   captions: (view) =>
     view.root

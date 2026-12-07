@@ -2,37 +2,17 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion, rowsOf } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import Tables from './Tables';
-import { start, stillAlt } from './tables-project';
-import {
-  TABLES_END_CALLS,
-  TABLES_END_UI,
-  TABLES_ID,
-  TABLES_SCRIPT,
-  TABLES_TITLE,
-} from './tables-script';
+import { TABLES_ID, TABLES_SCRIPT, TABLES_TITLE } from './tables-script';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${TABLES_TITLE}`;
 const CAPTIONS = TABLES_SCRIPT.map(({ caption }) => caption);
-const STILLS: ChapterStill[] = TABLES_SCRIPT.map((_, chapter) => {
-  const checkpoint = chapterResult(
-    TABLES_SCRIPT,
-    { calls: TABLES_END_CALLS, ui: TABLES_END_UI },
-    chapter,
-  );
-  const { project } = playCalls(start(), checkpoint.calls, demoContext('w11'));
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 /** Read SSR as well as the hydrated panel; its hidden controls still carry their written labels. */
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
@@ -79,9 +59,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapped = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <Tables label={label} autoplay={auto} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapped(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -123,15 +103,6 @@ const harness = {
       .getByRole('button')
       .elements()
       .map((button) => button.textContent ?? ''),
-  still: {
-    read: (view: { root: Locator }) =>
-      (() => {
-        const image = view.root.getByRole('img', { name: /^(Table|Bar chart) titled/ }).element();
-        return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-      })(),
-    fromState: (state: State) =>
-      `${state.undo === 'Nothing to undo' ? 'Bar chart' : 'Table'} titled “World energy shares, 2015 and 2024”`,
-  },
 };
 describeDemo(demoEntry(TABLES_ID), harness);
 

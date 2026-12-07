@@ -2,27 +2,17 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import AxesLabelsSorting from './AxesLabelsSorting';
-import { AXES_ID, AXES_SCRIPT, AXES_TITLE, END_CALLS, END_UI } from './axes-labels-sorting';
-import { start, stillAlt } from './axes-labels-sorting-project';
+import { AXES_ID, AXES_SCRIPT, AXES_TITLE } from './axes-labels-sorting';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${AXES_TITLE}`;
 const CAPTIONS = AXES_SCRIPT.map(({ caption }) => caption);
-const STILLS: ChapterStill[] = AXES_SCRIPT.map((_, chapter) => {
-  const result = chapterResult(AXES_SCRIPT, { calls: END_CALLS, ui: END_UI }, chapter);
-  const { project } = playCalls(start(), result.calls, demoContext('w9'));
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 type State = { controls: [string, string, string][]; undo: string };
 function read(root: Element): State {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
@@ -59,22 +49,8 @@ function server(): State {
   }
 }
 const chartName = (root: Locator) => {
-  const image = root.getByRole('img', { name: /^Bar chart of illustrative/ }).element();
+  const image = root.getByRole('region', { name: /^Bar chart of illustrative/ }).element();
   return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-};
-const ALT_FOR_UNDO: Record<string, string> = {
-  'Nothing to undo':
-    'Bar chart of illustrative weekly journeys; axis title: none; baseline: auto; values: hidden; order: North, South, East, West',
-  'Set the horizontal axis title to “Journeys per week”':
-    'Bar chart of illustrative weekly journeys; axis title: Journeys per week; baseline: auto; values: hidden; order: North, South, East, West',
-  'Include zero on the horizontal axis':
-    'Bar chart of illustrative weekly journeys; axis title: Journeys per week; baseline: true; values: hidden; order: North, South, East, West',
-  'Show all data labels':
-    'Bar chart of illustrative weekly journeys; axis title: Journeys per week; baseline: true; values: shown; order: North, South, East, West',
-  'Sort the bars by value, largest first':
-    'Bar chart of illustrative weekly journeys; axis title: Journeys per week; baseline: true; values: shown; order: South, West, North, East',
-  'Put the bars in a hand-set order':
-    'Bar chart of illustrative weekly journeys; axis title: Journeys per week; baseline: true; values: shown; order: South, West, North, East',
 };
 const TABS: State['controls'] = [
   ['tab', 'Chart type', 'false'],
@@ -111,9 +87,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <AxesLabelsSorting label={label} autoplay={auto} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -146,7 +122,6 @@ describeDemo(demoEntry(AXES_ID), {
       .getByRole('button')
       .elements()
       .map((button) => button.textContent ?? ''),
-  still: { read: (view) => chartName(view.root), fromState: (state) => ALT_FOR_UNDO[state.undo] },
 });
 
 describe('W9 axes, labels and sorting', () => {

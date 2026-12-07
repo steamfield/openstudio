@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { noteMoveCall, noteOf } from '../../../components/landing/annotate/annotate-states';
 import { measureAnnotateTargets } from '../../../components/landing/annotate/annotate-targets';
@@ -10,32 +10,22 @@ import {
   bindField,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   PartTargets,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
   useHydrated,
   useLiveChart,
   useMeasuredStage,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import { ANNOTATE_SERIES, NOTE_DROP, NOTE_MOVE_STEP } from '../../../landing/annotate';
 import { canvasEditCall, type NoteOffset } from '../../../lib/studio-annotate';
-import {
-  demoContext,
-  runOperation,
-  type StudioProject,
-  specFor,
-  staticSvg,
-} from '../../../lib/studio-demo';
+import { demoContext, runOperation, type StudioProject, specFor } from '../../../lib/studio-demo';
 import { ADD_NOTE, END_CALLS, END_UI, NOTES_ID, NOTES_SCRIPT } from './notes-and-text';
 import { NotesPanel } from './notes-and-text-panels';
-import { fieldCall, fieldValue, start, stillAlt } from './notes-and-text-project';
+import { fieldCall, fieldValue, start } from './notes-and-text-project';
 import { type NotesUi, START_UI, uiFromCheckpoint } from './notes-and-text-ui';
 
 export type NotesOptions = {
@@ -47,6 +37,7 @@ export type NotesOptions = {
 const context = () => demoContext('notes-and-text', () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END = { calls: END_CALLS, ui: END_UI };
+const SIZES = { host: { narrow: 400, wide: 400 }, drawn: { narrow: 400, wide: 400 } };
 export function useNotesAndText({
   label = NOTES_ID,
   autoplay = false,
@@ -55,9 +46,7 @@ export function useNotesAndText({
 }: NotesOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const id = useId().replace(/[^\w-]/g, '');
   const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<NotesUi>(uiFromCheckpoint(END_UI));
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   const note = noteOf(project.project);
@@ -237,27 +226,6 @@ export function useNotesAndText({
       {project.refusal ? <p role="alert">{project.refusal}</p> : null}
     </div>
   );
-  const still = useMemo(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((size) => (
-          <div
-            key={size}
-            data-still={size}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[size],
-                height: 400,
-                chromeLayout: 'subtract',
-                idPrefix: `notes-${id}-${size}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, id],
-  );
   const drawn = hydrated && live.state === 'drawn';
   const targets = [];
   if (boxes.point && !note && ui.tool === 'text')
@@ -280,7 +248,6 @@ export function useNotesAndText({
   const chart = (
     <div ref={stageRef} className="demo-stage">
       <div className="h-100">
-        {!drawn || !motion ? <DemoStill>{still}</DemoStill> : null}
         <div className="demo-chart-slot absolute inset-0" data-drawn={drawn ? '' : undefined}>
           <div
             ref={hostWithMeasure}
@@ -290,10 +257,10 @@ export function useNotesAndText({
         </div>
         <PartTargets targets={targets} label="Chart notes" />
       </div>
-      <StillNote failed={live.state === 'failed'} />
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

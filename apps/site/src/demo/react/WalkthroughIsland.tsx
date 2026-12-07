@@ -1,30 +1,4 @@
-/**
- * The client part of a docs walkthrough: the frame (the live chart or the
- * current chapter's still, beside the island's editor-look panel), the control
- * bar (Play, "N of M", Back, Next, "Open in the editor"), the step list and a
- * polite live region that reads out the caption when the chapter changes.
- *
- * Nothing autoplays: the island's player waits for Play. The player already
- * pauses any other walkthrough when this one plays, holds while out of view,
- * and hands the frame to the reader on their first press inside it. The
- * control bar and the step list are demo controls, so pressing them never
- * counts as taking over.
- *
- * A build-time still shows instead of the island's chart while the frame
- * holds the end state before the first seek, after a failed draw, and on a
- * phone or a coarse pointer until the reader starts the demo. The stills are
- * build-time files; `Walkthrough.astro` lists them on its wrapper
- * (`STILLS_ATTRIBUTE`), which the island reads once mounted. Before hydration
- * the island is laid out but invisible, in the same grid cell as the wrapper's
- * own final still and caption list, which stand in (walkthrough.css).
- *
- * One rule keeps the still, the chart and the panel telling the same story: a
- * seek the pointer can play from shows the chapter's start (its checkpoint),
- * and a seek nothing will play (no motion, a failed draw, or a still on a
- * phone before Play) shows the chapter's result (`chapterResult`), which is
- * what that chapter's still draws. The island's chart is always drawn from the
- * panel's project, so a reader's own change shows on it.
- */
+/** Docs frame, live chart, playback controls and chapter captions. Nothing autoplays. */
 import {
   type CSSProperties,
   type ReactElement,
@@ -37,14 +11,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { CONTROL_ATTRIBUTE, watchReaderInput } from '../player/controller';
+import { CONTROL_ATTRIBUTE } from '../player/controller';
 import type { DemoCheckpoint } from '../player/script';
 import { DemoControl } from './DemoControl';
 import { DemoPointer } from './DemoPointer';
+import { type ChartSizes, chartHeightStyle } from './demo-stills';
 import { StepList } from './StepList';
 import type { DemoPlayer } from './use-demo';
 import { useHydrated } from './use-hydrated';
-import { PHONE_QUERY, useMediaQuery } from './use-media-query';
+import { PHONE_QUERY } from './use-media-query';
 import '../styles/walkthrough.css';
 
 /** What a walkthrough island module's hook and its page give the walkthrough. */
@@ -57,16 +32,17 @@ export type WalkthroughIslandProps = {
   panel: ReactNode;
   /** The live chart's host. */
   chart: ReactNode;
+  /** The chart host's size rule also reserves the panel before hydration. */
+  sizes?: ChartSizes;
   /** True once the live chart failed to draw. */
   chartFailed: boolean;
   /**
-   * Puts the panel and chart in chapter `index`'s result, the state its still
-   * draws (`chapterResult`). The walkthrough calls it after a seek nothing will play.
+   * Puts the panel and chart in chapter `index`'s result after a seek.
    */
   showResult: (index: number) => Promise<void>;
   /**
    * Puts the panel and chart in chapter `index`'s start (its checkpoint). The island
-   * measures chapter 1's start, which a reader reaches with Back, and never calls it otherwise.
+   * measures chapter 1's start before the reader can play the script.
    */
   showStart: (index: number) => Promise<void>;
   /** Puts the panel and chart in the end state, which the island shows before Play. */
@@ -75,16 +51,7 @@ export type WalkthroughIslandProps = {
   rootRef?: RefObject<HTMLElement | null>;
 };
 
-/** One chapter's still: the chart once that chapter is done, at both widths. */
-export type ChapterStill = { chapter: number; alt: string; narrow: string; wide: string };
-
-/** A still's alt text for a chapter that ends before the chart exists. */
-export const NO_CHART_ALT = 'No chart yet';
-
-/**
- * The state once chapter `index` is done: the next chapter's checkpoint, or
- * `end` after the last. Stills draw it, and a seek nothing will play shows it.
- */
+/** The state once chapter `index` is done: the next checkpoint, or `end`. */
 export function chapterResult(
   chapters: readonly { checkpoint: DemoCheckpoint }[],
   end: DemoCheckpoint,
@@ -92,9 +59,6 @@ export function chapterResult(
 ): DemoCheckpoint {
   return chapters[index + 1]?.checkpoint ?? end;
 }
-
-/** The wrapper attribute holding the walkthrough's `ChapterStill` list as JSON. */
-export const STILLS_ATTRIBUTE = 'data-walkthrough-stills';
 
 /** The control bar's line after a failed draw, in place of Play. */
 export const CHART_FAILED_TEXT = "This demo couldn't draw. The steps still apply.";
@@ -140,32 +104,6 @@ export function InertControl({
   );
 }
 
-/**
- * The stills `Walkthrough.astro` lists on the island's wrapper.
- * @throws {SyntaxError} When the attribute is not JSON, which only a broken build writes.
- */
-function readStills(root: HTMLElement, demoId: string): ChapterStill[] {
-  const listed = root.closest(`[${STILLS_ATTRIBUTE}]`)?.getAttribute(STILLS_ATTRIBUTE);
-  if (listed == null) {
-    console.error(
-      `The ${demoId} walkthrough has no chapter stills. Render its island inside Walkthrough.astro.`,
-    );
-    return [];
-  }
-  return JSON.parse(listed) as ChapterStill[];
-}
-
-/** Whether the reader has started the demo: playing, played, or pressed inside the frame. */
-function useStarted(root: RefObject<HTMLElement | null>, player: DemoPlayer): boolean {
-  const [touched, setTouched] = useState(false);
-  useEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    return watchReaderInput(element, () => setTouched(true));
-  }, [root]);
-  return touched || !['still', 'ready'].includes(player.status);
-}
-
 /** The caption to read out, set when the chapter changes after mount or the reader seeks. */
 function useAnnouncement(player: DemoPlayer): [string, (index: number) => void] {
   const [announced, setAnnounced] = useState<number | null>(null);
@@ -193,10 +131,8 @@ type PanelShows = Pick<WalkthroughIslandProps, 'showResult' | 'showStart' | 'sho
  * the page below doesn't move then either. It finishes by showing the end
  * state, which the island shows before Play, even when a chapter failed to show.
  *
- * Holding a taller panel than the server's grows the frame once, as it
- * hydrates. On a phone the stacked frame would grow by a whole panel just as
- * the reader scrolls to it, so a phone keeps the server's height and lets
- * chapters change it (phones get less polish than desktop: plan 27's log).
+ * The chart's size rule reserves the desktop and tablet panel before this
+ * measurement. Phones keep the server panel's height and let chapters change it.
  */
 function useTallestPanel(
   frame: RefObject<HTMLDivElement | null>,
@@ -224,6 +160,8 @@ function useTallestPanel(
       if (cancelled) return;
       let highest = 0;
       if (window.matchMedia(PHONE_QUERY).matches) {
+        await showsRef.current.showEnd();
+        if (cancelled) return;
         setTallest(highest);
         setLockedHeight(null);
         return;
@@ -268,15 +206,6 @@ function useTallestPanel(
   return { tallest, lockedHeight };
 }
 
-function Still({ still, eager }: { still: ChapterStill; eager: boolean }) {
-  return (
-    <picture className="walkthrough-still">
-      <source media="(min-width: 40rem)" srcSet={still.wide} />
-      <img src={still.narrow} alt={still.alt} loading={eager ? 'eager' : 'lazy'} />
-    </picture>
-  );
-}
-
 /** One docs walkthrough, around the parts its island module's hook returns. */
 export function WalkthroughIsland({
   demoId,
@@ -284,6 +213,7 @@ export function WalkthroughIsland({
   player,
   panel,
   chart,
+  sizes,
   chartFailed,
   showResult,
   showStart,
@@ -299,13 +229,7 @@ export function WalkthroughIsland({
     [rootRef],
   );
   const hydrated = useHydrated();
-  const phone = useMediaQuery(PHONE_QUERY, false);
-  const coarse = useMediaQuery('(pointer: coarse)', false);
-  const started = useStarted(root, player);
-  const [stills, setStills] = useState<ChapterStill[]>([]);
-  // A seek picks the still; before one, the reader sees what they will make.
-  const [positioned, setPositioned] = useState(false);
-  // True while the panel holds a chapter's result rather than a start the script can play from.
+  // A seek shows the result; Play restores the chapter start before running it.
   const [showingResult, setShowingResult] = useState(false);
   const [announcement, announce] = useAnnouncement(player);
   const frame = useRef<HTMLDivElement | null>(null);
@@ -317,18 +241,10 @@ export function WalkthroughIsland({
     { showResult, showStart, showEnd },
     demoId,
   );
-  useLayoutEffect(() => {
-    if (root.current) setStills(readStills(root.current, demoId));
-  }, [demoId]);
 
   const count = player.chapters.length;
   const last = count - 1;
   const index = player.chapterIndex;
-  const stillBeforePlay = !started && (phone || coarse);
-  const showStill = chartFailed || stillBeforePlay || (!started && !positioned);
-  const still = stills[positioned || started ? index : last];
-  // With no controller (reduced motion, or motion unavailable) status stays 'still' and nothing plays.
-  const resultOnSeek = player.status === 'still' || chartFailed || stillBeforePlay;
   // Names the latest reader action that changes what the panel shows (seek, Play from a result,
   // Replay, Pause), so an earlier one that finishes late does nothing.
   const latestAction = useRef(0);
@@ -342,14 +258,13 @@ export function WalkthroughIsland({
     if (target < 0 || target > last) return;
     const action = beginAction();
     seeking.current = action;
-    setPositioned(true);
     announce(target);
     try {
       const landed = await player.seek(target);
       if (action !== latestAction.current || !landed) return;
-      if (resultOnSeek) await showResult(target);
+      await showResult(target);
       if (action !== latestAction.current) return;
-      setShowingResult(resultOnSeek);
+      setShowingResult(true);
     } finally {
       if (seeking.current === action) seeking.current = null;
     }
@@ -401,18 +316,22 @@ export function WalkthroughIsland({
       data-result={showingResult ? '' : undefined}
       style={
         {
+          ...(sizes ? chartHeightStyle(sizes) : {}),
           '--walkthrough-frame-height': lockedHeight === null ? undefined : `${lockedHeight}px`,
           '--walkthrough-panel-height': tallest === null ? undefined : `${tallest}px`,
         } as CSSProperties
       }
     >
       <div ref={frame} className="walkthrough-frame">
-        <div className="walkthrough-chart">
-          <div className="walkthrough-live" data-hidden={showStill ? '' : undefined}>
+        <section className="walkthrough-chart" aria-label="Chart">
+          <div
+            className="walkthrough-live"
+            data-failed={chartFailed ? '' : undefined}
+            aria-hidden={chartFailed || undefined}
+          >
             {chart}
           </div>
-          {showStill && still ? <Still still={still} eager={still.chapter === last} /> : null}
-        </div>
+        </section>
         <div ref={panelCell} className="walkthrough-panel">
           {panel}
         </div>

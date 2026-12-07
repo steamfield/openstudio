@@ -9,11 +9,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { DemoCheckpoint } from '../player/script';
-import {
-  type FixtureOptions,
-  fixtureStills,
-  WalkthroughFixture,
-} from '../test/fixture/WalkthroughFixture';
+import { type FixtureOptions, WalkthroughFixture } from '../test/fixture/WalkthroughFixture';
 import {
   WALKTHROUGH_CAPTIONS,
   WALKTHROUGH_SCRIPT,
@@ -23,18 +19,14 @@ import { browserMatches, holdClock, playUntil, preferReducedMotion } from '../te
 import { FAST_TIMING } from '../test/timing';
 import { CHART_FAILED_TEXT, INERT_HINT } from './WalkthroughIsland';
 
-const STILLS = fixtureStills();
 const SLOW = { ...FAST_TIMING, perCharacterMs: 200 };
-const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 const SAMPLE_SUBTITLE = 'Annual revenue, 2019–2024 · $ billions';
 
 afterEach(() => page.viewport(1280, 900));
 
 async function mount(options: FixtureOptions = {}) {
   const label = options.label ?? WALKTHROUGH_TITLE;
-  await render(
-    <WalkthroughFixture stills={STILLS} label={label} timing={FAST_TIMING} {...options} />,
-  );
+  await render(<WalkthroughFixture label={label} timing={FAST_TIMING} {...options} />);
   return page.getByRole('group', { name: `Walkthrough: ${WALKTHROUGH_TITLE}` }).last();
 }
 
@@ -87,16 +79,15 @@ function seekGate() {
 /** Waits for the next frame, by which every promise a just-released seek was holding has run. */
 const afterRelease = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-const still = (island: Locator) =>
-  island
-    .getByRole('img')
-    .elements()
-    .filter((image) => image instanceof HTMLImageElement)
-    .map((image) => image.alt);
+const images = (island: Locator) => [...island.element().querySelectorAll('img')];
 
 /** The chart's drawn text naming `title`; the fields hold theirs as values, not text. */
 const chartShows = (island: Locator, title: string) =>
-  island.getByText(title, { exact: true }).elements().length > 0;
+  island
+    .getByRole('region', { name: 'Chart' })
+    .getByText(title, { exact: true })
+    .elements()
+    .some((node) => node.checkVisibility({ visibilityProperty: true }));
 
 async function press(island: Locator, name: string) {
   await expect.element(control(island, name)).toBeVisible();
@@ -123,11 +114,14 @@ const END = {
 };
 
 describe('WalkthroughIsland', () => {
-  it('before Play shows the end still, step 1 current and Play, and never starts by itself', async () => {
+  it('before Play shows the live end state, step 1 current and Play, and never starts by itself', async () => {
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: FAST_TIMING });
     const island = await mount();
     await expect.element(control(island, 'Play')).toBeVisible();
-    expect(still(island)).toEqual(['Still 3: Visits peak in July']);
+    expect(images(island)).toEqual([]);
+    await expect
+      .element(island.getByRole('region', { name: 'Chart' }).getByText(END.title, { exact: true }))
+      .toBeVisible();
     expect(read(island)).toEqual({ ...END, current: 0, count: '1 of 3' });
     expect(
       island.getByRole('link', { name: 'Open in the editor' }).element().getAttribute('href'),
@@ -143,7 +137,7 @@ describe('WalkthroughIsland', () => {
     const said = recordAnnouncements(island);
     await press(island, 'Play');
     await expect.element(control(island, 'Pause')).toBeVisible();
-    expect(still(island)).toEqual([]);
+    expect(images(island)).toEqual([]);
     await playUntil(control(island, 'Replay'), { stepMs: 50 });
     expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
     expect(said()).toEqual([
@@ -156,7 +150,7 @@ describe('WalkthroughIsland', () => {
 
   it('Pause holds where it is until Play', async () => {
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: SLOW });
-    await render(<WalkthroughFixture stills={STILLS} timing={SLOW} />);
+    await render(<WalkthroughFixture timing={SLOW} />);
     const island = page.getByRole('group', { name: `Walkthrough: ${WALKTHROUGH_TITLE}` });
     await press(island, 'Play');
     await vi.advanceTimersByTimeAsync(300);
@@ -167,7 +161,7 @@ describe('WalkthroughIsland', () => {
     await expect.element(control(island, 'Play')).toBeVisible();
   });
 
-  it('a step seeks to its checkpoint at once, announces it and keeps focus and scroll', async () => {
+  it('a step seeks to its result at once, announces it and keeps focus and scroll', async () => {
     // Short enough that the step sits half below the fold, where a focus or scrollIntoView would scroll.
     await page.viewport(1280, 400);
     const island = await mount();
@@ -189,8 +183,8 @@ describe('WalkthroughIsland', () => {
       .poll(() => read(island))
       .toEqual({
         title: 'Park visits peak in July',
-        subtitle: SAMPLE_SUBTITLE,
-        undo: 'Undo: Set the title to “Park visits peak in July”',
+        subtitle: 'Monthly visitors, 2025',
+        undo: 'Undo: Set the description to “Monthly visitors, 2025”',
         current: 1,
         count: '2 of 3',
       });
@@ -199,7 +193,10 @@ describe('WalkthroughIsland', () => {
     expect(said()).toEqual([`Step 2 of 3: ${WALKTHROUGH_CAPTIONS[1]}`]);
     await button(island, 'Back').click();
     await expect.poll(() => read(island).current).toBe(0);
-    expect(read(island)).toMatchObject({ title: SAMPLE_TITLE, undo: 'Nothing to undo yet' });
+    expect(read(island)).toMatchObject({
+      title: 'Park visits peak in July',
+      undo: 'Undo: Set the title to “Park visits peak in July”',
+    });
     await expect.element(control(island, 'Play')).toBeVisible();
   });
 
@@ -240,11 +237,14 @@ describe('WalkthroughIsland', () => {
     expect(
       island.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
     ).toBeNull();
-    expect(still(island)).toEqual(['Still 3: Visits peak in July']);
+    expect(images(island)).toEqual([]);
+    await expect
+      .element(island.getByRole('region', { name: 'Chart' }).getByText(END.title, { exact: true }))
+      .toBeVisible();
     const shows = (title: string, subtitle: string, current: number) =>
       expect
-        .poll(() => ({ still: still(island), chart: chartShows(island, title), ...read(island) }))
-        .toMatchObject({ still: [], chart: true, title, subtitle, current });
+        .poll(() => ({ images: images(island), chart: chartShows(island, title), ...read(island) }))
+        .toMatchObject({ images: [], chart: true, title, subtitle, current });
     await button(island, WALKTHROUGH_CAPTIONS[0]).click();
     await shows('Park visits peak in July', SAMPLE_SUBTITLE, 0);
     await button(island, 'Next').click();
@@ -257,26 +257,29 @@ describe('WalkthroughIsland', () => {
     await shows('Reader title', SAMPLE_SUBTITLE, 0);
   });
 
-  it('a phone shows the chapter result on the still and the panel until Play', async () => {
+  it('a phone shows the chapter result on the live chart and the panel until Play', async () => {
     await page.viewport(390, 844);
     browserMatches('(pointer: coarse)', true);
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: FAST_TIMING });
     const island = await mount();
     await expect.element(control(island, 'Play')).toBeVisible();
+    await expect
+      .element(island.getByRole('region', { name: 'Chart' }).getByText(END.title, { exact: true }))
+      .toBeVisible();
     await button(island, 'Next').click();
     await expect
-      .poll(() => ({ still: still(island), ...read(island) }))
+      .poll(() => ({ images: images(island), ...read(island) }))
       .toMatchObject({
-        still: ['Still 2: Park visits peak in July'],
+        images: [],
         title: 'Park visits peak in July',
         subtitle: 'Monthly visitors, 2025',
         current: 1,
       });
     await press(island, 'Play');
-    await expect.poll(() => still(island)).toEqual([]);
+    await expect.poll(() => images(island)).toEqual([]);
   });
 
-  it('on a phone, Play after a seek starts the chapter from its start, not from the result the still showed', async () => {
+  it('on a phone, Play after a seek starts the chapter from its start, not from its result', async () => {
     await page.viewport(390, 844);
     browserMatches('(pointer: coarse)', true);
     // A long first move, so the panel can be read before the pointer reaches its target.
@@ -423,23 +426,27 @@ describe('WalkthroughIsland', () => {
     await button(island, WALKTHROUGH_CAPTIONS[0]).click();
     await expect
       .poll(() => read(island))
-      .toMatchObject({ undo: 'Nothing to undo yet', current: 0 });
+      .toMatchObject({ undo: 'Undo: Set the title to “Park visits peak in July”', current: 0 });
     expect(height()).toBe(before);
   });
 
-  it('a failed draw shows the still and says so in place of Play, and logs the error', async () => {
+  it('a failed draw shows only the failure text in place of Play, and logs the error', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     onTestFinished(() => errors.mockRestore());
     const island = await mount({ brokenChart: true });
     await expect.element(island.getByText(CHART_FAILED_TEXT)).toBeVisible();
     expect(control(island, 'Play').query()).toBeNull();
-    expect(still(island)).toEqual(['Still 3: Visits peak in July']);
+    expect(chartShows(island, END.title)).toBe(false);
+    expect(
+      island.getByRole('region', { name: 'Chart' }).element().getBoundingClientRect().height,
+    ).toBe(448);
+    expect(images(island)).toEqual([]);
     expect(errors).toHaveBeenCalledWith(expect.stringMatching(/chart did not draw/));
     await button(island, 'Next').click();
     await expect
-      .poll(() => ({ still: still(island), ...read(island) }))
+      .poll(() => ({ images: images(island), ...read(island) }))
       .toMatchObject({
-        still: ['Still 2: Park visits peak in July'],
+        images: [],
         title: 'Park visits peak in July',
         subtitle: 'Monthly visitors, 2025',
         current: 1,
@@ -473,8 +480,8 @@ describe('WalkthroughIsland', () => {
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: SLOW });
     await render(
       <>
-        <WalkthroughFixture stills={STILLS} label="first" timing={SLOW} />
-        <WalkthroughFixture stills={STILLS} label="second" timing={SLOW} />
+        <WalkthroughFixture label="first" timing={SLOW} />
+        <WalkthroughFixture label="second" timing={SLOW} />
       </>,
     );
     const [first, second] = [0, 1].map((n) =>

@@ -2,48 +2,28 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import UploadAFile from './UploadAFile';
-import {
-  UPLOAD_FILE_END_CALLS,
-  UPLOAD_FILE_END_UI,
-  UPLOAD_FILE_ID,
-  UPLOAD_FILE_SCRIPT,
-  UPLOAD_FILE_TITLE,
-} from './upload-a-file';
-import { start, stillAlt } from './upload-a-file-project';
+import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT, UPLOAD_FILE_TITLE } from './upload-a-file';
 import { OWN_FILE_NOTICE } from './use-upload-a-file';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${UPLOAD_FILE_TITLE}`;
 const CAPTIONS = UPLOAD_FILE_SCRIPT.map(({ caption }) => caption);
-const STILLS: ChapterStill[] = UPLOAD_FILE_SCRIPT.map((_, index) => {
-  const result = chapterResult(
-    UPLOAD_FILE_SCRIPT,
-    { calls: UPLOAD_FILE_END_CALLS, ui: UPLOAD_FILE_END_UI },
-    index,
-  );
-  const project =
-    result.ui?.step === 'new'
-      ? null
-      : playCalls(start(), result.calls, demoContext('upload')).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(project ? staticSvg(project, { width, idPrefix: `w3-${index}-${width}` }) : '<svg xmlns="http://www.w3.org/2000/svg"/>')}`;
-  return { chapter: index, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 
 type State = { controls: string[][]; rows: string[][]; notice: string | null; chart: string };
 function read(root: Element): State {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
   if (!panel) throw new Error('W3 has no Editor panel.');
   return {
-    chart: root.querySelector('div[role="img"][aria-label]')?.getAttribute('aria-label') ?? '',
+    chart:
+      root
+        .querySelector('section[aria-label^="Line chart"], section[aria-label="No chart yet"]')
+        ?.getAttribute('aria-label') ?? '',
     controls: [...panel.querySelectorAll('h3, a, button, input, textarea')].map((element) => {
       const input =
         element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
@@ -82,7 +62,7 @@ function server(): State {
   return read(root);
 }
 const chartName = (root: Locator) => {
-  const img = root.getByRole('img', { name: /^(No chart yet|Line chart of trips)/ }).element();
+  const img = root.getByRole('region', { name: /^(No chart yet|Line chart of trips)/ }).element();
   return img.getAttribute('aria-label') ?? img.getAttribute('alt');
 };
 async function importAsReader(root: Locator, sheet = '2024') {
@@ -102,9 +82,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (autoplay: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <UploadAFile autoplay={autoplay} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -158,10 +138,6 @@ describeDemo(demoEntry(UPLOAD_FILE_ID), {
       .getByRole('button')
       .elements()
       .map((element) => element.textContent ?? ''),
-  still: {
-    read: (view) => chartName(view.root),
-    fromState: (state) => state.chart,
-  },
 });
 
 describe('W3 upload a file', () => {

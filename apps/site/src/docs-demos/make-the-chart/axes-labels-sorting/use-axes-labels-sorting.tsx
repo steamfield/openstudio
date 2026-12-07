@@ -1,26 +1,21 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { measureParts } from '../../../components/landing/refine/refine-targets';
 import {
   bindField,
-  DemoStill,
   PartTargets,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   type TargetBox,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import type { DemoCheckpoint, DemoScript, DemoTiming } from '../../../demo/authoring';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { AXES_ID, AXES_SCRIPT, END_CALLS, END_UI } from './axes-labels-sorting';
 import { AxesPanel } from './axes-labels-sorting-panels';
-import { fieldCall, fieldValue, start, stillAlt } from './axes-labels-sorting-project';
+import { chartDescription, fieldCall, fieldValue, start } from './axes-labels-sorting-project';
 import { type AxesUi, START_UI, uiFromCheckpoint } from './axes-labels-sorting-ui';
 
 export type AxesOptions = {
@@ -32,6 +27,7 @@ export type AxesOptions = {
 const context = () => demoContext('axes-labels-sorting', () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END = { calls: END_CALLS, ui: END_UI };
+const SIZES = { host: { narrow: 400, wide: 400 }, drawn: { narrow: 400, wide: 400 } };
 export function useAxesLabelsSorting({
   label = AXES_ID,
   autoplay = false,
@@ -40,17 +36,14 @@ export function useAxesLabelsSorting({
 }: AxesOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const id = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
+  const stage = useRef<HTMLElement>(null);
   const [ui, setUi] = useState<AxesUi>(uiFromCheckpoint(END_UI));
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   const spec = useMemo(
-    () => ({ ...specFor(project.project), animation: false }),
+    () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'axes, labels and sorting',
     waitForEntrance: false,
     interaction: 'select',
@@ -101,51 +94,30 @@ export function useAxesLabelsSorting({
       {project.refusal ? <p role="alert">{project.refusal}</p> : null}
     </div>
   );
-  const state = motion ? live.state : 'waiting';
-  const drawn = hydrated && state === 'drawn';
-  const still = useMemo(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((size) => (
-          <div
-            key={size}
-            data-still={size}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[size],
-                idPrefix: `w9-${id}-${size}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, id],
-  );
+  const state = live.state;
+  const drawn = state === 'drawn';
   const [box, setBox] = useState<TargetBox | null>(null);
   useLayoutEffect(() => {
-    // Both the static SVG and the live SVG are replaced after a project redraw.
-    if (!stage.current || (!drawn && !still)) return;
-    const svg =
-      drawn && live.draws > 0
-        ? host.current?.querySelector('svg')
-        : stage.current.querySelector('svg');
+    if (!stage.current || !drawn) return;
+    const svg = host.current?.querySelector('svg');
     const measured = measureParts(stage.current, svg ?? null, [{ kind: 'axis', axis: 'x' }]);
     setBox(measured['axis:x'] ?? null);
-  }, [still, drawn, live.draws]);
+  }, [drawn]);
   const chart = (
-    <div
+    <section
       ref={stage}
+      aria-label={chartDescription(project.project)}
       className="demo-stage relative"
       style={{
-        minHeight: 320,
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
+        minHeight: 400,
       }}
     >
-      {!drawn && <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
-        <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        <div
+          ref={host}
+          className="demo-chart demo-live h-100"
+          data-drawn={drawn ? '' : undefined}
+        />
       </div>
       <PartTargets
         label="Chart parts"
@@ -159,10 +131,10 @@ export function useAxesLabelsSorting({
           },
         ]}
       />
-      <StillNote failed={state === 'failed'} />
-    </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

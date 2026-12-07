@@ -6,14 +6,14 @@
 import { expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { fixtureStills, WalkthroughFixture } from './fixture/WalkthroughFixture';
+import { WalkthroughFixture } from './fixture/WalkthroughFixture';
 import { WALKTHROUGH_CAPTIONS, WALKTHROUGH_TITLE } from './fixture/walkthrough-fixture';
 import { holdMotionUntilReleased } from './hold-motion';
 
 it('a step picked before the motion tools load stays current, with the panel and chart on its result', async () => {
   await page.viewport(1280, 900);
   const motion = await holdMotionUntilReleased();
-  await render(<WalkthroughFixture stills={fixtureStills()} />);
+  await render(<WalkthroughFixture />);
   const island = page.getByRole('group', { name: `Walkthrough: ${WALKTHROUGH_TITLE}` });
   const steps = island.getByRole('list', { name: 'Steps' }).getByRole('button');
   const read = () => ({

@@ -1,12 +1,11 @@
 // Acceptance tests over the built docs pages that carry a walkthrough: every page whose
 // MDX names `<Walkthrough demo="...">`. Each walkthrough sits outside the docs prose
-// styles and the search index, its captions stay indexed, its still files exist, and
+// styles and the search index, its captions stay indexed, it contains no images, and
 // a page carries at most three.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ChapterStill, STILLS_ATTRIBUTE } from '../src/demo/react/WalkthroughIsland';
 import { demoEntry } from '../src/demo/registry';
 
 const CONTENT = 'src/content/docs';
@@ -42,13 +41,17 @@ function built(id: string): Document {
 describe('docs walkthroughs', () => {
   const pages = walkthroughPages();
 
+  it('emits no walkthrough image directory', () => {
+    expect(existsSync('dist/_astro/walkthrough')).toBe(false);
+  });
+
   it('exist on at least one page, and on none more than three times', () => {
     expect(pages.map(([id]) => id)).toContain('get-started/make-your-first-chart');
     expect(pages.filter(([, demos]) => demos.length > 3)).toEqual([]);
   });
 
   for (const [id, demos] of pages)
-    it(`${id} keeps each walkthrough out of the prose and the index, with its captions and stills`, async () => {
+    it(`${id} keeps each walkthrough out of the prose and the index, with its captions`, async () => {
       const doc = built(id);
       const wrappers = [...doc.querySelectorAll('[data-walkthrough]')];
       expect(wrappers.map((wrapper) => wrapper.getAttribute('data-walkthrough'))).toEqual(demos);
@@ -57,26 +60,20 @@ describe('docs walkthroughs', () => {
         const meta = await demoEntry(demo).meta();
         const ignored = [...wrapper.querySelectorAll('[data-pagefind-ignore]')];
         const captions = wrapper.querySelector(`ol[aria-label="Steps: ${meta.title}"]`);
-        const stills = JSON.parse(wrapper.getAttribute(STILLS_ATTRIBUTE) ?? '[]') as ChapterStill[];
-        const files = stills.flatMap(({ narrow, wide }) => [narrow, wide]);
         expect({
           notProse: wrapper.classList.contains('not-prose'),
           islandIgnored: ignored.some((region) => region.querySelector('astro-island') !== null),
           captions: [...(captions?.querySelectorAll('li') ?? [])].map((item) => item.textContent),
           captionsIndexed: captions?.closest('[data-pagefind-ignore]') === null,
           copyInline: wrapper.querySelectorAll('[data-copy-inline]').length,
-          stills: stills.map(({ chapter }) => chapter),
-          distinctFiles: new Set(files).size,
-          missingFiles: files.filter((file) => !existsSync(join('dist', file))),
+          images: wrapper.querySelectorAll('img').length,
         }).toEqual({
           notProse: true,
           islandIgnored: true,
           captions: meta.chapters.map(({ caption }) => caption),
           captionsIndexed: true,
           copyInline: 0,
-          stills: meta.chapters.map((_, chapter) => chapter),
-          distinctFiles: meta.chapters.length * 2,
-          missingFiles: [],
+          images: 0,
         });
       }
     });

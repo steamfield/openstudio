@@ -1,7 +1,7 @@
 /**
  * Pure metadata for the walkthrough fixture: three chapters that write a line
  * chart's title and subtitle through core's real `text.set`, the start
- * project, and what the build's stills are made from.
+ * project, and chapter results.
  */
 
 import {
@@ -10,7 +10,6 @@ import {
   type StudioProject,
   sampleProject,
 } from '../../../lib/studio-demo';
-import type { WalkthroughStillsSource } from '../../../lib/walkthrough-stills';
 import { chapter, click, type DemoChapter, type DemoEntry, settle, type } from '../../authoring';
 import { type DemoHistory, playCalls } from '../../state/demo-history';
 
@@ -70,10 +69,3 @@ export function chapterHistory(index: number): DemoHistory {
 export function chapterEnd(index: number): StudioProject {
   return chapterHistory(index).project;
 }
-
-export const WALKTHROUGH_STILLS_SOURCE: WalkthroughStillsSource = {
-  id: WALKTHROUGH_ID,
-  start: SAMPLE,
-  chapters: WALKTHROUGH_SCRIPT,
-  endCalls: WALKTHROUGH_CALLS,
-};

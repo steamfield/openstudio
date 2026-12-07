@@ -3327,7 +3327,7 @@ test('Replay while offscreen reports chapter zero immediately, before the held r
   expect(seen(region)).toEqual(view(FINAL));
 });
 
-test('under reduced motion valid seek selects a chapter still without applying checkpoints or capturing events', async () => {
+test('under reduced motion valid seek selects a chapter without applying checkpoints or capturing events', async () => {
   browserMatches('(prefers-reduced-motion: no-preference)', false);
   const sdk = await captureDemos();
   const linked = connection();
@@ -3357,7 +3357,7 @@ test('under reduced motion valid seek selects a chapter still without applying c
 
 test.each([
   -1, 3, 1.5,
-])('under reduced motion seek refuses index %s without changing the selected still', async (index) => {
+])('under reduced motion seek refuses index %s without changing the selected chapter', async (index) => {
   browserMatches('(prefers-reduced-motion: no-preference)', false);
   const linked = connection();
   const trace: string[] = [];

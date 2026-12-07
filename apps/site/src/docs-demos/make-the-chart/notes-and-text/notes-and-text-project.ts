@@ -1,5 +1,5 @@
 /** Mount-free sample data; the landing annotate sample's annual report figures. */
-import { readPastedTable, titleOf } from '../../../lib/studio-data';
+import { readPastedTable } from '../../../lib/studio-data';
 import type { OperationCall, StudioProject } from '../../../lib/studio-demo';
 import { demoContext, runOperation } from '../../../lib/studio-demo-operations';
 
@@ -41,7 +41,4 @@ export function fieldCall(project: StudioProject, key: string, text: string): Op
   return ['title', 'subtitle', 'source'].includes(key)
     ? { name: 'text.set', input: { key, text } }
     : null;
-}
-export function stillAlt(project: StudioProject): string {
-  return `Line chart titled “${titleOf(project)}”, note: ${fieldValue(project, 'note') ?? 'none'}`;
 }
