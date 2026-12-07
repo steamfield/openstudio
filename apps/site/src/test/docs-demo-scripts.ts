@@ -37,3 +37,12 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export {
+  ID as EMBED_ID,
+  SCRIPT as EMBED_SCRIPT,
+} from '../docs-demos/share/embed-on-your-site/embed-on-your-site';
+export {
+  ID as EXPORT_ID,
+  SCRIPT as EXPORT_SCRIPT,
+} from '../docs-demos/share/export-an-image/export-an-image';
