@@ -116,6 +116,7 @@ export {
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
 export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
+export { ToolButtons, type ToolButtonsProps } from './editor-look/ToolButtons';
 export {
   NOTHING_TO_UNDO,
   UndoButton,

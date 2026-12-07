@@ -37,3 +37,5 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export { NOTES_ID, NOTES_SCRIPT } from '../docs-demos/make-the-chart/notes-and-text/notes-and-text';

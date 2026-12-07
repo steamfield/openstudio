@@ -1,3 +1,4 @@
+import { NOTES_ID, NOTES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -110,6 +111,21 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     seed: seedUploadFile,
     perform: performUploadFile,
+  },
+  {
+    id: NOTES_ID,
+    script: NOTES_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/make-the-chart/notes-and-text/notes-and-text-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: NOTES_ID, script: NOTES_SCRIPT, pasted: {},
+        startModule: 'docs-demos/make-the-chart/notes-and-text/notes-and-text-project',
+      }, chapter);
+      if (chapter.checkpoint.calls.some(call => call.name === 'canvas.edit')) {
+        await page.getByRole('grid', { name: 'Annotations', exact: true }).getByRole('row').first().click();
+      }
+    },
   },
 ];
 
