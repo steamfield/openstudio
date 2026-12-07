@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
@@ -148,10 +148,16 @@ const DOC_PAGES = [
   'docs/self-hosting/static-build/index.html',
 ];
 
-/** The component names of the `astro-island` elements on a built page, in document order. */
+/**
+ * The component file names of the `astro-island` elements on a built page, in document order.
+ * Read from `component-url`, not `opts.name`: Astro names an island after the JSX tag that
+ * rendered it, which is a local alias when a wrapper picks the island from a lookup.
+ */
 const hydratedIslands = (file: string) =>
   [...page('dist', file).querySelectorAll('astro-island')].map(
-    (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
+    (island) =>
+      // A built island is /_astro/<Component>.<hash>.js.
+      basename(island.getAttribute('component-url') ?? '').split('.')[0],
   );
 
 /** The MDX source of the docs page built at `dist/<file>` (`docs/<id>/index.html`), or '' for a repo doc, which is plain Markdown. */
@@ -391,7 +397,16 @@ describe('docs layout', () => {
   it('shows "Last updated" from the frontmatter date, under the article and outside the search index', () => {
     const doc = page('dist', 'docs/get-started/introduction/index.html');
     const line = doc.querySelector('article [data-last-updated]');
-    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-06');
+    const committed = spawnSync(
+      'git',
+      ['log', '-1', '--format=%cs', '--', 'src/content/docs/get-started/introduction.mdx'],
+      { encoding: 'utf8' },
+    ).stdout.trim();
+    expect(
+      committed,
+      'the frontmatter date must differ from the git date to prove it wins',
+    ).not.toBe('2026-12-03');
+    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-03');
     expect(line?.hasAttribute('data-pagefind-ignore')).toBe(true);
   });
 

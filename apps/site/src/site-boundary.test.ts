@@ -87,6 +87,17 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
     });
 }
 
+/** Player and state modules that drive the page (DOM, timers on elements); the build reads metadata in Node, so metadata never imports them. */
+const DOM_ONLY = [
+  'src/demo/player/controller.ts',
+  'src/demo/player/cursor.ts',
+  'src/demo/player/perform-step.ts',
+  'src/demo/player/resolve-target.ts',
+  'src/demo/player/run-script.ts',
+  'src/demo/player/stage.ts',
+  'src/demo/state/bind-field.ts',
+];
+
 /** Pure authoring metadata is read by the build without a browser or a React island. */
 function isMetadata(file: string): boolean {
   return (
@@ -144,7 +155,8 @@ function metadataCrossings(sources: ReadonlyMap<string, string>): string[] {
         if (
           /^(?:react|react-dom|gsap|@openstudio\/mount)(?:\/|$)/.test(resolved) ||
           /\.(?:tsx|css)$/.test(resolved) ||
-          resolved.startsWith('src/demo/react/')
+          resolved.startsWith('src/demo/react/') ||
+          DOM_ONLY.includes(resolved)
         )
           failures.push(next.join(' → '));
         else if (sources.has(resolved)) walk(resolved, next);
@@ -248,6 +260,11 @@ describe('site boundary', () => {
         "import type { ReactNode } from 'react'; import { chapter } from '../../demo/player/script';",
       ],
       ['src/demo/player/script.ts', ''],
+      [
+        'src/docs-demos/get-started/drives-page.ts',
+        "import { createController } from '../../demo/player/controller';",
+      ],
+      ['src/demo/player/controller.ts', ''],
       ['src/docs-demos/get-started/FirstChart.tsx', "import { useState } from 'react';"],
       [
         'src/docs-demos/get-started/first-chart.browser.test.tsx',
@@ -260,6 +277,7 @@ describe('site boundary', () => {
       'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/first-chart.css',
       'src/docs-demos/get-started/steps.ts → react',
       'src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/drives-page.ts → src/demo/player/controller.ts',
     ]);
   });
 

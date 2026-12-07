@@ -65,6 +65,8 @@ Record the result here before lane b starts:
 
 > Spike result: (not run)
 
+Board: approved by Riley 2026-12-06, the `DocsWalkthrough` artboard on the canvas. Decisions it settled: chart left of the panel (chart first when stacked), square frame corners like the live agents demo, the editor-look tabs keep their accent underline, upcoming steps muted, only Play filled, the failure note replaces Play, the step list under the frame at every width.
+
 ## 3. Lane a: layout and islands policy
 
 ### Docs areas (D5)
