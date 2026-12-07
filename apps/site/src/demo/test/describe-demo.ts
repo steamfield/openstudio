@@ -202,6 +202,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         // Case 3's last chapter already plays the whole script from Play, so one full play is
         // enough here: a reader takes over and edits, and Replay must still reach the end state.
         await press(view, 'Play');
+        // Pause first: the playing script can remove a focused control before the reader's key
+        // lands, sending the key outside the island, and a paused script moves nothing.
+        await press(view, 'Pause');
         focus(readerControl(view, false));
         await userEvent.keyboard('{Shift}');
         await expect.element(control(view, 'Replay')).toBeVisible();
