@@ -116,6 +116,12 @@ export const demoEntries: readonly DemoEntry[] = [
     meta: async () =>
       (await import('../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting')).meta,
   },
+  {
+    id: 'docs/make-the-chart/tables',
+    kind: 'walkthrough',
+    island: 'Tables',
+    meta: async () => (await import('../docs-demos/make-the-chart/tables/tables-script')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

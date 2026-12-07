@@ -42,3 +42,5 @@ export {
   AXES_SCRIPT,
 } from '../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting';
 export { NOTES_ID, NOTES_SCRIPT } from '../docs-demos/make-the-chart/notes-and-text/notes-and-text';
+
+export { TABLES_ID, TABLES_SCRIPT } from '../docs-demos/make-the-chart/tables/tables-script';

@@ -7,6 +7,10 @@ export type SelectRowOption<T extends string> = {
   label: string;
   /** A muted note at the option's right, such as "1200 by 630 px". */
   meta?: string;
+  /** Retains an unsupported choice with its data requirement. */
+  isDisabled?: boolean;
+  /** Reads the note separately from the option’s name, as React Aria does. */
+  description?: string;
 };
 
 export type SelectRowProps<T extends string> = {
@@ -83,9 +87,13 @@ export function SelectRow<T extends string>({
               key={option.value}
               type="button"
               role="option"
+              aria-label={option.description ? option.label : undefined}
+              aria-description={option.description}
               aria-selected={value === option.value}
-              className="hover:bg-panel h-control flex items-center px-2 text-left text-sm"
+              aria-disabled={option.isDisabled || undefined}
+              className="hover:bg-panel h-control flex items-center px-2 text-left text-sm aria-disabled:text-muted aria-disabled:hover:bg-transparent"
               onClick={() => {
+                if (option.isDisabled) return;
                 onChange(option.value);
                 setOpen(false);
               }}
