@@ -12,6 +12,8 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
+import { CHECK_COLUMNS_ID, CHECK_COLUMNS_SCRIPT } from '../../apps/site/src/docs-demos/add-data/check-columns/check-columns';
+import { performCheckColumns } from './docs-demo-check-columns';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -56,6 +58,13 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     script: FIRST_CHART_SCRIPT,
     pasted: { sample: FIRST_CHART_TSV },
     startModule: 'docs-demos/get-started/first-chart-project',
+  },
+  {
+    id: CHECK_COLUMNS_ID,
+    script: CHECK_COLUMNS_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/check-columns/check-columns-project',
+    perform: performCheckColumns,
   },
 ];
 

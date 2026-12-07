@@ -53,6 +53,16 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
         inEditor(uiFromCheckpoint(chapterResult(w1.FIRST_CHART_SCRIPT, end, index).ui).screen),
     };
   },
+  'docs/add-data/check-columns': async () => {
+    const w5 = await import('../../docs-demos/add-data/check-columns/check-columns');
+    const { start } = await import('../../docs-demos/add-data/check-columns/check-columns-project');
+    return {
+      id: w5.CHECK_COLUMNS_ID,
+      start: start(),
+      chapters: w5.CHECK_COLUMNS_SCRIPT,
+      endCalls: w5.CHECK_COLUMNS_END_CALLS,
+    };
+  },
 };
 
 const { demo } = Astro.props;

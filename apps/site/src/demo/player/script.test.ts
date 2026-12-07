@@ -11,6 +11,7 @@ import {
   describeTarget,
   drag,
   dropFile,
+  hover,
   move,
   paste,
   settle,
@@ -75,6 +76,18 @@ describe('compileScript', () => {
     expect(() => compileScript([wait(1), drag(grouped, { x: 1, y: 0 }, -5)])).toThrow(
       /Step 2's drag is -5 ms/,
     );
+  });
+
+  it('times hover as travel plus its hold and refuses invalid holds', () => {
+    const step = hover(grouped, 450);
+    expect(compileScript([step], pace)).toEqual({
+      chapters: [],
+      steps: [{ step, startMs: 0, durationMs: 550 }],
+      durationMs: 550,
+      timing: { ...DEFAULT_TIMING, ...pace },
+    });
+    for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => compileScript([hover(grouped, invalid)])).toThrow(/Step 1's hover/);
   });
 
   it('types at the per-character pace, counting characters rather than UTF-16 units', () => {

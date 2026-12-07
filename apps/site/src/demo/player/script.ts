@@ -31,6 +31,7 @@ export type StepOptions = { caption?: string };
 /** One beat of a script. */
 export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
+  | { kind: 'hover'; target: DemoTarget; ms: number }
   | { kind: 'click'; target: DemoTarget; caption?: string }
   | { kind: 'type'; target: DemoTarget; text: string; caption?: string }
   | {
@@ -120,6 +121,11 @@ export function move(target: DemoTarget): DemoStep {
   return { kind: 'move', target };
 }
 
+/** Moves to a target and holds its hovered state for `ms`, without pressing or moving focus. */
+export function hover(target: DemoTarget, ms = 1200): DemoStep {
+  return { kind: 'hover', target, ms };
+}
+
 /** Moves the pointer to `target` and clicks it, which runs the control's own handler. */
 export function click(
   target: DemoTarget,
@@ -175,6 +181,8 @@ function stepDuration(step: DemoStep, timing: DemoTiming): number {
   switch (step.kind) {
     case 'move':
       return timing.moveMs;
+    case 'hover':
+      return timing.moveMs + step.ms;
     case 'paste':
     case 'dropFile':
     case 'click':
@@ -214,6 +222,7 @@ export function compileScript(script: DemoScript, timing: Partial<DemoTiming> = 
     for (const step of steps) {
       const index = timed.length;
       if (step.kind === 'wait') checkDuration(`Step ${index + 1}'s wait`, step.ms);
+      if (step.kind === 'hover') checkDuration(`Step ${index + 1}'s hover`, step.ms);
       if (step.kind === 'drag') checkDuration(`Step ${index + 1}'s drag`, step.ms);
       const durationMs = stepDuration(step, pace);
       timed.push({ step, startMs: clock, durationMs });
