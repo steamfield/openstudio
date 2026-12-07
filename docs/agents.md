@@ -4,6 +4,7 @@ description: Connect Claude Code or any MCP client to local mode, and watch its 
 section: agents
 slug: connect-an-agent
 order: 1
+updated: 2026-12-06
 ---
 
 # Working with an agent
@@ -22,6 +23,44 @@ claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp
 ```
 
 Use the printed line rather than typing it, since it carries the port you chose. Under `--token` it also carries `--header "Authorization: Bearer <token>"`; the token is in `.openstudio/token` inside the chart folder. In Docker, `/mcp` only answers when the container starts with `--token`, because anything that can reach the published port could otherwise write to your charts.
+
+### Codex
+
+Add this to `~/.codex/config.toml` for a server started with `--token`:
+
+```toml
+[mcp_servers.openstudio]
+url = "http://127.0.0.1:6170/mcp"
+bearer_token_env_var = "OPENSTUDIO_MCP_TOKEN"
+```
+
+Set `OPENSTUDIO_MCP_TOKEN` to the contents of your chart folder's
+`.openstudio/token` in the environment that launches Codex. Change the URL's
+port if needed. The variable holds the token itself, without the `Bearer `
+prefix. See [Codex's HTTP MCP configuration](https://github.com/openai/codex/blob/main/codex-rs/config/src/mcp_types.rs).
+
+### Cursor
+
+Add this to your project's `.cursor/mcp.json`, replacing `PASTE_TOKEN_HERE` with
+the same token. Keep that file out of version control when it contains a secret.
+
+```json
+{
+  "mcpServers": {
+    "openstudio": {
+      "url": "http://127.0.0.1:6170/mcp",
+      "headers": {
+        "Authorization": "Bearer PASTE_TOKEN_HERE"
+      }
+    }
+  }
+}
+```
+
+See [Cursor's MCP configuration](https://cursor.com/docs/mcp) for the `url` and
+`headers` format. Both snippets use Streamable HTTP. For native local mode
+without `--token`, omit the bearer setting or Authorization header. Docker
+requires `--token` to enable MCP.
 
 Other MCP clients connect to the same URL with the HTTP transport. Clients built for both the current and the 2025 versions of the protocol work.
 
@@ -106,9 +145,14 @@ PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, b
 | What you see | Why, and what to do |
 | --- | --- |
 | "No chart is open in the editor. Name one with id." | No visible editor tab has a chart open. Open one, or have the agent pass an id from `list_charts`. |
-| "No editor tab is open to show it" after `create_chart` | The chart was made, but there was no visible tab to open it in. Follow the Editor link in the result. |
+| "No editor tab is open to show it; the Editor link below opens it." after `create_chart` | The chart was made, but there was no visible tab to open it in. Follow the Editor link in the result. |
 | 403 on `/mcp` | The server runs with `--token` and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |
 | 404 on `/mcp` in Docker | The container started without `--token`. |
 | "OpenStudio could not finish that. The server log has the details." | An unexpected failure. Look in `.openstudio/logs/errors.log` in the chart folder. |
 
 Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, client, chart, revisions, outcome and timing. Arguments aren't logged unless the server starts with `--log-mcp-args`, which keeps up to 4 KB of them per call. Developing or debugging the endpoint itself is covered in [MCP development](../apps/api/docs/mcp.md).
+
+## Next
+
+- [Security model](https://studio.steamfield.io/docs/local-mode/security-model/)
+- [Troubleshooting](https://studio.steamfield.io/docs/configuration/troubleshooting/)

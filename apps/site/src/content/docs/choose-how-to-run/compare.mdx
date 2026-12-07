@@ -1,0 +1,42 @@
+---
+title: Choose how to run it
+description: Compare the hosted editor, a static build, local mode and Docker.
+section: choose-how-to-run
+order: 1
+updated: 2026-12-06
+---
+
+Choose from four ways to run OpenStudio: use the hosted editor, host a static build, save charts to a local folder, or run that folder server in Docker.
+
+> [!NOTE]
+> OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show `docker pull` instead.
+
+| | Hosted editor | Static build | Local mode | Docker |
+| --- | --- | --- | --- | --- |
+| Where charts live | This browser (IndexedDB) on studio.steamfield.io | This browser, on your origin | A folder on the computer | A volume |
+| Who it suits | Trying it; one author | A desk that wants the editor on its own domain | One author who wants files and agents | A desk testing a server install |
+| Needs | A browser | A static host that can set headers | Bun and a clone | Docker and a clone |
+| Agents (MCP) | No | No | Yes; use `--token` on shared machines | Yes, with `--token` |
+| Shared library, accounts | No | No | No | No |
+| Behind a domain | Already hosted | Yes | No | No, until domain support ships |
+
+IndexedDB is browser storage tied to an origin: scheme, host and port. A static build changes who serves the editor; it doesn't put charts on that server. Local mode and Docker save files, but have no accounts or shared editing service. Their Host guard refuses domains with HTTP 421.
+
+## What you're responsible for
+
+- **Hosted editor:** use **Back up all** on **Charts**. Clearing browser storage deletes your charts. Updates arrive when the page updates.
+- **Static build:** back up charts from each browser, deploy updates, serve HTTPS and set the response headers. Give the editor its own origin to protect remembered keys from other pages' scripts.
+- **Local mode:** back up the chart folder and browser themes, pull and rebuild for updates, and keep the port private. Use a token on a shared machine.
+- **Docker:** back up the mounted folder and browser themes, rebuild and recreate the container for updates, and publish the port only on `127.0.0.1`.
+
+## If something goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Charts disappear after changing the static host | The new origin has separate browser storage | Import a backup made on the old origin. |
+| HTTP 421 from local mode or Docker | The request uses a domain Host header | Open `http://127.0.0.1:6170/`. |
+
+## Next
+
+- [Host the static build](/docs/self-hosting/static-build/)
+- [Run local mode](/docs/local-mode/overview/)

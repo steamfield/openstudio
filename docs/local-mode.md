@@ -4,13 +4,17 @@ description: Run OpenStudio on your computer, with each chart saved as a file in
 section: local-mode
 slug: overview
 order: 1
+updated: 2026-12-06
 ---
 
 # Local mode
 
+> [!NOTE]
+> OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show `docker pull` instead.
+
 Local mode saves charts as files in a folder on your computer. No package is
-published yet, so run it from a clone with Bun, at the version the root
-`package.json` names in its `packageManager` field:
+published yet, so run it from a clone with Bun 1.4.2 and Node.js 24. The Bun
+version matches the root `package.json`'s `packageManager` field:
 
 ```sh
 git clone https://github.com/steamfield/openstudio.git
@@ -20,7 +24,10 @@ bun run --cwd apps/api build
 bun apps/api/dist/main.js local
 ```
 
-The folder defaults to `~/OpenStudio` and is created on first run. To use another
+Startup prints `OpenStudio 0.1.0, local mode` for this build, followed by the
+chart folder, editor URL, MCP connection command and logs path. The version
+changes with the clone. The folder defaults to `~/OpenStudio` and is created on
+first run. To use another
 folder, append its path, for example `bun apps/api/dist/main.js local ~/Charts`.
 The editor opens at `http://127.0.0.1:6170/`. Keep the terminal running and press
 Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`.
@@ -69,23 +76,72 @@ Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claud
 | `--port <number>` | Choose a port instead of `6170` outside Docker. |
 | `--no-open` | Print the editor URL without opening the browser. |
 | `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |
-| `--log-level <level>` | Set the server file log level (default `info`); stderr stays at `warn`. |
+| `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |
+| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`. |
 | `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |
 | `--version` or `-v` | Print the installed version; use without `local`. |
 
-## Files and themes
+## Files, tabs and themes
 
-Charts live in `charts/<id>.studio.json` inside the chosen folder. You can edit
-these files with other tools; the editor notices outside changes. Back up the
-folder to keep the charts.
+The folder defaults to `~/OpenStudio`. Its layout is:
 
-`.openstudio/` holds the library index, thumbnails, temporary writes, deleted
-charts (kept for 30 days), the server lock and the persistent access token.
-`logs/` contains server activity and tool errors; with `--log-mcp-args`, it also
-records up to 4 KB of arguments per call. `.openstudio/.gitignore` excludes this
-working state from git. Keep the token private.
+```text
+OpenStudio/
+  charts/                 # <id>.studio.json files
+  .openstudio/
+    library.json          # chart metadata
+    assistant/            # per-chart assistant records, when saved
+    thumbs/               # chart thumbnails
+    tmp/                  # staged writes
+    trash/                # deleted charts, kept for 30 days
+    lock                  # one server per folder
+    token                 # persistent access token
+    logs/
+      server.log
+      mcp.log
+      errors.log
+```
 
-Themes stay in this browser's storage. A different `--port` or browser starts
-with an empty theme library. An agent or another machine reading the folder sees
-each chart's theme snapshot, but not your theme library. If a snapshot uses an
-uploaded font whose asset is missing there, the chart uses a fallback font.
+Logs live in `.openstudio/logs/`, not a top-level `logs/` folder. Arguments are
+omitted from tool logs unless `--log-mcp-args` is set. The generated
+`.openstudio/.gitignore` excludes this working state from Git; a Git commit of
+`charts/` alone is not a backup of the whole folder. Keep the token private.
+
+You can edit chart files with other tools; the editor notices outside changes.
+One tab owns an open chart. A second tab says “This chart is open in another tab.
+Take over to edit here.” Close that chart in the first tab or press **Take over**
+to edit in the second. This browser lock is separate from the folder lock that
+prevents two servers from opening one folder.
+
+Themes and uploaded fonts stay in this browser's storage. A different port or
+browser starts with separate themes. An agent or another machine reading the
+folder sees each chart's theme snapshot, but not your theme collection. If a
+snapshot uses an uploaded font missing there, it draws with a fallback font.
+
+## Back up and update
+
+Stop the server with Ctrl+C, then copy the whole folder, including `.openstudio/`.
+That preserves deleted charts and assistant records as well as active charts.
+Keep the backup private because it includes the token. Use **Back up all**
+in each browser to preserve its themes and available uploaded font files. To
+move, copy the folder and pass its new path to the local command.
+
+To update, pull the clone and rebuild before starting the server again:
+
+```sh
+git pull --ff-only
+bun run --cwd apps/api build
+```
+
+## If something goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Port 6170 is in use. Stop the other program or pass --port.” | Another process owns the port | Stop it or choose another port. |
+| “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or set `127.0.0.1`. |
+| HTTP 421 | The request's Host is a domain | Use `http://127.0.0.1:6170/`. |
+
+## Next
+
+- [Security model](https://studio.steamfield.io/docs/local-mode/security-model/)
+- [Configuration reference](https://studio.steamfield.io/docs/configuration/reference/)
