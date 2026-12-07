@@ -5,7 +5,7 @@ section: configuration
 order: 1
 ---
 
-Local mode is configured with options on `openstudio local` and a few environment variables. The static build reads one variable at build time. Nothing else is read: there is no config file.
+Local mode is configured with options on `openstudio local` and a few environment variables. The static build reads three variables at build time. There is no config file.
 
 Until the first release, build it from a clone and run it as `bun apps/api/dist/main.js local`, or through the Docker image, which passes `local /data --host 0.0.0.0 --no-open`. [Local mode](/docs/local-mode/overview/) and [Run it with Docker](/docs/self-hosting/docker/) show both.
 
@@ -16,10 +16,10 @@ Until the first release, build it from a clone and run it as `bun apps/api/dist/
 | Option | Value | Default | What it does | When to use it |
 | --- | --- | --- | --- | --- |
 | `--port` | 1 to 65535 | `6170` | The port the server listens on | Another program already uses 6170, or you run two folders at once |
-| `--no-open` | none | opens | Prints the editor's address instead of opening a browser | Running headless, over SSH, or in a container |
+| `--no-open` | none | opens | Doesn't open a browser; use the editor address the server prints | Running headless, over SSH, or in a container |
 | `--token` | none | off | Requires the printed token link on the first editor visit, and `Authorization: Bearer <token>` on `/mcp`. The token is kept in `.openstudio/token` in the folder | A shared computer, and always in Docker if you want agents: there `/mcp` only answers with `--token` |
 | `--host` | `127.0.0.1`, or `0.0.0.0` inside the Docker image | `127.0.0.1` | The address the server listens on. Anything else is refused: "Local mode listens on this computer only. Use --host 127.0.0.1." | Only the Docker image sets it; `0.0.0.0` needs `OPENSTUDIO_DOCKER=1` |
-| `--log-level` | `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent` | `info` | The level written to the log files. The terminal shows warnings and errors only | Set `debug` while chasing a problem |
+| `--log-level` | `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent` | `info` | The level written to `server.log`. `errors.log` keeps warnings and errors, and the terminal shows only those | Set `debug` while chasing a problem |
 | `--log-mcp-args` | none | off | Adds up to 4 KB of each tool call's arguments to the MCP log | Debugging what an agent sent |
 
 `openstudio --version` prints the version and exits.
@@ -32,6 +32,8 @@ Until the first release, build it from a clone and run it as `bun apps/api/dist/
 | `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder name the editor and the start lines show, in place of the container's `/data` |
 | `OPENSTUDIO_ASSETS` | Local mode | A folder of built editor files to serve instead of the bundled ones |
 | `STUDIO_CSP_SCRIPT_SRC` | The static build (`bun run build`) | The script source written into the editor's Content Security Policy: `'self'` (the default) or an absolute URL ending in `/`. See [Host the static build](/docs/self-hosting/static-build/) |
+| `VITE_OPENDATA_API_URL` | The static build | The OpenData API the editor searches, in place of `https://api.tryopendata.ai` |
+| `VITE_STUDIO_SITE_URL` | The static build | Shows an **About OpenStudio** link on the charts screen, pointing at this address |
 
 ## Next
 

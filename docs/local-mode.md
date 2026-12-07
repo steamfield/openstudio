@@ -130,6 +130,7 @@ To update, pull the clone and rebuild before starting the server again:
 
 ```sh
 git pull --ff-only
+bun install --frozen-lockfile
 bun run --cwd apps/api build
 ```
 

@@ -121,7 +121,7 @@ Self-hosters expect a public registry image tagged by version plus `latest`, bot
 - [ ] A public URL mode: the Host check accepts the configured host (and still refuses every other one), links and the printed MCP line use the public URL, and the session cookie is `Secure`. Starting in this mode without a token is refused.
 - [ ] Trust a reverse proxy's forwarded protocol only when told to, so the cookie and redirects are right behind Caddy, nginx or a load balancer.
 - [ ] A documented compose file with an optional `proxy` profile (Caddy with automatic certificates).
-- [ ] Rewrite the plan-26 marker pages after the first release: `apps/site/src/content/docs/self-hosting/docker.mdx` (Run it with Docker), `docs/local-mode.md` (Local mode), and `apps/site/src/content/docs/choose-how-to-run/compare.mdx` (Choose how to run it). Replace clone builds where appropriate, remove the marker, and keep the honest limits of a shared token stated up front.
+- [ ] Rewrite the plan-26 marker pages after the first release: `apps/site/src/content/docs/self-hosting/docker.mdx` (Run it with Docker), `docs/local-mode.md` (Local mode), and `apps/site/src/content/docs/choose-how-to-run/compare.mdx` (Choose how to run it), and remove the pre-release first line of `apps/api/README.md`, which ships in the npm package. Replace clone builds where appropriate, remove the marker, and keep the honest limits of a shared token stated up front.
 - [ ] Extend `bun run test:docker` to cover public URL mode: an allowed host, a refused host, start-up refused without a token, the `Secure` cookie, and `/mcp` with a bearer token.
 
 ### Should have (v1 if time, otherwise v1.1)

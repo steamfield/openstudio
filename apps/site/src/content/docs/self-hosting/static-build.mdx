@@ -108,7 +108,7 @@ Replace the deploy copy's `_headers` with this file. Set Netlify's publish direc
 
 Use the same `_headers` file above at the root of the uploaded folder. For Pages, also add an explicit `404.html` to stop its automatic SPA fallback from answering a missing script with HTML. Keep the content of your own 404 page in that file.
 
-The repository's combined website deploy is different: its assembly step copies the editor into `/app/` and omits the editor's `_headers`. It reads only the root website `_headers`, whose editor rules match `/app/*`. A Pages upload of the editor alone reads the file shown here at its own root.
+The hosted deploy at studio.steamfield.io is a Cloudflare Workers static-assets deploy, not Pages: its assembly step copies the editor into `/app/` and omits the editor's `_headers`. It reads only the root website `_headers`, whose editor rules match `/app/*`. A Pages upload of the editor alone reads the file shown here at its own root.
 
 ### S3 with CloudFront
 

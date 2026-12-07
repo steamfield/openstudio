@@ -54,22 +54,15 @@ export async function capture(
   const clip = boxes.length
     ? { x: left, y: top, width: right - left, height: bottom - top }
     : undefined;
-  for (const theme of ['light', 'dark'] as const) {
-    // Editor chrome is opt-in and has no theme switch; exercise its shipped token selector.
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-    const file = path.join(folder, `${name}${theme === 'dark' ? '-dark' : ''}.png`);
-    await page.screenshot({ path: file, clip, animations: 'disabled', caret: 'hide' });
-    const { format, width, height } = await sharp(await readFile(file)).metadata();
-    expect({ format, width, height }).toEqual({
-      format: 'png',
-      width: clip?.width ?? 1280,
-      height: clip?.height ?? 900,
-    });
-  }
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  // Light only: the editor's chrome stays light until its dark mode ships (apps/web/src/styles/tokens.css).
+  const file = path.join(folder, `${name}.png`);
+  await page.screenshot({ path: file, clip, animations: 'disabled', caret: 'hide' });
+  const { format, width, height } = await sharp(await readFile(file)).metadata();
+  expect({ format, width, height }).toEqual({
+    format: 'png',
+    width: clip?.width ?? 1280,
+    height: clip?.height ?? 900,
+  });
 }
 
 /** The full visible data, without the generated identity column, as a project download exposes it. */
