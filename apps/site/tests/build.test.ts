@@ -146,6 +146,10 @@ const DOC_PAGES = [
   'docs/project-format/studio-json/index.html',
   'docs/self-hosting/docker/index.html',
   'docs/self-hosting/static-build/index.html',
+  'docs/choose-how-to-run/compare/index.html',
+  'docs/local-mode/security-model/index.html',
+  'docs/self-hosting/back-up-and-upgrade/index.html',
+  'docs/configuration/troubleshooting/index.html',
 ];
 
 /**
@@ -325,9 +329,9 @@ describe('docs from the repository', () => {
     const outline = [...(current?.parentElement?.querySelectorAll('[data-toc] a') ?? [])].map((a) =>
       a.textContent?.trim(),
     );
-    const headings = [...agents.querySelectorAll('article .docs-prose h2')].map((h) =>
-      h.textContent?.trim(),
-    );
+    const headings = [
+      ...agents.querySelectorAll('article .docs-prose h2, article .docs-prose h3'),
+    ].map((h) => h.textContent?.trim());
     expect(headings.length).toBeGreaterThan(1);
     expect(outline.slice(0, headings.length)).toEqual(headings);
     expect(nav?.querySelectorAll('[data-toc]')).toHaveLength(1);
@@ -358,9 +362,9 @@ describe('docs layout', () => {
       '/docs/get-started/where-your-charts-are-saved/',
     ]);
     expect(links(run)).toEqual([
+      '/docs/choose-how-to-run/compare/',
       '/docs/self-hosting/static-build/',
       '/docs/self-hosting/docker/',
-      '/docs/local-mode/overview/',
     ]);
     expect(links(reference)).toEqual([
       '/docs/chart-types/list/',
@@ -706,6 +710,32 @@ describe('the whole site', () => {
     expect(notFound.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, nofollow',
     );
+  });
+});
+
+describe('Run OpenStudio release claims', () => {
+  it('names no unpublished distribution outside the plan-26 note', () => {
+    const sections = docsAreas.find((area) => area.id === 'run')?.sections.map(({ id }) => id);
+    if (!sections?.length) throw new Error('Run OpenStudio has no sections');
+    const files = htmlFiles('dist').filter((file) =>
+      sections.some((section) => file.startsWith(`docs/${section}/`)),
+    );
+    const marker =
+      "OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show docker pull instead.";
+    const problems = files.flatMap((file) => {
+      const doc = page('dist', file);
+      // GitHub [!NOTE] alerts build as aside.callout-note, with a separate title.
+      // Only the note carrying the complete marker may mention future distributions.
+      for (const note of doc.querySelectorAll('aside.callout-note')) {
+        const paragraphs = [...note.querySelectorAll('p:not(.callout-title)')];
+        if (paragraphs.some((paragraph) => textOf(paragraph) === marker)) note.remove();
+      }
+      return ['@opendata-ai/openstudio', 'ghcr.io/', 'install.sh']
+        .filter((name) => doc.documentElement.outerHTML.includes(name))
+        .map((name) => `${file}: ${name}`);
+    });
+    expect(files.length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
   });
 });
 
