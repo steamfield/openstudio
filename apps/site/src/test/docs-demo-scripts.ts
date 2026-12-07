@@ -43,14 +43,12 @@ export {
   AXES_ID,
   AXES_SCRIPT,
 } from '../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting';
-export { NOTES_ID, NOTES_SCRIPT } from '../docs-demos/make-the-chart/notes-and-text/notes-and-text';
-
-export { TABLES_ID, TABLES_SCRIPT } from '../docs-demos/make-the-chart/tables/tables-script';
-
 export {
   HIGHLIGHT_ID,
   HIGHLIGHT_SCRIPT,
 } from '../docs-demos/make-the-chart/highlight-and-color/highlight-and-color';
+export { NOTES_ID, NOTES_SCRIPT } from '../docs-demos/make-the-chart/notes-and-text/notes-and-text';
+export { TABLES_ID, TABLES_SCRIPT } from '../docs-demos/make-the-chart/tables/tables-script';
 
 export {
   ID as EMBED_ID,
