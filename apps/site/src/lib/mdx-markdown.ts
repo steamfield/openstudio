@@ -7,7 +7,11 @@
  * the build's leftover-JSX check fails on it.
  */
 
-const IMPORT_LINE = /^import\s/;
+/** The start of an ESM import: a binding, a `{` or `*` list, or a bare module string. Prose like "import is a keyword." does not match. */
+const IMPORT_START = /^import\s*(?:["']|[{*]|[\w$]+\s*(?:,|\sfrom\b))/;
+
+/** The end of an import statement: its module string, then an optional `;`. */
+const IMPORT_END = /["'][^"']*["']\s*;?\s*$/;
 
 /** A line that opens a component tag: optional indent, `<`, then a capitalized name. */
 const COMPONENT_START = /^\s*<([A-Z][A-Za-z0-9]*)(?=[\s/>]|$)/;
@@ -32,15 +36,30 @@ export type MdxExportOptions = {
 /** Thrown when a rendered component's tag can't be read: unterminated, unclosed, or with an expression prop. */
 export class MdxComponentError extends Error {}
 
-/** MDX source as plain Markdown, without its leading import block. */
+/** The index of the line that ends the import starting at `start`, or -1 when it is not an import. */
+function importEnd(lines: readonly string[], start: number): number {
+  if (!IMPORT_START.test(lines[start] ?? '')) return -1;
+  for (let index = start; index < lines.length; index++) {
+    if (IMPORT_END.test(lines[index] ?? '')) return index;
+  }
+  return -1;
+}
+
+/** MDX source as plain Markdown, without its import statements. */
 export function mdxToMarkdown(body: string, { page, components = {} }: MdxExportOptions): string {
   const lines = body.split('\n');
-  const firstContent = lines.findIndex((line) => line.trim() !== '' && !IMPORT_LINE.test(line));
-  if (firstContent === -1) return '';
   const output: string[] = [];
   let fence: string | undefined;
-  for (let index = firstContent; index < lines.length; index++) {
+  for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? '';
+    if (fence === undefined) {
+      const importLast = importEnd(lines, index);
+      if (importLast !== -1) {
+        index = importLast;
+        continue;
+      }
+      if (output.length === 0 && line.trim() === '') continue;
+    }
     const marker = FENCE.exec(line)?.[1];
     if (fence !== undefined) {
       // A fence closes on a marker of the same character, at least as long as the opener.
@@ -61,7 +80,10 @@ export function mdxToMarkdown(body: string, { page, components = {} }: MdxExport
       continue;
     }
     const block = readComponent(lines.slice(index).join('\n'), name, page);
-    output.push(render(block.props, page));
+    const indent = /^\s*/.exec(line)?.[0] ?? '';
+    for (const renderedLine of render(block.props, page).split('\n')) {
+      output.push(renderedLine === '' ? renderedLine : indent + renderedLine);
+    }
     index += block.lineCount - 1;
   }
   return output.join('\n');

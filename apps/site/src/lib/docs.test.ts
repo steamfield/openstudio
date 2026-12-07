@@ -16,6 +16,7 @@ import {
   pageLinks,
   toMarkdownExport,
   UnknownSectionError,
+  UnknownStartPageError,
 } from './docs';
 import type { DocPage } from './docs-types';
 
@@ -277,8 +278,19 @@ describe('Markdown exports', () => {
     );
   });
 
+  it('fails naming the id when a start page has no page', () => {
+    expect(() => llmsIndex(pages, { use: ['get-started/missing'] })).toThrow(
+      new UnknownStartPageError(
+        'llms.txt starts use with "get-started/missing", but no docs page has that id. Fix START_PAGES in docs.ts.',
+      ),
+    );
+  });
+
   it('lists every page in llms.txt under its area and section with an absolute URL', () => {
-    const text = llmsIndex(pages);
+    const text = llmsIndex(pages, {
+      use: ['get-started/introduction'],
+      reference: ['operations/highlight', 'chart-types/bar'],
+    });
     expect(text.startsWith('# OpenStudio\n\n> ')).toBe(true);
     expect(text).toContain(
       [
@@ -286,7 +298,7 @@ describe('Markdown exports', () => {
         '',
         AREA_AUDIENCE.reference,
         '',
-        'Start with: [Bars](https://studio.steamfield.io/docs/chart-types/bar.md), [Highlight](https://studio.steamfield.io/docs/operations/highlight.md).',
+        'Start with: [Highlight](https://studio.steamfield.io/docs/operations/highlight.md), [Bar](https://studio.steamfield.io/docs/chart-types/bar.md).',
         '',
         '### Chart types',
         '',
