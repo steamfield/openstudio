@@ -36,7 +36,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 
 ## Flaky tests
 
-A test that fails some runs and passes others on the same code is broken, even when the failure is in the test rather than the product. Don't rerun it until it passes, add retries, lengthen a wait or skip it.
+A test that fails some runs and passes others on the same code is broken, even when the failure is in the test rather than the product. None of these fix it, so don't do them: rerunning until it passes, adding retries, lengthening a wait, or skipping it.
 
 1. Load the `ce:writing-tests` skill before touching the test.
 2. Reproduce it on the Linux rr host in a loop (`rr run --host prod "for n in 1 2 3 4 5; do bun run test -- <path> -t '<name>' || break; done"`) and read the failure until you can name the cause: a race with the script or the held clock, order between tests, shared state, or a host difference.
