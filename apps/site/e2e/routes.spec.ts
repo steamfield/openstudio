@@ -106,6 +106,37 @@ for (const path of ['/', '/docs/', '/blog/']) {
   });
 }
 
+test('a docs walkthrough hydrates and loads its hashed stills under the site policy', async ({
+  page,
+}) => {
+  const violations = await collectViolations(page);
+  const stills: { status: number; type: string | undefined; cache: string | undefined }[] = [];
+  page.on('response', (response) => {
+    if (/\/_astro\/walkthrough\/.+\.svg$/.test(new URL(response.url()).pathname)) {
+      const headers = response.headers();
+      stills.push({
+        status: response.status(),
+        type: headers['content-type'],
+        cache: headers['cache-control'],
+      });
+    }
+  });
+  const response = await page.goto('/docs/get-started/make-your-first-chart/');
+  expect(response?.status()).toBe(200);
+  const walkthrough = page.getByRole('group', { name: /^Walkthrough:/ });
+  await walkthrough.scrollIntoViewIfNeeded();
+  await expect(walkthrough.getByRole('button', { name: 'Play demo', exact: true })).toBeVisible();
+  await expect.poll(() => stills.length).toBeGreaterThan(0);
+  for (const still of stills) {
+    expect(still).toEqual({
+      status: 200,
+      type: expect.stringContaining('image/svg+xml'),
+      cache: expect.stringContaining('immutable'),
+    });
+  }
+  expect(await violations()).toEqual([]);
+});
+
 test('/app/ is the editor under its own script policy, framable by the site only and unindexed', async ({
   page,
 }) => {

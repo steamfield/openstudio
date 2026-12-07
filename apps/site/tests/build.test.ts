@@ -518,6 +518,22 @@ describe('the whole site', () => {
     expect(unregistered).toEqual([]);
   });
 
+  it('hydrates every landing demo on the landing page, and no island off the landing page and docs pages', () => {
+    expect([...new Set(hydratedIslands('index.html'))].sort()).toEqual(
+      demoEntries
+        .filter((entry) => entry.kind !== 'walkthrough')
+        .map((entry) => entry.island)
+        .sort(),
+    );
+    const elsewhere = htmlFiles('dist').filter(
+      (file) => file !== 'index.html' && !file.startsWith('docs/'),
+    );
+    expect(elsewhere.length).toBeGreaterThan(0);
+    expect(
+      elsewhere.flatMap((file) => hydratedIslands(file).map((island) => `${file}: ${island}`)),
+    ).toEqual([]);
+  });
+
   it('hydrates on a docs page exactly the islands its Walkthroughs name', () => {
     const docsPages = htmlFiles('dist').filter(
       (file) =>
