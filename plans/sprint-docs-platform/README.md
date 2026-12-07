@@ -68,6 +68,9 @@ Checkpoint: 75% (68 min)
 
 ## Log
 
+- 1/a review (opus): 3 findings, all fixed inline in 72e1aeaa (frontmatter date test could not fail; islands now matched by component file so a lookup wrapper passes; DOM_ONLY player modules barred from docs-demos metadata). Build paths checked: none fail on lastUpdated.
+- Board approved by Riley; decisions in DESIGN.md Site and experience.md. Riley: demos must be true to the real editor flow (sent to 1/c).
+
 - 2/c started early from 4232216a, before phase 1 finished: it only needs lane a's docs.ts (merged) and the DemoMeta shape.
 
 - Riley, 2026-12-06: time spent on design mocks (the DocsWalkthrough board and its review) does not count toward the 90-minute clock; subtract it when measuring checkpoints.
