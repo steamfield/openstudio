@@ -122,6 +122,13 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'Tables',
     meta: async () => (await import('../docs-demos/make-the-chart/tables/tables-script')).meta,
   },
+  {
+    id: 'docs/make-the-chart/highlight-and-color',
+    kind: 'walkthrough',
+    island: 'HighlightAndColor',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/highlight-and-color/highlight-and-color')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

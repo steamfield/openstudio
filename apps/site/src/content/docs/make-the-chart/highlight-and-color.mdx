@@ -1,0 +1,50 @@
+---
+title: Highlight and color
+description: Pick out the series that carry your story, or give every series a color from a palette.
+section: make-the-chart
+order: 2
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import HighlightAndColor from '../../../docs-demos/make-the-chart/highlight-and-color/HighlightAndColor';
+
+You'll pick out Oil and Renewables in a line chart of the world’s energy mix, then give every series its own color. A series is a group of related values, such as Renewables across the years. Press Play to follow the example.
+
+<Walkthrough demo="docs/make-the-chart/highlight-and-color">
+  <HighlightAndColor client:visible />
+</Walkthrough>
+
+## Highlight a series
+
+Open **Visualize**, then **Refine** and **Colors**. Choose **Highlight** in **Color mode**. It starts with the first series ticked. Tick the series you want readers to notice and untick the others. As the editor says, “Ticked series keep their color and the rest are drawn in gray.” This keeps the other series visible for comparison.
+
+Click a line on the chart to open its settings in **Refine** and mark its row in **Colors**. Selecting a line leaves your highlight choices intact. **Clear the selection** removes the mark. Every color change is one step in **Undo**.
+
+## Choose a palette
+
+Choose **Series** in **Color mode** to color every series. Open **Palette** and choose **Teals**, for example, or **Theme** to use the chart’s theme palette. To change just one series, use its named color field, such as **Renewables color**. These fields also appear beside ticked series in **Highlight** mode.
+
+Use separate colors when readers need to follow several series. Use **Highlight** when one or two matter most. With more than 12 series or categories, the editor shows “Colors repeat after 12. Consider highlighting a few.” Repeated colors can make unrelated series look like the same one.
+
+## Bar charts
+
+For a bar chart, choose **Highlight** in **Color by**, then pick a category in **Highlighted bar**. Use **Highlight color** to change that bar’s color. The other bars turn gray.
+
+CAPTURES: highlight bars
+
+Choose **Bars** in **Color by** to return to normal colors. **Bar color** changes a chart with one color; **Palette** chooses colors when the bars have separate colors. Choose **Value** to shade bars by their numeric values, then choose a **Value palette**. Use this when shade should communicate magnitude, rather than identify a series or category.
+
+## If the colors don't come out right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “Colors repeat after 12. Consider highlighting a few.” | There are more series or categories than distinct palette colors | Choose **Highlight** and pick the few you want readers to follow |
+| “Low contrast, 1.0:1 on the background.” | A color matches the background; warnings appear below 3:1 and show the measured ratio | Choose a color with more contrast in that series’ color field, **Bar color**, or **Highlight color** |
+| “Highlight needs series or categories. Choose a Group by column in Chart type first.” | The chart has no groups to highlight | Open **Chart type**, then choose **Group by** in **Columns** |
+| Selecting a line leaves the other lines colored | Selection opens settings; it does not turn Highlight on | Choose **Highlight** in **Color mode**, then tick the series |
+
+## Next
+
+- [Axes, labels and sorting](/docs/make-the-chart/axes-labels-sorting/) helps you set the scale and label the values.
+- [Use a theme](/docs/style/use-a-theme/) sets the chart’s default colors and type.

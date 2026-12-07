@@ -112,6 +112,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
     const { start } = await import('../../docs-demos/make-the-chart/tables/tables-project');
     return { id: w11.TABLES_ID, start: start(), chapters: w11.TABLES_SCRIPT, endCalls: w11.TABLES_END_CALLS };
   },
+  'docs/make-the-chart/highlight-and-color': async () => {
+    const w8 = await import('../../docs-demos/make-the-chart/highlight-and-color/highlight-and-color');
+    const { start } = await import('../../docs-demos/make-the-chart/highlight-and-color/highlight-and-color-project');
+    return { id: w8.HIGHLIGHT_ID, start: start(), chapters: w8.HIGHLIGHT_SCRIPT, endCalls: w8.HIGHLIGHT_END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;
