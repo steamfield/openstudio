@@ -16,6 +16,7 @@ const USE_PAGES: Record<string, string> = {
   'get-started/make-your-first-chart': 'Make your first chart',
   'get-started/where-your-charts-are-saved': 'Where your charts are saved',
   'add-data/paste-a-table': 'Paste a table',
+  'add-data/upload-a-file': 'Upload a file',
   'add-data/find-public-data': 'Find public data',
   'add-data/check-columns': 'Check how columns were read',
   'add-data/fix-cells-and-columns': 'Fix cells and columns',

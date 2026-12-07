@@ -96,6 +96,12 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'PasteATable',
     meta: async () => (await import('../docs-demos/add-data/paste-a-table/paste-a-table')).meta,
   },
+  {
+    id: 'docs/add-data/upload-a-file',
+    kind: 'walkthrough',
+    island: 'UploadAFile',
+    meta: async () => (await import('../docs-demos/add-data/upload-a-file/upload-a-file')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

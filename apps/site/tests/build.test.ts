@@ -155,6 +155,7 @@ const DOC_PAGES = [
   'docs/add-data/find-public-data/index.html',
   'docs/add-data/check-columns/index.html',
   'docs/add-data/shape-your-data/index.html',
+  'docs/add-data/upload-a-file/index.html',
 ];
 
 /**

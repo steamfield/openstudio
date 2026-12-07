@@ -1,3 +1,5 @@
+import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/upload-a-file/upload-a-file';
+import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -101,6 +103,13 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: { sample: PASTE_TABLE_TSV },
     startModule: PASTE_TABLE_START_MODULE,
     seed: seedPasteTable,
+  },
+  {
+    id: UPLOAD_FILE_ID,
+    script: UPLOAD_FILE_SCRIPT,
+    pasted: {},
+    seed: seedUploadFile,
+    perform: performUploadFile,
   },
 ];
 

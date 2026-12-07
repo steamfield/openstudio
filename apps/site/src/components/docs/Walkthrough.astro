@@ -86,6 +86,17 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
     const { start } = await import('../../docs-demos/add-data/paste-a-table/paste-a-table-project');
     return { id: w2.PASTE_TABLE_ID, start: start(), chapters: w2.PASTE_TABLE_SCRIPT, endCalls: w2.PASTE_TABLE_END_CALLS };
   },
+  'docs/add-data/upload-a-file': async () => {
+    const w3 = await import('../../docs-demos/add-data/upload-a-file/upload-a-file');
+    const { start } = await import('../../docs-demos/add-data/upload-a-file/upload-a-file-project');
+    return {
+      id: w3.UPLOAD_FILE_ID,
+      start: start(),
+      chapters: w3.UPLOAD_FILE_SCRIPT,
+      endCalls: w3.UPLOAD_FILE_END_CALLS,
+      drawsChart: (index) => index >= 1,
+    };
+  },
 };
 
 const { demo } = Astro.props;
