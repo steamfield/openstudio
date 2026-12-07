@@ -64,15 +64,15 @@ describe('searchByArea', () => {
   });
 
   it(`loads data for each area's first ${GROUP_LIMIT} results only, keeping the rest for Show all`, async () => {
-    const { api, loads } = fakePagefind([...pages('Guides', 8), ...pages('Blog', 2)]);
+    const { api, loads } = fakePagefind([...pages('Use OpenStudio', 8), ...pages('Blog', 2)]);
     const found = await searchByArea(api, 'sankey', quiet);
     expect(loads.sort()).toEqual(
-      [...pages('Guides', GROUP_LIMIT), ...pages('Blog', 2)].map((page) => page.url).sort(),
+      [...pages('Use OpenStudio', GROUP_LIMIT), ...pages('Blog', 2)].map((page) => page.url).sort(),
     );
-    const rest = found?.rest.get('Guides') ?? [];
+    const rest = found?.rest.get('Use OpenStudio') ?? [];
     const more = await loadHits(rest, found?.ranks ?? new Map(), vi.fn());
     expect(more.map((hit) => hit.pageUrl)).toEqual(
-      pages('Guides', 8)
+      pages('Use OpenStudio', 8)
         .slice(GROUP_LIMIT)
         .map((page) => page.url),
     );
@@ -81,7 +81,7 @@ describe('searchByArea', () => {
   it('gives each hit its rank in the whole query, so the dialog can highlight the best', async () => {
     const { api } = fakePagefind([
       { url: '/a/', area: 'Reference' },
-      { url: '/b/', area: 'Guides' },
+      { url: '/b/', area: 'Use OpenStudio' },
       { url: '/c/', area: 'Reference' },
     ]);
     const found = await searchByArea(api, 'sankey', quiet);
@@ -97,19 +97,19 @@ describe('searchByArea', () => {
 
   it('puts pages no area search returned under Other and reports each one', async () => {
     const reportUnfiled = vi.fn();
-    const { api } = fakePagefind([{ url: '/stray/' }, { url: '/a/', area: 'Guides' }]);
+    const { api } = fakePagefind([{ url: '/stray/' }, { url: '/a/', area: 'Use OpenStudio' }]);
     const found = await searchByArea(api, 'sankey', { ...quiet, reportUnfiled });
     expect(
       found?.groups.map((group) => [group.name, group.hits.map((hit) => hit.pageUrl)]),
     ).toEqual([
-      ['Guides', ['/a/']],
+      ['Use OpenStudio', ['/a/']],
       ['Other', ['/stray/']],
     ]);
     expect(reportUnfiled.mock.calls).toEqual([['/stray/']]);
   });
 
   it('returns null when a newer keystroke replaced the debounced search', async () => {
-    const { api } = fakePagefind(pages('Guides', 2));
+    const { api } = fakePagefind(pages('Use OpenStudio', 2));
     const replaced: PagefindApi = { ...api, debouncedSearch: async () => null };
     expect(await searchByArea(replaced, 'sankey', quiet)).toBeNull();
   });
@@ -119,9 +119,9 @@ describe('loadHits', () => {
   it('keeps the results that loaded when one fails, and warns naming the failed one', async () => {
     const warn = vi.fn();
     const { api } = fakePagefind([
-      { url: '/a/', area: 'Guides' },
-      { url: '/b/', area: 'Guides', fails: true },
-      { url: '/c/', area: 'Guides' },
+      { url: '/a/', area: 'Use OpenStudio' },
+      { url: '/b/', area: 'Use OpenStudio', fails: true },
+      { url: '/c/', area: 'Use OpenStudio' },
     ]);
     const { results } = await api.search('sankey');
     const hits = await loadHits(results, new Map(), warn);
