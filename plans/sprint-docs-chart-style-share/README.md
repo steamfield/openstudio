@@ -2,7 +2,7 @@
 
 Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.1.4/skills/sprint/SKILL.md` and this file first.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.1.4/shared/scripts/plan_graph.py
-Started: STARTED. Timebox: none given (user: be efficient). Landing branch: sprint/docs-chart-style-share.
+Started: 1796651668. Timebox: none given (user: be efficient). Landing branch: sprint/docs-chart-style-share.
 Gate: the full gate in root `AGENTS.md`, plus the six Linux Vitest shards on rr prod.
 Filtered tests: `bun run test -- <paths>`; build acceptance: `bun run --cwd apps/site build`; D6: `bun run test:e2e -- e2e/docs-demo-labels.spec.ts -g "<demo id>"`. Typecheck: `bun run typecheck && (cd apps/site && bun run check)`.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -31,7 +31,7 @@ Plan 27 phase 6 and phase 7 (`plans/27-docs-and-demos/05-product-docs.md`, walkt
 ### Phase 1: Make the chart, Style, Share, The assistant
 
 Demo: /docs/make-the-chart/choose-a-chart-type/ and the ten other new pages
-Scaffold: SCAFFOLD
+Scaffold: 75a2b8fb
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
