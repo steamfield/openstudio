@@ -122,10 +122,15 @@ describe('llms.txt', () => {
     ]);
   });
 
-  it("names how an agent connects among Run's pages to start with", () => {
-    const run = llms.slice(llms.indexOf('## Run OpenStudio'), llms.indexOf('## Reference'));
-    const start = /^Start with: (.+)$/m.exec(run)?.[1] ?? '';
-    expect(start).toContain(`(${new URL('/docs/agents/connect-an-agent.md', site.url).href})`);
+  it('tells each area what to start with, by an explicit list', () => {
+    const link = (title: string, id: string) =>
+      `[${title}](${new URL(`/docs/${id}.md`, site.url).href})`;
+    const startLines = [...llms.matchAll(/^Start with: .+$/gm)].map(([line]) => line);
+    expect(startLines).toEqual([
+      `Start with: ${link('Your first chart', 'get-started/make-your-first-chart')}, ${link('Where your charts are saved', 'get-started/where-your-charts-are-saved')}.`,
+      `Start with: ${link('Working with an agent', 'agents/connect-an-agent')}, ${link('Docker', 'self-hosting/docker')}, ${link('Local mode', 'local-mode/overview')}.`,
+      `Start with: ${link('Chart types', 'chart-types/list')}, ${link('Operations', 'operations/list')}, ${link('Project format', 'project-format/studio-json')}.`,
+    ]);
   });
 
   it('links only to Markdown exports on the site that exist in dist/', () => {

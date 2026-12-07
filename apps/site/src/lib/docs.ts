@@ -27,6 +27,9 @@ export class DuplicatePageError extends Error {}
 /** Thrown when a section id is not declared in `docsAreas`. */
 export class UnknownSectionError extends Error {}
 
+/** Thrown when llms.txt's start list names a page id that no page has. */
+export class UnknownStartPageError extends Error {}
+
 /** A page's id and the file it came from, for duplicate checks. */
 export type PageSource = { id: string; file: string };
 
@@ -238,18 +241,35 @@ function exportHref(href: string, page: DocPage, repoPages: ReadonlyMap<string, 
 /** A page's Markdown export as an absolute URL. */
 const markdownUrl = (id: string) => new URL(markdownHref(id), site.url).href;
 
+/** The pages llms.txt tells each area's reader to start with, in order. */
+export const START_PAGES: Readonly<Record<string, readonly string[]>> = {
+  use: ['get-started/make-your-first-chart', 'get-started/where-your-charts-are-saved'],
+  run: ['agents/connect-an-agent', 'self-hosting/docker', 'local-mode/overview'],
+  reference: ['chart-types/list', 'operations/list', 'project-format/studio-json'],
+};
+
 /**
  * llms.txt: the product summary, then each area in order (Use, Run, Reference)
- * with who it is for, the pages to start with (each section's first page, so
- * Run's name how to connect an agent), and every page by section with its
- * Markdown URL.
+ * with who it is for, the pages to start with (`startPages`), and every page by
+ * section with its Markdown URL.
+ *
+ * @throws {UnknownStartPageError} Naming the id when a start page does not exist.
  */
-export function llmsIndex(pages: readonly DocPage[]): string {
+export function llmsIndex(
+  pages: readonly DocPage[],
+  startPages: Readonly<Record<string, readonly string[]>> = START_PAGES,
+): string {
   const sorted = [...pages].sort(byNavOrder);
   const areas = docsAreasNav(pages).map((area) => {
-    const start = area.sections.flatMap(({ items: [first] }) =>
-      first ? [`[${first.label}](${markdownUrl(first.id)})`] : [],
-    );
+    const start = (startPages[area.id] ?? []).map((id) => {
+      const target = pages.find((candidate) => candidate.id === id);
+      if (target === undefined) {
+        throw new UnknownStartPageError(
+          `llms.txt starts ${area.id} with "${id}", but no docs page has that id. Fix START_PAGES in docs.ts.`,
+        );
+      }
+      return `[${target.title}](${markdownUrl(id)})`;
+    });
     const sections = area.sections.map((section) => {
       const lines = sorted
         .filter((page) => page.section === section.id)

@@ -27,6 +27,39 @@ describe('mdxToMarkdown', () => {
     expect(mdxToMarkdown(body, { page: PAGE })).toBe('Text.\n\nimport is a keyword.');
   });
 
+  it('drops an import between paragraphs, in any form, and keeps import inside fenced code', () => {
+    const body = [
+      'One.',
+      '',
+      'import FirstChart from "../../docs-demos/get-started/FirstChart";',
+      "import 'side-effect.css'",
+      'import Def, { A } from "x"',
+      '',
+      'Two.',
+      '',
+      '```js',
+      'import kept from "kept";',
+      '```',
+    ].join('\n');
+    expect(mdxToMarkdown(body, { page: PAGE })).toBe(
+      'One.\n\n\nTwo.\n\n```js\nimport kept from "kept";\n```',
+    );
+  });
+
+  it('drops a multi-line import through its closing line', () => {
+    const body =
+      'import {\n  FirstChart,\n  Other,\n} from "x";\n\nText.\n\nimport {\n  A,\n} from \'y\'\nEnd.';
+    expect(mdxToMarkdown(body, { page: PAGE })).toBe('Text.\n\nEnd.');
+  });
+
+  it('keeps a component in a list item indented, on every rendered line', () => {
+    const multi = () => 'First line.\n\nSecond line.';
+    const body = '- Step one\n\n  <Echo />\n\n- Step two';
+    expect(mdxToMarkdown(body, { page: PAGE, components: { Echo: multi } })).toBe(
+      '- Step one\n\n  First line.\n\n  Second line.\n\n- Step two',
+    );
+  });
+
   it('passes string props, single-quoted props and bare attributes to the renderer', () => {
     const body = `Intro.\n\n<Echo demo="docs/a b" title='Say "hi"' client:visible />\n\nOutro.`;
     expect(mdxToMarkdown(body, { page: PAGE, components: { Echo: echo } })).toBe(
