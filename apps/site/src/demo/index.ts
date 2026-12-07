@@ -108,7 +108,13 @@ export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
 export { RecipeList, type RecipeListProps } from './editor-look/RecipeList';
 export { SearchPanel, type SearchPanelProps } from './editor-look/SearchPanel';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
+export {
+  SelectRow,
+  type SelectRowOption,
+  type SelectRowProps,
+} from './editor-look/SelectRow';
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
+export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
   NOTHING_TO_UNDO,
