@@ -143,11 +143,10 @@ export const FIRST_CHART_SCRIPT: readonly DemoChapter[] = [
     calls: [],
     ui: { step: 'charts' },
   }),
-  chapter(
-    'Paste your table into the box. A spreadsheet’s cells paste as a table.',
-    [paste(TARGETS.yourData, FIRST_CHART_TSV)],
-    { calls: [], ui: { step: 'new' } },
-  ),
+  chapter('Paste your table into the box.', [paste(TARGETS.yourData, FIRST_CHART_TSV)], {
+    calls: [],
+    ui: { step: 'new' },
+  }),
   chapter(
     'Press Create chart. The editor reads your columns and picks a chart, here a line chart.',
     [click(TARGETS.createChart), settle()],
@@ -166,7 +165,7 @@ export const FIRST_CHART_SCRIPT: readonly DemoChapter[] = [
     { calls: [CREATE], ui: { ...PASTED, step: 'data' } },
   ),
   chapter(
-    'Open Refine › Colors and choose Highlight, which starts on Monthly pass. Tick Student pass and untick Monthly pass.',
+    'On Refine, choose Highlight under Colors. It starts on Monthly pass, so tick Student pass and untick Monthly pass.',
     [
       click(TARGETS.refine),
       // The editor opens Colors expanded (apps/web/src/ui/Section.tsx:101); pressing it would close it.
