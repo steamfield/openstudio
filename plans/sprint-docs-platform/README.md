@@ -58,6 +58,7 @@ Checkpoint: 40% (36 min)
 Demo: open http://localhost:4321/docs/get-started/make-your-first-chart/ after build+preview; press Play, jump to step 5, step Back; `.md` export lists the seven steps; `bun run test:e2e -- docs-demo-labels` passes.
 Depends on: phase 1
 Scaffold: 4232216a94723b01d02b8c5b7500f8598d5024fd
+Tag: docs-platform-phase-2
 Checkpoint: 75% (68 min)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
@@ -117,3 +118,4 @@ Checkpoint: 75% (68 min)
 - Seek review fixes merged (04989d49): seeks report whether they landed; Play's re-seek and island seeks drop when superseded; chapter 1's start is measured for the pin; the pin ends on the end state.
 - D6 side-by-side capture and the docs island record merged (80453328): test:e2e now also builds and previews the site (~11 s) so the drift check captures the demo panel next to the editor's; apps/site/tests/docs-island-record.test.ts records islands and JS bytes per docs page (W1: 1 island, 1,531,896 bytes), no budget.
 - Flaky-test rule added to .claude/rules/testing.md at the user's request.
+- Final gate on 62a384fb+: full gate green (9,500 Vitest, 96 root e2e, 66 site build, 22 routes, 118 site e2e) and the six Linux shards green (9,500). Tagged docs-platform-phase-2 and docs-platform-final. Handoff for phase 4 written in plans/27-docs-and-demos/README.md.
