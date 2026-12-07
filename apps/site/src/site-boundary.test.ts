@@ -69,6 +69,8 @@ function localImports(file: string, sources: ReadonlyMap<string, string>): strin
 
 /** Each build-only module an island (`.tsx`) reaches, directly or through other site modules, as `file: why`. */
 function islandReaches(sources: ReadonlyMap<string, string>): string[] {
+  // Parse each file once; the walks below revisit shared modules for every island.
+  const graph = new Map([...sources.keys()].map((file) => [file, localImports(file, sources)]));
   return [...sources.keys()]
     .filter((file) => file.endsWith('.tsx') && !/\.test\.tsx$/.test(file))
     .flatMap((island) => {
@@ -76,7 +78,7 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
       const queue = [island];
       const reached: string[] = [];
       for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-        for (const next of localImports(file, sources)) {
+        for (const next of graph.get(file) ?? []) {
           if (seen.has(next)) continue;
           seen.add(next);
           if (BUILD_ONLY.includes(next)) reached.push(`${island}: reaches build-only ${next}`);
