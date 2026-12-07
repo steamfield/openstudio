@@ -21,6 +21,13 @@ import {
 import { performFindPublicData, seedFindPublicData } from './docs-demo-find-public-data';
 import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/shape-your-data/shape-your-data';
 import { seedShapeChapter } from './docs-demo-shape-your-data';
+import {
+  PASTE_TABLE_ID,
+  PASTE_TABLE_SCRIPT,
+  PASTE_TABLE_TSV,
+  PASTE_TABLE_START_MODULE,
+  seedPasteTable,
+} from './docs-demo-paste-a-table';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -87,6 +94,13 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     startModule: 'docs-demos/add-data/shape-your-data/shape-your-data-project',
     seed: seedShapeChapter,
+  },
+  {
+    id: PASTE_TABLE_ID,
+    script: PASTE_TABLE_SCRIPT,
+    pasted: { sample: PASTE_TABLE_TSV },
+    startModule: PASTE_TABLE_START_MODULE,
+    seed: seedPasteTable,
   },
 ];
 
