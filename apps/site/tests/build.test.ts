@@ -128,7 +128,7 @@ const publishedSlugs = () =>
     .sort();
 
 const DOC_PAGES = [
-  'docs/get-started/introduction/index.html',
+  'docs/get-started/what-openstudio-is/index.html',
   'docs/local-mode/overview/index.html',
   'docs/agents/connect-an-agent/index.html',
   'docs/editor/publish-and-embed/index.html',
@@ -150,6 +150,9 @@ const DOC_PAGES = [
   'docs/local-mode/security-model/index.html',
   'docs/self-hosting/back-up-and-upgrade/index.html',
   'docs/configuration/troubleshooting/index.html',
+  'docs/configuration/reference/index.html',
+  'docs/add-data/fix-cells-and-columns/index.html',
+  'docs/add-data/prepare-your-data/index.html',
 ];
 
 /**
@@ -357,7 +360,7 @@ describe('docs layout', () => {
     expect(use?.nextElementSibling?.tagName).toBe('P');
     expect(run?.nextElementSibling?.tagName).toBe('P');
     expect(links(use)).toEqual([
-      '/docs/get-started/introduction/',
+      '/docs/get-started/what-openstudio-is/',
       '/docs/get-started/make-your-first-chart/',
       '/docs/get-started/where-your-charts-are-saved/',
     ]);
@@ -375,11 +378,11 @@ describe('docs layout', () => {
   });
 
   it('lists only sections that have pages in the sidebar and the area switcher', () => {
-    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
     const sections = [...doc.querySelectorAll('nav[aria-label="Docs"] > div > p')].map((p) =>
       p.textContent?.trim(),
     );
-    expect(sections).toEqual(['Get started', 'The editor (being rewritten)']);
+    expect(sections).toEqual(['Get started', 'Add your data', 'The editor (being rewritten)']);
     const switcher = [...doc.querySelectorAll('nav[aria-label="Docs areas"] a')].map((a) =>
       a.textContent?.trim(),
     );
@@ -398,19 +401,11 @@ describe('docs layout', () => {
     );
   });
 
+  // That the frontmatter date wins over the commit date is pinned in src/lib/last-updated.test.ts.
   it('shows "Last updated" from the frontmatter date, under the article and outside the search index', () => {
-    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
     const line = doc.querySelector('article [data-last-updated]');
-    const committed = spawnSync(
-      'git',
-      ['log', '-1', '--format=%cs', '--', 'src/content/docs/get-started/introduction.mdx'],
-      { encoding: 'utf8' },
-    ).stdout.trim();
-    expect(
-      committed,
-      'the frontmatter date must differ from the git date to prove it wins',
-    ).not.toBe('2026-12-03');
-    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-03');
+    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-06');
     expect(line?.hasAttribute('data-pagefind-ignore')).toBe(true);
   });
 

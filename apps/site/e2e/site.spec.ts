@@ -6,7 +6,7 @@ import { sidewaysOverflow } from './layout';
 import { samplePostPages } from './posts';
 import { test } from './test';
 
-const INTRO = '/docs/get-started/introduction/';
+const INTRO = '/docs/get-started/what-openstudio-is/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
 const FIRST_CHART = '/docs/get-started/make-your-first-chart/';
 // The first published post and its first tag, from src/content/blog; undefined while every

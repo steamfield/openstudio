@@ -234,6 +234,9 @@ const MOVED_DOCS = [
   ['/docs/agents/working-with-an-agent/', '/docs/agents/connect-an-agent/'],
   ['/docs/agents/working-with-an-agent', '/docs/agents/connect-an-agent/'],
   ['/docs/agents/working-with-an-agent.md', '/docs/agents/connect-an-agent.md'],
+  ['/docs/get-started/introduction/', '/docs/get-started/what-openstudio-is/'],
+  ['/docs/get-started/introduction', '/docs/get-started/what-openstudio-is/'],
+  ['/docs/get-started/introduction.md', '/docs/get-started/what-openstudio-is.md'],
 ] as const;
 
 for (const [from, location] of MOVED_DOCS) {

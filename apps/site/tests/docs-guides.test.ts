@@ -12,9 +12,11 @@ import { docsAreas } from '../src/config';
 
 /** The Use OpenStudio pages the site writes itself, by page id, with the title each must show. */
 const USE_PAGES: Record<string, string> = {
-  'get-started/introduction': 'Introduction',
+  'get-started/what-openstudio-is': 'What OpenStudio is',
   'get-started/make-your-first-chart': 'Make your first chart',
   'get-started/where-your-charts-are-saved': 'Where your charts are saved',
+  'add-data/fix-cells-and-columns': 'Fix cells and columns',
+  'add-data/prepare-your-data': 'Prepare your data before importing',
   'editor/data': 'Data',
   'editor/public-data': 'Public data',
   'editor/visualize': 'Visualize',
@@ -27,8 +29,13 @@ const USE_PAGES: Record<string, string> = {
 
 /** The Run OpenStudio pages, by page id, with the title each must show. */
 const RUN_PAGES: Record<string, string> = {
-  'self-hosting/docker': 'Docker',
-  'self-hosting/static-build': 'Hosting the static build',
+  'choose-how-to-run/compare': 'Choose how to run it',
+  'self-hosting/docker': 'Run it with Docker',
+  'self-hosting/static-build': 'Host the static build',
+  'self-hosting/back-up-and-upgrade': 'Back up, move and upgrade',
+  'local-mode/security-model': 'Security model',
+  'configuration/reference': 'Configuration reference',
+  'configuration/troubleshooting': 'Troubleshooting',
   'local-mode/overview': 'Local mode',
   'agents/connect-an-agent': 'Working with an agent',
 };

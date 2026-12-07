@@ -135,7 +135,7 @@ describe('llms.txt', () => {
     const startLines = [...llms.matchAll(/^Start with: .+$/gm)].map(([line]) => line);
     expect(startLines).toEqual([
       `Start with: ${link('Make your first chart', 'get-started/make-your-first-chart')}, ${link('Where your charts are saved', 'get-started/where-your-charts-are-saved')}.`,
-      `Start with: ${link('Working with an agent', 'agents/connect-an-agent')}, ${link('Docker', 'self-hosting/docker')}, ${link('Local mode', 'local-mode/overview')}.`,
+      `Start with: ${link('Working with an agent', 'agents/connect-an-agent')}, ${link('Run it with Docker', 'self-hosting/docker')}, ${link('Local mode', 'local-mode/overview')}.`,
       `Start with: ${link('Chart types', 'chart-types/list')}, ${link('Operations', 'operations/list')}, ${link('Project format', 'project-format/studio-json')}.`,
     ]);
   });
