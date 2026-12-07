@@ -106,3 +106,5 @@ Checkpoint: 75% (68 min)
 - W1 ending fix merged (47cbdae8): chapter 5 ends highlighting Student pass alone, chapter 6 is Undo then Redo; the demo history gained redo. Opus review dispatched.
 - Linux shard 1 (on cb2ab640) failed workspace-boundary: the D6 drift check imported apps/site modules from e2e/. Fixed in b7216107: e2e reads them through apps/site/src/test/docs-demo-scripts.ts, and the rule allows each app's src/test. W1 case 6 also failed there once; rerunning on Linux at HEAD.
 - Educator prose pass dispatched to a fresh builder (sprint/docs-platform-prose).
+- Educator prose pass merged (7987a16a): captions 2 and 5, the page opener and AREA_AUDIENCE.use. Caption 5 then reworded to "Open Refine" (23714bac), since the script clicks the Refine tab.
+- Opus review of the W1 merge: redo logic and checkpoints confirmed. Seven fixes sent to sprint/docs-platform-fix-redo: stale Redo during a title draft, the purity rule for the new test helper, the seed's string imports bypassing the boundary, a fail case for the widened e2e rule, a synchronous checkbox read, and two missing Redo-clearing cases (a reader's change, a seek).
