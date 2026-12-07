@@ -128,34 +128,43 @@ function seriesColors(chart: Locator): Record<(typeof SERIES)[number], string> {
   };
 }
 
+// The real frame clock, kept before holdClock fakes requestAnimationFrame.
+const paint = requestAnimationFrame.bind(window);
+/** Held time a whole session (about 32 s) fits in with room to spare. */
+const PLAYBACK_BUDGET_MS = 60_000;
+
+/**
+ * Moves the held clock on `stepMs` at a time until `reached` is true, letting
+ * React commit after each step. The budget counts held time, not wall time, so
+ * a slow host takes longer but reaches the same point.
+ */
+async function stepUntil(stepMs: number, reached: () => boolean, what: string) {
+  for (let held = 0; held < PLAYBACK_BUDGET_MS; held += stepMs) {
+    // Synchronous, so React renders once per step instead of once per held frame.
+    vi.advanceTimersByTime(stepMs);
+    await new Promise(paint);
+    if (reached()) return;
+  }
+  throw new Error(`Playback did not reach ${what} within ${PLAYBACK_BUDGET_MS} ms of held time.`);
+}
+
 /**
  * Moves the held clock on in steps until `locator` is on the page. A step is
  * far shorter than the gap between one turn's change and the next turn's.
  */
 async function playUntil(locator: Locator) {
-  await expect
-    .poll(() => {
-      // Synchronous, so React renders once per step instead of once per held frame.
-      vi.advanceTimersByTime(500);
-      return locator.query() !== null;
-    })
-    .toBe(true);
+  await stepUntil(500, () => locator.query() !== null, String(locator));
 }
 
 /** Stops at a change before the next transcript entry can start. */
 async function playToChange(locator: Locator) {
-  await expect
-    .poll(
-      () => {
-        vi.advanceTimersByTime(50);
-        return (
-          locator.query()?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ??
-          false
-        );
-      },
-      { interval: 0 },
-    )
-    .toBe(true);
+  await stepUntil(
+    50,
+    () =>
+      locator.query()?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ??
+      false,
+    String(locator),
+  );
 }
 
 /**

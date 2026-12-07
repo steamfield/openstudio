@@ -18,6 +18,7 @@ How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules
 | `bun run typecheck` | `tsc --noEmit`, then `tsc -p apps/api --noEmit` |
 | `bun run test` | Every Vitest project |
 | `bun run test -- <path>` | One test file; `--project web-browser` (or core, mount, embed, library, web-node) for one project |
+| `rr vitest-ci` | Vitest as CI runs it (six shards at two workers), all six at once on the Linux rr host; `scripts/vitest-ci-shards.sh` runs the same anywhere |
 | `bun run test:server` | `bun test` over `apps/api` (never Vitest), without the release and Docker suites |
 | `bun run dev:local` | Local mode against the Vite dev server (start `bun run dev` first) |
 | `bun run test:release` | Builds the npm package and binaries and runs them; outside the gate |
