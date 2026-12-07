@@ -47,3 +47,4 @@ Scaffold: 75a2b8fb
 
 ## Log
 - Scaffold: shared `SelectRow` and `SwitchRow` lookalikes with browser tests (mutations: name order and inert open caught; the switch's inert guard is redundant with native `disabled`).
+- 2026-12-07: all lanes merged; stills purge (D7) across W1 to W15; opus final review returned 22 findings, all fixed in lane docs6-fixes. Linux shards found two cost timeouts this sprint caused (site boundary walk, walkthrough contract case 4), both fixed. Merged to main as b76bfd62; site e2e then caught Pagefind matching the lone "Z" on the sorting page (fixed in 11be3027, and the AGENTS.md gate now runs the site's Playwright suite). CI green on 11be3027, deployed and checked live. Pre-existing on main under six concurrent shards: landing data demo "after a full play" and hero desk "stacked panels" time out; they pass on CI's separate runners.
