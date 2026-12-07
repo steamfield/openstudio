@@ -110,7 +110,7 @@ How plan 27 applies it:
 
 - Walkthroughs don't autoplay in docs, and every one has a numbered text version beside it (2.2.2, 1.2.1). Decision D3.
 - Walkthroughs aim for 5 to 9 chapters, with captions of 25 words or fewer (`describeDemo` checks both; see [experience.md](experience.md)).
-- Each walkthrough opens on its finished state, the way the Datawrapper tutorial names its chart and Arcade's intro chapter does: the still of the end state shows before Play.
+- Each walkthrough opens on its finished state, the way the Datawrapper tutorial names its chart and Arcade's intro chapter does: the end state shows before Play (as the live chart since D7).
 - The first tutorial runs on a sample, so it works every time.
 - Simple tasks get prose and a capture, not a walkthrough. [05-product-docs.md](05-product-docs.md) decides per page.
 - The operator track follows the common shape above, including a "what you're responsible for" list on the comparison page.

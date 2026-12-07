@@ -99,10 +99,11 @@ When I'm deciding how my desk will run OpenStudio, I want one page that compares
 |---|---|---|---|
 | D1 | How "real" the demos' editor UI is | Real where it's cheap, a lookalike where it isn't. The chart, data, operations and Undo labels stay real (the `src/lib/studio-*.ts` seam over core and mount, as today). Editor chrome stays site-written, in one place: the kit's `editor-look/` module. Checks keep it faithful (D6, size tokens). Where a lookalike would have to reimplement real behavior (grid keyboard editing, the theme editor), the page shows captures of the real editor instead. No `packages/ui`, no mounted editor. | Weighed 2026-12-05 at Riley's request. A `packages/ui` extraction has four costs. It rewrites 161 editor import sites. It moves 21 `@utility` recipes into CSS that must work under two Tailwind setups (the editor's reset `@theme` with `data-theme`, the site's stock theme with `.dark`). It couples the site's tests to the editor's busiest folder (44 commits to `apps/web/src/ui` since 2026-11-27). And it only makes the cheap controls real: the grid, gallery and inspector sections need `EditorProvider` either way, and that's where drift shows. Mounting the whole editor costs provider coupling, 2.75 MB of JS, same-origin library writes and `X-Frame-Options: DENY`. Revisit when the primitives get a second consumer (an RFC 12 admin UI) or when drift gets past D6 twice. Cost record in [01-demo-kit.md](01-demo-kit.md). |
 | D2 | Where the demo kit lives | `apps/site/src/demo/`, one public `index.ts`. `player/` imports nothing from the site at runtime; analytics come in through an `onEvent` callback. | Only this site uses it. A clean `player/` keeps a later move to `@steamfield/ui` cheap (floated in `plans/landing-pages-openchart-and-openstudio.md:180`) without doing it now. |
-| D3 | How a docs demo plays | A walkthrough. Captioned chapters (5 to 9, 25 words or fewer each) sit beside the demo, and the reader can jump to any chapter, step forward and back, or replay one. Docs demos never autoplay: the reader presses Play, and one plays per page. Under reduced motion each chapter shows its still, and the reader steps through without motion. The landing keeps autoplay-once with no step list. | A learner reads at their own pace, re-watches one action, and may meet several demos on a page. Autoplay pulls attention while they read the prose around it (WCAG 2.2.2), and completion falls with length ([discovery.md](discovery.md)). |
+| D3 | How a docs demo plays | A walkthrough. Captioned chapters (5 to 9, 25 words or fewer each) sit beside the demo, and the reader can jump to any chapter, step forward and back, or replay one. Docs demos never autoplay: the reader presses Play, and one plays per page. Under reduced motion each chapter shows the live chart at that step (D7), and the reader steps through without motion. The landing keeps autoplay-once with no step list. | A learner reads at their own pace, re-watches one action, and may meet several demos on a page. Autoplay pulls attention while they read the prose around it (WCAG 2.2.2), and completion falls with length ([discovery.md](discovery.md)). |
 | D4 | Setup docs vs plan 26 | Write to what works today (build from a clone), remove every claim about an unpublished package, and mark the pages plan 26 rewrites. Plan 26 is not a prerequisite. | True now beats waiting on a release. Keeps `deliver-landing-site.md` Decision 2. |
 | D5 | Docs layout | Two top areas, "Use OpenStudio" (non-technical) and "Run OpenStudio" (install, host, agents, configuration), plus "Reference". "Working with an agent" moves to Run. Pages follow Diátaxis: one tutorial, task-named how-tos, reference, a few explanations. | The reader picks a track on the first click, the area switcher already exists, and it matches how Metabase, Grafana and n8n split theirs. |
 | D6 | Catching drift between demos and the editor | A gating e2e spec in root `e2e/`. Per walkthrough chapter, it seeds the built editor with the chapter's checkpoint project and asserts each non-proxy target's role and name exist. It also saves a side-by-side capture of the editor panel and the demo panel. Targets standing in for a click on the chart SVG are marked `proxy` and skipped by rule. `tokens.test.ts` also pins the size tokens the lookalikes copy. | It needs the built app, a real boundary under `.claude/rules/testing.md`. When an editor change renames a target, the fix is a one-line script or lookalike change in the same PR. |
+| D7 | What a walkthrough shows before Play, and without motion | The live chart, mounted at the walkthrough's end state when the island hydrates; seeks and Back and Next render the live chart at that chapter. No build-time stills (decided 2026-12-07, replacing phase 3's per-chapter SVG stills). A still never matched the live chart's aspect ratio, so the swap at Play jumped; stills don't help agents, who read the Markdown export; and their generator, build test and per-walkthrough registration cost upkeep with no reader left to serve but no-JS humans. Readers without JavaScript now see the step list as text and no chart. |
 
 ## Core experience
 
@@ -121,10 +122,10 @@ Full spec in [experience.md](experience.md).
 
 | Situation | Reader sees | Recovery |
 | --- | --- | --- |
-| Reduced motion | Each chapter's still; Next and Back step through them | None needed |
-| No JavaScript | The final still and the numbered steps as text | None needed |
-| Phone or coarse pointer | Steps under the frame; stills plus Play, no cursor | None needed |
-| The chart fails to draw | The still and the steps, plus "This demo couldn't draw. The steps still apply." | Open in the editor |
+| Reduced motion | The live chart at each chapter, no pointer; Next and Back step through them | None needed |
+| No JavaScript | The numbered steps as text, no chart (D7) | None needed |
+| Phone or coarse pointer | Steps under the frame; the live chart plus Play, no cursor | None needed |
+| The chart fails to draw | The steps, plus "This demo couldn't draw. The steps still apply." | Open in the editor |
 | A setup step needs something unpublished | The page says so and links plan 26's state | Build from a clone |
 | An old docs URL | A 301 to its new page | None needed |
 
@@ -133,7 +134,7 @@ Full spec in [experience.md](experience.md).
 In:
 
 - The demo kit (phase 1) and the landing moved onto it (phase 2).
-- The docs layout, demos on docs pages, `Walkthrough`, chapter stills, its Markdown export, the D6 check, and the capture script (phase 3).
+- The docs layout, demos on docs pages, `Walkthrough`, its Markdown export, the D6 check, and the capture script (phase 3).
 - Setup docs and the README fixes (phase 4).
 - Product docs with walkthroughs or captures on every "Use OpenStudio" page, including the owed data best-practices page (phases 5 to 7).
 
@@ -192,7 +193,7 @@ The 50% completion target is a guess anchored on vendor medians (54 to 58%). It 
 | Phase 2 changes something a reader notices | Low | Baseline images and recording before any change; a parity gate |
 | The hydration spike fails | Medium | The fallback (MDX imports the island, `Walkthrough` wraps it) is already designed |
 | Seek shows a wrong state | Low | `describeDemo` checks every checkpoint against a played-through state |
-| Docs pages with several demos are heavy | Medium | One shared chart chunk; `client:visible`; at most three walkthroughs per page (build test); stills as lazy `<img>` |
+| Docs pages with several demos are heavy | Medium | One shared chart chunk; `client:visible`; at most three walkthroughs per page (build test); the chart mounts only when the frame scrolls into view |
 | Lookalike scope creeps in phases 5 and 6 | Medium | Each page decided in advance with a size; past M it becomes captures |
 | Last-updated dates are wrong on a shallow CI clone | Medium | The date line is omitted when the clone is shallow; frontmatter `updated` wins |
 | Plan 26 lands mid-way and changes the setup pages | Medium | The marker callout lists the pages; plan 26 owns the rewrite |
@@ -218,7 +219,6 @@ None block phase 1. Each has a default that the plan follows unless changed:
 | Walkthrough | A docs demo with captioned chapters, a step list and no autoplay |
 | Chapter | One captioned group of steps in a walkthrough |
 | Checkpoint | The operation calls and small UI state at the start of a chapter, so the demo can jump there |
-| Still | A build-time static SVG of the real chart in a given state |
 | Lookalike | Site-written editor chrome in `editor-look/` |
 | Proxy target | A site-laid button over the chart SVG, standing in for a click on the chart; D6 skips it |
 | Capture | A screenshot of the real editor made by `e2e/support/docs-captures.ts` |
@@ -233,14 +233,14 @@ A ce:devils-advocate review on 2026-12-05 checked the plan against the code. Cha
 - The Markdown export gains props support; captions live in pure, Node-safe modules.
 - Lane 1b runs after 1a, with `demo-desk.css` split first.
 - Paste and drop go through island handlers; XLSX uses a pre-parsed fixture.
-- Docs demos don't autoplay, play one at a time, and give reduced-motion readers a still per chapter.
+- Docs demos don't autoplay, play one at a time, and give reduced-motion readers the live chart at each chapter without motion (stills were removed by D7).
 - `Walkthrough` uses `not-prose`, `data-pagefind-ignore` and a live region.
 - A hydration spike comes before `Walkthrough` is built.
 - "Try it" is limited to the scripted controls, with the rest inert, plus an editor link.
 - Analytics go through `onEvent`, keeping `player/` free of site imports.
 - Each page chooses captures or an interactive lookalike, with a size, before it's built.
 
-Its questions were answered here: D6 gates the build; docs demos on phones are in scope as a stepper with stills; the best-practices page belongs to phase 5.
+Its questions were answered here: D6 gates the build; docs demos on phones are in scope as a stepper (stills since removed, D7); the best-practices page belongs to phase 5.
 
 Earlier the same day, the `packages/ui` extraction was dropped on ROI grounds (D1).
 

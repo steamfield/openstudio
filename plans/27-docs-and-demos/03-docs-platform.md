@@ -35,7 +35,7 @@ It follows `DESIGN.md` "Site":
 Two rules the board settles go into `DESIGN.md`'s Site table in the same change, so later pages don't relitigate them:
 
 - Walkthrough Play is the page's primary button when the page has one walkthrough. When a page has more than one, every Play after the first is secondary, keeping one primary per screen.
-- Docs pointer motion uses the landing's timing (`DEFAULT_TIMING`) and press ring, and adds `chapterHoldMs` (600) between chapters. Reduced motion means stills and no pointer, as on the landing.
+- Docs pointer motion uses the landing's timing (`DEFAULT_TIMING`) and press ring, and adds `chapterHoldMs` (600) between chapters. Reduced motion means the live chart at each chapter and no pointer (D7).
 
 It's judged rendered and by eye, by an agent that looks at it in a browser, then by Riley. Where the board and `experience.md` disagree, one of them is fixed before lane b starts.
 
@@ -141,11 +141,10 @@ The schema also allows an `updated` frontmatter date, which wins when set. The `
 
 | File | Role |
 | --- | --- |
-| `src/components/docs/Walkthrough.astro` | Server part: frame chrome, the `<ol>` of captions (text in the HTML before hydration), the per-chapter stills, and the island slot or lookup (per the spike) |
+| `src/components/docs/Walkthrough.astro` | Server part: frame chrome, the `<ol>` of captions (text in the HTML before hydration), and the island slot or lookup (per the spike) |
 | `src/demo/react/WalkthroughIsland.tsx` | Client part: `DemoFrame` with `chapters`, the step list buttons, the control bar (Play, `N of M`, Back, Next, "Open in the editor"), and the live region |
 | `src/demo/react/StepList.tsx` | The step list buttons; arrow keys between steps; `aria-current="step"` |
 | `src/demo/styles/walkthrough.css` | Layout per [experience.md](experience.md), `@reference` global.css |
-| `src/lib/walkthrough-stills.ts` | Build-only: per-chapter static SVGs |
 
 ### Isolation inside the docs prose
 
@@ -157,7 +156,9 @@ MDX renders inside `.prose docs-prose` (`DocsLayout.astro:77`).
 
 A build test checks all three on the W1 page.
 
-### Per-chapter stills
+### Per-chapter stills (removed 2026-12-07, D7)
+
+Phase 3 built these and they shipped; D7 in the README removed them. The island now mounts the live chart at the end state on hydration and renders the live chart on every seek. What follows is the original design, kept for the record.
 
 Reduced motion, no-JS and the before-Play state show stills of the real chart.
 
@@ -235,7 +236,7 @@ It's a support script run on demand (`bun run docs:captures`), not part of the g
 | --- | --- | --- |
 | Island policy | `tests/build.test.ts` | Only registered demos hydrate; a docs page hydrates exactly the demos its MDX names |
 | Walkthrough isolation | `tests/build.test.ts` | `not-prose`, `data-pagefind-ignore`, no `[data-copy-inline]` inside the frame; captions are outside the ignored region |
-| Chapter stills | `tests/build.test.ts` | `chapters × 2` files per walkthrough; the final still matches the end state |
+| Chapter stills (removed by D7) | `tests/build.test.ts` | Now: no `_astro/walkthrough/` files are built, and no walkthrough frame holds an `<img>` |
 | Markdown export | `src/lib/mdx-markdown.test.ts`, `tests/build.test.ts` | Props, the multi-line form, the numbered steps in `.md` and `llms-full.txt` |
 | Last updated | `tests/build.test.ts` | Present from frontmatter, omitted on a shallow clone |
 | Docs home | `tests/build.test.ts` | Both tracks and their first links |
