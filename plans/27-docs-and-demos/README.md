@@ -5,7 +5,7 @@
 > **Date:** 2026-12-05
 > **Product plan:** this file. **Technical RFC:** the phase documents below (no separate `technical/27`). **Execution plan:** not written; each phase document is the input to its own `ce:deliver` plan. **Design boards:** `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (phase 3, not drawn yet).
 
-Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 and live; phase 2 closed on OpenChart 9.13.0, which removed the demos' engine workarounds (openchart#176, #177, #178). Phase 3 (docs platform) next.
+Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 and live; phase 2 closed on OpenChart 9.13.0, which removed the demos' engine workarounds (openchart#176, #177, #178). Phase 3 (docs platform) built 2026-12-06 on `sprint/docs-platform`: the Use / Run / Reference split, the `Walkthrough` component with stills and the Markdown export, W1 "Make your first chart", and the D6 drift check with side-by-side captures; not yet merged to main. Deferred from phase 3: the captures support script (lands with phase 5's first capture page) and re-measuring the walkthrough's pinned panel height on resize.
 
 ## The documents
 

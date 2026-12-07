@@ -1,6 +1,6 @@
 # 27 Phase 3: the docs platform
 
-> **Status:** PLANNED (2026-12-05). Starts after phase 2. Size M. The `DocsWalkthrough` board comes first.
+> **Status:** BUILT 2026-12-06 on `sprint/docs-platform` (sprint log: [../sprint-docs-platform/README.md](../sprint-docs-platform/README.md)). Deferred: the captures support script (to phase 5) and re-measuring the pinned panel height on resize.
 > **Product plan:** [README.md](README.md). **Previous:** [02-landing-on-the-kit.md](02-landing-on-the-kit.md). **Next:** [04-setup-docs.md](04-setup-docs.md), [05-product-docs.md](05-product-docs.md). **Experience:** [experience.md](experience.md). **URL map:** [content-inventory.md](content-inventory.md).
 
 This phase lets docs pages carry demos and splits the docs into two tracks. It ships the platform plus one sample walkthrough, W1 "Make your first chart" from [walkthrough-catalog.md](walkthrough-catalog.md), to prove the platform end to end. No other page is rewritten here.
