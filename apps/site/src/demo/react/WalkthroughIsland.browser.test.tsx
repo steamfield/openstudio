@@ -59,6 +59,10 @@ const still = (island: Locator) =>
     .filter((image) => image instanceof HTMLImageElement)
     .map((image) => image.alt);
 
+/** The chart's drawn text naming `title`; the fields hold theirs as values, not text. */
+const chartShows = (island: Locator, title: string) =>
+  island.getByText(title, { exact: true }).elements().length > 0;
+
 async function press(island: Locator, name: string) {
   await expect.element(control(island, name)).toBeVisible();
   (control(island, name).element() as HTMLElement).focus();
@@ -129,12 +133,23 @@ describe('WalkthroughIsland', () => {
   });
 
   it('a step seeks to its checkpoint at once, announces it and keeps focus and scroll', async () => {
+    // Short enough that the step sits half below the fold, where a focus or scrollIntoView would scroll.
+    await page.viewport(1280, 400);
     const island = await mount();
     await expect.element(control(island, 'Play')).toBeVisible();
     const said = recordAnnouncements(island);
     const step = button(island, WALKTHROUGH_CAPTIONS[1]);
+    const element = step.element() as HTMLElement;
+    // Repeated until the chart has drawn and the page is tall enough to scroll there.
+    await expect
+      .poll(() => {
+        scrollTo(0, scrollY + element.getBoundingClientRect().top - innerHeight + 8);
+        return Math.round(innerHeight - element.getBoundingClientRect().top);
+      })
+      .toBe(8);
+    element.focus({ preventScroll: true });
     const scroll = { x: scrollX, y: scrollY };
-    await step.click();
+    await userEvent.keyboard('{Enter}');
     await expect
       .poll(() => read(island))
       .toEqual({
@@ -144,7 +159,7 @@ describe('WalkthroughIsland', () => {
         current: 1,
         count: '2 of 3',
       });
-    expect(document.activeElement).toBe(step.element());
+    expect(document.activeElement).toBe(element);
     expect({ x: scrollX, y: scrollY }).toEqual(scroll);
     expect(said()).toEqual([`Step 2 of 3: ${WALKTHROUGH_CAPTIONS[1]}`]);
     await button(island, 'Back').click();
@@ -173,12 +188,16 @@ describe('WalkthroughIsland', () => {
     await expect.element(theme).toHaveAccessibleDescription(INERT_HINT);
     await theme.hover();
     await expect.element(island.getByRole('tooltip')).toBeVisible();
+    const before = read(island);
+    // The fixture's Theme sets the title when it runs; InertControl must stop it, by pointer and by key.
+    // Forced: Playwright waits for an aria-disabled control to enable, which this never does.
+    await theme.click({ force: true });
     (theme.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
-    expect(read(island).undo).toBe('Undo: Set the description to “Reader subtitle”');
+    expect(read(island)).toEqual(before);
   });
 
-  it('reduced motion steps between stills with Back and Next and offers no Play or pointer', async () => {
+  it('reduced motion offers no Play or pointer, and Back and Next show each chapter result on the chart and the panel alike', async () => {
     preferReducedMotion();
     const island = await mount();
     await expect.element(button(island, 'Next')).toBeVisible();
@@ -187,24 +206,37 @@ describe('WalkthroughIsland', () => {
       island.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
     ).toBeNull();
     expect(still(island)).toEqual(['Still 3: Visits peak in July']);
+    const shows = (title: string, subtitle: string, current: number) =>
+      expect
+        .poll(() => ({ still: still(island), chart: chartShows(island, title), ...read(island) }))
+        .toMatchObject({ still: [], chart: true, title, subtitle, current });
     await button(island, WALKTHROUGH_CAPTIONS[0]).click();
-    await expect.poll(() => still(island)).toEqual(['Still 1: Park visits peak in July']);
-    expect(read(island)).toMatchObject({ title: 'Park visits peak in July', current: 0 });
+    await shows('Park visits peak in July', SAMPLE_SUBTITLE, 0);
     await button(island, 'Next').click();
-    await expect.poll(() => still(island)).toEqual(['Still 2: Park visits peak in July']);
-    expect(read(island)).toMatchObject({ subtitle: 'Monthly visitors, 2025', current: 1 });
+    await shows('Park visits peak in July', 'Monthly visitors, 2025', 1);
     await button(island, 'Back').click();
-    await expect.poll(() => still(island)).toEqual(['Still 1: Park visits peak in July']);
+    await shows('Park visits peak in July', SAMPLE_SUBTITLE, 0);
+    // A reader's own change shows on the chart too.
+    await island.getByRole('textbox', { name: 'Title' }).fill('Reader title');
+    await userEvent.keyboard('{Enter}');
+    await shows('Reader title', SAMPLE_SUBTITLE, 0);
   });
 
-  it('a phone shows the current still until Play', async () => {
+  it('a phone shows the chapter result on the still and the panel until Play', async () => {
     await page.viewport(390, 844);
     browserMatches('(pointer: coarse)', true);
     holdClock({ script: WALKTHROUGH_SCRIPT, timing: FAST_TIMING });
     const island = await mount();
     await expect.element(control(island, 'Play')).toBeVisible();
     await button(island, 'Next').click();
-    await expect.poll(() => still(island)).toEqual(['Still 2: Park visits peak in July']);
+    await expect
+      .poll(() => ({ still: still(island), ...read(island) }))
+      .toMatchObject({
+        still: ['Still 2: Park visits peak in July'],
+        title: 'Park visits peak in July',
+        subtitle: 'Monthly visitors, 2025',
+        current: 1,
+      });
     await press(island, 'Play');
     await expect.poll(() => still(island)).toEqual([]);
   });
@@ -218,7 +250,14 @@ describe('WalkthroughIsland', () => {
     expect(still(island)).toEqual(['Still 3: Visits peak in July']);
     expect(errors).toHaveBeenCalledWith(expect.stringMatching(/chart did not draw/));
     await button(island, 'Next').click();
-    await expect.poll(() => still(island)).toEqual(['Still 2: Park visits peak in July']);
+    await expect
+      .poll(() => ({ still: still(island), ...read(island) }))
+      .toMatchObject({
+        still: ['Still 2: Park visits peak in July'],
+        title: 'Park visits peak in July',
+        subtitle: 'Monthly visitors, 2025',
+        current: 1,
+      });
   });
 
   it('Tab follows the control bar then the step list; arrows move between steps, Enter seeks', async () => {

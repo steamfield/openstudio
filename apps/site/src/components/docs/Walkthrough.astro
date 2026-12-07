@@ -7,20 +7,24 @@
  *   <Walkthrough demo="docs/get-started/make-your-first-chart"><FirstChart client:visible /></Walkthrough>
  *
  * This component draws each chapter's still at build time and writes the
- * files under dist/_astro/walkthrough/<demo>/, lists them on the wrapper for
- * the island (`STILLS_ATTRIBUTE`), and renders what shows before hydration and
- * without JavaScript: the final still (fetched eagerly) and the captions as a
- * plain ordered list. The wrapper is `not-prose`, so docs typography stays out
+ * files under dist/_astro/walkthrough/<demo>/ (under `astro dev`, which serves
+ * nothing from there, they go inline as data: URLs instead), lists them on the
+ * wrapper for the island (`STILLS_ATTRIBUTE`), and renders what shows before
+ * hydration and without JavaScript: the final still (fetched eagerly) and the
+ * captions as a plain ordered list, in the same grid cell as the island
+ * (walkthrough.css). The wrapper is `not-prose`, so docs typography stays out
  * of the demo; the frame is `data-pagefind-ignore`, so demo text stays out of
  * search, while the caption list sits outside it and is indexed.
  */
 import { outDir } from 'astro:config/server';
 import { fileURLToPath } from 'node:url';
 import { demoEntry } from '../../demo/registry';
-import { STILLS_ATTRIBUTE } from '../../demo/react/WalkthroughIsland';
+import { chapterResult, STILLS_ATTRIBUTE } from '../../demo/react/WalkthroughIsland';
 import {
+  inlineStills,
   stillsSourceFor,
   UnknownWalkthroughError,
+  WALKTHROUGH_STILL_WIDTHS,
   type WalkthroughStillsSource,
   walkthroughStills,
   writeStillFiles,
@@ -33,7 +37,23 @@ interface Props {
 }
 
 /** Each walkthrough's start project, checkpoints and full call list, loaded at build time. */
-const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSource>>> = {};
+const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSource>>> = {
+  'docs/get-started/make-your-first-chart': async () => {
+    const w1 = await import('../../docs-demos/get-started/first-chart');
+    const { start } = await import('../../docs-demos/get-started/first-chart-project');
+    const { inEditor, uiFromCheckpoint } = await import('../../docs-demos/get-started/first-chart-ui');
+    const end = { calls: w1.FIRST_CHART_END_CALLS, ui: w1.FIRST_CHART_END_UI };
+    return {
+      id: w1.FIRST_CHART_ID,
+      start: start(),
+      chapters: w1.FIRST_CHART_SCRIPT,
+      endCalls: w1.FIRST_CHART_END_CALLS,
+      // Before Create chart the editor shows the chart list or the paste box, not a chart.
+      drawsChart: (index) =>
+        inEditor(uiFromCheckpoint(chapterResult(w1.FIRST_CHART_SCRIPT, end, index).ui).screen),
+    };
+  },
+};
 
 const { demo } = Astro.props;
 const page = Astro.url.pathname;
@@ -44,19 +64,25 @@ if (entry.kind !== 'walkthrough')
   );
 const meta = await entry.meta();
 const stills = await walkthroughStills(await stillsSourceFor(demo, STILLS_SOURCES, page));
-await writeStillFiles(stills.files, fileURLToPath(outDir));
-const final = stills.chapters.at(-1);
-const reserved = `--walkthrough-still-narrow: ${stills.tallest.narrow}px; --walkthrough-still-wide: ${stills.tallest.wide}px`;
+const dev = import.meta.env.DEV;
+if (!dev) await writeStillFiles(stills.files, fileURLToPath(outDir));
+const chapters = dev ? inlineStills(stills) : stills.chapters;
+const final = chapters.at(-1);
+// The chart cell's padding (p-6, 3rem in all) is inside its reserved height.
+const reserved = [
+  `--walkthrough-still-narrow: calc(${stills.tallest.narrow}px + 3rem)`,
+  `--walkthrough-still-wide: calc(${stills.tallest.wide}px + 3rem)`,
+  `--walkthrough-still-wide-width: ${WALKTHROUGH_STILL_WIDTHS.wide}px`,
+].join('; ');
 ---
 
 <div
   class="walkthrough not-prose"
   data-walkthrough={demo}
   style={reserved}
-  {...{ [STILLS_ATTRIBUTE]: JSON.stringify(stills.chapters) }}
+  {...{ [STILLS_ATTRIBUTE]: JSON.stringify(chapters) }}
 >
   <div class="walkthrough-region" data-pagefind-ignore>
-    <slot />
     {final && (
       <div class="walkthrough-fallback">
         <picture class="walkthrough-still">
@@ -65,6 +91,7 @@ const reserved = `--walkthrough-still-narrow: ${stills.tallest.narrow}px; --walk
         </picture>
       </div>
     )}
+    <slot />
   </div>
   <ol class="walkthrough-captions" aria-label={`Steps: ${meta.title}`}>
     {meta.chapters.map(({ caption }) => <li>{caption}</li>)}

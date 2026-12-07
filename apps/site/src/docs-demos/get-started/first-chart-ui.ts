@@ -20,7 +20,8 @@ export type FirstChartUi = {
 /** The script's start: the chart list, with nothing pasted. */
 export const START_UI: FirstChartUi = {
   screen: 'charts',
-  tab: 'chart-type',
+  // A chart made from a paste opens Visualize on Refine (apps/web/src/editor/state/state.ts).
+  tab: 'refine',
   // Inspector sections start expanded (apps/web/src/ui/Section.tsx:101).
   colorsOpen: true,
   pasted: '',

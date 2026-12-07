@@ -10,12 +10,20 @@
  * control bar and the step list are demo controls, so pressing them never
  * counts as taking over.
  *
- * A still shows instead of the live chart under reduced motion, after a failed
- * draw, and before the reader starts the demo (on a phone or a coarse pointer
- * until they press Play). The stills are build-time files; `Walkthrough.astro`
- * lists them on its wrapper (`STILLS_ATTRIBUTE`), which the island reads once
- * mounted. Before hydration the island is hidden and the wrapper's own final
- * still and caption list stand in (walkthrough.css).
+ * A build-time still shows instead of the island's chart while the frame
+ * holds the end state before the first seek, after a failed draw, and on a
+ * phone or a coarse pointer until the reader starts the demo. The stills are
+ * build-time files; `Walkthrough.astro` lists them on its wrapper
+ * (`STILLS_ATTRIBUTE`), which the island reads once mounted. Before hydration
+ * the island is laid out but invisible, in the same grid cell as the wrapper's
+ * own final still and caption list, which stand in (walkthrough.css).
+ *
+ * One rule keeps the still, the chart and the panel telling the same story: a
+ * seek the pointer can play from shows the chapter's start (its checkpoint),
+ * and a seek nothing will play (no motion, a failed draw, or a still on a
+ * phone before Play) shows the chapter's result (`chapterResult`), which is
+ * what that chapter's still draws. The island's chart is always drawn from the
+ * panel's project, so a reader's own change shows on it.
  */
 import {
   type ReactElement,
@@ -29,6 +37,7 @@ import {
   useState,
 } from 'react';
 import { CONTROL_ATTRIBUTE, watchReaderInput } from '../player/controller';
+import type { DemoCheckpoint } from '../player/script';
 import { DemoControl } from './DemoControl';
 import { DemoPointer } from './DemoPointer';
 import { StepList } from './StepList';
@@ -49,12 +58,32 @@ export type WalkthroughIslandProps = {
   chart: ReactNode;
   /** True once the live chart failed to draw. */
   chartFailed: boolean;
+  /**
+   * Puts the panel and chart in chapter `index`'s result, the state its still
+   * draws (`chapterResult`). The walkthrough calls it after a seek nothing will play.
+   */
+  showResult: (index: number) => Promise<void>;
   /** The ref the island's `useDemo` plays in; the walkthrough attaches it to its root. */
   rootRef?: RefObject<HTMLElement | null>;
 };
 
 /** One chapter's still: the chart once that chapter is done, at both widths. */
 export type ChapterStill = { chapter: number; alt: string; narrow: string; wide: string };
+
+/** A still's alt text for a chapter that ends before the chart exists. */
+export const NO_CHART_ALT = 'No chart yet';
+
+/**
+ * The state once chapter `index` is done: the next chapter's checkpoint, or
+ * `end` after the last. Stills draw it, and a seek nothing will play shows it.
+ */
+export function chapterResult(
+  chapters: readonly { checkpoint: DemoCheckpoint }[],
+  end: DemoCheckpoint,
+  index: number,
+): DemoCheckpoint {
+  return chapters[index + 1]?.checkpoint ?? end;
+}
 
 /** The wrapper attribute holding the walkthrough's `ChapterStill` list as JSON. */
 export const STILLS_ATTRIBUTE = 'data-walkthrough-stills';
@@ -68,18 +97,18 @@ export const INERT_HINT = 'Try this in the editor.';
 /** Where "Open in the editor" goes: the editor, on this host. */
 export const EDITOR_HREF = '/app/';
 
-/** The props an inert control spreads: named disabled, described by the hint, and pressing it does nothing. */
+/** The props an inert control spreads: named disabled and described by the hint. */
 export type InertControlProps = {
   'aria-disabled': true;
   'aria-describedby': string;
-  onClick: (event: { preventDefault: () => void }) => void;
 };
 
 /**
  * Wraps a panel control the script doesn't touch: it stays styled as the real
- * control, but is `aria-disabled`, does nothing when pressed and shows "Try
- * this in the editor." on hover and focus. Pressing it still takes the frame
- * over, as any press inside it does.
+ * control, but is `aria-disabled`, does nothing when pressed (the wrapper
+ * stops the click before the control's own handler) and shows "Try this in
+ * the editor." on hover and focus. Pressing it still takes the frame over, as
+ * any press inside it does.
  */
 export function InertControl({
   children,
@@ -88,12 +117,14 @@ export function InertControl({
 }) {
   const hint = useId();
   return (
-    <span className="walkthrough-inert">
-      {children({
-        'aria-disabled': true,
-        'aria-describedby': hint,
-        onClick: (event) => event.preventDefault(),
-      })}
+    <span
+      className="walkthrough-inert"
+      onClickCapture={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {children({ 'aria-disabled': true, 'aria-describedby': hint })}
       <span role="tooltip" id={hint} className="walkthrough-tooltip">
         {INERT_HINT}
       </span>
@@ -160,6 +191,7 @@ export function WalkthroughIsland({
   panel,
   chart,
   chartFailed,
+  showResult,
   rootRef,
 }: WalkthroughIslandProps) {
   const root = useRef<HTMLFieldSetElement | null>(null);
@@ -185,14 +217,17 @@ export function WalkthroughIsland({
   const count = player.chapters.length;
   const last = count - 1;
   const index = player.chapterIndex;
-  const showStill =
-    player.status === 'still' || chartFailed || (!started && (phone || coarse || !positioned));
+  const stillBeforePlay = !started && (phone || coarse);
+  const showStill = chartFailed || stillBeforePlay || (!started && !positioned);
   const still = stills[positioned || started ? index : last];
-  const seek = (target: number) => {
+  // With no controller (reduced motion, or motion unavailable) status stays 'still' and nothing plays.
+  const resultOnSeek = player.status === 'still' || chartFailed || stillBeforePlay;
+  const seek = async (target: number) => {
     if (target < 0 || target > last) return;
     setPositioned(true);
     announce(target);
-    void player.seek(target);
+    await player.seek(target);
+    if (resultOnSeek) await showResult(target);
   };
 
   return (
@@ -223,7 +258,7 @@ export function WalkthroughIsland({
             type="button"
             className="btn btn-sm"
             aria-disabled={index === 0 ? true : undefined}
-            onClick={() => seek(index - 1)}
+            onClick={() => void seek(index - 1)}
           >
             Back
           </button>
@@ -231,7 +266,7 @@ export function WalkthroughIsland({
             type="button"
             className="btn btn-sm"
             aria-disabled={index === last ? true : undefined}
-            onClick={() => seek(index + 1)}
+            onClick={() => void seek(index + 1)}
           >
             Next
           </button>
@@ -248,7 +283,7 @@ export function WalkthroughIsland({
         <StepList
           captions={player.chapters.map(({ caption }) => caption)}
           current={index}
-          onSeek={seek}
+          onSeek={(target) => void seek(target)}
         />
       </div>
       <output className="walkthrough-announcer">{announcement}</output>

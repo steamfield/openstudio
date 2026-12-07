@@ -4,7 +4,7 @@
  * `src/demo/editor-look/`; the labels are the editor's (sources listed in
  * `first-chart.ts`). The island owns every state; these only render it.
  */
-import type { MouseEvent, ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, useId } from 'react';
 import {
   CheckRow,
   DraftField,
@@ -12,7 +12,6 @@ import {
   PasteBox,
   RadioRow,
   Tabs,
-  UndoButton,
   useTabIds,
 } from '../../demo';
 import { columnTypesSentence } from '../../landing/data';
@@ -31,6 +30,49 @@ const HREFS: Record<ScreenId, string> = {
 };
 
 const TRY_IN_EDITOR = 'Try this in the editor.';
+
+/** The editor's undo icon (apps/web/src/ui/Icon.tsx, Phosphor's arrow-counter-clockwise). */
+const UNDO_ICON =
+  'M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z';
+
+/** The editor's Undo tooltip: "Undo: " and the change with its first letter lowercased, or "Nothing to undo". */
+export function undoTooltip(label: string | null): string {
+  return label === null
+    ? 'Nothing to undo'
+    : `Undo: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
+/**
+ * The editor's Undo (apps/web/src/editor/HistoryButtons.tsx): an icon button
+ * named "Undo", described by the change it takes back, with the tooltip
+ * showing while the pointer is on it or the demo pointer presses it.
+ */
+function HistoryUndo({ label, disabled, onUndo }: FirstChartPanelProps['undo']) {
+  const description = useId();
+  const tooltip = undoTooltip(label);
+  return (
+    <span className="walkthrough-history">
+      <span id={description} className="sr-only">
+        {label ?? tooltip}
+      </span>
+      <button
+        type="button"
+        className="walkthrough-history-button"
+        aria-label="Undo"
+        aria-describedby={description}
+        disabled={disabled}
+        onClick={onUndo}
+      >
+        <svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor">
+          <path d={UNDO_ICON} />
+        </svg>
+      </button>
+      <span className="walkthrough-tooltip" aria-hidden="true">
+        {tooltip}
+      </span>
+    </span>
+  );
+}
 
 /** The top bar's brand link back to the chart list (apps/web/src/shared/Brand.tsx). */
 function BrandLink({ onScreen }: Pick<FirstChartPanelProps, 'onScreen'>) {
@@ -76,7 +118,7 @@ function ScreenLink({
   return (
     <a
       href={HREFS[screen]}
-      aria-current={current ? 'page' : undefined}
+      aria-current={current ? 'step' : undefined}
       onClick={(event: MouseEvent) => {
         event.preventDefault();
         onScreen(screen);
@@ -137,7 +179,7 @@ function ColorsSection({
     onHighlight(series.filter((entry) => (entry === name ? checked : highlighted.includes(entry))));
   return (
     <div className="demo-field">
-      <button type="button" aria-expanded={open} onClick={onToggle}>
+      <button type="button" className="walkthrough-section" aria-expanded={open} onClick={onToggle}>
         Colors <span className="demo-hint">{colorSummary(highlighted)}</span>
       </button>
       {open ? (
@@ -212,17 +254,21 @@ function VisualizeStep(props: FirstChartPanelProps) {
 }
 
 function EditorScreen(props: FirstChartPanelProps) {
-  const { ui, onScreen } = props;
+  const { ui, onScreen, undo } = props;
   return (
     <>
       <BrandLink onScreen={onScreen} />
-      <nav aria-label="Steps">
+      <nav aria-label="Steps" className="demo-tabs">
         {EDITOR_STEPS.map(({ id, name }) => (
           <ScreenLink key={id} screen={id} current={ui.screen === id} onScreen={onScreen}>
             {name}
           </ScreenLink>
         ))}
       </nav>
+      {/* The canvas and Data toolbars hold Undo (apps/web/src/editor/CanvasToolbar.tsx, DataToolbar.tsx). */}
+      <div className="walkthrough-toolbar">
+        <HistoryUndo {...undo} />
+      </div>
       {ui.screen === 'data' ? (
         <p className="demo-hint">Columns: {columnTypesSentence(sampleColumns())}.</p>
       ) : ui.screen === 'visualize' ? (
@@ -232,7 +278,12 @@ function EditorScreen(props: FirstChartPanelProps) {
           {/* Export image sits in Publish's Image section (apps/web/src/steps/publish/ImageSection.tsx:67). */}
           <h3 className="demo-label">Image</h3>
           {/* A demo never downloads, whoever presses: the editor saves the PNG. */}
-          <button type="button" title={TRY_IN_EDITOR} onClick={(event) => event.preventDefault()}>
+          <button
+            type="button"
+            className="btn btn-sm self-start"
+            title={TRY_IN_EDITOR}
+            onClick={(event) => event.preventDefault()}
+          >
             {labels.exportImage}
           </button>
         </>
@@ -241,9 +292,9 @@ function EditorScreen(props: FirstChartPanelProps) {
   );
 }
 
-/** The panel for the current screen, with Undo below it. */
+/** The panel for the current screen; the editor's steps carry Undo in their toolbar. */
 export function FirstChartPanel(props: FirstChartPanelProps) {
-  const { ui, undo } = props;
+  const { ui } = props;
   return (
     <InspectorPanel title="Editor">
       {ui.screen === 'charts' ? (
@@ -253,9 +304,6 @@ export function FirstChartPanel(props: FirstChartPanelProps) {
       ) : inEditor(ui.screen) ? (
         <EditorScreen {...props} />
       ) : null}
-      <div className="demo-actions">
-        <UndoButton label={undo.label} disabled={undo.disabled} onUndo={undo.onUndo} />
-      </div>
     </InspectorPanel>
   );
 }
