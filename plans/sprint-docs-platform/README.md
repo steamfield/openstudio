@@ -69,6 +69,8 @@ Checkpoint: 75% (68 min)
 
 ## Log
 
+- 2/b review fixes merged (seed timeout + JSON check, libraryChart by title, only Undo/Redo may be disabled, paths from module location).
+
 - 2/b review (opus): bun in CI and studio-desktop project confirmed. Findings 1,2,3,5 (seed timeout/validation, markup query, disabled-target skip, cwd paths) to a quick-fix builder. Finding 4 (side-by-side capture) waits for 2/a's hashed stills; do it then if time allows, else defer with captures support.
 
 - 2/b merged: all seven W1 chapters find every target in the real editor. Seeds through `bun -e` because Playwright's loader can't import core's package.json; DRIFT_DEMOS lists scripts since DemoMeta has no targets. Captures hold the editor half only until the W1 page lands.
