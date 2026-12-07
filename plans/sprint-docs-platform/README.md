@@ -69,6 +69,8 @@ Checkpoint: 75% (68 min)
 
 ## Log
 
+- 2/c review (opus): metadata loading clean (pure modules only). Findings 2-5 (mid-body and multi-line imports, indented components, an explicit llms.txt Start with list) sent to a quick-fix builder; finding 1 (walkthrough test vacuous until W1's page lands) is applied after 2/a merges: assert the W1 page and its seven steps by name.
+
 - 1/c review (opus): wide-table claim confirmed in core (a wide paste makes a one-series line that Highlight refuses). 4 findings sent to 2/a: second Create chart edits the old chart; reduced-motion still ignores reader edits; Visualize opens on Refine not Chart type; W1's Undo becomes the editor's icon button with its tooltip wording (landing UndoButton unchanged).
 
 - 2/c merged (c8e2ea44..fafb64b9). Inline at merge: the .md route passes lastUpdated; docs.test.ts expects llms.txt's area sentence and Start with line. 62 build tests pass.
