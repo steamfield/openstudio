@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { DemoChapter, DemoStep, DemoTarget } from '../../apps/site/src/demo/authoring';
 import { demoEntries } from '../../apps/site/src/demo/registry';
 import {
@@ -10,7 +11,7 @@ import {
   FIRST_CHART_TSV,
 } from '../../apps/site/src/docs-demos/get-started/first-chart';
 import { seedLegacyDraft } from './fixtures';
-import { openLibrary } from './library';
+import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
 
 /**
@@ -29,7 +30,7 @@ export type DriftDemo = {
 
 /** The chart id the editor gives a migrated draft, which is how a seeded project opens. */
 const SEEDED_CHART = 'legacy-draft';
-const CAPTURE_DIR = 'test-results/docs-demo-drift';
+const SITE_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../apps/site/src');
 
 /** Walkthroughs that have a script the drift check can read; add one per registered walkthrough. */
 export const DRIFT_DEMOS: readonly DriftDemo[] = [
@@ -73,30 +74,55 @@ function chartHash(ui: Readonly<Record<string, string>>): string {
     : `#/chart/${SEEDED_CHART}/${step}`;
 }
 
-const site = (file: string) => JSON.stringify(path.resolve('apps/site/src', file));
+const site = (file: string) => JSON.stringify(path.join(SITE_SRC, file));
 
 /**
- * Prints the project W1's calls make from its start project. It runs under Bun because core reads
+ * Prints `{ project, title }` for the project W1's calls make from its start project. It runs under Bun because core reads
  * its own package.json with a JSON import, which Playwright's loader refuses.
  */
 const PROJECT_SCRIPT = `
 import { start } from ${site('docs-demos/get-started/first-chart-project')};
 import { playCalls } from ${site('demo/state/demo-history')};
 import { demoContext } from ${site('lib/studio-demo')};
+import { titleOf } from ${site('lib/studio-data')};
 const calls = JSON.parse(process.argv[1]);
-console.log(JSON.stringify(playCalls(start(), calls, demoContext('drift')).project));
+const { project } = playCalls(start(), calls, demoContext('drift'));
+console.log(JSON.stringify({ project, title: titleOf(project) }));
 `;
 
+/** The seeded draft's JSON text and the title the library shows for it. */
+type SeededProject = { json: string; title: string };
+
 /**
- * The project the checkpoint's calls make from the walkthrough's start project, as the draft's JSON text.
- * @throws When `demoId` is not W1 (its start project is the only one wired here), or a call is refused.
+ * The project the checkpoint's calls make from the walkthrough's start project.
+ * @throws When `demoId` is not W1 (its start project is the only one wired here), or the seed
+ * script fails, times out or prints something other than `{ project, title }`.
  */
-function projectAt(demoId: string, calls: DemoChapter['checkpoint']['calls']): string {
+function projectAt(demoId: string, calls: DemoChapter['checkpoint']['calls']): SeededProject {
   if (demoId !== FIRST_CHART_ID)
     throw new Error(`No start project is wired for the walkthrough "${demoId}". Add it to projectAt in e2e/support/docs-demos.ts.`);
-  return execFileSync('bun', ['-e', PROJECT_SCRIPT, JSON.stringify(calls)], {
-    encoding: 'utf8',
-  }).trim();
+  const failure = (reason: string) =>
+    new Error(`Seeding "${demoId}" with the calls ${JSON.stringify(calls)} failed: ${reason}`);
+  let output: string;
+  try {
+    output = execFileSync('bun', ['-e', PROJECT_SCRIPT, JSON.stringify(calls)], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr?.trim();
+    throw failure(stderr || (error as Error).message);
+  }
+  let seeded: { project?: unknown; title?: unknown };
+  try {
+    seeded = JSON.parse(output);
+  } catch {
+    throw failure(`the seed script's output is not JSON: ${output.slice(0, 200)}`);
+  }
+  if (typeof seeded.title !== 'string' || seeded.project === undefined)
+    throw failure(`the seed script's output has no project and title: ${output.slice(0, 200)}`);
+  return { json: JSON.stringify(seeded.project), title: seeded.title };
 }
 
 /**
@@ -123,11 +149,12 @@ export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChap
     }
     return;
   }
-  await seedLegacyDraft(page, projectAt(demo.id, calls));
+  const seeded = projectAt(demo.id, calls);
+  await seedLegacyDraft(page, seeded.json);
   // The draft becomes the chart "legacy-draft" when the library first loads; a chart hash on that
   // first load would find nothing yet.
   await openLibrary(page);
-  await expect(page.locator(`a[href="#/chart/${SEEDED_CHART}/visualize/refine"]`)).toBeVisible();
+  await expect(libraryChart(page, seeded.title)).toBeVisible();
   await openEditor(page, chartHash(ui));
 }
 
@@ -151,8 +178,14 @@ async function perform(step: DemoStep, locator: Locator): Promise<void> {
     return;
   }
   if (step.kind !== 'click') return;
-  // A seeded project has no undo history, so its Undo is disabled; the control exists, which is the check.
-  if (await locator.first().isDisabled()) return;
+  // A seeded project has no undo history, so its Undo and Redo are disabled; the control exists, which is the check.
+  const isHistoryButton =
+    step.target.role === 'button' &&
+    ['Undo', 'Redo'].some((label) =>
+      typeof step.target.name === 'string' ? step.target.name === label : step.target.name.test(label),
+    );
+  if (isHistoryButton && (await locator.first().isDisabled())) return;
+  await expect(locator.first()).toBeEnabled();
   // React Aria hides the input of a radio or checkbox; its label takes the press.
   const inputType = await locator.first().evaluate((element) => (element as HTMLInputElement).type);
   if (inputType === 'radio' || inputType === 'checkbox')
@@ -182,9 +215,9 @@ export async function expectTargets(
   }
 }
 
-/** Saves the editor at the checkpoint to `test-results/docs-demo-drift/<demo>/<chapter>.png`; returns the path. */
+/** Saves the editor at the checkpoint to `<project outputDir>/docs-demo-drift/<demo>/<chapter>.png`; returns the path. */
 export async function captureEditor(page: Page, demo: DriftDemo, index: number): Promise<string> {
-  const folder = path.join(CAPTURE_DIR, demo.id);
+  const folder = path.join(test.info().project.outputDir, 'docs-demo-drift', demo.id);
   await mkdir(folder, { recursive: true });
   const file = path.join(folder, `${index + 1}.png`);
   await page.screenshot({ path: file });
