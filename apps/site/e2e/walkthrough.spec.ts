@@ -79,7 +79,7 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
 });
 
 for (const width of [1280, 800]) {
-  test(`at ${width}px, Next through every chapter moves nothing below the walkthrough`, async ({
+  test(`at ${width}px, Next through every chapter and Back to step 1 move nothing below the walkthrough`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop', 'set widths on a fine pointer');
@@ -94,6 +94,15 @@ for (const width of [1280, 800]) {
     const next = walkthrough.getByRole('button', { name: 'Next', exact: true });
     for (let chapter = 1; chapter < FIRST_CHART_SCRIPT.length; chapter++) {
       await next.click();
+      await expect(steps.nth(chapter)).toHaveAttribute('aria-current', 'step');
+      await expect(
+        walkthrough.getByText(`${chapter + 1} of ${FIRST_CHART_SCRIPT.length}`, { exact: true }),
+      ).toBeVisible();
+    }
+    // Step 1 shows the chapter's start on a fine pointer, a panel state no Next reached.
+    const back = walkthrough.getByRole('button', { name: 'Back', exact: true });
+    for (let chapter = FIRST_CHART_SCRIPT.length - 2; chapter >= 0; chapter--) {
+      await back.click();
       await expect(steps.nth(chapter)).toHaveAttribute('aria-current', 'step');
       await expect(
         walkthrough.getByText(`${chapter + 1} of ${FIRST_CHART_SCRIPT.length}`, { exact: true }),

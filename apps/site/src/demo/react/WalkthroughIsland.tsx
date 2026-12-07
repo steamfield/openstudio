@@ -64,6 +64,13 @@ export type WalkthroughIslandProps = {
    * draws (`chapterResult`). The walkthrough calls it after a seek nothing will play.
    */
   showResult: (index: number) => Promise<void>;
+  /**
+   * Puts the panel and chart in chapter `index`'s start (its checkpoint). The island
+   * measures chapter 1's start, which a reader reaches with Back, and never calls it otherwise.
+   */
+  showStart: (index: number) => Promise<void>;
+  /** Puts the panel and chart in the end state, which the island shows before Play. */
+  showEnd: () => void | Promise<void>;
   /** The ref the island's `useDemo` plays in; the walkthrough attaches it to its root. */
   rootRef?: RefObject<HTMLElement | null>;
 };
@@ -175,13 +182,16 @@ function useAnnouncement(player: DemoPlayer): [string, (index: number) => void] 
   return [caption ? `Step ${(announced ?? 0) + 1} of ${count}: ${caption}` : '', setAnnounced];
 }
 
+/** What the island asks of the walkthrough to put its panel in a state. */
+type PanelShows = Pick<WalkthroughIslandProps, 'showResult' | 'showStart' | 'showEnd'>;
+
 /**
- * Measures the panel in every chapter's result once, while the island is still
- * invisible, and returns the tallest height (null until done) for the panel to
- * hold, so seeks and chapter changes never move the page. The frame keeps its
- * height while it measures (`lockedHeight`), so the page below doesn't move
- * then either. The last result measured is the end state, which the island
- * shows before Play.
+ * Measures the panel in chapter 1's start and in every chapter's result once,
+ * while the island is still invisible, and returns the tallest height (null
+ * until done) for the panel to hold, so seeks and chapter changes never move
+ * the page. The frame keeps its height while it measures (`lockedHeight`), so
+ * the page below doesn't move then either. It finishes by showing the end
+ * state, which the island shows before Play, even when a chapter failed to show.
  *
  * Holding a taller panel than the server's grows the frame once, as it
  * hydrates. On a phone the stacked frame would grow by a whole panel just as
@@ -192,14 +202,14 @@ function useTallestPanel(
   frame: RefObject<HTMLDivElement | null>,
   panel: RefObject<HTMLDivElement | null>,
   count: number,
-  showResult: (index: number) => Promise<void>,
+  shows: PanelShows,
   demoId: string,
 ): { tallest: number | null; lockedHeight: number | null } {
   const [lockedHeight, setLockedHeight] = useState<number | null>(null);
   const [tallest, setTallest] = useState<number | null>(null);
-  const showResultRef = useRef(showResult);
+  const showsRef = useRef(shows);
   useLayoutEffect(() => {
-    showResultRef.current = showResult;
+    showsRef.current = shows;
   });
   useLayoutEffect(() => {
     const height = frame.current?.getBoundingClientRect().height;
@@ -209,24 +219,42 @@ function useTallestPanel(
     if (lockedHeight === null || tallest !== null) return;
     let cancelled = false;
     const measure = async () => {
+      // Out of the effect, so the shows' `flushSync` redraws apply at once rather than being refused.
+      await Promise.resolve();
+      if (cancelled) return;
       let highest = 0;
       if (window.matchMedia(PHONE_QUERY).matches) {
         setTallest(highest);
         setLockedHeight(null);
         return;
       }
-      for (let index = 0; index < count; index++) {
+      const measureShown = async (what: string, show: () => Promise<void>) => {
         try {
-          await showResultRef.current(index);
+          await show();
         } catch (error) {
           console.error(
-            `The ${demoId} walkthrough could not show chapter ${index + 1} to measure its panel.`,
+            `The ${demoId} walkthrough could not show ${what} to measure its panel.`,
             error,
           );
-          continue;
+          return;
         }
         if (cancelled) return;
         highest = Math.max(highest, panel.current?.getBoundingClientRect().height ?? 0);
+      };
+      await measureShown('the start of chapter 1', () => showsRef.current.showStart(0));
+      for (let index = 0; index < count; index++) {
+        await measureShown(`the result of chapter ${index + 1}`, () =>
+          showsRef.current.showResult(index),
+        );
+        if (cancelled) return;
+      }
+      try {
+        await showsRef.current.showEnd();
+      } catch (error) {
+        console.error(
+          `The ${demoId} walkthrough could not return its panel to the end state.`,
+          error,
+        );
       }
       if (cancelled) return;
       setTallest(highest);
@@ -258,6 +286,8 @@ export function WalkthroughIsland({
   chart,
   chartFailed,
   showResult,
+  showStart,
+  showEnd,
   rootRef,
 }: WalkthroughIslandProps) {
   const root = useRef<HTMLFieldSetElement | null>(null);
@@ -284,7 +314,7 @@ export function WalkthroughIsland({
     frame,
     panelCell,
     player.chapters.length,
-    showResult,
+    { showResult, showStart, showEnd },
     demoId,
   );
   useLayoutEffect(() => {
@@ -299,28 +329,65 @@ export function WalkthroughIsland({
   const still = stills[positioned || started ? index : last];
   // With no controller (reduced motion, or motion unavailable) status stays 'still' and nothing plays.
   const resultOnSeek = player.status === 'still' || chartFailed || stillBeforePlay;
+  // Names the latest reader action that changes what the panel shows (seek, Play from a result,
+  // Replay, Pause), so an earlier one that finishes late does nothing.
+  const latestAction = useRef(0);
+  // The seek in flight, if any: Play waits for it, as the controller's own Play does.
+  const seeking = useRef<number | null>(null);
+  const beginAction = () => {
+    latestAction.current += 1;
+    return latestAction.current;
+  };
   const seek = async (target: number) => {
     if (target < 0 || target > last) return;
+    const action = beginAction();
+    seeking.current = action;
     setPositioned(true);
     announce(target);
-    await player.seek(target);
-    if (resultOnSeek) await showResult(target);
-    setShowingResult(resultOnSeek);
+    try {
+      const landed = await player.seek(target);
+      if (action !== latestAction.current || !landed) return;
+      if (resultOnSeek) await showResult(target);
+      if (action !== latestAction.current) return;
+      setShowingResult(resultOnSeek);
+    } finally {
+      if (seeking.current === action) seeking.current = null;
+    }
+  };
+  const playFromStart = async (action: number, chapter: number) => {
+    seeking.current = action;
+    try {
+      const landed = await player.seek(chapter);
+      if (action !== latestAction.current || !landed) return;
+      setShowingResult(false);
+      player.play();
+    } catch (error) {
+      console.error(
+        `The ${demoId} walkthrough could not start chapter ${chapter + 1} from its start.`,
+        error,
+      );
+    } finally {
+      if (seeking.current === action) seeking.current = null;
+    }
   };
   // The script plays a chapter from its start, so a panel left on a chapter's result goes back first.
   const control: Pick<DemoPlayer, 'status' | 'play' | 'pause' | 'replay'> = {
     status: player.status,
-    pause: player.pause,
+    pause: () => {
+      beginAction();
+      seeking.current = null;
+      player.pause();
+    },
     replay: () => {
+      beginAction();
+      seeking.current = null;
       setShowingResult(false);
       player.replay();
     },
     play: () => {
+      if (seeking.current !== null) return;
       if (!showingResult) return player.play();
-      void player.seek(index).then(() => {
-        setShowingResult(false);
-        player.play();
-      });
+      void playFromStart(beginAction(), index);
     },
   };
 

@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import type { DemoCheckpoint } from '../player/script';
 import {
   type FixtureOptions,
   fixtureStills,
@@ -55,6 +56,36 @@ function read(island: Locator) {
     count: island.getByText(/^\d of 3$/).element().textContent,
   };
 }
+
+/**
+ * Holds or fails the next seek that lands on a chapter's start, after its checkpoint and redraw,
+ * the way a slow or broken redraw would; every other seek goes through at once.
+ */
+function seekGate() {
+  let next: { calls: number; outcome: () => Promise<void> } | null = null;
+  return {
+    afterSeek: async (checkpoint: DemoCheckpoint) => {
+      const gate = next;
+      if (!gate || gate.calls !== checkpoint.calls.length) return;
+      next = null;
+      await gate.outcome();
+    },
+    /** Holds the seek to `chapter` (zero-based) until the returned function is called. */
+    hold(chapter: number): () => void {
+      let open = () => {};
+      const held = new Promise<void>((resolve) => (open = resolve));
+      next = { calls: chapter, outcome: () => held };
+      return () => open();
+    },
+    /** Makes the seek to `chapter` fail. */
+    fail(chapter: number): void {
+      next = { calls: chapter, outcome: () => Promise.reject(new Error('The redraw failed.')) };
+    },
+  };
+}
+
+/** Waits for the next frame, by which every promise a just-released seek was holding has run. */
+const afterRelease = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 const still = (island: Locator) =>
   island
@@ -268,6 +299,9 @@ describe('WalkthroughIsland', () => {
     await press(island, 'Play');
     await expect.element(control(island, 'Pause')).toBeVisible();
     await expect
+      .poll(() => pointer.element().checkVisibility({ visibilityProperty: true }))
+      .toBe(true);
+    await expect
       .poll(() => read(island))
       .toEqual({
         title: 'Park visits peak in July',
@@ -278,6 +312,119 @@ describe('WalkthroughIsland', () => {
       });
     await playUntil(control(island, 'Replay'), { stepMs: 50 });
     expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+  });
+
+  describe('on a phone, where a seek shows the chapter result and Play re-seeks to its start', () => {
+    const RESULT_2 = {
+      title: 'Park visits peak in July',
+      subtitle: 'Monthly visitors, 2025',
+      undo: 'Undo: Set the description to “Monthly visitors, 2025”',
+      current: 1,
+      count: '2 of 3',
+    };
+
+    async function phoneOnChapterTwo(gate: ReturnType<typeof seekGate>) {
+      await page.viewport(390, 844);
+      browserMatches('(pointer: coarse)', true);
+      holdClock({ script: WALKTHROUGH_SCRIPT, timing: FAST_TIMING });
+      const island = await mount({ afterSeek: gate.afterSeek });
+      await expect.element(control(island, 'Play')).toBeVisible();
+      await button(island, 'Next').click();
+      await expect.poll(() => read(island)).toEqual(RESULT_2);
+      return island;
+    }
+
+    it('a seek made while Play was re-seeking wins: the run never starts from the later chapter', async () => {
+      const gate = seekGate();
+      const island = await phoneOnChapterTwo(gate);
+      const release = gate.hold(1);
+      await press(island, 'Play');
+      await button(island, WALKTHROUGH_CAPTIONS[2]).click();
+      await expect.poll(() => read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+      release();
+      await afterRelease();
+      await expect.element(control(island, 'Play')).toBeVisible();
+      expect(control(island, 'Pause').query()).toBeNull();
+      expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+    });
+
+    it('a seek that finishes after a later one leaves the later chapter on the panel', async () => {
+      const gate = seekGate();
+      const island = await phoneOnChapterTwo(gate);
+      await button(island, WALKTHROUGH_CAPTIONS[0]).click();
+      await expect.poll(() => read(island).current).toBe(0);
+      const release = gate.hold(1);
+      await button(island, WALKTHROUGH_CAPTIONS[1]).click();
+      await button(island, WALKTHROUGH_CAPTIONS[2]).click();
+      await expect.poll(() => read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+      release();
+      await afterRelease();
+      await expect.element(control(island, 'Play')).toBeVisible();
+      expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
+    });
+
+    it('Play pressed during a seek waits for it instead of playing against the old result', async () => {
+      const gate = seekGate();
+      const island = await phoneOnChapterTwo(gate);
+      const release = gate.hold(0);
+      await button(island, 'Back').click();
+      await press(island, 'Play');
+      release();
+      await afterRelease();
+      await expect
+        .poll(() => read(island))
+        .toEqual({
+          title: 'Park visits peak in July',
+          subtitle: SAMPLE_SUBTITLE,
+          undo: 'Undo: Set the title to “Park visits peak in July”',
+          current: 0,
+          count: '1 of 3',
+        });
+      await expect.element(control(island, 'Play')).toBeVisible();
+      expect(control(island, 'Pause').query()).toBeNull();
+    });
+
+    it('Play does not run from chapter 1 when the re-seek to the chapter failed', async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      onTestFinished(() => errors.mockRestore());
+      const gate = seekGate();
+      const island = await phoneOnChapterTwo(gate);
+      gate.fail(1);
+      await press(island, 'Play');
+      await expect.element(control(island, 'Play')).toBeVisible();
+      expect(control(island, 'Pause').query()).toBeNull();
+      // The failed redraw leaves the panel as it got it; what matters is that the chapter is still 2 and nothing plays.
+      expect(read(island)).toMatchObject({ current: 1, count: '2 of 3' });
+      expect(errors.mock.calls.map(([message]) => message)).toEqual([
+        `The ${WALKTHROUGH_TITLE} demo could not seek to chapter 1.`,
+      ]);
+    });
+  });
+
+  it('a chapter whose result cannot be shown to measure the panel still leaves the panel on the end state', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const island = await mount({ failResult: 2 });
+    await expect.element(control(island, 'Play')).toBeVisible();
+    expect(read(island)).toEqual({ ...END, current: 0, count: '1 of 3' });
+    expect(errors.mock.calls.map(([message]) => message)).toEqual([
+      'The test/walkthrough walkthrough could not show the result of chapter 3 to measure its panel.',
+    ]);
+  });
+
+  it('Back to step 1 keeps the frame as tall as it was, though that chapter start is the panel tallest state', async () => {
+    const island = await mount({ startNote: true });
+    await expect.element(control(island, 'Play')).toBeVisible();
+    const height = () => Math.round(island.element().getBoundingClientRect().height);
+    const before = height();
+    await button(island, WALKTHROUGH_CAPTIONS[2]).click();
+    await expect.poll(() => read(island).current).toBe(2);
+    expect(height()).toBe(before);
+    await button(island, WALKTHROUGH_CAPTIONS[0]).click();
+    await expect
+      .poll(() => read(island))
+      .toMatchObject({ undo: 'Nothing to undo yet', current: 0 });
+    expect(height()).toBe(before);
   });
 
   it('a failed draw shows the still and says so in place of Play, and logs the error', async () => {
