@@ -23,6 +23,7 @@ import {
   browserMatches,
   holdClock,
   playUntil,
+  playUntilReady,
   preferReducedMotion,
   recordBarCaptions,
   region,
@@ -258,14 +259,7 @@ describe('the data demo', () => {
       </section>,
     );
     const demo = region('Data beats');
-    const advanceUntil = async (ready: () => boolean, ms = 100) => {
-      await expect
-        .poll(async () => {
-          await vi.advanceTimersByTimeAsync(ms);
-          return ready();
-        })
-        .toBe(true);
-    };
+    const advanceUntil = (ready: () => boolean, stepMs = 100) => playUntilReady(ready, { stepMs });
     await advanceUntil(() => seen(demo).text === DATA_SAMPLE_CSV);
     expect(seen(demo).columns).toBe('party is text, seats is a number');
     expect(seen(demo).suggestions).toEqual(

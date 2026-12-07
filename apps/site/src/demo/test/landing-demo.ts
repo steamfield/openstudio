@@ -170,6 +170,23 @@ export async function advanceDemoClock(ms: number): Promise<void> {
   await stepPlayback(ms, 16, () => false);
 }
 
+/**
+ * Advances timers and GSAP together, one paint per step, until `ready` holds. Steps in a loop
+ * rather than `expect.poll`, whose 50 ms interval between attempts would cost more real time than
+ * the held time it moves on.
+ * @throws {Error} `ready` still fails after the held playback budget.
+ */
+export async function playUntilReady(
+  ready: () => boolean,
+  { stepMs = 100 }: { stepMs?: number } = {},
+): Promise<void> {
+  await stepPlayback(playbackBudgetMs, stepMs, ready);
+  if (ready()) return;
+  throw new Error(
+    `Demo playback did not reach the condition within ${playbackBudgetMs} ms of held time (script duration plus settle timeout, or the 60000 ms default).`,
+  );
+}
+
 /** Advances timers and GSAP together; the deadline counts held time, not poll backoff. */
 export async function playUntil(
   locator: Locator,
