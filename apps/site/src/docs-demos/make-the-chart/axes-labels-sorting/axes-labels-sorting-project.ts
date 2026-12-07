@@ -76,7 +76,7 @@ export function valuesOf(project: StudioProject) {
     zero: zero === undefined ? 'auto' : zero ? 'true' : 'false',
   } as const;
 }
-export function stillAlt(project: StudioProject): string {
+export function chartDescription(project: StudioProject): string {
   const value = valuesOf(project);
   return `${value.vertical ? 'Column' : 'Bar'} chart of illustrative weekly journeys; axis title: ${axisTitle(project, value.valueAxis) || 'none'}; baseline: ${value.zero}; values: ${value.shown ? 'shown' : 'hidden'}; order: ${value.order.join(', ')}`;
 }

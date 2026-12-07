@@ -9,5 +9,3 @@ export function start(): StudioProject {
   const placeholder = { [project.sourceKey]: 'pending-row' };
   return { ...project, source: [placeholder], spec: { ...project.spec, data: [placeholder] } };
 }
-export const stillAlt = (project: StudioProject | null) =>
-  project ? DATASET.name : 'No chart yet';

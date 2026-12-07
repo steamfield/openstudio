@@ -1,6 +1,6 @@
 /** Read pasted data and run real operations through the site's core seam. */
 import { playCalls } from '../../../demo/state/demo-history';
-import { highlightedSeries, readPastedTable, titleOf } from '../../../lib/studio-data';
+import { readPastedTable } from '../../../lib/studio-data';
 import type { OperationCall, StudioProject } from '../../../lib/studio-demo';
 import { demoContext } from '../../../lib/studio-demo-operations';
 
@@ -46,7 +46,3 @@ export function start(): StudioProject {
 }
 export const fieldCall = () => null;
 export const fieldValue = () => undefined;
-export function stillAlt(project: StudioProject): string {
-  const months = [...new Set(project.source.map((row) => String(row.Month)))];
-  return `Line chart titled “${titleOf(project)}”, highlighting ${highlightedSeries(project).join(' and ')}, ${months.join(', ')}`;
-}

@@ -4,11 +4,9 @@
  * whether the chart failed, plus `rootRef`, which the walkthrough attaches to
  * its frame, and `showResult` for a seek nothing will play.
  *
- * The chart is always drawn from the panel's project: the live chart when
- * motion is allowed, else a still of the same project, so a reader's Create
- * chart, Undo, Redo or Highlight shows on it either way.
+ * The live chart always draws the panel's project, including under reduced motion.
  */
-import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   bindField,
@@ -16,19 +14,15 @@ import {
   type DemoCheckpoint,
   type DemoPlayer,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
   useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../demo';
 import { chapterResult } from '../../demo/react/WalkthroughIsland';
-import { demoContext, type StudioProject, specFor, staticSvg } from '../../lib/studio-demo';
+import { demoContext, specFor } from '../../lib/studio-demo';
 import {
   FIRST_CHART_END_CALLS,
   FIRST_CHART_END_UI,
@@ -36,7 +30,14 @@ import {
   FIRST_CHART_SCRIPT,
 } from './first-chart';
 import { FirstChartPanel } from './first-chart-panels';
-import { colorsOf, fieldCall, fieldValue, isSample, start, stillAlt } from './first-chart-project';
+import {
+  chartDescription,
+  colorsOf,
+  fieldCall,
+  fieldValue,
+  isSample,
+  start,
+} from './first-chart-project';
 import { type FirstChartUi, inEditor, START_UI, uiFromCheckpoint } from './first-chart-ui';
 
 export type FirstChartOptions = {
@@ -48,6 +49,7 @@ export type FirstChartOptions = {
 
 /** `WalkthroughIslandProps` without `demoId` and `title`. */
 export type FirstChartParts = {
+  sizes: typeof SIZES;
   player: DemoPlayer;
   panel: ReactNode;
   chart: ReactNode;
@@ -73,31 +75,6 @@ export const OWN_DATA_NOTICE =
 const context = () => demoContext('first-chart', () => 1000);
 const end = () => playCalls(start(), FIRST_CHART_END_CALLS, context());
 
-/** A still of `project` as the chart shows it, or "No chart yet" before Create chart. */
-function stillOf(project: StudioProject | null, key: string): ReactNode {
-  // One still per width, as demo-still.css shows the one that fits the viewport.
-  return (
-    <div role="img" aria-label={stillAlt(project)}>
-      {project
-        ? (['narrow', 'wide'] as const).map((id) => (
-            <div
-              key={id}
-              data-still={id}
-              dangerouslySetInnerHTML={{
-                __html: staticSvg(project, {
-                  width: STILL_WIDTHS[id],
-                  height: SIZES.drawn[id],
-                  chromeLayout: 'subtract',
-                  idPrefix: `first-chart-${key}-${id}`,
-                }),
-              }}
-            />
-          ))
-        : null}
-    </div>
-  );
-}
-
 /** W1's player, panel and chart. Options are for tests; the defaults are the docs page's. */
 export function useFirstChart({
   label = FIRST_CHART_ID,
@@ -107,10 +84,7 @@ export function useFirstChart({
 }: FirstChartOptions = {}): FirstChartParts {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  // SVG ids reach url(#...) references, so keep to plain characters.
-  const stillId = useId().replace(/[^\w-]/g, '');
   const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<FirstChartUi>(END_UI);
   const [notice, setNotice] = useState<string | null>(null);
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
@@ -121,7 +95,7 @@ export function useFirstChart({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion && showChart ? spec : null, {
+  const live = useLiveChart(host, showChart ? spec : null, {
     label: 'first chart',
     waitForEntrance: false,
   });
@@ -209,31 +183,25 @@ export function useFirstChart({
       {project.refusal ? <p role="alert">{project.refusal}</p> : null}
     </div>
   );
-  const chartState = motion && showChart ? live.state : 'waiting';
+  const chartState = showChart ? live.state : 'waiting';
   const drawn = hydrated && chartState === 'drawn';
-  const still = useMemo(
-    () => stillOf(showChart ? project.project : null, stillId),
-    [showChart, project.project, stillId],
-  );
   const chart = (
-    <div
+    <section
+      aria-label={chartDescription(showChart ? project.project : null)}
       className="demo-stage"
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         // Host and drawn heights match, so the stacked chart has no overflow to make room for.
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={chartState === 'failed'} />
-    </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

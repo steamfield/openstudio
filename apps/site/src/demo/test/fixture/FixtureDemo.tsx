@@ -1,57 +1,25 @@
 /** Small real-operation island exercising the kit without migrating the landing. */
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { specFor, staticSvg } from '../../../lib/studio-demo';
+import { specFor } from '../../../lib/studio-demo';
 import {
   bindField,
   DemoFrame,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   DraftField,
   useDemo,
   useDemoProject,
   useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../..';
-import { playCalls } from '../../state/demo-history';
+import { chapterResult } from '../../react/WalkthroughIsland';
 import { FAST_TIMING } from '../timing';
-import { ENTRY, SCRIPT } from './meta';
+import { CALLS, ENTRY, SCRIPT } from './meta';
 import { context, end, fieldCall, fieldValue, start } from './state';
 import '../../../styles/global.css';
 
 export const SIZES = { host: { narrow: 180, wide: 180 }, drawn: { narrow: 180, wide: 180 } };
-function still(project: ReturnType<typeof start>, id: number) {
-  return (
-    <div key={id}>
-      <output aria-label="Still text">
-        {JSON.stringify({
-          title: fieldValue(project, 'title'),
-          subtitle: fieldValue(project, 'subtitle'),
-        })}
-      </output>
-      <div
-        dangerouslySetInnerHTML={{
-          __html: staticSvg(project, {
-            width: 335,
-            height: 180,
-            chromeLayout: 'subtract',
-            idPrefix: `fixture-${id}`,
-          }),
-        }}
-      />
-    </div>
-  );
-}
-const STILLS = Object.fromEntries([
-  ...SCRIPT.map((chapter, i) => [
-    i,
-    still(playCalls(start(), chapter.checkpoint.calls, context()).project, i),
-  ]),
-  [SCRIPT.length, still(end().project, SCRIPT.length)],
-]);
-
 export function FixtureDemo({
   label = 'Fixture',
   autoplay = ENTRY.kind === 'landing',
@@ -66,16 +34,19 @@ export function FixtureDemo({
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    stage.current?.setAttribute('role', 'region');
+    stage.current?.setAttribute('aria-label', 'Chart');
+  }, []);
   const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [active, setActive] = useState('Title');
-  const [positioned, setPositioned] = useState(false);
+  const showingResult = useRef(false);
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
   const spec = useMemo(
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'fixture',
     waitForEntrance: false,
   });
@@ -87,12 +58,12 @@ export function FixtureDemo({
       reset: () => {
         project.reset();
         setActive('Title');
-        setPositioned(true);
+        showingResult.current = false;
       },
       showEnd: () => {
         project.showEnd();
         setActive('Title');
-        setPositioned(false);
+        showingResult.current = false;
       },
       type: (data) => {
         setActive(data.element.dataset.field === 'subtitle' ? 'Subtitle' : 'Title');
@@ -102,7 +73,7 @@ export function FixtureDemo({
         await project.applyCheckpoint(checkpoint);
         flushSync(() => {
           setActive(checkpoint.ui?.panel ?? 'Title');
-          setPositioned(true);
+          showingResult.current = false;
         });
         await live.settle();
       },
@@ -111,15 +82,24 @@ export function FixtureDemo({
     { id: ENTRY.id, label, autoplay, timing },
   );
   const seek = async (index: number) => {
-    if (!motion) {
-      const checkpoint = SCRIPT[index].checkpoint;
-      await project.applyCheckpoint(checkpoint);
-      flushSync(() => {
-        setActive(checkpoint.ui?.panel ?? 'Title');
-        setPositioned(true);
-      });
-    }
     await player.seek(index);
+    const checkpoint = chapterResult(SCRIPT, { calls: CALLS, ui: { panel: 'Title' } }, index);
+    await project.applyCheckpoint(checkpoint);
+    flushSync(() => setActive(checkpoint.ui?.panel ?? 'Title'));
+    await live.settle();
+    showingResult.current = true;
+  };
+  const control = {
+    ...player,
+    play: () => {
+      if (!showingResult.current) return player.play();
+      void player.seek(player.chapterIndex).then((landed) => {
+        if (landed) {
+          showingResult.current = false;
+          player.play();
+        }
+      });
+    },
   };
   const fields = (
     <>
@@ -151,7 +131,7 @@ export function FixtureDemo({
         onClick={() => {
           project.reset();
           setActive('Title');
-          setPositioned(true);
+          showingResult.current = false;
         }}
       >
         Reset project
@@ -175,14 +155,14 @@ export function FixtureDemo({
         hostRef={host}
         sizes={SIZES}
         hydrated={hydrated}
-        chartState={motion ? live.state : 'waiting'}
+        chartState={live.state}
         drawnHeight={180}
         targets={[]}
         panelLabel={`${label} fields`}
         fields={fields}
         undoLabel={project.undoLabel}
         onUndo={project.undo}
-        player={player}
+        player={control}
         chapters={player.chapters}
         chapterIndex={player.chapterIndex}
         onSeek={seek}
@@ -214,12 +194,7 @@ export function FixtureDemo({
             ))}
           </nav>
         )}
-      >
-        <DemoStill
-          stills={STILLS}
-          chapterIndex={positioned ? player.chapterIndex : SCRIPT.length}
-        />
-      </DemoFrame>
+      />
     </section>
   );
 }

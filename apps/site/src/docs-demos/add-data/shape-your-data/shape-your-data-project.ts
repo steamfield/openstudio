@@ -30,9 +30,6 @@ export function recipeEntries(project: StudioProject) {
     return { id, label: result.label.slice('Remove the step “'.length, -1) };
   });
 }
-export function stillAlt(project: StudioProject): string {
-  return `Trips by date, ${project.spec.data.length} rows`;
-}
 
 /** Build-time transcript: a month total, then a total column and a calculated share. */
 export function assistantTranscript() {

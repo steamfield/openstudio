@@ -2,40 +2,26 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type ChapterStill, demoEntry, playCalls, STILLS_ATTRIBUTE } from '../../../demo';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, runOperation, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, runOperation } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import FindPublicData from './FindPublicData';
 import {
-  FIND_PUBLIC_DATA_END_CALLS,
-  FIND_PUBLIC_DATA_END_UI,
   FIND_PUBLIC_DATA_ID,
   FIND_PUBLIC_DATA_SCRIPT,
   FIND_PUBLIC_DATA_TITLE,
   IMPORT,
 } from './find-public-data';
 import { SAMPLE_NOTICE } from './find-public-data-panels';
-import { start, stillAlt } from './find-public-data-project';
+import { start } from './find-public-data-project';
 import { DATASET, PROPOSAL, QUERY, REQUEST, RESULT, RETRIEVED_AT } from './fixture';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${FIND_PUBLIC_DATA_TITLE}`;
 const CAPTIONS = FIND_PUBLIC_DATA_SCRIPT.map(({ caption }) => caption);
-const STILLS: ChapterStill[] = FIND_PUBLIC_DATA_SCRIPT.map((_, chapter) => {
-  const { calls } = chapterResult(
-    FIND_PUBLIC_DATA_SCRIPT,
-    { calls: FIND_PUBLIC_DATA_END_CALLS, ui: FIND_PUBLIC_DATA_END_UI },
-    chapter,
-  );
-  const project = calls.length ? playCalls(start(), calls, demoContext('w4')).project : null;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(project ? staticSvg(project, { width }) : '<svg xmlns="http://www.w3.org/2000/svg"/>')}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 /** Read the entire visible panel, values and operation label, independent of generated ids. */
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
@@ -88,9 +74,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const island = (play: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <FindPublicData autoplay={play} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const view = await render(island(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -110,15 +96,6 @@ describeDemo(demoEntry(FIND_PUBLIC_DATA_ID), {
   server,
   edited,
   render: mount,
-  still: {
-    read: (view) => {
-      const image = view.root
-        .getByRole('img', { name: /^(No chart yet|Global Electricity Generation)$/ })
-        .element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: (state) => (state.undo === 'Use OpenData data' ? DATASET.name : 'No chart yet'),
-  },
   captions: (view) =>
     view.root
       .getByRole('list', { name: 'Steps' })
@@ -141,9 +118,9 @@ describe('Find public data', () => {
     await expect
       .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toBeDisabled();
-    await expect
-      .element(view.root.getByRole('img', { name: 'No chart yet', exact: true }))
-      .toBeInTheDocument();
+    expect(
+      view.root.getByRole('region', { name: 'Chart', exact: true }).element().textContent,
+    ).toBe('');
     const use = view.root.getByRole('button', { name: 'Use this data', exact: true });
     await use.click();
     await expect

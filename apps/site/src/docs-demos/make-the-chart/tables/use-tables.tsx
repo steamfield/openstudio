@@ -1,27 +1,22 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { enterSearch, whenFiltered } from '../../../components/landing/tables/table-search';
 import {
   boxWithin,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   PartTargets,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   type TargetBox,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { TablesPanel } from './tables-panels';
-import { start, stillAlt, tableOf } from './tables-project';
+import { start, tableOf } from './tables-project';
 import { COLUMN, TABLES_END_CALLS, TABLES_END_UI, TABLES_ID, TABLES_SCRIPT } from './tables-script';
 import { START_UI, uiFromCheckpoint } from './tables-ui';
 
@@ -36,6 +31,7 @@ const end = () => playCalls(start(), TABLES_END_CALLS, context());
 const END = { calls: TABLES_END_CALLS, ui: TABLES_END_UI };
 const END_UI = uiFromCheckpoint(TABLES_END_UI);
 
+const SIZES = { host: { narrow: 600, wide: 600 }, drawn: { narrow: 600, wide: 600 } };
 export function useTables({
   label = TABLES_ID,
   autoplay = false,
@@ -45,9 +41,6 @@ export function useTables({
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const id = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState(END_UI);
   const [header, setHeader] = useState<TargetBox | null>(null);
   const project = useDemoProject({
@@ -61,7 +54,7 @@ export function useTables({
     () => ({ ...specFor(project.project), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'docs tables',
     waitForEntrance: false,
     interaction: 'select',
@@ -111,19 +104,17 @@ export function useTables({
     { id: TABLES_ID, label, autoplay, timing },
   );
   const table = tableOf(project.project);
-  const state = motion ? live.state : 'waiting';
-  const drawn = hydrated && state === 'drawn';
-  // The proxy covers the actual drawn header, in the live table or its static SVG.
+  const state = live.state;
+  const drawn = state === 'drawn';
+  // The proxy covers the drawn header in the live table.
   useLayoutEffect(() => {
     const root = stage.current;
-    if (!root || !table) {
+    if (!root || !table || !drawn || live.draws === 0) {
       setHeader(null);
       return;
     }
     const measure = () => {
-      const candidates = drawn
-        ? [...(host.current?.querySelectorAll('[role="columnheader"], th') ?? [])]
-        : [...root.querySelectorAll('text')];
+      const candidates = [...(host.current?.querySelectorAll('[role="columnheader"], th') ?? [])];
       const element = candidates.find(
         (node) =>
           node.textContent?.trim().toLowerCase() === COLUMN.toLowerCase() &&
@@ -135,33 +126,9 @@ export function useTables({
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [table, drawn]);
-  const still = useMemo(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((size) => (
-          <div
-            key={size}
-            data-still={size}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[size],
-                idPrefix: `w11-${id}-${size}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, id],
-  );
+  }, [table, drawn, live.draws]);
   const chart = (
-    <div
-      ref={stage}
-      className="demo-stage relative"
-      style={{ minHeight: 340, ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px` }}
-    >
-      {!drawn && <DemoStill>{still}</DemoStill>}
+    <div ref={stage} className="demo-stage relative" style={{ minHeight: 600 }}>
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
@@ -179,7 +146,6 @@ export function useTables({
           ]}
         />
       ) : null}
-      <StillNote failed={state === 'failed'} />
     </div>
   );
   const panel = (
@@ -202,6 +168,7 @@ export function useTables({
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

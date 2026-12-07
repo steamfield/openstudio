@@ -55,8 +55,6 @@ export type ChapterHarness<State> = Omit<LandingHarness<State>, 'render' | 'scri
   script: DemoScript;
   render: (options?: DemoRenderOptions) => Promise<ChapterView<State>>;
   captions: (view: DemoView<State>) => readonly string[];
-  /** Still-derived values and their equivalent from the visible fields. */
-  still: { read: (view: DemoView<State>) => unknown; fromState: (state: State) => unknown };
 };
 export type DemoHarness<State> = LandingHarness<State> | ChapterHarness<State>;
 
@@ -130,8 +128,30 @@ export async function walkDemoAsReader<State>(
   expect(view.read(), 'Reader actions must reach the server end state.').toEqual(server);
 }
 
+/** Rendered text, data and mark colors; chapter comparisons also include SVG geometry. */
+function readChart<State>(view: DemoView<State>, geometry = false) {
+  const chart = view.root.getByRole('region', { name: 'Chart', exact: true }).element();
+  return [...chart.querySelectorAll('svg text, svg path, svg rect, table, [role="table"]')].map(
+    (node) => ({
+      text: node.textContent,
+      shape: node.tagName,
+      fill: node.getAttribute('fill'),
+      opacity: node.getAttribute('opacity'),
+      stroke: node.getAttribute('stroke'),
+      ...(geometry && {
+        geometry: Object.fromEntries(
+          ['d', 'x', 'y', 'width', 'height', 'transform'].map((attribute) => [
+            attribute,
+            node.getAttribute(attribute),
+          ]),
+        ),
+      }),
+    }),
+  );
+}
+
 export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State>): void {
-  const guided = 'still' in harness ? harness : null;
+  const guided = 'captions' in harness ? harness : null;
   const timeline = compileScript(harness.script, FAST_TIMING);
   const chapters = timeline.chapters;
   // Every step kind slow, so a reader action lands before the script reaches it even while a
@@ -172,8 +192,16 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     it('case 2: full play and Replay match the server project, Undo and fields', async () => {
       holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
       const view = await mount();
+      let endChart: ReturnType<typeof readChart> | undefined;
+      if (guided) {
+        await expect.element(control(view, 'Play')).toBeVisible();
+        await expect.poll(() => readChart(view).length).toBeGreaterThan(0);
+        endChart = readChart(view);
+        expect([...htmlRoot(view).querySelectorAll('img')]).toEqual([]);
+      }
       await finish(view);
       expect(view.read()).toEqual(harness.server());
+      if (endChart) expect(readChart(view)).toEqual(endChart);
       await press(view, 'Replay');
       // Replay must actually start another run before its final state can count as success.
       expect(control(view, 'Pause').query()).not.toBeNull();
@@ -182,56 +210,63 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     });
     if (guided)
       for (const [index] of chapters.entries())
-        it(`case 3: seek(${index}) restores the played prefix project and UI`, async () => {
-          holdClock({
-            script: harness.script,
-            timing: entry.kind === 'landing' ? {} : FAST_TIMING,
-          });
+        it(`case 3: seek(${index}) shows the same live chart and project as playing through that chapter`, async () => {
+          holdClock({ script: harness.script, timing: FAST_TIMING });
           const prefix = await guided.render({
             autoplay: false,
             label: `${entry.id} prefix`,
             timing: FAST_TIMING,
-            script: harness.script.slice(0, index),
+            script: harness.script.slice(0, index + 1),
           });
-          if (index) await finish(prefix);
-          else await prefix.reset();
+          await finish(prefix);
           const played = prefix.read();
+          const chart = readChart(prefix, true);
           await prefix.unmount();
-          const view = await guided.render({
-            autoplay: false,
-            label: entry.id,
-            timing: FAST_TIMING,
-          });
-          // Move from each neighbor before checking the target; no prefix is replayed twice.
+          const view = await guided.render({ autoplay: false, timing: FAST_TIMING });
           for (const neighbor of [index - 1, index + 1].filter(
             (i) => i >= 0 && i < chapters.length,
           )) {
             await view.seek(neighbor);
             await view.seek(index);
             await expect.poll(view.read).toEqual(played);
+            await expect.poll(() => readChart(view, true)).toEqual(chart);
             await expect.element(control(view, 'Play')).toBeVisible();
           }
         });
-    it('case 4: reduced motion keeps the still aligned with the fields, including Back and Next', async () => {
+    it('case 4: reduced motion shows the live end state and chapter results with Back and Next', async () => {
+      const expected: { state: State; chart: ReturnType<typeof readChart> }[] = [];
+      if (guided) {
+        const moving = await guided.render({ autoplay: false, timing: FAST_TIMING });
+        for (let i = 0; i < chapters.length; i++) {
+          await moving.seek(i);
+          await expect
+            .element(moving.root.getByRole('button', { name: chapters[i].caption, exact: true }))
+            .toHaveAttribute('aria-current', 'step');
+          expected.push({ state: moving.read(), chart: readChart(moving, true) });
+        }
+        await moving.unmount();
+      }
       preferReducedMotion();
       const view = await mount();
       expect(view.read()).toEqual(harness.server());
       expect(pointer(view).query()).toBeNull();
       expect(control(view, 'Play').query()).toBeNull();
-      if (guided && entry.kind === 'walkthrough') {
-        const aligned = () =>
-          expect(guided.still.read(view)).toEqual(guided.still.fromState(view.read()));
-        aligned();
-        // First explicitly seek chapter zero: before the first seek, the end still remains.
+      if (guided) {
+        await expect.poll(view.read).toEqual(expected.at(-1)?.state);
+        await expect.poll(() => readChart(view).length).toBeGreaterThan(0);
+        const aligned = (index: number) =>
+          expect
+            .poll(() => ({ state: view.read(), chart: readChart(view, true) }))
+            .toEqual(expected[index]);
         await view.root.getByRole('button', { name: chapters[0].caption, exact: true }).click();
-        aligned();
+        await aligned(0);
         for (let i = 1; i < chapters.length; i++) {
           await view.root.getByRole('button', { name: 'Next', exact: true }).click();
-          aligned();
+          await aligned(i);
         }
         for (let i = chapters.length - 2; i >= 0; i--) {
           await view.root.getByRole('button', { name: 'Back', exact: true }).click();
-          aligned();
+          await aligned(i);
         }
       }
     });

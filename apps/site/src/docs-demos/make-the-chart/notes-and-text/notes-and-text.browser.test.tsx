@@ -2,40 +2,25 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion, walkScript } from '../../../demo/test/landing-demo';
 import { NOTE_FIRST_TEXT, NOTE_TEXT } from '../../../landing/annotate';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import NotesAndText from './NotesAndText';
 import {
   CHART_TITLE,
   DESCRIPTION,
-  END_CALLS,
-  END_UI,
   NOTES_ID,
   NOTES_SCRIPT,
   NOTES_TITLE,
   SOURCE,
 } from './notes-and-text';
-import { start, stillAlt } from './notes-and-text-project';
+import { start } from './notes-and-text-project';
 
 beforeEach(() => page.viewport(1280, 900));
 const CAPTIONS = NOTES_SCRIPT.map((chapter) => chapter.caption);
 const GROUP = `Walkthrough: ${NOTES_TITLE}`;
-const STILLS: ChapterStill[] = NOTES_SCRIPT.map((_, chapter) => {
-  const checkpoint = chapterResult(NOTES_SCRIPT, { calls: END_CALLS, ui: END_UI }, chapter);
-  const p = playCalls(start(), checkpoint.calls, demoContext(NOTES_ID)).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(p, { width, idPrefix: `notes-test-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(p), narrow: draw(335), wide: draw(560) };
-});
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
   if (!panel) throw new Error('No Editor panel');
@@ -79,9 +64,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <NotesAndText autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -130,14 +115,6 @@ describeDemo(demoEntry(NOTES_ID), {
     if (step.kind !== 'drag') return false;
     await walkScript(root.element() as HTMLElement, [step]);
     return true;
-  },
-  still: {
-    read: (view) => {
-      const image = view.root.getByRole('img', { name: /^Line chart titled/ }).element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: (state) =>
-      `Line chart titled “${state.fields.find((f) => f.field === 'title')?.value}”, note: ${state.fields.find((f) => f.field === 'note')?.value ?? 'none'}`,
   },
   captions: (view) =>
     view.root

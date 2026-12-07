@@ -2,42 +2,17 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import PasteATable from './PasteATable';
-import {
-  CHART_TITLE,
-  PASTE_TABLE_END_CALLS,
-  PASTE_TABLE_END_UI,
-  PASTE_TABLE_ID,
-  PASTE_TABLE_SCRIPT,
-  PASTE_TABLE_TSV,
-} from './paste-a-table';
-import { context, start, stillAlt } from './paste-a-table-project';
+import { CHART_TITLE, PASTE_TABLE_ID, PASTE_TABLE_SCRIPT, PASTE_TABLE_TSV } from './paste-a-table';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = 'Walkthrough: Paste a table';
 const CAPTIONS = PASTE_TABLE_SCRIPT.map(({ caption }) => caption);
-const END = { calls: PASTE_TABLE_END_CALLS, ui: PASTE_TABLE_END_UI };
-const STILLS: ChapterStill[] = PASTE_TABLE_SCRIPT.map((_, chapter) => {
-  const project = playCalls(
-    start(),
-    chapterResult(PASTE_TABLE_SCRIPT, END, chapter).calls,
-    context(),
-  ).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width, idPrefix: `w2-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 
 type State = { controls: string[][]; rows: string[][] };
 function read(root: Element): State {
@@ -87,9 +62,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <PasteATable autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -124,9 +99,6 @@ async function mount({
     },
   };
 }
-const OLD_ALT = `Line chart titled “${CHART_TITLE}”, highlighting Student pass, 2023-01, 2023-02, 2023-03`;
-const NEW_ALT = `Line chart titled “${CHART_TITLE}”, highlighting Student pass, 2024-01, 2024-02, 2024-03`;
-
 describeDemo(demoEntry(PASTE_TABLE_ID), {
   script: PASTE_TABLE_SCRIPT,
   server,
@@ -151,16 +123,6 @@ describeDemo(demoEntry(PASTE_TABLE_ID), {
       .getByRole('button')
       .elements()
       .map((button) => button.textContent ?? ''),
-  still: {
-    read: (view) => {
-      const image = view.root.getByRole('img', { name: /^Line chart titled/ }).element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: (state) =>
-      state.controls.find((control) => control[1] === 'Undo')?.[2] === 'Replace data'
-        ? NEW_ALT
-        : OLD_ALT,
-  },
 });
 
 const OLD_ROWS = [
@@ -200,9 +162,14 @@ describe('W2 replacement data', () => {
   it('shows the preserved design with the old and new rows under reduced motion', async () => {
     preferReducedMotion();
     const view = await mount();
-    await expect.element(view.root.getByRole('img', { name: NEW_ALT, exact: true })).toBeVisible();
+    const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+    await expect.element(chart.getByText(CHART_TITLE, { exact: true })).toBeVisible();
+    const replaced = chart.element().textContent;
+    expect(replaced).toContain('140');
     await undo(view.root).click();
-    await expect.element(view.root.getByRole('img', { name: OLD_ALT, exact: true })).toBeVisible();
+    await expect.element(chart.getByText(CHART_TITLE, { exact: true })).toBeVisible();
+    await expect.poll(() => chart.element().textContent).not.toBe(replaced);
+    expect(chart.element().textContent).toContain('100');
   });
 
   it('keeps malformed input and its exact refusal in the dialog without changing any rows', async () => {
