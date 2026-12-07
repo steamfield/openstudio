@@ -10,6 +10,8 @@ import {
   type DemoStep,
   type DemoTarget,
   demoEntries,
+  HIGHLIGHT_ID,
+  HIGHLIGHT_SCRIPT,
   FIRST_CHART_ID,
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
@@ -110,6 +112,24 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     seed: seedUploadFile,
     perform: performUploadFile,
+  },
+  {
+    id: HIGHLIGHT_ID,
+    script: HIGHLIGHT_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/make-the-chart/highlight-and-color/highlight-and-color-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: HIGHLIGHT_ID,
+        script: HIGHLIGHT_SCRIPT,
+        pasted: {},
+        startModule: 'docs-demos/make-the-chart/highlight-and-color/highlight-and-color-project',
+      }, chapter);
+      // Keep Colors in the capture rather than below the expanded axis controls.
+      await page.getByRole('button', { name: /^Colors/ }).evaluate((element) =>
+        element.scrollIntoView({ block: 'start' }),
+      );
+    },
   },
 ];
 

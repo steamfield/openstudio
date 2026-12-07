@@ -37,3 +37,8 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export {
+  HIGHLIGHT_ID,
+  HIGHLIGHT_SCRIPT,
+} from '../docs-demos/make-the-chart/highlight-and-color/highlight-and-color';

@@ -34,6 +34,8 @@ export type TabsProps<T extends string> = {
   tabClassName: string;
   /** Makes the tablist a `[data-motion-part]` row of its section's entrance. */
   motionPart?: boolean;
+  /** Tabs shown for context whose controls belong in the editor. Defaults to all tabs live. */
+  inertTabs?: readonly T[];
 };
 
 /** The tablist. */
@@ -46,10 +48,11 @@ export function Tabs<T extends string>({
   className,
   tabClassName,
   motionPart = false,
+  inertTabs = [],
 }: TabsProps<T>) {
   const moveTab = (event: KeyboardEvent) => {
     const next = tabForKey(
-      tabs.map((entry) => entry.id),
+      tabs.filter((entry) => !inertTabs.includes(entry.id)).map((entry) => entry.id),
       selected,
       event.key,
     );
@@ -74,9 +77,13 @@ export function Tabs<T extends string>({
           role="tab"
           className={tabClassName}
           aria-selected={entry.id === selected}
+          aria-disabled={inertTabs.includes(entry.id) || undefined}
+          title={inertTabs.includes(entry.id) ? 'Try this in the editor.' : undefined}
           aria-controls={ids.panel(entry.id)}
           tabIndex={entry.id === selected ? 0 : -1}
-          onClick={() => onSelect(entry.id)}
+          onClick={() => {
+            if (!inertTabs.includes(entry.id)) onSelect(entry.id);
+          }}
         >
           {entry.name}
         </button>
