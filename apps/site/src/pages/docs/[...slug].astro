@@ -19,6 +19,6 @@ const { Content, headings } = await entry.render();
 const props = docsLayoutProps(pages, entry.page, headings);
 ---
 
-<DocsLayout {...props}>
+<DocsLayout {...props} lastUpdated={entry.lastUpdated}>
   <Content />
 </DocsLayout>

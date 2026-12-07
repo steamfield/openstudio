@@ -15,16 +15,20 @@ import type {
   NavSection,
 } from './docs-types';
 import { mapMarkdownLinks } from './markdown-links';
-import { mdxToMarkdown } from './mdx-markdown';
+import { type ComponentRenderer, mdxToMarkdown } from './mdx-markdown';
 import { isRelativeLink, rewriteRepoLink } from './repo-links';
 import { chartTypeListMarkdown } from './studio-chart-types';
 import { operationReferenceMarkdown } from './studio-operations';
+import { registeredWalkthroughs, walkthroughRenderer } from './walkthrough-markdown';
 
 /** Thrown when two docs files produce the same page id. */
 export class DuplicatePageError extends Error {}
 
 /** Thrown when a section id is not declared in `docsAreas`. */
 export class UnknownSectionError extends Error {}
+
+/** Thrown when llms.txt's start list names a page id that no page has. */
+export class UnknownStartPageError extends Error {}
 
 /** A page's id and the file it came from, for duplicate checks. */
 export type PageSource = { id: string; file: string };
@@ -115,6 +119,41 @@ export function pageLinks(
   return { prev: items[index - 1], next: items[index + 1] };
 }
 
+/** One of the docs home's two tracks: who it is for and where to start. */
+export type HomeTrack = { id: AreaId; label: string; audience: string; first: NavItem[] };
+
+/** The docs home: the Use and Run tracks, then every Reference page as one list. */
+export type DocsHome = { tracks: HomeTrack[]; reference: NavItem[] };
+
+/** How many pages a track shows on the docs home. */
+const TRACK_PAGE_COUNT = 3;
+
+/** The areas the docs home shows as tracks; Reference follows them as one list. */
+const HOME_TRACKS: readonly AreaId[] = ['use', 'run'];
+
+/** The one sentence each area opens with on the docs home and in llms.txt: who it is for. */
+export const AREA_AUDIENCE: Readonly<Record<AreaId, string>> = {
+  use: 'For people who make charts and tables in the editor.',
+  run: 'For whoever sets OpenStudio up for themselves or a team: self-hosting, local mode and agents.',
+  reference:
+    'For anyone who needs the exact details: every chart type, every operation and the saved project format.',
+};
+
+/**
+ * What the docs home lists. A track or list with no pages is left out, like any
+ * empty section elsewhere in the docs.
+ */
+export function docsHome(pages: readonly DocPage[]): DocsHome {
+  const itemsOf = (area: AreaId) => docsNav(pages, area).flatMap((section) => section.items);
+  const tracks = docsAreas.flatMap((area): HomeTrack[] => {
+    const first = itemsOf(area.id).slice(0, TRACK_PAGE_COUNT);
+    return HOME_TRACKS.includes(area.id) && first.length > 0
+      ? [{ id: area.id, label: area.label, audience: AREA_AUDIENCE[area.id], first }]
+      : [];
+  });
+  return { tracks, reference: itemsOf('reference') };
+}
+
 /** The "On this page" outline: h2 and h3 headings only. */
 export function outline(
   headings: readonly { depth: number; slug: string; text: string }[],
@@ -160,14 +199,17 @@ export function assertUniqueIds(sources: readonly PageSource[]): void {
 }
 
 /** Components that MDX pages render from code, and the Markdown each exports as. */
-const GENERATED_COMPONENTS = {
-  ChartTypeList: chartTypeListMarkdown,
+const GENERATED_COMPONENTS: Readonly<Record<string, ComponentRenderer>> = {
+  ChartTypeList: () => chartTypeListMarkdown(),
   OperationList: () => operationReferenceMarkdown(site.openchartUrl),
+  Walkthrough: walkthroughRenderer(registeredWalkthroughs),
 };
 
 /**
  * The Markdown served at /docs/<id>.md: the title, the description as a quote,
- * then the body. Repo docs lose their own h1; MDX pages lose their import block.
+ * the body, then the "Last updated" line when the HTML page has one (it goes
+ * last, as on the page). Repo docs lose their own h1; MDX pages lose their
+ * import block and render their generated components.
  * Every link is absolute, since the file is read away from the site: a repo doc's
  * relative links go where the HTML page's do (`repoPages`, docs-relative file to
  * page id), and site paths and anchors gain the site's origin.
@@ -176,13 +218,15 @@ export function toMarkdownExport(
   page: DocPage,
   body: string,
   repoPages: ReadonlyMap<string, string>,
+  lastUpdated?: string,
 ): string {
   const content =
     page.source === 'site-mdx'
-      ? mdxToMarkdown(body, GENERATED_COMPONENTS)
+      ? mdxToMarkdown(body, { page: page.id, components: GENERATED_COMPONENTS })
       : body.replace(/^\s*# .*(?:\n|$)/, '');
   const linked = mapMarkdownLinks(content.trim(), (href) => exportHref(href, page, repoPages));
-  return `# ${page.title}\n\n> ${page.description}\n\n${linked}\n`;
+  const updated = lastUpdated === undefined ? '' : `\n\nLast updated ${lastUpdated}`;
+  return `# ${page.title}\n\n> ${page.description}\n\n${linked}${updated}\n`;
 }
 
 /** A link target in `page`'s export as an absolute URL. */
@@ -194,31 +238,57 @@ function exportHref(href: string, page: DocPage, repoPages: ReadonlyMap<string, 
   return new URL(href, pageUrl).href;
 }
 
-/** llms.txt: the product summary, then every page by area and section with its Markdown URL. */
-export function llmsIndex(pages: readonly DocPage[]): string {
+/** A page's Markdown export as an absolute URL. */
+const markdownUrl = (id: string) => new URL(markdownHref(id), site.url).href;
+
+/** The pages llms.txt tells each area's reader to start with, in order. */
+export const START_PAGES: Readonly<Record<string, readonly string[]>> = {
+  use: ['get-started/make-your-first-chart', 'get-started/where-your-charts-are-saved'],
+  run: ['agents/connect-an-agent', 'self-hosting/docker', 'local-mode/overview'],
+  reference: ['chart-types/list', 'operations/list', 'project-format/studio-json'],
+};
+
+/**
+ * llms.txt: the product summary, then each area in order (Use, Run, Reference)
+ * with who it is for, the pages to start with (`startPages`), and every page by
+ * section with its Markdown URL.
+ *
+ * @throws {UnknownStartPageError} Naming the id when a start page does not exist.
+ */
+export function llmsIndex(
+  pages: readonly DocPage[],
+  startPages: Readonly<Record<string, readonly string[]>> = START_PAGES,
+): string {
   const sorted = [...pages].sort(byNavOrder);
   const areas = docsAreasNav(pages).map((area) => {
+    const start = (startPages[area.id] ?? []).map((id) => {
+      const target = pages.find((candidate) => candidate.id === id);
+      if (target === undefined) {
+        throw new UnknownStartPageError(
+          `llms.txt starts ${area.id} with "${id}", but no docs page has that id. Fix START_PAGES in docs.ts.`,
+        );
+      }
+      return `[${target.title}](${markdownUrl(id)})`;
+    });
     const sections = area.sections.map((section) => {
       const lines = sorted
         .filter((page) => page.section === section.id)
-        .map(
-          (page) =>
-            `- [${page.title}](${new URL(markdownHref(page.id), site.url)}): ${page.description}`,
-        );
+        .map((page) => `- [${page.title}](${markdownUrl(page.id)}): ${page.description}`);
       return `### ${section.label}\n\n${lines.join('\n')}`;
     });
-    return `## ${area.label}\n\n${sections.join('\n\n')}`;
+    const intro = `${AREA_AUDIENCE[area.id]}\n\nStart with: ${start.join(', ')}.`;
+    return `## ${area.label}\n\n${intro}\n\n${sections.join('\n\n')}`;
   });
   return `# ${site.name}\n\n> ${site.tagline}\n\n${areas.join('\n\n')}\n`;
 }
 
 /** llms-full.txt: every page's Markdown export, in sidebar order across areas. */
 export function llmsFull(
-  entries: readonly { page: DocPage; body: string }[],
+  entries: readonly { page: DocPage; body: string; lastUpdated?: string | undefined }[],
   repoPages: ReadonlyMap<string, string>,
 ): string {
   const exports = [...entries]
     .sort((a, b) => byNavOrder(a.page, b.page))
-    .map((entry) => toMarkdownExport(entry.page, entry.body, repoPages));
+    .map((entry) => toMarkdownExport(entry.page, entry.body, repoPages, entry.lastUpdated));
   return `# ${site.name}\n\n> ${site.tagline}\n\n${exports.join('\n')}`;
 }

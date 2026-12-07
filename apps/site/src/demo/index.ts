@@ -84,6 +84,8 @@ export {
   type RecordResult,
   record,
   recordStep,
+  redo,
+  redoLabel,
   startHistory,
   undo,
   undoLabel,
@@ -114,10 +116,22 @@ export { compactSpec, compactTitle, legendForEndLabels } from './react/pinned-ch
 export { PinnedChart, usePinnedChartHeight } from './react/pinned-chart/PinnedChart';
 export { PINNED_KEYBOARD_SETTLE_MS } from './react/pinned-chart/pinned-focus';
 export { reportDemo } from './react/report-demo';
+export { StepList, type StepListProps } from './react/StepList';
 export type { DemoDock } from './react/use-demo';
 export { PHONE_QUERY, STACKED_QUERY, WIDE_STACK_QUERY } from './react/use-media-query';
 export { useMotionGate } from './react/use-motion-gate';
 export { useStage } from './react/use-stage';
+export {
+  CHART_FAILED_TEXT,
+  type ChapterStill,
+  EDITOR_HREF,
+  INERT_HINT,
+  InertControl,
+  type InertControlProps,
+  STILLS_ATTRIBUTE,
+  WalkthroughIsland,
+  type WalkthroughIslandProps,
+} from './react/WalkthroughIsland';
 export { type DemoEntry, type DemoMeta, demoEntry } from './registry';
 export { bindField } from './state/bind-field';
 export { type DemoProjectOptions, useDemoProject } from './state/use-demo-project';

@@ -106,6 +106,37 @@ for (const path of ['/', '/docs/', '/blog/']) {
   });
 }
 
+test('a docs walkthrough hydrates and loads its hashed stills under the site policy', async ({
+  page,
+}) => {
+  const violations = await collectViolations(page);
+  const stills: { status: number; type: string | undefined; cache: string | undefined }[] = [];
+  page.on('response', (response) => {
+    if (/\/_astro\/walkthrough\/.+\.svg$/.test(new URL(response.url()).pathname)) {
+      const headers = response.headers();
+      stills.push({
+        status: response.status(),
+        type: headers['content-type'],
+        cache: headers['cache-control'],
+      });
+    }
+  });
+  const response = await page.goto('/docs/get-started/make-your-first-chart/');
+  expect(response?.status()).toBe(200);
+  const walkthrough = page.getByRole('group', { name: /^Walkthrough:/ });
+  await walkthrough.scrollIntoViewIfNeeded();
+  await expect(walkthrough.getByRole('button', { name: 'Play demo', exact: true })).toBeVisible();
+  await expect.poll(() => stills.length).toBeGreaterThan(0);
+  for (const still of stills) {
+    expect(still).toEqual({
+      status: 200,
+      type: expect.stringContaining('image/svg+xml'),
+      cache: expect.stringContaining('immutable'),
+    });
+  }
+  expect(await violations()).toEqual([]);
+});
+
 test('/app/ is the editor under its own script policy, framable by the site only and unindexed', async ({
   page,
 }) => {
@@ -193,6 +224,34 @@ for (const [from, location, final] of CALLBACKS) {
     // Workers drops a .html (its HTML handling), keeping the query.
     expect(response?.status()).toBe(200);
     expect(response?.url()).toBe(`${ORIGIN}${final}${query}`);
+  });
+}
+
+const MOVED_DOCS = [
+  ['/docs/get-started/your-first-chart/', '/docs/get-started/make-your-first-chart/'],
+  ['/docs/get-started/your-first-chart', '/docs/get-started/make-your-first-chart/'],
+  ['/docs/get-started/your-first-chart.md', '/docs/get-started/make-your-first-chart.md'],
+  ['/docs/agents/working-with-an-agent/', '/docs/agents/connect-an-agent/'],
+  ['/docs/agents/working-with-an-agent', '/docs/agents/connect-an-agent/'],
+  ['/docs/agents/working-with-an-agent.md', '/docs/agents/connect-an-agent.md'],
+] as const;
+
+for (const [from, location] of MOVED_DOCS) {
+  test(`the old docs URL ${from} moves permanently to ${location}`, async ({ page }) => {
+    const redirected = page.waitForResponse((response) => response.url() === `${ORIGIN}${from}`);
+    // A Markdown export is not a page the browser can show: its navigation ends as a download.
+    const landed = await page.goto(from).catch((error: Error) => {
+      if (!from.endsWith('.md') || !error.message.includes('Download is starting')) throw error;
+      return undefined;
+    });
+
+    const redirect = await redirected;
+    expect(redirect.status()).toBe(301);
+    expect(redirect.headers().location).toBe(location);
+    if (!from.endsWith('.md')) {
+      expect(landed?.status()).toBe(200);
+      expect(new URL(landed?.url() ?? '').pathname).toBe(location);
+    }
   });
 }
 

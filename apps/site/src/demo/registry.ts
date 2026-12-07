@@ -1,6 +1,7 @@
 /**
- * Node-safe demo metadata. Only islands listed here hydrate, and only on the
- * landing page, enforced by tests/build.test.ts. Metadata loaders stay lazy.
+ * Node-safe demo metadata. Only islands listed here hydrate: landing demos on
+ * the landing page, walkthroughs on the docs pages whose MDX names them,
+ * enforced by tests/build.test.ts. Metadata loaders stay lazy.
  */
 import type { DemoCheckpoint } from './player/script';
 
@@ -63,6 +64,12 @@ export const demoEntries: readonly DemoEntry[] = [
     kind: 'landing',
     meta: () => import('../landing/data'),
     island: 'DataDemo',
+  },
+  {
+    id: 'docs/get-started/make-your-first-chart',
+    kind: 'walkthrough',
+    island: 'FirstChart',
+    meta: async () => (await import('../docs-demos/get-started/first-chart')).meta,
   },
 ];
 

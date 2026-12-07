@@ -1,0 +1,40 @@
+---
+title: Make your first chart
+description: At the end you'll have a titled line chart of bike-share trips, saved as a PNG.
+section: get-started
+order: 2
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import FirstChart from '../../../docs-demos/get-started/FirstChart';
+
+You'll paste in a year of Austin MetroBike trips, counted by month for three kinds of pass. Press Play to watch each step, or open the [editor](/app/) and follow along.
+
+<Walkthrough demo="docs/get-started/make-your-first-chart">
+  <FirstChart client:visible />
+</Walkthrough>
+
+## What happens when you paste
+
+Open **New chart** from your charts and paste into **Your data**. Cells copied from a spreadsheet arrive as rows and columns, and the first row becomes the column headings. **Choose a file** takes CSV, TSV, XLSX and JSON files instead, up to 5 MB and 20,000 rows.
+
+When you press **Create chart**, the editor reads each column as text, a number or a date, and picks a chart that fits them. The sample has a column of months from 2023-01 to 2023-12, a **Pass** column naming the pass type, and a **Trips** column of counts. Months along the bottom and one line per pass make a line chart.
+
+The editor records that pick as one change, so **Undo** right after **Create chart** takes the chart back to a plain table. Every later change is a step of its own. Point at **Undo** to see the one it takes back, such as "Undo: change chart type to Line". **Redo**, next to it, puts back the change you just undid, until you make a new one.
+
+Your chart is saved in this browser as you work. There is no save button.
+
+## If your chart doesn't come out right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Give every column a unique, nonempty heading." | Two columns share a heading, or one has none | Fill in the first row of your table so each column has its own heading, then paste again |
+| "Add at least one data row below the headings." | Only the heading row was copied | Copy the rows under the headings too |
+| A chart type you didn't want | The editor picks from your columns, and another type may suit the story better | Open **Visualize**, then **Chart type**, and pick from **Suggested for your data** |
+| A column of numbers or dates read as text | A column reads as numbers or dates only when every filled cell does, so one cell such as "about 1,200" keeps it text | Fix that cell and paste again, or on the **Data** step open the column's menu and choose **Read as**, then **Number** or **Date** |
+| One line where you expected several | Each series needs its own row for every month, with a column naming the series, like **Pass** in the sample | Rearrange the table so it has one row per month and series, then paste it again |
+
+## Next
+
+- [Where your charts are saved](/docs/get-started/where-your-charts-are-saved/) explains how to back up what you make.
+- [Data](/docs/editor/data/) covers column types, filters and summaries.

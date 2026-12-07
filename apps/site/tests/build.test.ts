@@ -15,14 +15,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { site } from '../src/config';
-import { demoEntries } from '../src/demo/registry';
+import { docsAreas, site } from '../src/config';
+import { demoEntries, demoEntry } from '../src/demo/registry';
 import {
   agentsPortability,
   findDataTurn,
@@ -130,9 +130,9 @@ const publishedSlugs = () =>
 const DOC_PAGES = [
   'docs/get-started/introduction/index.html',
   'docs/local-mode/overview/index.html',
-  'docs/agents/working-with-an-agent/index.html',
+  'docs/agents/connect-an-agent/index.html',
   'docs/editor/publish-and-embed/index.html',
-  'docs/get-started/your-first-chart/index.html',
+  'docs/get-started/make-your-first-chart/index.html',
   'docs/get-started/where-your-charts-are-saved/index.html',
   'docs/editor/data/index.html',
   'docs/editor/public-data/index.html',
@@ -147,6 +147,36 @@ const DOC_PAGES = [
   'docs/self-hosting/docker/index.html',
   'docs/self-hosting/static-build/index.html',
 ];
+
+/**
+ * The component file names of the `astro-island` elements on a built page, in document order.
+ * Read from `component-url`, not `opts.name`: Astro names an island after the JSX tag that
+ * rendered it, which is a local alias when a wrapper picks the island from a lookup.
+ */
+const hydratedIslands = (file: string) =>
+  [...page('dist', file).querySelectorAll('astro-island')].map(
+    (island) =>
+      // A built island is /_astro/<Component>.<hash>.js.
+      basename(island.getAttribute('component-url') ?? '').split('.')[0],
+  );
+
+/** The MDX source of the docs page built at `dist/<file>` (`docs/<id>/index.html`), or '' for a repo doc, which is plain Markdown. */
+function docsSource(file: string): string {
+  const id = file.replace(/^docs\//, '').replace(/\/index\.html$/, '');
+  const mdx = join('src/content/docs', `${id}.mdx`);
+  return existsSync(mdx) ? readFileSync(mdx, 'utf8') : '';
+}
+
+/**
+ * The sorted, distinct islands of the demos a page's `<Walkthrough demo="...">` tags
+ * name, mapped through the registry.
+ */
+function walkthroughIslands(source: string): string[] {
+  const ids = [...source.matchAll(/<Walkthrough\b[^>]*?\bdemo=(?:"([^"]+)"|'([^']+)')/g)].map(
+    (match) => match[1] ?? match[2] ?? '',
+  );
+  return [...new Set(ids.map((id) => demoEntry(id).island))].sort();
+}
 
 /** An element's text with whitespace collapsed and curly quotes made straight, as Markdown writes them. */
 const textOf = (element: Element | null) => plain(element?.textContent ?? '');
@@ -225,7 +255,7 @@ describe('docs from the repository', () => {
   });
 
   it('rewrites a link to a published doc to its page, and others to the file on GitHub', () => {
-    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const agents = page('dist', 'docs/agents/connect-an-agent/index.html');
     const hrefs = [...agents.querySelectorAll('article .docs-prose a[href]')].map((a) =>
       a.getAttribute('href'),
     );
@@ -288,10 +318,10 @@ describe('docs from the repository', () => {
   });
 
   it("nests the current page's headings under its link in the sidebar, and has no right rail", () => {
-    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const agents = page('dist', 'docs/agents/connect-an-agent/index.html');
     const nav = agents.querySelector('nav[aria-label="Docs"]');
     const current = nav?.querySelector('a[aria-current="page"]');
-    expect(current?.getAttribute('href')).toBe('/docs/agents/working-with-an-agent/');
+    expect(current?.getAttribute('href')).toBe('/docs/agents/connect-an-agent/');
     const outline = [...(current?.parentElement?.querySelectorAll('[data-toc] a') ?? [])].map((a) =>
       a.textContent?.trim(),
     );
@@ -302,6 +332,97 @@ describe('docs from the repository', () => {
     expect(outline.slice(0, headings.length)).toEqual(headings);
     expect(nav?.querySelectorAll('[data-toc]')).toHaveLength(1);
     expect(agents.querySelector('nav[aria-label="On this page"]')).toBeNull();
+  });
+});
+
+describe('docs layout', () => {
+  const links = (heading: Element | null | undefined) =>
+    [...(heading?.closest('section')?.querySelectorAll('li > a') ?? [])].map((a) =>
+      a.getAttribute('href'),
+    );
+
+  it('opens the docs home with the Use and Run tracks and their first pages, then Reference', () => {
+    const home = page('dist', 'docs/index.html');
+    const headings = [...home.querySelectorAll('main h2')];
+    expect(headings.map((h2) => h2.textContent?.trim())).toEqual([
+      'Use OpenStudio',
+      'Run OpenStudio',
+      'Reference',
+    ]);
+    const [use, run, reference] = headings;
+    expect(use?.nextElementSibling?.tagName).toBe('P');
+    expect(run?.nextElementSibling?.tagName).toBe('P');
+    expect(links(use)).toEqual([
+      '/docs/get-started/introduction/',
+      '/docs/get-started/make-your-first-chart/',
+      '/docs/get-started/where-your-charts-are-saved/',
+    ]);
+    expect(links(run)).toEqual([
+      '/docs/self-hosting/static-build/',
+      '/docs/self-hosting/docker/',
+      '/docs/local-mode/overview/',
+    ]);
+    expect(links(reference)).toEqual([
+      '/docs/chart-types/list/',
+      '/docs/operations/list/',
+      '/docs/project-format/studio-json/',
+    ]);
+    expect(home.querySelectorAll('main img, main svg')).toHaveLength(0);
+  });
+
+  it('lists only sections that have pages in the sidebar and the area switcher', () => {
+    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const sections = [...doc.querySelectorAll('nav[aria-label="Docs"] > div > p')].map((p) =>
+      p.textContent?.trim(),
+    );
+    expect(sections).toEqual(['Get started', 'The editor (being rewritten)']);
+    const switcher = [...doc.querySelectorAll('nav[aria-label="Docs areas"] a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(switcher).toEqual(['Use OpenStudio', 'Run OpenStudio', 'Reference']);
+  });
+
+  it('keeps the transitional editor section only while it has pages', () => {
+    const editorPages = htmlFiles('dist').filter((file) =>
+      /^docs\/editor\/[^/]+\/index\.html$/.test(file),
+    );
+    const listed = docsAreas.some((area) =>
+      area.sections.some((section) => section.id === 'editor'),
+    );
+    expect(listed && editorPages.length === 0, 'delete the editor section from docsAreas').toBe(
+      false,
+    );
+  });
+
+  it('shows "Last updated" from the frontmatter date, under the article and outside the search index', () => {
+    const doc = page('dist', 'docs/get-started/introduction/index.html');
+    const line = doc.querySelector('article [data-last-updated]');
+    const committed = spawnSync(
+      'git',
+      ['log', '-1', '--format=%cs', '--', 'src/content/docs/get-started/introduction.mdx'],
+      { encoding: 'utf8' },
+    ).stdout.trim();
+    expect(
+      committed,
+      'the frontmatter date must differ from the git date to prove it wins',
+    ).not.toBe('2026-12-03');
+    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-03');
+    expect(line?.hasAttribute('data-pagefind-ignore')).toBe(true);
+  });
+
+  it('shows the last commit date for a page with no frontmatter date, and leaves the line out of a shallow clone', () => {
+    const source = 'src/content/docs/chart-types/list.mdx';
+    const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], {
+      encoding: 'utf8',
+    });
+    const committed = spawnSync('git', ['log', '-1', '--format=%cs', '--', source], {
+      encoding: 'utf8',
+    });
+    const expected = shallow.stdout.trim() === 'true' ? undefined : committed.stdout.trim();
+    const line = page('dist', 'docs/chart-types/list/index.html').querySelector(
+      'article [data-last-updated]',
+    );
+    expect(line?.textContent?.trim()).toBe(expected ? `Last updated ${expected}` : undefined);
   });
 });
 
@@ -387,17 +508,58 @@ describe('the whole site', () => {
     ).toEqual([]);
   });
 
-  it('hydrates exactly the registered islands, and only on the landing page', () => {
-    const islands = (file: string) =>
-      [...page('dist', file).querySelectorAll('astro-island')].map(
-        (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
-      );
-    expect([...new Set(islands('index.html'))].sort()).toEqual(
-      demoEntries.map((entry) => entry.island).sort(),
+  it('hydrates only islands the demo registry names', () => {
+    const registered = new Set(demoEntries.map((entry) => entry.island));
+    const unregistered = htmlFiles('dist').flatMap((file) =>
+      hydratedIslands(file)
+        .filter((island) => !registered.has(island))
+        .map((island) => `${file}: ${island}`),
     );
+    expect(unregistered).toEqual([]);
+  });
+
+  it('hydrates every landing demo on the landing page, and no island off the landing page and docs pages', () => {
+    expect([...new Set(hydratedIslands('index.html'))].sort()).toEqual(
+      demoEntries
+        .filter((entry) => entry.kind !== 'walkthrough')
+        .map((entry) => entry.island)
+        .sort(),
+    );
+    const elsewhere = htmlFiles('dist').filter(
+      (file) => file !== 'index.html' && !file.startsWith('docs/'),
+    );
+    expect(elsewhere.length).toBeGreaterThan(0);
     expect(
-      htmlFiles('dist').filter((file) => file !== 'index.html' && islands(file).length > 0),
+      elsewhere.flatMap((file) => hydratedIslands(file).map((island) => `${file}: ${island}`)),
     ).toEqual([]);
+  });
+
+  it('hydrates on a docs page exactly the islands its Walkthroughs name', () => {
+    const docsPages = htmlFiles('dist').filter(
+      (file) =>
+        file.startsWith('docs/') && file.endsWith('/index.html') && file !== 'docs/index.html',
+    );
+    const mismatches = docsPages.flatMap((file) => {
+      const expected = walkthroughIslands(docsSource(file));
+      const actual = [...new Set(hydratedIslands(file))].sort();
+      return JSON.stringify(actual) === JSON.stringify(expected)
+        ? []
+        : [`${file}: hydrates [${actual}], its MDX names [${expected}]`];
+    });
+    expect(docsPages.length).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
+  });
+
+  it('reads the islands a page names from its Walkthrough tags, whatever the quotes or line breaks', () => {
+    const source = [
+      '<Walkthrough demo="landing/refine" />',
+      "<Walkthrough\n  title='x'\n  demo='landing/tables'\n/>",
+      '<WalkthroughNote demo="landing/data" />',
+    ].join('\n\n');
+    expect(walkthroughIslands(source)).toEqual(['RefineDemo', 'TablesDemo']);
+    expect(() => walkthroughIslands('<Walkthrough demo="docs/nowhere" />')).toThrow(
+      'There is no demo named "docs/nowhere".',
+    );
   });
 
   it('links Docs, Blog and GitHub in the header, and the editor from its outlined button', () => {

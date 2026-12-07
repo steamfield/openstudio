@@ -1,0 +1,264 @@
+/*
+ * A docs walkthrough, per the DocsWalkthrough board: a square hairline frame
+ * with no fill or shadow, the chart on the left and the editor-look panel on
+ * the right behind a strong rule (chart first when stacked), the control bar
+ * under both behind a hairline, and the step list under the frame. Only Play
+ * is the filled primary. The current step is ink at weight 600, done steps
+ * secondary ink, upcoming steps muted; accent appears only on focus.
+ *
+ * Before the island hydrates, Walkthrough.astro's final still and plain
+ * caption list stand in. They share the wrapper's grid with the island, which
+ * spans both rows laid out but invisible, so the box is the island's height
+ * from the first paint and hydrating moves nothing below it. The island stays
+ * visibility-hidden, not display-none, because `client:visible` watches it
+ * for intersection. Without JavaScript the island leaves the layout and the
+ * stand-ins are the whole box. Walkthrough.astro sets --walkthrough-still-narrow
+ * and -wide to the tallest still at each width, and the island holds its panel
+ * at the tallest chapter's height, so moving between chapters never moves the page.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .walkthrough {
+    @apply my-10 grid grid-cols-1 grid-rows-[auto_1fr];
+  }
+
+  /* Pagefind's boundary, not a box: its parts sit in the wrapper's grid. */
+  .walkthrough-region {
+    @apply contents;
+  }
+
+  /* The frame's columns, so the still draws at the chart column's width and height. */
+  .walkthrough-fallback {
+    @apply col-start-1 row-start-1 self-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
+  }
+
+  .walkthrough-captions {
+    @apply col-start-1 row-start-2 self-start;
+  }
+
+  .walkthrough-island {
+    @apply col-start-1 row-span-2 row-start-1;
+  }
+
+  .walkthrough-island:not([data-hydrated]) {
+    @apply invisible;
+  }
+
+  @media (scripting: none) {
+    .walkthrough-island {
+      @apply hidden;
+    }
+  }
+
+  .walkthrough:has(.walkthrough-island[data-hydrated])
+    :is(.walkthrough-fallback, .walkthrough-captions) {
+    @apply hidden;
+  }
+
+  .walkthrough-island {
+    @apply relative m-0 min-w-0 border-0 p-0;
+  }
+
+  .walkthrough-frame,
+  .walkthrough-fallback {
+    @apply border-line bg-canvas rounded-none border;
+  }
+
+  .walkthrough-frame {
+    @apply grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
+  }
+
+  .walkthrough-chart,
+  .walkthrough-fallback {
+    @apply grid min-h-(--walkthrough-still-narrow,auto) min-w-0 p-6 sm:min-h-(--walkthrough-still-wide,auto);
+  }
+
+  /* The live chart and the still share one cell; the hidden live chart keeps its size for OpenChart. */
+  .walkthrough-chart > * {
+    @apply col-start-1 row-start-1 min-w-0;
+  }
+
+  .walkthrough-live[data-hidden] {
+    @apply invisible;
+  }
+
+  /* No wider than drawn, so the still is never taller than the room reserved for it. */
+  .walkthrough-still img,
+  .walkthrough-fallback img {
+    @apply block h-auto max-w-full sm:max-w-(--walkthrough-still-wide-width,100%);
+  }
+
+  /* Back and Next take Play's 44px touch height, so the bar's height doesn't change when Play appears. */
+  @media (pointer: coarse) {
+    .walkthrough-bar .btn {
+      @apply h-control-touch;
+    }
+  }
+
+  /* Held at the tallest chapter's height (WalkthroughIsland measures it), so a chapter change never moves the page. */
+  .walkthrough-panel {
+    @apply border-line-strong flex min-h-(--walkthrough-panel-height,auto) min-w-0 flex-col gap-5 border-t p-6 lg:border-t-0 lg:border-l;
+  }
+
+  /* While the island measures its chapters the frame keeps its height and the panel takes its own. */
+  .walkthrough-island[data-measuring] .walkthrough-frame {
+    @apply h-(--walkthrough-frame-height) overflow-hidden;
+  }
+
+  .walkthrough-island[data-measuring] .walkthrough-panel {
+    @apply self-start;
+  }
+
+  /* A chapter's result is not where the script starts, so the pointer placed there stays hidden. */
+  .walkthrough-island[data-result] .demo-pointer {
+    @apply hidden;
+  }
+
+  /* The island's editor-look panel sits in the frame's panel column, which draws the rule. */
+  .walkthrough-panel .demo-panel {
+    @apply m-0 flex min-w-0 flex-col gap-4 border-0 p-0;
+  }
+
+  .walkthrough-panel a {
+    @apply text-ink-2 text-ui transition-chrome hover:text-ink no-underline;
+  }
+
+  /* The editor's step links and Visualize tabs: a row on a hairline, the current one ink over an ink rule. */
+  .walkthrough-panel .demo-tabs {
+    @apply border-line flex flex-wrap gap-x-5 border-b;
+  }
+
+  .walkthrough-panel .demo-tabs > :is(a, button) {
+    @apply text-ink-2 text-ui -mb-px border-b-2 border-transparent pb-2;
+  }
+
+  .walkthrough-panel .demo-tabs > :is([aria-current="step"], [aria-selected="true"]) {
+    @apply text-ink border-ink;
+  }
+
+  .walkthrough-panel [role="tabpanel"] {
+    @apply flex flex-col gap-4;
+  }
+
+  .walkthrough-panel h3 {
+    @apply text-ink text-ui m-0 font-semibold;
+  }
+
+  .walkthrough-section {
+    @apply text-ink text-ui flex items-baseline gap-2 text-left font-semibold;
+  }
+
+  .walkthrough-toolbar {
+    @apply flex justify-end gap-1;
+  }
+
+  .walkthrough-bar {
+    @apply border-line flex flex-wrap items-center gap-3 border-t px-4 py-3 lg:col-span-2;
+  }
+
+  .walkthrough-bar .btn[aria-disabled="true"] {
+    @apply bg-panel text-muted border-line cursor-default;
+  }
+
+  .walkthrough-play[aria-label="Play demo"] {
+    @apply bg-ink text-canvas border-ink hover:bg-ink-2 hover:border-ink-2 hover:text-canvas;
+  }
+
+  .walkthrough-count {
+    @apply text-ink-2 text-caption px-2;
+  }
+
+  .walkthrough-failed {
+    @apply text-ink-2 text-caption m-0;
+  }
+
+  .walkthrough-editor {
+    @apply text-ink text-ui transition-chrome underline underline-offset-4 hover:text-accent max-sm:basis-full sm:ml-auto;
+  }
+
+  .walkthrough-editor[data-emphasis] {
+    @apply font-semibold;
+  }
+
+  .walkthrough-steps,
+  .walkthrough-captions {
+    @apply text-ui leading-body mt-5 flex list-decimal flex-col gap-2 pl-6;
+  }
+
+  .walkthrough-steps li {
+    @apply text-muted pl-1;
+  }
+
+  .walkthrough-steps li[data-step="done"] {
+    @apply text-ink-2;
+  }
+
+  .walkthrough-steps li[data-step="current"] {
+    @apply text-ink font-semibold;
+  }
+
+  .walkthrough-step {
+    @apply cursor-pointer text-left;
+    font: inherit;
+    color: inherit;
+  }
+
+  .walkthrough-captions {
+    @apply text-ink-2;
+  }
+
+  .walkthrough-announcer {
+    @apply sr-only;
+  }
+
+  /* An inert control keeps its real look: no hover change, a default cursor and the hint. */
+  .walkthrough-inert {
+    @apply relative inline-flex;
+  }
+
+  .walkthrough-inert > [aria-disabled="true"] {
+    @apply cursor-default hover:bg-canvas;
+  }
+
+  /* W1's editor Undo: an icon button whose tooltip names the change, as the editor's does. */
+  .walkthrough-history {
+    @apply relative inline-flex;
+  }
+
+  .walkthrough-history-button {
+    @apply text-ink hover:bg-panel transition-chrome inline-flex size-8 items-center justify-center rounded-xs disabled:text-muted disabled:hover:bg-transparent;
+  }
+
+  .walkthrough-history-button svg {
+    @apply size-4;
+  }
+
+  .walkthrough-history > .walkthrough-tooltip {
+    @apply right-0 left-auto;
+  }
+
+  .walkthrough-history:is(:hover, :focus-within, :has([data-demo-pressed])) > .walkthrough-tooltip {
+    @apply block;
+  }
+
+  .walkthrough-tooltip {
+    @apply bg-ink text-canvas text-caption pointer-events-none absolute top-full left-0 z-10 mt-1 hidden px-2 py-1 whitespace-nowrap;
+  }
+
+  .walkthrough-inert:is(:hover, :focus-within) > .walkthrough-tooltip {
+    @apply block;
+  }
+}
+
+/*
+ * Unlayered, as the docs prose rules they undo are (global.css `.prose a` and
+ * `.prose h3` ignore `not-prose`), so the editor lookalike keeps the editor's look.
+ */
+.walkthrough-panel a {
+  @apply no-underline;
+}
+
+.walkthrough-panel h3 {
+  @apply text-ui mt-0;
+}

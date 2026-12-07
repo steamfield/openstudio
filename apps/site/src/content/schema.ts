@@ -19,6 +19,8 @@ export const docSchema = z.object({
   order: z.number().default(100),
   /** Shorter label for the sidebar and pager. */
   sidebarLabel: z.string().trim().min(1).optional(),
+  /** When the page last changed; wins over the git date shown as "Last updated". */
+  updated: z.coerce.date().optional(),
 });
 
 /** Frontmatter for a published docs/*.md file: `slug` replaces the file name in the URL. */

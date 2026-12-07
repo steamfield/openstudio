@@ -27,16 +27,16 @@ These come from the same core functions the editor uses: `operations[name].label
 
 ### W1 Make your first chart (tutorial; `get-started/make-your-first-chart`)
 
-Starts on New chart with an empty box. Uses a made-up sample: monthly visitors to three city parks. Seven chapters.
+Starts on New chart with an empty box. Uses real data: Austin MetroBike trips per month in 2023 by pass type (Monthly, Annual, Student pass; City of Austin open data, public domain, via OpenData `austin/metrobike-trips`). The story series is Student pass. Seven chapters.
 
 | # | Caption | Targets | Operation, Undo label |
 | --- | --- | --- | --- |
 | 1 | Open **New chart** from your charts. | `link "New chart"` | none |
-| 2 | Paste your table into the box. A spreadsheet's cells paste as a table. | `textbox "Your data"` (`paste` step) | none |
+| 2 | Paste your table into the box. | `textbox "Your data"` (`paste` step) | none |
 | 3 | Press **Create chart**. The editor reads your columns and picks a chart, here a line chart. | `button "Create chart"` | `chartType.applyFirstSuggestion`: `Change chart type to Line` |
 | 4 | Go to **Visualize**, then **Annotate**, and give the chart a title that says what it shows. | `link "Visualize"`, `tab "Annotate"`, `textbox "Title"` | `text.set`: `Set the title to “…”` |
-| 5 | Open **Refine** › **Colors**, choose **Highlight**, and tick the park the story is about. | `tab "Refine"`, `button /^Colors/`, radio `Highlight` in `radiogroup "Color mode"`, `checkbox "Highlight <park>"` | `colors.setHighlight`: choosing Highlight mode highlights the first series (`Highlight <first>`, `W/steps/visualize/refine/HighlightRows.tsx:193`); the checkboxes appear only after that (`:200`). The story's park is not the sample's first series, so ticking it gives `Highlight 2 series` |
-| 6 | Press **Undo** to take a change back. The button names the change it will undo. | `button /^Undo\b/` | (undoes chapter 5) |
+| 5 | Open **Refine** and choose **Highlight** under **Colors**. It starts on **Monthly pass**, so tick **Student pass** and untick **Monthly pass**. | `tab "Refine"`, `button /^Colors/`, radio `Highlight` in `radiogroup "Color mode"`, `checkbox "Highlight Student pass"`, `checkbox "Highlight Monthly pass"` | `colors.setHighlight` three times: choosing Highlight mode highlights the first series (`Highlight Monthly pass`, `W/steps/visualize/refine/HighlightRows.tsx`, `ColorModeControls`); the checkboxes appear only after that. Ticking Student pass gives `Highlight 2 series`; unticking Monthly pass gives `Highlight Student pass`, so the chart highlights the series its title names |
+| 6 | Press **Undo** to take back the last change, then **Redo** to put it back. Point at either to see the change. | `button "Undo"`, `button "Redo"` (`W/editor/HistoryButtons.tsx`; tooltips `Undo: highlight Student pass`, then `Redo: highlight Student pass`) | none net: Undo takes back `Highlight Student pass` (Undo then names `Highlight 2 series`), Redo puts it back; the chart ends highlighting Student pass only |
 | 7 | Go to **Publish** and press **Export image** to save a PNG. | `link "Publish"`, `button "Export image"` | none (image export is editor state; the click is cancelled before any download, per the landing's rule) |
 
 ### W2 Paste a table (`add-data/paste-a-table`)

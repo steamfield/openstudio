@@ -1,7 +1,8 @@
 /**
  * The demos' undo history: each change is one step labelled by its
  * operation, Undo walks them back in order, and a refused change leaves the
- * history alone and passes the operation's message on as is.
+ * history alone and passes the operation's message on as is. Redo puts back
+ * what Undo took, newest undo first, until a new change clears it.
  */
 import { describe, expect, it } from 'vitest';
 import { demoContext, type OperationCall, sampleProject } from '../../lib/studio-demo';
@@ -10,6 +11,8 @@ import {
   playCalls,
   record,
   recordStep,
+  redo,
+  redoLabel,
   startHistory,
   undo,
   undoLabel,
@@ -43,6 +46,29 @@ describe('a demo history', () => {
       sampleTitle,
     ]);
     expect(undo(undo(undo(played)))).toEqual(undo(undo(played)));
+  });
+
+  it('redoes what Undo took back, newest first, and a new change clears it', () => {
+    const context = demoContext('test');
+    const played = playCalls(
+      sampleProject('composition'),
+      [retitle('First'), retitle('Second')],
+      context,
+    );
+    const undone = undo(undo(played));
+    const steps = [undone, redo(undone), redo(redo(undone))];
+    expect(steps.map((step) => [titleOf(step), undoLabel(step), redoLabel(step)])).toEqual([
+      [titleOf(startHistory(sampleProject('composition'))), null, 'Set the title to “First”'],
+      ['First', 'Set the title to “First”', 'Set the title to “Second”'],
+      ['Second', 'Set the title to “Second”', null],
+    ]);
+    expect(redo(steps[2])).toBe(steps[2]);
+    const changed = recordStep(undo(played), retitle('Third'), context);
+    expect([titleOf(changed), undoLabel(changed), redoLabel(changed)]).toEqual([
+      'Third',
+      'Set the title to “Third”',
+      null,
+    ]);
   });
 
   it("keeps the history and returns the operation's message when a change is refused", () => {

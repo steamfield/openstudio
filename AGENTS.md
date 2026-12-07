@@ -53,3 +53,4 @@ These hold across the code. A change that touches one of them covers every path 
 - A changed operation's test asserts the exact undo label.
 - UI changes follow `DESIGN.md`; its "Do not" rows not checked by `design-rules` are checked by eye in review.
 - No new `.skip`, `.only`, `biome-ignore` or `@ts-expect-error`, and no shorter wait than the 5 s default.
+- An editor change that fails `e2e/docs-demo-labels.spec.ts` updates the demo's script or lookalike in the same PR.

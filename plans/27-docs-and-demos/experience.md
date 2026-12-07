@@ -13,8 +13,8 @@ At 1024px and wider:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐  hairline frame
-│  [editor-look panel]           │  [live chart]               │
-│   tabs, fields, Undo ·········│                              │
+│  [live chart]                  │  [editor-look panel]        │
+│                                │   tabs, fields, Undo        │
 │                                │                              │
 ├──────────────────────────────────────────────────────────────┤  hairline
 │  ▶ Play    1 of 6   Back  Next                 Open in the editor │  control bar
@@ -24,17 +24,17 @@ At 1024px and wider:
   3. ...
 ```
 
-Below 1024px the panel stacks above the chart. Below 640px, or on a coarse pointer, the step list sits under the control bar, and the frame shows the current chapter's still instead of a live chart until the reader presses Play.
+The chart sits left of the panel, as in the editor and the landing demos. Below 1024px the chart stacks above the panel. The step list sits under the frame at every width. Below 640px, or on a coarse pointer, the frame shows the current chapter's still instead of a live chart until the reader presses Play. Over 90 percent of docs readers are on desktop or are agents, so the phone layout must work but stays simple.
 
 | Part | Content | Rules |
 | --- | --- | --- |
-| Frame | The editor lookalike and the live chart, at the editor's proportions | Hairline border, no fill, no shadow, 2px radius (the agents demo's frame). Height is reserved from the tallest chapter still, so nothing below it moves |
+| Frame | The editor lookalike and the live chart, at the editor's proportions | Hairline border, no fill, no shadow, square corners (the agents demo's frame). Height is reserved from the tallest chapter still, so nothing below it moves |
 | Panel | `editor-look/` components showing the part of the editor the chapter uses | Labels are the editor's exact labels ([walkthrough-catalog.md](walkthrough-catalog.md)). Controls the script doesn't use are inert (see Taking over) |
 | Chart | The real chart, drawn by `mountVisualization` from the demo's project | Never tweened or overlaid by the site (`DESIGN.md` rule 6) |
 | Pointer | The landing's GSAP cursor and press ring | Fine pointers only |
 | Undo label | The panel's Undo button, with the label core returns ("Undo: Change chart type to Bar") | The operation's `label()` as core returns it, the landing's form today. The editor's tooltip lowercases the first letter ("Undo: change chart type to Bar"); the demos keep the capital, because it is the button's visible name and the landing's tests assert it |
-| Control bar | Play/Pause/Replay (`DemoControl`), "N of M", Back, Next, "Open in the editor" | One primary action: Play. "Open in the editor" is a text link to `/app/` (same origin), opening in the same tab |
-| Step list | An `<ol>` of chapter captions; each item is a button | Current item: ink color and weight 600, `aria-current="step"`. Done items: secondary ink. No accent rule, no left border, no checkmarks |
+| Control bar | Play/Pause/Replay (`DemoControl`), "N of M", Back, Next, "Open in the editor" | One primary action: Play, the only filled button; Pause, Replay, Back and Next are secondary. After a chart failure the failure note takes Play's place. "Open in the editor" is a text link to `/app/` (same origin), opening in the same tab |
+| Step list | An `<ol>` of chapter captions; each item is a button | Current item: ink color and weight 600, `aria-current="step"`. Done items: secondary ink. Upcoming items: muted ink. No accent rule, no left border, no checkmarks |
 
 ### States
 

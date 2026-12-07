@@ -21,6 +21,13 @@ const port = Number(process.env.STUDIO_TEST_PORT || 6008);
 const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
 const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
 
+/**
+ * The built docs site, served beside the editor so the docs drift check can capture a walkthrough
+ * next to the editor. Specs read its origin from STUDIO_SITE_ORIGIN.
+ */
+const sitePort = port + 1000;
+process.env.STUDIO_SITE_ORIGIN = `http://127.0.0.1:${sitePort}`;
+
 const requestedProjects = process.argv.flatMap((arg, index, args) =>
   arg === '--project' ? [args[index + 1]] : arg.startsWith('--project=') ? [arg.slice(10)] : [],
 );
@@ -86,7 +93,16 @@ export default {
   // Local globalSetup builds run-owned assets; it needs no static listener, even under a base path.
   webServer: localOnly
     ? undefined
-    : {
+    : [
+        {
+          // Astro builds in about ten seconds; preview serves dist/ the way a static host does.
+          command: `cd apps/site && bunx --no-install astro build && bunx --no-install astro preview --host 127.0.0.1 --port ${sitePort} --ignore-lock`,
+          url: process.env.STUDIO_SITE_ORIGIN,
+          reuseExistingServer: false,
+          gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+          timeout: 120_000,
+        },
+        {
         command: `set -eu
 if [ -n "\${STUDIO_TEST_DIST_OWNED:-}" ]; then
   trap 'rm -rf "$STUDIO_TEST_DIST_OWNED"' EXIT
@@ -106,5 +122,6 @@ node scripts/serve-dist.mjs`,
         reuseExistingServer: false,
         gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
         timeout: 120_000,
-      },
+        },
+      ],
 } satisfies Config<ProjectOptions, PlaywrightWorkerOptions>;

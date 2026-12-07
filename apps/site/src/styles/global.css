@@ -340,11 +340,13 @@ h1 {
 }
 
 /* Click to copy, once site.ts has marked the article. */
-[data-copy-inline] :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code)) {
+[data-copy-inline]
+  :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code, .not-prose code)) {
   @apply transition-chrome relative cursor-copy;
 }
 
-[data-copy-inline] :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code)):hover {
+[data-copy-inline]
+  :where(code):not(:where(pre code, a code, h2 code, h3 code, h4 code, .not-prose code)):hover {
   border-color: var(--color-line-strong);
 }
 

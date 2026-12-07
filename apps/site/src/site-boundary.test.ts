@@ -49,7 +49,11 @@ function crossings(file: string, text: string): string[] {
 }
 
 /** Modules that run only at build time (they read files and render with Node-only code), so no island may reach them. */
-const BUILD_ONLY = ['src/lib/studio-export.ts', 'src/components/landing/themes/theme-renders.ts'];
+const BUILD_ONLY = [
+  'src/lib/studio-export.ts',
+  'src/components/landing/themes/theme-renders.ts',
+  'src/lib/walkthrough-stills.ts',
+];
 
 /** The site files `file` imports by relative path, resolved against `sources` (site-relative path to text). */
 function localImports(file: string, sources: ReadonlyMap<string, string>): string[] {
@@ -87,15 +91,33 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
     });
 }
 
+/** Player and state modules that drive the page (DOM, timers on elements); the build reads metadata in Node, so metadata never imports them. */
+const DOM_ONLY = [
+  'src/demo/player/controller.ts',
+  'src/demo/player/cursor.ts',
+  'src/demo/player/perform-step.ts',
+  'src/demo/player/resolve-target.ts',
+  'src/demo/player/run-script.ts',
+  'src/demo/player/stage.ts',
+  'src/demo/state/bind-field.ts',
+];
+
 /** Pure authoring metadata is read by the build without a browser or a React island. */
 function isMetadata(file: string): boolean {
   return (
     !/\.test\.ts$/.test(file) &&
     (/^src\/landing\/[^/]+\.ts$/.test(file) ||
       /^src\/docs-demos\/.*\.ts$/.test(file) ||
+      /^src\/test\/docs-demo-[\w-]+\.ts$/.test(file) ||
       file === 'src/demo/test/fixture/meta.ts')
   );
 }
+
+/**
+ * Metadata entries that run the real operations, so they reach `@openstudio/mount` through the
+ * seam's `studio-demo.ts` re-export; a mount import anywhere else on their path still fails.
+ */
+const RUNS_OPERATIONS = ['src/test/docs-demo-project.ts'];
 
 /** Runtime imports only: erased type imports cannot introduce a renderer dependency. */
 function runtimeImports(file: string, text: string): string[] {
@@ -141,10 +163,16 @@ function metadataCrossings(sources: ReadonlyMap<string, string>): string[] {
             `${target}/index.tsx`,
           ].find((candidate) => sources.has(candidate)) ?? target;
         const next = [...chain, resolved];
+        const viaSeam =
+          RUNS_OPERATIONS.includes(entry) &&
+          resolved === '@openstudio/mount' &&
+          file === 'src/lib/studio-demo.ts';
+        if (viaSeam) continue;
         if (
           /^(?:react|react-dom|gsap|@openstudio\/mount)(?:\/|$)/.test(resolved) ||
           /\.(?:tsx|css)$/.test(resolved) ||
-          resolved.startsWith('src/demo/react/')
+          resolved.startsWith('src/demo/react/') ||
+          DOM_ONLY.includes(resolved)
         )
           failures.push(next.join(' → '));
         else if (sources.has(resolved)) walk(resolved, next);
@@ -231,6 +259,42 @@ describe('site boundary', () => {
         .map((file) => [path.relative(SITE, file), readFileSync(file, 'utf8')]),
     );
     expect(metadataCrossings(sources)).toEqual([]);
+  });
+
+  it('keeps docs-demos metadata modules free of React, GSAP and DOM-only modules, and leaves their islands alone', () => {
+    const sources = new Map([
+      [
+        'src/docs-demos/get-started/first-chart.ts',
+        "import { meta } from './steps'; import './first-chart.css';",
+      ],
+      [
+        'src/docs-demos/get-started/steps.ts',
+        "import { useState } from 'react'; import gsap from 'gsap';",
+      ],
+      [
+        'src/docs-demos/get-started/clean.ts',
+        "import type { ReactNode } from 'react'; import { chapter } from '../../demo/player/script';",
+      ],
+      ['src/demo/player/script.ts', ''],
+      [
+        'src/docs-demos/get-started/drives-page.ts',
+        "import { createController } from '../../demo/player/controller';",
+      ],
+      ['src/demo/player/controller.ts', ''],
+      ['src/docs-demos/get-started/FirstChart.tsx', "import { useState } from 'react';"],
+      [
+        'src/docs-demos/get-started/first-chart.browser.test.tsx',
+        "import { render } from 'react';",
+      ],
+    ]);
+    expect(metadataCrossings(sources)).toEqual([
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/first-chart.css',
+      'src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/drives-page.ts → src/demo/player/controller.ts',
+    ]);
   });
 
   it('names runtime dependency chains and ignores erased type imports and exports', () => {
