@@ -5,18 +5,20 @@
  */
 
 import { playCalls } from '../demo/state/demo-history';
-import { start } from '../docs-demos/get-started/first-chart-project';
 import { titleOf } from '../lib/studio-data';
 import { demoContext, type OperationCall, type StudioProject } from '../lib/studio-demo';
 
 /**
- * W1's project after `calls`, run in order from its start project, and the title the library shows for it.
+ * A walkthrough's project after `calls`, run in order from its start project, and the title the library shows for it.
  * @throws {DemoScriptError} When an operation refuses.
  */
-export function projectAtCalls(calls: readonly OperationCall[]): {
+export function projectAtCalls(
+  start: StudioProject,
+  calls: readonly OperationCall[],
+): {
   project: StudioProject;
   title: string;
 } {
-  const { project } = playCalls(start(), calls, demoContext('drift'));
+  const { project } = playCalls(start, calls, demoContext('drift'));
   return { project, title: titleOf(project) };
 }
