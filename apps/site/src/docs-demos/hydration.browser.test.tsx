@@ -7,10 +7,15 @@ import FindPublicData from './add-data/find-public-data/FindPublicData';
 import PasteATable from './add-data/paste-a-table/PasteATable';
 import ShapeYourData from './add-data/shape-your-data/ShapeYourData';
 import UploadAFile from './add-data/upload-a-file/UploadAFile';
+import AskTheAssistant from './assistant/ask-the-assistant/AskTheAssistant';
 import FirstChart from './get-started/FirstChart';
 import AxesLabelsSorting from './make-the-chart/axes-labels-sorting/AxesLabelsSorting';
+import HighlightAndColor from './make-the-chart/highlight-and-color/HighlightAndColor';
 import NotesAndText from './make-the-chart/notes-and-text/NotesAndText';
 import Tables from './make-the-chart/tables/Tables';
+import EmbedOnYourSite from './share/embed-on-your-site/EmbedOnYourSite';
+import ExportAnImage from './share/export-an-image/ExportAnImage';
+import UseATheme from './style/use-a-theme/UseATheme';
 import '../styles/global.css';
 
 const ISLANDS = [
@@ -23,6 +28,11 @@ const ISLANDS = [
   AxesLabelsSorting,
   NotesAndText,
   Tables,
+  AskTheAssistant,
+  EmbedOnYourSite,
+  ExportAnImage,
+  UseATheme,
+  HighlightAndColor,
 ];
 
 // Hydration is the boundary: the server frame must hold the live renderer's room.

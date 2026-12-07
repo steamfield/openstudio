@@ -47,7 +47,7 @@ export function colorsOf(project: StudioProject) {
   };
 }
 
-export function stillAlt(project: StudioProject): string {
+export function chartDescription(project: StudioProject): string {
   const { highlighted, palette } = colorsOf(project);
   return `World energy mix by source, 2015 to 2022; ${
     highlighted.length

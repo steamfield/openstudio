@@ -2,46 +2,18 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import HighlightAndColor from './HighlightAndColor';
-import {
-  HIGHLIGHT_END_CALLS,
-  HIGHLIGHT_END_UI,
-  HIGHLIGHT_ID,
-  HIGHLIGHT_SCRIPT,
-  HIGHLIGHT_TITLE,
-} from './highlight-and-color';
-import { start, stillAlt } from './highlight-and-color-project';
+import { HIGHLIGHT_ID, HIGHLIGHT_SCRIPT, HIGHLIGHT_TITLE } from './highlight-and-color';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${HIGHLIGHT_TITLE}`;
 const CAPTIONS = HIGHLIGHT_SCRIPT.map(({ caption }) => caption);
 const SERIES = ['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'];
-const STILLS: ChapterStill[] = HIGHLIGHT_SCRIPT.map((_, chapter) => {
-  const result = chapterResult(
-    HIGHLIGHT_SCRIPT,
-    { calls: HIGHLIGHT_END_CALLS, ui: HIGHLIGHT_END_UI },
-    chapter,
-  );
-  const project = playCalls(
-    start(),
-    result.calls,
-    demoContext('highlight', () => 1000),
-  ).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width, idPrefix: `w8-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 
 function read(root: Locator) {
   const panel = root.getByRole('group', { name: 'Editor', exact: true, includeHidden: true });
@@ -100,10 +72,10 @@ function server(): State {
   }
 }
 const chartName = (root: Locator) => {
-  const image = root.getByRole('img', { name: /^World energy mix/ }).element();
+  const image = root.getByRole('region', { name: /^World energy mix/ }).element();
   return image.getAttribute('alt') ?? image.getAttribute('aria-label');
 };
-const STILL_FOR_UNDO: Record<string, string> = {
+const CHART_FOR_UNDO: Record<string, string> = {
   'Nothing to undo': 'World energy mix by source, 2015 to 2022; theme palette',
   'Highlight Oil': 'World energy mix by source, 2015 to 2022; highlighting Oil',
   'Highlight 2 series': 'World energy mix by source, 2015 to 2022; highlighting Oil and Renewables',
@@ -124,9 +96,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <HighlightAndColor autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -170,10 +142,6 @@ describeDemo(demoEntry(HIGHLIGHT_ID), {
     highlighted: SERIES.map((name) => [`Highlight ${name}`, name === 'Oil']),
     undo: 'Highlight Oil',
   }),
-  still: {
-    read: (view) => chartName(view.root),
-    fromState: (state) => STILL_FOR_UNDO[state.undo ?? ''],
-  },
   captions: (view) =>
     view.root
       .getByRole('list', { name: 'Steps' })
@@ -229,7 +197,7 @@ describe('W8 highlight and color', () => {
     const undo = view.root.getByRole('button', { name: 'Undo', exact: true });
     await undo.click();
     await expect.element(undo).toHaveAccessibleDescription('Turn off highlight');
-    await expect.poll(() => chartName(view.root)).toBe(STILL_FOR_UNDO['Turn off highlight']);
+    await expect.poll(() => chartName(view.root)).toBe(CHART_FOR_UNDO['Turn off highlight']);
     expect(
       view.root
         .getByRole('textbox')
@@ -238,7 +206,7 @@ describe('W8 highlight and color', () => {
     ).toEqual(['#0a879e', '#8a5b16', '#2c55a2', '#85315f', '#2c764b']);
     await undo.click();
     await expect.element(undo).toHaveAccessibleDescription('Highlight 2 series');
-    await expect.poll(() => chartName(view.root)).toBe(STILL_FOR_UNDO['Highlight 2 series']);
+    await expect.poll(() => chartName(view.root)).toBe(CHART_FOR_UNDO['Highlight 2 series']);
     expect(view.read()).toEqual({
       tab: 'Refine',
       open: 'true',

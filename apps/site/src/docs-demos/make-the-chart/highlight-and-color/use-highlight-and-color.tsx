@@ -1,5 +1,5 @@
 /** W8's project history, chapter restoration and real chart selection. */
-import { type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { elementFor, partFrom, partKey } from '../../../components/landing/refine/refine-states';
 import { measureParts } from '../../../components/landing/refine/refine-targets';
@@ -7,21 +7,16 @@ import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   PartTargets,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
   useMeasuredStage,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, type StudioProject, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import {
   HIGHLIGHT_END_CALLS,
   HIGHLIGHT_END_UI,
@@ -30,7 +25,7 @@ import {
   STORY_SERIES,
 } from './highlight-and-color';
 import { HighlightPanel } from './highlight-and-color-panels';
-import { colorsOf, start, stillAlt } from './highlight-and-color-project';
+import { chartDescription, colorsOf, start } from './highlight-and-color-project';
 import { type HighlightUi, START_UI, uiFromCheckpoint } from './highlight-and-color-ui';
 
 export type HighlightOptions = {
@@ -48,27 +43,6 @@ const PART = { kind: 'series', name: STORY_SERIES } as const;
 const readParts = (stage: HTMLElement, svg: SVGSVGElement | null) =>
   measureParts(stage, svg, [PART]);
 
-function stillOf(project: StudioProject, key: string): ReactNode {
-  return (
-    <div role="img" aria-label={stillAlt(project)}>
-      {(['narrow', 'wide'] as const).map((id) => (
-        <div
-          key={id}
-          data-still={id}
-          dangerouslySetInnerHTML={{
-            __html: staticSvg(project, {
-              width: STILL_WIDTHS[id],
-              height: SIZES.drawn[id],
-              chromeLayout: 'subtract',
-              idPrefix: `w8-${key}-${id}`,
-            }),
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function useHighlightAndColor({
   label = HIGHLIGHT_ID,
   autoplay = false,
@@ -77,9 +51,6 @@ export function useHighlightAndColor({
 }: HighlightOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stillId = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<HighlightUi>(END_UI);
   const project = useDemoProject({
     start,
@@ -94,7 +65,7 @@ export function useHighlightAndColor({
   );
   const select = (name: string | null) =>
     setUi((current) => ({ ...current, tab: 'refine', colorsOpen: true, selected: name }));
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'highlight and color',
     waitForEntrance: false,
     interaction: 'select',
@@ -166,21 +137,18 @@ export function useHighlightAndColor({
       {project.refusal ? <p role="alert">{project.refusal}</p> : null}
     </div>
   );
-  const drawn = hydrated && live.state === 'drawn';
-  const still = useMemo(() => stillOf(project.project, stillId), [project.project, stillId]);
+  const drawn = live.state === 'drawn';
   const box = boxes[partKey(PART)];
   const chart = (
-    <div
+    <section
+      aria-label={chartDescription(project.project)}
       ref={stageRef}
       className="demo-stage"
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
@@ -195,10 +163,10 @@ export function useHighlightAndColor({
           },
         ]}
       />
-      <StillNote failed={live.state === 'failed'} />
-    </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

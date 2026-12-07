@@ -2,32 +2,14 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import Component from './EmbedOnYourSite';
-import { END_CALLS, END_UI, ID, SCRIPT, TITLE } from './embed-on-your-site';
-import { start, stillAlt } from './embed-on-your-site-project';
+import { ID, SCRIPT, TITLE } from './embed-on-your-site';
 
 beforeEach(() => page.viewport(1280, 900));
-const STILLS: ChapterStill[] = SCRIPT.map((_, chapter) => {
-  const checkpoint = chapterResult(SCRIPT, { calls: END_CALLS, ui: END_UI }, chapter);
-  const project = playCalls(
-    start(),
-    checkpoint.calls,
-    demoContext(ID, () => 1000),
-  ).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width, idPrefix: `share-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(), narrow: draw(335), wide: draw(560) };
-});
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
   if (!panel) throw new Error('No Editor panel');
@@ -87,9 +69,9 @@ async function mount({ autoplay = false, label = ID, timing, script }: DemoRende
   const group = `Walkthrough: ${TITLE}`;
   const index = page.getByRole('group', { name: group, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <Component autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: group, exact: true }).nth(index);
@@ -112,13 +94,6 @@ describeDemo(demoEntry(ID), {
   server,
   render: mount,
   edited: () => dataState(),
-  still: {
-    read: (view) => {
-      const image = view.root.getByRole('img', { name: stillAlt(), exact: true }).element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: () => stillAlt(),
-  },
   captions: (view) =>
     view.root
       .getByRole('list', { name: 'Steps' })
