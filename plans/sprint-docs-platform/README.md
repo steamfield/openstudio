@@ -103,3 +103,6 @@ Checkpoint: 75% (68 min)
 - 1/a merged (712c52d6..23cc59b7): docs-types.ts and area-search.test.ts added to its files at merge (AreaId rename; stale 'Guides' fixed inline). Builder skipped the break-once pass; the review checks it.
 
 - DA (sonnet) findings folded in before start: docs.ts to lane a, merge order a before c, island contract pinned, Markdown export and walkthrough build test moved to phase 2, demo line split by phase. Kept: last-updated in lane a and narrow stills in lane b (experience.md needs both).
+- W1 ending fix merged (47cbdae8): chapter 5 ends highlighting Student pass alone, chapter 6 is Undo then Redo; the demo history gained redo. Opus review dispatched.
+- Linux shard 1 (on cb2ab640) failed workspace-boundary: the D6 drift check imported apps/site modules from e2e/. Fixed in b7216107: e2e reads them through apps/site/src/test/docs-demo-scripts.ts, and the rule allows each app's src/test. W1 case 6 also failed there once; rerunning on Linux at HEAD.
+- Educator prose pass dispatched to a fresh builder (sprint/docs-platform-prose).
