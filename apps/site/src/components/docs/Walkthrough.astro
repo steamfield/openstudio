@@ -53,6 +53,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
         inEditor(uiFromCheckpoint(chapterResult(w1.FIRST_CHART_SCRIPT, end, index).ui).screen),
     };
   },
+  'docs/add-data/shape-your-data': async () => {
+    const w6 = await import('../../docs-demos/add-data/shape-your-data/shape-your-data');
+    const { start } = await import('../../docs-demos/add-data/shape-your-data/shape-your-data-project');
+    return { id: w6.SHAPE_ID, start: start(), chapters: w6.SHAPE_SCRIPT, endCalls: w6.END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;

@@ -95,9 +95,11 @@ export {
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
+export { FilterDialog, type FilterDialogProps, type FilterDraft } from './editor-look/FilterDialog';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
 export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
+export { RecipeList, type RecipeListProps } from './editor-look/RecipeList';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {

@@ -12,6 +12,8 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
+import { SHAPE_ID, SHAPE_SCRIPT } from '../../apps/site/src/docs-demos/add-data/shape-your-data/shape-your-data';
+import { seedShapeChapter } from './docs-demo-shape-your-data';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -56,6 +58,13 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     script: FIRST_CHART_SCRIPT,
     pasted: { sample: FIRST_CHART_TSV },
     startModule: 'docs-demos/get-started/first-chart-project',
+  },
+  {
+    id: SHAPE_ID,
+    script: SHAPE_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/shape-your-data/shape-your-data-project',
+    seed: seedShapeChapter,
   },
 ];
 
