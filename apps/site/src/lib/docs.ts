@@ -133,7 +133,7 @@ const HOME_TRACKS: readonly AreaId[] = ['use', 'run'];
 
 /** The one sentence each area opens with on the docs home and in llms.txt: who it is for. */
 export const AREA_AUDIENCE: Readonly<Record<AreaId, string>> = {
-  use: 'For people who make charts and tables in the editor, from a first chart to a published one.',
+  use: 'For people who make charts and tables in the editor.',
   run: 'For whoever sets OpenStudio up for themselves or a team: self-hosting, local mode and agents.',
   reference:
     'For anyone who needs the exact details: every chart type, every operation and the saved project format.',
