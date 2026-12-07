@@ -1,0 +1,93 @@
+---
+title: Make your house theme
+description: Save your desk's fonts, logo and colors as a theme, update the charts that use it, and share it with colleagues.
+section: style
+order: 2
+updated: 2026-12-07
+---
+
+Save your desk's fonts, logo and colors as a reusable theme, then update the charts that use it.
+
+Open **Visualize**. Choose **Layout**, then press **Edit themes** to open **Themes**.
+
+![Step 1: Open Themes to see the built-in themes and a preview of the selected theme.](../../../assets/docs-captures/make-your-house-theme/01-themes-list.png)
+
+## Duplicate a built-in
+
+Choose a built-in theme to start from: **Clarity**, **Broadsheet**, **Wire** or **High contrast**. The preview shows the selected theme in **Light** or **Dark**.
+
+Built-in themes open read-only. Press **Duplicate to edit** to make an editable copy.
+
+![Step 2: Press Duplicate to edit below the notice that Clarity opens read-only.](../../../assets/docs-captures/make-your-house-theme/02-duplicate-to-edit.png)
+
+Enter a name such as `Cedar County` in **Name**. The preview draws your unsaved changes as you edit.
+
+Theme editor changes have no **Undo** step. Until you save, **Discard changes** restores the last saved version.
+
+## Set the fonts
+
+In **Typography**, choose **Font** for the body text. Choose **Title font** if the title needs a different face. Set the sizes and weights for **Title**, **Description**, **Notes and source**, and the size for **Axis labels**.
+
+![Step 3: Set Title size to 28 in Typography and find the WOFF2 upload controls.](../../../assets/docs-captures/make-your-house-theme/03-typography.png)
+
+To use your desk's own fonts, tick **I may embed this font in published charts**. Press **Choose files**, or drop the files onto **Drop WOFF2 files here**. WOFF2 is a font file format for the web. Each file can be up to 2 MB, with up to four files per theme.
+
+Check **Family**, **Weight** and **Style** for each uploaded file. Then choose that family in **Font** or **Title font**. Fonts ship inside exports and embeds, so use fonts you have permission to distribute that way.
+
+## Set the colors
+
+In **Colors**, set **Background**, **Text**, **Grid lines** and **Muted**. The categorical palette is the ordered set of colors used for separate series. Drag its handles to reorder the colors. With the keyboard, focus a handle and press Enter, use the arrow keys, then press Enter again.
+
+Press **Paste hex values** to enter a palette at once. For example, enter `#1d4e89 #a64620 #4b6b38` in **Hex values**, then press **Use colors**. A palette takes 2 to 12 colors. Low-contrast colors are flagged for review.
+
+![Step 4: Review the three pasted colors in the Colors section.](../../../assets/docs-captures/make-your-house-theme/04-colors.png)
+
+**Default ramp** sets the progression of colors used for numeric values. The categorical dark variant is made from your colors. For a separate dark ramp, choose **Custom** under **Sequential dark variant** and edit each color in the ramp. Check the result with the **Dark** preview.
+
+## Add your logo and footer
+
+In **Brand**, press **Choose logo** to upload a PNG or SVG up to 200 KB. Set **Position** and **Height**. Fill in **Logo description** so readers who use a screen reader can identify it.
+
+Set **Source prefix** if every source line needs the same opening, such as `Source:`. It accepts up to 24 characters.
+
+In **Footer**, set **Include [OpenChart](https://openchart.steamfield.io) attribution** to choose whether charts credit the engine that draws them. This sets the theme's default; an individual chart can still change it in **Layout**.
+
+In the theme editor's **Layout** section, set **Header alignment**, **Footer alignment**, and the space between the header, chart and footer.
+
+## Save and update your charts
+
+Press **Save theme** to keep your changes. Saving replaces the saved version, and the theme editor has no **Undo**. **Discard changes** only drops edits made since the last save.
+
+![Step 5: Press Save theme to keep the edits to Cedar County.](../../../assets/docs-captures/make-your-house-theme/05-save-theme.png)
+
+To use the theme on a chart, press **Back to the chart** and choose it in **Layout**. Choosing a theme there is a chart change with its own **Undo** step. See [Use a theme](/docs/style/use-a-theme/) for choosing a theme and making it the default for new charts.
+
+Each chart keeps a copy of its theme. Saving later theme edits leaves existing charts as they are. Their **Layout** tab shows "Theme updated" with **Apply theme update** so each author can accept the change.
+
+To update them together, return to **Edit themes**. The usage line counts charts using the selected theme. After saving a change, press **Apply to all charts** to update the charts that need it.
+
+![Step 6: Press Apply to all charts to update the chart using the saved Cedar County theme.](../../../assets/docs-captures/make-your-house-theme/06-apply-to-all-charts.png)
+
+Review the confirmation. Press **Apply to charts**. Charts open in another tab are skipped. Close those charts and apply again. This bulk update cannot be undone from a chart, so back up your charts first if you need to keep their previous look.
+
+## Share the theme
+
+Open the theme's menu beside its name at the top of **Themes**. Choose **Export theme** to download a `.theme.json` file with its fonts inside. A colleague opens **Edit themes**, presses **Import**, and chooses that file.
+
+**Back up all** on **Charts** includes your themes too. See [Where your charts are saved](/docs/get-started/where-your-charts-are-saved/) for backups.
+
+## If a theme edit is refused
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Name the theme." | **Name** is empty | Enter a name before saving |
+| "Describe the logo." | The logo has no description | Fill in **Logo description** before saving |
+| "This file is not a WOFF2 font. Convert it to WOFF2 and upload it again." | The uploaded file is not a valid WOFF2 font | Convert the font to WOFF2, then upload it again |
+| "This font is over 2 MB. Choose a file of 2 MB or less." | The font file exceeds the upload limit | Choose a smaller WOFF2 file |
+| "A palette needs 2 to 12 colors." | The pasted palette has too few or too many colors | Enter 2 to 12 hex colors in **Hex values** |
+| "Save the theme first." | **Apply to all charts** is disabled while edits are unsaved | Press **Save theme**, then apply the update |
+
+## Next
+
+- [Use a theme](/docs/style/use-a-theme/) applies your saved theme to a chart.
+- [Export an image](/docs/share/export-an-image/) saves a chart in your house style.
