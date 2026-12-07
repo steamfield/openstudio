@@ -6,7 +6,7 @@
  *
  * The chart is always drawn from the panel's project: the live chart when
  * motion is allowed, else a still of the same project, so a reader's Create
- * chart, Undo or Highlight shows on it either way.
+ * chart, Undo, Redo or Highlight shows on it either way.
  */
 import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -172,7 +172,12 @@ export function useFirstChart({
         undo={{
           label: project.undoLabel,
           disabled: !hydrated || project.undoLabel === null,
-          onUndo: project.undo,
+          onPress: project.undo,
+        }}
+        redo={{
+          label: project.redoLabel,
+          disabled: !hydrated || project.redoLabel === null,
+          onPress: project.redo,
         }}
         onScreen={(screen) => setUi((current) => ({ ...current, screen }))}
         onPaste={(text) => setUi((current) => ({ ...current, pasted: text }))}

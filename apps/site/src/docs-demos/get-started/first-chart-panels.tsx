@@ -1,6 +1,6 @@
 /**
  * W1's editor lookalike: the chart list, New chart's paste box, and the
- * editor's Data, Visualize and Publish steps with the Undo button. Built from
+ * editor's Data, Visualize and Publish steps with the Undo and Redo buttons. Built from
  * `src/demo/editor-look/`; the labels are the editor's (sources listed in
  * `first-chart.ts`). The island owns every state; these only render it.
  */
@@ -31,25 +31,30 @@ const HREFS: Record<ScreenId, string> = {
 
 const TRY_IN_EDITOR = 'Try this in the editor.';
 
-/** The editor's undo icon (apps/web/src/ui/Icon.tsx, Phosphor's arrow-counter-clockwise). */
-const UNDO_ICON =
-  'M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z';
+type HistoryName = 'Undo' | 'Redo';
 
-/** The editor's Undo tooltip: "Undo: " and the change with its first letter lowercased, or "Nothing to undo". */
-export function undoTooltip(label: string | null): string {
+/** The editor's undo and redo icons (apps/web/src/ui/Icon.tsx, Phosphor's arrow-counter-clockwise and arrow-clockwise). */
+const HISTORY_ICONS: Record<HistoryName, string> = {
+  Undo: 'M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z',
+  Redo: 'M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z',
+};
+
+/** The editor's history tooltip: "Undo: " or "Redo: " and the change with its first letter lowercased, or "Nothing to undo"/"Nothing to redo". */
+export function historyTooltip(name: HistoryName, label: string | null): string {
   return label === null
-    ? 'Nothing to undo'
-    : `Undo: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+    ? `Nothing to ${name.toLowerCase()}`
+    : `${name}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }
 
 /**
- * The editor's Undo (apps/web/src/editor/HistoryButtons.tsx): an icon button
- * named "Undo", described by the change it takes back, with the tooltip
- * showing while the pointer is on it or the demo pointer presses it.
+ * The editor's Undo or Redo (apps/web/src/editor/HistoryButtons.tsx): an icon
+ * button named for its action, described by the change it takes back or puts
+ * back, with the tooltip showing while the pointer is on it or the demo
+ * pointer presses it.
  */
-function HistoryUndo({ label, disabled, onUndo }: FirstChartPanelProps['undo']) {
+function HistoryButton({ name, label, disabled, onPress }: HistoryControl & { name: HistoryName }) {
   const description = useId();
-  const tooltip = undoTooltip(label);
+  const tooltip = historyTooltip(name, label);
   return (
     <span className="walkthrough-history">
       <span id={description} className="sr-only">
@@ -58,13 +63,13 @@ function HistoryUndo({ label, disabled, onUndo }: FirstChartPanelProps['undo']) 
       <button
         type="button"
         className="walkthrough-history-button"
-        aria-label="Undo"
+        aria-label={name}
         aria-describedby={description}
         disabled={disabled}
-        onClick={onUndo}
+        onClick={onPress}
       >
         <svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor">
-          <path d={UNDO_ICON} />
+          <path d={HISTORY_ICONS[name]} />
         </svg>
       </button>
       <span className="walkthrough-tooltip" aria-hidden="true">
@@ -83,6 +88,9 @@ function BrandLink({ onScreen }: Pick<FirstChartPanelProps, 'onScreen'>) {
   );
 }
 
+/** Undo or Redo's state: the label of its next step, null when there is none. */
+export type HistoryControl = { label: string | null; disabled: boolean; onPress: () => void };
+
 export type FirstChartPanelProps = {
   ui: FirstChartUi;
   title: {
@@ -94,7 +102,8 @@ export type FirstChartPanelProps = {
   colors: { series: readonly string[]; highlighted: readonly string[] };
   /** A message under the paste box, such as why Create chart did nothing. */
   notice: string | null;
-  undo: { label: string | null; disabled: boolean; onUndo: () => void };
+  undo: HistoryControl;
+  redo: HistoryControl;
   onScreen: (screen: ScreenId) => void;
   onPaste: (text: string) => void;
   onCreate: () => void;
@@ -254,7 +263,7 @@ function VisualizeStep(props: FirstChartPanelProps) {
 }
 
 function EditorScreen(props: FirstChartPanelProps) {
-  const { ui, onScreen, undo } = props;
+  const { ui, onScreen, undo, redo } = props;
   return (
     <>
       <BrandLink onScreen={onScreen} />
@@ -265,9 +274,10 @@ function EditorScreen(props: FirstChartPanelProps) {
           </ScreenLink>
         ))}
       </nav>
-      {/* The canvas and Data toolbars hold Undo (apps/web/src/editor/CanvasToolbar.tsx, DataToolbar.tsx). */}
+      {/* The canvas and Data toolbars hold Undo then Redo (apps/web/src/editor/CanvasToolbar.tsx, DataToolbar.tsx). */}
       <div className="walkthrough-toolbar">
-        <HistoryUndo {...undo} />
+        <HistoryButton name="Undo" {...undo} />
+        <HistoryButton name="Redo" {...redo} />
       </div>
       {ui.screen === 'data' ? (
         <p className="demo-hint">Columns: {columnTypesSentence(sampleColumns())}.</p>
@@ -292,7 +302,7 @@ function EditorScreen(props: FirstChartPanelProps) {
   );
 }
 
-/** The panel for the current screen; the editor's steps carry Undo in their toolbar. */
+/** The panel for the current screen; the editor's steps carry Undo and Redo in their toolbar. */
 export function FirstChartPanel(props: FirstChartPanelProps) {
   const { ui } = props;
   return (

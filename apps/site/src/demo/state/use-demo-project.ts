@@ -9,6 +9,8 @@ import {
   type RecordResult,
   record,
   recordStep,
+  redo,
+  redoLabel,
   startHistory,
   undo,
   undoLabel,
@@ -87,6 +89,7 @@ export function useDemoProject(options: DemoProjectOptions) {
     refusal: state.refusal,
     checkpointUi: state.checkpointUi,
     undoLabel: options.draftUndo && preview ? preview.label : undoLabel(state.history),
+    redoLabel: redoLabel(state.history),
     apply,
     draft: (key: string, text: string) => {
       if (options.fieldValue(current.current.history.project, key) === undefined) return;
@@ -120,6 +123,10 @@ export function useDemoProject(options: DemoProjectOptions) {
         draft: null,
         refusal: null,
       });
+    },
+    redo: () => {
+      const before = current.current;
+      update({ ...before, history: redo(before.history), draft: null, refusal: null });
     },
     reset: () => replace(options.start()),
     showEnd: () => replace(options.end()),

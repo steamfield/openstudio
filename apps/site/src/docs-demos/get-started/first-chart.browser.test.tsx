@@ -1,8 +1,9 @@
 /**
  * W1 inside its walkthrough as a reader meets it: the demo contract, the
- * editor's Undo labels chapter by chapter, no download, a second chart made
- * the way the editor makes one, and the chart following the reader's own
- * changes under reduced motion.
+ * editor's Undo and Redo labels chapter by chapter, an ending that highlights
+ * the series the title names, no download, a second chart made the way the
+ * editor makes one, and the chart following the reader's own changes under
+ * reduced motion.
  */
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -28,6 +29,7 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TITLE,
   FIRST_CHART_TSV,
+  PASS_TYPES,
 } from './first-chart';
 import { start, stillAlt } from './first-chart-project';
 import { inEditor, uiFromCheckpoint } from './first-chart-ui';
@@ -127,6 +129,9 @@ function chartName(root: Locator): string | null {
 
 /** What the editor's Undo describes: the change it takes back, or "Nothing to undo"; undefined off the editor's steps. */
 const undoOf = (state: W1State) => state.find(([, name]) => name === 'Undo')?.[2];
+/** What the editor's Redo describes: the change it puts back, or "Nothing to redo"; undefined off the editor's steps. */
+const redoOf = (state: W1State) => state.find(([, name]) => name === 'Redo')?.[2];
+const HIGHLIGHT_STUDENT = `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Student pass`;
 
 /** The still each Undo description belongs with: the history it names is the chart the still draws. */
 const STILL_FOR_UNDO: Record<string, string> = {
@@ -136,15 +141,17 @@ const STILL_FOR_UNDO: Record<string, string> = {
   [`Set the title to “${FIRST_CHART_CHART_TITLE}”`]: `Line chart titled “${FIRST_CHART_CHART_TITLE}”`,
   'Highlight 2 series': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass and Student pass`,
   'Highlight Monthly pass': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass`,
+  'Highlight Student pass': HIGHLIGHT_STUDENT,
 };
 
-/** What the panel shows after a reader creates the chart: the Data step and its Undo. */
+/** What the panel shows after a reader creates the chart: the Data step, its Undo and Redo. */
 const AFTER_CREATE: W1State = [
   ['a', 'OpenStudio', ''],
   ['a', 'Data', 'step'],
   ['a', 'Visualize', ''],
   ['a', 'Publish', ''],
   ['button', 'Undo', 'Change chart type to Line'],
+  ['button', 'Redo', 'Nothing to redo'],
 ];
 
 async function createAsReader(root: Locator) {
@@ -215,32 +222,76 @@ describeDemo(ENTRY, {
 });
 
 describe('W1 make your first chart', () => {
-  it('a full play shows each chapter’s change on Undo, in order, as the editor names it', async () => {
+  it('a full play shows each chapter’s change on Undo and Redo, in order, as the editor names them', async () => {
     holdClock({ script: FIRST_CHART_SCRIPT, timing: FAST_TIMING });
     const view = await mount({ timing: FAST_TIMING });
-    const labels: string[] = [];
-    const recordUndo = () => {
-      const label = undoOf(view.read());
-      if (label && label !== labels.at(-1)) labels.push(label);
+    const labels: [undo: string, redo: string][] = [];
+    const recordHistory = () => {
+      const state = view.read();
+      const undo = undoOf(state);
+      const redo = redoOf(state);
+      const last = labels.at(-1);
+      if (undo !== undefined && redo !== undefined && (undo !== last?.[0] || redo !== last?.[1]))
+        labels.push([undo, redo]);
     };
-    const watcher = new MutationObserver(recordUndo);
-    watcher.observe(view.root.element(), { subtree: true, childList: true, characterData: true });
+    const watcher = new MutationObserver(recordHistory);
+    watcher.observe(view.root.element(), {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
     onTestFinished(() => watcher.disconnect());
-    recordUndo();
+    recordHistory();
     await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
     await playUntil(view.root.getByRole('button', { name: 'Replay demo', exact: true }));
-    recordUndo();
-    // Chapter 3 picks Line, 4 sets the title, 5 highlights the first series then
-    // the story's, 6 takes back only the tick; 1, 2 and 7 change nothing.
-    // Off the editor's steps (the chart list, New chart) there is no Undo.
+    recordHistory();
+    // Chapter 3 picks Line, 4 sets the title, 5 highlights the first series, ticks
+    // the story's and unticks the first, 6 undoes the untick and redoes it; 1, 2
+    // and 7 change nothing. Off the editor's steps (the chart list, New chart)
+    // there is no Undo or Redo.
+    const nothing = 'Nothing to redo';
     expect(labels).toEqual([
-      'Highlight Monthly pass',
-      'Change chart type to Line',
-      `Set the title to “${FIRST_CHART_CHART_TITLE}”`,
-      'Highlight Monthly pass',
-      'Highlight 2 series',
-      'Highlight Monthly pass',
+      ['Highlight Student pass', nothing],
+      ['Change chart type to Line', nothing],
+      [`Set the title to “${FIRST_CHART_CHART_TITLE}”`, nothing],
+      ['Highlight Monthly pass', nothing],
+      ['Highlight 2 series', nothing],
+      ['Highlight Student pass', nothing],
+      ['Highlight 2 series', 'Highlight Student pass'],
+      ['Highlight Student pass', nothing],
     ]);
+    // Visualize remembers Refine, where Colors shows what the chart highlights.
+    await view.root.getByRole('link', { name: 'Visualize', exact: true }).click();
+    const ticks = () =>
+      PASS_TYPES.map((series) => [
+        series,
+        (
+          view.root
+            .getByRole('checkbox', { name: `Highlight ${series}`, exact: true })
+            .element() as HTMLInputElement
+        ).checked,
+      ]);
+    expect(ticks()).toEqual([
+      ['Monthly pass', false],
+      ['Annual pass', false],
+      ['Student pass', true],
+    ]);
+  });
+
+  it('before Play, the page shows the chart highlighting the series its title names', async () => {
+    preferReducedMotion();
+    const view = await mount();
+    await expect.poll(() => chartName(view.root)).toBe(HIGHLIGHT_STUDENT);
+    const undo = view.root.getByRole('button', { name: 'Undo', exact: true });
+    const redo = view.root.getByRole('button', { name: 'Redo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Highlight Student pass');
+    await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
+    await expect.element(redo).toBeDisabled();
+    await undo.hover();
+    await expect
+      .element(view.root.getByText('Undo: highlight Student pass', { exact: true }))
+      .toBeVisible();
   });
 
   it('plays chapter 7 to its end without starting a download', async () => {
@@ -300,7 +351,7 @@ describe('W1 make your first chart', () => {
     preferReducedMotion();
     const view = await mount();
     const undo = view.root.getByRole('button', { name: 'Undo', exact: true });
-    await expect.element(undo).toHaveAccessibleDescription('Highlight Monthly pass');
+    await expect.element(undo).toHaveAccessibleDescription('Highlight Student pass');
     await view.root.getByRole('link', { name: 'OpenStudio', exact: true }).click();
     await createAsReader(view.root);
     await expect.element(undo).toHaveAccessibleDescription('Change chart type to Line');
@@ -321,7 +372,7 @@ describe('W1 make your first chart', () => {
     await expect.element(undo).toBeDisabled();
   });
 
-  it('under reduced motion the chart follows the reader’s own Create chart, Highlight and Undo', async () => {
+  it('under reduced motion the chart follows the reader’s own Create chart, Highlight, Undo and Redo', async () => {
     preferReducedMotion();
     const view = await mount();
     const chart = () => chartName(view.root);
@@ -340,5 +391,17 @@ describe('W1 make your first chart', () => {
       .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass`);
     await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(chart).toBe(`Line chart titled “${DEFAULT_TITLE}”`);
+    const redo = view.root.getByRole('button', { name: 'Redo', exact: true });
+    await expect.element(redo).toHaveAccessibleDescription('Highlight Monthly pass');
+    await redo.hover();
+    await expect
+      .element(view.root.getByText('Redo: highlight Monthly pass', { exact: true }))
+      .toBeVisible();
+    await redo.click();
+    await expect
+      .poll(chart)
+      .toBe(`Line chart titled “${DEFAULT_TITLE}”, highlighting Monthly pass`);
+    await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
+    await expect.element(redo).toBeDisabled();
   });
 });
