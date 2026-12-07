@@ -23,7 +23,7 @@ it('registers W1 as a walkthrough whose metadata loads its seven chapters', asyn
     'Press Create chart. The editor reads your columns and picks a chart, here a line chart.',
     'Go to Visualize, then Annotate, and give the chart a title that says what it shows.',
     'Open Refine › Colors, choose Highlight, and tick the series the story is about.',
-    'Press Undo to take a change back. The button names the change it will undo.',
+    'Press Undo. Point at it first to see which change it takes back.',
     'Go to Publish and press Export image to save a PNG.',
   ]);
 });

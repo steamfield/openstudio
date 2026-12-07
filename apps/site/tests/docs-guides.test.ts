@@ -13,7 +13,7 @@ import { docsAreas } from '../src/config';
 /** The Use OpenStudio pages the site writes itself, by page id, with the title each must show. */
 const USE_PAGES: Record<string, string> = {
   'get-started/introduction': 'Introduction',
-  'get-started/make-your-first-chart': 'Your first chart',
+  'get-started/make-your-first-chart': 'Make your first chart',
   'get-started/where-your-charts-are-saved': 'Where your charts are saved',
   'editor/data': 'Data',
   'editor/public-data': 'Public data',
