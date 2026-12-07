@@ -165,7 +165,7 @@ export const FIRST_CHART_SCRIPT: readonly DemoChapter[] = [
     { calls: [CREATE], ui: { ...PASTED, step: 'data' } },
   ),
   chapter(
-    'On Refine, choose Highlight under Colors. It starts on Monthly pass, so tick Student pass and untick Monthly pass.',
+    'Open Refine and choose Highlight under Colors. It starts on Monthly pass, so tick Student pass and untick Monthly pass.',
     [
       click(TARGETS.refine),
       // The editor opens Colors expanded (apps/web/src/ui/Section.tsx:101); pressing it would close it.
