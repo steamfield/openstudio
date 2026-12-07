@@ -16,6 +16,8 @@ export type SelectRowOption<T extends string> = {
 export type SelectRowProps<T extends string> = {
   /** The field's label, shown above the trigger and ending its accessible name. */
   label: string;
+  /** Visible row label when the editor gives the control a more specific accessible name. */
+  displayLabel?: string;
   options: readonly SelectRowOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
@@ -23,6 +25,7 @@ export type SelectRowProps<T extends string> = {
   placeholder?: string;
   /** Shows the control but leaves it to the walkthrough: no list opens. */
   inert?: boolean;
+  truncate?: boolean;
 };
 
 /**
@@ -31,11 +34,13 @@ export type SelectRowProps<T extends string> = {
  */
 export function SelectRow<T extends string>({
   label,
+  displayLabel,
   options,
   value,
   onChange,
   placeholder = 'Choose',
   inert,
+  truncate = false,
 }: SelectRowProps<T>) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -44,7 +49,7 @@ export function SelectRow<T extends string>({
   return (
     <div className="grid gap-1">
       <span className="text-caption text-ink-2" aria-hidden="true">
-        {label}
+        {displayLabel ?? label}
       </span>
       <button
         type="button"
@@ -62,7 +67,11 @@ export function SelectRow<T extends string>({
           if (event.key === 'Escape') setOpen(false);
         }}
       >
-        <span className={chosen ? undefined : 'text-muted'}>{shown}</span>
+        <span
+          className={[truncate ? 'min-w-0 truncate' : '', chosen ? '' : 'text-muted'].join(' ')}
+        >
+          {shown}
+        </span>
         <svg
           aria-hidden="true"
           className="size-icon shrink-0"

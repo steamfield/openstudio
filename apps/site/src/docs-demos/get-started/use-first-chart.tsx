@@ -62,8 +62,9 @@ export type FirstChartParts = {
 
 const SIZES = {
   phone: 320,
-  host: { narrow: 320, wide: 400 },
-  drawn: { narrow: 320, wide: 400 },
+  // The desktop frame also reserves the tallest editor panel before hydration.
+  host: { narrow: 320, wide: 416 },
+  drawn: { narrow: 320, wide: 416 },
 };
 const END: DemoCheckpoint = { calls: FIRST_CHART_END_CALLS, ui: FIRST_CHART_END_UI };
 const END_UI = uiFromCheckpoint(FIRST_CHART_END_UI);

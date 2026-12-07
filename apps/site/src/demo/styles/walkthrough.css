@@ -29,6 +29,12 @@
     @apply col-start-1 row-span-2 row-start-1;
   }
 
+  @media (scripting: none) {
+    .walkthrough-island {
+      @apply hidden;
+    }
+  }
+
   .walkthrough-island:not([data-hydrated]) {
     @apply invisible;
   }
@@ -102,7 +108,7 @@
 
   /* The island's editor-look panel sits in the frame's panel column, which draws the rule. */
   .walkthrough-panel .demo-panel {
-    @apply m-0 flex min-w-0 flex-col gap-4 border-0 p-0;
+    @apply m-0 flex min-w-0 flex-col gap-4 border-0 p-0 data-compact:gap-2;
   }
 
   .walkthrough-panel a {

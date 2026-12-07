@@ -34,6 +34,7 @@ export type TabsProps<T extends string> = {
   tabClassName: string;
   /** Makes the tablist a `[data-motion-part]` row of its section's entrance. */
   motionPart?: boolean;
+  compact?: boolean;
   /** Tabs shown for context whose controls belong in the editor. Defaults to all tabs live. */
   inertTabs?: readonly T[];
 };
@@ -48,6 +49,7 @@ export function Tabs<T extends string>({
   className,
   tabClassName,
   motionPart = false,
+  compact = false,
   inertTabs = [],
 }: TabsProps<T>) {
   const moveTab = (event: KeyboardEvent) => {
@@ -63,7 +65,7 @@ export function Tabs<T extends string>({
   };
   return (
     <div
-      className={className}
+      className={compact ? `${className} flex-nowrap gap-4` : className}
       role="tablist"
       aria-label={label}
       data-motion-part={motionPart || undefined}
@@ -75,7 +77,7 @@ export function Tabs<T extends string>({
           id={ids.tab(entry.id)}
           type="button"
           role="tab"
-          className={tabClassName}
+          className={compact ? `${tabClassName} text-xs leading-4 whitespace-nowrap` : tabClassName}
           aria-selected={entry.id === selected}
           aria-disabled={inertTabs.includes(entry.id) || undefined}
           title={inertTabs.includes(entry.id) ? 'Try this in the editor.' : undefined}

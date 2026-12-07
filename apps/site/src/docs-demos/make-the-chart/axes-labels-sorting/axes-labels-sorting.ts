@@ -37,7 +37,7 @@ export const AXES_SCRIPT: readonly DemoChapter[] = [
     checkpoint(0, 'x'),
   ),
   chapter(
-    'Choose Include zero in Zero baseline so bar lengths start at zero.',
+    'Choose Include zero in Baseline so bar lengths start at zero.',
     [
       click({ role: 'button', name: / Zero baseline$/ }),
       click({ role: 'option', name: 'Include zero' }),

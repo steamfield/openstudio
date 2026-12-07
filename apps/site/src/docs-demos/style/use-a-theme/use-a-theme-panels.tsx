@@ -21,7 +21,7 @@ import type { ThemeUi } from './use-a-theme-ui';
 /** The editor's expanded Section head; the demo leaves these sections open. */
 function SectionHeading({ title }: { title: string }) {
   return (
-    <h3 className="demo-label">
+    <h3 className="demo-label border-line flex items-center gap-2 border-t pt-3 text-xs leading-4">
       <svg
         aria-hidden="true"
         className="size-icon text-muted"
@@ -56,7 +56,7 @@ export function ThemePanel({
 }) {
   const ids = useTabIds<ThemeUi['tab']>();
   return (
-    <InspectorPanel title="Editor">
+    <InspectorPanel title="Editor" compact>
       <nav aria-label="Steps" className="demo-tabs">
         <span aria-disabled="true" title="Try this in the editor.">
           Data
@@ -79,16 +79,17 @@ export function ThemePanel({
         ids={ids}
         className="demo-tabs"
         tabClassName="demo-tab"
+        compact
       />
       <div
         role="tabpanel"
         id={ids.panel(ui.tab)}
         aria-labelledby={ids.tab(ui.tab)}
-        className="grid gap-4"
+        className="grid gap-2"
       >
         {ui.tab === 'layout' ? (
           <>
-            <section className="grid gap-3">
+            <section className="grid gap-2">
               <SectionHeading title="Theme" />
               <ThemeList themes={builtInThemes} selected={state.theme} onSelect={onTheme} />
               <InertControl>
@@ -99,16 +100,18 @@ export function ThemePanel({
                 )}
               </InertControl>
             </section>
-            <section className="grid gap-3">
+            <section className="grid gap-2">
               <SectionHeading title="Appearance" />
               <span className="text-xs text-ink-2">Dark mode</span>
               <SegmentedRow
+                framed
                 legend="Dark mode"
                 options={DARK_MODES.map((value) => ({ value, label: DARK_MODE_NAMES[value] }))}
                 value={state.mode}
                 onChange={onMode}
               />
               <SelectRow
+                truncate
                 label="Motion"
                 options={[{ value: 'off', label: 'Off' }]}
                 value="off"
@@ -116,9 +119,10 @@ export function ThemePanel({
                 inert
               />
             </section>
-            <section className="grid gap-3">
+            <section className="grid gap-2">
               <SectionHeading title="Output" />
               <SelectRow
+                truncate
                 label="Output locale"
                 options={[
                   { value: 'theme-default', label: 'Theme default (English (United States))' },

@@ -32,7 +32,7 @@ export const HIGHLIGHT_SCRIPT: readonly DemoChapter[] = [
       // Section.tsx opens Colors expanded, so clicking its heading would close it.
       move({ role: 'button', name: /^Colors/ }),
     ],
-    { calls: [], ui: REFINE },
+    { calls: [], ui: { ...REFINE, tab: 'chart-type' } },
   ),
   chapter(
     'Choose Highlight in Color mode.',

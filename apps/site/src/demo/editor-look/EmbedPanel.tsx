@@ -1,10 +1,14 @@
 /** Publish's portable-folder controls. Downloads, navigation and clipboard writes stay in the editor. */
 import { useId } from 'react';
+import { embedSnippets } from '../../lib/studio-embed';
 import { DraftField } from './DraftField';
 import { SegmentedRow } from './SegmentedRow';
 import { SwitchRow } from './SwitchRow';
 
 export type EmbedPanelProps = {
+  slug: string;
+  title: string;
+  height: number;
   address: string;
   code: 'responsive' | 'iframe';
   columns: readonly string[];
@@ -15,6 +19,9 @@ export type EmbedPanelProps = {
 };
 
 export function EmbedPanel({
+  slug,
+  title,
+  height,
   address,
   code,
   columns,
@@ -24,13 +31,9 @@ export function EmbedPanel({
   onData,
 }: EmbedPanelProps) {
   const id = useId();
-  const base = `${address.trim().replace(/\/+$/, '') || 'https://YOUR-SITE'}/more-trips-each-year/`;
-  const snippet =
-    code === 'responsive'
-      ? `<div data-openstudio="${base}" title="More trips each year"></div>\n<script async src="${base}embed.js"></script>`
-      : `<iframe src="${base}index.html" title="More trips each year" width="100%" height="400" style="border:0"></iframe>`;
+  const snippet = embedSnippets(slug, title, height, address, selected.length > 0)[code];
   return (
-    <div className="grid min-w-0 gap-3 text-caption leading-[18px] [&_.demo-hint]:text-caption [&_.demo-label]:text-label [&_.demo-input]:text-caption [&_.demo-segments]:gap-0 [&_.demo-segments]:border-b-0 [&_.demo-segment]:mb-0 [&_.demo-segment]:border [&_.demo-segment]:border-line-control [&_.demo-segment]:px-2 [&_.demo-segment]:text-caption [&_.demo-segment]:text-ink [&_.demo-segment:has(input:checked)]:bg-ink [&_.demo-segment:has(input:checked)]:text-canvas [&_.demo-segment:has(input:checked)]:border-ink">
+    <div className="grid min-w-0 gap-3 text-caption leading-[18px]">
       <h3 className="demo-label">Embed</h3>
       <p className="demo-hint">
         A folder to upload to your own site: the page, the chart’s data, the script, the fonts and a
@@ -69,6 +72,7 @@ export function EmbedPanel({
       <div className="flex items-center justify-between gap-3">
         <span className="demo-label">Code</span>
         <SegmentedRow
+          framed
           legend="Code"
           options={[
             { value: 'responsive', label: 'Responsive' },

@@ -4,8 +4,8 @@ import type { OperationCall } from '../../../lib/studio-demo';
 export const ID = 'docs/share/embed-on-your-site';
 export const TITLE = 'Embed it on your site';
 export const SITE_ADDRESS = 'https://example.com/charts';
-export const START_UI = { step: 'publish', address: '', code: 'responsive' } as const;
-export const END_UI = { ...START_UI, address: SITE_ADDRESS } as const;
+export const START_UI = { step: 'publish', address: '', code: 'iframe' } as const;
+export const END_UI = { ...START_UI, address: SITE_ADDRESS, code: 'responsive' } as const;
 export const END_CALLS: readonly OperationCall[] = [
   { name: 'published.setGetTheData', input: { columns: ['Year', 'Trips'] } },
 ];
@@ -30,12 +30,12 @@ export const SCRIPT: readonly DemoChapter[] = [
   ),
   chapter('Copy the embed code into your page.', [click({ role: 'button', name: 'Copy' })], {
     calls: [],
-    ui: { ...START_UI, address: SITE_ADDRESS },
+    ui: { ...END_UI },
   }),
   chapter(
     'Turn on Get the data to let readers download the columns you choose.',
     [click({ role: 'switch', name: 'Get the data' }), settle()],
-    { calls: [], ui: { ...START_UI, address: SITE_ADDRESS } },
+    { calls: [], ui: { ...END_UI } },
   ),
 ];
 export const meta: DemoMeta = {

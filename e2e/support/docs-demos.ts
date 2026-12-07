@@ -183,6 +183,8 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
         pasted: {},
         startModule: 'docs-demos/make-the-chart/highlight-and-color/highlight-and-color-project',
       }, chapter);
+      // Chapter 1 starts on Chart type; Colors exists only once Refine is open.
+      if (chapter.checkpoint.ui?.tab !== 'refine') return;
       // Keep Colors in the capture rather than below the expanded axis controls.
       await page.getByRole('button', { name: /^Colors/ }).evaluate((element) =>
         element.scrollIntoView({ block: 'start' }),
@@ -227,6 +229,8 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
       }, chapter);
       const address = chapter.checkpoint.ui?.address;
       if (address) await page.getByRole('textbox', { name: 'Site address', exact: true }).fill(address);
+      if (chapter.checkpoint.ui?.code === 'iframe')
+        await page.getByRole('radiogroup', { name: 'Code', exact: true }).getByText('Iframe', { exact: true }).click();
     },
     perform: async (_page, step) => step.kind === 'click' && step.target.role === 'button' && (step.target.name === 'Download embed' || step.target.name === 'Copy'),
   },

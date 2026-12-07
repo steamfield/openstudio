@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
+import { chartSvg } from '../../../test/chart-svg';
 import '../../../styles/global.css';
 import Component from './ExportAnImage';
 import { ID, SCRIPT, TITLE } from './export-an-image';
@@ -118,9 +119,27 @@ describe(TITLE, () => {
       .getByRole('radiogroup', { name: 'Format' })
       .getByText('SVG', { exact: true })
       .click();
+    const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+    const preview = () => {
+      const svg = chartSvg(chart.getByRole('img').element());
+      return {
+        width: svg.viewBox.baseVal.width,
+        height: svg.viewBox.baseVal.height,
+        title:
+          chart.getByText('More trips each year', { exact: true }).query()?.textContent ?? null,
+      };
+    };
+    await expect.element(chart.getByText('More trips each year', { exact: true })).toBeVisible();
     await view.root.getByRole('button', { name: /Size$/ }).click();
     await view.root.getByRole('option', { name: /^Social card/ }).click();
+    await expect.poll(preview).toEqual({ width: 1200, height: 630, title: 'More trips each year' });
     await view.root.getByText('Chart only, without title and footer', { exact: true }).click();
+    await expect.poll(preview).toEqual({ width: 1200, height: 630, title: null });
+    await view.root.getByRole('button', { name: /Size$/ }).click();
+    await view.root.getByRole('option', { name: /^Square/ }).click();
+    await expect.poll(preview).toEqual({ width: 1080, height: 1080, title: null });
+    await view.root.getByRole('button', { name: /Size$/ }).click();
+    await view.root.getByRole('option', { name: /^Social card/ }).click();
     expect(view.read()).toEqual(server());
     await expect
       .element(view.root.getByRole('button', { name: 'Undo', exact: true }))

@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { enterSearch, whenFiltered } from '../../../components/landing/tables/table-search';
 import {
   boxWithin,
   type DemoCheckpoint,
@@ -72,7 +71,6 @@ export function useTables({
     project.showEnd();
     setUi(END_UI);
   };
-  const typedInto = useRef<HTMLInputElement | null>(null);
   const player = useDemo(
     rootRef,
     script,
@@ -80,26 +78,13 @@ export function useTables({
       reset: () => {
         project.reset();
         setUi(START_UI);
-        typedInto.current = null;
       },
       showEnd,
       applyCheckpoint: async (checkpoint) => {
-        typedInto.current = null;
         await restore(checkpoint);
         await live.settle();
       },
-      type: ({ element, text }) => {
-        if (element instanceof HTMLInputElement && element.type === 'search') {
-          enterSearch(element, text);
-          typedInto.current = element;
-        }
-      },
-      settle: async (settling) => {
-        if (host.current && typedInto.current)
-          await whenFiltered(host.current, typedInto.current, settling);
-        typedInto.current = null;
-        await live.settle();
-      },
+      settle: live.settle,
     },
     { id: TABLES_ID, label, autoplay, timing },
   );

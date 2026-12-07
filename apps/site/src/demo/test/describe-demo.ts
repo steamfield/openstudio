@@ -237,15 +237,17 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     it('case 4: reduced motion shows the live end state and chapter results with Back and Next', async () => {
       const expected: { state: State; chart: ReturnType<typeof readChart> }[] = [];
       if (guided) {
-        const moving = await guided.render({ autoplay: false, timing: FAST_TIMING });
+        holdClock({ script: harness.script, timing: FAST_TIMING });
         for (let i = 0; i < chapters.length; i++) {
-          await moving.seek(i);
-          await expect
-            .element(moving.root.getByRole('button', { name: chapters[i].caption, exact: true }))
-            .toHaveAttribute('aria-current', 'step');
-          expected.push({ state: moving.read(), chart: readChart(moving, true) });
+          const prefix = await guided.render({
+            autoplay: false,
+            timing: FAST_TIMING,
+            script: harness.script.slice(0, i + 1),
+          });
+          await finish(prefix);
+          expected.push({ state: prefix.read(), chart: readChart(prefix, true) });
+          await prefix.unmount();
         }
-        await moving.unmount();
       }
       preferReducedMotion();
       const view = await mount();

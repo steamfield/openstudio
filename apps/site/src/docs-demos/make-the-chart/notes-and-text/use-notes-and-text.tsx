@@ -131,6 +131,7 @@ export function useNotesAndText({
   // The shared landing step asks its target's host to measure the actual destination.
   const measureListener = useRef(prepareDrag);
   measureListener.current = prepareDrag;
+  // React 19 runs the callback ref cleanup when this host detaches.
   const hostWithMeasure = useCallback((element: HTMLDivElement | null) => {
     host.current = element;
     if (!element) return;

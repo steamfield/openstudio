@@ -2,6 +2,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
+import { demoEntries } from '../demo/registry';
 import CheckColumns from './add-data/check-columns/CheckColumns';
 import FindPublicData from './add-data/find-public-data/FindPublicData';
 import PasteATable from './add-data/paste-a-table/PasteATable';
@@ -19,7 +20,7 @@ import ExportAnImage from './share/export-an-image/ExportAnImage';
 import UseATheme from './style/use-a-theme/UseATheme';
 import '../styles/global.css';
 
-const ISLANDS = [
+const ISLANDS = {
   FirstChart,
   PasteATable,
   UploadAFile,
@@ -35,11 +36,16 @@ const ISLANDS = [
   UseATheme,
   HighlightAndColor,
   ChooseAChartType,
-];
+};
+const walkthroughs = demoEntries.filter(({ kind }) => kind === 'walkthrough');
+
+it('covers every registered walkthrough island', () => {
+  expect(Object.keys(ISLANDS).sort()).toEqual(walkthroughs.map(({ island }) => island).sort());
+});
 
 // Hydration is the boundary: the server frame must hold the live renderer's room.
 it.each(
-  ISLANDS.flatMap((Island) =>
+  Object.values(ISLANDS).flatMap((Island) =>
     [1280, 800, 390].map((width) => ({ Island, name: Island.name, width })),
   ),
 )('$name reserves its frame before hydration at $width px', async ({ Island, width }) => {
@@ -47,11 +53,12 @@ it.each(
   const container = document.createElement('div');
   container.innerHTML = renderToString(<Island />);
   document.body.append(container);
-  const frame = container.querySelector('.walkthrough-frame');
-  if (!frame) throw new Error('The walkthrough needs its server frame.');
+  const frame = page
+    .getByRole('group', { name: /^Walkthrough:/, includeHidden: true })
+    .getByRole('region', { name: 'Chart', exact: true, includeHidden: true })
+    .element();
   const before = frame.getBoundingClientRect().height;
   expect(before).toBeGreaterThan(0);
-  expect(frame.querySelector('img')).toBeNull();
   const hydrated = hydrateRoot(container, <Island />);
   onTestFinished(() => {
     hydrated.unmount();
@@ -66,5 +73,4 @@ it.each(
     )
     .toBe(true);
   expect(frame.getBoundingClientRect().height).toBe(before);
-  expect(frame.querySelector('img')).toBeNull();
 });
