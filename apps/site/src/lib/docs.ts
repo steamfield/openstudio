@@ -115,6 +115,37 @@ export function pageLinks(
   return { prev: items[index - 1], next: items[index + 1] };
 }
 
+/** One of the docs home's two tracks: who it is for and where to start. */
+export type HomeTrack = { id: AreaId; label: string; audience: string; first: NavItem[] };
+
+/** The docs home: the Use and Run tracks, then every Reference page as one list. */
+export type DocsHome = { tracks: HomeTrack[]; reference: NavItem[] };
+
+/** How many pages a track shows on the docs home. */
+const TRACK_PAGE_COUNT = 3;
+
+/** The one sentence each track opens with on the docs home. */
+const TRACK_AUDIENCE: Partial<Record<AreaId, string>> = {
+  use: 'For people who make charts and tables in the editor, from a first chart to a published one.',
+  run: 'For whoever sets OpenStudio up for themselves or a team: self-hosting, local mode and agents.',
+};
+
+/**
+ * What the docs home lists. A track or list with no pages is left out, like any
+ * empty section elsewhere in the docs.
+ */
+export function docsHome(pages: readonly DocPage[]): DocsHome {
+  const itemsOf = (area: AreaId) => docsNav(pages, area).flatMap((section) => section.items);
+  const tracks = docsAreas.flatMap((area): HomeTrack[] => {
+    const audience = TRACK_AUDIENCE[area.id];
+    const first = itemsOf(area.id).slice(0, TRACK_PAGE_COUNT);
+    return audience && first.length > 0
+      ? [{ id: area.id, label: area.label, audience, first }]
+      : [];
+  });
+  return { tracks, reference: itemsOf('reference') };
+}
+
 /** The "On this page" outline: h2 and h3 headings only. */
 export function outline(
   headings: readonly { depth: number; slug: string; text: string }[],

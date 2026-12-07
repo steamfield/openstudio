@@ -3,7 +3,7 @@
  * values, and the docs layout, which renders them. Neither side defines its own.
  */
 
-export type AreaId = 'guides' | 'running' | 'reference';
+export type AreaId = 'use' | 'run' | 'reference';
 
 /** One sidebar section inside an area. */
 export type DocsSection = { readonly id: string; readonly label: string };

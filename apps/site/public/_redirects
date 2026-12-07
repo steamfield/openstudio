@@ -14,3 +14,11 @@
 /openrouter-callback.html /app/openrouter-callback.html 301
 /opendata-callback /app/opendata-callback 301
 /openrouter-callback /app/openrouter-callback 301
+
+# Docs pages that moved in the docs reorganisation (plan 27, phase 3).
+/docs/get-started/your-first-chart /docs/get-started/make-your-first-chart/ 301
+/docs/get-started/your-first-chart/ /docs/get-started/make-your-first-chart/ 301
+/docs/agents/working-with-an-agent /docs/agents/connect-an-agent/ 301
+/docs/agents/working-with-an-agent/ /docs/agents/connect-an-agent/ 301
+/docs/get-started/your-first-chart.md /docs/get-started/make-your-first-chart.md 301
+/docs/agents/working-with-an-agent.md /docs/agents/connect-an-agent.md 301

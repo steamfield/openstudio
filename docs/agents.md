@@ -2,7 +2,7 @@
 title: Working with an agent
 description: Connect Claude Code or any MCP client to local mode, and watch its chart changes arrive in your editor as Undo steps.
 section: agents
-slug: working-with-an-agent
+slug: connect-an-agent
 order: 1
 ---
 

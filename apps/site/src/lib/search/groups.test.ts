@@ -30,11 +30,17 @@ const group = (name: ResultGroup['name'], loaded: number, total = loaded): Resul
 describe('areaCounts', () => {
   it('lists the areas with matches in SEARCH_AREAS order and leaves out the empty ones', () => {
     const counts = areaCounts({
-      area: { Blog: 1, 'Building blocks': 0, 'Running OpenStudio': 2, Guides: 5, Reference: 13 },
+      area: {
+        Blog: 1,
+        'Building blocks': 0,
+        'Run OpenStudio': 2,
+        'Use OpenStudio': 5,
+        Reference: 13,
+      },
     });
     expect(counts).toEqual([
-      ['Guides', 5],
-      ['Running OpenStudio', 2],
+      ['Use OpenStudio', 5],
+      ['Run OpenStudio', 2],
       ['Reference', 13],
       ['Blog', 1],
     ]);
@@ -51,12 +57,12 @@ describe('orderGroups', () => {
     const ordered = orderGroups([
       group('Other', 1),
       group('Blog', 2),
-      group('Guides', 0, 3),
-      group('Running OpenStudio', 1),
+      group('Use OpenStudio', 0, 3),
+      group('Run OpenStudio', 1),
       group('Reference', 4),
     ]);
     expect(ordered.map((each) => each.name)).toEqual([
-      'Running OpenStudio',
+      'Run OpenStudio',
       'Reference',
       'Blog',
       'Other',
@@ -71,7 +77,7 @@ describe('canExpand', () => {
 
   it('offers nothing once every match has loaded', () => {
     expect(canExpand(group('Reference', 13, 13))).toBe(false);
-    expect(canExpand(group('Guides', GROUP_LIMIT, GROUP_LIMIT))).toBe(false);
+    expect(canExpand(group('Use OpenStudio', GROUP_LIMIT, GROUP_LIMIT))).toBe(false);
   });
 });
 

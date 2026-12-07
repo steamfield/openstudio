@@ -126,12 +126,12 @@ test.describe('opening and closing', () => {
     await page.keyboard.press('/');
     await expect(input(page)).toHaveValue('local');
     await resultsFor(page, 'local');
-    await expect(group(page, 'Running OpenStudio')).toBeVisible();
+    await expect(group(page, 'Run OpenStudio')).toBeVisible();
   });
 });
 
 test.describe('results', () => {
-  test('"local" lists its groups in area order, with the local mode page under Running OpenStudio', async ({
+  test('"local" lists its groups in area order, with the local mode page under Run OpenStudio', async ({
     page,
   }) => {
     await gotoReady(page, DOC);
@@ -147,7 +147,7 @@ test.describe('results', () => {
       );
     expect(names.length).toBeGreaterThan(1);
     expect(names).toEqual(SEARCH_AREAS.filter((area) => names.includes(area)));
-    const localMode = group(page, 'Running OpenStudio').getByRole('option', {
+    const localMode = group(page, 'Run OpenStudio').getByRole('option', {
       name: 'Local mode',
       exact: true,
     });
@@ -321,7 +321,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await gotoReady(page, DOC);
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));
     await searchFor(page, 'local');
-    await expect(group(page, 'Running OpenStudio')).toBeVisible();
+    await expect(group(page, 'Run OpenStudio')).toBeVisible();
     expect(await pageViolations(page)).toEqual([]);
   });
 }
