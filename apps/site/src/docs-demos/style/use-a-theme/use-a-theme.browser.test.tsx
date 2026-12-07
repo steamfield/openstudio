@@ -2,35 +2,17 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import UseATheme from './UseATheme';
-import { END_CALLS, END_UI, THEME_ID, THEME_SCRIPT, THEME_TITLE } from './use-a-theme';
-import { start, stillAlt } from './use-a-theme-project';
+import { THEME_ID, THEME_SCRIPT, THEME_TITLE } from './use-a-theme';
 import { uiFromCheckpoint } from './use-a-theme-ui';
 
 beforeEach(() => page.viewport(1280, 900));
 const CAPTIONS = THEME_SCRIPT.map(({ caption }) => caption);
 const GROUP = `Walkthrough: ${THEME_TITLE}`;
-const STILLS: ChapterStill[] = THEME_SCRIPT.map((_, chapter) => {
-  const checkpoint = chapterResult(THEME_SCRIPT, { calls: END_CALLS, ui: END_UI }, chapter);
-  const project = playCalls(
-    start(),
-    checkpoint.calls,
-    demoContext(THEME_ID, () => 1000),
-  ).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width, idPrefix: `theme-test-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
   if (!panel) throw new Error('No Editor panel');
@@ -69,9 +51,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <UseATheme autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -113,24 +95,10 @@ function edited() {
     undo: 'Apply theme “Wire”',
   };
 }
-function alt(state: ReturnType<typeof read>) {
-  const theme =
-    state.rows.find(({ selected }) => selected === 'true')?.name?.replace(' In use', '') ??
-    'Clarity';
-  const mode = state.modes.find(({ checked }) => checked)?.value ?? 'off';
-  return `Electricity by source, ${theme}, ${{ off: 'Light', force: 'Dark', auto: 'Reader’s device' }[mode]}, ${state.locale ?? 'Theme default (English (United States))'}`;
-}
 describeDemo(demoEntry(THEME_ID), {
   script: THEME_SCRIPT,
   server,
   edited,
-  still: {
-    read: (view) => {
-      const image = view.root.getByRole('img', { name: /^Electricity by source,/ }).element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: alt,
-  },
   captions: (view) =>
     view.root
       .getByRole('list', { name: 'Steps' })
@@ -178,7 +146,7 @@ describe('Use a theme', () => {
         modes: before.modes.map((mode) => ({ value: mode.value, checked: mode.value === value })),
         undo: `Set dark mode to ${name}`,
       });
-      const image = view.root.getByRole('img', { name: /^Electricity by source,/ });
+      const image = view.root.getByRole('region', { name: 'Chart', exact: true });
       await expect
         .poll(() =>
           [...image.element().querySelectorAll('svg')].map((svg) => svg.getAttribute('data-theme')),
@@ -186,8 +154,8 @@ describe('Use a theme', () => {
         .toEqual(
           value === 'force' ||
             (value === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-            ? ['dark', 'dark']
-            : ['light', 'light'],
+            ? ['dark']
+            : ['light'],
         );
     }
     await view.root.getByRole('button', { name: /Output locale$/ }).click();

@@ -2,37 +2,17 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { STILLS_ATTRIBUTE } from '../../../demo/react/WalkthroughIsland';
 import { demoEntry } from '../../../demo/registry';
 import type { DemoRenderOptions } from '../../../demo/test/describe-demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
-import { staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
-import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import AskTheAssistant from './AskTheAssistant';
-import {
-  ASK_ID,
-  ASK_SCRIPT,
-  ASK_TITLE,
-  BAR,
-  END_CALLS,
-  END_UI,
-  REFUSAL,
-  REQUESTS,
-  SORT,
-} from './ask-the-assistant';
-import { firstReply, run, stillAlt } from './ask-the-assistant-project';
+import { ASK_ID, ASK_SCRIPT, ASK_TITLE, BAR, REFUSAL, REQUESTS, SORT } from './ask-the-assistant';
+import { chartDescription, firstReply, run } from './ask-the-assistant-project';
 
 beforeEach(() => page.viewport(1280, 900));
 const GROUP = `Walkthrough: ${ASK_TITLE}`;
-const STILLS = ASK_SCRIPT.map((_, index) => {
-  const project = run(
-    chapterResult(ASK_SCRIPT, { calls: END_CALLS, ui: END_UI }, index).calls,
-  ).project;
-  const url = `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width: 400 }))}`;
-  return { chapter: index, alt: stillAlt(project), narrow: url, wide: url };
-});
 function read(root: Element) {
   const panel = root.querySelector('section[aria-label="Assistant"]');
   if (!panel) throw new Error('Assistant panel missing');
@@ -42,10 +22,7 @@ function read(root: Element) {
     transcript: panel.querySelector('[data-part="transcript"]')?.textContent ?? '',
     request: panel.querySelector('textarea')?.value,
     undo: description ? panel.querySelector(`[id="${description}"]`)?.textContent : null,
-    chart:
-      root
-        .querySelector('[role="img"][aria-label*="company revenue"]')
-        ?.getAttribute('aria-label') ?? root.querySelector('picture img')?.getAttribute('alt'),
+    chart: root.querySelector('section[aria-label*="company revenue"]')?.getAttribute('aria-label'),
     candidates: [...panel.querySelectorAll('figcaption')].map((node) => node.textContent),
     notice: panel.querySelector('output')?.textContent ?? '',
   };
@@ -58,9 +35,9 @@ function server(options = {}) {
 async function mount({ autoplay = false, label, timing, script }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const component = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <AskTheAssistant autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(component(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -92,7 +69,7 @@ describeDemo(demoEntry(ASK_ID), {
       'You: Make this a bar chart sorted by value.✓What changedChange chart type to BarSort by Revenue, largest firstAssistant: The bars are sorted from largest to smallest.',
     request: '',
     undo: firstReply().undo,
-    chart: stillAlt(firstReply().project),
+    chart: chartDescription(firstReply().project),
     candidates: [],
     notice: '',
   }),
@@ -100,18 +77,6 @@ describeDemo(demoEntry(ASK_ID), {
     if (step.kind !== 'paste') return false;
     await userEvent.fill(root.getByRole('textbox', { name: 'Request', exact: true }), step.text);
     return true;
-  },
-  still: {
-    read: (view) =>
-      view.root
-        .getByRole('img', { name: /^\w+ chart of company revenue/ })
-        .element()
-        .getAttribute('aria-label') ??
-      view.root
-        .getByRole('img', { name: /^\w+ chart of company revenue/ })
-        .element()
-        .getAttribute('alt'),
-    fromState: (state) => state.chart,
   },
   captions: (view) =>
     view.root
@@ -147,7 +112,7 @@ describe('W15 assistant transcript', () => {
     await expect
       .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toHaveAccessibleDescription('Assistant: Change chart type to Bar');
-    expect(view.read().chart).toBe(stillAlt(run([BAR, SORT]).project));
+    expect(view.read().chart).toBe(chartDescription(run([BAR, SORT]).project));
     await view.send(REQUESTS[1]);
     await expect
       .element(view.root.getByRole('list', { name: 'What changed' }).last())
@@ -156,7 +121,7 @@ describe('W15 assistant transcript', () => {
       .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toHaveAccessibleDescription('Assistant: Highlight Amazon');
     await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
-    expect(view.read().chart).toBe(stillAlt(firstReply().project));
+    expect(view.read().chart).toBe(chartDescription(firstReply().project));
     await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
     expect(view.read().undo).toBe('Nothing to undo');
   });
@@ -185,4 +150,31 @@ describe('W15 assistant transcript', () => {
       undo: 'Assistant: Change chart type to Bar',
     });
   });
+});
+
+// The final transcript leaves the first reply's sorted bars after Undo removes the highlight.
+it.each([
+  false,
+  true,
+])('mounts the final sorted bars before Play, including phone reduced motion: %s', async (phone) => {
+  if (phone) {
+    await page.viewport(390, 844);
+    preferReducedMotion();
+  }
+  const view = await mount();
+  const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+  const drawing = chart.getByRole('img');
+  for (const name of ['Amazon', 'Apple', 'Microsoft']) {
+    await expect.element(drawing.getByText(name, { exact: true })).toBeVisible();
+  }
+  const positions = ['Amazon', 'Apple', 'Microsoft'].map(
+    (name) => drawing.getByText(name, { exact: true }).element().getBoundingClientRect().top,
+  );
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  expect(view.read().chart).toBe(chartDescription(firstReply().project));
+  expect([...chart.element().querySelectorAll('img')]).toEqual([]);
+  if (phone)
+    expect(
+      view.root.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
+    ).toBeNull();
 });

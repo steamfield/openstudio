@@ -1,19 +1,20 @@
-import { useId, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  chartHeightStyle,
   type DemoCheckpoint,
   type DemoHistory,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   startHistory,
   undo as undoHistory,
   undoLabel,
   useDemo,
+  useLiveChart,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import { assistantReplyLabel } from '../../../lib/studio-agents';
-import { staticSvg } from '../../../lib/studio-demo';
+import { specFor } from '../../../lib/studio-demo';
 import { demoContext, runOperation } from '../../../lib/studio-demo-operations';
 import {
   ASK_ID,
@@ -26,7 +27,7 @@ import {
   SORT,
 } from './ask-the-assistant';
 import { AssistantPanel } from './ask-the-assistant-panels';
-import { run, start, stillAlt } from './ask-the-assistant-project';
+import { chartDescription, run, start } from './ask-the-assistant-project';
 import { type AssistantUi, uiFromCheckpoint } from './ask-the-assistant-ui';
 export type AskOptions = {
   label?: string;
@@ -55,6 +56,7 @@ function historyAt(checkpoint: DemoCheckpoint): DemoHistory {
   }
   return history;
 }
+const SIZES = { phone: 600, host: { narrow: 600, wide: 600 }, drawn: { narrow: 600, wide: 600 } };
 export function useAskTheAssistant({
   label = ASK_ID,
   autoplay = false,
@@ -64,7 +66,12 @@ export function useAskTheAssistant({
   const rootRef = useRef<HTMLElement | null>(null);
   const [ui, setUi] = useState<AssistantUi>(() => uiFromCheckpoint(END_UI));
   const [history, setHistory] = useState(() => historyAt(END));
-  const id = useId().replace(/[^\w-]/g, '');
+  const host = useRef<HTMLDivElement>(null);
+  const spec = useMemo(
+    () => ({ ...specFor(history.project, { chromeLayout: 'subtract' }), animation: false }),
+    [history.project],
+  );
+  const live = useLiveChart(host, spec, { label, waitForEntrance: false });
   const restore = async (checkpoint: DemoCheckpoint) => {
     flushSync(() => {
       setHistory(historyAt(checkpoint));
@@ -85,7 +92,11 @@ export function useAskTheAssistant({
       },
       showEnd,
       paste: ({ text }) => setUi((current) => ({ ...current, request: text })),
-      applyCheckpoint: restore,
+      applyCheckpoint: async (checkpoint) => {
+        await restore(checkpoint);
+        await live.settle();
+      },
+      settle: live.settle,
     },
     { id: ASK_ID, label, autoplay, timing },
   );
@@ -142,23 +153,25 @@ export function useAskTheAssistant({
       onSuggest={() => setUi({ turn: 4, request: '', notice: '' })}
     />
   );
+  const drawn = live.state === 'drawn';
   const chart = (
-    <DemoStill>
-      <div
-        role="img"
-        aria-label={stillAlt(history.project)}
-        dangerouslySetInnerHTML={{
-          __html: staticSvg(history.project, { width: 400, height: 320, idPrefix: `ask-${id}` }),
-        }}
-      />
-    </DemoStill>
+    <section
+      className="demo-stage"
+      aria-label={chartDescription(history.project)}
+      style={chartHeightStyle(SIZES)}
+    >
+      <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
+        <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+      </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,
     chart,
-    chartFailed: false,
+    chartFailed: live.state === 'failed',
     showEnd,
     showStart: (index: number) => restore(ASK_SCRIPT[index].checkpoint),
     showResult: (index: number) => restore(chapterResult(ASK_SCRIPT, END, index)),

@@ -1,25 +1,21 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { fitZoom, useStageWidth } from '../../../components/landing/publish/stage-width';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { END_CALLS, END_UI, ID, SCRIPT, START_UI } from './export-an-image';
 import { Panel } from './export-an-image-panels';
-import { start, stillAlt } from './export-an-image-project';
+import { start } from './export-an-image-project';
 import { uiFromCheckpoint } from './export-an-image-ui';
 export type Options = {
   autoplay?: boolean;
@@ -30,12 +26,11 @@ export type Options = {
 const context = () => demoContext(ID, () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END = { calls: END_CALLS, ui: END_UI };
+const SIZES = { phone: 320, host: { narrow: 320, wide: 320 }, drawn: { narrow: 320, wide: 320 } };
 export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT }: Options = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState(() => uiFromCheckpoint(END_UI));
   const project = useDemoProject({
     start,
@@ -44,11 +39,26 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     fieldCall: () => null,
     fieldValue: () => undefined,
   });
+  const available = useStageWidth(stage);
+  const width =
+    (
+      { phone: 320, tablet: 768, desktop: 1280, social: 1200, square: 1080 } as Record<
+        string,
+        number
+      >
+    )[ui.size] ?? 560;
   const spec = useMemo(
-    () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
-    [project.project],
+    () =>
+      available === null
+        ? null
+        : {
+            ...specFor(project.project, { width, chromeLayout: 'subtract' }),
+            height: SIZES.host.wide,
+            animation: false,
+          },
+    [project.project, width, available],
   );
-  const live = useLiveChart(host, motion ? spec : null, { label: ID, waitForEntrance: false });
+  const live = useLiveChart(host, spec, { label: ID, waitForEntrance: false });
   const restore = async (checkpoint: DemoCheckpoint) => {
     await project.applyCheckpoint(checkpoint);
     flushSync(() => setUi(uiFromCheckpoint(checkpoint.ui)));
@@ -75,50 +85,18 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     },
     { id: ID, label, autoplay, timing },
   );
-  const id = useId().replace(/[^\w-]/g, '');
-  const still = useMemo(
-    () => (
-      <div
-        role="img"
-        aria-label={stillAlt()}
-        dangerouslySetInnerHTML={{
-          __html: staticSvg(project.project, {
-            width: 560,
-            height: 320,
-            chromeLayout: 'subtract',
-            idPrefix: `${id}-share`,
-          }),
-        }}
-      />
-    ),
-    [project.project, id],
-  );
-  const drawn = hydrated && motion && live.state === 'drawn';
-  const available = useStageWidth(stage);
-  const width =
-    (
-      { phone: 320, tablet: 768, desktop: 1280, social: 1200, square: 1080 } as Record<
-        string,
-        number
-      >
-    )[ui.size] ?? 560;
+  const drawn = live.state === 'drawn';
   const chart = (
     <div
       ref={stage}
       className="demo-stage"
-      style={chartHeightStyle({
-        phone: 320,
-        host: { narrow: 320, wide: 320 },
-        drawn: { narrow: 320, wide: 320 },
-      })}
+      style={{ ...chartHeightStyle(SIZES), minHeight: SIZES.host.wide }}
     >
       <div className="relative" style={{ width, zoom: fitZoom(width, available) }}>
-        {drawn ? null : <DemoStill>{still}</DemoStill>}
         <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
           <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
         </div>
       </div>
-      <StillNote failed={live.state === 'failed'} />
     </div>
   );
   const panel = (
@@ -128,6 +106,7 @@ export function useShare({ autoplay = false, label = ID, timing, script = SCRIPT
     </>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

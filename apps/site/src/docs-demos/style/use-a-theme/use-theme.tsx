@@ -1,26 +1,22 @@
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
   useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, type StudioProject, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { builtInThemes } from '../../../lib/studio-themes';
 import { END_CALLS, END_UI, THEME_ID, THEME_SCRIPT } from './use-a-theme';
 import { ThemePanel } from './use-a-theme-panels';
-import { start, stillAlt, themeState } from './use-a-theme-project';
+import { start, themeState } from './use-a-theme-project';
 import { START_UI, type ThemeUi, uiFromCheckpoint } from './use-a-theme-ui';
 
 export type ThemeOptions = {
@@ -47,30 +43,6 @@ const SIZES = { phone: 400, host: { narrow: 400, wide: 500 }, drawn: { narrow: 4
 const END: DemoCheckpoint = { calls: END_CALLS, ui: END_UI };
 const context = () => demoContext('use-a-theme', () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
-/** A still of the chart in its current theme and appearance. */
-function stillOf(project: StudioProject, key: string, dark: boolean): ReactNode {
-  // One still per width, as demo-still.css shows the one that fits the viewport.
-  return (
-    <div role="img" aria-label={stillAlt(project)}>
-      {(['narrow', 'wide'] as const).map((id) => (
-        <div
-          key={id}
-          data-still={id}
-          dangerouslySetInnerHTML={{
-            __html: staticSvg(project, {
-              width: STILL_WIDTHS[id],
-              darkMode: dark ? 'force' : 'off',
-              height: SIZES.drawn[id],
-              chromeLayout: 'subtract',
-              idPrefix: `use-a-theme-${key}-${id}`,
-            }),
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function useTheme({
   label = THEME_ID,
   autoplay = false,
@@ -79,9 +51,6 @@ export function useTheme({
 }: ThemeOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stillId = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<ThemeUi>(uiFromCheckpoint(END_UI));
   const project = useDemoProject({
     start,
@@ -94,7 +63,7 @@ export function useTheme({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'use a theme',
     waitForEntrance: false,
   });
@@ -157,31 +126,24 @@ export function useTheme({
       {project.refusal ? <p role="alert">{project.refusal}</p> : null}
     </div>
   );
-  const chartState = motion ? live.state : 'waiting';
-  const drawn = hydrated && chartState === 'drawn';
-  const still = useMemo(
-    () => stillOf(project.project, stillId, dark),
-    [project.project, stillId, dark],
-  );
+  const chartState = live.state;
+  const drawn = chartState === 'drawn';
   const chart = (
     <div
       className="demo-stage"
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         // Host and drawn heights match, so the stacked chart has no overflow to make room for.
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={chartState === 'failed'} />
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

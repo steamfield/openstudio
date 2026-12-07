@@ -22,7 +22,7 @@ export function run(calls: readonly OperationCall[], project = start()) {
 }
 export const firstReply = () => run([BAR, SORT]);
 export const highlightReply = () => run([HIGHLIGHT], firstReply().project);
-export function stillAlt(project: StudioProject) {
+export function chartDescription(project: StudioProject) {
   const highlight = highlightedSeries(project).includes('Amazon');
   return `${project.chartType} chart of company revenue${highlight ? ', highlighting Amazon' : ''}; rows: ${project.spec.data.map((row) => `${row.Company} ${row.Revenue}`).join(', ')}`;
 }

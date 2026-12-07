@@ -21,4 +21,3 @@ export function start(): StudioProject {
   }
   return project;
 }
-export const stillAlt = () => 'More trips each year';
