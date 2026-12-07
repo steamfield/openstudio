@@ -9,8 +9,8 @@ const PACKAGES = path.join(ROOT, 'packages');
 const APPS = path.join(ROOT, 'apps');
 const WEB = path.join(APPS, 'web');
 const E2E = path.join(ROOT, 'e2e');
-/** The one part of an app the root Playwright suite may import: its test helpers. */
-const WEB_TEST_HELPERS = path.join(WEB, 'src/test');
+/** The parts of the apps the root Playwright suite may import: their test helpers. */
+const TEST_HELPERS = [path.join(WEB, 'src/test'), path.join(APPS, 'site/src/test')];
 
 function filesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -55,7 +55,11 @@ it('keeps packages independent of apps and web imports behind package names', ()
         findings.push(`${name}: imports ${specifier} from another app`);
       if (inPackage && inside(APPS, target))
         findings.push(`${name}: imports ${specifier} from apps`);
-      if (inside(E2E, file) && inside(APPS, target) && !inside(WEB_TEST_HELPERS, target))
+      if (
+        inside(E2E, file) &&
+        inside(APPS, target) &&
+        !TEST_HELPERS.some((helpers) => inside(helpers, target))
+      )
         findings.push(`${name}: imports ${specifier} from apps outside its test helpers`);
       if (!inPackage && inside(PACKAGES, target))
         findings.push(`${name}: imports ${specifier} without a package name`);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chapter, click } from '../apps/site/src/demo/authoring';
+import { chapter, click } from '../apps/site/src/test/docs-demo-scripts';
 import {
   captureEditor,
   DRIFT_DEMOS,

@@ -3,13 +3,15 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import type { DemoChapter, DemoStep, DemoTarget } from '../../apps/site/src/demo/authoring';
-import { demoEntries } from '../../apps/site/src/demo/registry';
 import {
+  type DemoChapter,
+  type DemoStep,
+  type DemoTarget,
+  demoEntries,
   FIRST_CHART_ID,
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
-} from '../../apps/site/src/docs-demos/get-started/first-chart';
+} from '../../apps/site/src/test/docs-demo-scripts';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
