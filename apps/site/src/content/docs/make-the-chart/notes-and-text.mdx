@@ -1,0 +1,79 @@
+---
+title: Add notes and text
+description: Give your chart a title, source and screen-reader description, then pin a note to the point readers should notice.
+section: make-the-chart
+order: 4
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import NotesAndText from '../../../docs-demos/make-the-chart/notes-and-text/NotesAndText';
+
+Give your chart a title and source, then pin a note to the value readers should notice. This example marks Amazon's $638 billion revenue in 2024. Press Play to watch, or follow along in the [editor](/app/).
+
+<Walkthrough demo="docs/make-the-chart/notes-and-text">
+  <NotesAndText client:visible />
+</Walkthrough>
+
+## Write the text around your chart
+
+Open **Visualize**, then **Annotate**, the third tab. Its **Text** section holds these fields. Put the result in **Title**, such as “Amazon revenue rose 11% in 2024”, and explain the measure in **Description**.
+
+| Field | Where it shows |
+| --- | --- |
+| **Title** | Above the chart |
+| **Description** | Under the title |
+| **Notes** | Under the chart, for method, caveats or definitions |
+| **Source name** | In the footer |
+| **Source link** | Makes the source name a link readers can follow |
+| **Byline** | In the footer, when filled in |
+| **Alt text** | Read by screen readers before the chart. Left empty, the chart uses the generated description shown in the field |
+
+Write **Alt text** for someone who cannot see the chart. State the measure and the pattern that matters, for example: “Annual revenue for five technology companies, 2019 to 2024. Amazon rose from $574 billion to $638 billion in the last year.”
+
+Text fields update the chart as you type. **Alt text** and **Source link** save when you leave the field. On the canvas, double-click any text to edit it in place.
+
+## Place a note on your chart
+
+A note points out a value or period inside the chart. In **Annotations**, choose a tool under **Add**, then place it on the chart.
+
+| Tool | What it draws | How to place it |
+| --- | --- | --- |
+| **Text** | A label with an optional connector to its anchor, the value it describes | Choose **Text**, then click where the note goes |
+| **Range** | A shaded band across part of an axis | Choose **Range**, then drag across the chart |
+| **Line** | A reference line at one value | Choose **Line**, then click where the line goes |
+
+With no tool chosen, double-click the chart to add a text note there. Press Esc to turn a tool off. Drag a text note into open space to move its label; its connector follows.
+
+For exact positions, open **Add with values**. Choose **Note type**, enter the anchor values and text, then press **Add note**, **Add range** or **Add line**.
+
+Every note appears in the list under the tools. Select it there or on the chart to edit **Text** (or **Label** for a range or line), **Anchored at**, and **Draw a connector to the anchor** for text notes. When you switch chart types, notes whose positions still fit the new axes are kept.
+
+## Choose what happens on phones
+
+**On phones** controls each note at narrow chart widths, including a narrow embed on a desktop page.
+
+- **Keep on the chart** keeps the note on the chart at every width.
+- **Move to the numbered list** lets a narrow chart move the note below it. This is the default; below 400px, one note stays on the chart.
+- **Hide on phones** leaves the note out on narrow screens.
+
+Check the result at the width where readers will see it, especially if several notes compete for space.
+
+## Choose the tooltip columns
+
+A tooltip is the detail a reader sees when they hover a mark in the published chart. Open **Tooltips**, then **Add a column** to include a column. Set its **Label** and **Format**, or press **Remove** to leave it out.
+
+## If a note doesn't appear where you expect
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| **Range** and **Line** are unavailable | They need an axis of numbers or dates | Use **Text**, or choose a chart with a numeric or date axis |
+| No note tools work on a pie, donut or election donut | These chart types take no notes | Put the explanation in **Description** or **Notes** |
+| “Enter both ends of the range.” | **Add with values** has a missing endpoint | Fill in both range values before pressing **Add range** |
+| A note moves below the chart or disappears at narrow widths | Its **On phones** setting allows it | Choose **Keep on the chart** if readers need it beside the value |
+| A note is listed as “Not on the chart” | Its position doesn't fit the current axes | Select the note and edit **Anchored at**, or place a new note |
+
+## Next
+
+- [Axes, labels and sorting](/docs/make-the-chart/axes-labels-sorting/) covers the values and labels around your marks.
+- [Export an image](/docs/share/export-an-image/) saves the chart with its text and notes.

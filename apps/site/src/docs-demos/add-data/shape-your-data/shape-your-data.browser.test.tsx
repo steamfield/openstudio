@@ -2,35 +2,18 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
-import { demoContext, staticSvg } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import pageSource from '../../../content/docs/add-data/shape-your-data.mdx?raw';
 import ShapeYourData from './ShapeYourData';
-import { END_CALLS, END_UI, SHAPE_ID, SHAPE_SCRIPT, SHAPE_TITLE } from './shape-your-data';
-import { assistantTranscript, start, stillAlt } from './shape-your-data-project';
+import { SHAPE_ID, SHAPE_SCRIPT, SHAPE_TITLE } from './shape-your-data';
+import { assistantTranscript } from './shape-your-data-project';
 
 beforeEach(() => page.viewport(1280, 900));
 const CAPTIONS = SHAPE_SCRIPT.map(({ caption }) => caption);
 const GROUP = `Walkthrough: ${SHAPE_TITLE}`;
-const STILLS: ChapterStill[] = SHAPE_SCRIPT.map((_, chapter) => {
-  const checkpoint = chapterResult(SHAPE_SCRIPT, { calls: END_CALLS, ui: END_UI }, chapter);
-  const project = playCalls(
-    start(),
-    checkpoint.calls,
-    demoContext(SHAPE_ID, () => 1000),
-  ).project;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(staticSvg(project, { width, idPrefix: `shape-test-${chapter}-${width}` }))}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 function read(root: Element) {
   const panel = root.querySelector('fieldset[aria-label="Editor"]');
   if (!panel) throw new Error('No Editor panel');
@@ -87,9 +70,9 @@ async function mount({
 }: DemoRenderOptions = {}) {
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const wrapper = (auto: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <ShapeYourData autoplay={auto} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(wrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -140,13 +123,6 @@ describeDemo(demoEntry(SHAPE_ID), {
   script: SHAPE_SCRIPT,
   server,
   edited: filteredState,
-  still: {
-    read: (view) => {
-      const image = view.root.getByRole('img', { name: /^Trips by date,/ }).element();
-      return image.getAttribute('aria-label') ?? image.getAttribute('alt');
-    },
-    fromState: (state) => `Trips by date, ${state.rows.length} rows`,
-  },
   captions: (view) =>
     view.root
       .getByRole('list', { name: 'Steps' })

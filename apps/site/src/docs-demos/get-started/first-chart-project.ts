@@ -1,7 +1,6 @@
 /**
  * W1's project, read through core: the table the paste box makes of the
- * sample, the one text field the walkthrough edits, and the words a still's
- * alt text uses. Changes go through the operations in `first-chart.ts`.
+ * sample and the text field the walkthrough edits. Changes go through the operations in `first-chart.ts`.
  */
 
 import {
@@ -62,12 +61,9 @@ export function colorsOf(project: StudioProject): { series: string[]; highlighte
   return { series: seriesNames(project), highlighted: highlightedSeries(project) };
 }
 
-/** The alt text before Create chart. */
-export const NO_CHART_ALT = 'No chart yet';
-
-/** A still's alt text: the chart's title, and the series it highlights. */
-export function stillAlt(project: StudioProject | null): string {
-  if (!project) return NO_CHART_ALT;
+/** Accessible summary of the live chart and its highlighted series. */
+export function chartDescription(project: StudioProject | null): string {
+  if (!project) return 'No chart yet';
   const { highlighted } = colorsOf(project);
   const lead = `Line chart titled “${titleOf(project)}”`;
   return highlighted.length ? `${lead}, highlighting ${highlighted.join(' and ')}` : lead;

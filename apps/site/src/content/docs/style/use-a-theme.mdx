@@ -1,0 +1,58 @@
+---
+title: Use a theme
+description: Give your chart a built-in theme, choose light or dark output, and format numbers and dates for your readers.
+section: style
+order: 1
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import UseATheme from '../../../docs-demos/style/use-a-theme/UseATheme';
+
+Give your chart a consistent look with a theme, a set of fonts, colors, spacing, logo and footer settings. Choose how it appears in light and dark, then set how its numbers and dates read.
+
+<Walkthrough demo="docs/style/use-a-theme">
+  <UseATheme client:visible />
+</Walkthrough>
+
+## Choose a theme for your chart
+
+Open **Visualize**, then **Layout**. Pick from **Clarity**, **Broadsheet**, **Wire** and **High contrast**, or a theme you've added to this browser. **In use** marks the chart's current theme. Select another row to apply it; **Undo** takes it back.
+
+Colors you've set for individual series in **Refine** stay as they are when you change themes. To make your desk's own fonts, colors and logo available together, follow [Make your house theme](/docs/style/make-your-house-theme/).
+
+Open a theme's **More** menu and choose **Use for new charts** to make it the default for charts you create from then on. **Edit theme** opens that theme for editing.
+
+A chart keeps a copy of its theme. Saving changes to the theme leaves existing charts as they were until you press **Apply theme update** in **Layout**. A chart imported from a colleague keeps its look even if you don't have its theme in this browser.
+
+## Set light, dark and the output locale
+
+Under **Dark mode**, choose **Light** or **Dark** for a fixed appearance. **Reader’s device** follows the reader's light or dark preference in an embed. Images can't follow a device: **Reader’s device** exports a light image, so choose **Dark** to export a dark one. The chart preview shows your choice; the editor's controls stay light.
+
+Choose **Output locale** for your readers' number and date conventions, such as **German (Germany)** for decimal commas. **Theme default (English (United States))** uses the current theme's locale; the name in parentheses changes if the theme supplies another locale. Your column headings and written text stay as you entered them.
+
+## Set the entrance animation
+
+**Motion** sets how the chart draws in when it loads: **Fluid**, **Subtle**, **Standard** or **Off**. Press **Replay** above the canvas to watch the entrance again. Images don't animate, so Motion only affects embeds.
+
+## Show a logo and attribution
+
+If your theme includes a logo, **Footer** shows a **Logo** switch to show or hide it on this chart. Add the logo to the theme through **Edit themes**; see [Make your house theme](/docs/style/make-your-house-theme/).
+
+Use **Include [OpenChart](https://openchart.steamfield.io) attribution** in **Footer** to show or hide the credit to [OpenChart](https://openchart.steamfield.io), the engine that draws your chart.
+
+## If your theme doesn't look right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Theme updated" | Your chart has an older copy of its theme | Press **Apply theme update**, or keep the chart's current look |
+| "Theme not in this browser" | An imported chart uses a theme you haven't added here | Press **Import theme** to add its `.theme.json` file, or keep its look as it is |
+| "Themes could not be loaded. Reload the page to try again." | The editor couldn't read the themes stored in this browser | Reload the page |
+| Series colors stay the same after a theme change | Colors set in **Refine** override the theme palette | Check the series colors in **Refine** |
+| No **Logo** switch | The theme has no logo | Add one through **Edit themes** |
+| A light image after choosing **Reader’s device** | An image has no reader preference to follow | Choose **Dark** before exporting a dark image |
+
+## Next
+
+- [Make your house theme](/docs/style/make-your-house-theme/) to set your desk's fonts, colors and logo, then share it as a file.
+- [Export an image](/docs/share/export-an-image/) to save the styled chart.

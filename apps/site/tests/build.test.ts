@@ -128,17 +128,22 @@ const publishedSlugs = () =>
     .sort();
 
 const DOC_PAGES = [
+  'docs/make-the-chart/choose-a-chart-type/index.html',
+  'docs/make-the-chart/highlight-and-color/index.html',
+  'docs/make-the-chart/axes-labels-sorting/index.html',
+  'docs/make-the-chart/notes-and-text/index.html',
+  'docs/make-the-chart/tables/index.html',
+  'docs/style/use-a-theme/index.html',
+  'docs/style/make-your-house-theme/index.html',
+  'docs/share/export-an-image/index.html',
+  'docs/share/embed-on-your-site/index.html',
+  'docs/assistant/ask-the-assistant/index.html',
+  'docs/assistant/what-is-sent-where/index.html',
   'docs/get-started/what-openstudio-is/index.html',
   'docs/local-mode/overview/index.html',
   'docs/agents/connect-an-agent/index.html',
-  'docs/editor/publish-and-embed/index.html',
   'docs/get-started/make-your-first-chart/index.html',
   'docs/get-started/where-your-charts-are-saved/index.html',
-  'docs/editor/visualize/index.html',
-  'docs/editor/annotate/index.html',
-  'docs/editor/tables/index.html',
-  'docs/editor/themes/index.html',
-  'docs/editor/assistant/index.html',
   'docs/chart-types/list/index.html',
   'docs/operations/list/index.html',
   'docs/project-format/studio-json/index.html',
@@ -385,23 +390,18 @@ describe('docs layout', () => {
     const sections = [...doc.querySelectorAll('nav[aria-label="Docs"] > div > p')].map((p) =>
       p.textContent?.trim(),
     );
-    expect(sections).toEqual(['Get started', 'Add your data', 'The editor (being rewritten)']);
+    expect(sections).toEqual([
+      'Get started',
+      'Add your data',
+      'Make the chart',
+      'Style',
+      'Share',
+      'The assistant',
+    ]);
     const switcher = [...doc.querySelectorAll('nav[aria-label="Docs areas"] a')].map((a) =>
       a.textContent?.trim(),
     );
     expect(switcher).toEqual(['Use OpenStudio', 'Run OpenStudio', 'Reference']);
-  });
-
-  it('keeps the transitional editor section only while it has pages', () => {
-    const editorPages = htmlFiles('dist').filter((file) =>
-      /^docs\/editor\/[^/]+\/index\.html$/.test(file),
-    );
-    const listed = docsAreas.some((area) =>
-      area.sections.some((section) => section.id === 'editor'),
-    );
-    expect(listed && editorPages.length === 0, 'delete the editor section from docsAreas').toBe(
-      false,
-    );
   });
 
   // That the frontmatter date wins over the commit date is pinned in src/lib/last-updated.test.ts.

@@ -5,70 +5,34 @@
  * editor makes one, and the chart following the reader's own changes under
  * reduced motion.
  */
+
+import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, playCalls } from '../../demo';
-import {
-  type ChapterStill,
-  chapterResult,
-  STILLS_ATTRIBUTE,
-} from '../../demo/react/WalkthroughIsland';
+import { demoEntry } from '../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../demo/test/timing';
-import { demoContext, staticSvg } from '../../lib/studio-demo';
 import '../../styles/global.css';
 import FirstChart from './FirstChart';
 import {
   FIRST_CHART_CHART_TITLE,
-  FIRST_CHART_END_CALLS,
-  FIRST_CHART_END_UI,
   FIRST_CHART_ID,
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TITLE,
   FIRST_CHART_TSV,
   PASS_TYPES,
 } from './first-chart';
-import { start, stillAlt } from './first-chart-project';
-import { inEditor, uiFromCheckpoint } from './first-chart-ui';
 
-// A docs walkthrough is read on a laptop; below 640px a seek shows the chapter's result
-// instead (WalkthroughIsland.browser.test.tsx covers the phone).
+// Use the docs desktop layout unless the case measures phone hydration.
 beforeEach(() => page.viewport(1280, 900));
 
 const ENTRY = demoEntry(FIRST_CHART_ID);
 const CAPTIONS = FIRST_CHART_SCRIPT.map(({ caption }) => caption);
 const GROUP = `Walkthrough: ${FIRST_CHART_TITLE}`;
 const DEFAULT_TITLE = 'What does your data show?';
-
-/**
- * The chapter stills Walkthrough.astro lists, drawn in the browser as data
- * URLs: each chapter's result, "No chart yet" before Create chart, named as
- * W1's own still is.
- */
-const STILLS: ChapterStill[] = FIRST_CHART_SCRIPT.map((_, chapter) => {
-  const result = chapterResult(
-    FIRST_CHART_SCRIPT,
-    { calls: FIRST_CHART_END_CALLS, ui: FIRST_CHART_END_UI },
-    chapter,
-  );
-  const project = inEditor(uiFromCheckpoint(result.ui).screen)
-    ? playCalls(
-        start(),
-        result.calls,
-        demoContext('first-chart', () => 1000),
-      ).project
-    : null;
-  const draw = (width: number) =>
-    `data:image/svg+xml,${encodeURIComponent(
-      project
-        ? staticSvg(project, { width, idPrefix: `w1-${chapter}-${width}` })
-        : '<svg xmlns="http://www.w3.org/2000/svg"/>',
-    )}`;
-  return { chapter, alt: stillAlt(project), narrow: draw(335), wide: draw(560) };
-});
 
 /** One control as a reader meets it: its role, accessible name and visible state. */
 type Control = [role: string, name: string, state: string];
@@ -121,9 +85,9 @@ function server(): W1State {
   }
 }
 
-/** The chart's name as a reader gets it: the build still's alt, or W1's own still's label. */
+/** The accessible summary of the live chart. */
 function chartName(root: Locator): string | null {
-  const image = root.getByRole('img', { name: /^(No chart yet|Line chart titled)/ }).element();
+  const image = root.getByRole('region', { name: /^(No chart yet|Line chart titled)/ }).element();
   return image.getAttribute('aria-label') ?? image.getAttribute('alt');
 }
 
@@ -132,17 +96,6 @@ const undoOf = (state: W1State) => state.find(([, name]) => name === 'Undo')?.[2
 /** What the editor's Redo describes: the change it puts back, or "Nothing to redo"; undefined off the editor's steps. */
 const redoOf = (state: W1State) => state.find(([, name]) => name === 'Redo')?.[2];
 const HIGHLIGHT_STUDENT = `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Student pass`;
-
-/** The still each Undo description belongs with: the history it names is the chart the still draws. */
-const STILL_FOR_UNDO: Record<string, string> = {
-  '': 'No chart yet',
-  'Nothing to undo': 'No chart yet',
-  'Change chart type to Line': `Line chart titled “${DEFAULT_TITLE}”`,
-  [`Set the title to “${FIRST_CHART_CHART_TITLE}”`]: `Line chart titled “${FIRST_CHART_CHART_TITLE}”`,
-  'Highlight 2 series': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass and Student pass`,
-  'Highlight Monthly pass': `Line chart titled “${FIRST_CHART_CHART_TITLE}”, highlighting Monthly pass`,
-  'Highlight Student pass': HIGHLIGHT_STUDENT,
-};
 
 /** What the panel shows after a reader creates the chart: the Data step, its Undo and Redo. */
 const AFTER_CREATE: W1State = [
@@ -181,9 +134,9 @@ async function mount({
   // Every W1 shares the group's name, so a view is the one rendered after those already there.
   const index = page.getByRole('group', { name: GROUP, exact: true }).elements().length;
   const inWrapper = (autoplayed: boolean) => (
-    <div {...{ [STILLS_ATTRIBUTE]: JSON.stringify(STILLS) }}>
+    <>
       <FirstChart autoplay={autoplayed} label={label} timing={timing} script={script} />
-    </div>
+    </>
   );
   const rendered = await render(inWrapper(autoplay));
   const root = page.getByRole('group', { name: GROUP, exact: true }).nth(index);
@@ -207,10 +160,6 @@ describeDemo(ENTRY, {
     if (step.kind !== 'paste') return false;
     await userEvent.fill(root.getByRole('textbox', { name: 'Your data' }), step.text);
     return true;
-  },
-  still: {
-    read: (view) => chartName(view.root),
-    fromState: (state) => STILL_FOR_UNDO[undoOf(state) ?? ''],
   },
   captions: (view) =>
     view.root
@@ -459,4 +408,21 @@ describe('W1 make your first chart', () => {
     await expect.element(redo).toBeDisabled();
     expect(view.read()).toEqual(checkpoint);
   });
+});
+
+// Hydration is the boundary: measure real server markup before React mounts the chart.
+it.each([1280, 390])('hydrates the live end title at %ipx', async (width) => {
+  await page.viewport(width, 900);
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<FirstChart />);
+  document.body.append(container);
+  const hydrated = hydrateRoot(container, <FirstChart />);
+  onTestFinished(() => {
+    hydrated.unmount();
+    container.remove();
+  });
+  const chart = page
+    .getByRole('group', { name: GROUP, exact: true })
+    .getByRole('region', { name: 'Chart', exact: true });
+  await expect.element(chart.getByText(/Student rides follow the\s*semester/)).toBeVisible();
 });

@@ -6,15 +6,8 @@
  * is the filled primary. The current step is ink at weight 600, done steps
  * secondary ink, upcoming steps muted; accent appears only on focus.
  *
- * Before the island hydrates, Walkthrough.astro's final still and plain
- * caption list stand in. They share the wrapper's grid with the island, which
- * spans both rows laid out but invisible, so the box is the island's height
- * from the first paint and hydrating moves nothing below it. The island stays
- * visibility-hidden, not display-none, because `client:visible` watches it
- * for intersection. Without JavaScript the island leaves the layout and the
- * stand-ins are the whole box. Walkthrough.astro sets --walkthrough-still-narrow
- * and -wide to the tallest still at each width, and the island holds its panel
- * at the tallest chapter's height, so moving between chapters never moves the page.
+ * The island reserves its chart host's own height before hydration. Server
+ * captions stay visible until the live frame is ready.
  */
 @reference "../../styles/global.css";
 
@@ -28,11 +21,6 @@
     @apply contents;
   }
 
-  /* The frame's columns, so the still draws at the chart column's width and height. */
-  .walkthrough-fallback {
-    @apply col-start-1 row-start-1 self-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
-  }
-
   .walkthrough-captions {
     @apply col-start-1 row-start-2 self-start;
   }
@@ -41,18 +29,17 @@
     @apply col-start-1 row-span-2 row-start-1;
   }
 
-  .walkthrough-island:not([data-hydrated]) {
-    @apply invisible;
-  }
-
   @media (scripting: none) {
     .walkthrough-island {
       @apply hidden;
     }
   }
 
-  .walkthrough:has(.walkthrough-island[data-hydrated])
-    :is(.walkthrough-fallback, .walkthrough-captions) {
+  .walkthrough-island:not([data-hydrated]) {
+    @apply invisible;
+  }
+
+  .walkthrough:has(.walkthrough-island[data-hydrated]) .walkthrough-captions {
     @apply hidden;
   }
 
@@ -60,8 +47,7 @@
     @apply relative m-0 min-w-0 border-0 p-0;
   }
 
-  .walkthrough-frame,
-  .walkthrough-fallback {
+  .walkthrough-frame {
     @apply border-line bg-canvas rounded-none border;
   }
 
@@ -69,24 +55,19 @@
     @apply grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
   }
 
-  .walkthrough-chart,
-  .walkthrough-fallback {
-    @apply grid min-h-(--walkthrough-still-narrow,auto) min-w-0 p-6 sm:min-h-(--walkthrough-still-wide,auto);
+  .walkthrough-chart {
+    @apply min-w-0 p-6;
   }
 
-  /* The live chart and the still share one cell; the hidden live chart keeps its size for OpenChart. */
-  .walkthrough-chart > * {
-    @apply col-start-1 row-start-1 min-w-0;
+  /* Pending and drawn hosts use the same size, so mounting cannot grow the stage. */
+  .walkthrough-live .demo-chart-slot:not([data-drawn]),
+  .walkthrough-live .demo-live:not([data-drawn]) {
+    position: relative;
+    inset: auto;
   }
 
-  .walkthrough-live[data-hidden] {
+  .walkthrough-live[data-failed] {
     @apply invisible;
-  }
-
-  /* No wider than drawn, so the still is never taller than the room reserved for it. */
-  .walkthrough-still img,
-  .walkthrough-fallback img {
-    @apply block h-auto max-w-full sm:max-w-(--walkthrough-still-wide-width,100%);
   }
 
   /* Back and Next take Play's 44px touch height, so the bar's height doesn't change when Play appears. */
@@ -99,6 +80,16 @@
   /* Held at the tallest chapter's height (WalkthroughIsland measures it), so a chapter change never moves the page. */
   .walkthrough-panel {
     @apply border-line-strong flex min-h-(--walkthrough-panel-height,auto) min-w-0 flex-col gap-5 border-t p-6 lg:border-t-0 lg:border-l;
+  }
+
+  /* In the stacked tablet layout the panel needs its own reserved row too. */
+  @media (min-width: 40rem) {
+    .walkthrough-panel {
+      min-height: max(
+        var(--walkthrough-panel-height, 0px),
+        calc(var(--demo-host-wide, 0px) + 3rem)
+      );
+    }
   }
 
   /* While the island measures its chapters the frame keeps its height and the panel takes its own. */
@@ -117,7 +108,7 @@
 
   /* The island's editor-look panel sits in the frame's panel column, which draws the rule. */
   .walkthrough-panel .demo-panel {
-    @apply m-0 flex min-w-0 flex-col gap-4 border-0 p-0;
+    @apply m-0 flex min-w-0 flex-col gap-4 border-0 p-0 data-compact:gap-2;
   }
 
   .walkthrough-panel a {

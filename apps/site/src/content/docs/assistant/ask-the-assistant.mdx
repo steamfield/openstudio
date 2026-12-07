@@ -1,0 +1,64 @@
+---
+title: Ask the assistant
+description: Connect a model, ask for chart changes in plain words, and undo a whole reply at once.
+section: assistant
+order: 1
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import AskTheAssistant from '../../../docs-demos/assistant/ask-the-assistant/AskTheAssistant';
+
+Ask for a bar chart sorted by revenue, highlight Amazon, and take back the highlight with one **Undo**. Press Play to watch this scripted example. Nothing is sent to a model from this page.
+
+<Walkthrough demo="docs/assistant/ask-the-assistant">
+  <AskTheAssistant client:visible />
+</Walkthrough>
+
+## Connect a provider
+
+![Connect a provider with Sign in with OpenRouter, Paste a key or Use an endpoint.](../../../assets/docs-captures/ask-the-assistant/01-connect-a-provider.png)
+
+Open the [editor](/app/) and press **Assistant** in the top bar. Connect a provider, the service that runs the model, with one of these choices.
+
+| Choice | What to do |
+| --- | --- |
+| **Sign in with OpenRouter** | Set a **Spend limit** in US dollars and **Key expires**, then approve the key in the window OpenRouter opens. There is nothing to copy. OpenRouter lets you change the proposed limit and expiry before approving |
+| **Paste a key** | Choose **Provider**: OpenRouter, OpenAI, Anthropic or Google Gemini. Paste a key you made with that provider and press **Connect** |
+| **Use an endpoint** | Enter **Base URL** and **Model** for a server that speaks the OpenAI chat API, such as Ollama, LM Studio or a company gateway. Fill in **Key, if it needs one**, then press **Connect** |
+
+Use a key with a spend limit to limit what requests can cost. The model must support tool calls, which let it make chart changes. Choose one from **Model** in the request box. Untested models may make poor changes.
+
+For a model on your computer, allow requests from web pages: add this site's address to `OLLAMA_ORIGINS` for Ollama, or turn on CORS in LM Studio's server settings.
+
+**Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key for this tab only. **Provider, key and cost** shows the provider and masked key, the conversation's cost when the provider reports it, and **Change provider** and **Forget key**. See [What is sent where](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
+
+## Ask for a change
+
+Type into **Request** and press **Send**. Name the result you want, such as “Make this a bar chart sorted by value.” The assistant can change the chart type, columns, axes, colors, labels, text, notes and theme through the same operations as the editor's controls.
+
+Read **What changed** under the reply. Press a change to open the control it changed. **Undo** under the reply, or the editor's **Undo**, takes that reply's changes back as one step. The step is named after its first change: “Assistant: Change chart type to Bar” also takes back the sort made in that reply. A later highlight reply gets its own step, “Assistant: Highlight Amazon”.
+
+You can also ask questions about your data. The assistant computes figures it cites, such as a percentage change, from the chart's rows. For titles, descriptions, notes or alt text, it can offer up to three options; press **Use this** to apply one.
+
+## Compare suggested charts
+
+On **Data**, enter what you want to show and press **Suggest charts** in the request box. Compare the candidates before choosing one. They leave the open chart alone until you pick a chart.
+
+On **Publish**, press **Fix with assistant** beside a check to put it in the request box. You can also ask the assistant to [find public data](/docs/add-data/find-public-data/) for a new chart.
+
+## If a reply stops
+
+Press **Stop** to end a reply early and keep its changes as one step you can undo. An editing reply also stops after 40 tool calls, meaning edits and data checks, or 20 rounds with the model. Send “Continue” to ask it to finish.
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “The model declined this request. Rephrase it, or make the change by hand.” | The model refused the request | Ask for a more specific change, or use the editor's controls |
+| “This request is too large for the model. Turn off rows, or choose a larger model.” | The request exceeds the model's limit | Open **What is sent** and turn off **Send rows for this chart**, or choose another model |
+| “OpenRouter declined the request: out of credit. Add credit or choose another model.” | The provider has no credit available for this request | Add credit with the provider or choose another model |
+| “OpenRouter no longer accepts this key. Sign in again or paste a new key.” | The key expired or was revoked | Reconnect with **Sign in with OpenRouter** or **Paste a key** |
+
+## Next
+
+- [What is sent where](/docs/assistant/what-is-sent-where/) explains the request, row sharing and key storage.
+- [Choose a chart type](/docs/make-the-chart/choose-a-chart-type/) shows how to choose a chart yourself.

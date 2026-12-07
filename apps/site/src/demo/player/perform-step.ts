@@ -37,7 +37,8 @@ export function performStep(
   };
   const prepared = step.kind === 'drag' ? { ...step, by: measure } : step;
   const instant =
-    !motion && (prepared.kind === 'drag' || prepared.kind === 'wait')
+    !motion &&
+    (prepared.kind === 'drag' || prepared.kind === 'wait' || prepared.kind === 'scrollWithin')
       ? { ...prepared, ms: 0 }
       : prepared;
   const timeline = compileScript([instant], {

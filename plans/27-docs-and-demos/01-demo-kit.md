@@ -309,8 +309,8 @@ Existing cases stay unchanged (`:357-756`, plus press ring `:868`, drag `:900`, 
 | --- | --- | --- |
 | 1 | Every non-proxy target resolves at every step (`walkScript`). Proxy targets resolve inside the island | All |
 | 2 | A full play under `FAST_TIMING` ends with the same project, Undo label and visible field values as the server-rendered still | All |
-| 3 | For each chapter `k`, `seek(k)` produces the same project and UI state as playing chapters `0..k-1` | Chaptered |
-| 4 | Reduced motion: the still shows, with no pointer and no Play. Walkthroughs: each chapter's still, reached with Back and Next | All |
+| 3 | For each chapter `k`, `seek(k)` produces the same project, UI state and live chart as playing chapters `0..k`; under reduced motion, so do chapter `k`'s step button and Next and Back from its neighbors | Chaptered |
+| 4 | Reduced motion: the live end state shows, with no pointer and no Play | All |
 | 5 | Every pointer gets the travelling arrow: landing autoplays, docked desks start at 85% of the whole island in view, and walkthroughs wait for Play | All |
 | 6 | A trusted click or key ends the script; the island stays usable and its live controls run real operations | All |
 | 7 | Playing never moves focus, scrolls the page, navigates or downloads | All |

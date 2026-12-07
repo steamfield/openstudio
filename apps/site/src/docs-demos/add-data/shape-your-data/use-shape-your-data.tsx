@@ -2,28 +2,23 @@
  * apps/web/src/steps/data/FilterRows.tsx. D6 does not check this copied label;
  * filter-copy.test.ts pins the editor template and this first-condition message.
  */
-import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import { END_CALLS, END_UI, SHAPE_ID, SHAPE_SCRIPT } from './shape-your-data';
 import { ShapePanel } from './shape-your-data-panels';
-import { start, stillAlt } from './shape-your-data-project';
+import { start } from './shape-your-data-project';
 import { type ShapeUi, START_UI, uiFromCheckpoint } from './shape-your-data-ui';
 
 export type ShapeOptions = {
@@ -35,7 +30,7 @@ export type ShapeOptions = {
 const context = () => demoContext(SHAPE_ID, () => 1000);
 const end = () => playCalls(start(), END_CALLS, context());
 const END: DemoCheckpoint = { calls: END_CALLS, ui: END_UI };
-const SIZES = { phone: 320, host: { narrow: 320, wide: 400 }, drawn: { narrow: 320, wide: 400 } };
+const SIZES = { phone: 320, host: { narrow: 320, wide: 540 }, drawn: { narrow: 320, wide: 540 } };
 export function useShapeYourData({
   label = SHAPE_ID,
   autoplay = false,
@@ -44,9 +39,6 @@ export function useShapeYourData({
 }: ShapeOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stillId = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<ShapeUi>(() => uiFromCheckpoint(END_UI));
   const [error, setError] = useState<string | null>(null);
   const project = useDemoProject({
@@ -60,7 +52,7 @@ export function useShapeYourData({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'shape your data',
     waitForEntrance: false,
   });
@@ -132,46 +124,22 @@ export function useShapeYourData({
       }}
     />
   );
-  const drawn = hydrated && motion && live.state === 'drawn';
-  const still = useMemo<ReactNode>(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((width) => (
-          <div
-            key={width}
-            data-still={width}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[width],
-                height: SIZES.drawn[width],
-                chromeLayout: 'subtract',
-                idPrefix: `shape-${stillId}-${width}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, stillId],
-  );
+  const drawn = live.state === 'drawn';
   const chart = (
     <div
       className="demo-stage"
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={live.state === 'failed'} />
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

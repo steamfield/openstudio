@@ -89,10 +89,6 @@ export const docsAreas = [
       { id: 'style', label: 'Style' },
       { id: 'share', label: 'Share' },
       { id: 'assistant', label: 'The assistant' },
-      // Transitional: today's editor/*.mdx pages carry it until the rewrite moves them
-      // (the last, editor/assistant.mdx, in phase 7 of plan 27), which deletes this entry.
-      // tests/build.test.ts fails if it outlives its pages.
-      { id: 'editor', label: 'The editor (being rewritten)' },
     ],
   },
   {

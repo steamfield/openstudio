@@ -102,6 +102,66 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'UploadAFile',
     meta: async () => (await import('../docs-demos/add-data/upload-a-file/upload-a-file')).meta,
   },
+  {
+    id: 'docs/make-the-chart/notes-and-text',
+    kind: 'walkthrough',
+    island: 'NotesAndText',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/notes-and-text/notes-and-text')).meta,
+  },
+  {
+    id: 'docs/make-the-chart/axes-labels-sorting',
+    kind: 'walkthrough',
+    island: 'AxesLabelsSorting',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting')).meta,
+  },
+  {
+    id: 'docs/make-the-chart/tables',
+    kind: 'walkthrough',
+    island: 'Tables',
+    meta: async () => (await import('../docs-demos/make-the-chart/tables/tables-script')).meta,
+  },
+  {
+    id: 'docs/make-the-chart/highlight-and-color',
+    kind: 'walkthrough',
+    island: 'HighlightAndColor',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/highlight-and-color/highlight-and-color')).meta,
+  },
+  {
+    id: 'docs/share/export-an-image',
+    kind: 'walkthrough',
+    island: 'ExportAnImage',
+    meta: async () => (await import('../docs-demos/share/export-an-image/export-an-image')).meta,
+  },
+  {
+    id: 'docs/share/embed-on-your-site',
+    kind: 'walkthrough',
+    island: 'EmbedOnYourSite',
+    meta: async () =>
+      (await import('../docs-demos/share/embed-on-your-site/embed-on-your-site')).meta,
+  },
+  {
+    id: 'docs/assistant/ask-the-assistant',
+    kind: 'walkthrough',
+    island: 'AskTheAssistant',
+    meta: async () =>
+      (await import('../docs-demos/assistant/ask-the-assistant/ask-the-assistant')).meta,
+  },
+  {
+    id: 'docs/style/use-a-theme',
+    kind: 'walkthrough',
+    island: 'UseATheme',
+    meta: async () => (await import('../docs-demos/style/use-a-theme/use-a-theme')).meta,
+  },
+  {
+    id: 'docs/make-the-chart/choose-a-chart-type',
+    kind: 'walkthrough',
+    island: 'ChooseAChartType',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

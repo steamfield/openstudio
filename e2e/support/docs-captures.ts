@@ -23,7 +23,7 @@ export async function captureChart(page: Page): Promise<void> {
   await expect(saveState(page)).toHaveText('Saved');
 }
 
-/** Save a full viewport or a padded crop around named controls, with the shipped dark chrome too. */
+/** Save a light viewport or a padded crop around named controls. */
 export async function capture(
   page: Page,
   slug: string,
@@ -42,6 +42,7 @@ export async function capture(
   const boxes = await Promise.all(
     regions.map(async (region) => {
       await expect(region).toBeVisible();
+      await expect(region).toBeInViewport({ ratio: 1 });
       const box = await region.boundingBox();
       if (!box) throw new Error(`Cannot capture ${await region.ariaSnapshot()}`);
       return box;
@@ -63,6 +64,40 @@ export async function capture(
     width: clip?.width ?? 1280,
     height: clip?.height ?? 900,
   });
+}
+
+/** An honest listing of the downloaded ZIP, not an editor screen or a simulated file manager. */
+export async function embedFileListing(
+  page: Page,
+  archive: string,
+  entries: string[],
+): Promise<void> {
+  await page.setContent(`<!doctype html><html lang="en"><meta charset="utf-8">
+    <title>Downloaded embed folder</title>
+    <style>
+      body { margin: 40px; color: #171717; background: white; font: 16px/1.5 system-ui, sans-serif; }
+      main { width: max-content; max-width: 100%; }
+      h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
+      p { margin: 0 0 20px; }
+      ul { margin: 0; padding: 0; list-style: none; font: 14px/1.6 monospace; }
+    </style>
+    <main><h1>Downloaded embed folder</h1><p></p><ul aria-label="Files in the downloaded ZIP"></ul></main>
+  </html>`);
+  await page.evaluate(
+    ({ archive, entries }) => {
+      const description = document.querySelector('p');
+      const list = document.querySelector('ul');
+      if (!description || !list) throw new Error('The ZIP listing page is incomplete.');
+      description.textContent = `Files extracted from ${archive}`;
+      for (const entry of entries) {
+        const item = document.createElement('li');
+        item.textContent = entry;
+        list.append(item);
+      }
+    },
+    { archive, entries },
+  );
+  await expect(page.getByRole('list').getByRole('listitem')).toHaveText(entries);
 }
 
 /** The full visible data, without the generated identity column, as a project download exposes it. */

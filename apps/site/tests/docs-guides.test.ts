@@ -22,12 +22,17 @@ const USE_PAGES: Record<string, string> = {
   'add-data/fix-cells-and-columns': 'Fix cells and columns',
   'add-data/shape-your-data': 'Shape your data',
   'add-data/prepare-your-data': 'Prepare your data before importing',
-  'editor/visualize': 'Visualize',
-  'editor/annotate': 'Annotate',
-  'editor/tables': 'Tables',
-  'editor/publish-and-embed': 'Publish and embed',
-  'editor/themes': 'Themes',
-  'editor/assistant': 'The assistant',
+  'make-the-chart/choose-a-chart-type': 'Choose a chart type',
+  'make-the-chart/highlight-and-color': 'Highlight and color',
+  'make-the-chart/axes-labels-sorting': 'Axes, labels and sorting',
+  'make-the-chart/notes-and-text': 'Add notes and text',
+  'make-the-chart/tables': 'Make a table',
+  'style/use-a-theme': 'Use a theme',
+  'style/make-your-house-theme': 'Make your house theme',
+  'share/export-an-image': 'Export an image',
+  'share/embed-on-your-site': 'Embed it on your site',
+  'assistant/ask-the-assistant': 'Ask the assistant',
+  'assistant/what-is-sent-where': 'What is sent where',
 };
 
 /** The Run OpenStudio pages, by page id, with the title each must show. */

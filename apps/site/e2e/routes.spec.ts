@@ -106,34 +106,13 @@ for (const path of ['/', '/docs/', '/blog/']) {
   });
 }
 
-test('a docs walkthrough hydrates and loads its hashed stills under the site policy', async ({
-  page,
-}) => {
+test('a docs walkthrough hydrates under the site policy', async ({ page }) => {
   const violations = await collectViolations(page);
-  const stills: { status: number; type: string | undefined; cache: string | undefined }[] = [];
-  page.on('response', (response) => {
-    if (/\/_astro\/walkthrough\/.+\.svg$/.test(new URL(response.url()).pathname)) {
-      const headers = response.headers();
-      stills.push({
-        status: response.status(),
-        type: headers['content-type'],
-        cache: headers['cache-control'],
-      });
-    }
-  });
   const response = await page.goto('/docs/get-started/make-your-first-chart/');
   expect(response?.status()).toBe(200);
   const walkthrough = page.getByRole('group', { name: /^Walkthrough:/ });
   await walkthrough.scrollIntoViewIfNeeded();
   await expect(walkthrough.getByRole('button', { name: 'Play demo', exact: true })).toBeVisible();
-  await expect.poll(() => stills.length).toBeGreaterThan(0);
-  for (const still of stills) {
-    expect(still).toEqual({
-      status: 200,
-      type: expect.stringContaining('image/svg+xml'),
-      cache: expect.stringContaining('immutable'),
-    });
-  }
   expect(await violations()).toEqual([]);
 });
 
@@ -243,6 +222,24 @@ const MOVED_DOCS = [
   ['/docs/editor/public-data/', '/docs/add-data/find-public-data/'],
   ['/docs/editor/public-data', '/docs/add-data/find-public-data/'],
   ['/docs/editor/public-data.md', '/docs/add-data/find-public-data.md'],
+  ['/docs/editor/visualize/', '/docs/make-the-chart/choose-a-chart-type/'],
+  ['/docs/editor/visualize', '/docs/make-the-chart/choose-a-chart-type/'],
+  ['/docs/editor/visualize.md', '/docs/make-the-chart/choose-a-chart-type.md'],
+  ['/docs/editor/annotate/', '/docs/make-the-chart/notes-and-text/'],
+  ['/docs/editor/annotate', '/docs/make-the-chart/notes-and-text/'],
+  ['/docs/editor/annotate.md', '/docs/make-the-chart/notes-and-text.md'],
+  ['/docs/editor/tables/', '/docs/make-the-chart/tables/'],
+  ['/docs/editor/tables', '/docs/make-the-chart/tables/'],
+  ['/docs/editor/tables.md', '/docs/make-the-chart/tables.md'],
+  ['/docs/editor/themes/', '/docs/style/use-a-theme/'],
+  ['/docs/editor/themes', '/docs/style/use-a-theme/'],
+  ['/docs/editor/themes.md', '/docs/style/use-a-theme.md'],
+  ['/docs/editor/publish-and-embed/', '/docs/share/export-an-image/'],
+  ['/docs/editor/publish-and-embed', '/docs/share/export-an-image/'],
+  ['/docs/editor/publish-and-embed.md', '/docs/share/export-an-image.md'],
+  ['/docs/editor/assistant/', '/docs/assistant/ask-the-assistant/'],
+  ['/docs/editor/assistant', '/docs/assistant/ask-the-assistant/'],
+  ['/docs/editor/assistant.md', '/docs/assistant/ask-the-assistant.md'],
 ] as const;
 
 for (const [from, location] of MOVED_DOCS) {

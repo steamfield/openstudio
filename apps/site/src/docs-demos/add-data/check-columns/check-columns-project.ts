@@ -18,13 +18,3 @@ export function valuesOf(project: StudioProject, column: string): string[] {
 export function headerReading(project: StudioProject, column: 'Year' | 'Visitors') {
   return readProjectColumn(project, column);
 }
-export function stillAlt(project: StudioProject): string {
-  return (['Year', 'Visitors'] as const)
-    .map(
-      (column) =>
-        `${column} read as ${columnType(project, column)}: ${valuesOf(project, column)
-          .map((v) => v || 'empty')
-          .join(', ')}`,
-    )
-    .join('; ');
-}

@@ -1,23 +1,18 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
 import { readPastedTable } from '../../../lib/studio-data';
-import { specFor, staticSvg } from '../../../lib/studio-demo';
+import { specFor } from '../../../lib/studio-demo';
 import {
   PASTE_TABLE_END_CALLS,
   PASTE_TABLE_END_UI,
@@ -25,14 +20,7 @@ import {
   PASTE_TABLE_SCRIPT,
 } from './paste-a-table';
 import { PasteTablePanel } from './paste-a-table-panels';
-import {
-  context,
-  fieldCall,
-  fieldValue,
-  replacementCall,
-  start,
-  stillAlt,
-} from './paste-a-table-project';
+import { context, fieldCall, fieldValue, replacementCall, start } from './paste-a-table-project';
 import { type PasteTableUi, START_UI, uiFromCheckpoint } from './paste-a-table-ui';
 
 export type PasteTableOptions = {
@@ -44,7 +32,7 @@ export type PasteTableOptions = {
 const END = { calls: PASTE_TABLE_END_CALLS, ui: PASTE_TABLE_END_UI };
 const END_UI = uiFromCheckpoint(END.ui);
 const end = () => playCalls(start(), PASTE_TABLE_END_CALLS, context());
-const SIZES = { phone: 320, host: { narrow: 320, wide: 400 }, drawn: { narrow: 320, wide: 400 } };
+const SIZES = { phone: 320, host: { narrow: 320, wide: 640 }, drawn: { narrow: 320, wide: 640 } };
 
 export function usePasteTable({
   label = PASTE_TABLE_ID,
@@ -54,9 +42,6 @@ export function usePasteTable({
 }: PasteTableOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const stillId = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<PasteTableUi>(END_UI);
   const [notice, setNotice] = useState<string | null>(null);
   const project = useDemoProject({ start, end, context, fieldCall, fieldValue });
@@ -64,7 +49,7 @@ export function usePasteTable({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion ? spec : null, {
+  const live = useLiveChart(host, spec, {
     label: 'paste a table',
     waitForEntrance: false,
   });
@@ -126,47 +111,23 @@ export function usePasteTable({
       }}
     />
   );
-  const chartState = motion ? live.state : 'waiting';
-  const drawn = hydrated && chartState === 'drawn';
-  const still = useMemo(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((id) => (
-          <div
-            key={id}
-            data-still={id}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[id],
-                height: SIZES.drawn[id],
-                chromeLayout: 'subtract',
-                idPrefix: `paste-${stillId}-${id}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, stillId],
-  );
+  const chartState = live.state;
+  const drawn = chartState === 'drawn';
   const chart = (
     <div
       className="demo-stage"
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={chartState === 'failed'} />
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

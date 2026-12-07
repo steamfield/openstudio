@@ -24,11 +24,11 @@ At 1024px and wider:
   3. ...
 ```
 
-The chart sits left of the panel, as in the editor and the landing demos. Below 1024px the chart stacks above the panel. The step list sits under the frame at every width. Below 640px, or on a coarse pointer, the frame shows the current chapter's still instead of a live chart until the reader presses Play. Over 90 percent of docs readers are on desktop or are agents, so the phone layout must work but stays simple.
+The chart sits left of the panel, as in the editor and the landing demos. Below 1024px the chart stacks above the panel. The step list sits under the frame at every width. Below 640px, or on a coarse pointer, the frame shows the live chart without a cursor. Over 90 percent of docs readers are on desktop or are agents, so the phone layout must work but stays simple.
 
 | Part | Content | Rules |
 | --- | --- | --- |
-| Frame | The editor lookalike and the live chart, at the editor's proportions | Hairline border, no fill, no shadow, square corners (the agents demo's frame). Height is reserved from the tallest chapter still, so nothing below it moves |
+| Frame | The editor lookalike and the live chart, at the editor's proportions | Hairline border, no fill, no shadow, square corners (the agents demo's frame). Height is reserved before the chart mounts, so nothing below it moves |
 | Panel | `editor-look/` components showing the part of the editor the chapter uses | Labels are the editor's exact labels ([walkthrough-catalog.md](walkthrough-catalog.md)). Controls the script doesn't use are inert (see Taking over) |
 | Chart | The real chart, drawn by `mountVisualization` from the demo's project | Never tweened or overlaid by the site (`DESIGN.md` rule 6) |
 | Pointer | The landing's GSAP cursor and press ring | Fine pointers only |
@@ -40,16 +40,16 @@ The chart sits left of the panel, as in the editor and the landing demos. Below 
 
 | State | What shows | How the reader gets there |
 | --- | --- | --- |
-| Before Play | The end-state still of the last chapter, so the reader sees what they'll make. Step 1 is current. Play is the primary action | Page load |
+| Before Play | The live chart at the last chapter's end state, so the reader sees what they'll make. Step 1 is current. Play is the primary action | Page load |
 | Playing | The pointer works chapter N. The step list follows. Pause replaces Play | Play, or Replay on a step |
 | Paused | The pointer holds where it is | Pause, or the frame leaving view (held, not stopped) |
 | Chapter done | The chapter's end state. If it isn't the last chapter, playback continues to the next one after a 600 ms hold | Automatic |
 | Done | The final state. Replay replaces Pause. "Open in the editor" is emphasized with ink weight | The last chapter ends |
 | Seeking | Instant: the chapter's checkpoint applies, the chart redraws once, and the pointer appears at the chapter's first target | A click on a step, Back or Next |
 | Taken over | The script stops for good. The reader's clicks and typing drive the panel's live controls. Replay starts over from step 1 | The reader clicks or types inside the frame |
-| Reduced motion | The current chapter's still and no pointer. Back and Next move between stills. No Play button | `prefers-reduced-motion: reduce` |
-| No JavaScript | The final still and the step list as plain text (an `<ol>`, not buttons) | No JS |
-| Chart failed | The current chapter's still, and the control bar says "This demo couldn't draw. The steps still apply." The error is logged | Mount `onError` |
+| Reduced motion | The live chart at the current chapter and no pointer. Back and Next move between chapters. No Play button | `prefers-reduced-motion: reduce` |
+| No JavaScript | The step list as plain text, no chart (D7) (an `<ol>`, not buttons) | No JS |
+| Chart failed | No chart; the control bar says "This demo couldn't draw. The steps still apply." The error is logged | Mount `onError` |
 
 ### Interaction rules
 
@@ -88,7 +88,7 @@ Readers are never promised a full sandbox. The walkthrough is a guided example w
 - A polite live region announces the current caption on seek and on each chapter change while playing. It doesn't announce every typed character.
 - The frame has `role="group"` and `aria-label="Walkthrough: <page task>"`.
 - The pointer and ring are `aria-hidden`.
-- The live chart keeps OpenChart's own accessible description, and the still carries the chart's alt text.
+- The live chart keeps OpenChart's own accessible description.
 - Play/Pause meets 2.2.2. Reduced motion meets 2.3.3.
 - axe runs on every docs page with a walkthrough, in light and dark (`e2e/site.spec.ts`).
 

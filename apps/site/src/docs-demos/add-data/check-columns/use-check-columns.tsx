@@ -1,18 +1,8 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import {
-  DemoStill,
-  playCalls,
-  STILL_WIDTHS,
-  StillNote,
-  useDemo,
-  useDemoProject,
-  useHydrated,
-  useLiveChart,
-  useMediaQuery,
-} from '../../../demo';
+import { useMemo, useRef, useState } from 'react';
+import { playCalls, useDemo, useDemoProject, useLiveChart } from '../../../demo';
 import type { DemoCheckpoint, DemoScript, DemoTiming } from '../../../demo/authoring';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import {
   CHECK_COLUMNS_END_CALLS,
   CHECK_COLUMNS_END_UI,
@@ -21,7 +11,7 @@ import {
   READ_NUMBER,
 } from './check-columns';
 import { CheckColumnsPanel } from './check-columns-panels';
-import { start, stillAlt } from './check-columns-project';
+import { start } from './check-columns-project';
 import { type CheckColumnsUi, START_UI, uiFromCheckpoint } from './check-columns-ui';
 
 export type CheckColumnsOptions = {
@@ -33,6 +23,7 @@ export type CheckColumnsOptions = {
 const context = () => demoContext('check-columns', () => 1000);
 const end = () => playCalls(start(), CHECK_COLUMNS_END_CALLS, context());
 const END = { calls: CHECK_COLUMNS_END_CALLS, ui: CHECK_COLUMNS_END_UI };
+const SIZES = { host: { narrow: 400, wide: 400 }, drawn: { narrow: 400, wide: 400 } };
 export function useCheckColumns({
   label = CHECK_COLUMNS_ID,
   autoplay = false,
@@ -41,9 +32,6 @@ export function useCheckColumns({
 }: CheckColumnsOptions = {}) {
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const id = useId().replace(/[^\w-]/g, '');
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const [ui, setUi] = useState<CheckColumnsUi>(START_UI);
   const project = useDemoProject({
     start,
@@ -52,8 +40,11 @@ export function useCheckColumns({
     fieldCall: () => null,
     fieldValue: () => undefined,
   });
-  const spec = useMemo(() => specFor(project.project), [project.project]);
-  const live = useLiveChart(host, motion ? spec : null, {
+  const spec = useMemo(
+    () => ({ ...specFor(project.project), animation: false }),
+    [project.project],
+  );
+  const live = useLiveChart(host, spec, {
     label: 'check columns',
     waitForEntrance: false,
   });
@@ -115,44 +106,26 @@ export function useCheckColumns({
       {project.refusal && <p role="alert">{project.refusal}</p>}
     </div>
   );
-  const state = motion ? live.state : 'waiting';
-  const drawn = hydrated && state === 'drawn';
-  const still = useMemo(
-    () => (
-      <div role="img" aria-label={stillAlt(project.project)}>
-        {(['narrow', 'wide'] as const).map((size) => (
-          <div
-            key={size}
-            data-still={size}
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(project.project, {
-                width: STILL_WIDTHS[size],
-                idPrefix: `w5-${id}-${size}`,
-              }),
-            }}
-          />
-        ))}
-      </div>
-    ),
-    [project.project, id],
-  );
+  const state = live.state;
+  const drawn = state === 'drawn';
   const chart = (
     <div
       className="demo-stage"
       style={{
-        minHeight: 320,
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
+        minHeight: 400,
       }}
     >
-      {!drawn && <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
-        <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
+        <div
+          ref={host}
+          className="demo-chart demo-live h-100"
+          data-drawn={drawn ? '' : undefined}
+        />
       </div>
-      <StillNote failed={state === 'failed'} />
     </div>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

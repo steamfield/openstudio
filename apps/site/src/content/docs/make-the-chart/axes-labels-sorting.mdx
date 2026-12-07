@@ -1,0 +1,73 @@
+---
+title: Axes, labels and sorting
+description: Give your chart readable axes, label its values and put the bars in the order you need.
+section: make-the-chart
+order: 3
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import AxesLabelsSorting from '../../../docs-demos/make-the-chart/axes-labels-sorting/AxesLabelsSorting';
+
+Give your bars a named scale, show their values and rank them from largest to smallest. This example uses illustrative weekly journey counts for four routes.
+
+<Walkthrough demo="docs/make-the-chart/axes-labels-sorting">
+  <AxesLabelsSorting client:visible />
+</Walkthrough>
+
+## Set the axes
+
+Open **Visualize**, then **Refine**. Click an axis on the chart. The editor opens its settings in Refine, scrolls to its section and marks the selection. **Clear the selection** removes the mark. You can also open **Horizontal axis** or **Vertical axis** directly. Refine shows only the settings your chart type uses.
+
+Each change is one step in **Undo**.
+
+Give each axis a **Title** that names the measure and its unit, such as "Journeys per week". **Show axis** controls whether the axis appears. On number axes, **Range** sets the minimum and maximum; leave an end blank to let the chart choose it.
+
+Keep zero in a bar or column chart's scale because readers compare the lengths of the marks. Under **Baseline**, choose **Include zero**. **Automatic for this chart** lets the chart type decide. **Fit the observations** can help show small changes in a line chart, where readers compare the heights of points. On bars, it can exaggerate differences between lengths.
+
+**Ticks** are the labeled positions along a number axis. Change **Number of ticks** for a less crowded scale, or set **Tick interval** to a fixed gap, such as 500 journeys. Leave it blank for automatic spacing.
+
+**Grid** offers **Automatic**, **On** and **Off**; use grid lines when readers need help comparing marks with the scale.
+
+**Log scale** spaces values by ratios, such as 10, 100 and 1,000, and needs positive values.
+
+## Format the numbers and labels
+
+On a number axis, set **Decimals** and **Thousands separator** to make values readable. **Prefix** and **Suffix** put text around tick values. Their inputs are named **Axis prefix** and **Axis suffix**. For example, a prefix of "$" and two decimals shows 12 as $12.00. Check the example below the controls before exporting.
+
+**Write a custom format** opens **Number format** for a format string such as `,.1f`. Date axes offer date formatting instead.
+
+In **Labels**, turn on **Show values** to put values on the marks. For bars, **Placement** offers **Automatic**, **Inside** and **Outside**. Automatic places labels inside stacked parts when they fit.
+
+**Around values** has separate **Prefix** and **Suffix** inputs for the labels. Axis number formats also carry through to value labels; label prefixes and suffixes let you add different wording on the marks.
+
+On pie and donut charts, use **Label format** to choose how values appear. On line and area charts, use **Endpoint labels** instead: **Automatic**, **Shown** or **Hidden · use legend**. When endpoints are shown, **Endpoint prefix** and **Endpoint suffix** add text around them.
+
+## Put the bars in order
+
+In **Sorting**, choose an option in **Bar order** (or **Column order** on columns). **Data** keeps the order in your table. **Value** puts the largest first, and **Name** sorts A to Z. **Reverse the order** puts the smallest first or sorts Z to A.
+
+Choose **By hand** to keep the current order and move individual bars. Drag a handle beside a name. With the keyboard, focus the handle, press Enter, use the arrow keys, then press Enter again. You can also drag a name in another sorting mode to switch to a hand-set order. This changes the chart's order without rearranging your source table.
+
+For a **Dot plot** or **Scatter** chart, open **Vertical axis** and press **Swap axes** to exchange X and Y in **Columns**. On a bar chart, open **Chart type** and choose **Column** to turn horizontal bars into vertical columns.
+
+## Style the bars, lines and legend
+
+**Refine** shows a section for each kind of mark the chart draws. In **Bars**, on a stacked or grouped chart, **Stack mode** chooses **Grouped**, **Stacked** or **Percent**, and **Spacing** sets the gap between bars. In **Lines**, **Line shape** offers **Smooth**, **Straight** and **Steps**, **Line width** sets the stroke, and **Points** marks **None**, **All** or the **Ends** of each line. In **Areas**, **Stack mode** chooses **Overlapping**, **Stacked** or **Percent**.
+
+In **Legend**, **Show** turns the legend on or off and **Position** places it **Automatic**, **Top**, **Right** or **Bottom**. A line chart hides its legend while endpoint labels name the lines.
+
+## If the scale or order looks wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| Bars make a small difference look large | The number scale starts above zero | Set **Baseline** to **Include zero** and check **Range** for a fixed minimum |
+| Too many tick labels | The chosen count or interval crowds the scale | Lower **Number of ticks**, increase **Tick interval** or clear it for automatic spacing |
+| "“step” must be above 0." | The tick interval is zero or negative | Enter a positive interval, or clear the input |
+| "This axis lists its categories in a fixed order, so sorting cannot change it." | An imported chart fixes the category order in its scale | Choose a different standard chart type in **Chart type** to replace those settings, then sort again |
+| Values are hard to read on the marks | Labels overlap or don't fit inside the bars | Try **Outside** in **Placement**, or turn off **Show values** and keep the axis visible |
+
+## Next
+
+- [Highlight and color](/docs/make-the-chart/highlight-and-color/) shows how to pick out the bars or series you want readers to notice.
+- [Add notes and text](/docs/make-the-chart/notes-and-text/) adds the title, source and explanations around your chart.

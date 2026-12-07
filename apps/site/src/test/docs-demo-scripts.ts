@@ -3,6 +3,8 @@
  * pure scripts and registry metadata, for the drift check
  * (e2e/docs-demo-labels.spec.ts). Nothing here imports React, GSAP or Astro.
  */
+import * as assistantDemo from '../docs-demos/assistant/ask-the-assistant/ask-the-assistant';
+
 export type { DemoChapter, DemoStep, DemoTarget } from '../demo/authoring';
 export { chapter, click } from '../demo/authoring';
 export { demoEntries } from '../demo/registry';
@@ -37,3 +39,31 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+export {
+  AXES_ID,
+  AXES_SCRIPT,
+} from '../docs-demos/make-the-chart/axes-labels-sorting/axes-labels-sorting';
+export {
+  HIGHLIGHT_ID,
+  HIGHLIGHT_SCRIPT,
+} from '../docs-demos/make-the-chart/highlight-and-color/highlight-and-color';
+export { NOTES_ID, NOTES_SCRIPT } from '../docs-demos/make-the-chart/notes-and-text/notes-and-text';
+export { TABLES_ID, TABLES_SCRIPT } from '../docs-demos/make-the-chart/tables/tables-script';
+
+export {
+  ID as EMBED_ID,
+  SCRIPT as EMBED_SCRIPT,
+} from '../docs-demos/share/embed-on-your-site/embed-on-your-site';
+export {
+  ID as EXPORT_ID,
+  SCRIPT as EXPORT_SCRIPT,
+} from '../docs-demos/share/export-an-image/export-an-image';
+
+// W15's scripts for the root drift check.
+export const { ASK_ID, ASK_SCRIPT } = assistantDemo;
+
+export {
+  CHOOSE_TYPE_ID,
+  CHOOSE_TYPE_SCRIPT,
+} from '../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type';
+export { THEME_ID, THEME_SCRIPT } from '../docs-demos/style/use-a-theme/use-a-theme';

@@ -6,29 +6,10 @@
  *
  *   <Walkthrough demo="docs/get-started/make-your-first-chart"><FirstChart client:visible /></Walkthrough>
  *
- * This component draws each chapter's still at build time and writes the
- * files under dist/_astro/walkthrough/<demo>/ (under `astro dev`, which serves
- * nothing from there, they go inline as data: URLs instead), lists them on the
- * wrapper for the island (`STILLS_ATTRIBUTE`), and renders what shows before
- * hydration and without JavaScript: the final still (fetched eagerly) and the
- * captions as a plain ordered list, in the same grid cell as the island
- * (walkthrough.css). The wrapper is `not-prose`, so docs typography stays out
- * of the demo; the frame is `data-pagefind-ignore`, so demo text stays out of
- * search, while the caption list sits outside it and is indexed.
+ * Reserves the island's frame before hydration and keeps the caption list in
+ * server HTML. The frame stays out of search; the captions stay indexed.
  */
-import { outDir } from 'astro:config/server';
-import { fileURLToPath } from 'node:url';
 import { demoEntry } from '../../demo/registry';
-import { chapterResult, STILLS_ATTRIBUTE } from '../../demo/react/WalkthroughIsland';
-import {
-  inlineStills,
-  stillsSourceFor,
-  UnknownWalkthroughError,
-  WALKTHROUGH_STILL_WIDTHS,
-  type WalkthroughStillsSource,
-  walkthroughStills,
-  writeStillFiles,
-} from '../../lib/walkthrough-stills';
 import '../../demo/styles/walkthrough.css';
 
 interface Props {
@@ -36,105 +17,18 @@ interface Props {
   demo: string;
 }
 
-/** Each walkthrough's start project, checkpoints and full call list, loaded at build time. */
-const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSource>>> = {
-  'docs/get-started/make-your-first-chart': async () => {
-    const w1 = await import('../../docs-demos/get-started/first-chart');
-    const { start } = await import('../../docs-demos/get-started/first-chart-project');
-    const { inEditor, uiFromCheckpoint } = await import('../../docs-demos/get-started/first-chart-ui');
-    const end = { calls: w1.FIRST_CHART_END_CALLS, ui: w1.FIRST_CHART_END_UI };
-    return {
-      id: w1.FIRST_CHART_ID,
-      start: start(),
-      chapters: w1.FIRST_CHART_SCRIPT,
-      endCalls: w1.FIRST_CHART_END_CALLS,
-      // Before Create chart the editor shows the chart list or the paste box, not a chart.
-      drawsChart: (index) =>
-        inEditor(uiFromCheckpoint(chapterResult(w1.FIRST_CHART_SCRIPT, end, index).ui).screen),
-    };
-  },
-  'docs/add-data/check-columns': async () => {
-    const w5 = await import('../../docs-demos/add-data/check-columns/check-columns');
-    const { start } = await import('../../docs-demos/add-data/check-columns/check-columns-project');
-    return {
-      id: w5.CHECK_COLUMNS_ID,
-      start: start(),
-      chapters: w5.CHECK_COLUMNS_SCRIPT,
-      endCalls: w5.CHECK_COLUMNS_END_CALLS,
-    };
-  },
-  'docs/add-data/find-public-data': async () => {
-    const w4 = await import('../../docs-demos/add-data/find-public-data/find-public-data');
-    const { start } = await import(
-      '../../docs-demos/add-data/find-public-data/find-public-data-project'
-    );
-    return {
-      id: w4.FIND_PUBLIC_DATA_ID,
-      start: start(),
-      chapters: w4.FIND_PUBLIC_DATA_SCRIPT,
-      endCalls: w4.FIND_PUBLIC_DATA_END_CALLS,
-      drawsChart: (index) => index === 5,
-    };
-  },
-  'docs/add-data/shape-your-data': async () => {
-    const w6 = await import('../../docs-demos/add-data/shape-your-data/shape-your-data');
-    const { start } = await import('../../docs-demos/add-data/shape-your-data/shape-your-data-project');
-    return { id: w6.SHAPE_ID, start: start(), chapters: w6.SHAPE_SCRIPT, endCalls: w6.END_CALLS };
-  },
-  'docs/add-data/paste-a-table': async () => {
-    const w2 = await import('../../docs-demos/add-data/paste-a-table/paste-a-table');
-    const { start } = await import('../../docs-demos/add-data/paste-a-table/paste-a-table-project');
-    return { id: w2.PASTE_TABLE_ID, start: start(), chapters: w2.PASTE_TABLE_SCRIPT, endCalls: w2.PASTE_TABLE_END_CALLS };
-  },
-  'docs/add-data/upload-a-file': async () => {
-    const w3 = await import('../../docs-demos/add-data/upload-a-file/upload-a-file');
-    const { start } = await import('../../docs-demos/add-data/upload-a-file/upload-a-file-project');
-    return {
-      id: w3.UPLOAD_FILE_ID,
-      start: start(),
-      chapters: w3.UPLOAD_FILE_SCRIPT,
-      endCalls: w3.UPLOAD_FILE_END_CALLS,
-      drawsChart: (index) => index >= 1,
-    };
-  },
-};
-
 const { demo } = Astro.props;
 const page = Astro.url.pathname;
 const entry = demoEntry(demo);
 if (entry.kind !== 'walkthrough')
-  throw new UnknownWalkthroughError(
+  throw new Error(
     `${page} has <Walkthrough demo="${demo}">, which is a ${entry.kind} demo, not a walkthrough.`,
   );
 const meta = await entry.meta();
-const stills = await walkthroughStills(await stillsSourceFor(demo, STILLS_SOURCES, page));
-const dev = import.meta.env.DEV;
-if (!dev) await writeStillFiles(stills.files, fileURLToPath(outDir));
-const chapters = dev ? inlineStills(stills) : stills.chapters;
-const final = chapters.at(-1);
-// The chart cell's padding (p-6, 3rem in all) is inside its reserved height.
-const reserved = [
-  `--walkthrough-still-narrow: calc(${stills.tallest.narrow}px + 3rem)`,
-  `--walkthrough-still-wide: calc(${stills.tallest.wide}px + 3rem)`,
-  `--walkthrough-still-wide-width: ${WALKTHROUGH_STILL_WIDTHS.wide}px`,
-].join('; ');
 ---
 
-<div
-  class="walkthrough not-prose"
-  data-walkthrough={demo}
-  style={reserved}
-  {...{ [STILLS_ATTRIBUTE]: JSON.stringify(chapters) }}
->
+<div class="walkthrough not-prose" data-walkthrough={demo}>
   <div class="walkthrough-region" data-pagefind-ignore>
-    {final && (
-      <div class="walkthrough-fallback">
-        <picture class="walkthrough-still">
-          <source media="(min-width: 40rem)" srcset={final.wide} />
-          <img src={final.narrow} alt={final.alt} loading="eager" />
-        </picture>
-      </div>
-    )}
     <slot />
   </div>
   <ol class="walkthrough-captions" aria-label={`Steps: ${meta.title}`}>

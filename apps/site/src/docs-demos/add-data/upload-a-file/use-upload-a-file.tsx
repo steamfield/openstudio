@@ -1,23 +1,18 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   chartHeightStyle,
   type DemoCheckpoint,
   type DemoFile,
   type DemoScript,
-  DemoStill,
   type DemoTiming,
   playCalls,
-  STILL_WIDTHS,
-  StillNote,
   useDemo,
   useDemoProject,
-  useHydrated,
   useLiveChart,
-  useMediaQuery,
 } from '../../../demo';
 import { chapterResult } from '../../../demo/react/WalkthroughIsland';
-import { demoContext, type StudioProject, specFor, staticSvg } from '../../../lib/studio-demo';
+import { demoContext, specFor } from '../../../lib/studio-demo';
 import {
   CREATE,
   SAMPLE_SHEET,
@@ -29,7 +24,7 @@ import {
   WORKBOOK,
 } from './upload-a-file';
 import { UploadFilePanel } from './upload-a-file-panels';
-import { projectForSheet, start, stillAlt } from './upload-a-file-project';
+import { chartDescription, projectForSheet, start } from './upload-a-file-project';
 import { START_UI, type UploadFileUi, uiFromCheckpoint } from './upload-a-file-ui';
 
 export type UploadFileOptions = {
@@ -42,32 +37,9 @@ const context = () => demoContext('upload-file', () => 1000);
 const end = () => playCalls(start(), UPLOAD_FILE_END_CALLS, context());
 const END: DemoCheckpoint = { calls: UPLOAD_FILE_END_CALLS, ui: UPLOAD_FILE_END_UI };
 const END_UI = uiFromCheckpoint(END.ui);
-const SIZES = { phone: 320, host: { narrow: 320, wide: 400 }, drawn: { narrow: 320, wide: 400 } };
+const SIZES = { phone: 320, host: { narrow: 320, wide: 520 }, drawn: { narrow: 320, wide: 520 } };
 export const OWN_FILE_NOTICE =
   'This demo imports its sample workbook. Try your own file in the editor.';
-
-function stillOf(project: StudioProject | null, id: string) {
-  return (
-    <div>
-      {project
-        ? (['narrow', 'wide'] as const).map((size) => (
-            <div
-              key={size}
-              data-still={size}
-              dangerouslySetInnerHTML={{
-                __html: staticSvg(project, {
-                  width: STILL_WIDTHS[size],
-                  height: SIZES.drawn[size],
-                  chromeLayout: 'subtract',
-                  idPrefix: `${id}-${size}`,
-                }),
-              }}
-            />
-          ))
-        : null}
-    </div>
-  );
-}
 
 export function useUploadFile({
   label = UPLOAD_FILE_ID,
@@ -78,11 +50,8 @@ export function useUploadFile({
   const rootRef = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const sheet = useRef(SAMPLE_SHEET);
-  const stillId = useId().replace(/[^\w-]/g, '');
   const [ui, setUi] = useState<UploadFileUi>(END_UI);
   const [notice, setNotice] = useState<string | null>(null);
-  const hydrated = useHydrated();
-  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)', false);
   const project = useDemoProject({
     start: () => projectForSheet(sheet.current),
     end,
@@ -95,7 +64,7 @@ export function useUploadFile({
     () => ({ ...specFor(project.project, { chromeLayout: 'subtract' }), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, motion && showChart ? spec : null, {
+  const live = useLiveChart(host, showChart ? spec : null, {
     label: 'upload file',
     waitForEntrance: false,
   });
@@ -167,32 +136,24 @@ export function useUploadFile({
       onCancel={() => setUi((current) => ({ ...current, picker: false }))}
     />
   );
-  const chartState = motion && showChart ? live.state : 'waiting';
-  const drawn = hydrated && chartState === 'drawn';
-  const still = useMemo(
-    () => stillOf(showChart ? project.project : null, stillId),
-    [showChart, project.project, stillId],
-  );
+  const chartState = showChart ? live.state : 'waiting';
+  const drawn = chartState === 'drawn';
   const chart = (
-    <div
+    <section
       className="demo-stage"
-      role="img"
-      aria-label={stillAlt(showChart ? project.project : null)}
+      aria-label={chartDescription(showChart ? project.project : null)}
       style={{
         ...chartHeightStyle(SIZES),
-        ['--demo-still-wide-width' as string]: `${STILL_WIDTHS.wide}px`,
-        ['--demo-still-narrow-width' as string]: `${STILL_WIDTHS.narrow}px`,
         ['--demo-stacked-overflow' as string]: '0px',
       }}
     >
-      {drawn ? null : <DemoStill>{still}</DemoStill>}
       <div className="demo-chart-slot" data-drawn={drawn ? '' : undefined}>
         <div ref={host} className="demo-chart demo-live" data-drawn={drawn ? '' : undefined} />
       </div>
-      <StillNote failed={chartState === 'failed'} />
-    </div>
+    </section>
   );
   return {
+    sizes: SIZES,
     rootRef,
     player,
     panel,

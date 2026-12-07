@@ -35,6 +35,7 @@ export {
   hover,
   move,
   paste,
+  scrollWithin,
   settle,
   type TimedStep,
   type,
@@ -100,6 +101,7 @@ export { ColumnNotice } from './editor-look/ColumnNotice';
 export { DatasetDetail, type DatasetDetailProps } from './editor-look/DatasetDetail';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { Dropzone, type DropzoneProps } from './editor-look/Dropzone';
+export { EmbedPanel, type EmbedPanelProps } from './editor-look/EmbedPanel';
 export { FilterDialog, type FilterDialogProps, type FilterDraft } from './editor-look/FilterDialog';
 export { ImportDialog, type ImportDialogProps } from './editor-look/ImportDialog';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
@@ -108,8 +110,19 @@ export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
 export { RecipeList, type RecipeListProps } from './editor-look/RecipeList';
 export { SearchPanel, type SearchPanelProps } from './editor-look/SearchPanel';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
+export {
+  SelectRow,
+  type SelectRowOption,
+  type SelectRowProps,
+} from './editor-look/SelectRow';
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
+export { ShowAsRow, type ShowAsRowProps } from './editor-look/ShowAsRow';
+export { SuggestionRow } from './editor-look/SuggestionRow';
+export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
+export { ThemeList, type ThemeListProps } from './editor-look/ThemeList';
+export { ToolButtons, type ToolButtonsProps } from './editor-look/ToolButtons';
+export { TypeGrid, type TypeGridProps, type TypeTile } from './editor-look/TypeGrid';
 export {
   NOTHING_TO_UNDO,
   UndoButton,
@@ -134,12 +147,10 @@ export { useMotionGate } from './react/use-motion-gate';
 export { useStage } from './react/use-stage';
 export {
   CHART_FAILED_TEXT,
-  type ChapterStill,
   EDITOR_HREF,
   INERT_HINT,
   InertControl,
   type InertControlProps,
-  STILLS_ATTRIBUTE,
   WalkthroughIsland,
   type WalkthroughIslandProps,
 } from './react/WalkthroughIsland';
