@@ -11,7 +11,7 @@ const ASK = `${JSON.stringify(
       hookEventName: "PreToolUse",
       permissionDecision: "ask",
       permissionDecisionReason:
-        "This is the primary checkout, which stays on main so parallel sessions do not commit to each other branches. Work in a linked worktree instead: git worktree add .claude/worktrees/<name> -b <branch> main, then bun install --frozen-lockfile.",
+        "This is the primary checkout, which stays on main so parallel sessions never commit to the wrong branch. Work in a linked worktree instead: git worktree add .claude/worktrees/<name> -b <branch> main, then bun install --frozen-lockfile.",
     },
   },
   null,

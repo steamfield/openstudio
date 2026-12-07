@@ -115,4 +115,4 @@ while IFS= read -r segment; do
 done <<<"$segments"
 
 [ "$asked" = 1 ] || exit 0
-jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "This is the primary checkout, which stays on main so parallel sessions do not commit to each other branches. Work in a linked worktree instead: git worktree add .claude/worktrees/<name> -b <branch> main, then bun install --frozen-lockfile."}}' 2>/dev/null || exit 0
+jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "This is the primary checkout, which stays on main so parallel sessions never commit to the wrong branch. Work in a linked worktree instead: git worktree add .claude/worktrees/<name> -b <branch> main, then bun install --frozen-lockfile."}}' 2>/dev/null || exit 0
