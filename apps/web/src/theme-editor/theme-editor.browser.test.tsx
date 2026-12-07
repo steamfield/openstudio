@@ -16,7 +16,7 @@ import {
   store,
   themeRows,
 } from '../test/theme-editor';
-import { readThemeFile } from '../themes/theme-library';
+import { openTheme, readThemeFile } from '../themes/theme-library';
 
 test('lists built-ins and stored themes with their live chart usage', async () => {
   const studio = await renderStudio({
@@ -145,6 +145,34 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
     1,
   );
   await expectNotices(studio, []);
+});
+test('typing into the copy right after Duplicate to edit keeps the typed text', async () => {
+  const studio = await renderStudio({ hash: '#/themes/broadsheet' });
+  const name = studio.getByRole('textbox', { name: 'Name', exact: true });
+  await expect.element(name).toHaveValue('Broadsheet');
+  // A reader who types the moment the copy takes focus: the browser inserts the text as typing,
+  // before the copy's route has finished opening it.
+  const typeOnFocus = (event: FocusEvent) => {
+    if (event.target !== name.query()) return;
+    document.removeEventListener('focusin', typeOnFocus);
+    document.execCommand('insertText', false, ' 2');
+  };
+  document.addEventListener('focusin', typeOnFocus);
+  await studio.getByRole('button', { name: 'Duplicate to edit', exact: true }).click();
+  await expect.poll(() => location.hash).toBe('#/themes/copy-of-broadsheet');
+  // Saving after the copy's route has opened it must keep the typed name, in the store and the field.
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  const themes = await store();
+  await expect
+    .poll(async () => {
+      const opened = await openTheme(themes, 'copy-of-broadsheet');
+      return opened.kind === 'stored' ? [opened.theme.name, opened.meta.revision] : opened.kind;
+    })
+    .toEqual(['Copy of Broadsheet 2', 2]);
+  await expect.element(name).toHaveValue('Copy of Broadsheet 2');
+  await expect
+    .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
+    .toBeDisabled();
 });
 test('unknown theme opens the theme list and Clarity', async () => {
   const studio = await renderStudio({ hash: '#/themes/nope' });
