@@ -233,21 +233,38 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
             await expect.poll(() => readChart(view, true)).toEqual(chart);
             await expect.element(control(view, 'Play')).toBeVisible();
           }
+          await view.unmount();
+          // Reduced motion has no Play: its chapter button, and Next and Back from the neighbors,
+          // must land on the same played result.
+          preferReducedMotion();
+          const still = await mount();
+          const caption = (i: number) =>
+            still.root.getByRole('button', { name: chapters[i].caption, exact: true });
+          const landed = async () => {
+            await expect.poll(still.read).toEqual(played);
+            await expect.poll(() => readChart(still, true)).toEqual(chart);
+          };
+          await caption(index).click();
+          await landed();
+          if (index > 0) {
+            await caption(index - 1).click();
+            await still.root.getByRole('button', { name: 'Next', exact: true }).click();
+            await landed();
+          }
+          if (index < chapters.length - 1) {
+            await caption(index + 1).click();
+            await still.root.getByRole('button', { name: 'Back', exact: true }).click();
+            await landed();
+          }
         });
-    it('case 4: reduced motion shows the live end state and chapter results with Back and Next', async () => {
-      const expected: { state: State; chart: ReturnType<typeof readChart> }[] = [];
+    it('case 4: reduced motion shows the live end state with no pointer and no Play', async () => {
+      let played: State | undefined;
       if (guided) {
         holdClock({ script: harness.script, timing: FAST_TIMING });
-        for (let i = 0; i < chapters.length; i++) {
-          const prefix = await guided.render({
-            autoplay: false,
-            timing: FAST_TIMING,
-            script: harness.script.slice(0, i + 1),
-          });
-          await finish(prefix);
-          expected.push({ state: prefix.read(), chart: readChart(prefix, true) });
-          await prefix.unmount();
-        }
+        const full = await mount();
+        await finish(full);
+        played = full.read();
+        await full.unmount();
       }
       preferReducedMotion();
       const view = await mount();
@@ -255,22 +272,8 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       expect(pointer(view).query()).toBeNull();
       expect(control(view, 'Play').query()).toBeNull();
       if (guided) {
-        await expect.poll(view.read).toEqual(expected.at(-1)?.state);
+        await expect.poll(view.read).toEqual(played);
         await expect.poll(() => readChart(view).length).toBeGreaterThan(0);
-        const aligned = (index: number) =>
-          expect
-            .poll(() => ({ state: view.read(), chart: readChart(view, true) }))
-            .toEqual(expected[index]);
-        await view.root.getByRole('button', { name: chapters[0].caption, exact: true }).click();
-        await aligned(0);
-        for (let i = 1; i < chapters.length; i++) {
-          await view.root.getByRole('button', { name: 'Next', exact: true }).click();
-          await aligned(i);
-        }
-        for (let i = chapters.length - 2; i >= 0; i--) {
-          await view.root.getByRole('button', { name: 'Back', exact: true }).click();
-          await aligned(i);
-        }
       }
     });
     it('case 5: a coarse pointer gets the travelling arrow; autoplay false waits for Play', async () => {
