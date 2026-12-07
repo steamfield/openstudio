@@ -12,6 +12,11 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
+import {
+  FIND_PUBLIC_DATA_ID,
+  FIND_PUBLIC_DATA_SCRIPT,
+} from '../../apps/site/src/docs-demos/add-data/find-public-data/find-public-data';
+import { performFindPublicData, seedFindPublicData } from './docs-demo-find-public-data';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -56,6 +61,14 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     script: FIRST_CHART_SCRIPT,
     pasted: { sample: FIRST_CHART_TSV },
     startModule: 'docs-demos/get-started/first-chart-project',
+  },
+  {
+    id: FIND_PUBLIC_DATA_ID,
+    script: FIND_PUBLIC_DATA_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/add-data/find-public-data/find-public-data-project',
+    seed: seedFindPublicData,
+    perform: performFindPublicData,
   },
 ];
 

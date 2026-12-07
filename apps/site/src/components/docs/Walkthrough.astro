@@ -53,6 +53,19 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
         inEditor(uiFromCheckpoint(chapterResult(w1.FIRST_CHART_SCRIPT, end, index).ui).screen),
     };
   },
+  'docs/add-data/find-public-data': async () => {
+    const w4 = await import('../../docs-demos/add-data/find-public-data/find-public-data');
+    const { start } = await import(
+      '../../docs-demos/add-data/find-public-data/find-public-data-project'
+    );
+    return {
+      id: w4.FIND_PUBLIC_DATA_ID,
+      start: start(),
+      chapters: w4.FIND_PUBLIC_DATA_SCRIPT,
+      endCalls: w4.FIND_PUBLIC_DATA_END_CALLS,
+      drawsChart: (index) => index === 5,
+    };
+  },
 };
 
 const { demo } = Astro.props;

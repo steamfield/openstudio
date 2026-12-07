@@ -94,10 +94,12 @@ export {
 // Site-written editor lookalikes.
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
+export { DatasetDetail, type DatasetDetailProps } from './editor-look/DatasetDetail';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
 export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';
+export { SearchPanel, type SearchPanelProps } from './editor-look/SearchPanel';
 export { SegmentedRow, type SegmentedRowProps } from './editor-look/SegmentedRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export {
