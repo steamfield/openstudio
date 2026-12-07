@@ -32,6 +32,7 @@ export {
   describeTarget,
   drag,
   dropFile,
+  hover,
   move,
   paste,
   settle,
@@ -94,6 +95,8 @@ export {
 // Site-written editor lookalikes.
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
+export { ColumnHeader, type ColumnHeaderProps } from './editor-look/ColumnHeader';
+export { ColumnNotice } from './editor-look/ColumnNotice';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';

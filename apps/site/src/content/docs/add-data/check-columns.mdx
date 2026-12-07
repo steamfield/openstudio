@@ -1,0 +1,47 @@
+---
+title: Check how columns were read
+description: Read your columns as text, numbers or dates, and fix a mixed column before you chart it.
+section: add-data
+order: 4
+updated: 2026-12-06
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import CheckColumns from '../../../docs-demos/add-data/check-columns/CheckColumns';
+
+You'll check how the editor read your columns and fix a mixed column before you chart it. Open **Data** in the [editor](/app/) to follow along.
+
+<Walkthrough demo="docs/add-data/check-columns">
+  <CheckColumns client:visible />
+</Walkthrough>
+
+## Check the header
+
+Point at a column heading to see its reading, a summary of the values and the first three filled cells. The icon marks **Text**, **Number** or **Date**. Text works for names and categories; numbers work for amounts you want to compare; dates put observations in time order.
+
+A column is read as numbers or dates only when every filled cell fits; placeholders such as "n/a" count as missing. In the sample, "120" and "150" look like numbers, but "unknown" keeps **Visitors** as text. The notice names the odd row.
+
+Fix that cell if you know the value, or press **Read as number, leave row 3 empty** to leave it missing. This replaces "unknown" with an empty cell. **Undo** restores the previous reading and its values.
+
+## Choose a date or number format
+
+Open the column menu and choose **Text**, **Number** or **Date** under **Read as**. Years such as "2023" start as dates with format **YYYY**, so each year is a point in time. Choose **Number** if the year should be a numeric value instead.
+
+For dates like "03/04/2024", the editor may say **Dates in Day could be read two ways** (with your column's name in place of Day). Choose **Day first** for 3 April or **Month first** for March 4. Check the examples before you choose.
+
+The column menu's **Format** section offers ways to read numbers and dates, such as "1,234.5", "1.234,5" or **DD/MM/YYYY**. Choose the format your cells use. This changes how the editor reads the source values; the chart's label formatting is a separate choice.
+
+## If a column doesn't read as you expect
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Visitors has mixed values" | Some filled cells read as numbers or dates and others do not | Read the notice to find the odd row. Correct the cell, or use the notice's action to leave unreadable cells empty |
+| "Text, 2 of 3 look like numbers" under Visitors | One of the sample's three values is "unknown" | Keep text if these are labels. Choose a numeric reading if you need to compare the values |
+| "Dates in Day could be read two ways" | Both day-first and month-first readings fit the filled cells | Choose **Day first** or **Month first** using a date you can verify |
+| A missing value after changing the reading | You chose to leave unreadable values empty | Press **Undo** to recover the original values, then fix the odd cells |
+
+## Next
+
+- [Fix cells and columns](/docs/add-data/fix-cells-and-columns/) shows how to correct individual values.
+- [Shape your data](/docs/add-data/shape-your-data/) covers filters and summaries.
+

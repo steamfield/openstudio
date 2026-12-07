@@ -71,6 +71,12 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'FirstChart',
     meta: async () => (await import('../docs-demos/get-started/first-chart')).meta,
   },
+  {
+    id: 'docs/add-data/check-columns',
+    kind: 'walkthrough',
+    island: 'CheckColumns',
+    meta: async () => (await import('../docs-demos/add-data/check-columns/check-columns')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */
