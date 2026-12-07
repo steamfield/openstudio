@@ -1,20 +1,22 @@
 # 27 Docs for two readers, and a shared demo kit
 
-> **Status:** IN PROGRESS. Planned 2026-12-05 and reviewed by ce:devils-advocate (see Review notes); phases 1 and 2 built and live 2026-12-06.
+> **Status:** IN PROGRESS. Planned 2026-12-05 and reviewed by ce:devils-advocate (see Review notes); phases 1 to 5 built 2026-12-06.
 > **Author:** Riley Hilliard, drafted with Claude
 > **Date:** 2026-12-05
 > **Product plan:** this file. **Technical RFC:** the phase documents below (no separate `technical/27`). **Execution plan:** not written; each phase document is the input to its own `ce:deliver` plan. **Design boards:** `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (phase 3, not drawn yet).
 
-Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 and live; phase 2 closed on OpenChart 9.13.0, which removed the demos' engine workarounds (openchart#176, #177, #178). Phase 3 (docs platform) built 2026-12-06 on `sprint/docs-platform`: the Use / Run / Reference split, the `Walkthrough` component with stills and the Markdown export, W1 "Make your first chart", and the D6 drift check with side-by-side captures; not yet merged to main. Deferred from phase 3: the captures support script (lands with phase 5's first capture page) and re-measuring the walkthrough's pinned panel height on resize.
+Progress: phases 1 (the demo kit) and 2 (the landing on the kit) built 2026-12-06 and live; phase 2 closed on OpenChart 9.13.0, which removed the demos' engine workarounds (openchart#176, #177, #178). Phase 3 (docs platform) built 2026-12-06 and merged to main: the Use / Run / Reference split, the `Walkthrough` component with stills and the Markdown export, W1 "Make your first chart", and the D6 drift check with side-by-side captures. Deferred from phase 3: the captures support script (lands with phase 5's first capture page) and re-measuring the walkthrough's pinned panel height on resize.
 
-Next: phase 4, setup docs ([04-setup-docs.md](04-setup-docs.md)), Engineer persona per [writing-guide.md](writing-guide.md). Phase 5 can run alongside it. Handoff from phase 3 (2026-12-06):
+Phases 4 and 5 built 2026-12-06 on `sprint/docs-setup-and-data` (sprint log: [../sprint-docs-setup-and-data/README.md](../sprint-docs-setup-and-data/README.md)), as seven parallel Codex lanes reviewed by opus:
 
-- Code: everything is on `sprint/docs-platform`, tagged `docs-platform-final`, with the full gate and the six Linux CI shards green on that tip. Check whether it has been merged to main before branching; if not, merge it first. The sprint log ([../sprint-docs-platform/README.md](../sprint-docs-platform/README.md)) has every lane, review finding and decision.
-- Where things are: areas and sections in `apps/site/src/config.ts`; `AREA_AUDIENCE` and `START_PAGES` (the docs home's "Start with" pages and `llms.txt`) in `apps/site/src/lib/docs.ts`; redirects in `apps/site/public/_redirects` with a routes-suite case each; the walkthrough pattern in `apps/site/src/docs-demos/get-started/` (W1) and `apps/site/src/components/docs/Walkthrough.astro`. A Run page that moves needs its redirect, its `START_PAGES` entry if listed, and the pins in `apps/site/tests/docs-guides.test.ts` and `routes.spec.ts`.
-- The static build page (`self-hosting/static-build.mdx`) had a plain-language rewrite in phase 3; phase 4 still adds the host header examples and the CSP-as-header section.
-- Rules added during phase 3: `.claude/rules/testing.md` "Flaky tests" (a flaky test is refactored, rewritten or removed, never rerun or retried); root `AGENTS.md` Code Review Rules line for the D6 drift check. `bun run test:e2e` now also builds and previews the site for the drift check's side-by-side captures (`test-results/docs-demo-drift/`).
-- Deferred from phase 3: the captures support script (`bun run docs:captures`, lands with phase 5's first capture page); re-measuring the walkthrough's pinned panel height when the window crosses a layout breakpoint (`useTallestPanel` in `WalkthroughIsland.tsx` measures once at hydration).
-- Found during phase 3, not fixed: docs table cells render a space before commas and periods (for example "paste . On" on `/docs/editor/data/`; body prose is fine); pasting a wide table (one column per series) into the editor makes a one-series line chart that Highlight refuses, which is why W1 pastes a long table (possible editor gap, plan 05 territory); the editor's Undo and Redo buttons move focus on press (pre-existing).
+- Phase 4: the Run OpenStudio pages (Choose how to run it, Host the static build with per-host headers, Run it with Docker with a compose example, Local mode, Security model, Connect an agent with Codex and Cursor, Configuration reference, Back up and upgrade, Troubleshooting); README fixes; `LOCAL_OPTIONS` with `apps/api/tests/docs-flags.test.ts`; the unpublished-names build test. Docker, compose, nginx and Caddy commands were run as written.
+- Phase 5: What OpenStudio is (Introduction redirects to it), Where your charts are saved and Fix cells and columns with captures, Prepare your data (the owed best-practices page), and walkthroughs W2 Paste a table, W3 Upload a file, W4 Find public data, W5 Check how columns were read (new `hover` player step) and W6 Shape your data (W6b as a static transcript). The old Data and Public data pages redirect to Paste a table and Find public data.
+- The captures script landed: `bun run docs:captures` (light only until the editor ships dark mode). D6 drift sources name a `startModule` and may supply `seed` and `perform` hooks.
+- Changed from the catalog: W5 uses a Visitors column with "unknown" (core reads "n/a" as empty and a Year column as dates), and chapter 5 reads Year as a number.
+
+Still open from phase 3: re-measuring the walkthrough's pinned panel height when the window crosses a layout breakpoint (`useTallestPanel` in `WalkthroughIsland.tsx` measures once at hydration); docs table cells render a space before commas and periods; pasting a wide table makes a one-series line chart that Highlight refuses (the docs now point at **Stack columns into series**); the editor's Undo and Redo buttons move focus on press.
+
+Next: phase 6 ([05-product-docs.md](05-product-docs.md), W7 to W14), then the five-tester session, then phase 7.
 
 ## The documents
 
