@@ -37,3 +37,8 @@ export {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../docs-demos/get-started/first-chart';
+
+export {
+  CHOOSE_TYPE_ID,
+  CHOOSE_TYPE_SCRIPT,
+} from '../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type';

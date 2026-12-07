@@ -177,6 +177,30 @@ async function playStep(
     case 'move':
       await reach(scripted.target, timing, context);
       return;
+    case 'scrollWithin': {
+      const container = await reach(scripted.container, timing, context);
+      const target = resolveTarget(container, scripted.target);
+      const box = container.getBoundingClientRect();
+      const item = target.getBoundingClientRect();
+      const from = { x: container.scrollLeft, y: container.scrollTop };
+      const dx = item.left < box.left ? item.left - box.left : Math.max(0, item.right - box.right);
+      const dy = item.top < box.top ? item.top - box.top : Math.max(0, item.bottom - box.bottom);
+      const frames = Math.max(1, Math.round(scripted.ms / DRAG_FRAME_MS));
+      for (let frame = 1; frame <= frames; frame++) {
+        await clock.delay(
+          Math.round((frame * scripted.ms) / frames) -
+            Math.round(((frame - 1) * scripted.ms) / frames),
+          signal,
+        );
+        const share = easeInOut(frame / frames);
+        container.scrollTo({
+          left: from.x + dx * share,
+          top: from.y + dy * share,
+          behavior: 'instant',
+        });
+      }
+      return;
+    }
     case 'hover': {
       const element = await reach(scripted.target, timing, context);
       element.dispatchEvent(

@@ -1,3 +1,4 @@
+import { CHOOSE_TYPE_ID, CHOOSE_TYPE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -110,6 +111,31 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     pasted: {},
     seed: seedUploadFile,
     perform: performUploadFile,
+  },
+  {
+    id: CHOOSE_TYPE_ID,
+    script: CHOOSE_TYPE_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: CHOOSE_TYPE_ID,
+        script: CHOOSE_TYPE_SCRIPT,
+        pasted: {},
+        startModule: 'docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type-project',
+      }, chapter);
+      if (chapter.checkpoint.ui?.question === 'change') {
+        await page.getByRole('button', { name: /What do you want to show\?$/ }).click();
+        await page.getByRole('option', { name: 'Change over time', exact: true }).click();
+      }
+    },
+    perform: async (page, step, locator) => {
+      if (step.kind !== 'scrollWithin') return false;
+      // The editor's tabpanel delegates overflow to the inspector's scroll pane.
+      await expect(targetLocator(page, step.container)).toBeVisible();
+      await locator.scrollIntoViewIfNeeded();
+      return true;
+    },
   },
 ];
 
@@ -233,7 +259,7 @@ export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChap
 export function targetLocator(page: Page, target: DemoTarget): Locator {
   const role = target.role as Parameters<Page['getByRole']>[0];
   const name = typeof target.name === 'string' ? { name: target.name, exact: true } : { name: target.name };
-  return page.getByRole(role, name);
+  return target.within ? targetLocator(page, target.within).getByRole(role, name) : page.getByRole(role, name);
 }
 
 /** A target as the failure message names it: `link "New chart"`. */

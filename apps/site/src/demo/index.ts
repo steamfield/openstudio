@@ -35,6 +35,7 @@ export {
   hover,
   move,
   paste,
+  scrollWithin,
   settle,
   type TimedStep,
   type,
@@ -114,8 +115,10 @@ export {
   type SelectRowProps,
 } from './editor-look/SelectRow';
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
+export { SuggestionRow } from './editor-look/SuggestionRow';
 export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
+export { TypeGrid, type TypeGridProps, type TypeTile } from './editor-look/TypeGrid';
 export {
   NOTHING_TO_UNDO,
   UndoButton,

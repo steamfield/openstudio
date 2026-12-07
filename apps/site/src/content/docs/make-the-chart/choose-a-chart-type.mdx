@@ -1,0 +1,59 @@
+---
+title: Choose a chart type
+description: Pick a chart that fits your story and choose which columns it draws.
+section: make-the-chart
+order: 1
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import ChooseAChartType from '../../../docs-demos/make-the-chart/choose-a-chart-type/ChooseAChartType';
+
+Turn your table into a chart that fits your story, with the columns you want to compare. Open **Visualize**, then **Chart type**, or press **Play** to follow the sample.
+
+<Walkthrough demo="docs/make-the-chart/choose-a-chart-type">
+  <ChooseAChartType client:visible />
+</Walkthrough>
+
+## Pick a type that fits your data
+
+Choose a question under **What do you want to show?**: **Comparison**, **Change over time**, **Distribution**, **Parts of a whole** or **Relationship**. **Suggested for your data** shows up to three types that fit your columns. Choosing a question changes the suggestions; choosing a tile changes your chart.
+
+Scroll past the suggestions to browse the full gallery. A grayed-out type describes the columns it needs. Use Tab and the arrow keys to reach a grayed-out tile and read its reason.
+
+| Group | Types |
+| --- | --- |
+| Bars | Bar, Stacked bar, Grouped bar, Split bars, Lollipop, Dot plot, Range plot |
+| Columns | Column, Stacked column, Grouped column |
+| Lines and areas | Line, Area, Stacked area |
+| Parts of a whole | Pie, Donut, Election donut |
+| Distribution | Histogram |
+| Correlation | Scatter |
+| Tables and maps | [Table](/docs/make-the-chart/tables/) |
+
+## Choose your columns
+
+Use the column pickers at the top to choose what each column controls. A bar chart uses **Labels** for the names beside the bars and **Values** for their lengths. A scatter chart uses **X** and **Y** for position, **Size** for point size, and **Group by** to split rows into series, sets of values drawn in the same color.
+
+Where **Values** lets you choose several columns, each becomes a series. For example, choose both Trips and Members to compare those counts. On types that offer **Small multiples**, turn it on to draw a separate panel for each value in **Panels by**.
+
+## Keep your work when you switch
+
+Switching types keeps your data, title and other text, alt text, colors for series that remain, and notes whose positions still fit the new axes. Notes that no longer fit disappear. Press **Undo** to restore the previous type and its notes. Every chart edit is a separate **Undo** step.
+
+If you imported [OpenChart](https://openchart.steamfield.io) JSON with a design outside the gallery, a **Custom chart** notice appears. The chart draws as imported, and **Annotate** and **Layout** still work. Choosing a gallery type replaces its settings.
+
+## If you cannot choose the chart you want
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Needs two numeric columns" on a grayed-out Scatter tile | Your data has only one column read as numbers | Check your columns on **Data**, or choose a type that needs one numeric column |
+| "Use several Values or a Group by column, not both." | Several value columns already create the series | Clear **Group by**, or keep just one **Values** column |
+| "Choose a Group by column or several Values first." | **Small multiples** needs a column that separates the panels | Choose **Group by** or several **Values**, then turn on **Small multiples** |
+| A note disappears after switching type | Its position does not fit the new axes | Press **Undo** to bring back the old chart and the note |
+| The numbers you want are absent from **Values** | The column was read as text, or another role already uses it | [Check how your columns were read](/docs/add-data/check-columns/) and review the other pickers |
+
+## Next
+
+- [Highlight and color](/docs/make-the-chart/highlight-and-color/) to draw attention to a series.
+- [Axes, labels and sorting](/docs/make-the-chart/axes-labels-sorting/) to refine how the chart reads.

@@ -17,6 +17,8 @@ export type DemoTarget = {
   name: string | RegExp;
   /** Why the site lays this target over the chart; carried for the demo contract. */
   proxy?: string;
+  /** Scope a repeated name to its named grid or panel. */
+  within?: DemoTarget;
 };
 
 /** A distance on screen, in CSS px: right and down are positive. */
@@ -32,6 +34,7 @@ export type StepOptions = { caption?: string };
 export type DemoStep =
   | { kind: 'move'; target: DemoTarget }
   | { kind: 'hover'; target: DemoTarget; ms: number }
+  | { kind: 'scrollWithin'; container: DemoTarget; target: DemoTarget; ms: number }
   | { kind: 'click'; target: DemoTarget; caption?: string }
   | { kind: 'type'; target: DemoTarget; text: string; caption?: string }
   | {
@@ -126,6 +129,11 @@ export function hover(target: DemoTarget, ms = 1200): DemoStep {
   return { kind: 'hover', target, ms };
 }
 
+/** Scrolls only the named container until its target is fully visible. */
+export function scrollWithin(container: DemoTarget, target: DemoTarget, ms = 700): DemoStep {
+  return { kind: 'scrollWithin', container, target, ms };
+}
+
 /** Moves the pointer to `target` and clicks it, which runs the control's own handler. */
 export function click(
   target: DemoTarget,
@@ -182,6 +190,7 @@ function stepDuration(step: DemoStep, timing: DemoTiming): number {
     case 'move':
       return timing.moveMs;
     case 'hover':
+    case 'scrollWithin':
       return timing.moveMs + step.ms;
     case 'paste':
     case 'dropFile':
@@ -222,6 +231,7 @@ export function compileScript(script: DemoScript, timing: Partial<DemoTiming> = 
     for (const step of steps) {
       const index = timed.length;
       if (step.kind === 'wait') checkDuration(`Step ${index + 1}'s wait`, step.ms);
+      if (step.kind === 'scrollWithin') checkDuration(`Step ${index + 1}'s scroll`, step.ms);
       if (step.kind === 'hover') checkDuration(`Step ${index + 1}'s hover`, step.ms);
       if (step.kind === 'drag') checkDuration(`Step ${index + 1}'s drag`, step.ms);
       const durationMs = stepDuration(step, pace);

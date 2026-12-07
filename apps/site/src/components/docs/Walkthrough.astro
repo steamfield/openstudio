@@ -97,6 +97,11 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
       drawsChart: (index) => index >= 1,
     };
   },
+  'docs/make-the-chart/choose-a-chart-type': async () => {
+    const w7 = await import('../../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type');
+    const { start } = await import('../../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type-project');
+    return { id: w7.CHOOSE_TYPE_ID, start: start(), chapters: w7.CHOOSE_TYPE_SCRIPT, endCalls: w7.END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;
