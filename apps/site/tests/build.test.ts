@@ -134,8 +134,6 @@ const DOC_PAGES = [
   'docs/editor/publish-and-embed/index.html',
   'docs/get-started/make-your-first-chart/index.html',
   'docs/get-started/where-your-charts-are-saved/index.html',
-  'docs/editor/data/index.html',
-  'docs/editor/public-data/index.html',
   'docs/editor/visualize/index.html',
   'docs/editor/annotate/index.html',
   'docs/editor/tables/index.html',
@@ -153,6 +151,10 @@ const DOC_PAGES = [
   'docs/configuration/reference/index.html',
   'docs/add-data/fix-cells-and-columns/index.html',
   'docs/add-data/prepare-your-data/index.html',
+  'docs/add-data/paste-a-table/index.html',
+  'docs/add-data/find-public-data/index.html',
+  'docs/add-data/check-columns/index.html',
+  'docs/add-data/shape-your-data/index.html',
 ];
 
 /**
