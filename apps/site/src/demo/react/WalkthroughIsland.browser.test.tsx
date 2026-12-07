@@ -8,7 +8,11 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { fixtureStills, WalkthroughFixture } from '../test/fixture/WalkthroughFixture';
+import {
+  type FixtureOptions,
+  fixtureStills,
+  WalkthroughFixture,
+} from '../test/fixture/WalkthroughFixture';
 import {
   WALKTHROUGH_CAPTIONS,
   WALKTHROUGH_SCRIPT,
@@ -25,7 +29,7 @@ const SAMPLE_SUBTITLE = 'Annual revenue, 2019–2024 · $ billions';
 
 afterEach(() => page.viewport(1280, 900));
 
-async function mount(options: { brokenChart?: boolean; label?: string } = {}) {
+async function mount(options: FixtureOptions = {}) {
   const label = options.label ?? WALKTHROUGH_TITLE;
   await render(
     <WalkthroughFixture stills={STILLS} label={label} timing={FAST_TIMING} {...options} />,
@@ -239,6 +243,41 @@ describe('WalkthroughIsland', () => {
       });
     await press(island, 'Play');
     await expect.poll(() => still(island)).toEqual([]);
+  });
+
+  it('on a phone, Play after a seek starts the chapter from its start, not from the result the still showed', async () => {
+    await page.viewport(390, 844);
+    browserMatches('(pointer: coarse)', true);
+    // A long first move, so the panel can be read before the pointer reaches its target.
+    const timing = { ...FAST_TIMING, moveMs: 5_000 };
+    holdClock({ script: WALKTHROUGH_SCRIPT, timing });
+    const island = await mount({ timing });
+    await expect.element(control(island, 'Play')).toBeVisible();
+    await button(island, 'Next').click();
+    await expect
+      .poll(() => read(island))
+      .toEqual({
+        title: 'Park visits peak in July',
+        subtitle: 'Monthly visitors, 2025',
+        undo: 'Undo: Set the description to “Monthly visitors, 2025”',
+        current: 1,
+        count: '2 of 3',
+      });
+    const pointer = island.getByRole('img', { name: 'Demo pointer', includeHidden: true });
+    expect(pointer.element().checkVisibility({ visibilityProperty: true })).toBe(false);
+    await press(island, 'Play');
+    await expect.element(control(island, 'Pause')).toBeVisible();
+    await expect
+      .poll(() => read(island))
+      .toEqual({
+        title: 'Park visits peak in July',
+        subtitle: SAMPLE_SUBTITLE,
+        undo: 'Undo: Set the title to “Park visits peak in July”',
+        current: 1,
+        count: '2 of 3',
+      });
+    await playUntil(control(island, 'Replay'), { stepMs: 50 });
+    expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
   });
 
   it('a failed draw shows the still and says so in place of Play, and logs the error', async () => {

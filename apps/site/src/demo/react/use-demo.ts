@@ -16,7 +16,8 @@
  * A change to `docked` restarts the player, like motion availability.
  * A reader's pause before the one play survives those restarts.
  * `autoplay: false` waits in ready on either pointer. A still-state seek
- * selects a chapter without applying a checkpoint.
+ * selects a chapter without applying a checkpoint, and a controller that
+ * arrives later (GSAP loading after the seek) keeps that chapter current.
  *
  * The script and timing are read when the player starts, so a new array or
  * object each render changes nothing mid-play; module constants are still the
@@ -144,6 +145,8 @@ export function useDemo(
   // Survives the controller: one play per mount, whichever controller ran it.
   const playedRef = useRef(false);
   const pausedRef = useRef(false);
+  // A chapter the reader picked before any controller existed; the first controller keeps it.
+  const chosenRef = useRef<number | null>(null);
   const warnedMissingStageRef = useRef(false);
   useLayoutEffect(() => {
     handlersRef.current = handlers;
@@ -183,7 +186,7 @@ export function useDemo(
     const played = playedRef.current;
     const timeline = compileScript(scriptRef.current, timingRef.current);
     setChapters(timeline.chapters.map(({ caption }) => ({ caption })));
-    setChapterIndex(0);
+    setChapterIndex(chosenRef.current ?? 0);
     const paused = pausedRef.current;
     const controller = createDemoController({
       root,
@@ -231,7 +234,11 @@ export function useDemo(
         throw new RangeError(`Chapter index ${chapter} is outside ${chapters.length} chapters.`);
       }
       const controller = controllerRef.current;
-      if (controller) return controller.seek(chapter);
+      if (controller) {
+        chosenRef.current = null;
+        return controller.seek(chapter);
+      }
+      chosenRef.current = chapter;
       setChapterIndex(chapter);
       return Promise.resolve();
     },
@@ -243,6 +250,7 @@ export function useDemo(
     caption,
     cursorRef,
     play: () => {
+      chosenRef.current = null;
       pausedRef.current = false;
       controllerRef.current?.play();
     },
@@ -262,6 +270,7 @@ export function useDemo(
       if (performedRef.current === current) performedRef.current = null;
     },
     replay: () => {
+      chosenRef.current = null;
       pausedRef.current = false;
       controllerRef.current?.replay();
     },

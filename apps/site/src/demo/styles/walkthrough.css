@@ -13,8 +13,8 @@
  * visibility-hidden, not display-none, because `client:visible` watches it
  * for intersection. Without JavaScript the island leaves the layout and the
  * stand-ins are the whole box. Walkthrough.astro sets --walkthrough-still-narrow
- * and -wide to the tallest still at each width, so moving between chapters
- * never moves the page.
+ * and -wide to the tallest still at each width, and the island holds its panel
+ * at the tallest chapter's height, so moving between chapters never moves the page.
  */
 @reference "../../styles/global.css";
 
@@ -96,8 +96,23 @@
     }
   }
 
+  /* Held at the tallest chapter's height (WalkthroughIsland measures it), so a chapter change never moves the page. */
   .walkthrough-panel {
-    @apply border-line-strong flex min-w-0 flex-col gap-5 border-t p-6 lg:border-t-0 lg:border-l;
+    @apply border-line-strong flex min-h-(--walkthrough-panel-height,auto) min-w-0 flex-col gap-5 border-t p-6 lg:border-t-0 lg:border-l;
+  }
+
+  /* While the island measures its chapters the frame keeps its height and the panel takes its own. */
+  .walkthrough-island[data-measuring] .walkthrough-frame {
+    @apply h-(--walkthrough-frame-height) overflow-hidden;
+  }
+
+  .walkthrough-island[data-measuring] .walkthrough-panel {
+    @apply self-start;
+  }
+
+  /* A chapter's result is not where the script starts, so the pointer placed there stays hidden. */
+  .walkthrough-island[data-result] .demo-pointer {
+    @apply hidden;
   }
 
   /* The island's editor-look panel sits in the frame's panel column, which draws the rule. */
