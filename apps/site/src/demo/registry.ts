@@ -84,6 +84,12 @@ export const demoEntries: readonly DemoEntry[] = [
     meta: async () =>
       (await import('../docs-demos/add-data/find-public-data/find-public-data')).meta,
   },
+  {
+    id: 'docs/add-data/shape-your-data',
+    kind: 'walkthrough',
+    island: 'ShapeYourData',
+    meta: async () => (await import('../docs-demos/add-data/shape-your-data/shape-your-data')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */
