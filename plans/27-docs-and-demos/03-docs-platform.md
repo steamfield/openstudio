@@ -63,7 +63,7 @@ import FirstChart from '../../../docs-demos/get-started/FirstChart';
 
 Record the result here before lane b starts:
 
-> Spike result: (not run)
+> Spike result: fails. Astro throws `NoMatchingImport: Could not render Island` for an island chosen from a map, so MDX imports the island and wraps it (the fallback form).
 
 Board: approved by Riley 2026-12-06, the `DocsWalkthrough` artboard on the canvas. Decisions it settled: chart left of the panel (chart first when stacked), square frame corners like the live agents demo, the editor-look tabs keep their accent underline, upcoming steps muted, only Play filled, the failure note replaces Play, the step list under the frame at every width.
 
