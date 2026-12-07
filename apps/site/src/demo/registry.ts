@@ -142,6 +142,13 @@ export const demoEntries: readonly DemoEntry[] = [
     meta: async () =>
       (await import('../docs-demos/share/embed-on-your-site/embed-on-your-site')).meta,
   },
+  {
+    id: 'docs/assistant/ask-the-assistant',
+    kind: 'walkthrough',
+    island: 'AskTheAssistant',
+    meta: async () =>
+      (await import('../docs-demos/assistant/ask-the-assistant/ask-the-assistant')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

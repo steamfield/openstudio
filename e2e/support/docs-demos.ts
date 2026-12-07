@@ -3,6 +3,7 @@ import { AXES_ID, AXES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts
 import { TABLES_ID, TABLES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { EMBED_ID, EMBED_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { EXPORT_ID, EXPORT_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { ASK_ID, ASK_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -226,6 +227,38 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
       if (address) await page.getByRole('textbox', { name: 'Site address', exact: true }).fill(address);
     },
     perform: async (_page, step) => step.kind === 'click' && step.target.role === 'button' && (step.target.name === 'Download embed' || step.target.name === 'Copy'),
+  },
+  {
+    id: ASK_ID,
+    script: ASK_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/assistant/ask-the-assistant/ask-the-assistant-project',
+    seed: async (page, chapter) => {
+      // Default project seeding, followed by the real connection UI. Only the external model is recorded.
+      await seedChapter(page, {
+        id: ASK_ID, script: ASK_SCRIPT, pasted: {},
+        startModule: 'docs-demos/assistant/ask-the-assistant/ask-the-assistant-project',
+      }, chapter);
+      const base = 'http://localhost:11434/v1';
+      await page.route(`${base}/**`, async route => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({ json: { data: [{ id: 'docs-model' }] } });
+          return;
+        }
+        const frame = (delta: unknown, finish_reason: string | null) =>
+          `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+        await route.fulfill({ contentType: 'text/event-stream', body:
+          frame({ role: 'assistant', content: 'The scripted reply is complete.' }, null) +
+          frame({}, 'stop') + 'data: [DONE]\n\n',
+        });
+      });
+      await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+      await page.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Base URL', exact: true }).fill(base);
+      await page.getByRole('textbox', { name: 'Model', exact: true }).fill('docs-model');
+      await page.getByRole('button', { name: 'Connect', exact: true }).click();
+      await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+    },
   },
 ];
 
