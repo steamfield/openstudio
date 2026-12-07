@@ -55,7 +55,7 @@ export const FIRST_CHART_TSV = [
   ),
 ].join('\n');
 
-/** The series the story is about; not the first, so ticking it highlights two. */
+/** The series the story is about; not the first, so chapter 5 ticks it and unticks the first. */
 export const STORY_SERIES = 'Student pass';
 
 /** The title chapter 4 types. */
@@ -97,8 +97,10 @@ const TARGETS = {
   colors: { role: 'button', name: /^Colors/ },
   highlightMode: { role: 'radio', name: labels.highlight },
   story: { role: 'checkbox', name: labels.highlightSeries(STORY_SERIES) },
-  // The editor's Undo is an icon button named "Undo" (apps/web/src/editor/HistoryButtons.tsx).
+  first: { role: 'checkbox', name: labels.highlightSeries(PASS_TYPES[0]) },
+  // The editor's Undo and Redo are icon buttons named "Undo" and "Redo" (apps/web/src/editor/HistoryButtons.tsx).
   undo: { role: 'button', name: 'Undo' },
+  redo: { role: 'button', name: 'Redo' },
   publish: { role: 'link', name: 'Publish' },
   exportImage: { role: 'button', name: labels.exportImage },
 };
@@ -112,13 +114,23 @@ const HIGHLIGHT_FIRST: OperationCall = {
   name: 'colors.setHighlight',
   input: { values: [PASS_TYPES[0]] },
 };
-const HIGHLIGHT_STORY: OperationCall = {
+const HIGHLIGHT_BOTH: OperationCall = {
   name: 'colors.setHighlight',
   input: { values: [PASS_TYPES[0], STORY_SERIES] },
 };
+const HIGHLIGHT_STORY: OperationCall = {
+  name: 'colors.setHighlight',
+  input: { values: [STORY_SERIES] },
+};
 
-/** Where the editor's Undo leaves the project once the script ends: chapter 6 took back the story's tick. */
-export const FIRST_CHART_END_CALLS: readonly OperationCall[] = [CREATE, SET_TITLE, HIGHLIGHT_FIRST];
+/** The project once the script ends: chapter 6's Redo put back the untick its Undo took, so only the story is highlighted. */
+export const FIRST_CHART_END_CALLS: readonly OperationCall[] = [
+  CREATE,
+  SET_TITLE,
+  HIGHLIGHT_FIRST,
+  HIGHLIGHT_BOTH,
+  HIGHLIGHT_STORY,
+];
 
 const PASTED = { paste: 'sample' } as const;
 const ON_REFINE = { ...PASTED, step: 'visualize', tab: 'refine' } as const;
@@ -154,22 +166,32 @@ export const FIRST_CHART_SCRIPT: readonly DemoChapter[] = [
     { calls: [CREATE], ui: { ...PASTED, step: 'data' } },
   ),
   chapter(
-    'Open Refine › Colors, choose Highlight, and tick the series the story is about.',
+    'Open Refine › Colors and choose Highlight, which starts on Monthly pass. Tick Student pass and untick Monthly pass.',
     [
       click(TARGETS.refine),
       // The editor opens Colors expanded (apps/web/src/ui/Section.tsx:101); pressing it would close it.
       move(TARGETS.colors),
+      // Highlight starts on the first series, Monthly pass (HighlightRows.tsx, ColorModeControls).
       click(TARGETS.highlightMode),
       settle(),
       click(TARGETS.story),
+      settle(),
+      click(TARGETS.first),
       settle(),
     ],
     { calls: [CREATE, SET_TITLE], ui: { ...PASTED, step: 'visualize', tab: 'annotate' } },
   ),
   chapter(
-    'Press Undo. Point at it first to see which change it takes back.',
-    [move(TARGETS.undo), click(TARGETS.undo), settle()],
-    { calls: [CREATE, SET_TITLE, HIGHLIGHT_FIRST, HIGHLIGHT_STORY], ui: ON_REFINE },
+    'Press Undo to take back the last change, then Redo to put it back. Point at either to see the change.',
+    [
+      move(TARGETS.undo),
+      click(TARGETS.undo),
+      settle(),
+      move(TARGETS.redo),
+      click(TARGETS.redo),
+      settle(),
+    ],
+    { calls: FIRST_CHART_END_CALLS, ui: ON_REFINE },
   ),
   chapter(
     'Go to Publish and press Export image to save a PNG.',

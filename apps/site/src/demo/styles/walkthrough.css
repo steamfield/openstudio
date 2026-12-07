@@ -135,7 +135,7 @@
   }
 
   .walkthrough-toolbar {
-    @apply flex justify-end;
+    @apply flex justify-end gap-1;
   }
 
   .walkthrough-bar {

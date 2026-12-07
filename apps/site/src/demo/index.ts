@@ -84,6 +84,8 @@ export {
   type RecordResult,
   record,
   recordStep,
+  redo,
+  redoLabel,
   startHistory,
   undo,
   undoLabel,
