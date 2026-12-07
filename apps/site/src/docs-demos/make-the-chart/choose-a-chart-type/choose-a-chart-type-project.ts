@@ -32,7 +32,7 @@ export function start(): StudioProject {
   if (!note.ok) throw new Error(`W7 note refused: ${note.message}`);
   return note.project;
 }
-export function stillAlt(project: StudioProject) {
+export function chartDescription(project: StudioProject) {
   const state = galleryOf(project);
   return `${state.groups.flatMap((group) => group.tiles).find((tile) => tile.id === state.current)?.name} chart of ${state.assignment.values?.join(', ')}, ${state.notes.length ? NOTE : 'no notes'}`;
 }

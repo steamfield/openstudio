@@ -29,7 +29,8 @@ export function SuggestionRow({
         />
       </div>
       <section className="grid gap-2 px-3 pt-2 pb-3">
-        <h2
+        <h4
+          aria-level={2}
           className="text-caption font-semibold"
           style={{
             margin: 0,
@@ -40,7 +41,7 @@ export function SuggestionRow({
           }}
         >
           Suggested for your data
-        </h2>
+        </h4>
         <TypeGrid {...grid} label="Suggested for your data" hints />
       </section>
     </>
