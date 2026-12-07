@@ -450,6 +450,18 @@ describe('adding a docs page', () => {
 describe('the whole site', () => {
   it('has no broken internal links, anchors or images', () => {
     const broken: string[] = [];
+    // Each target's ids, parsed once: a parse per anchor link keeps hundreds of documents in the window.
+    const ids = new Map<string, Set<string>>();
+    const idsIn = (target: string) => {
+      let found = ids.get(target);
+      if (!found) {
+        found = new Set(
+          Array.from(page('dist', target).querySelectorAll('[id]'), (element) => element.id),
+        );
+        ids.set(target, found);
+      }
+      return found;
+    };
     for (const file of htmlFiles('dist')) {
       const doc = page('dist', file);
       const self = `/${file.replace(/index\.html$/, '')}`;
@@ -460,11 +472,7 @@ describe('the whole site', () => {
         const [path = '', hash] = (href.startsWith('#') ? `${self}${href}` : href).split('#');
         const target = path.endsWith('/') ? `${path}index.html` : path;
         if (!existsSync(join('dist', target))) broken.push(`${file}: ${href}`);
-        else if (
-          hash &&
-          target.endsWith('.html') &&
-          !page('dist', target).getElementById(decodeURIComponent(hash))
-        )
+        else if (hash && target.endsWith('.html') && !idsIn(target).has(decodeURIComponent(hash)))
           broken.push(`${file}: ${href} (no #${hash})`);
       }
     }
