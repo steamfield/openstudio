@@ -95,6 +95,7 @@ export {
 
 export { CheckRow, type CheckRowProps } from './editor-look/CheckRow';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
+export { ImportDialog, type ImportDialogProps } from './editor-look/ImportDialog';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';
 export { PasteBox, type PasteBoxProps } from './editor-look/PasteBox';
 export { RadioRow, type RadioRowProps } from './editor-look/RadioRow';

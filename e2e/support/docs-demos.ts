@@ -12,6 +12,13 @@ import {
   FIRST_CHART_SCRIPT,
   FIRST_CHART_TSV,
 } from '../../apps/site/src/test/docs-demo-scripts';
+import {
+  PASTE_TABLE_ID,
+  PASTE_TABLE_SCRIPT,
+  PASTE_TABLE_TSV,
+  PASTE_TABLE_START_MODULE,
+  seedPasteTable,
+} from './docs-demo-paste-a-table';
 import { seedLegacyDraft } from './fixtures';
 import { libraryChart, openLibrary } from './library';
 import { openEditor } from './shell';
@@ -56,6 +63,13 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
     script: FIRST_CHART_SCRIPT,
     pasted: { sample: FIRST_CHART_TSV },
     startModule: 'docs-demos/get-started/first-chart-project',
+  },
+  {
+    id: PASTE_TABLE_ID,
+    script: PASTE_TABLE_SCRIPT,
+    pasted: { sample: PASTE_TABLE_TSV },
+    startModule: PASTE_TABLE_START_MODULE,
+    seed: seedPasteTable,
   },
 ];
 
