@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { docsAreas } from '../config';
 import {
+  AREA_AUDIENCE,
   areaOf,
   assertSection,
   assertUniqueIds,
@@ -280,7 +281,17 @@ describe('Markdown exports', () => {
     const text = llmsIndex(pages);
     expect(text.startsWith('# OpenStudio\n\n> ')).toBe(true);
     expect(text).toContain(
-      '## Reference\n\n### Chart types\n\n- [Bar](https://studio.steamfield.io/docs/chart-types/bar.md): About chart-types/bar',
+      [
+        '## Reference',
+        '',
+        AREA_AUDIENCE.reference,
+        '',
+        'Start with: [Bars](https://studio.steamfield.io/docs/chart-types/bar.md), [Highlight](https://studio.steamfield.io/docs/operations/highlight.md).',
+        '',
+        '### Chart types',
+        '',
+        '- [Bar](https://studio.steamfield.io/docs/chart-types/bar.md): About chart-types/bar',
+      ].join('\n'),
     );
     for (const { id } of pages) expect(text).toContain(`/docs/${id}.md)`);
   });
