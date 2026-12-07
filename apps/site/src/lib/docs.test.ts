@@ -48,7 +48,7 @@ describe('areaOf', () => {
     expect(areaOf('local-mode')).toBe('run');
     expect(areaOf('agents')).toBe('run');
     expect(areaOf('get-started')).toBe('use');
-    expect(areaOf('editor')).toBe('use');
+    expect(areaOf('assistant')).toBe('use');
   });
 
   it('rejects a section no area declares', () => {
@@ -59,7 +59,7 @@ describe('areaOf', () => {
     expect(() => assertSection('local-mode', 'docs/local-mode.md')).not.toThrow();
     expect(() => assertSection('comparison', 'src/content/docs/editor/bars.mdx')).toThrow(
       new UnknownSectionError(
-        'src/content/docs/editor/bars.mdx has section "comparison". Use one of: get-started, add-data, make-the-chart, style, share, assistant, editor, choose-how-to-run, self-hosting, local-mode, agents, configuration, chart-types, operations, project-format.',
+        'src/content/docs/editor/bars.mdx has section "comparison". Use one of: get-started, add-data, make-the-chart, style, share, assistant, choose-how-to-run, self-hosting, local-mode, agents, configuration, chart-types, operations, project-format.',
       ),
     );
   });
@@ -100,9 +100,9 @@ describe('docsNav', () => {
   });
 
   it('leaves out an area, and the empty sections of one, that has no pages yet', () => {
-    const onlyUse = [page('get-started/introduction'), page('editor/data')];
+    const onlyUse = [page('get-started/introduction'), page('assistant/ask-the-assistant')];
     expect(docsAreasNav(onlyUse).map(({ id }) => id)).toEqual(['use']);
-    expect(docsNav(onlyUse, 'use').map(({ id }) => id)).toEqual(['get-started', 'editor']);
+    expect(docsNav(onlyUse, 'use').map(({ id }) => id)).toEqual(['get-started', 'assistant']);
     expect(docsNav(onlyUse, 'run')).toEqual([]);
   });
 });

@@ -13,7 +13,7 @@ import { click, type DemoStep, drag, settle, wait } from '../demo/authoring';
 export const PUBLISH_SAMPLE = 'change';
 
 /** The Publish and embed guide (plans/deliver-landing-site.md, "Docs": Guides, The editor). */
-export const PUBLISH_DOCS_URL = '/docs/editor/publish-and-embed/';
+export const PUBLISH_DOCS_URL = '/docs/share/embed-on-your-site/';
 
 /** One file in the Embed folder and what it is for. */
 export type EmbedFile = { path: string; purpose: string };

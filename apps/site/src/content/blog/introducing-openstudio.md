@@ -4,7 +4,7 @@ description: A free, open-source chart and table editor for newsroom graphics de
 published: 2026-12-03
 author: Riley Hilliard
 tags: [releases, newsrooms]
-related: [get-started/what-openstudio-is, editor/publish-and-embed, local-mode/overview, agents/connect-an-agent]
+related: [get-started/what-openstudio-is, share/embed-on-your-site, local-mode/overview, agents/connect-an-agent]
 ---
 
 OpenStudio is a chart and table editor for newsroom graphics desks. It's free and open source under the Apache-2.0 license, and you can [open the editor](/app/) now without an account. You import a spreadsheet, pick a chart, click any part of it to change it, and download a PNG, an SVG or an embed folder that you host on your own site.
@@ -25,7 +25,7 @@ Tables get per-column controls. A column can show its values as bars, a heatmap,
 
 A theme holds a desk's house style: palette, fonts, logo, dark mode and the locale for numbers and dates. Four themes come built in, and the theme editor makes new ones, flags palette colors that are too similar or too low in contrast, and can apply a theme to every chart at once. A theme exports as a `.theme.json` file with its fonts inside, so the rest of the desk can import the same one.
 
-The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes. The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Publish and embed](/docs/editor/publish-and-embed/) has the details.
+The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes. The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Embed it on your site](/docs/share/embed-on-your-site/) has the details.
 
 ## The assistant and your own agents
 
