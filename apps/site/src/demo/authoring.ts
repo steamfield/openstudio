@@ -17,6 +17,7 @@ export {
   move,
   paste,
   type StepOptions,
+  scrollWithin,
   settle,
   type,
   wait,

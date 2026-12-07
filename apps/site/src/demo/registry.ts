@@ -155,6 +155,13 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'UseATheme',
     meta: async () => (await import('../docs-demos/style/use-a-theme/use-a-theme')).meta,
   },
+  {
+    id: 'docs/make-the-chart/choose-a-chart-type',
+    kind: 'walkthrough',
+    island: 'ChooseAChartType',
+    meta: async () =>
+      (await import('../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

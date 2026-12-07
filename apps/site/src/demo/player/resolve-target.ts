@@ -86,6 +86,11 @@ export function roleOf(element: Element): string | null {
   const explicit = element.getAttribute('role')?.trim().split(/\s+/)[0];
   if (explicit) return explicit;
   const tag = element.localName;
+  if (
+    tag === 'section' &&
+    (element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby'))
+  )
+    return 'region';
   if (tag === 'input') return INPUT_ROLES[(element as HTMLInputElement).type] ?? 'textbox';
   if (tag === 'a' || tag === 'area') return element.hasAttribute('href') ? 'link' : null;
   if (tag === 'img') return element.getAttribute('alt') === '' ? 'presentation' : 'img';
@@ -184,7 +189,7 @@ function queryAllTargets(root: Element, target: DemoTarget): HTMLElement[] {
  * @throws {DemoTargetError} The target is missing or ambiguous.
  */
 export function resolveTarget(root: Element, target: DemoTarget): HTMLElement {
-  const found = queryAllTargets(root, target);
+  const found = queryAllTargets(target.within ? resolveTarget(root, target.within) : root, target);
   const [only] = found;
   if (found.length === 1 && only) return only;
   const what = describeTarget(target);

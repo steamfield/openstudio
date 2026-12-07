@@ -35,6 +35,7 @@ export {
   hover,
   move,
   paste,
+  scrollWithin,
   settle,
   type TimedStep,
   type,
@@ -116,10 +117,12 @@ export {
 } from './editor-look/SelectRow';
 export { SheetPicker, type SheetPickerProps } from './editor-look/SheetPicker';
 export { ShowAsRow, type ShowAsRowProps } from './editor-look/ShowAsRow';
+export { SuggestionRow } from './editor-look/SuggestionRow';
 export { SwitchRow, type SwitchRowProps } from './editor-look/SwitchRow';
 export { type TabEntry, type TabIds, Tabs, type TabsProps, useTabIds } from './editor-look/Tabs';
 export { ThemeList, type ThemeListProps } from './editor-look/ThemeList';
 export { ToolButtons, type ToolButtonsProps } from './editor-look/ToolButtons';
+export { TypeGrid, type TypeGridProps, type TypeTile } from './editor-look/TypeGrid';
 export {
   NOTHING_TO_UNDO,
   UndoButton,
