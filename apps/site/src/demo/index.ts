@@ -100,6 +100,7 @@ export { ColumnNotice } from './editor-look/ColumnNotice';
 export { DatasetDetail, type DatasetDetailProps } from './editor-look/DatasetDetail';
 export { DraftField, type DraftFieldProps } from './editor-look/DraftField';
 export { Dropzone, type DropzoneProps } from './editor-look/Dropzone';
+export { EmbedPanel, type EmbedPanelProps } from './editor-look/EmbedPanel';
 export { FilterDialog, type FilterDialogProps, type FilterDraft } from './editor-look/FilterDialog';
 export { ImportDialog, type ImportDialogProps } from './editor-look/ImportDialog';
 export { InspectorPanel, type InspectorPanelProps } from './editor-look/InspectorPanel';

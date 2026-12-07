@@ -1,6 +1,8 @@
 import { NOTES_ID, NOTES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { AXES_ID, AXES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { TABLES_ID, TABLES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { EMBED_ID, EMBED_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { EXPORT_ID, EXPORT_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { UPLOAD_FILE_ID, UPLOAD_FILE_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { performUploadFile, seedUploadFile } from './docs-demo-upload-a-file';
 import { execFileSync } from 'node:child_process';
@@ -183,6 +185,47 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
         element.scrollIntoView({ block: 'start' }),
       );
     },
+  },
+  {
+    id: EXPORT_ID, script: EXPORT_SCRIPT, pasted: {},
+    startModule: 'docs-demos/share/export-an-image/export-an-image-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: EXPORT_ID, script: EXPORT_SCRIPT, pasted: {},
+        startModule: 'docs-demos/share/export-an-image/export-an-image-project',
+      }, chapter);
+      const ui = chapter.checkpoint.ui;
+      if (ui?.step !== 'publish') return;
+      // Bring Image into view, with the session settings this checkpoint names.
+      for (const name of [/^Checks/, /^Embed/]) {
+        const section = page.getByRole('button', { name });
+        if (await section.getAttribute('aria-expanded') === 'true') await section.click();
+      }
+      if (ui.format && ui.format !== 'png')
+        await page.getByRole('radiogroup', { name: 'Format', exact: true }).getByText(ui.format.toUpperCase(), { exact: true }).click();
+      if (ui.size === 'social') {
+        await page.getByRole('button', { name: /Size$/ }).click();
+        await page.getByRole('option', { name: /^Social card/ }).click();
+      }
+      if (ui.chartOnly === 'true') {
+        await page.getByText('Chart only, without title and footer', { exact: true }).click();
+        await expect(page.getByRole('checkbox', { name: 'Chart only, without title and footer', exact: true })).toBeChecked();
+      }
+    },
+    perform: async (_page, step) => step.kind === 'click' && step.target.role === 'button' && step.target.name === 'Export image',
+  },
+  {
+    id: EMBED_ID, script: EMBED_SCRIPT, pasted: {},
+    startModule: 'docs-demos/share/embed-on-your-site/embed-on-your-site-project',
+    seed: async (page, chapter) => {
+      await seedChapter(page, {
+        id: EMBED_ID, script: EMBED_SCRIPT, pasted: {},
+        startModule: 'docs-demos/share/embed-on-your-site/embed-on-your-site-project',
+      }, chapter);
+      const address = chapter.checkpoint.ui?.address;
+      if (address) await page.getByRole('textbox', { name: 'Site address', exact: true }).fill(address);
+    },
+    perform: async (_page, step) => step.kind === 'click' && step.target.role === 'button' && (step.target.name === 'Download embed' || step.target.name === 'Copy'),
   },
 ];
 

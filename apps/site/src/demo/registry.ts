@@ -129,6 +129,19 @@ export const demoEntries: readonly DemoEntry[] = [
     meta: async () =>
       (await import('../docs-demos/make-the-chart/highlight-and-color/highlight-and-color')).meta,
   },
+  {
+    id: 'docs/share/export-an-image',
+    kind: 'walkthrough',
+    island: 'ExportAnImage',
+    meta: async () => (await import('../docs-demos/share/export-an-image/export-an-image')).meta,
+  },
+  {
+    id: 'docs/share/embed-on-your-site',
+    kind: 'walkthrough',
+    island: 'EmbedOnYourSite',
+    meta: async () =>
+      (await import('../docs-demos/share/embed-on-your-site/embed-on-your-site')).meta,
+  },
 ];
 
 /** Unknown ids are authoring errors, named at the lookup site. */

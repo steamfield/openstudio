@@ -117,6 +117,16 @@ const STILLS_SOURCES: Readonly<Record<string, () => Promise<WalkthroughStillsSou
     const { start } = await import('../../docs-demos/make-the-chart/highlight-and-color/highlight-and-color-project');
     return { id: w8.HIGHLIGHT_ID, start: start(), chapters: w8.HIGHLIGHT_SCRIPT, endCalls: w8.HIGHLIGHT_END_CALLS };
   },
+  'docs/share/export-an-image': async () => {
+    const demo = await import('../../docs-demos/share/export-an-image/export-an-image');
+    const { start } = await import('../../docs-demos/share/export-an-image/export-an-image-project');
+    return { id: demo.ID, start: start(), chapters: demo.SCRIPT, endCalls: demo.END_CALLS };
+  },
+  'docs/share/embed-on-your-site': async () => {
+    const demo = await import('../../docs-demos/share/embed-on-your-site/embed-on-your-site');
+    const { start } = await import('../../docs-demos/share/embed-on-your-site/embed-on-your-site-project');
+    return { id: demo.ID, start: start(), chapters: demo.SCRIPT, endCalls: demo.END_CALLS };
+  },
 };
 
 const { demo } = Astro.props;
