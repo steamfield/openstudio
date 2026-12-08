@@ -99,8 +99,7 @@ test('Bea cannot purge deleted charts and the full deleted list stays intact', a
 });
 
 // Boundary: real sign-out clears the page's session cookies and refuses its next editor save.
-// The signed-out notice is covered by lane 3a; this lane pins the real server's 401 fallback.
-test('signing Ada out refuses the next editor save with 401', async ({
+test('signing Ada out refuses the next editor save and shows the signed-out notice', async ({
   page, context, accounts,
 }) => {
   await accounts.signIn(context, accounts.accounts.admin.email);
@@ -120,6 +119,12 @@ test('signing Ada out refuses the next editor save with 401', async ({
   await commitRenameWithoutSaveWait(page, 'Kept after signing out');
   expect((await save).status()).toBe(401);
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('Not saved');
+  const notice = page.getByRole('region', { name: 'Notification' });
+  await expect(notice).toContainText('Signed out');
+  await expect(notice).toContainText(
+    'Your edits are kept in this tab. Sign in again in a new tab, and they save here.',
+  );
+  await expect(notice.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
   const refused = await page.request.get('/_studio/v1/charts', {
     headers: { 'X-Request-Id': 'signed-out-library' },
   });
