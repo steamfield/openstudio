@@ -104,9 +104,9 @@ function mapSpec(geo: GeoMapSpec['geo']): GeoMapSpec {
 }
 
 /** A map project with the boundaries attached; the reader's own zoom and focus differ from the set's. */
-function attachedProject(geography: GeographyRef | undefined = BUNDLED): StudioProject {
+function attachedProject(geography: GeographyRef | 'none' = BUNDLED): StudioProject {
   const project = newProject(mapSpec({ ...LOADED.geo, zoom: { maxZoom: 6 }, focus: '06' }));
-  return geography ? { ...project, geography } : project;
+  return geography === 'none' ? project : { ...project, geography };
 }
 
 /** The project as a reader gets it after opening a saved file: valid, with its boundaries missing. */
@@ -155,7 +155,7 @@ describe('saving a map without its bundled boundaries', () => {
   });
 
   it('keeps the geometry of an embedded map and of a map that names no geography', () => {
-    for (const geography of [EMBEDDED, undefined]) {
+    for (const geography of [EMBEDDED, 'none'] as const) {
       const project = attachedProject(geography);
       const text = serializeProject(project);
       expect(JSON.parse(text)).toEqual({ ...project, writtenBy: APP_VERSION });
@@ -253,7 +253,7 @@ describe('opening a saved map and getting its boundaries back', () => {
   it('needs no geography for a chart, a table, a map that names none, an embedded map or a map that still has its geometry', () => {
     expect(needsGeography(chartProject)).toBeUndefined();
     expect(needsGeography(tableProject)).toBeUndefined();
-    expect(needsGeography(attachedProject(undefined))).toBeUndefined();
+    expect(needsGeography(attachedProject('none'))).toBeUndefined();
     expect(
       needsGeography(parseProject(serializeProject(attachedProject(EMBEDDED)))),
     ).toBeUndefined();
