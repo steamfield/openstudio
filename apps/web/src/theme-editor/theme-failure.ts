@@ -1,7 +1,12 @@
 /** Translates refused theme actions into location-specific notices. */
 import { FontFileError } from '@openstudio/core/theme/files';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
-import { SignedOutError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import {
+  SignedOutError,
+  StoreFolderChangedError,
+  StoreFullError,
+  StoreUnavailableError,
+} from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import {
   StaleThemeError,
@@ -17,7 +22,8 @@ export function themeFailure(
   location: StoreLocation = { kind: 'browser' },
 ): string {
   const words = themeWords(location);
-  if (cause instanceof SignedOutError) return cause.message;
+  if (cause instanceof SignedOutError || cause instanceof StoreFolderChangedError)
+    return cause.message;
   if (cause instanceof StaleThemeError)
     return cause.current ? words.changed : 'This theme was already deleted.';
   if (cause instanceof ThemeNotFoundError) return 'This theme was already deleted.';

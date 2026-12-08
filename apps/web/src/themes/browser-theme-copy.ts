@@ -1,19 +1,27 @@
 /** Copies this browser's stored themes into a server library once per host. */
+import { parseTheme } from '@openstudio/core/theme/parse';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { openThemeStore } from '../store/open-theme-store';
 import { restoreThemeEntries, themeBackupEntries } from './theme-backup';
+import { planThemeImport } from './theme-library';
 
-/** Opens browser themes only for a usable persistent library with themes to copy.
- * @throws StoreUnavailableError when listing an opened library fails.
- * @throws Error when an injected opener fails.
+/** Counts readable browser themes that are not already unchanged on the server.
+ * @throws StoreUnavailableError when reading either library fails.
+ * @throws ThemeFormatError or SyntaxError when a readable browser record is invalid.
+ * @throws Error when opening browser storage or planning an import fails.
  */
 export async function browserThemesToCopy(
+  to: ThemeStore,
   open = openThemeStore,
 ): Promise<{ store: ThemeStore; count: number } | null> {
   const { themes: store, themesUnavailableReason } = await open();
   if (themesUnavailableReason !== null) return null;
-  const count = (await store.list()).filter(({ meta }) => meta.status === 'ok').length;
-  return count ? { store, count } : null;
+  const records = (await store.list()).filter(({ meta }) => meta.status === 'ok');
+  if (!records.length) return null;
+  const plans = await Promise.all(
+    records.map(({ body }) => planThemeImport(to, parseTheme(JSON.parse(body)))),
+  );
+  return { store, count: plans.filter(({ kind }) => kind !== 'same').length };
 }
 
 /** Restores browser themes without changing the server's default.
