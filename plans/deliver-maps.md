@@ -23,14 +23,14 @@ In scope:
 - Gallery types `choropleth` and `symbolMap`, with tiles once the picker exists.
 - Color: palette, continuous or stepped, class count, equal, quantile and custom breaks, a midpoint for diverging palettes, a histogram.
 - Symbols from latitude and longitude or at region centers, with size, color and shape.
-- Tooltips, legend, reader zoom; a Puerto Rico inset on the US sets.
+- Tooltips, legend, reader zoom. The Puerto Rico inset on the US sets is deferred (tryopendata/openchart#184; see Follow-ups).
 - Docs pages with a walkthrough, and a Maps section on the landing page.
 
 Out of scope: locator maps, geocoding, time-animated maps, cartograms, more bundled sets, region labels and callouts, moving the sample map off its inline `world-atlas` import.
 
 Assumptions (override any of these):
 - Boards come first for interface work (user, 2026-12-08). Phases 1 and 2 have no interface. Phase 3 does not start until Riley approves `MapGeography`, `MapMatch` and `MapColor`; phase 4 waits on `MapSymbols` and `MapUpload`.
-- The Must list plus symbols at region centers, the diverging midpoint and the Puerto Rico inset (user, 2026-12-08).
+- The Must list plus symbols at region centers, the diverging midpoint and the Puerto Rico inset (user, 2026-12-08). The inset is deferred: OpenChart throws on short charts with an authored inset (Follow-ups).
 - A new Maps section on the homepage, with a rendered sample sent before it lands (user, 2026-12-08).
 - World boundaries are Natural Earth as `world-atlas` ships them (`countries-50m.json`), stated in the docs and the picker.
 - Exports and embeds carry geometry; the saved project does not.
@@ -133,7 +133,7 @@ Test cases (written by test lanes from this list; `[x]` names the implementation
 - [b] `profileColumns` over a keyed map's spec does not list `Region id`.
 - [b] `shippedData` for a keyed map has no `Region id` in `columns`, `rows`, `offerableColumns` or the CSV, and its `regionKeys` equal the prepared keys in row order; for a chart `regionKeys` is undefined and everything else is unchanged.
 - [b] `embedDocument` for a keyed map writes `Region id` onto each shipped row and keeps `encoding.key`, with `published.columns` set to the value column only; the embed's rows hold exactly the published columns plus `Region id`.
-- [c] `loadGeography('us-states')` returns 56 features (50 states, DC, five territories), `albersUsa`, a Mercator inset for feature `72`, `keyParts: 1`, and each feature has `name`, the FIPS and postal code in `codes`, and aliases.
+- [c] `loadGeography('us-states')` returns 56 features (50 states, DC, five territories), `albersUsa`, no inset (changed at landing; see Log), `keyParts: 1`, and each feature has `name`, the FIPS and postal code in `codes`, and aliases.
 - [c] `loadGeography('world-countries')` returns `equalEarth` and every feature has a name and, where ISO assigns them, alpha-2, alpha-3 and numeric codes.
 - [c] A second `loadGeography` call for the same id returns the same object, also when two calls overlap. (A failed import rejecting and the next call trying again is covered in phase 5; see Follow-ups.)
 - [c] `enrich` does not change the topology passed in.
