@@ -3,8 +3,28 @@
  * expires (invites after 7 days, resets after 1 hour). Reading a link never consumes it, since
  * chat apps prefetch links; only the form's POST does.
  */
-import type { SqlDatabase } from '../db/sqlite';
+import { createHash } from 'node:crypto';
+import { inTransaction, type SqlDatabase } from '../db/sqlite';
+import { revokeAccess } from './revoke';
 import type { Role } from './types';
+
+/** The lowercase hex SHA-256 of a code or token, as stored. */
+export function sha256Hex(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** A new row id: 128 random bits as hex. */
+export function newId(clock: LinkClock): string {
+  return Buffer.from(clock.randomBytes(16)).toString('hex');
+}
+
+function newCode(clock: LinkClock): string {
+  return Buffer.from(clock.randomBytes(16)).toString('base64url');
+}
+
+function isCode(code: string): boolean {
+  return code.length === 22 && /^[A-Za-z0-9_-]+$/.test(code);
+}
 
 /** How long an invite works. */
 export const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -45,61 +65,134 @@ export class LinkUnusableError extends Error {
   }
 }
 
-/** Creates an invite; the code is returned once and never stored. */
+const LINK_COLUMNS =
+  '"id", "kind", "email", "role", "userId", "createdBy", "createdAt", "expiresAt", "usedAt"';
+
+/**
+ * Creates an invite; the code is returned once and never stored.
+ * @throws Storage errors or errors from the injected clock.
+ */
 export function createInvite(
-  _db: SqlDatabase,
-  _invite: { email: string; role: Role; createdBy: string },
-  _clock: LinkClock,
+  db: SqlDatabase,
+  invite: { email: string; role: Role; createdBy: string },
+  clock: LinkClock,
 ): { code: string; link: Link } {
-  throw new Error('not implemented');
+  const code = newCode(clock);
+  const id = newId(clock);
+  const now = clock.now();
+  const link: Link = {
+    id,
+    kind: 'invite',
+    email: invite.email.trim().toLowerCase(),
+    role: invite.role,
+    userId: null,
+    createdBy: invite.createdBy,
+    createdAt: now,
+    expiresAt: now + INVITE_MS,
+    usedAt: null,
+  };
+  db.prepare(
+    'INSERT INTO "link" ("id", "kind", "codeHash", "email", "role", "createdBy", "createdAt", "expiresAt") VALUES (?, \'invite\', ?, ?, ?, ?, ?, ?)',
+  ).run(id, sha256Hex(code), link.email, link.role, link.createdBy, now, link.expiresAt);
+  return { code, link };
 }
 
 /**
  * Creates a reset link and, in the same transaction, ends the member's sessions and agent tokens
  * and voids their earlier reset links. The caller then calls `Sessions.accessChanged`.
+ * @throws Storage errors or errors from the injected clock; all writes are rolled back.
  */
 export function createReset(
-  _db: SqlDatabase,
-  _reset: { userId: string; createdBy: string },
-  _clock: LinkClock,
+  db: SqlDatabase,
+  reset: { userId: string; createdBy: string },
+  clock: LinkClock,
 ): { code: string; link: Link } {
-  throw new Error('not implemented');
+  return inTransaction(db, () => {
+    revokeAccess(db, reset.userId);
+    db.prepare(
+      'DELETE FROM "link" WHERE "userId" = ? AND "kind" = \'reset\' AND "usedAt" IS NULL',
+    ).run(reset.userId);
+    const code = newCode(clock);
+    const id = newId(clock);
+    const now = clock.now();
+    const link: Link = {
+      id,
+      kind: 'reset',
+      email: null,
+      role: null,
+      userId: reset.userId,
+      createdBy: reset.createdBy,
+      createdAt: now,
+      expiresAt: now + RESET_MS,
+      usedAt: null,
+    };
+    db.prepare(
+      'INSERT INTO "link" ("id", "kind", "codeHash", "userId", "createdBy", "createdAt", "expiresAt") VALUES (?, \'reset\', ?, ?, ?, ?, ?)',
+    ).run(id, sha256Hex(code), link.userId, link.createdBy, now, link.expiresAt);
+    return { code, link };
+  });
 }
 
-/** The live link for a code, or null when it is unknown, used, expired or of the other kind. */
+/**
+ * Returns a live link without consuming it, or null when the code cannot be used.
+ * @throws Storage errors.
+ */
 export function readLink(
-  _db: SqlDatabase,
-  _kind: Link['kind'],
-  _code: string,
-  _now: number,
+  db: SqlDatabase,
+  kind: Link['kind'],
+  code: string,
+  now: number,
 ): Link | null {
-  throw new Error('not implemented');
+  if (!isCode(code)) return null;
+  return db
+    .prepare<Link>(
+      `SELECT ${LINK_COLUMNS} FROM "link" WHERE "codeHash" = ? AND "kind" = ? AND "usedAt" IS NULL AND "expiresAt" > ?`,
+    )
+    .get(sha256Hex(code), kind, now);
 }
 
 /**
  * Marks a live link used, atomically, so two posts of one code can't both succeed.
  * @throws {LinkUnusableError} When the code is unknown, used, expired or of the other kind.
+ * @throws Storage errors.
  */
-export function consumeLink(
-  _db: SqlDatabase,
-  _kind: Link['kind'],
-  _code: string,
-  _now: number,
-): Link {
-  throw new Error('not implemented');
+export function consumeLink(db: SqlDatabase, kind: Link['kind'], code: string, now: number): Link {
+  if (!isCode(code)) throw new LinkUnusableError(kind);
+  const link = db
+    .prepare<Link>(
+      `UPDATE "link" SET "usedAt" = ? WHERE "codeHash" = ? AND "kind" = ? AND "usedAt" IS NULL AND "expiresAt" > ? RETURNING ${LINK_COLUMNS}`,
+    )
+    .get(now, sha256Hex(code), kind, now);
+  if (!link) throw new LinkUnusableError(kind);
+  return link;
 }
 
-/** Makes a consumed link usable again, for when the step after consuming it failed. */
-export function releaseLink(_db: SqlDatabase, _id: string): void {
-  throw new Error('not implemented');
+/**
+ * Makes a consumed link usable again, for when the step after consuming it failed.
+ * @throws Storage errors.
+ */
+export function releaseLink(db: SqlDatabase, id: string): void {
+  db.prepare('UPDATE "link" SET "usedAt" = NULL WHERE "id" = ?').run(id);
 }
 
-/** Unused, unexpired invites, newest first. */
-export function listOpenInvites(_db: SqlDatabase, _now: number): Link[] {
-  throw new Error('not implemented');
+/**
+ * Lists unused, unexpired invites, newest first.
+ * @throws Storage errors.
+ */
+export function listOpenInvites(db: SqlDatabase, now: number): Link[] {
+  return db
+    .prepare<Link>(
+      `SELECT ${LINK_COLUMNS} FROM "link" WHERE "kind" = 'invite' AND "usedAt" IS NULL AND "expiresAt" > ? ORDER BY "createdAt" DESC`,
+    )
+    .all(now);
 }
 
-/** Deletes an invite. Returns false when there was none with this id. */
-export function revokeInvite(_db: SqlDatabase, _id: string): boolean {
-  throw new Error('not implemented');
+/**
+ * Deletes an invite, returning false when there was none with this id.
+ * @throws Storage errors.
+ */
+export function revokeInvite(db: SqlDatabase, id: string): boolean {
+  return (
+    db.prepare('DELETE FROM "link" WHERE "id" = ? AND "kind" = \'invite\'').run(id).changes > 0
+  );
 }
