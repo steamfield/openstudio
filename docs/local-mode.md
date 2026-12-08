@@ -65,7 +65,7 @@ the names keep two running servers from overwriting each other's session.
 
 ## Agents
 
-Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available in accounts mode, or when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
+Local mode serves an MCP endpoint at `/mcp`. In accounts mode, each member creates an agent token (`POST /_studio/v1/me/tokens` until the account menu lands) and passes it as `Authorization: Bearer <token>`. In local and shared-token modes, connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available in accounts mode, or when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
 
 ## Public URL mode
 
@@ -83,7 +83,7 @@ Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. P
 | `--no-open` | Print the editor URL without opening the browser. |
 | `--public-url <url>` | Set the public origin; enables token mode outside accounts mode, which requires it. |
 | `--trust-proxy` | Trust forwarded headers; requires a public URL. |
-| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |
+| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. Accounts mode refuses this flag. |
 | `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |
 | `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`. |
 | `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |

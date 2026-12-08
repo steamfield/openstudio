@@ -1,7 +1,7 @@
 /** Accounts settings are validated before startup can touch the data folder. */
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import { clearAuthTelemetry, parseLocalArgs, UsageError } from '../../src/main';
+import { parseLocalArgs, UsageError } from '../../src/main';
 
 const SECRET = 'accounts-secret-with-32-characters';
 const ENV = {
@@ -90,14 +90,4 @@ test.each([undefined, '0', ''])('accounts are off with %s', (mode) => {
     open: true,
     token: false,
   });
-});
-
-test('removes both telemetry overrides while preserving unrelated environment settings', () => {
-  const env: Record<string, string | undefined> = {
-    BETTER_AUTH_TELEMETRY: '1',
-    BETTER_AUTH_TELEMETRY_ENDPOINT: 'https://telemetry.example.org',
-    ...ENV,
-  };
-  clearAuthTelemetry(env);
-  expect(env).toEqual(ENV);
 });

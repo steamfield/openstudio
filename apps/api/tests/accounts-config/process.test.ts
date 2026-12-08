@@ -5,16 +5,25 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { readServerTag } from '@openstudio/library/location';
 import { MIGRATIONS } from '../../src/db/migrations';
+import { PASSWORD } from '../helpers/accounts';
 import { processHarness } from '../helpers/process';
 
 const harness = processHarness();
-afterEach(() => harness.cleanup());
+const listeners: ReturnType<typeof Bun.serve>[] = [];
+afterEach(async () => {
+  try {
+    await harness.cleanup();
+  } finally {
+    await Promise.all(listeners.splice(0).map((server) => server.stop(true)));
+  }
+});
 const API = resolve(import.meta.dirname, '../..');
 const SECRET = 'accounts-process-secret-at-least-32-characters';
 
 /** Supplies isolated accounts settings while retaining the executable's environment. */
-function environment(assets: string, docker = false) {
+function environment(assets: string, docker = false, telemetryEndpoint?: string) {
   return {
     ...process.env,
     OPENSTUDIO_ACCOUNTS: '1',
@@ -25,7 +34,10 @@ function environment(assets: string, docker = false) {
     OPENSTUDIO_DOCKER: docker ? '1' : '0',
     OPENSTUDIO_FOLDER_LABEL: undefined,
     OPENSTUDIO_ASSETS: assets,
+    NODE_ENV: 'production',
+    TEST: '',
     BETTER_AUTH_TELEMETRY: '1',
+    BETTER_AUTH_TELEMETRY_ENDPOINT: telemetryEndpoint,
   };
 }
 
@@ -42,6 +54,20 @@ test.each([
   false,
   true,
 ])('accounts startup and shutdown preserve token files in Docker=%s', async (docker) => {
+  const telemetryRequests: { method: string; url: string; body: string }[] = [];
+  const telemetry = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      telemetryRequests.push({
+        method: request.method,
+        url: request.url,
+        body: await request.text(),
+      });
+      return Response.json({ ok: true });
+    },
+  });
+  listeners.push(telemetry);
   const { folder, assets } = await fixture();
   const privateDir = join(folder, '.openstudio');
   // A directory cannot be read as a token; any token-file access would refuse startup.
@@ -62,7 +88,7 @@ test.each([
       ...(docker ? ['--host', '0.0.0.0'] : []),
     ],
     API,
-    environment(assets, docker),
+    environment(assets, docker, telemetry.url.origin),
   );
   const origin = `http://127.0.0.1:${running.port}`;
   const printed = running.output().stdout.match(/with code ([a-f0-9]{8}(?:-[a-f0-9]{8}){3})\n/);
@@ -90,8 +116,10 @@ test.each([
       body: { version: APP_VERSION },
     });
   }
+  await connectAgent(origin, code);
   running.child.kill('SIGTERM');
   expect(await running.exited).toBe(0);
+  expect(telemetryRequests).toEqual([]);
   expect(existsSync(join(privateDir, 'lock'))).toBe(false);
   const records: { route?: string; requestId?: string }[] = (
     await readFile(join(privateDir, 'logs/server.log'), 'utf8')
@@ -162,3 +190,89 @@ test('a newer accounts database exits 1 with its corrective sentence', async () 
   expect(existsSync(join(folder, '.openstudio/lock'))).toBe(false);
   expect(existsSync(join(folder, '.openstudio/token'))).toBe(false);
 });
+
+/** Completes setup and uses a member-created bearer over the live MCP transport.
+ * @throws Fetch, parsing and assertion failures when the account flow cannot complete.
+ */
+async function connectAgent(origin: string, code: string) {
+  const setup = await fetch(`${origin}/setup`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { origin },
+    body: new URLSearchParams({
+      code,
+      name: 'Ada',
+      email: 'ada@example.org',
+      password: PASSWORD,
+      workspace: 'Metro Desk',
+    }),
+  });
+  expect([setup.status, setup.headers.get('location')]).toEqual([303, '/']);
+  const cookie = setup.headers
+    .getSetCookie()
+    .map((line) => line.split(';')[0])
+    .join('; ');
+  const page = await fetch(`${origin}/`, { headers: { cookie } });
+  const html = await page.text();
+  const content = /<meta name="openstudio-server" content="([^"]+)">/.exec(html)?.[1];
+  const tag = readServerTag(content?.replaceAll('&quot;', '"').replaceAll('&amp;', '&') ?? null);
+  if (!tag) throw new Error(`No account tag in editor page: ${html}`);
+  const created = await fetch(`${origin}/_studio/v1/me/tokens`, {
+    method: 'POST',
+    headers: {
+      origin,
+      cookie,
+      'x-openstudio-token': tag.token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ name: 'CLI agent', expiresAt: null }),
+  });
+  const issued = await created.json();
+  expect([created.status, issued]).toEqual([
+    201,
+    {
+      token: expect.any(String),
+      info: {
+        id: expect.any(String),
+        name: 'CLI agent',
+        createdAt: expect.any(Number),
+        lastUsedAt: null,
+        expiresAt: null,
+      },
+    },
+  ]);
+  const response = await fetch(`${origin}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${issued.token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  const body = await response.json();
+  expect([
+    response.status,
+    body.jsonrpc,
+    body.id,
+    body.error,
+    body.result?.tools.map((tool: { name: string }) => tool.name),
+  ]).toEqual([
+    200,
+    '2.0',
+    1,
+    undefined,
+    [
+      'list_chart_types',
+      'list_charts',
+      'read_chart',
+      'create_chart',
+      'change_chart',
+      'replace_data',
+      'list_operations',
+      'compute_rows',
+      'check_chart',
+      'render_chart',
+    ],
+  ]);
+}

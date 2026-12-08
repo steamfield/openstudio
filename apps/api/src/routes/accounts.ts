@@ -3,7 +3,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { SignedOutError } from '@openstudio/library/errors';
 import { createAgentToken, listAgentTokens, revokeAgentToken } from '../accounts/agent-tokens';
 import type { AccountsDeps } from '../accounts/deps';
-import { checkPassword } from '../accounts/input';
+import { AccountInputError, checkPassword } from '../accounts/input';
 import { workspaceName } from '../accounts/setup';
 import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
 import { AppError, errorResponse, NotFoundError } from '../errors';
@@ -31,9 +31,12 @@ const tokenInfo = z
   .openapi('AgentTokenInfo');
 const failure = {
   400: errorResponse('Invalid input or query'),
+  401: errorResponse('signed_out: sign in again'),
+  503: errorResponse('setup_required: complete server setup'),
   500: errorResponse('Unexpected account failure'),
 };
-const bodyFailure = { ...failure, 415: errorResponse('Expected application/json') };
+const writeFailure = { ...failure, 403: errorResponse('csrf: refresh the page and retry') };
+const bodyFailure = { ...writeFailure, 415: errorResponse('Expected application/json') };
 const get = createRoute({
   method: 'get',
   path: '/me',
@@ -120,7 +123,7 @@ const deleteToken = createRoute({
   request: { query, params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }) },
   responses: {
     204: { description: 'Token revoked' },
-    ...failure,
+    ...writeFailure,
     404: errorResponse('No token with this id belongs to the member'),
   },
 });
@@ -166,7 +169,7 @@ function passwordRoutes(deps: AccountsDeps) {
   router.openapi(password, async (c) => {
     const member = currentMember(deps, c.get('member')?.id);
     const input = c.req.valid('json');
-    checkPassword(input.next);
+    checkNextPassword(input.next);
     const checked = await deps.sessions.signIn({ email: member.email, password: input.current });
     if (checked.kind === 'wait') {
       c.header('Retry-After', String(checked.retryAfterSeconds));
@@ -235,4 +238,18 @@ function currentMember(deps: AccountsDeps, id: string | undefined) {
 /** Builds a field refusal for inputs outside the shared form fields. */
 function invalidField(path: string, message: string): AppError {
   return new AppError('invalid_input', [{ path, message }], message);
+}
+
+/** Validates the replacement password using its request field name.
+ * @throws {AppError} When the replacement password is outside the allowed length.
+ */
+function checkNextPassword(next: string): void {
+  try {
+    checkPassword(next);
+  } catch (error) {
+    if (!(error instanceof AccountInputError)) throw error;
+    const refusal = invalidField('next', error.message);
+    refusal.cause = error;
+    throw refusal;
+  }
 }

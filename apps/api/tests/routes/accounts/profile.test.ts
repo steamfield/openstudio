@@ -196,7 +196,7 @@ describe('profile field validation', () => {
     await refusal(await f.request('/me/password', 'POST', { current: PASSWORD, next }), 400, {
       code: 'invalid_input',
       message: message,
-      issues: [{ path: 'password', message }],
+      issues: [{ path: 'next', message }],
     });
   });
 });
