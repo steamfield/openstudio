@@ -246,9 +246,9 @@
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@modelcontextprotocol/inspector": "2.17.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "@opendata-ai/openchart-core": "9.13.0",
-    "@opendata-ai/openchart-engine": "9.13.0",
-    "@opendata-ai/openchart-vanilla": "9.13.0",
+    "@opendata-ai/openchart-core": "9.14.0",
+    "@opendata-ai/openchart-engine": "9.14.0",
+    "@opendata-ai/openchart-vanilla": "9.14.0",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
@@ -599,11 +599,11 @@
 
     "@octokit/types": ["@octokit/types@18.0.0", "", { "dependencies": { "@octokit/openapi-types": "^29.0.1" } }, "sha512-l6bAF43PNxkJp6g+W4PjoUSSkxHomXw2nOum5CTftJz1NlV3vu93NImgOYtLf6CbBUb5j+fiuzW0PPQ5JTSvZA=="],
 
-    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.13.0", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-GeuG3glkLoTbyLZZlwqKs8xI66YPGwgAeTx4oZFENXTPai3H1Z+X7IQK/YDO8JSJLmqzwPtjdunknH3pqqJhiQ=="],
+    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.14.0", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-cVHSzML6HDyzd8YlliTFHdKFbnyHhi7qo1Aj1EqEUrEO5So9GxgGrgXaVJGXsYEz9JjHnZIYlisOjxdtUvEesQ=="],
 
-    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.13.0", "", { "dependencies": { "@opendata-ai/openchart-core": "9.13.0", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0" } }, "sha512-W8GaTL/bJCCOdtk9gnWt8D7x/5TZl+aRLW0q/w4rspN1yiZJn4e6499c/ueDwOgdstqdPN+B7NFYi0Biko6zDA=="],
+    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.14.0", "", { "dependencies": { "@opendata-ai/openchart-core": "9.14.0", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-Y3AWNmy64s6DsZpf+sNhY0l+oZRwhi5ooe+W0qR5z+wFGSWMVk2E0u89irR4eAZU1iZkfdwzGfFS+gM/mvnGBQ=="],
 
-    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.13.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.13.0", "@opendata-ai/openchart-engine": "9.13.0", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-TE0MsFxWRNZCEwdWPP2XSQP4hcJmY1syyHTv6ypSX2f1cI7G+eveznbRyMWlKUNuHlI+nrU8XSeo6Gg+gRkcQg=="],
+    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.14.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.14.0", "@opendata-ai/openchart-engine": "9.14.0", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-1pEqxLGyvlJuK3xnEFQxUYHf+dPFpr29LZ86ZwnZbrP7DzT7XOz5r4NkWWTVWwj3QX490JAw1PNdtkb6pkteUg=="],
 
     "@opendata-ai/openstudio": ["@opendata-ai/openstudio@workspace:apps/api"],
 
@@ -797,6 +797,8 @@
 
     "@types/estree-jsx": ["@types/estree-jsx@1.0.5", "", { "dependencies": { "@types/estree": "*" } }, "sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg=="],
 
+    "@types/geojson": ["@types/geojson@7946.0.16", "", {}, "sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg=="],
+
     "@types/hast": ["@types/hast@3.0.5", "", { "dependencies": { "@types/unist": "*" } }, "sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g=="],
 
     "@types/mdast": ["@types/mdast@4.0.4", "", { "dependencies": { "@types/unist": "*" } }, "sha512-kGaNbPh1k7AFzgpud/gMdvIm5xuECykRR+JnWKQno9TAXVa6WIVCGTPvYGekIDL4uwCZQSYbUxNBSb1aUo79oA=="],
@@ -814,6 +816,8 @@
     "@types/retry": ["@types/retry@0.12.0", "", {}, "sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA=="],
 
     "@types/sax": ["@types/sax@1.2.7", "", { "dependencies": { "@types/node": "*" } }, "sha512-rO73L89PJxeYM3s3pPPjiPgVVcymqU490g0YO5n5By0k2Erzj6tay/4lr1CHAAU4JyOWd1rpQ8bCf6cZfHU96A=="],
+
+    "@types/topojson-specification": ["@types/topojson-specification@1.0.5", "", { "dependencies": { "@types/geojson": "*" } }, "sha512-C7KvcQh+C2nr6Y2Ub4YfgvWvWCgP2nOQMtfhlnwsRL4pYmmwzBS7HclGiS87eQfDOU/DLQpX6GEscviaz4yLIQ=="],
 
     "@types/trusted-types": ["@types/trusted-types@2.0.7", "", {}, "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw=="],
 
@@ -1809,6 +1813,8 @@
 
     "topojson-client": ["topojson-client@3.1.0", "", { "dependencies": { "commander": "2" }, "bin": { "topo2geo": "bin/topo2geo", "topomerge": "bin/topomerge", "topoquantize": "bin/topoquantize" } }, "sha512-605uxS6bcYxGXw9qi62XyrV6Q3xwbndjachmNxu8HWTtVPxZfEJN9fd/SZS1Q54Sn2y0TMyMxFj/cJINqGHrKw=="],
 
+    "topojson-server": ["topojson-server@3.0.1", "", { "dependencies": { "commander": "2" }, "bin": { "geo2topo": "bin/geo2topo" } }, "sha512-/VS9j/ffKr2XAOjlZ9CgyyeLmgJ9dMwq6Y0YEON8O7p/tGGk+dCWnrE03zEdu7i4L7YsFZLEPZPzCvcB7lEEXw=="],
+
     "totalist": ["totalist@3.0.1", "", {}, "sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ=="],
 
     "trim-lines": ["trim-lines@3.0.1", "", {}, "sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg=="],
@@ -2088,6 +2094,8 @@
     "svgo/commander": ["commander@11.1.0", "", {}, "sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ=="],
 
     "topojson-client/commander": ["commander@2.20.3", "", {}, "sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ=="],
+
+    "topojson-server/commander": ["commander@2.20.3", "", {}, "sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ=="],
 
     "type-is/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
