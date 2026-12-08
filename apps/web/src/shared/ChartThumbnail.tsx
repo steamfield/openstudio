@@ -5,7 +5,8 @@ import type { JSX } from 'react';
  * Chart-type drawings for tiles, in an 88 by 56 box, drawn in `currentColor` so a tile's text
  * color sets them, or in their family's brand color when `colored`. The shapes follow the
  * ChartType mock (column, bar, line, area, dots, rows), with a world outline for
- * maps, a dumbbell for ranges and a ring for arcs.
+ * maps, adjoining regions in steps of one hue for choropleths, a dumbbell for ranges and a ring
+ * for arcs.
  */
 
 /**
@@ -16,14 +17,21 @@ export type ThumbnailKind = GalleryTypeId | 'map' | 'arc';
 
 /**
  * One path, filled or stroked. `series` 2 is a chart's second series; a `guide` (a lollipop
- * stem, a range's rule) stays in `currentColor` when the drawing is colored.
+ * stem, a range's rule) stays in `currentColor` when the drawing is colored. A `step` draws a
+ * fill lighter, in the same color, for a choropleth's lower classes.
  */
 interface Shape {
   d: string;
   paint: 'fill' | 'stroke';
   series?: 2;
   guide?: true;
+  step?: Step;
 }
+
+/** A lighter class of one hue: the lowest or the middle step of a choropleth's scale. */
+type Step = 'low' | 'middle';
+
+const STEP_OPACITY: Record<Step, number> = { low: 0.35, middle: 0.65 };
 
 const DOTS =
   'M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z';
@@ -96,6 +104,11 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   ],
   table: [{ d: 'M10 12h68 M10 24h68 M10 36h68 M10 48h44', paint: 'stroke' }],
   map: [{ d: WORLD, paint: 'fill' }],
+  choropleth: [
+    { d: 'M12 12L40 10L42 28L14 30Z M46 32L72 34L68 48L44 48Z', paint: 'fill', step: 'low' },
+    { d: 'M14 34L42 32L40 48L16 46Z', paint: 'fill', step: 'middle' },
+    { d: 'M44 10L76 14L74 30L46 28Z', paint: 'fill' },
+  ],
   arc: [{ d: 'M44 14a14 14 0 1 0 .01 0', paint: 'stroke' }],
 };
 
@@ -126,6 +139,7 @@ const FAMILY: Record<ThumbnailKind, Family> = {
   area: 'area',
   'stacked-area': 'area',
   map: 'area',
+  choropleth: 'area',
   table: 'none',
 };
 
@@ -177,7 +191,13 @@ export function ChartThumbnail({ kind, colored = false }: ChartThumbnailProps): 
       {SHAPES[kind].map((shape) => {
         const className = colored ? paintClass(kind, shape) : undefined;
         return shape.paint === 'fill' ? (
-          <path key={shape.d} d={shape.d} fill="currentColor" className={className} />
+          <path
+            key={shape.d}
+            d={shape.d}
+            fill="currentColor"
+            fillOpacity={shape.step && STEP_OPACITY[shape.step]}
+            className={className}
+          />
         ) : (
           <path
             key={shape.d}
