@@ -5,6 +5,8 @@
  */
 import { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createAuth } from '../../src/accounts/auth';
 import { createBackoff } from '../../src/accounts/backoff';
 import type { AccountsDeps } from '../../src/accounts/deps';
@@ -69,6 +71,16 @@ export function accountsDeps(
   const url = new URL(origin);
   const deps: AccountsDeps & { db: Database; setupFile: ReturnType<typeof memorySetupFile> } = {
     db,
+    pageFonts: new Map(
+      [
+        'SchibstedGrotesk-Variable.woff2',
+        'Newsreader-Variable.woff2',
+        'IBMPlexMono-Regular.woff2',
+      ].map((file) => [
+        file,
+        readFileSync(resolve(import.meta.dirname, '../../../../packages/fonts/files', file)),
+      ]),
+    ),
     auth,
     sessions,
     backoff,

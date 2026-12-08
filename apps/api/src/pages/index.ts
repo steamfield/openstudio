@@ -12,6 +12,14 @@ import { linkPage, postLink } from './link-pages';
  */
 export function accountPages(deps: AccountsDeps) {
   const app = createRouter();
+  app.get('/_pages/fonts/*', (c) => {
+    const file = c.req.path.slice('/_pages/fonts/'.length);
+    const bytes = deps.pageFonts.get(file);
+    if (!bytes) return c.body(null, 404);
+    c.header('Content-Type', 'font/woff2');
+    c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    return c.body(new Uint8Array(bytes));
+  });
   const boundary: MiddlewareHandler<AppEnv> = async (c, next) => {
     c.header('Cache-Control', 'no-store');
     c.header('Referrer-Policy', 'same-origin');

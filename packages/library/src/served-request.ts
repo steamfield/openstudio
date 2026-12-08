@@ -51,7 +51,12 @@ async function checkAccess(response: Response): Promise<void> {
  */
 export function createServedRequest(
   base: string,
-  options: { fetch: typeof fetch; token: StoreToken },
+  options: {
+    fetch: typeof fetch;
+    token: StoreToken;
+    /** Leaves non-access refusals for an API with its own error envelope mapping. */
+    allowErrorResponse?: boolean;
+  },
 ): {
   request(path: string, init?: RequestInit): Promise<Response>;
   readJson<T>(response: Response): Promise<T>;
@@ -101,8 +106,10 @@ export function createServedRequest(
         throw new StoreStoppedError(
           'OpenStudio could not reconnect. Start it again, then reload the page.',
         );
-      const body = await readJson<unknown>(response);
-      throw errorFor(response.status, body);
+      if (!options.allowErrorResponse) {
+        const body = await readJson<unknown>(response);
+        throw errorFor(response.status, body);
+      }
     }
     return response;
   }

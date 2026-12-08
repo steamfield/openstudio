@@ -10,6 +10,8 @@ import type { SetupCodeFile } from './setup';
 
 /** The accounts-mode services one server shares. */
 export interface AccountsDeps {
+  /** Public account-page fonts keyed by their source file names. */
+  pageFonts: ReadonlyMap<string, Uint8Array>;
   assistant: AssistantDeps;
   backupKey?: string;
   db: SqlDatabase;

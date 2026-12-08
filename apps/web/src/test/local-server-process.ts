@@ -35,6 +35,19 @@ export interface AccountSession {
   csrf: string;
 }
 
+/** A member accepted through an administrator's invite. */
+export interface AddedMember {
+  name: string;
+  email: string;
+  role: 'admin' | 'member';
+}
+
+/** The fields accepted by invite and reset forms. */
+export interface LinkFields {
+  name?: string;
+  password: string;
+}
+
 /** A temporary server owned by its caller's finalizer. */
 export interface LocalServer extends ServerTag {
   accounts?: Accounts;
@@ -300,4 +313,75 @@ async function setUpAccounts(origin: string, folder: string, accounts: Accounts)
     });
     if (response.status !== 303) throw new Error(`Bootstrap sign-out returned ${response.status}.`);
   }
+}
+
+/** Posts an invite or reset form and ends its issued session without changing the browser's jar.
+ * @throws Network or HTTP errors when the request or session cleanup fails.
+ * @throws Error when the link is outside this server's invite and reset routes.
+ */
+export async function useAccountLink(server: LocalServer, url: string, fields: LinkFields) {
+  const link = new URL(url);
+  if (link.origin !== server.origin || !/^\/(invite|reset)\/[A-Za-z0-9_-]+$/.test(link.pathname))
+    throw new Error('Account links must belong to this server.');
+  const response = await fetch(link, {
+    method: 'POST',
+    headers: { origin: server.origin },
+    body: new URLSearchParams({ ...fields }),
+    redirect: 'manual',
+  });
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) {
+    const signedOut = await fetch(`${server.origin}/sign-out`, {
+      method: 'POST',
+      headers: {
+        origin: server.origin,
+        cookie: cookies.map((line) => line.split(';')[0]).join('; '),
+      },
+      redirect: 'manual',
+    });
+    if (signedOut.status !== 303) throw new Error(`Link sign-out returned ${signedOut.status}.`);
+  }
+  return { status: response.status, location: response.headers.get('location') };
+}
+
+/** Invites and accepts a member through real forms using an independent Ada session.
+ * @throws Network, HTTP or authentication errors when invitation or acceptance fails.
+ */
+export async function addAccountMember(server: LocalServer, member: AddedMember) {
+  if (!server.accounts) throw new Error('Adding a member needs an accounts server.');
+  const admin = await server.signIn(server.accounts.admin.email);
+  try {
+    const response = await fetch(`${server.origin}/_studio/v1/admin/invites`, {
+      method: 'POST',
+      headers: {
+        origin: server.origin,
+        cookie: admin.cookie,
+        'X-OpenStudio-Token': admin.csrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: member.email, role: member.role }),
+    });
+    if (response.status !== 201)
+      throw new Error(`Invite returned ${response.status}: ${await response.text()}`);
+    const { url }: { url: string } = await response.json();
+    const password = server.accounts.member.password;
+    const result = await useAccountLink(server, url, { name: member.name, password });
+    if (result.status !== 303) throw new Error(`Invite acceptance returned ${result.status}.`);
+    return { email: member.email, password };
+  } finally {
+    await endAccountSession(server.origin, admin.cookie);
+  }
+}
+
+/** Ends a helper-owned session after an invite operation.
+ * @throws Network or HTTP errors when sign-out fails.
+ */
+async function endAccountSession(origin: string, cookie: string) {
+  const response = await fetch(`${origin}/sign-out`, {
+    method: 'POST',
+    headers: { origin, cookie },
+    redirect: 'manual',
+  });
+  if (response.status !== 303)
+    throw new Error(`Invite admin sign-out returned ${response.status}.`);
 }

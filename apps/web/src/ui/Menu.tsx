@@ -1,4 +1,5 @@
-import { Fragment, type ReactElement, useId } from 'react';
+/** Accessible action menus with optional read-only account details. */
+import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -46,6 +47,10 @@ export interface MenuSection {
 
 /** Props for {@link Menu}. */
 export interface MenuProps {
+  /** Read-only content above the items, separated by a line rule. */
+  header?: ReactNode;
+  /** The popover's alignment against its trigger. */
+  placement?: 'bottom start' | 'bottom end';
   /** The menu's accessible name, such as the chart's title. */
   label: string;
   /** The trigger, a {@link Button} with no `onPress`; the menu wires it. */
@@ -103,17 +108,18 @@ function MenuSectionGroup({ section }: { section: MenuSection }) {
 }
 
 /** A menu of actions opened from a trigger. */
-export function Menu({ label, trigger, sections }: MenuProps) {
+export function Menu({ label, trigger, sections, header, placement = 'bottom start' }: MenuProps) {
   const labelId = useId();
   // MenuTrigger labels the menu by its trigger; a hidden label of its own wins
   // over that, because an `aria-label` alone loses to `aria-labelledby`.
   return (
     <MenuTrigger>
       {trigger}
-      <Popover placement="bottom start" className={POPOVER_CLASSES}>
+      <Popover placement={placement} className={POPOVER_CLASSES}>
         <span id={labelId} hidden>
           {label}
         </span>
+        {header && <div className="border-b border-line px-3 py-2">{header}</div>}
         <AriaMenu aria-labelledby={labelId} className={MENU_CLASSES}>
           {sections.map((section, index) => (
             <Fragment key={section.id}>

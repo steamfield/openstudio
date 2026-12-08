@@ -492,14 +492,14 @@ function openAccountsDatabase(folder: string): Database {
 }
 
 /** Builds accounts services using the runtime password hasher and one shared database.
- * @throws Authentication errors when Better Auth cannot initialize.
+ * @throws Authentication or filesystem errors when services or page fonts cannot load.
  */
-function accountsDependencies(
+async function accountsDependencies(
   db: Database,
   site: Site,
   secret: string,
   folder: string,
-): AccountsDeps {
+): Promise<AccountsDeps> {
   clearAuthTelemetry(process.env);
   const auth = createAuth({
     database: db,
@@ -517,6 +517,20 @@ function accountsDependencies(
     auth,
     backoff,
     site,
+    pageFonts: new Map(
+      await Promise.all(
+        FONT_FACES.filter((face) =>
+          [
+            'SchibstedGrotesk-Variable.woff2',
+            'Newsreader-Variable.woff2',
+            'IBMPlexMono-Regular.woff2',
+          ].includes(face.file),
+        ).map(
+          async (face) =>
+            [face.file, await readFile(resolve(import.meta.dirname, face.path))] as const,
+        ),
+      ),
+    ),
     assistant: {
       keyring: createKeyring(secret),
       connect: (provider, key) => createModelClient(provider, { key }),
@@ -640,7 +654,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site) {
       db = openAccountsDatabase(folder);
-      accounts = accountsDependencies(db, site, args.accounts.secret, folder);
+      accounts = await accountsDependencies(db, site, args.accounts.secret, folder);
       accountStart = await accountsStartState(accounts, secrets);
     }
     const assets: AppOptions['assets'] =

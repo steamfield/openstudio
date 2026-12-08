@@ -4,7 +4,7 @@ import type { ServerTag } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import { onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
-import type { Accounts } from './local-server-process';
+import type { Accounts, AddedMember, LinkFields } from './local-server-process';
 
 type LocalTag = ServerTag & { port: number };
 
@@ -14,6 +14,15 @@ declare module 'vitest/browser' {
     accountsSignIn(key: string, email: string): Promise<ServerTag>;
     accountsSignOut(key: string, email: string): Promise<void>;
     accountsCharts(key: string): Promise<{ charts: ChartMeta[]; misnamed: string[] }>;
+    accountsAddMember(
+      key: string,
+      member: AddedMember,
+    ): Promise<{ email: string; password: string }>;
+    accountsUseLink(
+      key: string,
+      url: string,
+      fields: LinkFields,
+    ): Promise<{ status: number; location: string | null }>;
     localMcp(token: string, name: string, args: Record<string, unknown>): Promise<unknown>;
     localStart(): Promise<LocalTag>;
     localDispose(token: string): Promise<void>;
@@ -61,10 +70,10 @@ export async function localServer() {
   };
 }
 
-/** Starts an accounts server as Ada and routes page-tag refreshes within this test iframe.
+/** Starts an accounts server as Ada or Bea and routes page-tag refreshes within this test iframe.
  * @throws Command, HTTP or network errors when startup, sign-in or a helper request fails.
  */
-export async function accountsServer() {
+export async function accountsServer(options: { as?: 'admin' | 'member' } = {}) {
   const { key, accounts } = await commands.accountsStart();
   const meta = document.createElement('meta');
   const originalFetch = globalThis.fetch;
@@ -74,7 +83,7 @@ export async function accountsServer() {
     await commands.localDispose(key);
   });
   if (!accounts) throw new Error('The accounts server did not return member credentials.');
-  const tag = await commands.accountsSignIn(key, accounts.admin.email);
+  const tag = await commands.accountsSignIn(key, accounts[options.as ?? 'admin'].email);
   meta.name = 'openstudio-server';
   meta.content = JSON.stringify(tag);
   document.head.append(meta);
@@ -89,6 +98,8 @@ export async function accountsServer() {
     key,
     accounts,
     ...tag,
+    addMember: (member: AddedMember) => commands.accountsAddMember(key, member),
+    useLink: (url: string, fields: LinkFields) => commands.accountsUseLink(key, url, fields),
     signIn: (email: string) => commands.accountsSignIn(key, email),
     signOut: (email: string) => commands.accountsSignOut(key, email),
     listCharts: () => commands.accountsCharts(key),
