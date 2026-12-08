@@ -1,7 +1,7 @@
 # 26. One Docker image on GHCR you can host
 
 > **Status:** DRAFT
-> **Progress:** Built 2026-12-05 through [deliver-docker-image.md](deliver-docker-image.md) on `deliver/docker-image` (tags `docker-image-phase-1`, `docker-image-phase-2`): public URL mode, the compose file with a Caddy profile, the GHCR workflow and the docs. Open questions decided: `ghcr.io/steamfield/openstudio`, public mode ships before RFC 12, first version 0.1.0, `/mcp` on whenever token mode is on. Not yet released: merging to main, the `v0.1.0` tag, making the package public and the pull check remain.
+> **Progress:** Built 2026-12-05 through [deliver-docker-image.md](deliver-docker-image.md) on `deliver/docker-image` (tags `docker-image-phase-1`, `docker-image-phase-2`): public URL mode, the compose file with a Caddy profile, the GHCR workflow and the docs. Open questions decided: `ghcr.io/steamfield/openstudio`, public mode ships before RFC 12, first version 0.1.0, `/mcp` on whenever token mode is on. Merged to main 2026-12-08, with the Run OpenStudio docs brought up to date and a "What the server keeps" section on the Docker page. Not yet released: the `v0.1.0` tag, making the package public and the pull check remain.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-04
 > **Phase:** 2 (a desk can run on it), ahead of 12
