@@ -107,10 +107,20 @@ test.each([
   '/reset/unknown',
 ])('%s passes without a session and never serves editor metadata', async (path) => {
   const response = await request(app, path);
-  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-    404,
-    { error: { code: 'not_found', message: 'Resource not found.', requestId: 'pages-test' } },
-  ]);
+  const html = await response.text();
+  expect({
+    status: response.status,
+    type: response.headers.get('content-type'),
+    cache: response.headers.get('cache-control'),
+    page: /<form method="post"|This (invite|reset) link can(&#39;|')t be used/.test(html),
+    tagged: html.includes('openstudio-server'),
+  }).toEqual({
+    status: path === '/sign-in' ? 200 : 410,
+    type: 'text/html; charset=UTF-8',
+    cache: 'no-store',
+    page: true,
+    tagged: false,
+  });
 });
 
 test('a sliding session returns both refreshed cookies to the browser', async () => {
@@ -188,10 +198,12 @@ test('before setup studio and MCP require setup, pages redirect, and health stay
       ]);
     }
     const setup = await request(target, '/setup');
-    expect([setup.status, ErrorEnvelope.parse(await setup.json())]).toEqual([
-      404,
-      { error: { code: 'not_found', message: 'Resource not found.', requestId: 'pages-test' } },
-    ]);
+    const setupHtml = await setup.text();
+    expect([
+      setup.status,
+      setupHtml.includes('<form method="post" action="/setup">'),
+      setupHtml.includes('openstudio-server'),
+    ]).toEqual([200, true, false]);
     const before = await request(target, '/_studio/v1/health');
     await setUp(fresh);
     const after = await request(target, '/_studio/v1/health');

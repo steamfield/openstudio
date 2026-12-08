@@ -145,13 +145,19 @@ test('foreign Host retains the existing 421 response', async () => {
   ]);
 });
 
-test('member request passes the guard to the admin route scaffold', async () => {
+test('a member passes the guard and the admin route refuses them with forbidden', async () => {
   const response = await request('/_studio/v1/admin/members', {
     headers: { cookie: browser.cookie },
   });
   expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-    404,
-    { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
+    403,
+    {
+      error: {
+        code: 'forbidden',
+        message: 'Your role does not allow this.',
+        requestId: 'guard-test',
+      },
+    },
   ]);
 });
 
