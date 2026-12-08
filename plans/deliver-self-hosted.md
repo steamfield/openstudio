@@ -873,13 +873,364 @@ Phase 7 scaffold (lanes start from it):
 
 ### Phase 8: organization assistant keys
 
-Keys, allowlist, policy, cap, the proxy route, the per-provider proxy clients, usage (RFC phase 5). Limits (user, board comment 2026-12-08): weekly spend limits in dollars only, no daily cap (user, board comment 2026-12-08: bursty days must not be blocked): a workspace weekly limit, a default weekly limit per member with per-member overrides, weeks reset at a fixed Monday 00:00 UTC, not a rolling window; usage is reported as cost first with tokens as detail, priced per model; at a limit the proxy refuses that member (or everyone) with a typed refusal until the reset; `GET /_studio/v1/me/assistant-usage` returns this week's spend, the member's limit and the reset time for the account menu.
+Keys, allowlist, policy, weekly dollar limits, the proxy route, the proxy client, pricing and usage (RFC phase 5). User decisions from 2026-12-08, which override the RFC:
+- Limits are weekly and in US dollars only. There is no daily cap and no workspace-wide total.
+- There's a default weekly limit per member, with per-member overrides. A cleared limit means no limit.
+- The week resets at a fixed Monday 00:00 UTC, not on a rolling window.
+- A turn already running finishes, so spend can go slightly past the limit.
+- Usage is reported cost first, with tokens as detail, priced per model in dollars per 1M input and output tokens.
+- `GET /_studio/v1/me/assistant-usage` returns this week's spend, the member's limit and the reset time.
+- Provider keys are AES-256-GCM encrypted under a key derived with HKDF from `OPENSTUDIO_SECRET`. A changed secret makes them unreadable, and the admin enters them again.
+- Policy switches: assistant on or off, "send sample rows" (advisory) and "members may use their own key" (advisory).
+
+The admin Assistant page waits for phase 9. The editor's use of the proxy waits for phase 10, because its browser tests need this phase's routes on a real server.
+
+Demo: `bun test apps/api/tests/assistant-proxy` and `bun run test -- --project assistant packages/assistant/src/proxy` pass, using fake providers only. By hand, with a real OpenRouter key:
+1. Start an accounts server as in phase 2 and sign in as Ada.
+2. `curl -X PUT /_studio/v1/admin/assistant/keys/openrouter` with the key.
+3. `GET /_studio/v1/admin/assistant/catalog/openrouter` lists hundreds of models with prices.
+4. `PUT /_studio/v1/admin/assistant/models` with one model, then `PUT /_studio/v1/admin/assistant` with `enabled: true`.
+5. As Bea, `curl -N -X POST /_studio/v1/assistant/turn` streams `data:` frames ending in `done`. `GET /_studio/v1/me/assistant-usage` shows the spend, the limit and next Monday's reset.
+6. Ada sets Bea's limit below that spend with `PUT /_studio/v1/admin/assistant/limits/<id>`. Bea's next turn answers 429 `over_limit`.
+
 Depends on: phase 2
+
+Decisions 2026-12-08 (orchestrator, from the draft's open questions): Anthropic, OpenAI and Gemini prices come from a price table shipped beside the tested-model list (the approved board shows prices for those rows), OpenRouter's from its model list; cost is always tokens times the listed price, never a provider's own figure; a stopped turn stops the provider call and records nothing (Follow-ups); a member's limit has 'no limit' (`PUT { weeklyUsd: null }`) apart from 'use default' (`DELETE`); no starting default limit; no organization custom endpoints; turn route caps: 4 MiB body, `maxTokens` at most 4096. Draft checked against the code: only OpenRouter's list carries prices (`perMillion` in `openai-chat.ts`), usage arrives only at the end of a stream, `apps/api` does not yet depend on `@openstudio/assistant`.
+
+Scaffold:
+
+Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `bun run typecheck` on it before dispatch.
+
+    apps/api/package.json, bun.lock   `@openstudio/assistant: workspace:*` added to devDependencies (the server bundles it like the others)
+    docs/architecture.md              apps/api row: may import `@openstudio/assistant` by name
+    apps/api/src/db/migrations.ts     migration `assistant`, appended after whatever migration is last when the scaffold lands:
+                                        provider_key(provider text pk check in ('openrouter','openai','anthropic','gemini'), label text not null, nonce blob not null, ciphertext blob not null, updatedAt integer not null, updatedBy text references user(id) on delete set null)
+                                        model_allow(provider text not null check (same list), model text not null, label text not null, inputPrice real not null, outputPrice real not null, contextLength integer, position integer not null, primary key (provider, model))
+                                        assistant_limit(userId text pk references user(id) on delete cascade, weeklyMicros integer)   -- row = override; null weeklyMicros = no limit
+                                        assistant_usage(userId text not null, day integer not null, provider text not null, model text not null, inputTokens integer not null, outputTokens integer not null, costMicros integer not null, turns integer not null, primary key (userId, day, provider, model))   -- no foreign key, so a removed member's spend stays; day = UTC midnight in epoch ms
+                                      `setting` rows: assistant.enabled ('1'|'0', absent = off), assistant.sendRows (absent = on), assistant.ownKeys (absent = on), assistant.defaultModel (JSON {provider,id}, absent = none), assistant.defaultWeeklyMicros (integer text, absent = no limit)
+    packages/assistant/src/model-client.ts   ProviderErrorKind gains 'organization': a refusal by the server's assistant policy, its message shown as is, never retried
+    apps/web/src/assistant/assistant-copy.ts providerErrorCopy: case 'organization' returns error.message; RETRYABLE_PROVIDER_ERRORS unchanged
+    packages/assistant/src/adapters/{openai-chat-request,anthropic-request,gemini-request}.ts  gain openAIChatToolResults(provider, results), anthropicToolResults(results), geminiToolResults(provider, results), moved from the inline toolResults in openai-chat.ts, anthropic-messages.ts and gemini.ts, which now call them (behavior unchanged; the existing adapter tests pass as is)
+    packages/assistant/src/proxy-wire.ts     implemented:
+                                        export const ORGANIZATION_PROVIDERS = ['openrouter', 'openai', 'anthropic', 'gemini'] as const;
+                                        export type OrganizationProvider = (typeof ORGANIZATION_PROVIDERS)[number];
+                                        export interface TurnBody { provider: OrganizationProvider; request: TurnRequest }
+                                        export interface OrganizationModel { provider: OrganizationProvider; id: string; label: string; pricing: { input: number; output: number }; contextLength: number | null }
+                                        export interface OrganizationAssistant { enabled: boolean; models: OrganizationModel[]; defaultModel: { provider: OrganizationProvider; id: string } | null; sendRows: boolean; ownKeys: boolean }
+                                        export type TurnFrame = TurnEvent | { type: 'error'; kind: ProviderErrorKind; message: string };
+                                        export const PROXY_HEARTBEAT = ': ping\n\n';
+                                        export function formatTurnFrame(frame: TurnFrame): string            // `data: ${JSON.stringify(frame)}\n\n`
+                                        export function readTurnFrames(body: ReadableStream<Uint8Array>, provider: ProviderId, signal: AbortSignal): AsyncGenerator<TurnFrame>
+                                          // skips comment lines; @throws ProviderError('network', provider, 'The server sent an assistant event it could not read.') on a frame that is not a TurnFrame; rethrows the abort
+                                        export interface ProxyTransport {
+                                          /** GET `/_studio/v1/assistant` with the page's credentials. */
+                                          get(path: '/assistant', signal: AbortSignal): Promise<Response>;
+                                          /** POST JSON to `/_studio/v1/assistant/turn` with the CSRF value; refreshes it once on a csrf 403 and retries (phase 10 implements). */
+                                          post(path: '/assistant/turn', body: string, signal: AbortSignal): Promise<Response>;
+                                        }
+    packages/assistant/src/proxy-wire.test.ts  frames round-trip through format and read, split across chunks; heartbeats skipped; a malformed frame throws the network ProviderError; abort rethrown
+    packages/assistant/src/proxy-client.ts   stub: export function createProxyClient(provider: OrganizationProvider, transport: ProxyTransport): ModelClient
+    apps/api/src/schemas/assistant.ts         implemented zod schemas, each `.openapi('<Name>')`: TurnBody (strictObject { provider, request: strictObject { model: 1..200 chars, system: ≤ 100,000 chars, messages: ≤ 500 of strictObject { provider: enum(PROVIDER_IDS), message: unknown }, tools: ≤ 200 of strictObject { name 1..128, description ≤ 4,000, input: record }, maxTokens: int 1..4096 } }), AssistantConfig (= OrganizationAssistant, `satisfies z.ZodType<OrganizationAssistant>`), AssistantSettings { enabled, sendRows, ownKeys, defaultModel, defaultWeeklyLimitUsd: number|null, keys: ProviderKeyInfo[], models: AllowedModel[], limits: { memberId, weeklyUsd: number|null }[] }, AssistantPolicyInput (strictObject { enabled, sendRows, ownKeys, defaultModel: {provider,id}|null, defaultWeeklyLimitUsd: number|null }), ProviderKeyInput (strictObject { key: string }), ProviderKeyInfo { provider, label, updatedAt, readable }, AllowedModel (strictObject { provider, id 1..200, label 1..200, pricing: strictObject { input, output } each finite 0..10,000, contextLength: positive int|null }), AllowedModelsInput (strictObject { models: ≤ 500 }), CatalogModel (= ModelInfo), MemberLimitInput (strictObject { weeklyUsd: number|null }), AssistantUsage { weekStart, resetsAt, spentUsd, limitUsd: number|null, inputTokens, outputTokens, turns, models: ModelUsage[] }, ModelUsage { provider, model, spentUsd, inputTokens, outputTokens, turns }, WorkspaceAssistantUsage { weekStart, resetsAt, members: { memberId, name, current: boolean, limitUsd: number|null, limitSource: 'member'|'default', spentUsd, inputTokens, outputTokens, turns, models: ModelUsage[] }[] }
+    apps/api/src/assistant-proxy/deps.ts      export interface AssistantDeps { keyring: Keyring; connect(provider: OrganizationProvider, key: string): Promise<ModelClient> }
+    apps/api/src/accounts/deps.ts             AccountsDeps gains `assistant: AssistantDeps`
+    apps/api/src/main.ts                      accountsDependencies builds `assistant: { keyring: createKeyring(secret), connect: (provider, key) => createModelClient(provider, { key }) }`
+    apps/api/src/assistant-proxy/keyring.ts   implemented: createKeyring(secret: string): Keyring, with Keyring { seal(provider, key): Promise<SealedKey>; open(provider, sealed): Promise<string> } and SealedKey { nonce: Uint8Array; ciphertext: Uint8Array }. WebCrypto only (no node: import): HKDF-SHA-256 over the UTF-8 secret, salt 'openstudio', info 'openstudio provider keys v1', to an AES-GCM 256 key, derived once on first use. A 12-byte random nonce per seal; the provider id as additional data. `open` throws KeyUnreadableError(provider) on any decrypt failure.
+    apps/api/src/assistant-proxy/week.ts      implemented, pure: DAY_MS, WEEK_MS, weekStart(now) (the latest Monday 00:00 UTC at or before now), weekResetsAt(now) = weekStart(now) + WEEK_MS, dayStart(now), turnCostMicros({ inputTokens, outputTokens }, { inputPrice, outputPrice }) = Math.round(inputTokens * inputPrice + outputTokens * outputPrice) (dollars per 1M tokens are microdollars per token), microsFromUsd, usdFromMicros
+    apps/api/src/assistant-proxy/store.ts     implemented reads both lanes use: SETTING keys; readPolicy(db): AssistantPolicy { enabled, sendRows, ownKeys, defaultModel, defaultWeeklyMicros }; readAllowedModels(db) (by position); readAllowedModel(db, provider, model); readProviderKeys(db); readProviderKey(db, provider); readLimitOverrides(db); weeklyLimit(db, userId): { micros: number | null; source: 'member' | 'default' }
+    apps/api/src/assistant-proxy/errors.ts    implemented: AssistantOffError(message = 'The assistant is turned off on this server. Ask an admin to turn it on.'), ModelNotAllowedError(model) "This server doesn't offer <model>. Choose another model.", OverLimitError(limitMicros, resetsAt) "You've reached your weekly assistant limit of $<limit with 2 decimals>. It resets Monday at 00:00 UTC.", KeyUnreadableError(provider) "The server can't read its <Label> key. Ask an admin to enter it again.", ProviderUnavailableError(provider, message), AssistantInputError(field: 'key' | 'defaultModel' | 'defaultWeeklyLimitUsd' | 'weeklyUsd' | 'models' | 'week', message); and assistantFailure(error): AppError | null mapping them in that order to assistant_off, model_not_allowed (issue body.request.model), over_limit, key_unreadable, provider_unavailable, invalid_input (issue at the field), each with the error's own sentence
+    apps/api/src/errors.ts                    rows: assistant_off 409, model_not_allowed 400, over_limit 429, key_unreadable 503, provider_unavailable 502 ('The provider did not answer. Try again in a minute.'); codeForStatus is unchanged (explicit list)
+    apps/api/src/app.ts                       installErrorHandlers: `assistantFailure(error) ?? accountFailure(error) ?? toAppError(error)`; in accounts mode mounts assistantSettingsRoutes(accounts), assistantTurnRoutes(accounts, { logger, heartbeatMs: 15_000 }) and assistantUsageRoutes(accounts) under /_studio/v1
+    apps/api/src/routes/assistant-settings.ts  stub: assistantSettingsRoutes(deps: AccountsDeps), every createRoute declared in full (below), handlers throw Error('not implemented')
+    apps/api/src/routes/assistant-turn.ts      stub: assistantTurnRoutes(deps: AccountsDeps, options: { logger: Logger; heartbeatMs: number }), declared in full
+    apps/api/src/routes/assistant-usage.ts     stub: assistantUsageRoutes(deps: AccountsDeps), declared in full
+    apps/api/tests/accounts-mode/openapi.test.ts  pins the new paths and statuses:
+                                        /assistant get 200 400 401 500 503
+                                        /assistant/turn post 200 400 401 403 409 413 415 429 500 503
+                                        /me/assistant-usage get 200 400 401 500 503
+                                        /admin/assistant get 200 400 401 403 500 503; put 200 400 401 403 415 500 503
+                                        /admin/assistant/keys/{provider} put 200 400 401 403 415 500 502 503; delete 204 400 401 403 404 500 503
+                                        /admin/assistant/catalog/{provider} get 200 400 401 403 404 500 502 503
+                                        /admin/assistant/models put 200 400 401 403 415 500 503
+                                        /admin/assistant/limits/{memberId} put 200 400 401 403 404 415 500 503; delete 204 400 401 403 404 500 503
+                                        /admin/assistant/usage get 200 400 401 403 500 503
+    apps/api/tests/helpers/accounts.ts         accountsDeps({ secure, now, connect? }) adds `assistant: { keyring: createKeyring(SECRET), connect: connect ?? refuse }` (refuse throws "no provider in this test")
+    apps/api/tests/helpers/fake-provider.ts    implemented: fakeProvider() starts Bun.serve on port 0 and answers queued responses per path (SSE frames through sseResponse from @openstudio/assistant/test/sse, or a JSON status); records every request (method, path, headers, body) and whether its client hung up; baseUrl(provider) gives `<url>/api/v1` for openrouter and openai and `<url>` for anthropic and gemini; connectTo(fake) returns AssistantDeps['connect'] calling createModelClient(provider, { key, baseUrl: fake.baseUrl(provider) }); close() in the test's finalizer
+    apps/api/tests/assistant-proxy/keyring.test.ts  scaffold-written: a round trip; another secret's keyring throws KeyUnreadableError; a flipped ciphertext byte throws it; a key sealed for openrouter opened as openai throws it; two seals of one key differ in nonce and ciphertext
+    apps/api/tests/assistant-proxy/week.test.ts     scaffold-written: Sunday 23:59:59.999 UTC belongs to the Monday six days earlier; Monday 00:00:00.000 is its own week start; resetsAt is exactly 7 days later; turnCostMicros for 1,000,000 input tokens at $3 is 3,000,000; for 1,234 tokens at $0.075 it is 93 (rounded)
+    apps/api/docs/api.md                       an "Assistant" table: each route above with its success status and body
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/assistant-proxy/ | contracts | | gpt-6.1-sol | pending | | proxy tests pass |
-| b | M | packages/assistant/src/proxy-client/ | contracts | | gpt-6.1-sol | pending | | proxy client tests pass |
+| a | M | apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/routes/assistant-settings.ts, apps/api/tests/assistant-proxy/settings/ | contracts, apps/api/src/routes/admin.ts | | gpt-6.1-sol | pending | | settings route tests pass |
+| b | M | apps/api/src/assistant-proxy/turn.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/assistant-proxy/turn/ | contracts, apps/api/src/routes/events.ts | | gpt-6.1-sol | pending | | turn and usage tests pass |
+| c | S | packages/assistant/src/proxy-client.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts | contracts, packages/library/src/http-store.ts | | gpt-6.1-sol | pending | | proxy client tests pass |
+
+#### Lane a brief
+
+- **Goal:** implement the assistant settings an admin manages and the read-only view a member gets. This covers policy switches, the default model, the default weekly limit, per-member limits, encrypted provider keys, the allowed-model list with prices, and the provider's model catalog for the picker. Implement the scaffold's declared routes in `routes/assistant-settings.ts` without changing a declared status, schema or operation id.
+- **Interface:**
+  - Scaffold, read-only: `schemas/assistant.ts`, `assistant-proxy/{store,keyring,errors,deps,week}.ts`, `AccountsDeps.assistant`, `@openstudio/assistant/proxy-wire`.
+  - Existing code used: `findMember` and `MemberNotFoundError` (`accounts/users.ts`), `inTransaction` (`db/sqlite.ts`), `ForbiddenError` (`@openstudio/library/errors`), `ProviderError` and `PROVIDERS` (`@openstudio/assistant`).
+  - New in `settings.ts`:
+    - `assistantConfig(db): OrganizationAssistant`
+    - `assistantSettings(db, keyring): Promise<AssistantSettings>`
+    - `setPolicy(db, input: AssistantPolicyInput): void`
+    - `putProviderKey(deps: AccountsDeps, provider, key, by: string): Promise<ProviderKeyInfo>`
+    - `deleteProviderKey(db, provider): boolean`
+    - `replaceAllowedModels(db, models): AllowedModel[]`
+    - `setMemberLimit(db, memberId, weeklyUsd: number | null): void`
+    - `clearMemberLimit(db, memberId): boolean`
+  - New in `catalog.ts`: `providerCatalog(deps, provider, signal): Promise<ModelInfo[]>`.
+  - Tests use `accountsDeps({ connect: connectTo(fake) })`, `setUp`, `addMember` and `signIn` from `tests/helpers/accounts.ts`, `fakeProvider()`, and `createApp` in accounts mode as `tests/accounts-mode/` does.
+- **Behavior:**
+  - **Admin check.** Every `/admin/assistant*` route throws `ForbiddenError('Your role does not allow this.')` for a non-admin, as `routes/admin.ts:149` does.
+  - **`GET /assistant`** (any member) returns `assistantConfig`.
+    - When the policy is off, it returns `{ enabled: false, models: [], defaultModel: null, sendRows, ownKeys }`.
+    - Otherwise `models` lists the allowed models, in order, whose provider has a stored key row. The default model is kept only if it is in that list, else null.
+    - It never decrypts a key and never returns a label or key.
+  - **`GET /admin/assistant`** returns `AssistantSettings`.
+    - `readable` is the result of `keyring.open` on each stored key: true, or false on `KeyUnreadableError`.
+    - Limits are listed per override row.
+    - Dollars are `usdFromMicros`.
+  - **`PUT /admin/assistant`** checks the input, stores all five settings in one `inTransaction` and returns the new settings.
+    - `defaultModel` must be in the allowed list, else `AssistantInputError('defaultModel', 'Choose a default model from the allowed models.')`.
+    - `defaultWeeklyLimitUsd` must be null or finite, 0 to 1,000,000 and in whole cents, else `AssistantInputError('defaultWeeklyLimitUsd', 'Enter a weekly limit in dollars, such as 25.')`. It is stored as `microsFromUsd`; null deletes the row.
+    - Turning the assistant on with no key or no allowed model is allowed; the turn route refuses.
+  - **`PUT /admin/assistant/keys/{provider}`** sets a provider key.
+    - It trims the key. An empty key, or one over 512 characters, gives `AssistantInputError('key', 'Paste the whole API key.')`.
+    - It runs `(await deps.assistant.connect(provider, key)).checkKey(signal)`:
+      - A `ProviderError` of kind `auth` gives `AssistantInputError('key', '<Label> refused this key: “<provider message>” Check that you copied all of it.')`.
+      - Any other `ProviderError` gives `ProviderUnavailableError(provider, <provider message>)`, which answers 502.
+    - On success it seals the key and upserts the row, with label `••••<last 4>` (`••••` alone under 12 characters, as the browser vault does), `updatedAt = clock.now()` and `updatedBy`. It returns 200 `ProviderKeyInfo` with `readable: true`.
+    - The key text is never logged, returned or kept in memory past the call.
+  - **`DELETE /admin/assistant/keys/{provider}`** answers 204, or 404 when there is no row. Allowed models of that provider stay.
+  - **`GET /admin/assistant/catalog/{provider}`**:
+    - No key row gives 404 `not_found` with "Add a <Label> key first."
+    - An unreadable key gives 503 `key_unreadable`.
+    - Otherwise it returns `client.listModels(signal)` as is. For OpenRouter that is hundreds of models with `pricing` and `contextLength`; the phase 9 picker searches client-side.
+    - A `ProviderError` gives 502 `provider_unavailable` with the provider's message.
+  - **`PUT /admin/assistant/models`** replaces the list in one transaction, keeping the given order as `position`.
+    - A duplicate `(provider, id)` gives `AssistantInputError('models', 'Each model can be listed once.')`.
+    - If the stored default model is no longer listed, it is cleared in the same transaction.
+    - Returns the stored list.
+  - **`PUT /admin/assistant/limits/{memberId}`** with `{ weeklyUsd }`:
+    - An unknown member gives `MemberNotFoundError` (404).
+    - The value is validated as the default limit is, with field `weeklyUsd`.
+    - null stores an override of "no limit".
+    - Returns `{ memberId, weeklyUsd }`.
+  - **`DELETE /admin/assistant/limits/{memberId}`** removes the override, so the default applies again. It answers 204, or 404 when there was no override or no member.
+- **Test cases** (in `apps/api/tests/assistant-proxy/settings/`, over `createApp` in accounts mode with Ada as admin and Bea as member; whole bodies asserted):
+  1. A fresh server's `GET /admin/assistant` is the whole default object: off, rows on, own keys on, no default model, no default limit, no keys, no models, no limits. Bea's `GET /assistant` is `{ enabled: false, models: [], defaultModel: null, sendRows: true, ownKeys: true }`.
+  2. Bea on each `/admin/assistant*` route gets 403 `forbidden`, and nothing is written (the `setting` and `provider_key` tables asserted).
+  3. `PUT keys/openrouter`:
+     - The fake answers `/api/v1/key` with 200, and the response is `{ provider: 'openrouter', label: '••••3f9a', updatedAt, readable: true }`.
+     - The stored row holds no column equal to the key text.
+     - The fake received exactly one request, carrying `Authorization: Bearer <key>`.
+  4. `PUT keys/openrouter` when the fake answers 401 `{ error: { message: 'No auth credentials found' } }` gives 400 `invalid_input` with issue path `key` and the exact sentence. No row is written.
+  5. `PUT keys/anthropic` when the fake answers 529 gives 502 `provider_unavailable`. No row is written.
+  6. A key sealed under another secret (insert the row with a second keyring): `GET /admin/assistant` shows `readable: false`, and `GET catalog/openrouter` answers 503 `key_unreadable` with the exact sentence.
+  7. `GET catalog/openrouter` against a fake `/api/v1/models` with three entries (one without tools, one priced, one `:batch`) returns exactly the one fit model, with `pricing` and `contextLength`. With no key row it answers 404 with "Add an OpenRouter key first."
+  8. `PUT models`:
+     - A two-model list is stored and returned in order.
+     - A duplicate gives 400, issue `models`.
+     - A negative price, a price over 10,000 and an empty id are each 400 from the schema.
+     - Replacing the list without the default model clears `defaultModel`.
+  9. `PUT /admin/assistant`:
+     - A default model not in the list gives 400 `defaultModel`.
+     - A limit of 25.5 is stored as 25,500,000 micros and read back as 25.5.
+     - 25.555, -1 and 1,000,001 are each 400 `defaultWeeklyLimitUsd`.
+     - null clears it.
+     - An unknown body key is 400.
+  10. Limits:
+      - `PUT limits/<bea>` 10 and then null; `GET` shows `{ memberId, weeklyUsd: null }`.
+      - `DELETE` removes the row (204), then 404.
+      - An unknown member id is 404.
+      - Removing Bea through `DELETE /admin/members/<id>` removes her limit row by cascade.
+  11. Bea's `GET /assistant` after Ada turns the assistant on with an OpenRouter key and two allowed models (one OpenRouter, one Anthropic with no Anthropic key) lists only the OpenRouter model, with pricing and contextLength.
+  12. A write without the CSRF header is 403 `csrf`, through the guard.
+  13. `DELETE keys/openai` with no row is 404; with a row, 204 and the row is gone.
+- **Entry points:** every route the stub declares; `assistantConfig` and `assistantSettings` (phase 10's client and phase 9's page read them); the `setting`, `provider_key`, `model_allow` and `assistant_limit` rows. `store.ts` reads are read-only here; change them through the orchestrator.
+- **Invalid inputs:**
+  - A provider path parameter outside the four providers (`custom`, `x`): 400 from the schema.
+  - An empty, blank or overlong key.
+  - Prices that are NaN, negative or strings.
+  - A context length of 0.
+  - A limit as a string, fractions of a cent, or negative.
+  - 501 models.
+  - A member id that was never issued.
+  - A non-JSON body (415).
+- **Mutations to check against:**
+  - Store the key before `checkKey`.
+  - Return the label from `GET /assistant`.
+  - Leave the default model set after its model is removed.
+  - Treat `DELETE limits` as "no limit" instead of "default".
+  - Let a member read `/admin/assistant`.
+- **Decisions already made:** keys are checked before they are stored and are never returned; one key per provider; no `custom` provider for organizations; prices are dollars per 1M tokens; for Anthropic, OpenAI and Gemini the catalog fills them from a price table in `apps/api/src/assistant-proxy/catalog.ts` beside each provider's tested models (orchestrator decision 2026-12-08), and an admin may still edit an allowed row's price; OpenRouter's come from its list; advisory switches are only stored.
+- **Out of scope:** the turn route, usage (lane b), the Assistant admin page (phase 9), the editor (phase 10).
+- **Done when:** `bun test apps/api/tests/assistant-proxy/settings apps/api/tests/assistant-proxy/keyring.test.ts apps/api/tests/accounts-mode/openapi.test.ts apps/api/tests/routes/accounts` passes, plus `bun run typecheck` and `bun run lint`.
+- **Review:** `lane`, because it stores credentials.
+
+#### Lane b brief
+
+- **Goal:** `POST /_studio/v1/assistant/turn` relays one model turn on the organization's key as server-sent `TurnFrame`s, after checking policy, model, provider and the member's weekly limit. It records each turn's usage priced from the allowlist. `GET /me/assistant-usage` and `GET /admin/assistant/usage` report spend for a week.
+- **Interface:**
+  - Scaffold, read-only: `schemas/assistant.ts`, `assistant-proxy/{store,keyring,errors,deps,week}.ts`, `formatTurnFrame`, `PROXY_HEARTBEAT` and `readTurnFrames` from `@openstudio/assistant/proxy-wire`, and `PROVIDERS` for labels.
+  - New in `turn.ts`: `prepareTurn(deps: AccountsDeps, member: Member, body: TurnBody, now: number): Promise<PreparedTurn>`, with `PreparedTurn = { client: ModelClient; price: AllowedModelRow }`. It throws the scaffold's typed errors.
+  - New in `usage.ts`:
+    - `recordUsage(db, entry: { userId; provider; model; at: number; inputTokens; outputTokens; costMicros }): void` (upsert that adds, and `turns + 1`)
+    - `weekSpendMicros(db, userId, now): number`
+    - `memberUsage(db, userId, now): AssistantUsage`
+    - `workspaceUsage(db, weekStart: number): WorkspaceAssistantUsage`
+  - Tests:
+    - `fakeProvider()` and `connectTo` from the scaffold helpers.
+    - Configuration seeded with plain SQL inside each test: `setting` rows; `provider_key` from `deps.assistant.keyring.seal`; `model_allow`.
+    - Response bodies read with `readTurnFrames`.
+    - Recordings from `@openstudio/assistant/test/recordings/` served by the fake.
+- **Behavior:**
+  - **Route.** The route runs `bodyLimit({ maxSize: 4 * 1024 * 1024 })` before validation, and its `onError` throws `AppError('payload_too_large')`.
+  - **Checks, in this order, before any provider call.** Each is a JSON envelope, not a stream:
+    1. Policy off: `AssistantOffError`, 409.
+    2. `(provider, request.model)` not in `model_allow`: `ModelNotAllowedError`, 400.
+    3. Any `request.messages[i].provider !== body.provider`: `BadRequestError([{ path: 'json.request.messages.<i>.provider', message: 'Every message must come from the chosen provider.' }])`.
+    4. No key row: `AssistantOffError('This server has no <Label> key. Ask an admin to add one.')`.
+    5. A limit exists (`weeklyLimit`) and `weekSpendMicros(member, now) >= limit`: `OverLimitError(limit, weekResetsAt(now))`, 429.
+    6. `keyring.open` fails: `KeyUnreadableError`, 503.
+  - **The stream.**
+    - Then `streamSSE`: `client.streamTurn(body.request, upstream.signal)`, where `upstream` is an AbortController aborted on `stream.onAbort`.
+    - Writes `PROXY_HEARTBEAT` every `heartbeatMs`, plus one at once.
+    - Forwards `text`, `toolCall` and `done` unchanged.
+  - **The `usage` event.**
+    - On receipt, the route computes `costMicros = turnCostMicros(event, price)` and calls `recordUsage` with `at = clock.now()`, before forwarding.
+    - It forwards the event with `costUsd = usdFromMicros(costMicros)`, replacing any provider figure.
+    - A turn with no usage event records nothing.
+  - **A `ProviderError` from the stream** becomes one `{ type: 'error', kind, message }` frame, and then the stream ends:
+    - `auth` becomes kind `organization`, "<Label> refused this server's key. Ask an admin to check it."
+    - `credit` becomes kind `organization`, "<Label> declined the request: this server's account is out of credit. Ask an admin."
+    - Every other kind keeps its kind and the provider's message.
+    - The route logs `warn` with `{ requestId, memberId, provider, model, kind, status }`. It never logs the message, body or key.
+    - Any other error is logged like `logUnhandledError` and sends `{ type: 'error', kind: 'network', message: 'The assistant stopped on a server error.' }`.
+  - **Client disconnect** aborts the provider request, and nothing more is written. This is open decision 3; flag it in the hand-off if the user decides otherwise.
+  - **Usage reports.**
+    - `GET /me/assistant-usage` returns `memberUsage(db, member.id, now)`:
+      - this week's totals, with `limitUsd` from `weeklyLimit`
+      - `models` sorted by spend, then name
+      - `weekStart` and `resetsAt` as epoch milliseconds
+    - `GET /admin/assistant/usage?week=<ms>` (admin only; `week` defaults to this week):
+      - A `week` that is not a Monday 00:00 UTC gives `AssistantInputError('week', 'Choose a week starting Monday 00:00 UTC.')`.
+      - Members are every current member (including those with zero spend) plus former members with spend in the week (`name: 'Former member'`, `current: false`, `limitUsd: null`, `limitSource: 'default'`).
+      - Sorted by spend descending, then name.
+- **Test cases** (in `apps/api/tests/assistant-proxy/turn/`, over `createApp` in accounts mode; Bea signed in; fake timers only for the heartbeat case):
+  1. An OpenRouter text turn from the recording:
+     - The frames are the recording's text deltas, then usage with `costUsd` from the allowlist price (not the recording's `cost`), then done (the whole list asserted).
+     - One `assistant_usage` row has today's UTC day, tokens, `costMicros` and `turns: 1`.
+     - The fake received the org key in `Authorization` and the request's model.
+  2. An Anthropic tool-call turn and a Gemini turn forward their `toolCall` and `done` frames with `native` unchanged. The second request of a two-turn exchange sends the earlier native message back unchanged.
+  3. Each refusal before a provider call returns its exact status and envelope, and the fake receives no request:
+     - off (409 `assistant_off`)
+     - unlisted model (400 `model_not_allowed`)
+     - one message with provider `anthropic` on an OpenRouter turn (400, the issue path asserted)
+     - no key (409 with the no-key sentence)
+     - over limit (429 with "$1.00" and the reset sentence)
+     - unreadable key (503 `key_unreadable`)
+     - `maxTokens: 4097` (400)
+     - a 4 MiB + 1 byte body (413)
+     - a missing CSRF header (403 `csrf`)
+  4. **Limit edges:**
+     - Spend at $0.99 with a $1.00 limit: the turn runs, and spend may finish at $1.30.
+     - The next turn is 429.
+     - After the clock passes Monday 00:00 UTC, the turn runs again.
+     - A member override of null (no limit) runs even with a default limit of $0.
+     - Deleting the override applies the default again.
+  5. **Week boundary:** usage recorded at Sunday 23:59:59.999 UTC counts in that week, and usage at Monday 00:00 counts in the next. `GET /me/assistant-usage` on Monday shows `spentUsd: 0`, with `resetsAt` 7 days on.
+  6. **Mid-stream errors:**
+     - The fake answers 401: one frame `{ type: 'error', kind: 'organization', message: 'OpenRouter refused this server's key. Ask an admin to check it.' }`, and nothing is recorded.
+     - The fake answers 402: the credit sentence.
+     - 529: `overloaded` with the provider's message.
+     - A warn log line holds no key or message text (the log records asserted).
+  7. **Abort:** the client aborts after the first text frame. The fake sees its request closed, no usage row exists, and the server logs no error.
+  8. **Heartbeat:** with fake timers and a fake provider that holds its response, a `: ping` frame arrives at 0 ms and again after `heartbeatMs`.
+  9. **`GET /me/assistant-usage`:** the whole body for two models across two days, with Bea's override of $5. Ada's report doesn't include Bea's spend.
+  10. **`GET /admin/assistant/usage`:**
+      - the whole body with Ada (zero spend), Bea, and a removed member with spend ("Former member")
+      - `week` of a Tuesday gives 400 `week`
+      - Bea calling it gets 403 `forbidden`
+  11. Two concurrent turns by Bea just under the limit both run, and both are recorded (the accepted overshoot).
+- **Entry points:** both route factories; `prepareTurn`; every write to `assistant_usage` (only `recordUsage`); `weeklyLimit` (scaffold) as the one limit rule.
+- **Invalid inputs:**
+  - A body that is not JSON (415).
+  - Unknown keys at either level.
+  - A `provider` of `custom`.
+  - An empty `model`.
+  - 501 messages.
+  - A tool without `input`.
+  - `maxTokens` of 0, 4097 or a fraction.
+  - `week` as text, negative, or not on a Monday boundary.
+  - A provider stream that ends without `done` (forwarded as the adapter's `network` error frame).
+- **Mutations to check against:**
+  - Check the limit with `>` instead of `>=`.
+  - Use a rolling 7-day window.
+  - Use the provider's `costUsd` instead of the allowlist price.
+  - Record usage only at `done`.
+  - Call the provider before the limit check.
+  - Forward an `auth` error with the browser-key sentence.
+  - Keep streaming after the client aborts.
+- **Decisions already made:** the turn already running finishes, so the overshoot is accepted; limits are weekly, in dollars, reset Monday 00:00 UTC; there is no workspace total; the heartbeat is 15 s against the 60 s idle timeout (`server.ts:27`); stopped turns record nothing (open decision 3).
+- **Out of scope:** settings writes (lane a), the browser client (lane c, phase 10), closing a removed member's running turn (follow-up).
+- **Done when:** `bun test apps/api/tests/assistant-proxy/turn apps/api/tests/assistant-proxy/week.test.ts apps/api/tests/accounts-mode/openapi.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+- **Review:** `lane`, because it spends the organization's money.
+
+#### Lane c brief
+
+- **Goal:** `createProxyClient(provider, transport)` is a `ModelClient` whose turns go through the server's proxy. The loop, tools and history work unchanged, and every refusal reaches the loop as a `ProviderError` with a sentence fit to show as is.
+- **Interface:**
+  - `ProxyTransport`, `TurnBody`, `OrganizationAssistant`, `readTurnFrames` and `ORGANIZATION_PROVIDERS` (scaffold `proxy-wire.ts`, read-only).
+  - `ProviderError` with the new `'organization'` kind.
+  - The message builders `openAIChatUserMessage`/`AssistantMessage`/`ToolResults`, `anthropic*` and `gemini*` from `adapters/*-request.ts` (SDK-free; never import an SDK module here).
+  - Tests use a fake `ProxyTransport` that returns `Response` objects (`sseResponse` from `test/sse.ts` for streams). That is the HTTP boundary, as `http-store.test.ts` does it.
+- **Behavior:**
+  - **Message builders.** `userMessage`, `assistantMessage` and `toolResults` produce exactly what the direct adapter for `provider` produces (openrouter and openai through the OpenAI chat builders, with their provider id).
+  - **`checkKey(signal)`** calls `transport.get('/assistant')`:
+    - The assistant off, or no model of this provider: `ProviderError('organization', provider, 'The assistant is turned off on this server. Ask an admin to turn it on.')`.
+    - Otherwise it returns.
+  - **`listModels(signal)`** returns this provider's models from the same response, in server order, as `ModelInfo`: `{ id, label, tested: PROVIDERS[provider].testedModels.includes(id), pricing, contextLength? }`, with `suggested: true` on the server's default model.
+  - **`streamTurn(request, signal)`** posts `JSON.stringify({ provider, request })`:
+    - **200:** yields every non-error frame from `readTurnFrames`. An `error` frame throws `ProviderError(kind, provider, message)`. A body that ends without `done` throws `ProviderError('network', provider, 'The connection to the server dropped.')`.
+    - **Non-200:** reads the envelope once and maps by `error.code`:
+      - `assistant_off`, `model_not_allowed`, `over_limit`, `key_unreadable` and `csrf` become `organization` with the envelope's message (csrf here means the transport's one refresh already failed).
+      - `payload_too_large` becomes `contextLength`.
+      - `bad_request` and `invalid_input` become `badRequest`.
+      - A 401 becomes `organization` with "Signed out. Sign in again to use the assistant."
+      - Anything else, or an unreadable body, becomes `network` with "OpenStudio's server is not answering. Try again in a minute."
+      - Each carries `status`.
+    - **A transport `TypeError`** becomes the same network sentence.
+    - **An abort** is rethrown as the abort, never wrapped.
+- **Test cases** (`packages/assistant/src/proxy-client.test.ts`):
+  1. For each of the four providers, `userMessage`, `assistantMessage` and `toolResults` equal the direct adapter's output for the same input (`createModelClient` with a dummy key, no network).
+  2. `streamTurn` posts the exact body for an OpenRouter request and yields the whole event list from frames text, usage, done.
+  3. Frames split mid-JSON across chunks, plus heartbeats between them, yield the same list.
+  4. An `error` frame `{ kind: 'organization', message }` throws that `ProviderError` after the earlier text events were yielded.
+  5. Each status and code mapping above, one case each, with the exact kind, message and status: 409 `assistant_off`, 400 `model_not_allowed`, 429 `over_limit`, 503 `key_unreadable`, 413, 400 `bad_request`, 401, 403 `csrf`, 500 with HTML, and a transport `TypeError`.
+  6. A stream that ends without `done` throws the dropped sentence.
+  7. Aborting mid-stream rethrows an AbortError and does not throw a `ProviderError`.
+  8. `checkKey` and `listModels`:
+     - disabled config throws the off sentence
+     - a config with only Anthropic models throws for OpenRouter
+     - `listModels` returns the whole `ModelInfo` list with `tested` and `suggested` set
+  9. `runReply` (`loop.ts`) over the proxy client with a scripted two-turn tool exchange ends `done`. A 429 on the second turn ends `providerError` with kind `organization`, and the first turn's change is kept.
+- **Entry points:** `createProxyClient` and every method of the returned client; `readTurnFrames` is read-only.
+- **Invalid inputs:**
+  - A config response that is not the declared shape: treated as off, with the off sentence.
+  - A 200 response with a non-SSE content type: the dropped sentence.
+  - A frame with an unknown `type`: `readTurnFrames` throws network.
+- **Mutations to check against:**
+  - Map `over_limit` to `rateLimit` (it would become retryable).
+  - Wrap the abort in a `ProviderError`.
+  - Build OpenRouter messages with the Anthropic builder.
+  - Swallow the error frame and end quietly.
+- **Decisions already made:** one client parameterized by provider, not one per provider; the transport owns the CSRF header and its one refresh (phase 10); organization refusals are never retryable.
+- **Out of scope:** the editor transport, session and panel (phase 10), and server code.
+- **Done when:** `bun run test -- --project assistant packages/assistant/src/proxy-client packages/assistant/src/proxy-wire packages/assistant/src/adapters --maxWorkers=4` passes, plus `bun run typecheck` and `bun run lint`.
 
 ### Phase 9: admin System and Assistant pages
 
@@ -962,6 +1313,24 @@ Decisions 2026-12-08: the copy offer shows on the theme screen only, once per br
 - **Out of scope:** MCP and the workspace default; theme events over the server stream; workspace rename.
 - **Done when:** `bun run test -- --project web-browser src/themes/server-themes.browser.test.tsx src/test/accounts-server.browser.test.tsx --maxWorkers=4` and `bun run test -- --project web-node src/charts/bootstrap.test.ts src/charts/served-regressions.test.ts src/store src/themes --maxWorkers=4` pass, plus `bun run typecheck` and `bun run lint`.
 
+### Phase 11: the editor on the organization key
+
+In accounts mode, the assistant panel connects through `createProxyClient` when the server's assistant is on. It shows the organization's models with prices and the member's weekly spend from `GET /me/assistant-usage`. Organization refusals show as is. The rows switch and the own-key option follow the advisory switches.
+
+Depends on: phase 3, phase 8
+
+Not briefed yet: brief it when phase 8 lands. Its browser tests need a way for a spawned server to reach a fake provider without a test-only branch in product code; settle that in the brief. Panel copy follows the approved boards' terms; the organization key wins at restore, a member's own key only through Change provider for that tab.
+
+One lane (M, gpt-6.1-sol) owning:
+- `apps/web/src/assistant/organization.ts` (transport over `StoreToken`: CSRF header, one refresh on a csrf 403, Origin on POST)
+- `apps/web/src/assistant/assistant-session.ts`
+- `apps/web/src/assistant/useAssistant.ts` (passes `useChartStore().location`/`token` into `SessionDeps`)
+- `apps/web/src/assistant/ProviderMenu.tsx`
+- `apps/web/src/assistant/SetupCard.tsx`
+- `apps/web/src/assistant/organization.browser.test.tsx`
+
+Its browser tests run on `accountsServer()`, with the org key pointed at a fake provider. That needs open decision 6, or another way for the spawned server to reach a fake provider. Copy needs a board or the user's sign-off (open decision 7).
+
 ## Log
 
 - 2026-12-08: plan critique skipped; the RFC was reviewed by `ce:devils-advocate` today (user confirmed).
@@ -992,3 +1361,5 @@ Decisions 2026-12-08: the copy offer shows on the theme screen only, once per br
 - Set the idle-memory budget for the accounts image from the first numbers `tests/docker/accounts.test.ts` reports, then assert it.
 - MCP's `create_chart` and `render` don't see stored themes or the workspace default (`apps/api/src/mcp/chart-tools.ts`, `mcp/render.ts`).
 - A colleague's theme change reaches open theme screens only on reload; theme events are `BroadcastChannel` only (`apps/web/src/themes/theme-events.ts`).
+- A turn the member stops records no usage, because the adapters report usage only at the end of a stream; spend can be undercounted by the stopped turns' partial cost.
+- Anthropic, OpenAI and Gemini prices are a table in code; it needs updating when providers change prices.
