@@ -8,6 +8,7 @@ import type { VizSpec } from '@opendata-ai/openchart-core';
 /**
  * One blog figure.
  * - `toggle`: a live chart (or table) that switches between `views` under a segmented control named `groupLabel`.
+ *   `measure: 'prose'` keeps it on the reading column instead of the wider figure line.
  * - `vision`: the chart under four color-vision simulations.
  * - `width`: the chart in the landing page's Phone, Tablet and Desktop frame.
  * - `still`: a static drawing at `width` px (and `height`, when set), described by `alt`.
@@ -19,6 +20,7 @@ export type BlogFigure =
       groupLabel: string;
       views: { label: string; spec: VizSpec }[];
       caption: string;
+      measure?: 'prose';
     }
   | { kind: 'vision'; spec: VizSpec; caption: string }
   | { kind: 'width'; spec: VizSpec; caption: string }

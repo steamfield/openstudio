@@ -49,7 +49,11 @@ const still = stillIn('off', idPrefixFor(figure));
 const stillDark = stillIn('force', `${idPrefixFor(figure)}-dark`);
 ---
 
-<figure class="blog-figure not-prose" data-blog-figure={figure.kind}>
+<figure
+  class="blog-figure not-prose"
+  data-blog-figure={figure.kind}
+  data-measure={figure.kind === 'toggle' ? figure.measure : undefined}
+>
   <div class="blog-figure-body">
     {
       still !== null && figure.kind === 'still' ? (

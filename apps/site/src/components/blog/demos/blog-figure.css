@@ -51,7 +51,7 @@
     }
   }
 
-  /* The stage keeps the tallest view's room; the chart fills it, a table sits at its top. */
+  /* Until the live drawing is there, the stage holds the first view's room; then it is as tall as the view on show. */
   .blog-figure-stage {
     @apply relative min-w-0;
     min-height: var(--blog-figure-narrow);
@@ -81,11 +81,22 @@
     }
   }
 
+  /* Drawn, or without JavaScript (the still is the whole figure), the stage holds no room of its own. */
+  .blog-figure-stage[data-drawn] {
+    min-height: 0;
+  }
+
+  @media (scripting: none) {
+    .blog-figure-stage {
+      min-height: 0;
+    }
+  }
+
   /* ---- Width figure ------------------------------------------------------- */
 
-  /* The stage keeps the tallest frame's height (Phone's) from the first paint; once hydrated, PublishFrame sets the same number inline. Stacked layouts size their own stage. */
+  /* Until the live chart is drawn, the stage holds the resting frame's height, so hydrating moves nothing; after, it is as tall as the frame on show. Stacked layouts size their own stage. */
   @media (width >= 64rem) {
-    .blog-width-figure .publish-stage {
+    .blog-width-figure .publish-stage:has(.publish-fallback-wide) {
       min-height: var(--blog-width-reserve);
     }
   }
@@ -208,6 +219,15 @@
    body child to the reading measure is, and this is one class more specific. */
 .prose.blog-prose > .blog-figure {
   width: min(var(--blog-wide), 100% - 2 * var(--blog-gutter));
+
+  @variant max-sm {
+    width: 100%;
+  }
+}
+
+/* `measure: 'prose'` keeps a figure on the reading column, the width blog.css gives running text. */
+.prose.blog-prose > .blog-figure[data-measure="prose"] {
+  width: min(var(--blog-content), 100% - 2 * var(--blog-gutter));
 
   @variant max-sm {
     width: 100%;

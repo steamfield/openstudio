@@ -158,20 +158,23 @@ describe('the toggle figure', () => {
     expect(page.getByRole('button').query()).toBeNull();
   });
 
-  it('draws a chart at the height its spec sets and switches between views of different heights without moving the page', async () => {
+  it('draws a chart at the height its spec sets and fits the stage to each view, leaving no blank room under a shorter one', async () => {
     preferReducedMotion();
     const views = [
       { label: 'Tall', project: sampleProject(tallBarSpec) },
       { label: 'Short', project: sampleProject(lineSpec) },
     ];
     await render(
-      <ToggleFigure
-        groupLabel={GROUP}
-        views={views}
-        heights={{ narrow: TALL_HEIGHT, wide: TALL_HEIGHT }}
-      >
-        <div data-still="wide" />
-      </ToggleFigure>,
+      <>
+        <ToggleFigure
+          groupLabel={GROUP}
+          views={views}
+          heights={{ narrow: TALL_HEIGHT, wide: TALL_HEIGHT }}
+        >
+          <div data-still="wide" />
+        </ToggleFigure>
+        <p>The text after the figure</p>
+      </>,
     );
     const { pick, drawing } = figure();
     const drawnHeight = (title: string) =>
@@ -187,16 +190,20 @@ describe('the toggle figure', () => {
       );
     };
     await expect.poll(() => hostGap(BAR_TITLE)).toBe(0);
-    const pageHeight = document.documentElement.scrollHeight;
+    const after = page.getByText('The text after the figure');
+    const below = () => Math.round(after.element().getBoundingClientRect().top);
+    const tallTop = below();
 
     await pick('Short').click();
     await expect.element(drawing(LINE_TITLE)).toBeVisible();
     await expect.poll(() => drawnHeight(LINE_TITLE)).toBeLessThan(TALL_HEIGHT);
     await expect.poll(() => hostGap(LINE_TITLE)).toBe(0);
-    expect(document.documentElement.scrollHeight).toBe(pageHeight);
+    // The text below moves up by exactly the difference in drawn height: no blank room is left.
+    const shorter = TALL_HEIGHT - drawnHeight(LINE_TITLE);
+    await expect.poll(below).toBe(tallTop - shorter);
 
     await pick('Tall').click();
     await expect.poll(() => drawnHeight(BAR_TITLE)).toBe(TALL_HEIGHT);
-    expect(document.documentElement.scrollHeight).toBe(pageHeight);
+    await expect.poll(below).toBe(tallTop);
   });
 });

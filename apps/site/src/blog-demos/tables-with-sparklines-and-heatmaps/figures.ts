@@ -21,8 +21,8 @@ const latest: Column = { key: LATEST, format: '.1f', priority: 1 };
 const change: Column = { key: 'Change', label: 'Change since Nov. 2025', format: '+.1f' };
 const trend: Column = { key: 'Trend', label: '12 months', priority: 3 };
 
-/** The shared table with `columns`. */
-function table(columns: Column[]): TableSpec {
+/** The shared table with `columns`, `pageSize` rows to a page. */
+function table(columns: Column[], pageSize = 10): TableSpec {
   return {
     type: 'table',
     data: unemployment.rows.map((row) => ({
@@ -40,7 +40,7 @@ function table(columns: Column[]): TableSpec {
       source: { text: unemployment.source, href: unemployment.sourceURL },
     },
     search: true,
-    pagination: { pageSize: 10 },
+    pagination: { pageSize },
     mobileLayout: 'priority',
     sort: { column: 'State', direction: 'asc' },
   };
@@ -50,19 +50,25 @@ export const figures = {
   tableViews: {
     kind: 'toggle',
     groupLabel: 'Show the columns as',
+    measure: 'prose',
     views: [
       { label: 'Plain', spec: table([state, latest, change]) },
       { label: 'Heatmap', spec: table([state, { ...latest, heatmap: {} }, change]) },
       { label: 'Bars', spec: table([state, { ...latest, bar: {} }, change]) },
       {
         label: 'Change and trend',
-        spec: table([
-          state,
-          latest,
-          { ...change, delta: { invert: true } },
-          // Each row on its own scale: one shared 2.0 to 6.7 scale left every line nearly flat.
-          { ...trend, sparkline: { domain: 'row' } },
-        ]),
+        spec: table(
+          [
+            state,
+            latest,
+            { ...change, delta: { invert: true } },
+            // Each row on its own scale: one shared 2.0 to 6.7 scale left every line nearly flat.
+            { ...trend, sparkline: { domain: 'row' } },
+            // Sparkline rows are 15 px taller, so 8 of them fill about the height of 10 plain rows
+            // and the figure needs no blank room below the shorter views.
+          ],
+          8,
+        ),
       },
     ],
     caption:

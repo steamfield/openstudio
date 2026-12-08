@@ -74,6 +74,11 @@ export type PublishFrameProps = {
   children?: ReactNode;
   /** The tightly fitted Phone drawing for stacked layouts. */
   phone?: ReactNode;
+  /**
+   * The stage's height on wide layouts: `tallest` (the default) keeps the tallest frame's room so
+   * nothing below moves; `current` follows the frame on show, leaving no blank room under a short one.
+   */
+  stageHeight?: 'tallest' | 'current';
 };
 
 /** The room the frame's draggable edge takes beside it, in px: 44 where the pointer is a finger (publish.css). */
@@ -101,6 +106,7 @@ export function PublishFrame({
   customLabel,
   children,
   phone,
+  stageHeight = 'tallest',
 }: PublishFrameProps) {
   const hydrated = useHydrated();
   const stacked = useMediaQuery(STACKED_QUERY, false);
@@ -298,7 +304,9 @@ export function PublishFrame({
         className="publish-stage"
         data-scaled={scaled ? '' : undefined}
         style={
-          hydrated && !stacked ? { minHeight: `${reservedHeight(widths, room)}px` } : undefined
+          hydrated && !stacked && stageHeight === 'tallest'
+            ? { minHeight: `${reservedHeight(widths, room)}px` }
+            : undefined
         }
       >
         {showFallback ? (

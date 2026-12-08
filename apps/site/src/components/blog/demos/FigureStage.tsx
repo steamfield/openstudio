@@ -1,10 +1,11 @@
 /**
  * The stage a blog figure's live chart or table draws on. Until the live
  * drawing is there it shows the build-time stills (children: a `narrow` and a
- * `wide` one, shown by viewport as the landing's are), and the stage keeps
- * their height after, so the page below never moves. A chart's host fills that
- * height; a table sizes its own height from its rows inside it. Under the
- * stage, the line a still needs when the live code is missing.
+ * `wide` one, shown by viewport as the landing's are) and holds the first
+ * view's height, so hydrating moves nothing. Once drawn it is as tall as the
+ * view on show, so a short view leaves no blank room. A chart's host has the
+ * chart's height; a table sizes its own height from its rows. Under the stage,
+ * the line a still needs when the live code is missing.
  */
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { DemoStill, type LiveChartState, StillNote } from '../../../demo';
@@ -20,7 +21,7 @@ export type FigureStageProps = {
   hydrated: boolean;
   /** The live chart's state, from `useLiveChart`. */
   state: LiveChartState;
-  /** The room the stage keeps: the tallest view's. */
+  /** The room the stage holds until the live drawing is there: the first view's. */
   heights: FigureHeights;
   /** The live chart's own `height` in px, when its spec sets one; otherwise the default chart height. */
   hostHeight?: number;
@@ -50,7 +51,7 @@ export function FigureStage({
   } as CSSProperties;
   return (
     <>
-      <div className="blog-figure-stage" style={style}>
+      <div className="blog-figure-stage" style={style} data-drawn={showStill ? undefined : ''}>
         {showStill ? <DemoStill variant="demo">{children}</DemoStill> : null}
         <div
           ref={hostRef}

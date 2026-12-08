@@ -7,16 +7,16 @@
  *
  * Heights are measured with the spec's `chromeLayout: 'grow'`, as the live chart
  * lays out (a static drawing with no height is a fixed 420 px at any width, which
- * is shorter than the live chart wherever the title wraps). The stage reserves
- * the tallest of them from the first paint, so the text below the figure never
- * moves as the frame changes width or hydrates.
+ * is shorter than the live chart wherever the title wraps). The stage is as
+ * tall as the frame on show, so a short frame leaves no blank room under it; the
+ * text below moves when the frame's height changes.
  */
 import { PublishFrame } from '../../landing/publish/PublishFrame';
 import { publishCopy } from '../../../landing/publish';
 import type { StaticSvgOptions, StudioProject } from '../../../lib/studio-demo';
 import { measuredSvg, previewFrames } from '../../../lib/studio-export';
-import { FRAME_BORDER_PX } from '../../landing/publish/stage-width';
-import { svgHeight } from './figure-stills';
+import { FRAME_BORDER_PX, widestFitting } from '../../landing/publish/stage-width';
+import { STILL_WIDTH, svgHeight } from './figure-stills';
 import '../../landing/publish/publish.css';
 import './blog-figure.css';
 
@@ -35,7 +35,10 @@ const widths = await Promise.all(
   })),
 );
 const [phoneFrame, , desktop] = widths;
-const reserved = Math.max(...widths.map(({ height }) => height)) + FRAME_BORDER_PX;
+// Until the frame measures its column it holds the height of the frame it will rest at: the widest
+// that fits the blog's wide column (64rem, STILL_WIDTH.wide) beside the 16 px drag edge.
+const resting = widestFitting(widths, STILL_WIDTH.wide - 16);
+const reserved = resting.height + FRAME_BORDER_PX;
 const fallback = await measuredSvg(project, {
   ...growOptions(desktop.width),
   idPrefix,
@@ -58,6 +61,7 @@ const phone = await measuredSvg(project, phoneOptions);
   frameLabel={publishCopy.frameLabel}
   resizeLabel={publishCopy.resizeLabel}
   customLabel={publishCopy.customLabel}
+  stageHeight="current"
 >
   <Fragment set:html={fallback} />
   <Fragment slot="phone" set:html={phone} />

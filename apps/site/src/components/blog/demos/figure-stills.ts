@@ -17,6 +17,14 @@ export class BlogFigureError extends Error {
 /** The width of the still shown on a phone, and from 40rem up (the blog's wide column at most). */
 export const STILL_WIDTH = { narrow: 390, wide: 1024 } as const;
 
+/** The wide still's width for a figure on the reading column (`measure: 'prose'`), the blog's 45rem. */
+export const PROSE_WIDTH = 720;
+
+/** The still widths for a figure on the figure line (the default) or the reading column. */
+export function stillWidths(measure?: 'prose'): { narrow: number; wide: number } {
+  return measure === 'prose' ? { ...STILL_WIDTH, wide: PROSE_WIDTH } : STILL_WIDTH;
+}
+
 /**
  * An XML id prefix that is stable between builds and differs between figures on a page: the
  * kind and a hash of the caption.
@@ -74,12 +82,15 @@ export function svgHeight(svg: string): number {
  * The stage heights that hold every one of `projects`: the tallest of each chart's own `height`
  * (or the default chart height) and each table's natural height.
  */
-export function stageHeights(projects: readonly StudioProject[]): FigureHeights {
+export function stageHeights(
+  projects: readonly StudioProject[],
+  widths: { narrow: number; wide: number } = STILL_WIDTH,
+): FigureHeights {
   const tallest = (id: 'narrow' | 'wide') =>
     Math.max(
       ...projects.map((project) =>
         isTable(project)
-          ? svgHeight(staticSvg(project, { width: STILL_WIDTH[id] })) + tableControlsHeight(project)
+          ? svgHeight(staticSvg(project, { width: widths[id] })) + tableControlsHeight(project)
           : (ownHeight(project) ?? CHART_HEIGHT[id]),
       ),
       CHART_HEIGHT[id],
@@ -88,11 +99,16 @@ export function stageHeights(projects: readonly StudioProject[]): FigureHeights 
 }
 
 /** `project` drawn for the phone and for wide viewports, its ids prefixed by `idPrefix`. */
-export function stills(project: StudioProject, idPrefix: string, heights: FigureHeights): Still[] {
+export function stills(
+  project: StudioProject,
+  idPrefix: string,
+  heights: FigureHeights,
+  widths: { narrow: number; wide: number } = STILL_WIDTH,
+): Still[] {
   return (['narrow', 'wide'] as const).map((id) => ({
     id,
     svg: staticSvg(project, {
-      width: STILL_WIDTH[id],
+      width: widths[id],
       height: isTable(project) ? undefined : heights[id],
       idPrefix: `${idPrefix}-${id}`,
     }),

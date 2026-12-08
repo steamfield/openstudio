@@ -14,7 +14,7 @@ import { measuredSvg } from '../../../lib/studio-export';
 import { EmbedCompare } from './EmbedCompare';
 import { MEASURED_WIDTH_PX } from './embed-compare';
 import type { BlogFigure } from './figure-types';
-import { figureProject, idPrefixFor, stageHeights, stills } from './figure-stills';
+import { figureProject, idPrefixFor, stageHeights, stillWidths, stills } from './figure-stills';
 import { ToggleFigure } from './ToggleFigure';
 import { VisionFigure } from './VisionFigure';
 import WidthFigure from './WidthFigure.astro';
@@ -30,12 +30,14 @@ const prefix = idPrefixFor(figure);
   figure.kind === 'toggle' &&
     (() => {
       const views = figure.views.map(({ label, spec }) => ({ label, project: figureProject(spec) }));
-      const heights = stageHeights(views.map(({ project }) => project));
+      const widths = stillWidths(figure.measure);
       const first = views[0];
+      // Before the island runs the stage holds the first view, the one it opens on.
+      const heights = stageHeights(first ? [first.project] : [], widths);
       return (
         first && (
           <ToggleFigure client:visible groupLabel={figure.groupLabel} views={views} heights={heights}>
-            {stills(first.project, prefix, stageHeights([first.project])).map(({ id, svg }) => (
+            {stills(first.project, prefix, heights, widths).map(({ id, svg }) => (
               <div data-still={id} set:html={svg} />
             ))}
           </ToggleFigure>

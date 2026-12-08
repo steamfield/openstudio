@@ -167,6 +167,31 @@ test('the blog index links the published post', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
 });
 
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a post's closing Open the editor button is legible in ${scheme}`, async ({
+    page,
+  }, info) => {
+    test.skip(POST === undefined, 'no post is published yet');
+    test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.goto(POST as string);
+    const button = page
+      .getByRole('complementary')
+      .getByRole('link', { name: 'Open the editor', exact: true });
+    await button.scrollIntoViewIfNeeded();
+    const paint = await button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        text: style.color,
+        fill: style.backgroundColor,
+        underline: style.textDecorationLine,
+      };
+    });
+    expect(paint.text).not.toBe(paint.fill);
+    expect(paint.underline).toBe('none');
+  });
+}
+
 test("the hero's two buttons lead to the editor and the run section", async ({ page }) => {
   await page.goto('/');
   const hero = page.getByRole('region', { name: landingCopy.headline });

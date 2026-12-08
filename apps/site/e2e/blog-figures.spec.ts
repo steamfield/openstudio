@@ -64,9 +64,36 @@ async function watchHeight(figure: Locator) {
   };
 }
 
-test('the width figure keeps its height through hydration and every frame width', async ({
-  page,
-}) => {
+/**
+ * The blank room between what `figure` draws and its caption, in px: the caption's top less the lowest
+ * drawing, text or control inside the figure. Empty boxes are left out, so a stage holding room for a
+ * taller view shows up here.
+ */
+function blankAboveCaption(figure: Locator): Promise<number> {
+  return figure.evaluate((element) => {
+    const caption = element.querySelector('figcaption');
+    if (!caption) throw new Error('The figure has no caption.');
+    let lowest = 0;
+    for (const node of element.querySelectorAll('svg, input, button, *:not(:has(*))')) {
+      if (caption.contains(node) || (node.closest('svg') !== null && node.tagName !== 'svg'))
+        continue;
+      const painted =
+        node.tagName === 'svg' || node.matches('input, button') || node.textContent?.trim();
+      const box = node.getBoundingClientRect();
+      if (painted && box.height > 0 && node.checkVisibility())
+        lowest = Math.max(lowest, box.bottom);
+    }
+    return Math.round(caption.getBoundingClientRect().top - lowest);
+  });
+}
+
+/** The caption's own top margin plus the table's bottom padding: the most blank room a figure may show. */
+const MOST_BLANK_PX = 40;
+
+/** How far a build-time height may differ from the live drawing's (see the hydration case). */
+const BUILD_MEASURE_ERROR_PX = 20;
+
+test('the width figure settles within the build-time measure on hydration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const release = await openWithScriptsHeld(page, '/blog/embed-responsive-chart-on-your-site/');
   const figure = figureCaptioned(page, embedFigures.reflow.caption);
@@ -74,45 +101,51 @@ test('the width figure keeps its height through hydration and every frame width'
   await page.evaluate(() => document.fonts.ready);
   const watch = await watchHeight(figure);
   release();
+  await expect(figure.getByRole('radiogroup', { name: 'Preview width' })).toBeVisible();
+  await expect(figure.getByText(/, \d+ px wide$/)).toBeVisible();
+  // The reserve is the resting frame's height measured at build time, where text is estimated
+  // without the page's fonts: 591 px against the 574 px Chromium draws at Tablet. Within that
+  // error the page settles; a stage that collapsed or held the tallest frame would move far more.
+  expect((await watch.stop()).spread).toBeLessThanOrEqual(BUILD_MEASURE_ERROR_PX);
+});
+
+test('the width figure leaves no blank room under any frame width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/embed-responsive-chart-on-your-site/');
+  const figure = figureCaptioned(page, embedFigures.reflow.caption);
+  await figure.scrollIntoViewIfNeeded();
   const widths = figure.getByRole('radiogroup', { name: 'Preview width' });
-  await expect(widths).toBeVisible();
-  for (const label of ['Phone', 'Tablet', 'Desktop', 'Phone']) {
+  for (const label of ['Phone', 'Tablet', 'Desktop']) {
     await widths.getByText(label, { exact: true }).click();
     await expect(figure.getByText(new RegExp(`^${label}, \\d+ px wide$`))).toBeVisible();
-    await page.waitForTimeout(600);
+    await expect.poll(() => blankAboveCaption(figure)).toBeLessThanOrEqual(MOST_BLANK_PX);
   }
-  expect((await watch.stop()).spread).toBe(0);
 });
 
-test('the width figure keeps its height while it plays', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const release = await openWithScriptsHeld(page, '/blog/embed-responsive-chart-on-your-site/');
-  const figure = figureCaptioned(page, embedFigures.reflow.caption);
-  await figure.scrollIntoViewIfNeeded();
-  await page.evaluate(() => document.fonts.ready);
-  const watch = await watchHeight(figure);
-  release();
-  await expect(figure.getByRole('button', { name: 'Replay' })).toBeVisible({ timeout: 60_000 });
-  expect((await watch.stop()).spread).toBe(0);
-});
-
-test('the table toggle keeps its height through every view', async ({ page }) => {
+test('the table toggle leaves no blank room under any view', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const release = await openWithScriptsHeld(page, '/blog/tables-with-sparklines-and-heatmaps/');
+  await page.goto('/blog/tables-with-sparklines-and-heatmaps/');
   const { groupLabel, views, caption } = tableFigures.tableViews;
   const figure = figureCaptioned(page, caption);
   await figure.scrollIntoViewIfNeeded();
-  await page.evaluate(() => document.fonts.ready);
-  const watch = await watchHeight(figure);
-  release();
   const group = figure.getByRole('radiogroup', { name: groupLabel });
-  await expect(group).toBeVisible();
-  for (const { label } of [...views, views[0]]) {
+  for (const { label } of [...views].reverse()) {
     await group.getByText(label, { exact: true }).click();
     await expect(group.getByRole('radio', { name: label })).toBeChecked();
-    await page.waitForTimeout(600);
+    await expect(figure.getByRole('grid')).toBeVisible();
+    await expect.poll(() => blankAboveCaption(figure)).toBeLessThanOrEqual(MOST_BLANK_PX);
   }
-  expect((await watch.stop()).spread).toBe(0);
+});
+
+test('the table toggle sits on the reading column', async ({ page }) => {
+  await page.goto('/blog/tables-with-sparklines-and-heatmaps/');
+  const figure = figureCaptioned(page, tableFigures.tableViews.caption);
+  const paragraph = page.getByText('A table beats a chart when there are many rows');
+  const [figureBox, paragraphBox] = [await figure.boundingBox(), await paragraph.boundingBox()];
+  expect({ x: figureBox?.x, width: figureBox?.width }).toEqual({
+    x: paragraphBox?.x,
+    width: paragraphBox?.width,
+  });
 });
 
 for (const scheme of ['light', 'dark'] as const) {
