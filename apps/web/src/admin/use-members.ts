@@ -41,7 +41,8 @@ export function useMembers(api: AccountsApi) {
   }, [refresh]);
   const failure = (cause: unknown, inDialog = false) => {
     const message = adminFailure(cause);
-    if (!inDialog) setError(message);
+    // A refusal for the role empties the page, so the page keeps its own notice even when a dialog raised it.
+    if (!inDialog || cause instanceof ForbiddenError) setError(message);
     if (cause instanceof ForbiddenError) {
       request.current?.abort();
       setData(null);

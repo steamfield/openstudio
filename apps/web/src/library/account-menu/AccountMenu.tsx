@@ -25,7 +25,14 @@ export function AccountMenu() {
     setSigningOut(true);
     setSignOutProblem(undefined);
     try {
-      await fetch('/sign-out', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+      const response = await fetch('/sign-out', {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'manual',
+      });
+      // Only the server's redirect means the session ended; any other answer left it alive.
+      if (response.type !== 'opaqueredirect')
+        throw new Error(`Sign-out answered ${response.status}.`);
     } catch (cause) {
       console.error('Could not sign out.', cause);
       setSignOutProblem('Could not sign out. Try again.');

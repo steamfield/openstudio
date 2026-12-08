@@ -174,6 +174,9 @@ test.each([
   if (inDialog)
     await studio.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect
+    .element(studio.getByRole('main').getByRole('alert'))
+    .toHaveTextContent('Your role does not allow this.');
+  await expect
     .element(studio.getByRole('table', { name: 'Members', exact: true }))
     .not.toBeInTheDocument();
 });

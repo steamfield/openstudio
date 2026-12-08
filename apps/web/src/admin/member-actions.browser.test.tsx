@@ -1,6 +1,6 @@
 /** Exercises member mutations and one-time invite/reset links against the accounts server. */
-import { expect, onTestFinished, test } from 'vitest';
-import { cdp, page } from 'vitest/browser';
+import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { accountsServer } from '../test/local-server';
 import { renderStudio } from '../test/studio';
 
@@ -64,18 +64,6 @@ test('an Admin invite is shown once, copied, listed after Done, and consumed int
       ),
     )
     .toBeVisible();
-  const browser = cdp();
-  const {
-    targetInfo: { browserContextId },
-  } = await browser.send('Target.getTargetInfo');
-  await browser.send('Browser.grantPermissions', {
-    browserContextId,
-    origin: location.origin,
-    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
-  });
-  onTestFinished(async () => {
-    await browser.send('Browser.resetPermissions', { browserContextId });
-  });
   await dialog.getByRole('button', { name: 'Copy link' }).click();
   await expect.poll(() => dialog.getByRole('status').element().textContent).toBe('Copied.');
   expect(await navigator.clipboard.readText()).toBe(url);
