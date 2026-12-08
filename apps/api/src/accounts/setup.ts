@@ -2,8 +2,8 @@
  * First run: until an admin exists the server shows the setup page, which needs the setup code
  * printed at start and written to `.openstudio/setup-code`.
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { mkdir, open, readFile, rm } from 'node:fs/promises';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SqlDatabase } from '../db/sqlite';
 import type { Auth } from './auth';
@@ -13,7 +13,7 @@ import { createMember } from './users';
 
 /** The setup-code file in the data folder. */
 export interface SetupCodeFile {
-  /** Reads the code or null if missing.
+  /** Reads a trimmed code, or null for a missing or blank file.
    * @throws Filesystem errors other than a missing file.
    */
   read(): Promise<string | null>;
@@ -61,7 +61,7 @@ export function setupCodeFile(folder: string): SetupCodeFile {
   return {
     async read() {
       try {
-        return (await readFile(path, 'utf8')).trim();
+        return (await readFile(path, 'utf8')).trim() || null;
       } catch (error) {
         if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null;
         throw error;
@@ -69,12 +69,12 @@ export function setupCodeFile(folder: string): SetupCodeFile {
     },
     async write(code) {
       await mkdir(directory, { recursive: true });
-      const handle = await open(path, 'w', 0o600);
+      const temporary = join(directory, `.setup-code-${randomBytes(16).toString('hex')}`);
       try {
-        await handle.chmod(0o600);
-        await handle.writeFile(code);
+        await writeFile(temporary, code, { flag: 'wx', mode: 0o600 });
+        await rename(temporary, path);
       } finally {
-        await handle.close();
+        await rm(temporary, { force: true });
       }
     },
     async remove() {
@@ -113,7 +113,7 @@ export async function ensureSetupCode(
 }
 
 /**
- * Creates the first admin and the workspace name, then deletes the code file. The code compares
+ * Persists the workspace name, creates the first admin and attempts code-file cleanup. The code compares
  * in constant time, ignoring case, spaces and dashes.
  * @throws {SetupDoneError} When an admin already exists.
  * @throws {SetupCodeError} When the code doesn't match.
@@ -134,7 +134,7 @@ export async function completeSetup(
   try {
     if (!needsSetup(deps.db)) throw new SetupDoneError();
     const stored = await deps.file.read();
-    if (stored === null || !timingSafeEqual(codeDigest(stored), codeDigest(input.code))) {
+    if (!matchesCode(stored, input.code)) {
       throw new SetupCodeError();
     }
     const name = checkName(input.name);
@@ -144,11 +144,11 @@ export async function completeSetup(
     if (!workspace || workspace.length > 60) {
       throw new AccountInputError('workspace', 'Name the workspace, such as "Metro Desk".');
     }
-    const member = await createMember(deps.auth, { name, email, password, role: 'admin' });
     deps.db
       .prepare('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)')
       .run('workspace.name', workspace);
-    await deps.file.remove();
+    const member = await createMember(deps.auth, { name, email, password, role: 'admin' });
+    await removeAfterSetup(deps.file);
     return member;
   } finally {
     release();
@@ -168,9 +168,31 @@ export function workspaceName(db: SqlDatabase): string | null {
 /** Serializes setup attempts without retaining failures in the queue. */
 let setupQueue = Promise.resolve();
 
-/** Hashes normalized setup codes into fixed-length buffers for constant-time comparison. */
-function codeDigest(code: string): Buffer {
-  return createHash('sha256')
-    .update(typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '')
-    .digest();
+/** Compares nonempty normalized setup codes through fixed-length SHA-256 digests. */
+function matchesCode(stored: string | null, provided: string): boolean {
+  if (stored === null) return false;
+  const expected = normalizeCode(stored);
+  const actual = normalizeCode(provided);
+  return (
+    !!expected &&
+    !!actual &&
+    timingSafeEqual(
+      createHash('sha256').update(expected).digest(),
+      createHash('sha256').update(actual).digest(),
+    )
+  );
+}
+
+/** Removes setup-code separators and case differences without accepting wrong input types. */
+function normalizeCode(code: string): string {
+  return typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
+}
+
+/** Leaves successful setup intact if code-file cleanup must be retried at next start. */
+async function removeAfterSetup(file: SetupCodeFile): Promise<void> {
+  try {
+    await file.remove();
+  } catch {
+    // Setup has succeeded. This module has no logger; ensureSetupCode retries cleanup at next start.
+  }
 }

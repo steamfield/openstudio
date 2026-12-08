@@ -306,3 +306,24 @@ test('unknown roles are refused rather than persisted', async () => {
   }
   expect(deps.db.prepare('SELECT id, name, email, role FROM "user"').all()).toEqual([member]);
 });
+
+test('concurrent duplicate member creation gives one member and an EmailTakenError with cause', async () => {
+  const deps = fixture();
+  const member: NewMember = { name: 'Dana', email: 'dana@example.org', password, role: 'member' };
+  const results = await Promise.allSettled([
+    createMember(deps.auth, member),
+    createMember(deps.auth, { ...member, email: 'DANA@example.org' }),
+  ]);
+  const success = results.find((result) => result.status === 'fulfilled');
+  const failure = results.find((result) => result.status === 'rejected');
+  if (!success || !failure)
+    throw new Error('expected one success and one refusal', { cause: results });
+  expect(failure.reason).toBeInstanceOf(EmailTakenError);
+  expect(failure.reason).toMatchObject({
+    message: 'Someone on this server already uses that email.',
+    cause: expect.objectContaining({ message: 'UNIQUE constraint failed: user.email' }),
+  });
+  expect(deps.db.prepare('SELECT id, name, email, role FROM "user"').all()).toEqual([
+    success.value,
+  ]);
+});

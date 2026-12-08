@@ -108,7 +108,13 @@ export async function createMember(auth: Auth, member: NewMember): Promise<Membe
       role: user.role === 'admin' ? 'admin' : 'member',
     };
   } catch (error) {
-    if (error instanceof APIError && error.body?.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') {
+    if (
+      (error instanceof APIError && error.body?.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') ||
+      (error instanceof Error &&
+        'code' in error &&
+        error.code === 'SQLITE_CONSTRAINT_UNIQUE' &&
+        error.message === 'UNIQUE constraint failed: user.email')
+    ) {
       const refusal = new EmailTakenError();
       refusal.cause = error;
       throw refusal;

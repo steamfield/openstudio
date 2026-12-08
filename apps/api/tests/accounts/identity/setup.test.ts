@@ -1,7 +1,7 @@
 /** Verifies first-run identity and the private setup-code file through real auth and files. */
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAuth } from '../../../src/accounts/auth';
@@ -210,4 +210,86 @@ test('setup refuses a wrongly typed workspace and accepts the sixty-character bo
     workspaceName(deps.db),
     await deps.file.read(),
   ]).toEqual([[member], 'w'.repeat(60), null]);
+});
+
+for (const stored of ['', '  \n\t ']) {
+  test(`blank setup file ${JSON.stringify(stored)} is replaced with a fresh private code`, async () => {
+    const deps = await setup();
+    await deps.file.write(stored);
+    expect(await deps.file.read()).toBeNull();
+    expect(await ensureSetupCode(deps.db, deps.file, () => code)).toBe(code);
+    expect([
+      await readFile(deps.path, 'utf8'),
+      await deps.file.read(),
+      (await stat(deps.path)).mode & 0o777,
+    ]).toEqual([code, code, 0o600]);
+  });
+}
+
+test('blank normalized setup codes never grant setup, including a blank stored file', async () => {
+  const deps = await setup();
+  for (const stored of ['', '  ', ' - ']) {
+    await deps.file.write(stored);
+    for (const presented of ['', ' - '])
+      await expect(completeSetup(deps, { ...input, code: presented })).rejects.toEqual(
+        new SetupCodeError(),
+      );
+  }
+  expect([listMembers(deps.db), workspaceName(deps.db)]).toEqual([[], null]);
+});
+
+test('setup code replacement renames a private file without truncating the previous inode', async () => {
+  const deps = await setup();
+  await deps.file.write(code);
+  const previous = await open(deps.path, 'r');
+  try {
+    const next = '1234abcd1234abcd1234abcd1234abcd';
+    await deps.file.write(next);
+    expect([
+      await previous.readFile('utf8'),
+      await readFile(deps.path, 'utf8'),
+      (await stat(deps.path)).mode & 0o777,
+      await readdir(join(deps.path, '..')),
+    ]).toEqual([code, next, 0o600, ['setup-code']]);
+  } finally {
+    await previous.close();
+  }
+});
+
+test('setup succeeds when code cleanup fails and startup later removes the leftover', async () => {
+  const deps = await setup();
+  await deps.file.write(code);
+  const member = await completeSetup(
+    {
+      ...deps,
+      file: {
+        ...deps.file,
+        async remove() {
+          throw new Error('cleanup unavailable');
+        },
+      },
+    },
+    input,
+  );
+  expect([
+    deps.db.prepare('SELECT id, name, email, role FROM "user"').all(),
+    workspaceName(deps.db),
+    await deps.file.read(),
+  ]).toEqual([[member], 'Metro Desk', code]);
+  expect(await ensureSetupCode(deps.db, deps.file, () => 'unused')).toBeNull();
+  expect(await deps.file.read()).toBeNull();
+});
+
+test('workspace persistence failure leaves setup without an admin', async () => {
+  const deps = await setup();
+  await deps.file.write(code);
+  deps.db.run(
+    "CREATE TRIGGER refuse_workspace BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT, 'workspace unavailable'); END",
+  );
+  await expect(completeSetup(deps, input)).rejects.toThrow('workspace unavailable');
+  expect([listMembers(deps.db), workspaceName(deps.db), await deps.file.read()]).toEqual([
+    [],
+    null,
+    code,
+  ]);
 });

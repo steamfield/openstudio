@@ -1,10 +1,10 @@
 /** Covers signed cookies, per-session CSRF and immediate access changes through real Better Auth. */
 import { Database } from 'bun:sqlite';
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { createAuth, SESSION_CACHE_SECONDS, sessionCookieName } from '../../../src/accounts/auth';
 import { createBackoff } from '../../../src/accounts/backoff';
-import { createSessions } from '../../../src/accounts/sessions';
+import { createSessions, type SignInResult } from '../../../src/accounts/sessions';
 import { changeRole, createMember, removeMember, setPassword } from '../../../src/accounts/users';
 import { migrate } from '../../../src/db/migrate';
 import { MIGRATIONS } from '../../../src/db/migrations';
@@ -12,6 +12,7 @@ import { MIGRATIONS } from '../../../src/db/migrations';
 const handles: Database[] = [];
 afterEach(() => {
   for (const db of handles.splice(0)) db.close();
+  setSystemTime();
 });
 
 /** A valid password used by the real Argon2id hasher. */
@@ -37,16 +38,15 @@ function fixture(secure = false) {
       verify: (value, hash) => Bun.password.verify(value, hash),
     },
   });
-  let now = Date.now();
-  const backoff = createBackoff(() => now);
-  const sessions = createSessions({ auth, db, backoff, secret, now: () => now });
+  const backoff = createBackoff(() => Date.now());
+  const sessions = createSessions({ auth, db, backoff, secret, now: () => Date.now() });
   return {
     db,
     auth,
     backoff,
     sessions,
     advance: (ms: number) => {
-      now += ms;
+      setSystemTime(Date.now() + ms);
     },
   };
 }
@@ -62,8 +62,9 @@ function cookieHeaders(headers: Headers): Headers {
 }
 
 /** Creates a member and signs in through the session service. */
-async function signed(secure = false) {
+async function signed(secure = false, elapsed = 0) {
   const deps = fixture(secure);
+  if (elapsed) deps.advance(elapsed);
   const member = await createMember(deps.auth, {
     name: 'Dana',
     email: 'dana@example.org',
@@ -76,7 +77,7 @@ async function signed(secure = false) {
 }
 for (const secure of [true, false]) {
   test(`sign-in returns the complete ${secure ? 'secure' : 'loopback'} cookie attributes and resolves the member`, async () => {
-    const deps = await signed(secure);
+    const deps = await signed(secure, SESSION_CACHE_SECONDS * 1000);
     const cookie = deps.headers
       .getSetCookie()
       .find((value) => value.startsWith(`${sessionCookieName(secure)}=`));
@@ -172,13 +173,13 @@ test('sign-out clears cookies and a previously valid signed cookie no longer res
   expect(await deps.sessions.resolve(deps.request)).toBeNull();
 });
 test('removed member cannot use a still-signed cached session after accessChanged', async () => {
-  const deps = await signed();
+  const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual(deps.member);
   removeMember(deps.db, deps.member.id, deps.sessions.accessChanged);
   expect(await deps.sessions.resolve(deps.request)).toBeNull();
 });
 test('changed role is visible immediately within the cookie cache window', async () => {
-  const deps = await signed();
+  const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual(deps.member);
   changeRole(deps.db, deps.member.id, 'admin', deps.sessions.accessChanged);
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual({
@@ -187,7 +188,7 @@ test('changed role is visible immediately within the cookie cache window', async
   });
 });
 test('password reset invalidates a signed cached session immediately', async () => {
-  const deps = await signed();
+  const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual(deps.member);
   await setPassword(
     { ...deps, accessChanged: deps.sessions.accessChanged },
@@ -215,8 +216,8 @@ test('no cookie, garbage, expired and deleted sessions resolve to null', async (
   deps.db.run('DELETE FROM "session"');
   expect(await deps.sessions.resolve(nextToken)).toBeNull();
 });
-test('a cached check reads no SQL across twenty resolves and accessChanged expires after the cache window', async () => {
-  const deps = await signed();
+test('a cached check reads no SQL across twenty resolves and accessChanged expires after its margin', async () => {
+  const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
   const resolved = await deps.sessions.resolve(deps.request);
   if (!resolved) throw new Error('missing session');
   const trace = spyOn(deps.db, 'prepare');
@@ -227,9 +228,19 @@ test('a cached check reads no SQL across twenty resolves and accessChanged expir
     deps.sessions.accessChanged(deps.member.id);
     await deps.sessions.resolve(deps.request);
     expect(trace.mock.calls).not.toEqual([]);
+    deps.advance((SESSION_CACHE_SECONDS + 30) * 1000);
+    const fresh = await deps.sessions.signIn({ email: deps.member.email, password });
+    if (fresh.kind !== 'signed-in') throw new Error('sign-in failed');
     trace.mockClear();
-    deps.advance(SESSION_CACHE_SECONDS * 1000);
-    expect(await deps.sessions.resolve(deps.request)).toEqual(resolved);
+    const next = await deps.sessions.resolve(cookieHeaders(fresh.headers));
+    if (!next) throw new Error('missing fresh session');
+    expect(next).toEqual({
+      member: deps.member,
+      sessionId: next.sessionId,
+      csrf: createHmac('sha256', secret).update(`csrf:${next.sessionId}`).digest('base64url'),
+      responseHeaders: expect.any(Headers),
+    });
+    expect(next.responseHeaders.getSetCookie()).toEqual([]);
     expect(trace.mock.calls).toEqual([]);
   } finally {
     trace.mockRestore();
@@ -251,4 +262,63 @@ test('resolve carries refreshed Set-Cookie headers from an authoritative sliding
     'openstudio_session',
     'openstudio_session_data',
   ]);
+});
+
+test('parallel wrong-password sign-ins admit only three checks and recover after the wait', async () => {
+  const deps = await signed();
+  const results = await Promise.all(
+    Array.from({ length: 20 }, (_, index) =>
+      deps.sessions.signIn({
+        email: index % 2 ? deps.member.email : deps.member.email.toUpperCase(),
+        password: 'wrong password',
+      }),
+    ),
+  );
+  expect(results).toEqual([
+    ...Array.from({ length: 3 }, (): SignInResult => ({ kind: 'mismatch' })),
+    ...Array.from({ length: 17 }, (): SignInResult => ({ kind: 'wait', retryAfterSeconds: 5 })),
+  ]);
+  expect(deps.backoff.check(deps.member.email)).toEqual({ kind: 'wait', retryAfterSeconds: 5 });
+  expect(await deps.sessions.signIn({ email: deps.member.email, password })).toEqual({
+    kind: 'wait',
+    retryAfterSeconds: 5,
+  });
+  deps.advance(5000);
+  expect(await deps.sessions.signIn({ email: deps.member.email, password })).toEqual({
+    kind: 'signed-in',
+    member: deps.member,
+    headers: expect.any(Headers),
+  });
+  expect(deps.backoff.check(deps.member.email)).toEqual({ kind: 'ok' });
+});
+
+test('restart bypasses copied cookie caches until the startup window ends', async () => {
+  const deps = await signed();
+  const restart = createSessions({ ...deps, secret, now: () => Date.now() });
+  deps.db.run('DELETE FROM "session"');
+  expect(await restart.resolve(deps.request)).toBeNull();
+  deps.advance(SESSION_CACHE_SECONDS * 1000);
+  const result = await restart.signIn({ email: deps.member.email, password });
+  if (result.kind !== 'signed-in') throw new Error('sign-in failed');
+  const request = cookieHeaders(result.headers);
+  const trace = spyOn(deps.db, 'prepare');
+  try {
+    for (let n = 0; n < 20; n++)
+      expect((await restart.resolve(request))?.member).toEqual(deps.member);
+    expect(trace.mock.calls).toEqual([]);
+  } finally {
+    trace.mockRestore();
+  }
+});
+
+test('access changes bypass a cache for the extra thirty-second clock margin', async () => {
+  const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
+  deps.advance(30_000);
+  const result = await deps.sessions.signIn({ email: deps.member.email, password });
+  if (result.kind !== 'signed-in') throw new Error('sign-in failed');
+  const request = cookieHeaders(result.headers);
+  deps.advance(-30_000);
+  removeMember(deps.db, deps.member.id, deps.sessions.accessChanged);
+  deps.advance(SESSION_CACHE_SECONDS * 1000);
+  expect(await deps.sessions.resolve(request)).toBeNull();
 });

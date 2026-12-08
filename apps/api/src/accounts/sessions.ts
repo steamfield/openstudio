@@ -47,7 +47,9 @@ export interface Sessions {
   accessChanged(userId: string): void;
 }
 
-/** Creates the session service; `secret` derives the CSRF values. */
+/** Creates the session service; `secret` derives the CSRF values.
+ * @param deps - The server dependencies; `now` must be wall-clock time because Better Auth uses Date.now.
+ */
 export function createSessions(deps: {
   auth: Auth;
   db: SqlDatabase;
@@ -55,14 +57,16 @@ export function createSessions(deps: {
   secret: string;
   now: () => number;
 }): Sessions {
+  const startedAt = deps.now();
+  const inFlight = new Map<string, number>();
   const changed = new Map<string, number>();
   const accessChanged = (userId: string) => {
     pruneChanged(changed, deps.now());
-    changed.set(userId, deps.now() + SESSION_CACHE_SECONDS * 1000);
+    changed.set(userId, deps.now() + (SESSION_CACHE_SECONDS + 30) * 1000);
   };
   return {
-    signIn: (input) => signIn(deps.auth, deps.backoff, input),
-    resolve: (headers) => resolve(deps, changed, headers),
+    signIn: (input) => signIn(deps.auth, deps.backoff, input, inFlight),
+    resolve: (headers) => resolve(deps, changed, headers, startedAt),
     async signOut(headers) {
       const current = await deps.auth.api.getSession({ headers, returnHeaders: true });
       const result = await deps.auth.api.signOut({ headers, returnHeaders: true });
@@ -74,34 +78,51 @@ export function createSessions(deps: {
   };
 }
 
-/** Checks credentials only after the email's wait has elapsed.
+/** Reserves password checks before awaiting verification and limits concurrent checks per email.
  * @throws Authentication, database and hashing errors other than credential mismatches.
  */
 async function signIn(
   auth: Auth,
   backoff: Backoff,
   input: { email: string; password: string },
+  inFlight: Map<string, number>,
 ): Promise<SignInResult> {
   const email = typeof input.email === 'string' ? input.email.toLowerCase() : '';
   const attempt = backoff.check(email);
   if (attempt.kind === 'wait') return attempt;
-  if (typeof input.password !== 'string') {
-    backoff.failed(email);
-    return { kind: 'mismatch' };
-  }
+  backoff.failed(email);
+  const active = inFlight.get(email) ?? 0;
+  const reserved = backoff.check(email);
+  if (active >= 3)
+    return reserved.kind === 'wait' ? reserved : { kind: 'wait', retryAfterSeconds: 5 };
+  if (typeof input.password !== 'string') return { kind: 'mismatch' };
+  inFlight.set(email, active + 1);
   try {
-    const { response, headers } = await auth.api.signInEmail({
-      body: { email, password: input.password },
-      returnHeaders: true,
-    });
-    backoff.succeeded(email);
+    return await checkCredentials(auth, backoff, { email, password: input.password });
+  } finally {
+    const remaining = (inFlight.get(email) ?? 1) - 1;
+    if (remaining) inFlight.set(email, remaining);
+    else inFlight.delete(email);
+  }
+}
+
+/** Clears provisional failures only after successful authentication.
+ * @throws Authentication, database and hashing errors other than credential mismatches.
+ */
+async function checkCredentials(
+  auth: Auth,
+  backoff: Backoff,
+  input: { email: string; password: string },
+): Promise<SignInResult> {
+  try {
+    const { response, headers } = await auth.api.signInEmail({ body: input, returnHeaders: true });
+    backoff.succeeded(input.email);
     return { kind: 'signed-in', member: sessionMember(response.user), headers };
   } catch (error) {
     if (
       error instanceof APIError &&
       (error.body?.code === 'INVALID_EMAIL_OR_PASSWORD' || error.body?.code === 'INVALID_EMAIL')
     ) {
-      backoff.failed(email);
       return { kind: 'mismatch' };
     }
     throw error;
@@ -115,10 +136,16 @@ async function resolve(
   deps: { auth: Auth; secret: string; now: () => number },
   changed: Map<string, number>,
   headers: Headers,
+  startedAt: number,
 ): Promise<SignedIn | null> {
   pruneChanged(changed, deps.now());
-  let result = await deps.auth.api.getSession({ headers, returnHeaders: true });
-  if (result.response && changed.has(result.response.user.id)) {
+  const startup = deps.now() < startedAt + SESSION_CACHE_SECONDS * 1000;
+  let result = await deps.auth.api.getSession({
+    headers,
+    query: { disableCookieCache: startup },
+    returnHeaders: true,
+  });
+  if (!startup && result.response && changed.has(result.response.user.id)) {
     result = await deps.auth.api.getSession({
       headers,
       query: { disableCookieCache: true },
