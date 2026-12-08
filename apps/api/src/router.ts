@@ -5,15 +5,20 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { RequestIdVariables } from 'hono/request-id';
+import type { SignedIn } from './accounts/sessions';
 import type { Member } from './accounts/types';
 import { BadRequestError, type Issue } from './errors';
 
 /**
- * Request variables: the request id, and the signed-in member in accounts mode (null in local and
- * shared-token modes, and before the accounts guard has run).
+ * Request variables include the signed-in member and browser session, or null outside accounts
+ * mode. The session check start time lets event registration detect concurrent revocations.
  */
 export type AppEnv = {
-  Variables: RequestIdVariables & { member: Member | null };
+  Variables: RequestIdVariables & {
+    member: Member | null;
+    session: SignedIn | null;
+    sessionStartedAt: number;
+  };
   Bindings: { remoteAddress?: string };
 };
 

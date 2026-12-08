@@ -5,20 +5,26 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import type { ServerTag } from '@openstudio/library/location';
 import { statusFor } from '@openstudio/library/wire';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import type { AccountsDeps } from './accounts/deps';
+import { accountsGuard } from './accounts/guard';
 import { accountFailure } from './accounts/http-errors';
+import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
+import { accountPages } from './pages';
 import { createPresence, type Presence } from './presence';
 import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
+import { accountRoutes } from './routes/accounts';
+import { adminRoutes } from './routes/admin';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
@@ -29,7 +35,7 @@ import { clientAddress, createTokenLimit, type TokenLimit } from './token-limit'
 
 /** Dependencies and deployment settings for one server. */
 export interface AppOptions {
-  /** `accounts` needs `accounts` and `site`; phase 2 lane a wires it. */
+  /** Accounts mode requires both `accounts` and `site`. */
   mode: 'local' | 'accounts';
   accounts?: AccountsDeps;
   folder: string;
@@ -52,48 +58,93 @@ export interface AppOptions {
   site?: Site;
 }
 
-/** Assembles guards and routes with one shared client budget. */
+/** Assembles guards and routes for browser sessions or shared-token clients.
+ * @throws When accounts mode is missing its accounts services or site.
+ */
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
+  const { accounts, streams } = accountServices(options);
   const limit = createTokenLimit(options.now ?? Date.now, ({ kind, address }) => {
     logger.warn(
       { remoteAddress: address },
       kind === 'wrong-token' ? 'wrong token' : 'wrong-token limit reached',
     );
   });
-  const expected = Buffer.from(options.token);
+  const expected = Buffer.from(accounts ? '' : options.token);
   const checkToken = (value: string | undefined): boolean => matchesToken(value, expected);
   const tokenRequired = Boolean(options.site || options.requireEditorToken);
   const presence = options.presence ?? createPresence(options.now ?? Date.now);
 
-  app.use(async (c, next) => {
-    c.set('member', null);
-    await next();
-  });
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
   app.use(securityHeaders());
   app.use(refusalLogger(logger, options.site));
   app.use(hostGuard(options.site));
-  if (options.site) app.use(limitGuard({ site: options.site, limit }));
-  app.use(originGuard(options.site));
-  app.use(
-    tokenGuard({
-      checkToken,
-      tokenRequired,
-      public: options.site ? { site: options.site, limit } : undefined,
-    }),
-  );
-  if (options.site)
-    app.use(signInGuard({ token: options.token, checkToken, site: options.site, limit }));
+  installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
   app.use(requestBodyLimit(options.maxBodyBytes));
 
-  mountResourceRoutes(app, options, { presence, logger, tokenRequired });
-  mountAssetRoutes(app, options, checkToken, limit);
+  const derivedOptions = { ...options, accounts };
+  mountResourceRoutes(app, derivedOptions, { presence, logger, tokenRequired, streams });
+  mountAssetRoutes(app, derivedOptions, checkToken, limit);
   installErrorHandlers(app, logger);
 
   return app;
+}
+
+/** Composes session cache invalidation and stream revocation for this server.
+ * @throws When accounts mode lacks its services or site.
+ */
+function accountServices(options: AppOptions) {
+  const deps = options.mode === 'accounts' ? options.accounts : undefined;
+  if (options.mode === 'accounts' && (!deps || !options.site))
+    throw new Error('Accounts mode needs accounts services and a site.');
+  if (!deps) return { accounts: undefined, streams: undefined };
+  const streams = createStreamRegistry();
+  const accessChanged = deps.sessions.accessChanged.bind(deps.sessions);
+  const sessions = {
+    ...deps.sessions,
+    accessChanged(userId: string) {
+      accessChanged(userId);
+      streams.closeMember(userId);
+    },
+  };
+  const accounts = { ...deps, sessions };
+  return { accounts, streams };
+}
+
+/** Installs either browser-session authentication or the existing token guards. */
+function installAuthentication(
+  app: App,
+  options: AppOptions,
+  dependencies: {
+    accounts: AccountsDeps | undefined;
+    checkToken: (value: string | undefined) => boolean;
+    tokenRequired: boolean;
+    limit: TokenLimit;
+  },
+): void {
+  const { accounts, checkToken, tokenRequired, limit } = dependencies;
+  if (!accounts && options.site) app.use(limitGuard({ site: options.site, limit }));
+  app.use(originGuard(options.site));
+  if (accounts) app.use(accountsGuard(accounts));
+  else {
+    app.use(async (c, next) => {
+      c.set('member', null);
+      c.set('session', null);
+      c.set('sessionStartedAt', 0);
+      await next();
+    });
+    app.use(
+      tokenGuard({
+        checkToken,
+        tokenRequired,
+        public: options.site ? { site: options.site, limit } : undefined,
+      }),
+    );
+    if (options.site)
+      app.use(signInGuard({ token: options.token, checkToken, site: options.site, limit }));
+  }
 }
 
 /** Warns once per client for host and API refusals. */
@@ -102,6 +153,7 @@ function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     await next();
     const status = c.res.status;
+    if (status === 403 && c.res.headers.get('content-type')?.includes('application/json')) return;
     if (status !== 421 && status !== 403) return;
     const address = clientAddress(c, site);
     if (warned.has(address)) return;
@@ -114,6 +166,7 @@ function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   };
 }
 
+/** Limits request bodies before resource handlers read them. */
 function requestBodyLimit(maxBodyBytes?: number): MiddlewareHandler<AppEnv> {
   return bodyLimit({
     maxSize: maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
@@ -124,19 +177,32 @@ function requestBodyLimit(maxBodyBytes?: number): MiddlewareHandler<AppEnv> {
   });
 }
 
+/** Mounts resources with the deployment authentication policy. */
 function mountResourceRoutes(
   app: App,
   options: AppOptions,
-  dependencies: { presence: Presence; logger: Logger; tokenRequired: boolean },
+  dependencies: {
+    presence: Presence;
+    logger: Logger;
+    tokenRequired: boolean;
+    streams?: StreamRegistry;
+  },
 ): void {
   const { presence, logger, tokenRequired } = dependencies;
   app.route('/', healthRoutes(options.version));
   app.route(
     '/_studio/v1',
-    chartRoutes(options.store, { now: options.now ?? Date.now, requireRevision: false }),
+    chartRoutes(options.store, {
+      now: options.now ?? Date.now,
+      requireRevision: options.mode === 'accounts',
+    }),
   );
   app.route('/_studio/v1', presenceRoutes(presence));
-  mountEventRoutes(app, options, presence);
+  mountEventRoutes(app, options, presence, dependencies.streams);
+  if (options.mode === 'accounts' && options.accounts) {
+    app.route('/_studio/v1', accountRoutes(options.accounts));
+    app.route('/_studio/v1', adminRoutes(options.accounts));
+  }
   if (options.mcp)
     app.route(
       '/mcp',
@@ -147,12 +213,18 @@ function mountResourceRoutes(
         requestOpen: presence.requestOpen,
         store: options.store,
         logger,
-        token: tokenRequired ? options.token : null,
+        token: options.mode !== 'accounts' && tokenRequired ? options.token : null,
       }),
     );
 }
 
-function mountEventRoutes(app: App, options: AppOptions, presence: Presence): void {
+/** Connects chart, presence and access-change notifications to event streams. */
+function mountEventRoutes(
+  app: App,
+  options: AppOptions,
+  presence: Presence,
+  streams?: StreamRegistry,
+): void {
   const subscribeStore = options.store.subscribe?.bind(options.store);
   if (subscribeStore)
     app.route(
@@ -171,33 +243,54 @@ function mountEventRoutes(app: App, options: AppOptions, presence: Presence): vo
         {
           ...options.events,
           heartbeatMs: 20_000,
+          streams,
         },
       ),
     );
 }
 
+/** Mounts account pages ahead of assets with request-specific editor settings. */
 function mountAssetRoutes(
   app: App,
   options: AppOptions,
   checkToken: (value: string | undefined) => boolean,
   limit: TokenLimit,
 ): void {
-  const assets = assetRoutes(options.assets, {
-    token: options.token,
-    folder: options.folderLabel ?? options.folder,
-    version: options.version,
-  });
+  const tag: ServerTag | ((c: Context<AppEnv>) => ServerTag) =
+    options.mode === 'accounts'
+      ? (c) => {
+          const session = c.get('session');
+          if (!session || !options.site) throw new AppError('internal');
+          return {
+            token: session.csrf,
+            folder: options.site.host,
+            version: options.version,
+            mode: 'accounts',
+          };
+        }
+      : {
+          token: options.token,
+          folder: options.folderLabel ?? options.folder,
+          version: options.version,
+        };
+  const assets = assetRoutes(options.assets, tag);
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
     info: { title: 'OpenStudio local API', version: options.version },
   });
 
-  if (options.site)
+  if (options.mode === 'accounts' && options.accounts) {
+    app.route('/', accountPages(options.accounts));
+    // Unimplemented or unknown account pages must never fall through to the editor.
+    for (const path of ['/setup', '/sign-in', '/invite/*', '/reset/*'])
+      app.all(path, (c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
+  } else if (options.site)
     app.route('/', signInRoutes({ token: options.token, checkToken, site: options.site, limit }));
   app.route('/', assets);
 }
 
+/** Renders typed refusals and logs unexpected failures. */
 function installErrorHandlers(app: App, logger: Logger): void {
   // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
   app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
@@ -217,6 +310,7 @@ function installErrorHandlers(app: App, logger: Logger): void {
   });
 }
 
+/** Logs diagnostic classes and frames without secret error messages. */
 function logUnhandledError(logger: Logger, error: Error, requestId: string): void {
   // Error and cause messages may hold secrets; log only their classes, the cause code and stack frames.
   const cause = error.cause instanceof Error ? error.cause : undefined;

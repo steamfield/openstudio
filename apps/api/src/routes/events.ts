@@ -1,17 +1,22 @@
+/** Streams chart and member-scoped presence events until disconnect or access revocation. */
 import { createRoute, z } from '@hono/zod-openapi';
 import { type ChartEvent, formatChartEvent, HEARTBEAT } from '@openstudio/library/events';
 import { streamSSE } from 'hono/streaming';
+import type { StreamRegistry } from '../accounts/streams';
 import { errorResponse } from '../errors';
 import { createRouter } from '../router';
 
+/** The chart and presence notifications a stream subscribes to. */
 export interface ChartEventSource {
   /** `member` is the stream's signed-in member, or null in local and shared-token modes. */
   subscribe(listener: (event: ChartEvent) => void, member: string | null): () => void;
 }
 
+/** Stream heartbeat, server shutdown and optional accounts registrations. */
 export interface EventOptions {
   heartbeatMs: number;
   signal?: AbortSignal;
+  streams?: StreamRegistry;
 }
 
 const events = createRoute({
@@ -30,6 +35,7 @@ const events = createRoute({
   },
 });
 
+/** Builds the events route with cleanup on disconnect, shutdown and member revocation. */
 export function eventRoutes(source: ChartEventSource, options: EventOptions) {
   return createRouter().openapi(events, (c) =>
     streamSSE(c, async (stream) => {
@@ -50,14 +56,26 @@ export function eventRoutes(source: ChartEventSource, options: EventOptions) {
         c.get('member')?.id ?? null,
       );
       const timer = setInterval(() => write(HEARTBEAT), options.heartbeatMs);
+      let unregister = () => {};
       const finish = () => {
         if (ended) return;
         ended = true;
         unsubscribe();
+        unregister();
         clearInterval(timer);
         options.signal?.removeEventListener('abort', finish);
         resolveDone();
       };
+      const session = c.get('session');
+      if (session)
+        unregister =
+          options.streams?.register(
+            session.member.id,
+            session.sessionId,
+            finish,
+            c.get('sessionStartedAt'),
+          ) ?? unregister;
+      if (ended) return;
       stream.onAbort(finish);
       options.signal?.addEventListener('abort', finish, { once: true });
       write(HEARTBEAT);
