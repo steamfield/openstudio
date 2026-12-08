@@ -1,0 +1,25 @@
+{
+  "name": "@openstudio/geography",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./test/*": "./test/*.ts"
+  },
+  "dependencies": {
+    "@openstudio/core": "workspace:*",
+    "@opendata-ai/openchart-core": "catalog:",
+    "topojson-client": "catalog:",
+    "us-atlas": "catalog:",
+    "world-atlas": "catalog:"
+  },
+  "devDependencies": {
+    "@opendata-ai/openchart-engine": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:",
+    "@types/node": "catalog:",
+    "@types/topojson-client": "catalog:",
+    "@types/topojson-specification": "catalog:",
+    "vitest": "catalog:"
+  }
+}

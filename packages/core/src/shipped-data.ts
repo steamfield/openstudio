@@ -26,6 +26,11 @@ export interface ShippedData {
   withheld: string[];
   /** The "Get the data" table, or null when it is off. */
   getTheData: { columns: string[]; rows: DataRow[] } | null;
+  /**
+   * Each shipped row's matched feature id, parallel to `rows`. Present only for a map keyed on
+   * `Region id`.
+   */
+  regionKeys?: (string | null)[];
 }
 
 const ANGULAR_MARKS = new Set(['arc', 'waffle', 'parliament']);
