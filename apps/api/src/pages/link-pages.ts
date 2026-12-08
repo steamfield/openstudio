@@ -1,0 +1,188 @@
+/** Invite acceptance and password reset pages with single-use, recoverable link consumption. */
+import type { Context } from 'hono';
+import type { AccountsDeps } from '../accounts/deps';
+import { AccountInputError, checkName, checkPassword } from '../accounts/input';
+import {
+  consumeLink,
+  type Link,
+  LinkUnusableError,
+  readLink,
+  releaseLink,
+} from '../accounts/links';
+import { workspaceName } from '../accounts/setup';
+import type { Role } from '../accounts/types';
+import {
+  createMember,
+  EmailTakenError,
+  findMember,
+  MemberNotFoundError,
+  setPassword,
+} from '../accounts/users';
+import { type Fields, passwordSignIn } from './credentials';
+import { document, escapeHtml, type FormState, field, formMessage } from './document';
+
+/** The validated identity carried by a live invite or reset link. */
+interface LinkIdentity {
+  email: string;
+  role: Role;
+  userId: string;
+  inviter: string;
+}
+
+/** Reads a link's current identity without reserving or consuming it.
+ * @throws Database errors when the link or member cannot be read.
+ */
+function identity(deps: AccountsDeps, kind: Link['kind'], code: string): LinkIdentity | null {
+  const link = readLink(deps.db, kind, code, deps.clock.now());
+  if (!link) return null;
+  if (kind === 'invite') {
+    if (!link.email || (link.role !== 'admin' && link.role !== 'member')) return null;
+    const inviter = link.createdBy ? findMember(deps.db, link.createdBy)?.name : null;
+    return { email: link.email, role: link.role, userId: '', inviter: inviter ?? 'An admin' };
+  }
+  const member = link.userId ? findMember(deps.db, link.userId) : null;
+  return member ? { email: member.email, role: member.role, userId: member.id, inviter: '' } : null;
+}
+
+/** Shows an expired, used or unknown invite or reset link. */
+function unusablePage(
+  c: Context,
+  deps: AccountsDeps,
+  kind: Link['kind'],
+  state: FormState = {},
+): Response {
+  const { issue, status = 410 } = state;
+  const lifetime =
+    kind === 'invite'
+      ? 'Invite links work once, for 7 days.'
+      : 'Reset links work once, for 1 hour.';
+  return document(c, deps, `This ${kind} link can't be used`, {
+    content: `${formMessage(issue)}<p>It was already used, or it expired. ${lifetime}</p><p>Ask an admin for a new link</p><a href="/sign-in">Sign in</a>`,
+    status,
+  });
+}
+
+/** Shows a live link's form or the corresponding unusable page, without consuming it.
+ * @throws Database errors when the link, workspace or members cannot be read.
+ */
+export function linkPage(
+  c: Context,
+  deps: AccountsDeps,
+  target: { kind: Link['kind']; code: string },
+  state: FormState = {},
+): Response {
+  const { kind, code } = target;
+  const current = identity(deps, kind, code);
+  if (!current)
+    return unusablePage(c, deps, kind, { ...state, status: state.status === 429 ? 429 : 410 });
+  return livePage(c, deps, { kind, code, current }, state);
+}
+
+/** Renders a validated link's form with its fixed email and role.
+ * @throws Database errors when the workspace cannot be read.
+ */
+function livePage(
+  c: Context,
+  deps: AccountsDeps,
+  target: { kind: Link['kind']; code: string; current: LinkIdentity },
+  state: FormState,
+): Response {
+  const { kind, code, current } = target;
+  const { values = {}, issue, status = 200 } = state;
+  const workspace = workspaceName(deps.db) ?? 'OpenStudio';
+  const email = escapeHtml(current.email);
+  const title = kind === 'invite' ? `Join ${workspace}` : 'Choose a new password';
+  const introduction =
+    kind === 'invite'
+      ? `<p>${escapeHtml(current.inviter)} invited ${email} to OpenStudio on ${escapeHtml(deps.site.host)}, as ${current.role === 'admin' ? 'an admin' : 'a member'}.</p>`
+      : `<p>For ${email} on ${escapeHtml(workspace)}. You were signed out everywhere when this link was made.</p>`;
+  const name =
+    kind === 'invite'
+      ? field(
+          'name',
+          'Your name',
+          { type: 'text', autocomplete: 'name', value: values.name },
+          issue,
+        )
+      : '';
+  const hint =
+    kind === 'invite'
+      ? `At least 12 characters. You sign in with ${email} and this password.`
+      : 'At least 12 characters.';
+  return document(c, deps, title, {
+    content: `${introduction}${formMessage(issue)}<form method="post" action="/${kind}/${escapeHtml(code)}">${name}${field('password', kind === 'reset' ? 'New password' : 'Password', { type: 'password', autocomplete: 'new-password' }, issue)}<p>${hint}</p><button type="submit">${kind === 'invite' ? 'Join workspace' : 'Set password'}</button></form>`,
+    status,
+  });
+}
+
+/** Validates before consuming, then creates the invited member or changes the reset password.
+ * @throws Authentication, hashing and database errors after releasing a consumed link on failure.
+ */
+export async function postLink(
+  c: Context,
+  deps: AccountsDeps,
+  target: { kind: Link['kind']; code: string },
+  values: Fields,
+): Promise<Response> {
+  const { kind, code } = target;
+  const current = identity(deps, kind, code);
+  if (!current) return unusablePage(c, deps, kind);
+  try {
+    if (kind === 'invite') checkName(values.name ?? '');
+    checkPassword(values.password ?? '');
+  } catch (error) {
+    if (!(error instanceof AccountInputError)) throw error;
+    return livePage(c, deps, { kind, code, current }, { values, issue: error, status: 400 });
+  }
+  let consumed: Link;
+  try {
+    consumed = consumeLink(deps.db, kind, code, deps.clock.now());
+  } catch (error) {
+    if (error instanceof LinkUnusableError) return unusablePage(c, deps, kind);
+    throw error;
+  }
+  return finishLink(c, deps, { kind, code, current, consumed }, values);
+}
+
+/** Recovers a consumed link on a failed account write and propagates unexpected failures.
+ * @throws Authentication, hashing and database errors that prevent the account write or sign-in.
+ */
+async function finishLink(
+  c: Context,
+  deps: AccountsDeps,
+  target: { kind: Link['kind']; code: string; current: LinkIdentity; consumed: Link },
+  values: Fields,
+): Promise<Response> {
+  const { kind, code, current, consumed } = target;
+  try {
+    if (kind === 'invite') {
+      await createMember(deps.auth, {
+        name: values.name ?? '',
+        email: current.email,
+        role: current.role,
+        password: values.password ?? '',
+      });
+    } else {
+      await setPassword(
+        { db: deps.db, auth: deps.auth, accessChanged: deps.sessions.accessChanged },
+        current.userId,
+        values.password ?? '',
+      );
+      return await passwordSignIn(c, deps, {
+        email: current.email,
+        password: values.password ?? '',
+      });
+    }
+  } catch (error) {
+    releaseLink(deps.db, consumed.id);
+    if (
+      error instanceof AccountInputError ||
+      error instanceof EmailTakenError ||
+      error instanceof MemberNotFoundError
+    ) {
+      return livePage(c, deps, { kind, code, current }, { values, issue: error, status: 400 });
+    }
+    throw error;
+  }
+  return passwordSignIn(c, deps, { email: current.email, password: values.password ?? '' });
+}
