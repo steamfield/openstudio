@@ -16,8 +16,6 @@ export function loadedGeography(_id: BundledGeographyId): LoadedGeography | unde
 
 /**
  * The set `id`, loaded once and then remembered for `loadedGeography`.
- * @throws {ProjectFormatError} "That geography is not available yet." for a set this version
- * does not load, as `loadGeography` refuses it.
  * @throws {Error} When the set's module fails to load; the next call tries again.
  */
 export function ensureGeography(_id: BundledGeographyId): Promise<LoadedGeography> {
