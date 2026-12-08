@@ -912,7 +912,7 @@ Landing (after both lanes merge; the orchestrator, because phase 7 lane a owns `
   3. Preconditions: `If-Match: "0"` on a missing theme is 412 with `current: null`; `If-None-Match: *` on an existing theme is 412 with its meta; both headers is 400; `If-Match: "x"` is 400; no header overwrites.
   4. Assets: the POST answers the SHA-256 of the bytes; the GET returns the exact bytes with the content type and cache headers; `MAX_FONT_BYTES + 1` bytes is 413; an empty body is 400; `GET /theme-assets/abc` is 404 `theme_asset_missing` with `assetIds: ['abc']`.
   5. Guard: no cookie is 401 `signed_out` on `GET /themes`; a PUT without CSRF is 403 `csrf`; Bea (member) can put a theme and set the default, and Ada reads both.
-  6. Local mode (`testApp()`) answers 404 for `/_studio/v1/themes`, and `/openapi.json` in accounts mode lists all seven operation ids.
+  6. Local mode (`testApp()`) answers 404 for `/_studio/v1/themes`, and `/openapi.json` in accounts mode lists all eight operation ids.
   7. `http-theme-store.test.ts` (library Vitest, fake fetch, the requests it received asserted in order):
      - a 403 `{ error: { code: 'csrf' } }` on `put` refreshes and retries once;
      - a 401 throws `SignedOutError`;
@@ -1678,6 +1678,8 @@ Its browser tests run on `accountsServer()`, with the org key pointed at a fake 
 - 2026-12-08: the user approved the boards (artifact version 1796752617-5983, after the comment round: weekly dollar limits, cost-first usage, the searchable model picker, member search). Phases 4 and 9 are no longer held.
 
 ## Follow-ups
+
+- Flaky on main: `apps/site/src/components/landing/themes/themes-carousel.browser.test.tsx` "holds while keyboard focus is inside it" failed once in the phase 3 gate on macOS while four Codex runs loaded the machine (hover took 900 ms, the carousel moved on); it passed 5 of 5 on the Linux host and in `rr vitest-ci`. Needs the flaky-test procedure in `.claude/rules/testing.md`.
 
 - Sign-out and session expiry don't close that session's events stream; it ends when the tab disconnects (lane 2/a review). The registry already receives `sessionId`, so a `closeSession` called from `Sessions.signOut`'s caller would close it.
 - OIDC sign-in and SMTP (RFC 12 phase 6) are out of this run by decision 2026-12-08 and tracked as their own Phase 2 row in plans/README.md. Accounts mode keeps Better Auth so its OIDC support can be added there without replacing sessions.
