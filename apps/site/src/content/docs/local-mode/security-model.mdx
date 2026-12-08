@@ -1,0 +1,66 @@
+---
+title: Security model
+description: Understand the local server's loopback, token, origin and file protections.
+section: local-mode
+order: 2
+updated: 2026-12-06
+---
+
+Local mode serves your chart folder to programs on this computer. Its guards stop other websites from using that server through your browser. It is designed for one trusted author, with an optional token for shared machines.
+
+## Keep it on this computer
+
+The native server binds `127.0.0.1`. It refuses other bind addresses with “Local mode listens on this computer only. Use --host 127.0.0.1.”
+
+Every request must have a Host of `127.0.0.1`, `localhost` or `[::1]`, optionally with a valid port. Other hosts get HTTP 421 with an empty body. This blocks DNS rebinding, where an outside website's hostname starts resolving to your computer. Editor page requests to `localhost` or `[::1]` redirect to `127.0.0.1`, keeping browser storage and chart locks on one origin.
+
+Docker binds `0.0.0.0` inside its container, with `OPENSTUDIO_DOCKER=1`. Publish it with `-p 127.0.0.1:6170:6170` to keep the host port private. The Host guard still applies.
+
+With a public URL (`--public-url` or `OPENSTUDIO_PUBLIC_URL`), the Host guard accepts that one host in place of the loopback names, and token mode is on. [Run it with Docker](/docs/self-hosting/docker/) covers that setup and the limits of its one shared token.
+
+## Check browser requests
+
+The editor sends `X-OpenStudio-Token` on `/_studio` API requests. The health probe at `/_studio/v1/health` is public. A state-changing API request also needs an Origin equal to `http://` plus its Host header. The token and Origin checks protect against cross-site request forgery, where a website tries to change your charts through your browser.
+
+The server strips CORS response headers and returns 405 for OPTIONS. Other origins cannot use browser cross-origin API access.
+
+## Use a token for the editor and agents
+
+With `--token`, open the terminal's token link. A valid token sets an HttpOnly, SameSite=Strict session cookie and redirects to a URL without the token. Later page requests need that cookie. Without it, the page returns 401 and says “Open the link the terminal printed to use OpenStudio.” The cookie name includes the host port, though browsers send cookies by host rather than port.
+
+The token persists in `.openstudio/token`, with file permissions restricted to its owner. It is one shared secret, not an account. Anyone who can read it can connect.
+
+MCP at `/mcp` uses `Authorization: Bearer <token>` when `--token` is on. Native local mode also allows MCP without the flag; Docker disables MCP outside token mode, which `--token`, `OPENSTUDIO_TOKEN` or a public URL turns on. MCP refuses an Origin that differs from its own, but permits non-browser clients that omit Origin. MCP POST requests need `Content-Type: application/json`.
+
+## Keep file access inside the folder
+
+Startup resolves the chart folder's real path. Chart ids must pass the shared id validation before file access; chart filenames are built from those ids inside `charts/`. Chart reads use `O_NOFOLLOW`, so a linked chart file isn't read through its symlink. Temporary replacements are staged in `.openstudio/tmp/` on the same filesystem and renamed into place.
+
+## Response headers
+
+| Header | Value | Purpose |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | Prevent content-type guessing. |
+| `Referrer-Policy` | `no-referrer` | Keep local URLs out of referrers. |
+| `Cross-Origin-Resource-Policy` | `same-origin` | Restrict cross-origin resource use. |
+| `Content-Security-Policy` | `frame-ancestors 'none'` | Refuse framing, including by this origin. |
+
+The built editor also has a script policy in its HTML. With `--token`, editor responses use `Cache-Control: no-store`.
+
+## If something goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| HTTP 403 with an empty body | Token or Origin check failed | Use the terminal's editor link, or the bearer token for MCP. |
+| HTTP 415 on an MCP POST | The content type isn't JSON | Configure a Streamable HTTP MCP client. |
+
+## Next
+
+- [Connect an agent](/docs/agents/connect-an-agent/)
+- [Configuration reference](/docs/configuration/reference/)
+
+## What this doesn't protect against
+
+Anyone with a shell and permission to read your chart folder can read charts and the token. An agent you authorize can change charts. These guards don't isolate programs running as your user.
+
+Publishing the host port on `0.0.0.0` makes it reachable from the network. A non-browser client can supply a loopback Host header, so the Host check cannot make that safe. Keep the host-side binding on `127.0.0.1`.

@@ -4,7 +4,7 @@ description: A free, open-source chart and table editor for newsroom graphics de
 published: 2026-12-03
 author: Riley Hilliard
 tags: [releases, newsrooms]
-related: [get-started/introduction, editor/publish-and-embed, local-mode/overview, agents/working-with-an-agent]
+related: [get-started/what-openstudio-is, share/embed-on-your-site, local-mode/overview, agents/connect-an-agent]
 ---
 
 OpenStudio is a chart and table editor for newsroom graphics desks. It's free and open source under the Apache-2.0 license, and you can [open the editor](/app/) now without an account. You import a spreadsheet, pick a chart, click any part of it to change it, and download a PNG, an SVG or an embed folder that you host on your own site.
@@ -25,13 +25,13 @@ Tables get per-column controls. A column can show its values as bars, a heatmap,
 
 A theme holds a desk's house style: palette, fonts, logo, dark mode and the locale for numbers and dates. Four themes come built in, and the theme editor makes new ones, flags palette colors that are too similar or too low in contrast, and can apply a theme to every chart at once. A theme exports as a `.theme.json` file with its fonts inside, so the rest of the desk can import the same one.
 
-The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes. The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Publish and embed](/docs/editor/publish-and-embed/) has the details.
+The Publish step exports images as PNG, SVG, JPG or WebP, at the chart's own size or at Phone, Tablet, Desktop, social card or square sizes. The embed is a zip of one folder holding the page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server, paste the responsive or iframe code into the story, and it runs with no OpenStudio server behind it. Only the columns the chart uses go into the folder, and the Publish step lists them before you download. [Embed it on your site](/docs/share/embed-on-your-site/) has the details.
 
 ## The assistant and your own agents
 
 The assistant sits beside the chart and changes it when you ask, for example to shade 2020 to 2021 and label the range "Pandemic". It runs on your own key from OpenRouter, OpenAI, Anthropic or Google Gemini, or on any OpenAI-compatible endpoint. The key stays in your browser for the session unless you choose to remember it, and it goes only to that provider. By default the model sees the chart's settings and a summary of its columns (names, types, ranges and some category values); your rows go to it only if you turn on "Send rows for this chart". Each change it makes is an Undo step that starts with "Assistant:".
 
-Local mode runs the editor on your own computer and saves each chart as a `.studio.json` file in a folder you choose, so you can keep charts in git or back up the folder. It also serves an MCP endpoint (MCP is the protocol AI agents use to call outside tools), so Claude Code or another MCP client can make and change charts with the same operations. Each change appears in your open editor as an Undo step named for the client that made it. [Local mode](/docs/local-mode/overview/) and [Working with an agent](/docs/agents/working-with-an-agent/) cover the setup. There's no packaged build yet, so for now local mode runs from a checkout of the [repository](https://github.com/steamfield/openstudio).
+Local mode runs the editor on your own computer and saves each chart as a `.studio.json` file in a folder you choose, so you can keep charts in git or back up the folder. It also serves an MCP endpoint (MCP is the protocol AI agents use to call outside tools), so Claude Code or another MCP client can make and change charts with the same operations. Each change appears in your open editor as an Undo step named for the client that made it. [Local mode](/docs/local-mode/overview/) and [Working with an agent](/docs/agents/connect-an-agent/) cover the setup. There's no packaged build yet, so for now local mode runs from a checkout of the [repository](https://github.com/steamfield/openstudio).
 
 ## Where your charts are saved
 
@@ -43,4 +43,4 @@ Hosted publishing is the biggest gap. An embed is a folder you upload, and corre
 
 The editor needs a laptop-sized screen or wider, though the charts and embeds it makes work at phone width.
 
-If you work on a graphics desk, [make your first chart](/docs/get-started/your-first-chart/) and tell me where it falls short in a [GitHub issue](https://github.com/steamfield/openstudio/issues).
+If you work on a graphics desk, [make your first chart](/docs/get-started/make-your-first-chart/) and tell me where it falls short in a [GitHub issue](https://github.com/steamfield/openstudio/issues).

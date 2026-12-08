@@ -19,6 +19,14 @@ describe('docSchema', () => {
     expect(docSchema.parse(withoutOrder).order).toBe(100);
   });
 
+  it('reads an optional updated date', () => {
+    expect(docSchema.parse(valid).updated).toBeUndefined();
+    expect(docSchema.parse({ ...valid, updated: '2026-12-01' }).updated).toEqual(
+      new Date('2026-12-01'),
+    );
+    expect(docSchema.safeParse({ ...valid, updated: 'last Tuesday' }).success).toBe(false);
+  });
+
   it('rejects a description over 160 characters', () => {
     expect(docSchema.safeParse({ ...valid, description: 'x'.repeat(161) }).success).toBe(false);
   });

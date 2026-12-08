@@ -1,0 +1,43 @@
+/*
+ * The stage a landing demo draws its live chart or table on, and the
+ * build-time stills that stand in for it until it draws (refine, annotate and
+ * tables). The server renders two stills, one at the phone's width and one at
+ * the desktop's; only the one for the viewport shows, so a phone reads text at
+ * its real size. The still note under them (still-note.css) shows without
+ * JavaScript and after a failed draw.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .demo-stage {
+    @apply relative min-w-0;
+  }
+
+  /* Until the live chart has drawn, it lays out out of sight behind the still. */
+  .demo-live:not([data-drawn]) {
+    @apply invisible absolute top-0 left-0;
+  }
+
+  /* At its drawn size where there is room, so its text matches the live chart's; narrower where not. */
+  .demo-fallback svg {
+    @apply block h-(--demo-still-height,auto)! max-w-full;
+  }
+
+  .demo-fallback [data-still="wide"] {
+    @apply hidden;
+  }
+
+  @media (min-width: 40rem) {
+    .demo-fallback [data-still="wide"] {
+      @apply block;
+    }
+
+    .demo-fallback [data-still="narrow"] {
+      @apply hidden;
+    }
+  }
+
+  .demo-stage .still-note {
+    @apply mt-3;
+  }
+}

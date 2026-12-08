@@ -2,23 +2,29 @@
  * The tables demo in Chromium, with the real table drawn by OpenChart through
  * `mountVisualization`, and OpenChart's own search and sorting. Reduced motion
  * leaves the island to the reader as it loads; a coarse pointer runs the
- * player's beats through Play at the page's own pace.
+ * player's beats automatically at the page's own pace.
  */
+
+import '../../../styles/global.css';
+import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { TABLES_SCRIPT } from '../../../landing/tables';
-import { staticSvg } from '../../../lib/studio-demo';
+import { COARSE_POINTER_QUERY, demoStills } from '../../../demo';
 import {
   browserMatches,
+  holdClock,
+  playUntil,
   preferReducedMotion,
+  recordBarCaptions,
   region,
+  rowsOf,
   walkScript,
-} from '../../../test/landing-demo';
-import { scriptTargets } from '../../../test/script-targets';
-import { COARSE_POINTER_QUERY } from '../../shared/demo-pointer';
-import { demoStills } from '../../shared/demo-stills';
+} from '../../../demo/test/landing-demo';
+import { scriptTargets } from '../../../demo/test/script-targets';
+import { TABLES_SCRIPT } from '../../../landing/tables';
+import { staticSvg } from '../../../lib/studio-demo';
 import { TablesDemo } from './TablesDemo';
 import { END_PROJECT } from './table-states';
 
@@ -50,21 +56,6 @@ function Island({ label }: { label: string }) {
   );
 }
 
-/** The live table's body rows, each as its cells' text. */
-function rowsOf(island: Locator): string[][] {
-  return island
-    .getByRole('row')
-    .elements()
-    .map((row) =>
-      page
-        .elementLocator(row)
-        .getByRole('gridcell')
-        .elements()
-        .map((cell) => cell.textContent ?? ''),
-    )
-    .filter((cells) => cells.length > 0);
-}
-
 /** The build-time still `width` wide, as the server renders it. */
 function stillSvg(width: number): Element {
   const svg = staticSvg(END_PROJECT, { width, idPrefix: `tables-check-${width}` });
@@ -94,6 +85,7 @@ function sortButton(island: Locator, label: string): Locator {
 
 afterEach(async () => {
   await page.viewport(1280, 900);
+  window.scrollTo(0, 0);
 });
 
 function sortHeader(island: Locator): Locator {
@@ -101,6 +93,205 @@ function sortHeader(island: Locator): Locator {
 }
 
 describe('the tables demo', () => {
+  it('docks the sole demo control inside the table stage on phones and returns it below on desktop', async () => {
+    await page.viewport(375, 812);
+    holdClock();
+    await render(<Island label="Dock" />);
+    const island = region('Dock');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    await expect.element(island.getByRole('grid')).toBeVisible();
+    const stage = bar.element().parentElement;
+    expect(stage?.contains(island.getByRole('grid').element())).toBe(true);
+    expect(island.getByRole('button', { name: /^(Pause|Play|Replay) demo$/ }).elements()).toEqual([
+      bar.getByRole('button', { name: /^(Pause|Play|Replay) demo$/ }).element(),
+    ]);
+    await page.viewport(1280, 900);
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    expect(stage?.contains(island.getByRole('button', { name: 'Replay demo' }).element())).toBe(
+      false,
+    );
+  });
+
+  it('shows every search prefix and both sort captions without moving the stage, then clears the bar', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(<Island label="Captions" />);
+    const island = region('Captions');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    const stage = bar.element().parentElement;
+    if (!stage) throw new Error('The bar has no stage.');
+    const offsets: number[] = [];
+    const recordOffset = () =>
+      offsets.push(
+        stage.getBoundingClientRect().top - island.element().getBoundingClientRect().top,
+      );
+    recordOffset();
+    const observer = new MutationObserver(recordOffset);
+    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
+    const recording = recordBarCaptions(bar);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return rowsOf(island);
+      })
+      .toEqual([ROW.gas, ROW.coal, ROW.oil]);
+    await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'ascending');
+    await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    recording.stop();
+    observer.disconnect();
+    // The header is pressed twice, while the bar shows the same chip throughout.
+    expect(recording.captions()).toEqual([
+      '',
+      'Search',
+      'Search f',
+      'Search fo',
+      'Search fos',
+      'Search foss',
+      'Search fossi',
+      'Search fossil',
+      'Sort by 2024',
+      '',
+    ]);
+    expect([...new Set(offsets)]).toEqual([0]);
+    expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
+    await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'descending');
+    await userEvent.click(island.getByRole('button', { name: 'Replay demo' }));
+    await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    expect(island.getByRole('grid').elements()).toHaveLength(1);
+    expect(island.getByRole('group', { name: 'Demo controls' }).elements()).toHaveLength(1);
+    expect(bar.element().parentElement?.contains(island.getByRole('grid').element())).toBe(true);
+    expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
+  });
+
+  it('keeps the phone bar at the viewport bottom with a touch-sized control and no page overflow', async () => {
+    const input = cdp();
+    await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    onTestFinished(async () => {
+      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+    await page.viewport(360, 640);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <>
+        <div style={{ height: 1400 }} />
+        <Island label="Phone" />
+        <div style={{ height: 800 }} />
+      </>,
+    );
+    const island = region('Phone');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeVisible();
+    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    const recording = recordBarCaptions(bar);
+    onTestFinished(() => recording.stop());
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    const grid = island.getByRole('grid').element();
+    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 400);
+    const measure = () => {
+      expect(Math.round(bar.element().getBoundingClientRect().bottom)).toBe(640);
+      expect(island.getByRole('grid').element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        0,
+      );
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+      expect(
+        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(44);
+    };
+    for (const caption of ['Search fossil', 'Sort by 2024']) {
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(25);
+          return recording.captions().at(-1);
+        })
+        .toBe(caption);
+      measure();
+    }
+  });
+
+  it('waits until the table stage is half visible before playing', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <>
+        <div style={{ height: 1400 }} />
+        <Island label="Visibility" />
+        <div style={{ height: 1000 }} />
+      </>,
+    );
+    const island = region('Visibility');
+    const bar = island.getByRole('group', { name: 'Demo controls' });
+    await expect.element(bar).toBeInTheDocument();
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    const grid = island.getByRole('grid').element();
+    window.scrollTo(0, grid.getBoundingClientRect().bottom + window.scrollY - 10);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(rowsOf(island)).toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    await expect.element(bar).toBeVisible();
+    window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 100);
+    await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    expect(rowsOf(island)).toEqual(FOSSIL_BY_2024);
+  });
+
+  it('finishes the run when the viewport crosses the docking breakpoint', async () => {
+    await page.viewport(375, 812);
+    browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
+    await render(
+      <>
+        <div style={{ height: 1400 }} />
+        <Island label="Resize" />
+        <div style={{ height: 800 }} />
+      </>,
+    );
+    const island = region('Resize');
+    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+    const recording = recordBarCaptions(island.getByRole('group', { name: 'Demo controls' }));
+    onTestFinished(() => recording.stop());
+    await expect
+      .poll(() => rowsOf(island))
+      .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
+    // The arrow presses the search box, so the box has to be on screen with the grid.
+    const search = island.getByRole('searchbox', { name: 'Search table' }).element();
+    window.scrollTo(0, search.getBoundingClientRect().top + window.scrollY - 100);
+    // One short step per frame, so the pause lands while the search is still being typed.
+    await expect
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(10);
+          await new Promise(requestAnimationFrame);
+          return recording.captions().includes('Search fo');
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
+    expect(recording.captions().at(-1)).toBe('Search fo');
+    island.getByRole('button', { name: 'Pause demo' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(island.getByRole('button', { name: 'Play demo' })).toBeVisible();
+    await page.viewport(1280, 900);
+    await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+    await expect.poll(() => rowsOf(island)).toEqual(LOADED_ROWS);
+    await expect.element(island.getByRole('searchbox', { name: 'Search table' })).toHaveValue('');
+    await page.viewport(375, 812);
+    await expect
+      .element(
+        island
+          .getByRole('group', { name: 'Demo controls' })
+          .getByRole('button', { name: 'Replay demo' }),
+      )
+      .toBeVisible();
+    expect(rowsOf(island)).toEqual(LOADED_ROWS);
+  });
   it("resolves each of the script's targets when the script reaches it", async () => {
     preferReducedMotion();
     await render(<Island label="Tables demo" />);
@@ -118,17 +309,27 @@ describe('the tables demo', () => {
 
   it('a full play searches for the fossil rows and sorts them by 2024, high to low', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
+    holdClock();
     await render(<Island label="Played" />);
     const played = region('Played');
-    await expect.poll(() => rowsOf(played)).toEqual(LOADED_ROWS);
-    await played.getByRole('button', { name: 'Play demo' }).click();
 
     // The beats at the page's own pace: every row by source, the search, then 2024 up and down.
     await expect
       .poll(() => rowsOf(played))
       .toEqual([ROW.coal, ROW.gas, ROW.nuclear, ROW.oil, ROW.renewables]);
-    await expect.poll(() => rowsOf(played)).toEqual([ROW.coal, ROW.gas, ROW.oil]);
-    await expect.poll(() => rowsOf(played)).toEqual([ROW.gas, ROW.coal, ROW.oil]);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return rowsOf(played);
+      })
+      .toEqual([ROW.coal, ROW.gas, ROW.oil]);
+    await expect
+      .poll(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+        return rowsOf(played);
+      })
+      .toEqual([ROW.gas, ROW.coal, ROW.oil]);
+    await playUntil(played.getByRole('button', { name: 'Replay demo' }));
     await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     expect(rowsOf(played)).toEqual(FOSSIL_BY_2024);
     await expect.element(sortHeader(played)).toHaveAttribute('aria-sort', 'descending');

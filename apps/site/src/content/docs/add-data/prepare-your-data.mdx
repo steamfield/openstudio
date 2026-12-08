@@ -1,0 +1,62 @@
+---
+title: Prepare your data before importing
+description: Arrange one row per observation, trim what you do not need and clean or join tables before making a chart.
+section: add-data
+order: 7
+updated: 2026-12-06
+---
+
+Give OpenStudio a table with clear headings and one row for each thing you measured.
+
+## Put one observation in each row
+
+An observation is one measurement for one place, person or time. For monthly library visits, it is one branch in one month. Put the branch, month and visit count in separate columns.
+
+A spreadsheet arranged for reading might have a column for each month:
+
+| Branch | January 2026 | February 2026 |
+| --- | --- | --- |
+| Central | 12,400 | 12,900 |
+| East | 8,300 | 8,600 |
+
+Before importing, rearrange it so each branch and month has its own row:
+
+| Branch | Month | Visits |
+| --- | --- | --- |
+| Central | 2026-01 | 12400 |
+| Central | 2026-02 | 12900 |
+| East | 2026-01 | 8300 |
+| East | 2026-02 | 8600 |
+
+The editor can then use **Month** for dates, **Visits** for values and **Branch** to name each series, the set of measurements drawn as one line. Use a single heading row. Remove merged cells, blank spacer rows and totals that would be counted alongside the observations.
+
+## Trim to what the chart needs
+
+Choose the question before exporting the data. A chart comparing monthly visits across three branches needs those branches and months, rather than every visit recorded across the county.
+
+Keep only the columns needed to draw, label or explain the chart. Filter out unrelated places and dates. If the story is about monthly totals, calculate those totals before importing individual records.
+
+OpenStudio accepts up to **20,000 data rows** and **5 MB** of imported data. It works on the rows in your browser, so the ceiling bounds the work your computer must do to read, edit and draw them. A smaller table also makes it easier to check what each mark on the chart represents.
+
+## Clean and join before importing
+
+Make names consistent in your source spreadsheet. For example, replace `Central Library`, `Central` and ` Central ` with one spelling if they mean the same branch. Remove spaces around values. Use one date format per column, such as `2026-01-31`, and keep units in the heading rather than mixing `8300` and `8,300 visits` in a numeric column.
+
+Join separate tables before importing. A join combines rows using a shared value, such as a branch ID, so a table of visits can pick up branch names from another file. Check that each ID matches the intended row and that the join has not duplicated visit counts.
+
+OpenStudio can fix the odd cell and apply light shaping, such as filters and summaries. Do larger cleanup and joins in a spreadsheet or data tool first. [OpenRefine](https://openrefine.org/docs/manual/cellediting#cluster-and-edit) is a free tool for cleaning messy tables, including grouping similar spellings so you can make them consistent.
+
+## If the table will not import cleanly
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A message ending "Studio accepts up to 20,000 rows." (or "up to 5 MB and 20,000 rows." for a file) | The table has too many data rows, or the file is too large | Filter to the places and dates needed, or summarize records before importing |
+| "Give every column a unique, nonempty heading." | A heading is missing or repeated | Give every column a distinct name in the first row |
+| "Add at least one data row below the headings." | Only headings were included | Include the observations below the heading row |
+| Numbers are read as text | Some filled cells contain words or inconsistent formatting | Clean the values and use one format throughout the column before importing |
+| One line appears where you expected several | The table has a separate value column for each series | Rearrange it into one row per time and series, or use [**Stack columns into series**](/docs/add-data/shape-your-data/#stack-value-columns-into-rows) in the editor |
+
+## Next
+
+- [Paste a table](/docs/add-data/paste-a-table/) brings spreadsheet cells into the editor.
+- [Upload a file](/docs/add-data/upload-a-file/) covers supported formats and workbook sheets.

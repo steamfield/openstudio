@@ -1,0 +1,69 @@
+---
+/**
+ * The `width` kind of a blog figure: the landing page's preview frame
+ * (PublishFrame) around the figure's project, with Phone, Tablet and Desktop
+ * and the draggable edge, and the build-time stills Publish.astro makes: the
+ * Desktop drawing, and the tightly fitted Phone one for stacked layouts.
+ *
+ * Heights are measured with the spec's `chromeLayout: 'grow'`, as the live chart
+ * lays out (a static drawing with no height is a fixed 420 px at any width, which
+ * is shorter than the live chart wherever the title wraps). The stage is as
+ * tall as the frame on show, so a short frame leaves no blank room under it; the
+ * text below moves when the frame's height changes.
+ */
+import { PublishFrame } from '../../landing/publish/PublishFrame';
+import { publishCopy } from '../../../landing/publish';
+import type { StaticSvgOptions, StudioProject } from '../../../lib/studio-demo';
+import { measuredSvg, previewFrames } from '../../../lib/studio-export';
+import { FRAME_BORDER_PX, widestFitting } from '../../landing/publish/stage-width';
+import { STILL_WIDTH, svgHeight } from './figure-stills';
+import '../../landing/publish/publish.css';
+import './blog-figure.css';
+
+interface Props {
+  project: StudioProject;
+  /** Keeps this figure's SVG ids apart from the page's other figures. */
+  idPrefix: string;
+}
+const { project, idPrefix } = Astro.props;
+const presets = await previewFrames(project);
+const growOptions = (width: number): StaticSvgOptions => ({ width, chromeLayout: 'grow' });
+const widths = await Promise.all(
+  presets.map(async (preset) => ({
+    ...preset,
+    height: svgHeight(await measuredSvg(project, growOptions(preset.width))),
+  })),
+);
+const [phoneFrame, , desktop] = widths;
+// Until the frame measures its column it holds the height of the frame it will rest at: the widest
+// that fits the blog's wide column (64rem, STILL_WIDTH.wide) beside the 16 px drag edge.
+const resting = widestFitting(widths, STILL_WIDTH.wide - 16);
+const reserved = resting.height + FRAME_BORDER_PX;
+const fallback = await measuredSvg(project, {
+  ...growOptions(desktop.width),
+  idPrefix,
+});
+const phoneOptions: StaticSvgOptions = {
+  width: phoneFrame.width,
+  height: phoneFrame.height,
+  chromeLayout: 'subtract',
+  idPrefix: `${idPrefix}-phone`,
+};
+const phone = await measuredSvg(project, phoneOptions);
+---
+
+<div class="blog-width-figure" style={`--blog-width-reserve: ${reserved}px`}>
+<PublishFrame
+  client:visible
+  project={project}
+  widths={widths}
+  groupLabel={publishCopy.widthGroup}
+  frameLabel={publishCopy.frameLabel}
+  resizeLabel={publishCopy.resizeLabel}
+  customLabel={publishCopy.customLabel}
+  stageHeight="current"
+>
+  <Fragment set:html={fallback} />
+  <Fragment slot="phone" set:html={phone} />
+</PublishFrame>
+</div>

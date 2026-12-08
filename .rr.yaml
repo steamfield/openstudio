@@ -34,6 +34,15 @@ tasks:
     parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, test-server, check]
     fail_fast: false
 
+  # Vitest as CI runs it, six shards at two workers, all at once on the Linux host:
+  # `rr vitest-ci`. Its 16-core quota gives each shard about a 4-vCPU CI runner's
+  # share, so it catches the load-only failures a fast Mac hides. Measured
+  # 2026-12-07: 9.5 min, against about 21 min for the six shards one by one.
+  vitest-ci:
+    description: Vitest in CI's six shards at two workers, concurrently on prod
+    run: bun install --frozen-lockfile && bash scripts/vitest-ci-shards.sh
+    hosts: [prod]
+
   test-server:
     run: bun run test:server
 

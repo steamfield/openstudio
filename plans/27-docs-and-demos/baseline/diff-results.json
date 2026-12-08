@@ -1,0 +1,1046 @@
+[
+  {
+    "file": "agents-end-desktop.png",
+    "sizeMain": [
+      1280,
+      1078
+    ],
+    "sizeBranch": [
+      1280,
+      1078
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "agents-end-mobile.png",
+    "sizeMain": [
+      1082,
+      3434
+    ],
+    "sizeBranch": [
+      1082,
+      3434
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "agents-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "agents-still-desktop.png",
+    "sizeMain": [
+      1280,
+      984
+    ],
+    "sizeBranch": [
+      1280,
+      984
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "agents-still-mobile.png",
+    "sizeMain": [
+      1082,
+      3111
+    ],
+    "sizeBranch": [
+      1082,
+      3111
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "annotate-end-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-end-mobile.png",
+    "sizeMain": [
+      1082,
+      2667
+    ],
+    "sizeBranch": [
+      1082,
+      2667
+    ],
+    "count": 42363,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1829,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1819,
+      "width": 913,
+      "height": 273
+    }
+  },
+  {
+    "file": "annotate-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 3793,
+    "maxDelta": 197,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 42363,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1239,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1229,
+      "width": 913,
+      "height": 273
+    }
+  },
+  {
+    "file": "annotate-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-step-5-desktop.png",
+    "sizeMain": [
+      1280,
+      955
+    ],
+    "sizeBranch": [
+      1280,
+      955
+    ],
+    "count": 5261,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-still-desktop.png",
+    "sizeMain": [
+      1280,
+      988
+    ],
+    "sizeBranch": [
+      1280,
+      988
+    ],
+    "count": 5596,
+    "maxDelta": 239,
+    "region": {
+      "x": 868,
+      "y": 356,
+      "width": 365,
+      "height": 64
+    },
+    "crop": {
+      "left": 858,
+      "top": 346,
+      "width": 385,
+      "height": 84
+    }
+  },
+  {
+    "file": "annotate-still-mobile.png",
+    "sizeMain": [
+      1082,
+      2596
+    ],
+    "sizeBranch": [
+      1082,
+      2596
+    ],
+    "count": 46328,
+    "maxDelta": 240,
+    "region": {
+      "x": 52,
+      "y": 1758,
+      "width": 893,
+      "height": 253
+    },
+    "crop": {
+      "left": 42,
+      "top": 1748,
+      "width": 913,
+      "height": 273
+    }
+  },
+  {
+    "file": "data-end-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-end-mobile.png",
+    "sizeMain": [
+      1082,
+      4589
+    ],
+    "sizeBranch": [
+      1082,
+      4589
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-5-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-6-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-7-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-step-8-desktop.png",
+    "sizeMain": [
+      1280,
+      1238
+    ],
+    "sizeBranch": [
+      1280,
+      1238
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-still-desktop.png",
+    "sizeMain": [
+      1280,
+      1630
+    ],
+    "sizeBranch": [
+      1280,
+      1630
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "data-still-mobile.png",
+    "sizeMain": [
+      1082,
+      5602
+    ],
+    "sizeBranch": [
+      1082,
+      5602
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-end-desktop.png",
+    "sizeMain": [
+      1280,
+      1202
+    ],
+    "sizeBranch": [
+      1280,
+      1202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-end-mobile.png",
+    "sizeMain": [
+      1082,
+      3315
+    ],
+    "sizeBranch": [
+      1082,
+      3315
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      1202
+    ],
+    "sizeBranch": [
+      1280,
+      1202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 2642,
+    "maxDelta": 3,
+    "region": {
+      "x": 52,
+      "y": 301,
+      "width": 977,
+      "height": 1875
+    },
+    "crop": {
+      "left": 42,
+      "top": 291,
+      "width": 997,
+      "height": 1895
+    }
+  },
+  {
+    "file": "hero-desk-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      1202
+    ],
+    "sizeBranch": [
+      1280,
+      1202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      1202
+    ],
+    "sizeBranch": [
+      1280,
+      1202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      1202
+    ],
+    "sizeBranch": [
+      1280,
+      1202
+    ],
+    "count": 4,
+    "maxDelta": 1,
+    "region": {
+      "x": 372,
+      "y": 954,
+      "width": 57,
+      "height": 11
+    },
+    "crop": {
+      "left": 362,
+      "top": 944,
+      "width": 77,
+      "height": 31
+    }
+  },
+  {
+    "file": "hero-desk-still-desktop.png",
+    "sizeMain": [
+      1280,
+      1231
+    ],
+    "sizeBranch": [
+      1280,
+      1231
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "hero-desk-still-mobile.png",
+    "sizeMain": [
+      1082,
+      3231
+    ],
+    "sizeBranch": [
+      1082,
+      3231
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "publish-end-desktop.png",
+    "sizeMain": [
+      1280,
+      1436
+    ],
+    "sizeBranch": [
+      1280,
+      1436
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "publish-end-mobile.png",
+    "sizeMain": [
+      1082,
+      4683
+    ],
+    "sizeBranch": [
+      1082,
+      4683
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "publish-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "publish-still-desktop.png",
+    "sizeMain": [
+      1280,
+      1332
+    ],
+    "sizeBranch": [
+      1280,
+      1332
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "publish-still-mobile.png",
+    "sizeMain": [
+      1082,
+      4473
+    ],
+    "sizeBranch": [
+      1082,
+      4473
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-end-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-end-mobile.png",
+    "sizeMain": [
+      1082,
+      2499
+    ],
+    "sizeBranch": [
+      1082,
+      2499
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-step-1-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-step-2-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-step-3-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 4,
+    "maxDelta": 1,
+    "region": {
+      "x": 1246,
+      "y": 406,
+      "width": 2,
+      "height": 28
+    },
+    "crop": {
+      "left": 1236,
+      "top": 396,
+      "width": 22,
+      "height": 48
+    }
+  },
+  {
+    "file": "refine-step-4-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 4,
+    "maxDelta": 1,
+    "region": {
+      "x": 1246,
+      "y": 406,
+      "width": 2,
+      "height": 28
+    },
+    "crop": {
+      "left": 1236,
+      "top": 396,
+      "width": 22,
+      "height": 48
+    }
+  },
+  {
+    "file": "refine-step-5-desktop.png",
+    "sizeMain": [
+      1280,
+      823
+    ],
+    "sizeBranch": [
+      1280,
+      823
+    ],
+    "count": 4,
+    "maxDelta": 1,
+    "region": {
+      "x": 1246,
+      "y": 406,
+      "width": 2,
+      "height": 28
+    },
+    "crop": {
+      "left": 1236,
+      "top": 396,
+      "width": 22,
+      "height": 48
+    }
+  },
+  {
+    "file": "refine-still-desktop.png",
+    "sizeMain": [
+      1280,
+      856
+    ],
+    "sizeBranch": [
+      1280,
+      856
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "refine-still-mobile.png",
+    "sizeMain": [
+      1082,
+      2423
+    ],
+    "sizeBranch": [
+      1082,
+      2423
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "tables-end-desktop.png",
+    "sizeMain": [
+      1280,
+      799
+    ],
+    "sizeBranch": [
+      1280,
+      799
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "tables-end-mobile.png",
+    "sizeMain": [
+      1082,
+      2242
+    ],
+    "sizeBranch": [
+      1082,
+      2242
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "tables-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 99,
+    "maxDelta": 21,
+    "region": {
+      "x": 593,
+      "y": 1494,
+      "width": 29,
+      "height": 46
+    },
+    "crop": {
+      "left": 583,
+      "top": 1484,
+      "width": 49,
+      "height": 66
+    }
+  },
+  {
+    "file": "tables-still-desktop.png",
+    "sizeMain": [
+      1280,
+      865
+    ],
+    "sizeBranch": [
+      1280,
+      865
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "tables-still-mobile.png",
+    "sizeMain": [
+      1082,
+      2168
+    ],
+    "sizeBranch": [
+      1082,
+      2168
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "themes-end-desktop.png",
+    "sizeMain": [
+      1280,
+      897
+    ],
+    "sizeBranch": [
+      1280,
+      897
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "themes-end-mobile.png",
+    "sizeMain": [
+      1082,
+      2840
+    ],
+    "sizeBranch": [
+      1082,
+      2840
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "themes-step-1-mobile.png",
+    "sizeMain": [
+      1082,
+      2202
+    ],
+    "sizeBranch": [
+      1082,
+      2202
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "themes-still-desktop.png",
+    "sizeMain": [
+      1280,
+      842
+    ],
+    "sizeBranch": [
+      1280,
+      842
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  },
+  {
+    "file": "themes-still-mobile.png",
+    "sizeMain": [
+      1082,
+      2685
+    ],
+    "sizeBranch": [
+      1082,
+      2685
+    ],
+    "count": 0,
+    "maxDelta": 0,
+    "region": null
+  }
+]

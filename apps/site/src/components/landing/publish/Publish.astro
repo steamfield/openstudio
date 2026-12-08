@@ -1,15 +1,15 @@
 ---
 /**
  * The `publish` section: its ticked rule and heading, the life-expectancy chart
- * in a preview frame that narrows from Desktop to Phone as the section scrolls
- * past (the PublishFrame island), then the PNG, SVG and CSV the editor exports
+ * in a preview frame the reader sets to Phone, Tablet, Desktop or any width
+ * between by its edge, and the demo pointer walks through (the PublishFrame island), then the PNG, SVG and CSV the editor exports
  * for it, made at build time and served from /downloads/, and the Embed folder
  * written out as its file list. The downloads are plain links, so they work
- * without JavaScript; so does the chart, as the static Desktop SVG. The chart
+ * without JavaScript; so does the chart, as a static SVG fitted to its layout. The chart
  * carries its own Source line, so the figure has no caption repeating it.
  */
 import { publishCopy, EMBED_FILES, PUBLISH_DOCS_URL, PUBLISH_SAMPLE } from '../../../landing/publish';
-import { sampleProject } from '../../../lib/studio-demo';
+import { sampleProject, type StaticSvgOptions } from '../../../lib/studio-demo';
 import {
   DOWNLOAD_WIDTH,
   embedFolderName,
@@ -29,6 +29,8 @@ const project = sampleProject(PUBLISH_SAMPLE);
 const widths = await previewFrames(project);
 const [, , desktop] = widths;
 const fallback = await measuredSvg(project, { width: desktop.width, idPrefix: 'publish' });
+const phoneOptions: StaticSvgOptions = { width: widths[0].width, height: widths[0].height, chromeLayout: 'subtract', idPrefix: 'publish-phone' };
+const phone = await measuredSvg(project, phoneOptions);
 const downloads = await publishDownloads(project);
 const folder = embedFolderName(project);
 ---
@@ -43,9 +45,11 @@ const folder = embedFolderName(project);
         widths={widths}
         groupLabel={publishCopy.widthGroup}
         frameLabel={publishCopy.frameLabel}
-        followHint={publishCopy.followHint}
+        resizeLabel={publishCopy.resizeLabel}
+        customLabel={publishCopy.customLabel}
       >
         <Fragment set:html={fallback} />
+        <Fragment slot="phone" set:html={phone} />
       </PublishFrame>
     </PublishedFigure>
     <div class="publish-after" data-reveal>

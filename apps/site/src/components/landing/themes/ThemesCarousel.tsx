@@ -13,17 +13,10 @@
  * motion, which also leaves Pause out, as there is nothing to pause. The
  * server render is the first theme in focus, with every render visible.
  */
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
-import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
-import { useMediaQuery } from '../../shared/use-media-query';
+
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import { DemoControl, reportDemo, useMotionGate, useStage } from '../../../demo';
+import { THEMES_DEMO_ID } from '../../../landing/themes';
 import './themes.css';
 
 /** How many slots the carousel has (`slide0` to `slide2`); Themes.astro checks its themes against it. */
@@ -46,6 +39,8 @@ type Props = {
   themes: readonly ThemeLabel[];
   /** The tallest wide render's height over its width, so the stage keeps one height as focus moves. */
   aspect: number;
+  /** The tallest phone render's aspect, for the stacked stage. */
+  narrowAspect?: number;
   /** Milliseconds each theme stays in focus. */
   interval?: number;
   slide0?: ReactNode;
@@ -56,25 +51,11 @@ type Props = {
 /** How long each theme stays in focus before the carousel moves to the next, in milliseconds. */
 const THEMES_INTERVAL = 3000;
 
-/** True while at least half of `element` is on screen. */
-function useOnScreen(element: RefObject<HTMLElement | null>): boolean {
-  const [onScreen, setOnScreen] = useState(false);
-  useEffect(() => {
-    const target = element.current;
-    if (!target) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setOnScreen(entry?.isIntersecting ?? false),
-      { threshold: 0.5 },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [element]);
-  return onScreen;
-}
-
+/** The three theme frames and their playback control. */
 export function ThemesCarousel({
   themes,
   aspect,
+  narrowAspect = aspect,
   interval = THEMES_INTERVAL,
   slide0,
   slide1,
@@ -88,9 +69,18 @@ export function ThemesCarousel({
   // Bumped on every focus change, so the progress line restarts even when focus lands where it was.
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
-  const motion = useMediaQuery(MOTION_OK_QUERY, false);
-  const onScreen = useOnScreen(rootRef);
-  const cycling = motion && !paused && onScreen;
+  const { motion } = useMotionGate();
+  const stage = useStage(rootRef);
+  const status = !motion ? 'still' : paused ? 'paused' : 'playing';
+  const cycling = status === 'playing' && stage.ready && !stage.offscreen && !stage.hidden;
+  const play = () => {
+    setPaused(false);
+    reportDemo(THEMES_DEMO_ID, { kind: 'play' });
+  };
+  const pause = () => {
+    setPaused(true);
+    reportDemo(THEMES_DEMO_ID, { kind: 'pause' });
+  };
 
   const show = (index: number) => {
     setFocus(index);
@@ -101,6 +91,7 @@ export function ThemesCarousel({
   const style = {
     '--themes-interval': `${interval}ms`,
     '--themes-aspect': aspect,
+    '--themes-narrow-aspect': narrowAspect,
   } as CSSProperties;
 
   return (
@@ -130,7 +121,10 @@ export function ThemesCarousel({
                     id={nameId(theme.id)}
                     className="themes-name"
                     aria-pressed={focused}
-                    onClick={() => show(index)}
+                    onClick={() => {
+                      show(index);
+                      reportDemo(THEMES_DEMO_ID, { kind: 'seek', chapter: index });
+                    }}
                   >
                     {theme.name}
                   </button>
@@ -143,16 +137,24 @@ export function ThemesCarousel({
       </ul>
       {motion ? (
         <div className="themes-controls">
+          <DemoControl
+            className="themes-pause"
+            player={{ status, play, pause }}
+            labels={{ Play: 'Play the themes', Pause: 'Pause the themes' }}
+          />
+        </div>
+      ) : (
+        <div className="themes-controls themes-controls-shell" aria-hidden="true" inert>
           <button
             type="button"
-            className="btn btn-sm themes-pause"
-            aria-label={paused ? 'Play the themes' : 'Pause the themes'}
-            onClick={() => setPaused((was) => !was)}
+            className="btn btn-sm demo-control themes-pause"
+            tabIndex={-1}
+            disabled
           >
-            {paused ? 'Play' : 'Pause'}
+            Pause
           </button>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

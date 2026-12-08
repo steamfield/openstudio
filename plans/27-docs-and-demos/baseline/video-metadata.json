@@ -1,0 +1,32 @@
+[
+  {
+    "file": "landing-played.webm",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "width": 1280,
+        "height": 800
+      }
+    ],
+    "format": {
+      "duration": "128.560000",
+      "size": "13089630"
+    }
+  },
+  {
+    "file": "landing-played-phone.webm",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "width": 412,
+        "height": 838
+      }
+    ],
+    "format": {
+      "duration": "123.720000",
+      "size": "7426712"
+    }
+  }
+]

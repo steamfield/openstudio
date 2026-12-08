@@ -14,3 +14,40 @@
 /openrouter-callback.html /app/openrouter-callback.html 301
 /opendata-callback /app/opendata-callback 301
 /openrouter-callback /app/openrouter-callback 301
+
+# Docs pages that moved in the docs reorganisation (plan 27, phase 3).
+/docs/get-started/your-first-chart /docs/get-started/make-your-first-chart/ 301
+/docs/get-started/your-first-chart/ /docs/get-started/make-your-first-chart/ 301
+/docs/agents/working-with-an-agent /docs/agents/connect-an-agent/ 301
+/docs/agents/working-with-an-agent/ /docs/agents/connect-an-agent/ 301
+/docs/get-started/your-first-chart.md /docs/get-started/make-your-first-chart.md 301
+/docs/agents/working-with-an-agent.md /docs/agents/connect-an-agent.md 301
+
+# Docs pages rewritten in plan 27, phase 5.
+/docs/get-started/introduction /docs/get-started/what-openstudio-is/ 301
+/docs/get-started/introduction/ /docs/get-started/what-openstudio-is/ 301
+/docs/get-started/introduction.md /docs/get-started/what-openstudio-is.md 301
+/docs/editor/data /docs/add-data/paste-a-table/ 301
+/docs/editor/data/ /docs/add-data/paste-a-table/ 301
+/docs/editor/data.md /docs/add-data/paste-a-table.md 301
+/docs/editor/public-data /docs/add-data/find-public-data/ 301
+/docs/editor/public-data/ /docs/add-data/find-public-data/ 301
+/docs/editor/public-data.md /docs/add-data/find-public-data.md 301
+/docs/editor/visualize /docs/make-the-chart/choose-a-chart-type/ 301
+/docs/editor/visualize/ /docs/make-the-chart/choose-a-chart-type/ 301
+/docs/editor/visualize.md /docs/make-the-chart/choose-a-chart-type.md 301
+/docs/editor/annotate /docs/make-the-chart/notes-and-text/ 301
+/docs/editor/annotate/ /docs/make-the-chart/notes-and-text/ 301
+/docs/editor/annotate.md /docs/make-the-chart/notes-and-text.md 301
+/docs/editor/tables /docs/make-the-chart/tables/ 301
+/docs/editor/tables/ /docs/make-the-chart/tables/ 301
+/docs/editor/tables.md /docs/make-the-chart/tables.md 301
+/docs/editor/themes /docs/style/use-a-theme/ 301
+/docs/editor/themes/ /docs/style/use-a-theme/ 301
+/docs/editor/themes.md /docs/style/use-a-theme.md 301
+/docs/editor/publish-and-embed /docs/share/export-an-image/ 301
+/docs/editor/publish-and-embed/ /docs/share/export-an-image/ 301
+/docs/editor/publish-and-embed.md /docs/share/export-an-image.md 301
+/docs/editor/assistant /docs/assistant/ask-the-assistant/ 301
+/docs/editor/assistant/ /docs/assistant/ask-the-assistant/ 301
+/docs/editor/assistant.md /docs/assistant/ask-the-assistant.md 301

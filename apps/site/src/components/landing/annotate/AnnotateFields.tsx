@@ -3,10 +3,11 @@
  * Highlight choice of one company, and the note's Text once a note is on the
  * chart. The island owns every value.
  */
+import { DraftField, RadioRow } from '../../../demo';
 import { annotateCopy } from '../../../landing/annotate';
-import { DraftField } from '../../shared/DraftField';
 import type { Note } from './annotate-states';
 
+/** The note inspector’s values and reader actions. */
 export type AnnotateFieldsProps = {
   series: readonly string[];
   highlighted: readonly string[];
@@ -14,6 +15,8 @@ export type AnnotateFieldsProps = {
   draft: string | null;
   refusal: string | null;
   disabled: boolean;
+  /** A stacked inspector keeps the note field visible before a point is chosen. */
+  stacked: boolean;
   onHighlight: (series: string) => void;
   onDraft: (text: string) => void;
   onCommit: (text: string) => void;
@@ -27,29 +30,20 @@ export function AnnotateFields({
   draft,
   refusal,
   disabled,
+  stacked,
   onHighlight,
   onDraft,
   onCommit,
 }: AnnotateFieldsProps) {
   return (
     <div className="demo-fields">
-      <fieldset className="demo-field demo-fieldset">
-        <legend className="demo-label">{annotateCopy.highlightLabel}</legend>
-        <div className="demo-options">
-          {series.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="demo-option"
-              aria-pressed={highlighted.includes(name)}
-              disabled={disabled}
-              onClick={() => onHighlight(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <RadioRow
+        legend={annotateCopy.highlightLabel}
+        options={series.map((name) => ({ value: name, label: name }))}
+        value={highlighted[0] ?? null}
+        inert={disabled}
+        onChange={onHighlight}
+      />
       <h3 className="demo-part">{annotateCopy.notesHeading}</h3>
       {note ? (
         <DraftField
@@ -62,6 +56,18 @@ export function AnnotateFields({
           onDraft={onDraft}
           onCommit={onCommit}
         />
+      ) : stacked ? (
+        <label className="demo-field">
+          <span className="demo-label">{annotateCopy.textField}</span>
+          <input
+            className="demo-input"
+            value=""
+            placeholder={annotateCopy.noNote}
+            aria-description={annotateCopy.noNote}
+            disabled
+            readOnly
+          />
+        </label>
       ) : (
         <p className="demo-hint">{annotateCopy.noNote}</p>
       )}

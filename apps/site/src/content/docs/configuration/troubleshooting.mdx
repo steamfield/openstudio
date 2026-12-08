@@ -1,0 +1,74 @@
+---
+title: Troubleshooting
+description: Find setup failures by symptom, then check the local server logs.
+section: configuration
+order: 2
+updated: 2026-12-06
+---
+
+Use the table for your setup to get the editor or agent connected again. Local mode writes details to `<folder>/.openstudio/logs/`; a static build has no server log, so check the browser console and your host's logs.
+
+## Local mode
+
+Messages containing a path or process number below show `/data` and `123` as examples.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or use `127.0.0.1`. |
+| HTTP 421, empty body | Host isn't a loopback name | Use `http://127.0.0.1:6170/`. To serve a domain, set a public URL as [Run it with Docker](/docs/self-hosting/docker/) shows. |
+| “Another OpenStudio is using this folder (process 123). Stop it first.” | Another server owns the folder lock | Stop that process before starting another. |
+| “Cannot write to /data. Choose a folder you can write to.” | Folder is read-only or belongs to another user | Choose a writable folder or fix its ownership. |
+| “This chart is open in another tab. Take over to edit here.” | Another tab holds the chart lock | Close that chart there or press **Take over** here. |
+| “Open the link the terminal printed to use OpenStudio.” | The browser lacks the token session cookie | Open the printed token link again. |
+| “Port 6170 is in use. Stop the other program or pass --port.” | Another process is listening there | Identify it with the command below; stop it or choose another `--port`. |
+
+On macOS or Linux, identify the listener:
+
+```sh
+lsof -i :6170
+```
+
+It lists the process using that port, or exits with no rows when the port is free.
+
+## Docker
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Cannot write to /data. Choose a folder you can write to.” | The container user can't write the bind mount | Create the host folder first and use the documented `--user` setting. |
+| HTTP 421 through a domain | The Host doesn't match `OPENSTUDIO_PUBLIC_URL`, or none is set | Set `OPENSTUDIO_PUBLIC_URL` to the address you open, and check that the proxy forwards its Host header. |
+| HTTP 404 on `/mcp` | Container started without a public URL, `OPENSTUDIO_TOKEN` or `--token` | Recreate it with one of them set. |
+| Container runs but health check fails after a port change | The image probes container port 6170 | Change only the host side of the port mapping; don't pass `--port`. |
+
+## Static build
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Browser console reports a Content Security Policy script refusal | Header and build policy name different script paths, or assets are missing | Deploy the whole folder; align `STUDIO_CSP_SCRIPT_SRC` and the response header. |
+| Build error beginning `STUDIO_CSP_SCRIPT_SRC must be 'self' or an absolute URL ending in "/"` | Invalid policy source | Use `'self'` or an absolute HTTP(S) URL with a trailing slash. |
+| Scripts receive HTML or a MIME-type refusal | A catch-all route served `index.html` for a missing asset | Return 404 for missing files and deploy the assets with the HTML. |
+| Charts or themes seem missing after a move | Browser storage is separate for each origin | Export on the old origin, then import on the new one. |
+
+## Agents and API requests
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| HTTP 403 on `/mcp` | Missing or wrong bearer token, or an unexpected Origin | Use the token from this server's folder and its loopback URL. |
+| HTTP 415 on MCP POST | Content type isn't `application/json` | Use the client's Streamable HTTP transport. |
+| “No chart is open in the editor. Name one with id.” | No visible tab reports an open chart | Open one, or pass an id returned by `list_charts`. |
+| “No editor tab is open to show it; the Editor link below opens it.” | Chart was created without a visible editor tab | Follow the result's Editor link. |
+| “OpenStudio could not finish that. The server log has the details.” | Unexpected tool failure | Read `errors.log` in the logs folder. |
+| “The chart changed before it could be saved.” (409 or 412) | API write conflicts with a saved revision | Read the chart again and retry against that revision. |
+| “Choose a Studio project smaller than 20 MB.” | Project upload exceeds the accepted size | Send a project smaller than 20 MB. |
+| “Request body too large (maximum 4 MiB).” | MCP request exceeds the tool endpoint limit | Send a smaller tool request. |
+| “The chart folder is full. Free some space and try again.” | Disk or quota has no space for a chart write | Free space, then retry. |
+
+## Find the logs
+
+Local mode and Docker write JSON lines in `<folder>/.openstudio/logs/`: `server.log` for activity, `mcp.log` for tool calls, and `errors.log` for warnings and failures. In Docker, read them in the host folder you mounted at `/data`. There is no top-level `logs/` directory.
+
+`--log-level` changes the server file's level; stderr stays at `warn`. MCP arguments are omitted unless `--log-mcp-args` is set, which records up to 4 KB per call and can include chart data. Logs rotate at 20 MiB with five older generations, and also rotate on startup.
+
+## Next
+
+- [Configuration reference](/docs/configuration/reference/)
+- [Connect an agent](/docs/agents/connect-an-agent/)

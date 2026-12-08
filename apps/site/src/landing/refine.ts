@@ -4,8 +4,8 @@
  * words beside the chart. The island and the server render both build the end
  * state from the shared setup and `REFINE_END_CALLS`, so they cannot drift apart.
  */
-import { click, type DemoStep, settle, type } from '../components/shared/demo-pointer';
-import type { ChartSizes } from '../components/shared/demo-stills';
+import type { ChartSizes } from '../demo/authoring';
+import { click, type DemoStep, settle, type } from '../demo/authoring';
 import type { OperationCall } from '../lib/studio-demo';
 
 /** Core's energy-mix sample, redrawn as lines by the setup below. */
@@ -17,12 +17,12 @@ export const REFINE_SETUP_CALLS: readonly OperationCall[] = [
   { name: 'colors.setHighlight', input: { values: ['Renewables'] } },
 ];
 
-/**
- * The chart host's height on a phone and from 40rem: room for a two-line
- * title above a readable plot. OpenChart draws this chart exactly as
- * tall as its host.
- */
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const REFINE_PHONE_HEIGHT = 260;
+
+/** The desk's chart heights. OpenChart draws this chart as tall as its host. */
 export const REFINE_CHART_SIZES: ChartSizes = {
+  phone: REFINE_PHONE_HEIGHT,
   host: { narrow: 400, wide: 440 },
   drawn: { narrow: 400, wide: 440 },
 };
@@ -55,7 +55,6 @@ export const refineCopy = {
   nothingSelected: 'Click the title, an axis or a line on the chart.',
   titleField: 'Title',
   axisTitleField: (axis: 'x' | 'y') => `${axis.toUpperCase()} axis title`,
-  highlight: (series: string) => `Highlight ${series}`,
 };
 
 /** The accessible name of the target over a chart part, which the pointer and keyboard readers press. */
@@ -71,12 +70,15 @@ export const partTargetName = {
  */
 export const REFINE_SCRIPT: readonly DemoStep[] = [
   settle(),
-  click({ role: 'button', name: partTargetName.title }),
+  click({ role: 'button', name: partTargetName.title, proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.titleField }, REFINE_TITLE),
   settle(),
-  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS) }),
+  click({ role: 'button', name: partTargetName.axis(REFINE_AXIS), proxy: 'chart part' }),
   settle(),
   type({ role: 'textbox', name: refineCopy.axisTitleField(REFINE_AXIS) }, REFINE_AXIS_TITLE),
   settle(),
 ];
+
+/** Registry metadata for the landing demo’s implicit chapter. */
+export const meta = { title: 'Refine', chapters: [] };

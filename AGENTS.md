@@ -4,9 +4,12 @@ Before writing or changing any test, read `.claude/rules/testing.md` and follow 
 
 Source layout and import direction: `docs/architecture.md`. The editor is in `apps/web`,
 the pure domain in `packages/core`, and cross-package imports use package names.
-Run the root scripts from the worktree root. Vitest covers core, assistant, library, mount, embed, site, site-browser, web-node and web-browser.
+Run the root scripts from the worktree root. Vitest covers core, assistant, library, mount, embed, site, site-browser, site-browser-network (the site's request-holding tests, one file at a time), web-node and web-browser.
 Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/technical/16-local-mode.md` is its RFC. Its MCP endpoint: `docs/mcp-architecture.md` (design), `apps/api/docs/mcp.md` (dev loop), `docs/agents.md` (for authors).
 How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules: `DESIGN.md`.
+
+Sessions, sprint landing branches included, work in `.claude/worktrees/<name>` (`git worktree add .claude/worktrees/<name> -b <branch> main`, then `bun install --frozen-lockfile`). The primary checkout stays on main, and merges to main happen there (`.claude/hooks/guard-primary-checkout.sh` asks before a branch switch in it).
+Work whose goal is how something looks or feels (landing demos, docs walkthroughs, editor UI polish) follows `.claude/rules/ux-polish.md`.
 
 ## Commands
 
@@ -18,16 +21,18 @@ How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules
 | `bun run typecheck` | `tsc --noEmit`, then `tsc -p apps/api --noEmit` |
 | `bun run test` | Every Vitest project |
 | `bun run test -- <path>` | One test file; `--project web-browser` (or core, mount, embed, library, web-node) for one project |
+| `rr vitest-ci` | Vitest as CI runs it (six shards at two workers), all six at once on the Linux rr host; `scripts/vitest-ci-shards.sh` runs the same anywhere |
 | `bun run test:server` | `bun test` over `apps/api` (never Vitest), without the release and Docker suites |
 | `bun run dev:local` | Local mode against the Vite dev server (start `bun run dev` first) |
 | `bun run test:release` | Builds the npm package and binaries and runs them; outside the gate |
 | `bun run test:docker` | Builds and runs the image; needs Docker (`ensure-docker`); outside the gate |
 | `bun run test:e2e` | Builds, then Playwright (`e2e/`); only for the cases `docs/testing.md` keeps there |
+| `(cd apps/site && bun run build && bun run e2e)` | The site's own Playwright suite (`apps/site/e2e/`: search, analytics, walkthroughs) against a fresh site build; CI runs it, so the gate does |
 | `bun run build:deploy` | The studio.steamfield.io deploy: editor and site builds, assembled into `apps/site/dist` with the editor in `app/` (README "Deployment"); `bun run build` stays the editor alone. Build it as production does with `WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe` in front |
 | `bun test scripts/assemble-deploy.test.ts` | The deploy assembly and the editor's `/app/*` headers; in the gate |
 | `bunx playwright test -c apps/site/playwright.routes.config.ts` | The assembled deploy's routes, headers, redirects and CSPs under `wrangler dev`, after `build:deploy` with the key; in the gate |
 
-The full gate is `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test && bun run test:server && bun run test:e2e && bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts`.
+The full gate is `bun run lint && bun run typecheck && (cd apps/site && bun run check) && bun run test && bun run test:server && bun run test:e2e && (cd apps/site && bun run build && bun run e2e) && bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts`.
 
 ## Invariants
 
@@ -53,3 +58,4 @@ These hold across the code. A change that touches one of them covers every path 
 - A changed operation's test asserts the exact undo label.
 - UI changes follow `DESIGN.md`; its "Do not" rows not checked by `design-rules` are checked by eye in review.
 - No new `.skip`, `.only`, `biome-ignore` or `@ts-expect-error`, and no shorter wait than the 5 s default.
+- An editor change that fails `e2e/docs-demo-labels.spec.ts` updates the demo's script or lookalike in the same PR.

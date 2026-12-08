@@ -1,8 +1,9 @@
 ---
-title: Docker
+title: Run it with Docker
 description: Run the published OpenStudio image on your computer or behind an HTTPS proxy.
 section: self-hosting
 order: 2
+updated: 2026-12-08
 ---
 
 The published image runs the editor and file server with charts in a mounted folder. In public URL mode, anyone with the shared token can read and change every chart. It suits one person or a small trusted group. Accounts are planned.
@@ -95,7 +96,7 @@ Replace the host and token with yours:
 claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
 ```
 
-[Working with an agent](/docs/agents/working-with-an-agent/) describes the tools and other clients.
+[Connect an agent](/docs/agents/connect-an-agent/) describes the tools and other clients.
 
 ## Behind your own proxy
 
@@ -144,3 +145,8 @@ docker build --build-arg BUN_VERSION="$(jq -r '.packageManager | ltrimstr("bun@"
 ```
 
 Use `openstudio:local` in place of the published image in the `docker run` command above.
+
+## Next
+
+- [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/)
+- [Security model](/docs/local-mode/security-model/)

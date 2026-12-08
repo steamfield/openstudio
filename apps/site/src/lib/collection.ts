@@ -12,12 +12,15 @@ import { join } from 'node:path';
 import type { BlogPost } from './blog-types';
 import { areaOf, assertSection, assertUniqueIds } from './docs';
 import type { DocPage } from './docs-types';
+import { lastUpdated } from './last-updated';
 import { repoPages } from './repo-docs';
 
 /** One published page: its metadata, its source text and a way to render it. */
 export type PageEntry = {
   page: DocPage;
   body: string;
+  /** The "Last updated" date (YYYY-MM-DD); undefined when git can't give a true one. */
+  lastUpdated: string | undefined;
   render(): ReturnType<typeof render>;
 };
 
@@ -61,7 +64,12 @@ function toPageEntry(entry: DocsEntry): PageEntry {
   if (entry.body === undefined) {
     throw new Error(`${sourceFile(entry)} has no body; the glob loader should always set one.`);
   }
-  const { title, description, section, order, sidebarLabel } = entry.data;
+  if (entry.filePath === undefined) {
+    throw new Error(
+      `${sourceFile(entry)} has no file path; the glob loader should always set one.`,
+    );
+  }
+  const { title, description, section, order, sidebarLabel, updated } = entry.data;
   const page: DocPage = {
     id: entry.id,
     area: areaOf(section),
@@ -74,7 +82,12 @@ function toPageEntry(entry: DocsEntry): PageEntry {
       ? { source: 'repo-md', repoFile: repoFileOf(entry.id) }
       : { source: 'site-mdx' }),
   };
-  return { page, body: entry.body, render: () => render(entry) };
+  return {
+    page,
+    body: entry.body,
+    lastUpdated: lastUpdated(entry.filePath, updated),
+    render: () => render(entry),
+  };
 }
 
 /** The docs-relative file repoPages published as page `id`. */

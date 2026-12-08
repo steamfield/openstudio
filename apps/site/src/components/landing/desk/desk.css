@@ -1,4 +1,4 @@
-/*
+/**
  * The hero desk: the chart's paper on the `panel` desk, and the inspector
  * docked beside it behind a `line-strong` rule, set the way the editor sets
  * them (DESIGN.md, Layout and Components). Controls are 32px on a fine pointer
@@ -61,7 +61,7 @@
     @apply block w-full;
   }
 
-  .desk-still [data-still="wide"] {
+  .desk-still :is([data-still="wide"], [data-still="phone"]) {
     @apply hidden;
   }
 
@@ -69,8 +69,20 @@
     @apply mt-2;
   }
 
+  .desk-paper > .demo-playbar {
+    @apply -mx-3 -mb-3 mt-3;
+  }
+
   .desk-side {
     @apply border-line-strong bg-canvas min-w-0 self-stretch border-t;
+  }
+
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-side :is(button, input) {
+        scroll-margin-top: calc(var(--desk-pinned-chart-height, 16rem) + 2rem);
+      }
+    }
   }
 
   @container (min-width: 40.75rem) {
@@ -98,6 +110,14 @@
     }
   }
 
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @container (width < 56.25rem) {
+      .desk-paper > .demo-playbar-shell {
+        display: flex;
+      }
+    }
+  }
+
   .desk-inspector {
     @apply flex h-full flex-col;
   }
@@ -107,7 +127,7 @@
   }
 
   .desk-tab {
-    @apply text-muted hover:text-ink -mb-px h-10 cursor-pointer transition-chrome border-b-2 border-transparent text-sm;
+    @apply text-muted hover:text-ink -mb-px h-control cursor-pointer transition-chrome border-b-2 border-transparent text-sm;
   }
 
   .desk-tab[aria-selected="true"] {
@@ -116,6 +136,32 @@
 
   .desk-panel {
     @apply grid gap-4 px-3 py-4;
+  }
+
+  /* Both panels reserve their height while stacked; hidden controls stay inaccessible. */
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-inspector {
+        @apply grid grid-cols-1;
+        grid-template-rows: auto 1fr auto auto;
+      }
+
+      .desk-panel {
+        grid-area: 2 / 1;
+      }
+
+      .desk-types {
+        @apply content-start;
+      }
+
+      .desk-refusal {
+        grid-area: 3 / 1;
+      }
+
+      .desk-foot {
+        grid-area: 4 / 1;
+      }
+    }
   }
 
   .desk-label {
@@ -127,7 +173,7 @@
   }
 
   .desk-type {
-    @apply text-ink-2 hover:bg-panel h-8 cursor-pointer rounded-xs transition-chrome border border-transparent px-2.5 text-left text-sm;
+    @apply text-ink-2 hover:bg-panel h-control cursor-pointer rounded-xs transition-chrome border border-transparent px-2.5 text-left text-sm;
   }
 
   .desk-type[aria-pressed="true"] {
@@ -139,7 +185,7 @@
   }
 
   .desk-input {
-    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-8 w-full rounded-xs border px-2 text-sm;
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong h-control w-full rounded-xs border px-2 text-sm;
   }
 
   /* The script's selection of the field's text, in the page's selection color, before it types over it. */
@@ -152,7 +198,7 @@
   }
 
   .desk-series {
-    @apply border-line text-ink-2 flex h-8 cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
+    @apply border-line text-ink-2 flex h-control cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
   }
 
   .desk-series[data-on] {
@@ -172,7 +218,7 @@
   }
 
   .desk-undo {
-    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-8 max-w-full cursor-pointer transition-chrome text-caption truncate rounded-xs border px-3 text-left font-medium;
+    @apply text-ink border-line-strong bg-canvas hover:bg-panel h-control max-w-full cursor-pointer transition-chrome text-caption truncate rounded-xs border px-3 text-left font-medium;
   }
 
   .desk-undo:disabled {
@@ -183,14 +229,90 @@
     @apply focus-ring;
   }
 
-  [data-demo-pressed]:is(.desk-type, .desk-undo, .desk-tab) {
+  .desk-type[data-demo-pressed] {
     @apply bg-panel;
   }
 
-  /* Phones and touch screens: every control a 44px press target. */
-  @media (max-width: 640px), (pointer: coarse) {
+  /* Touch screens: every control a 44px press target. */
+  @media (pointer: coarse) {
     :is(.desk-tab, .desk-type, .desk-input, .desk-undo, .desk-series, .desk-control) {
-      @apply h-11;
+      @apply h-control-touch;
+    }
+  }
+
+  @media (width < 64rem) {
+    /* Compact fields keep both resting tabs filled at the same tight height. */
+    @container (width < 56.25rem) {
+      .desk-still svg {
+        height: 100%;
+      }
+
+      .desk-field {
+        @apply grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2;
+      }
+
+      .desk-field .desk-label {
+        @apply mb-0;
+      }
+
+      .desk-highlight {
+        @apply grid-cols-3;
+      }
+
+      .desk-highlight legend {
+        @apply col-span-3;
+      }
+
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        width: 100%;
+        aspect-ratio: 298 / 661;
+        max-height: var(--desk-height-narrow);
+      }
+
+      /* Out of flow, a full width would ignore the paper's padding and the chart would
+         draw once too wide, then again when it takes its place. */
+      .desk-still + .desk-chart-slot:not([data-drawn]) {
+        width: auto;
+      }
+    }
+    @container (40.75rem <= width < 56.25rem) {
+      .desk-chart-slot,
+      .desk-still {
+        height: auto;
+        aspect-ratio: 600 / 571;
+        max-height: var(--desk-height-wide);
+      }
+    }
+  }
+
+  @media (width < 40rem) {
+    .desk-chart-slot,
+    .desk-still {
+      height: var(--desk-phone-height);
+      max-height: none;
+      aspect-ratio: auto;
+    }
+
+    .desk-still [data-still="phone"] {
+      @apply block;
+    }
+
+    .desk-still :is([data-still="narrow"], [data-still="wide"]) {
+      @apply hidden;
+    }
+  }
+}
+
+/* Preflight hides [hidden] with an important base rule, so this override shares its layer. */
+@layer base {
+  @media (width < 64rem) {
+    @container (width < 56.25rem) {
+      .desk-panel[hidden] {
+        display: grid !important;
+        visibility: hidden;
+      }
     }
   }
 }

@@ -4,13 +4,19 @@
  * running carousel beside it is the clock: once that one has moved on twice,
  * the first has had two intervals to move and didn't.
  */
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+
+import '@steamfield/ui/reveal/styles.css';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { preferReducedMotion, region } from '../../../test/landing-demo';
+import { demoEntry } from '../../../demo';
+import { initAnalytics } from '../../../lib/analytics';
+import { fakeSdk } from '../../../lib/analytics.test-support';
 import { type ThemeLabel, ThemesCarousel } from './ThemesCarousel';
 import '../../../styles/global.css';
+import { preferReducedMotion, region } from '../../../demo/test/landing-demo';
 
+const DEMO_ID = demoEntry('landing/themes').id;
 const THEMES: ThemeLabel[] = [
   { id: 'broadsheet', name: 'Broadsheet', note: 'Built into the editor' },
   { id: 'quarterly', name: 'Quarterly', note: 'quarterly.theme.json' },
@@ -94,6 +100,102 @@ beforeEach(async () => {
 });
 
 describe('the themes carousel', () => {
+  it('waits for its frame to finish entering before the CSS dwell runs', async () => {
+    document.documentElement.setAttribute('data-motion-ready', 'true');
+    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+    await render(
+      <>
+        <div data-reveal="">
+          <div data-motion="scale-in-media">
+            <Island label="Entering" />
+          </div>
+        </div>
+        <Elsewhere />
+      </>,
+    );
+    await pointerAway();
+    const carousel = region('Entering');
+    const progress = () =>
+      carousel
+        .getByRole('list')
+        .element()
+        .getAnimations({ subtree: true })
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === 'themes-progress',
+        );
+    await expect.poll(() => progress()?.playState).toBe('paused');
+    const frame = carousel.element().closest('[data-motion]');
+    if (!frame) throw new Error('The carousel must have an entrance frame.');
+    frame.closest('[data-reveal]')?.setAttribute('data-revealed', 'true');
+    const entrance = frame
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    expect(entrance.length).toBeGreaterThan(0);
+    await expect.poll(() => Number(entrance[0]?.currentTime ?? 0)).toBeGreaterThan(240);
+    expect(entrance.map(({ playState }) => playState)).toContain('running');
+    expect(progress()?.playState).toBe('paused');
+    await Promise.all(entrance.map((animation) => animation.finished));
+    await expect.poll(() => progress()?.playState).toBe('running');
+    await expect.poll(() => inFocus(carousel)).toBe('Quarterly');
+  });
+
+  it('holds the CSS dwell while the tab is hidden and resumes when it returns', async () => {
+    await render(
+      <>
+        <Island label="Tab visibility" interval={60_000} />
+        <Elsewhere />
+      </>,
+    );
+    await pointerAway();
+    const carousel = region('Tab visibility');
+    const progress = () =>
+      carousel
+        .getByRole('list')
+        .element()
+        .getAnimations({ subtree: true })
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === 'themes-progress',
+        );
+    await expect.poll(() => progress()?.playState).toBe('running');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    onTestFinished(() => visibility.mockRestore());
+    document.dispatchEvent(new Event('visibilitychange'));
+    await expect.poll(() => progress()?.playState).toBe('paused');
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await expect.poll(() => progress()?.playState).toBe('running');
+  });
+
+  it('reports the reader’s Pause, Play and theme choice with the registered demo id', async () => {
+    const sdk = fakeSdk();
+    await initAnalytics({ key: 'test-key', site: 'openstudio' }, sdk.load);
+    sdk.fireLoaded();
+    await render(<Island label="Analytics" interval={60_000} />);
+    const carousel = region('Analytics');
+    await carousel.getByRole('button', { name: 'Pause the themes' }).click();
+    await carousel.getByRole('button', { name: 'Play the themes' }).click();
+    await carousel.getByRole('button', { name: 'Loud', exact: true }).click();
+    expect(names(carousel)).toEqual([
+      ['Broadsheet', false],
+      ['Quarterly', false],
+      ['Loud', true],
+    ]);
+    expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual(
+      ['pause', 'play', 'seek'].map((action) => [
+        'capture',
+        'demo_interacted',
+        {
+          demo: DEMO_ID,
+          page: location.pathname,
+          action,
+          ...(action === 'seek' ? { chapter: 2 } : {}),
+        },
+      ]),
+    );
+  });
+
   it('moves focus to the next theme each interval, back to the first after the last, at one height', async () => {
     await render(
       <>

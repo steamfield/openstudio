@@ -1,33 +1,63 @@
 /**
  * The publish section's island: the chart in a preview frame at Phone, Tablet
- * or Desktop width. Where the window is wide, the pointer fine and motion
- * allowed, the scroll picks the width, Desktop narrowing through Tablet to
- * Phone as the frame travels up the viewport (frame-scroll.ts), and a line
- * says so. The moment the reader picks a width, the scroll lets go for the rest
- * of the page view. Elsewhere (phones, narrow windows, reduced motion) the
- * frame starts at the widest preview that fits the column without scaling.
+ * or Desktop width, or any width between Phone and the column's, set by
+ * dragging the frame's right edge (a slider, so the keyboard moves it too).
+ * OpenChart lays the chart out again at each width.
+ *
+ * With motion on, the travelling arrow plays the presets once the frame
+ * is half in view, dragging the edge where there is room. With a draggable
+ * edge the run finishes at Desktop; without an edge it finishes at the resting
+ * preset. Gaining or losing the edge ends a run and rebuilds its player for
+ * the column. Reduced motion rests at the widest preset that fits the column.
  *
  * Server render, before hydration and without JavaScript: the static Desktop
- * SVG (children), scaled to the column, with no toggle. If the live chart fails
- * to draw, the still stays and the toggle goes, since it could change nothing.
+ * SVG (children) on a wide layout or the Phone drawing while stacked. An inert
+ * toolbar fills the stacked controls until the player is live or motion fails
+ * to load. If the live chart fails to draw, the still stays and the toggle and
+ * edge go, since they could change nothing.
  */
-import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
-import { type StudioProject, specFor } from '../../../lib/studio-demo';
-import { StillNote } from '../../shared/StillNote';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useLiveChart } from '../../shared/use-live-chart';
+
 import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  COARSE_POINTER_QUERY,
+  DemoControl,
+  type DemoHandlers,
+  DemoPointer,
+  DemoStill,
+  SegmentedRow,
+  STACKED_QUERY,
+  StillNote,
+  useDemo,
+  useHydrated,
+  useLiveChart,
+  useMediaQuery,
+  watchReaderInput,
+} from '../../../demo';
+import { publishScript } from '../../../landing/publish';
+import { type StudioProject, specFor } from '../../../lib/studio-demo';
+import {
+  FRAME_BORDER_PX,
   fitZoom,
   reservedHeight,
   type StageWidth,
   useStageWidth,
   widestFitting,
 } from './stage-width';
-import { useScrollStep } from './use-scroll-step';
 
 /** One width the toggle offers, from core's `SIZE_PRESETS`, with the chart's height there. */
 export type FrameWidth = StageWidth & { id: string; label: string };
 
+/** The chart, width presets and accessible labels for one publish frame. */
 export type PublishFrameProps = {
   project: StudioProject;
   /** The widths, narrowest first, as the editor's Size control lists them. */
@@ -36,81 +66,285 @@ export type PublishFrameProps = {
   groupLabel: string;
   /** The frame's accessible name. */
   frameLabel: string;
-  /** Said while the scroll drives the width. */
-  followHint: string;
+  /** The edge's accessible name. */
+  resizeLabel: string;
+  /** What the readout calls a width that is none of the presets. */
+  customLabel: string;
   /** The static SVG at the widest width. */
   children?: ReactNode;
+  /** The tightly fitted Phone drawing for stacked layouts. */
+  phone?: ReactNode;
+  /**
+   * The stage's height on wide layouts: `tallest` (the default) keeps the tallest frame's room so
+   * nothing below moves; `current` follows the frame on show, leaving no blank room under a short one.
+   */
+  stageHeight?: 'tallest' | 'current';
 };
 
-/** The frame, its width toggle and readout, and the live chart. */
+/** The room the frame's draggable edge takes beside it, in px: 44 where the pointer is a finger (publish.css). */
+const EDGE_PX = { fine: 16, coarse: 44 };
+/** The least travel that earns the edge its room; a narrower column (a phone) has no edge. */
+const MIN_EDGE_TRAVEL_PX = 80;
+/** How far one arrow key press moves the edge; with Shift, five times that. */
+const KEY_STEP_PX = 10;
+
+/** `value` held between `min` and `max`. */
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * The frame, its width toggle, readout and edge, and the live chart.
+ * @throws {Error} No preview widths were supplied.
+ */
 export function PublishFrame({
   project,
   widths,
   groupLabel,
   frameLabel,
-  followHint,
+  resizeLabel,
+  customLabel,
   children,
+  phone,
+  stageHeight = 'tallest',
 }: PublishFrameProps) {
   const hydrated = useHydrated();
-  const radioName = useId();
+  const stacked = useMediaQuery(STACKED_QUERY, false);
   const frame = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
-  const widestFirst = [...widths].reverse();
-  const widest = widestFirst[0];
-  if (!widest) throw new Error('PublishFrame needs at least one width.');
-  // The reader's first pick ends the scroll's control for this page view.
-  const [chosen, setChosen] = useState<FrameWidth | null>(null);
-  const scrollStep = useScrollStep(frame, widestFirst.length, chosen === null);
+  const narrowest = widths[0];
+  if (!narrowest) throw new Error('PublishFrame needs at least one width.');
+  // The width the reader or the script set, or null to rest at the widest that fits.
+  const [chosen, setChosen] = useState<number | null>(null);
   const available = useStageWidth(stage);
-  const resting = available === null ? widest : widestFitting(widths, available);
-  const current = chosen ?? (scrollStep === null ? resting : widestFirst[scrollStep]) ?? resting;
-  // OpenChart lays the chart out again at each width; nothing here scales its marks.
-  const spec = useMemo(() => specFor(project, { width: current.width }), [project, current.width]);
-  const chart = useLiveChart(host, spec, { label: 'publish' }).state;
-  const showFallback = !hydrated || chart !== 'drawn';
-  const controls = hydrated && chart !== 'failed';
+  const edgePx = useMediaQuery(COARSE_POINTER_QUERY, false) ? EDGE_PX.coarse : EDGE_PX.fine;
+  const largest = widths.at(-1) ?? narrowest;
+  // The edge drags between Phone and the widest frame the column shows unscaled beside it, at most Desktop.
+  const widest =
+    available === null
+      ? narrowest.width
+      : clamp(available - edgePx - FRAME_BORDER_PX, narrowest.width, largest.width);
+  const edge = hydrated && widest - narrowest.width >= MIN_EDGE_TRAVEL_PX;
+  // The edge sits beside the frame, so the frame has the stage less the edge.
+  const room = available === null ? null : available - (edge ? edgePx : 0);
+  const resting = room === null ? largest : widestFitting(widths, room);
+  const endWidth = edge ? largest.width : resting.width;
+  const endLabel = widths.find((option) => option.width === endWidth)?.label ?? largest.label;
+  const width = chosen ?? resting.width;
+  const preset = widths.find((option) => option.width === width);
+  const zoom = fitZoom(width, room);
+  const heightStyle: CSSProperties & {
+    '--publish-phone-height': string;
+    '--publish-phone-width': string;
+  } = {
+    '--publish-phone-height': `${narrowest.height}px`,
+    '--publish-phone-width': `${narrowest.width + FRAME_BORDER_PX}px`,
+  };
+  // A frame wider than the stacked column is shown zoomed out, at the height the chart takes at that
+  // width. Phone keeps the server's height where a narrow column zooms it slightly.
+  const scaled = zoom < 1 && width > narrowest.width;
+  const scaledHeight = stacked && scaled ? preset?.height : undefined;
+  const spec = useMemo(() => {
+    const sized = specFor(project, { width, ...(stacked ? { chromeLayout: 'subtract' } : {}) });
+    // The chart measures its host after the zoom, so a zoomed frame states its height in the spec.
+    return scaledHeight === undefined || 'type' in sized
+      ? sized
+      : { ...sized, height: scaledHeight };
+  }, [project, width, stacked, scaledHeight]);
+  const live = useLiveChart(host, spec, { label: 'publish' });
+  const showFallback = !hydrated || live.state !== 'drawn';
+  const controls = hydrated && live.state !== 'failed';
+  // The width the edge stood at when a drag began, on screen.
+  const dragStart = useRef<{ width: number; x: number } | null>(null);
+
+  /** The frame's width as it stands on screen: a zoomed Desktop drags from the column's edge. */
+  const shownWidth = () => clamp(Math.round(width * zoom), narrowest.width, widest);
+  const dragTo = (offset: number) => {
+    const start = dragStart.current;
+    if (start) setChosen(clamp(Math.round(start.width + offset), narrowest.width, widest));
+  };
+
+  // Hold the player until its script matches the measured column's edge.
+  const [scriptEdge, setScriptEdge] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (available !== null && scriptEdge !== edge) setScriptEdge(edge);
+  }, [available, edge, scriptEdge]);
+  const readerOwned = useRef(false);
+  useLayoutEffect(() => {
+    const root = frame.current;
+    if (root)
+      return watchReaderInput(root, () => {
+        readerOwned.current = true;
+      });
+  }, []);
+
+  const handlers: DemoHandlers = {
+    reset: () => {
+      readerOwned.current = false;
+      dragStart.current = null;
+      setChosen(stacked ? narrowest.width : largest.width);
+    },
+    showEnd: () => {
+      dragStart.current = null;
+      setChosen(endWidth);
+    },
+    drag: ({ x, complete }) => {
+      dragStart.current ??= { width: shownWidth(), x: 0 };
+      dragTo(x);
+      if (complete) dragStart.current = null;
+    },
+    settle: live.settle,
+  };
+  const player = useDemo(frame, publishScript(scriptEdge ?? false, endLabel), handlers, {
+    id: 'landing/publish',
+    label: 'publish',
+    dock: { stageRef: stage, docked: scriptEdge === null || scriptEdge !== edge ? null : false },
+  });
+  // Rebuilding a completed player leaves its width untouched. Follow the column's
+  // end state unless the reader has taken over.
+  useEffect(() => {
+    if (player.status === 'done' && !readerOwned.current) setChosen(endWidth);
+  }, [player.status, endWidth]);
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    readerOwned.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragStart.current = { width: shownWidth(), x: event.clientX };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current;
+    if (start) dragTo(event.clientX - start.x);
+  };
+  const onPointerUp = () => {
+    dragStart.current = null;
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    readerOwned.current = true;
+    const step = event.shiftKey ? KEY_STEP_PX * 5 : KEY_STEP_PX;
+    const next: Record<string, number> = {
+      ArrowLeft: shownWidth() - step,
+      ArrowDown: shownWidth() - step,
+      ArrowRight: shownWidth() + step,
+      ArrowUp: shownWidth() + step,
+      Home: narrowest.width,
+      End: widest,
+    };
+    const to = next[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    setChosen(clamp(to, narrowest.width, widest));
+  };
+
+  const toolbarShell = player.unavailable ? null : (
+    <div className="publish-toolbar publish-toolbar-reserve" aria-hidden="true" inert>
+      <div className="demo-segments">
+        {widths.map((option) => (
+          <span key={option.id} className="demo-segment">
+            {option.label}
+          </span>
+        ))}
+      </div>
+      <div className="publish-actions">
+        <p className="publish-readout">{`${narrowest.label}, ${narrowest.width} px wide`}</p>
+        <button
+          type="button"
+          className="btn btn-sm demo-control publish-control-shell"
+          tabIndex={-1}
+          disabled
+        >
+          Play
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <section ref={frame} className="publish-frame" aria-label={frameLabel}>
+    <section
+      ref={frame}
+      className="publish-frame"
+      aria-label={frameLabel}
+      style={heightStyle}
+      data-measured={available === null ? undefined : ''}
+    >
       {controls ? (
         <div className="publish-toolbar">
-          <div role="radiogroup" aria-label={groupLabel} className="publish-widths">
-            {widths.map((option) => (
-              <label key={option.id} className="publish-width">
-                <input
-                  type="radio"
-                  name={radioName}
-                  className="sr-only"
-                  value={option.id}
-                  checked={option.id === current.id}
-                  onChange={() => setChosen(option)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-          <div className="publish-readout">
-            <p>{`${current.label}, ${current.width} px wide`}</p>
-            {scrollStep !== null ? <p className="publish-hint">{followHint}</p> : null}
+          <SegmentedRow
+            legend={groupLabel}
+            options={widths.map((option) => ({ value: option.id, label: option.label }))}
+            value={preset?.id ?? null}
+            onChange={(id) => {
+              const option = widths.find((candidate) => candidate.id === id);
+              if (option) setChosen(option.width);
+            }}
+          />
+          <div className="publish-actions">
+            <p className="publish-readout">{`${preset?.label ?? customLabel}, ${width} px wide`}</p>
+            <DemoControl player={player} />
+            {player.status === 'still' && !player.unavailable ? (
+              <button
+                type="button"
+                className="btn btn-sm demo-control publish-control-shell"
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled
+              >
+                Play
+              </button>
+            ) : null}
           </div>
         </div>
+      ) : !hydrated ? (
+        toolbarShell
       ) : null}
+      {controls && available === null ? toolbarShell : null}
       <div
         ref={stage}
         className="publish-stage"
-        style={hydrated ? { minHeight: `${reservedHeight(widths, available)}px` } : undefined}
+        data-scaled={scaled ? '' : undefined}
+        style={
+          hydrated && !stacked && stageHeight === 'tallest'
+            ? { minHeight: `${reservedHeight(widths, room)}px` }
+            : undefined
+        }
       >
-        {showFallback ? <div className="publish-fallback">{children}</div> : null}
-        <div
-          className="publish-device"
-          data-drawn={showFallback ? undefined : ''}
-          style={{ width: `${current.width}px`, zoom: fitZoom(current.width, available) }}
-        >
-          <div ref={host} className="publish-chart" />
+        {showFallback ? (
+          <>
+            <DemoStill variant="publish" className="publish-fallback-wide">
+              {children}
+            </DemoStill>
+            <DemoStill variant="publish" className="publish-fallback-phone">
+              {phone ?? children}
+            </DemoStill>
+          </>
+        ) : null}
+        <div className="publish-sizer" data-drawn={showFallback ? undefined : ''}>
+          <div className="publish-device" style={{ width: `${width}px`, zoom }}>
+            <div ref={host} className="publish-chart" />
+          </div>
+          {controls && edge ? (
+            <div
+              role="slider"
+              tabIndex={0}
+              className="publish-edge"
+              aria-label={resizeLabel}
+              aria-orientation="horizontal"
+              aria-valuemin={narrowest.width}
+              aria-valuemax={widest}
+              aria-valuenow={shownWidth()}
+              aria-valuetext={`${shownWidth()} px`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onKeyDown={onKeyDown}
+            />
+          ) : null}
         </div>
       </div>
-      <StillNote failed={chart === 'failed'} />
+      <StillNote failed={live.state === 'failed'} />
+      <DemoPointer player={player} />
     </section>
   );
 }

@@ -6,8 +6,9 @@ import { sidewaysOverflow } from './layout';
 import { samplePostPages } from './posts';
 import { test } from './test';
 
-const INTRO = '/docs/get-started/introduction/';
+const INTRO = '/docs/get-started/what-openstudio-is/';
 const LOCAL_MODE = '/docs/local-mode/overview/';
+const FIRST_CHART = '/docs/get-started/make-your-first-chart/';
 // The first published post and its first tag, from src/content/blog; undefined while every
 // post is still a draft, which a production build leaves out.
 const { post: POST, tag: TAG } = samplePostPages();
@@ -54,11 +55,22 @@ async function collectViolations(page: Page) {
 }
 
 /** Loads `path` in `scheme` and checks axe and the console. */
-async function expectAccessible(page: Page, path: string, scheme: 'light' | 'dark') {
+async function expectAccessible(
+  page: Page,
+  path: string,
+  scheme: 'light' | 'dark',
+  reducedMotion: 'reduce' | 'no-preference' = 'reduce',
+) {
   const errors = collectErrors(page);
-  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion });
   await page.goto(path);
   await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`));
+  // A walkthrough hydrates once scrolled to; axe checks the hydrated island, not its hidden server render.
+  const walkthrough = page.getByRole('group', { name: /^Walkthrough: / });
+  if (await walkthrough.count()) {
+    await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await expect(walkthrough.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+  }
   expect(await pageViolations(page)).toEqual([]);
   // The 404 page is served with a 200 by preview, so it logs nothing either.
   expect(errors).toEqual([]);
@@ -71,6 +83,17 @@ for (const path of PAGES) {
     test(`${path} in ${scheme} passes axe with no console errors`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
       await expectAccessible(page, path, scheme);
+    });
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const motion of ['reduce', 'no-preference'] as const) {
+    test(`the walkthrough page in ${scheme}, ${motion} motion, passes axe with no console errors`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
+      await expectAccessible(page, FIRST_CHART, scheme, motion);
     });
   }
 }
@@ -143,6 +166,31 @@ test('the blog index links the published post', async ({ page }) => {
   await expect(page.getByText('No posts yet.', { exact: true })).toBeHidden();
   await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a post's closing Open the editor button is legible in ${scheme}`, async ({
+    page,
+  }, info) => {
+    test.skip(POST === undefined, 'no post is published yet');
+    test.skip(info.project.name !== 'desktop', 'markup is the same on the phone');
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.goto(POST as string);
+    const button = page
+      .getByRole('complementary')
+      .getByRole('link', { name: 'Open the editor', exact: true });
+    await button.scrollIntoViewIfNeeded();
+    const paint = await button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        text: style.color,
+        fill: style.backgroundColor,
+        underline: style.textDecorationLine,
+      };
+    });
+    expect(paint.text).not.toBe(paint.fill);
+    expect(paint.underline).toBe('none');
+  });
+}
 
 test("the hero's two buttons lead to the editor and the run section", async ({ page }) => {
   await page.goto('/');

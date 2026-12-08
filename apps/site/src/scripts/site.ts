@@ -115,11 +115,11 @@ function setupCopyPage() {
   onCopyClick(button, () => copyMarkdown(href));
 }
 
-/** The inline code a click landed on, unless it is a heading, link or code block's. */
+/** The inline code a click landed on, unless it is a heading, link or code block's, or inside a demo (`.not-prose`). */
 function copyableCode(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const code = target.closest<HTMLElement>('.prose code');
-  if (!code || code.closest('pre, a, h1, h2, h3, h4, h5, h6')) return null;
+  if (!code || code.closest('pre, a, h1, h2, h3, h4, h5, h6, .not-prose')) return null;
   return code;
 }
 

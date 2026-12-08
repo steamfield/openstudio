@@ -5,6 +5,14 @@
  * script's four edits, each the operation the editor records for it.
  */
 import {
+  type DemoHistory,
+  DemoScriptError,
+  type OperationContext,
+  playCalls,
+  recordStep,
+  startHistory,
+} from '../../../demo';
+import {
   ANNOTATE_SAMPLE,
   ANNOTATE_SERIES,
   NOTE_ANCHOR,
@@ -19,14 +27,6 @@ import {
   type StudioProject,
   sampleProject,
 } from '../../../lib/studio-demo';
-import {
-  type DemoHistory,
-  DemoScriptError,
-  type OperationContext,
-  playCalls,
-  recordStep,
-  startHistory,
-} from '../../shared/demo-history';
 
 /** Everything the island shows. */
 export type AnnotateState = { history: DemoHistory; draft: string | null; refusal: string | null };
@@ -39,9 +39,9 @@ export function annotateContext(): OperationContext {
   return demoContext('annotate');
 }
 
-/** Highlights `series` alone, or turns the highlight off when it is the one highlighted. */
-export function highlightCall(series: string | null): OperationCall {
-  return { name: 'colors.setHighlight', input: { values: series === null ? [] : [series] } };
+/** Highlights `series` alone. */
+export function highlightCall(series: string): OperationCall {
+  return { name: 'colors.setHighlight', input: { values: [series] } };
 }
 
 /** Adds a text note at Amazon's 2024 value, starting with that value. */

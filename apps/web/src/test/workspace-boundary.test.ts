@@ -9,8 +9,8 @@ const PACKAGES = path.join(ROOT, 'packages');
 const APPS = path.join(ROOT, 'apps');
 const WEB = path.join(APPS, 'web');
 const E2E = path.join(ROOT, 'e2e');
-/** The one part of an app the root Playwright suite may import: its test helpers. */
-const WEB_TEST_HELPERS = path.join(WEB, 'src/test');
+/** The parts of the apps the root Playwright suite may import: their test helpers. */
+const TEST_HELPERS = [path.join(WEB, 'src/test'), path.join(APPS, 'site/src/test')];
 
 function filesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -23,6 +23,15 @@ function filesUnder(directory: string): string[] {
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..');
+}
+
+/** Whether an e2e file imports app code that is not one of the apps' test helpers. */
+function reachesPastTestHelpers(file: string, target: string): boolean {
+  return (
+    inside(E2E, file) &&
+    inside(APPS, target) &&
+    !TEST_HELPERS.some((helpers) => inside(helpers, target))
+  );
 }
 
 const SPECIFIER =
@@ -55,7 +64,7 @@ it('keeps packages independent of apps and web imports behind package names', ()
         findings.push(`${name}: imports ${specifier} from another app`);
       if (inPackage && inside(APPS, target))
         findings.push(`${name}: imports ${specifier} from apps`);
-      if (inside(E2E, file) && inside(APPS, target) && !inside(WEB_TEST_HELPERS, target))
+      if (reachesPastTestHelpers(file, target))
         findings.push(`${name}: imports ${specifier} from apps outside its test helpers`);
       if (!inPackage && inside(PACKAGES, target))
         findings.push(`${name}: imports ${specifier} without a package name`);
@@ -63,6 +72,17 @@ it('keeps packages independent of apps and web imports behind package names', ()
     return findings;
   });
   expect(violations).toEqual([]);
+});
+
+it('lets e2e import only the apps’ test helpers', () => {
+  const spec = path.join(E2E, 'x.ts');
+  const from = (relative: string) => path.join(ROOT, relative);
+  expect({
+    authoring: reachesPastTestHelpers(spec, from('apps/site/src/demo/authoring.ts')),
+    prefixNearMiss: reachesPastTestHelpers(spec, from('apps/site/src/testing/x.ts')),
+    siteHelper: reachesPastTestHelpers(spec, from('apps/site/src/test/docs-demo-scripts.ts')),
+    webHelper: reachesPastTestHelpers(spec, from('apps/web/src/test/x.ts')),
+  }).toEqual({ authoring: true, prefixNearMiss: true, siteHelper: false, webHelper: false });
 });
 
 it('lints both workspaces without checking generated files or fixtures', () => {

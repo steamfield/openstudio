@@ -1,0 +1,56 @@
+---
+title: Export an image
+description: Save a chart as a PNG, SVG, JPG or WebP for a layout, presentation or social post.
+section: share
+order: 1
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import ExportAnImage from '../../../docs-demos/share/export-an-image/ExportAnImage';
+
+Save your chart as an image to drop into a layout, presentation or social post. Open **Publish**, the third step in the editor's top bar, and open **Image**. **Checks** lists design problems with fixes you can preview.
+
+<Walkthrough demo="docs/share/export-an-image">
+  <ExportAnImage client:visible />
+</Walkthrough>
+
+## Choose a format
+
+The image downloads to your computer, with a filename based on the chart's title. Choose **Format** for where you'll use it:
+
+| Format | Use it for |
+| --- | --- |
+| PNG | A sharp image of text and lines for slides, articles and social posts |
+| SVG | A vector image, which stays sharp when resized, for print or further editing |
+| JPG | A layout that requires JPG, with the theme's background |
+| WebP | A web page that accepts WebP images |
+
+Tables export as PNG or SVG.
+
+## Set the size, scale and background
+
+Choose **Size** for the space the image will fill. **Chart size** uses the canvas size. The presets are **Phone** (320 px wide), **Tablet** (768), **Desktop** (1280), **Social card** (1200 by 630) and **Square** (1080 by 1080). **Custom width** lets you enter a width in pixels. A table's height follows its rows, so it offers widths rather than the fixed-height presets.
+
+To check a size before you export, set **Preview width** above the canvas to **Phone**, **Tablet**, **Desktop** or a width in pixels. For a chart that spans several years, **Preview through year** stops both the preview and the exported image at that year. The full data stays in the chart.
+
+Choose **Scale** to multiply the pixel dimensions: **2x** gives you twice the width and height for a sharper image on a high-density screen. **1x**, **2x** and **3x** apply to raster images, which are grids of pixels. SVG stays sharp at any size and doesn't need a scale.
+
+Under **Background**, choose **Theme** to keep the theme's background color or **Transparent** to let your page show through. JPG requires a theme background.
+
+Turn on **Chart only, without title and footer** when your layout supplies its own headline and credits. It leaves out the title, description, source and footer. These export settings belong to your editor session; they don't change the saved chart.
+
+## If the image doesn't come out right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Too large at 1x. Choose a smaller size." | The image exceeds the browser's drawing limit | Choose a smaller **Size** |
+| "Too large at 3x. Largest available: 2x" | The size fits at 2x but exceeds the limit at 3x | Choose **2x** or reduce **Size**; the message names the largest scale that fits |
+| "SVG is vector; scale applies to PNG and JPG." | SVG doesn't use pixel scaling | Keep SVG, or choose a raster **Format** to set **Scale** |
+| "JPG requires a theme background." | JPG can't store transparency | Keep **Theme**, or choose PNG, SVG or WebP |
+| "Fix the chart in Visualize to export it." | The chart couldn't draw | Return to **Visualize** and fix the chart before exporting |
+
+## Next
+
+- [Embed it on your site](/docs/share/embed-on-your-site/) puts an interactive chart in an article.
+- [Where your charts are saved](/docs/get-started/where-your-charts-are-saved/) explains how to back up the editable project.

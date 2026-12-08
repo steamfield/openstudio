@@ -1,5 +1,6 @@
-/*
- * The publish section: the preview frame with its width toggle, then the
+/**
+ * The publish section: the preview frame with its width toggle and draggable
+ * right edge, then the
  * downloads and the Embed folder side by side from 1024px. The toggle marks the
  * current width with the tab's 2px accent rule (DESIGN.md, Tabs). The chart lays
  * out at the preview's full width and the island shows it at a fitting `zoom`;
@@ -8,33 +9,88 @@
 @reference "../../../styles/global.css";
 
 @layer components {
+  /* The demo pointer is placed against the frame. */
+  .publish-frame {
+    @apply relative;
+  }
+
+  .publish-frame .publish-toolbar-reserve {
+    @apply hidden;
+  }
+
+  .publish-control-shell {
+    display: none;
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .publish-control-shell {
+      display: inline-flex;
+    }
+  }
+
+  .publish-fallback-phone {
+    display: none;
+  }
+
+  /* The Phone drawing and its controls fill the stacked resting frame. */
+  @media (width < 64rem) {
+    .publish-frame {
+      @apply @container;
+    }
+
+    .publish-stage {
+      height: calc(var(--publish-phone-height) + 2px);
+    }
+
+    /* A zoomed-out frame keeps its own proportions, so the stage is as tall as the small drawing. */
+    .publish-stage[data-scaled] {
+      height: auto;
+    }
+
+    .publish-stage[data-scaled] .publish-chart {
+      height: auto;
+    }
+
+    .publish-frame:not([data-measured]) > .publish-toolbar:not(.publish-toolbar-reserve) {
+      display: none;
+    }
+
+    .publish-chart {
+      height: var(--publish-phone-height);
+    }
+
+    .publish-fallback-wide {
+      display: none;
+    }
+
+    .publish-fallback-phone {
+      display: block;
+      width: min(100%, var(--publish-phone-width));
+    }
+  }
+
+  @media (width < 64rem) and (scripting: enabled) {
+    .publish-frame .publish-toolbar-reserve {
+      display: flex;
+    }
+  }
+
+  @media (width < 64rem) and (prefers-reduced-motion: reduce) {
+    .publish-frame .demo-control {
+      display: none;
+    }
+  }
+
   .publish-toolbar {
     @apply mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2;
   }
 
-  .publish-widths {
-    @apply border-line-strong flex gap-6 border-b text-ui;
-  }
-
-  /* A label around a visually hidden radio, as the editor's Segmented control works. */
-  .publish-width {
-    @apply text-muted hover:text-ink -mb-px flex h-8 cursor-pointer items-start border-b-2 border-transparent pb-2 transition-chrome;
-  }
-
-  .publish-width:has(input:checked) {
-    @apply text-ink border-accent;
-  }
-
-  .publish-width:has(input:focus-visible) {
-    @apply focus-ring;
+  .publish-actions {
+    @apply flex items-center gap-4;
   }
 
   .publish-readout {
-    @apply text-muted flex flex-wrap gap-x-4 text-caption font-mono tabular-nums;
-  }
-
-  .publish-hint {
-    @apply font-sans;
+    @apply text-muted text-caption font-mono tabular-nums;
   }
 
   /* Clipped sideways: before its first draw the device lays out at its full width out of sight, and must not widen the page. */
@@ -44,15 +100,52 @@
 
   /* The frame the chart lays out in, ruled so its width reads as it changes. */
   .publish-device {
-    @apply border-line border;
+    @apply border-line box-content border;
+  }
+
+  /* The frame and its edge side by side, the edge's grip centred on the frame's height. */
+  .publish-sizer {
+    @apply flex w-max items-center;
   }
 
   /* Until the live chart has drawn, it lays out out of sight behind the fallback. */
-  .publish-device:not([data-drawn]) {
+  .publish-sizer:not([data-drawn]) {
     @apply invisible absolute top-0 left-0;
   }
 
-  /* The static Desktop SVG scales to the column; it carries its own pixel height. */
+  /*
+   * The frame's right edge, to drag: a grip of two short rules beside the
+   * frame, in line-strong, turning ink on hover and accent while held (by the
+   * reader or the demo pointer). The grip is the press target, so the demo
+   * pointer lands on the rules.
+   */
+  .publish-edge {
+    @apply flex h-control w-4 shrink-0 cursor-col-resize touch-none items-center justify-center gap-[3px] outline-none;
+  }
+
+  .publish-edge::before,
+  .publish-edge::after {
+    @apply bg-line-strong h-4 w-px transition-chrome;
+    content: "";
+  }
+
+  .publish-edge:hover::before,
+  .publish-edge:hover::after {
+    @apply bg-ink;
+  }
+
+  .publish-edge:active::before,
+  .publish-edge:active::after,
+  .publish-edge[data-demo-pressed]::before,
+  .publish-edge[data-demo-pressed]::after {
+    @apply bg-accent;
+  }
+
+  .publish-edge:focus-visible {
+    @apply focus-ring;
+  }
+
+  /* Each static SVG scales to its frame and carries its own pixel height. */
   .publish-fallback {
     @apply border-line border;
   }
@@ -114,10 +207,21 @@
     @apply text-muted text-ui mt-4;
   }
 
+  @media (width >= 64rem) {
+    .publish-frame .publish-toolbar-reserve {
+      display: none;
+    }
+  }
+
   /* 44px press targets wherever the pointer is a finger. */
   @media (pointer: coarse) {
-    .publish-width {
-      @apply h-11;
+    .publish-edge {
+      @apply h-control-touch w-11;
+    }
+
+    .publish-edge::before,
+    .publish-edge::after {
+      @apply h-8;
     }
 
     .publish-docs {

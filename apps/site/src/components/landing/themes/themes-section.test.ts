@@ -58,7 +58,7 @@ it('server-renders every theme at both widths, Broadsheet in focus, with no figu
         [String(THEME_RENDER_WIDTHS.narrow), String(THEME_RENDER_WIDTHS.wide)],
       ]),
       allDrawings: 2 * THEME_NAMES.length,
-      textOutsideThemes: [],
+      textOutsideThemes: ['Pause'],
       sourceLines: [],
     });
   } finally {

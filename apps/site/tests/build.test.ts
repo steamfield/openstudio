@@ -15,21 +15,27 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { site } from '../src/config';
+import { docsAreas, site } from '../src/config';
+import { blogIslandProblems, hasFigures } from '../src/demo/blog-islands';
+import { demoEntries, demoEntry } from '../src/demo/registry';
 import {
+  agentsPortability,
   findDataTurn,
   highlightTurn,
   rangeTurn,
   suggestTurn,
   titleTurn,
 } from '../src/landing/agents';
-import { landingCopy } from '../src/landing/copy';
+import { type LinkedCopyPart, landingCopy } from '../src/landing/copy';
+import { PUBLISH_SAMPLE } from '../src/landing/publish';
+import { sampleProject } from '../src/lib/studio-demo';
+import { measuredSvg, previewFrames } from '../src/lib/studio-export';
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8');
 const absolute = (path: string) => new URL(path, site.url).href;
@@ -42,10 +48,14 @@ afterEach(async () => {
 });
 
 function page(root: string, path: string): Document {
-  return new window.DOMParser().parseFromString(
-    read(root, path),
-    'text/html',
-  ) as unknown as Document;
+  // happy-dom names every element with an id on the window that parsed it (window[id]),
+  // even in a DOMParser document. A closed window stays reachable until V8 runs a
+  // memory-reducing collection, so through those names each test's pages outlived it and
+  // the worker's heap climbed toward the 2 GB limit across tests. Drop the names the parse added.
+  const named = new Set(Object.keys(window));
+  const doc = new window.DOMParser().parseFromString(read(root, path), 'text/html');
+  for (const key of Object.keys(window)) if (!named.has(key)) Reflect.deleteProperty(window, key);
+  return doc as unknown as Document;
 }
 
 /**
@@ -123,25 +133,81 @@ const publishedSlugs = () =>
     .sort();
 
 const DOC_PAGES = [
-  'docs/get-started/introduction/index.html',
+  'docs/make-the-chart/choose-a-chart-type/index.html',
+  'docs/make-the-chart/highlight-and-color/index.html',
+  'docs/make-the-chart/axes-labels-sorting/index.html',
+  'docs/make-the-chart/notes-and-text/index.html',
+  'docs/make-the-chart/tables/index.html',
+  'docs/style/use-a-theme/index.html',
+  'docs/style/make-your-house-theme/index.html',
+  'docs/share/export-an-image/index.html',
+  'docs/share/embed-on-your-site/index.html',
+  'docs/assistant/ask-the-assistant/index.html',
+  'docs/assistant/what-is-sent-where/index.html',
+  'docs/get-started/what-openstudio-is/index.html',
   'docs/local-mode/overview/index.html',
-  'docs/agents/working-with-an-agent/index.html',
-  'docs/editor/publish-and-embed/index.html',
-  'docs/get-started/your-first-chart/index.html',
+  'docs/agents/connect-an-agent/index.html',
+  'docs/get-started/make-your-first-chart/index.html',
   'docs/get-started/where-your-charts-are-saved/index.html',
-  'docs/editor/data/index.html',
-  'docs/editor/public-data/index.html',
-  'docs/editor/visualize/index.html',
-  'docs/editor/annotate/index.html',
-  'docs/editor/tables/index.html',
-  'docs/editor/themes/index.html',
-  'docs/editor/assistant/index.html',
   'docs/chart-types/list/index.html',
   'docs/operations/list/index.html',
   'docs/project-format/studio-json/index.html',
   'docs/self-hosting/docker/index.html',
   'docs/self-hosting/static-build/index.html',
+  'docs/choose-how-to-run/compare/index.html',
+  'docs/local-mode/security-model/index.html',
+  'docs/self-hosting/back-up-and-upgrade/index.html',
+  'docs/configuration/troubleshooting/index.html',
+  'docs/configuration/reference/index.html',
+  'docs/add-data/fix-cells-and-columns/index.html',
+  'docs/add-data/prepare-your-data/index.html',
+  'docs/add-data/paste-a-table/index.html',
+  'docs/add-data/find-public-data/index.html',
+  'docs/add-data/check-columns/index.html',
+  'docs/add-data/shape-your-data/index.html',
+  'docs/add-data/upload-a-file/index.html',
 ];
+
+/**
+ * The component file names of the `astro-island` elements on a built page, in document order.
+ * Read from `component-url`, not `opts.name`: Astro names an island after the JSX tag that
+ * rendered it, which is a local alias when a wrapper picks the island from a lookup.
+ */
+const hydratedIslands = (file: string) =>
+  [...page('dist', file).querySelectorAll('astro-island')].map(
+    (island) =>
+      // A built island is /_astro/<Component>.<hash>.js.
+      basename(island.getAttribute('component-url') ?? '').split('.')[0],
+  );
+
+/** The MDX source of the docs page built at `dist/<file>` (`docs/<id>/index.html`), or '' for a repo doc, which is plain Markdown. */
+function docsSource(file: string): string {
+  const id = file.replace(/^docs\//, '').replace(/\/index\.html$/, '');
+  const mdx = join('src/content/docs', `${id}.mdx`);
+  return existsSync(mdx) ? readFileSync(mdx, 'utf8') : '';
+}
+
+/** The source of the blog post built at `dist/<file>` (`blog/<slug>/index.html`), or undefined when the page is not a post. */
+function blogSource(file: string): string | undefined {
+  const slug = /^blog\/([^/]+)\/index\.html$/.exec(file)?.[1];
+  if (!slug) return undefined;
+  for (const extension of ['mdx', 'md']) {
+    const path = join('src/content/blog', `${slug}.${extension}`);
+    if (existsSync(path)) return readFileSync(path, 'utf8');
+  }
+  return undefined;
+}
+
+/**
+ * The sorted, distinct islands of the demos a page's `<Walkthrough demo="...">` tags
+ * name, mapped through the registry.
+ */
+function walkthroughIslands(source: string): string[] {
+  const ids = [...source.matchAll(/<Walkthrough\b[^>]*?\bdemo=(?:"([^"]+)"|'([^']+)')/g)].map(
+    (match) => match[1] ?? match[2] ?? '',
+  );
+  return [...new Set(ids.map((id) => demoEntry(id).island))].sort();
+}
 
 /** An element's text with whitespace collapsed and curly quotes made straight, as Markdown writes them. */
 const textOf = (element: Element | null) => plain(element?.textContent ?? '');
@@ -220,7 +286,7 @@ describe('docs from the repository', () => {
   });
 
   it('rewrites a link to a published doc to its page, and others to the file on GitHub', () => {
-    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const agents = page('dist', 'docs/agents/connect-an-agent/index.html');
     const hrefs = [...agents.querySelectorAll('article .docs-prose a[href]')].map((a) =>
       a.getAttribute('href'),
     );
@@ -283,20 +349,98 @@ describe('docs from the repository', () => {
   });
 
   it("nests the current page's headings under its link in the sidebar, and has no right rail", () => {
-    const agents = page('dist', 'docs/agents/working-with-an-agent/index.html');
+    const agents = page('dist', 'docs/agents/connect-an-agent/index.html');
     const nav = agents.querySelector('nav[aria-label="Docs"]');
     const current = nav?.querySelector('a[aria-current="page"]');
-    expect(current?.getAttribute('href')).toBe('/docs/agents/working-with-an-agent/');
+    expect(current?.getAttribute('href')).toBe('/docs/agents/connect-an-agent/');
     const outline = [...(current?.parentElement?.querySelectorAll('[data-toc] a') ?? [])].map((a) =>
       a.textContent?.trim(),
     );
-    const headings = [...agents.querySelectorAll('article .docs-prose h2')].map((h) =>
-      h.textContent?.trim(),
-    );
+    const headings = [
+      ...agents.querySelectorAll('article .docs-prose h2, article .docs-prose h3'),
+    ].map((h) => h.textContent?.trim());
     expect(headings.length).toBeGreaterThan(1);
     expect(outline.slice(0, headings.length)).toEqual(headings);
     expect(nav?.querySelectorAll('[data-toc]')).toHaveLength(1);
     expect(agents.querySelector('nav[aria-label="On this page"]')).toBeNull();
+  });
+});
+
+describe('docs layout', () => {
+  const links = (heading: Element | null | undefined) =>
+    [...(heading?.closest('section')?.querySelectorAll('li > a') ?? [])].map((a) =>
+      a.getAttribute('href'),
+    );
+
+  it('opens the docs home with the Use and Run tracks and their first pages, then Reference', () => {
+    const home = page('dist', 'docs/index.html');
+    const headings = [...home.querySelectorAll('main h2')];
+    expect(headings.map((h2) => h2.textContent?.trim())).toEqual([
+      'Use OpenStudio',
+      'Run OpenStudio',
+      'Reference',
+    ]);
+    const [use, run, reference] = headings;
+    expect(use?.nextElementSibling?.tagName).toBe('P');
+    expect(run?.nextElementSibling?.tagName).toBe('P');
+    expect(links(use)).toEqual([
+      '/docs/get-started/what-openstudio-is/',
+      '/docs/get-started/make-your-first-chart/',
+      '/docs/get-started/where-your-charts-are-saved/',
+    ]);
+    expect(links(run)).toEqual([
+      '/docs/choose-how-to-run/compare/',
+      '/docs/self-hosting/static-build/',
+      '/docs/self-hosting/docker/',
+    ]);
+    expect(links(reference)).toEqual([
+      '/docs/chart-types/list/',
+      '/docs/operations/list/',
+      '/docs/project-format/studio-json/',
+    ]);
+    expect(home.querySelectorAll('main img, main svg')).toHaveLength(0);
+  });
+
+  it('lists only sections that have pages in the sidebar and the area switcher', () => {
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
+    const sections = [...doc.querySelectorAll('nav[aria-label="Docs"] > div > p')].map((p) =>
+      p.textContent?.trim(),
+    );
+    expect(sections).toEqual([
+      'Get started',
+      'Add your data',
+      'Make the chart',
+      'Style',
+      'Share',
+      'The assistant',
+    ]);
+    const switcher = [...doc.querySelectorAll('nav[aria-label="Docs areas"] a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(switcher).toEqual(['Use OpenStudio', 'Run OpenStudio', 'Reference']);
+  });
+
+  // That the frontmatter date wins over the commit date is pinned in src/lib/last-updated.test.ts.
+  it('shows "Last updated" from the frontmatter date, under the article and outside the search index', () => {
+    const doc = page('dist', 'docs/get-started/what-openstudio-is/index.html');
+    const line = doc.querySelector('article [data-last-updated]');
+    expect(line?.textContent?.trim()).toBe('Last updated 2026-12-06');
+    expect(line?.hasAttribute('data-pagefind-ignore')).toBe(true);
+  });
+
+  it('shows the last commit date for a page with no frontmatter date, and leaves the line out of a shallow clone', () => {
+    const source = 'src/content/docs/chart-types/list.mdx';
+    const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], {
+      encoding: 'utf8',
+    });
+    const committed = spawnSync('git', ['log', '-1', '--format=%cs', '--', source], {
+      encoding: 'utf8',
+    });
+    const expected = shallow.stdout.trim() === 'true' ? undefined : committed.stdout.trim();
+    const line = page('dist', 'docs/chart-types/list/index.html').querySelector(
+      'article [data-last-updated]',
+    );
+    expect(line?.textContent?.trim()).toBe(expected ? `Last updated ${expected}` : undefined);
   });
 });
 
@@ -322,6 +466,18 @@ describe('adding a docs page', () => {
 describe('the whole site', () => {
   it('has no broken internal links, anchors or images', () => {
     const broken: string[] = [];
+    // Each target's ids, parsed once: a parse per anchor link keeps hundreds of documents in the window.
+    const ids = new Map<string, Set<string>>();
+    const idsIn = (target: string) => {
+      let found = ids.get(target);
+      if (!found) {
+        found = new Set(
+          Array.from(page('dist', target).querySelectorAll('[id]'), (element) => element.id),
+        );
+        ids.set(target, found);
+      }
+      return found;
+    };
     for (const file of htmlFiles('dist')) {
       const doc = page('dist', file);
       const self = `/${file.replace(/index\.html$/, '')}`;
@@ -332,11 +488,7 @@ describe('the whole site', () => {
         const [path = '', hash] = (href.startsWith('#') ? `${self}${href}` : href).split('#');
         const target = path.endsWith('/') ? `${path}index.html` : path;
         if (!existsSync(join('dist', target))) broken.push(`${file}: ${href}`);
-        else if (
-          hash &&
-          target.endsWith('.html') &&
-          !page('dist', target).getElementById(decodeURIComponent(hash))
-        )
+        else if (hash && target.endsWith('.html') && !idsIn(target).has(decodeURIComponent(hash)))
           broken.push(`${file}: ${href} (no #${hash})`);
       }
     }
@@ -356,15 +508,108 @@ describe('the whole site', () => {
     expect(problems).toEqual([]);
   });
 
-  it('hydrates only the islands site.islands lists, and only on the landing page', () => {
-    const islands = (file: string) =>
-      [...page('dist', file).querySelectorAll('astro-island')].map(
-        (island) => JSON.parse(island.getAttribute('opts') ?? '{}').name as string,
-      );
-    expect([...new Set(islands('index.html'))].sort()).toEqual([...site.islands].sort());
+  it('keeps the themes island static chunk graph free of OpenChart', () => {
+    const home = page('dist', 'index.html');
+    const island = [...home.querySelectorAll('astro-island')].find(
+      (element) => JSON.parse(element.getAttribute('opts') ?? '{}').name === 'ThemesCarousel',
+    );
+    const entry = island?.getAttribute('component-url');
+    if (!entry) throw new Error('Missing themes island entry');
+    const reached = new Map<string, string>();
+    const pending = [entry.slice(1)];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (reached.has(file)) continue;
+      const source = read('dist', file);
+      reached.set(file, source);
+      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*)["'](\.[^"']+\.js)["']/g)) {
+        pending.push(new URL(match[1] ?? '', `https://dist.invalid/${file}`).pathname.slice(1));
+      }
+    }
+    // This diagnostic is emitted by OpenChart's chart engine, including when
+    // bundled into a generically named shared chunk rather than chart.*.js.
     expect(
-      htmlFiles('dist').filter((file) => file !== 'index.html' && islands(file).length > 0),
+      [...reached]
+        .filter(([, source]) => source.includes('encoding.key is ignored on bars'))
+        .map(([file]) => file),
     ).toEqual([]);
+  });
+
+  it('hydrates only islands the demo registry names', () => {
+    const registered = new Set(demoEntries.map((entry) => entry.island));
+    const unregistered = htmlFiles('dist').flatMap((file) =>
+      hydratedIslands(file)
+        .filter((island) => !registered.has(island))
+        .map((island) => `${file}: ${island}`),
+    );
+    expect(unregistered).toEqual([]);
+  });
+
+  it('hydrates every landing demo on the landing page, and no island off the landing, docs and blog pages', () => {
+    expect([...new Set(hydratedIslands('index.html'))].sort()).toEqual(
+      demoEntries
+        .filter((entry) => entry.kind === 'landing' || entry.kind === 'transcript')
+        .map((entry) => entry.island)
+        .sort(),
+    );
+    const elsewhere = htmlFiles('dist').filter(
+      (file) => file !== 'index.html' && !file.startsWith('docs/') && !blogSource(file),
+    );
+    expect(elsewhere.length).toBeGreaterThan(0);
+    expect(
+      elsewhere.flatMap((file) => hydratedIslands(file).map((island) => `${file}: ${island}`)),
+    ).toEqual([]);
+  });
+
+  it('hydrates on a blog post only its figures’ islands, and nothing on a post without figures', () => {
+    const posts = htmlFiles('dist').filter((file) => blogSource(file) !== undefined);
+    expect(posts.length).toBeGreaterThan(0);
+    expect(
+      posts.flatMap((file) =>
+        blogIslandProblems(file, hydratedIslands(file), blogSource(file) ?? '', demoEntries),
+      ),
+    ).toEqual([]);
+  });
+
+  it('loads OpenChart’s stylesheet on no blog post without a figure', () => {
+    const plain = htmlFiles('dist').filter(
+      (file) => blogSource(file) !== undefined && !hasFigures(blogSource(file) ?? ''),
+    );
+    expect(plain.length).toBeGreaterThan(0);
+    const withChartStyles = plain.filter((file) =>
+      [...page('dist', file).querySelectorAll('link[rel="stylesheet"]')].some((link) =>
+        // `oc-transitioning` is a class OpenChart's stylesheet styles and the site's own does not.
+        read('dist', (link.getAttribute('href') ?? '').slice(1)).includes('oc-transitioning'),
+      ),
+    );
+    expect(withChartStyles).toEqual([]);
+  });
+
+  it('hydrates on a docs page exactly the islands its Walkthroughs name', () => {
+    const docsPages = htmlFiles('dist').filter(
+      (file) =>
+        file.startsWith('docs/') && file.endsWith('/index.html') && file !== 'docs/index.html',
+    );
+    const mismatches = docsPages.flatMap((file) => {
+      const expected = walkthroughIslands(docsSource(file));
+      const actual = [...new Set(hydratedIslands(file))].sort();
+      return JSON.stringify(actual) === JSON.stringify(expected)
+        ? []
+        : [`${file}: hydrates [${actual}], its MDX names [${expected}]`];
+    });
+    expect(docsPages.length).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
+  });
+
+  it('reads the islands a page names from its Walkthrough tags, whatever the quotes or line breaks', () => {
+    const source = [
+      '<Walkthrough demo="landing/refine" />',
+      "<Walkthrough\n  title='x'\n  demo='landing/tables'\n/>",
+      '<WalkthroughNote demo="landing/data" />',
+    ].join('\n\n');
+    expect(walkthroughIslands(source)).toEqual(['RefineDemo', 'TablesDemo']);
+    expect(() => walkthroughIslands('<Walkthrough demo="docs/nowhere" />')).toThrow(
+      'There is no demo named "docs/nowhere".',
+    );
   });
 
   it('links Docs, Blog and GitHub in the header, and the editor from its outlined button', () => {
@@ -411,6 +656,50 @@ describe('the whole site', () => {
       absolute('/og-image.png'),
     );
     expect(readFileSync('dist/og-image.png').subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('links portable charts and rendering from code to OpenChart in their landing sections', () => {
+    const home = page('dist', 'index.html');
+    const text = (node: Element | null | undefined) =>
+      node?.textContent?.replace(/\s+/g, ' ').trim();
+    const sentence = (parts: LinkedCopyPart[]) =>
+      parts.map((part) => (typeof part === 'string' ? part : part.text)).join('');
+    const portabilityText = sentence(agentsPortability);
+    const portability = [...home.querySelectorAll('#agents p')].find(
+      (paragraph) => text(paragraph) === portabilityText,
+    );
+    expect(text(portability)).toBe(portabilityText);
+    expect(
+      [...(portability?.querySelectorAll('a') ?? [])].map((link) => ({
+        text: text(link),
+        href: link.getAttribute('href'),
+      })),
+    ).toEqual([
+      { text: 'OpenChart', href: site.openchartUrl },
+      { text: 'download the project', href: '/docs/project-format/studio-json/' },
+    ]);
+    expect(existsSync(join('dist', '/docs/project-format/studio-json/', 'index.html'))).toBe(true);
+    // Directly above the link to the agent docs.
+    expect(text(portability?.nextElementSibling)).toBe('Connect your own agent to local mode');
+
+    const developerText = sentence(landingCopy.runDeveloper);
+    const developer = [...home.querySelectorAll('#run p')].find(
+      (paragraph) => text(paragraph) === developerText,
+    );
+    expect(text(developer)).toBe(developerText);
+    // Directly under the run tabs, so it shows for every tab. The tabs' own script sits between.
+    const beforeDeveloper = [...(developer?.parentElement?.children ?? [])]
+      .slice(0, [...(developer?.parentElement?.children ?? [])].indexOf(developer as Element))
+      .filter((element) => element.tagName !== 'SCRIPT')
+      .at(-1);
+    expect(beforeDeveloper?.matches('[data-part="tabs"]')).toBe(true);
+    expect(developer?.closest('[role="tabpanel"]')).toBeNull();
+    expect(
+      [...(developer?.querySelectorAll('a') ?? [])].map((link) => ({
+        text: text(link),
+        href: link.getAttribute('href'),
+      })),
+    ).toEqual([{ text: 'OpenChart', href: site.openchartUrl }]);
   });
 
   it('shows the finished agents session and its final chart to a reader without JavaScript', () => {
@@ -467,6 +756,32 @@ describe('the whole site', () => {
     expect(notFound.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, nofollow',
     );
+  });
+});
+
+describe('Run OpenStudio release claims', () => {
+  it('names no unpublished distribution outside the plan-26 note', () => {
+    const sections = docsAreas.find((area) => area.id === 'run')?.sections.map(({ id }) => id);
+    if (!sections?.length) throw new Error('Run OpenStudio has no sections');
+    const files = htmlFiles('dist').filter((file) =>
+      sections.some((section) => file.startsWith(`docs/${section}/`)),
+    );
+    const marker =
+      "OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show docker pull instead.";
+    const problems = files.flatMap((file) => {
+      const doc = page('dist', file);
+      // GitHub [!NOTE] alerts build as aside.callout-note, with a separate title.
+      // Only the note carrying the complete marker may mention future distributions.
+      for (const note of doc.querySelectorAll('aside.callout-note')) {
+        const paragraphs = [...note.querySelectorAll('p:not(.callout-title)')];
+        if (paragraphs.some((paragraph) => textOf(paragraph) === marker)) note.remove();
+      }
+      return ['@opendata-ai/openstudio', 'ghcr.io/', 'install.sh']
+        .filter((name) => doc.documentElement.outerHTML.includes(name))
+        .map((name) => `${file}: ${name}`);
+    });
+    expect(files.length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
   });
 });
 
@@ -633,5 +948,52 @@ describe('analytics in the build', () => {
         `connect-src 'self' ${host} https://api.github.com`,
       );
     });
+  });
+});
+
+describe('landing demo kit output', () => {
+  it('renders the measured Desktop and Phone stills that Publish.astro supplies', async () => {
+    const project = sampleProject(PUBLISH_SAMPLE);
+    const [phone, , desktop] = await previewFrames(project);
+    const phoneOptions = {
+      width: phone.width,
+      height: phone.height,
+      chromeLayout: 'subtract',
+      idPrefix: 'publish-phone',
+    };
+    const expected = await Promise.all([
+      measuredSvg(project, { width: desktop.width, idPrefix: 'publish' }),
+      measuredSvg(project, phoneOptions),
+    ]);
+    const doc = page('dist', 'index.html');
+    const publish = doc.getElementById('publish');
+    const drawn = ['wide', 'phone'].map((size) =>
+      publish?.querySelector(`.publish-fallback-${size} svg`),
+    );
+    const sizeOf = (svg: { getAttribute(name: string): string | null } | null | undefined) => ({
+      width: svg?.getAttribute('width'),
+      height: svg?.getAttribute('height'),
+      viewBox: svg?.getAttribute('viewBox'),
+    });
+    expect(drawn.map(sizeOf)).toEqual(
+      expected.map((svg) => {
+        const rendered = new window.DOMParser().parseFromString(svg, 'image/svg+xml');
+        return sizeOf(rendered.documentElement);
+      }),
+    );
+  });
+
+  it('emits the segmented-row and still base rules once across the built CSS', () => {
+    const css = readdirSync('dist/_astro')
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => read('dist/_astro', file))
+      .join('\n');
+    expect({
+      segment: [...css.matchAll(/\.demo-segment\{[^}]*cursor:pointer[^}]*\}/g)].map(
+        () => '.demo-segment',
+      ),
+      // Match the base selector itself, excluding the phone desk's contextual width override.
+      still: css.match(/(?<=[{}])\.demo-fallback svg\{/g),
+    }).toEqual({ segment: ['.demo-segment'], still: ['.demo-fallback svg{'] });
   });
 });

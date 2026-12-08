@@ -1,0 +1,44 @@
+---
+title: Back up, move and upgrade
+description: Keep chart backups, move between installations and handle newer project files.
+section: self-hosting
+order: 3
+updated: 2026-12-06
+---
+
+Keep a copy of your charts before moving or upgrading OpenStudio. Browser setups need an exported backup; local mode and Docker need a copy of the chart folder while the server is stopped.
+
+| Setup | Back up | Move | Upgrade |
+| --- | --- | --- | --- |
+| Browser library, hosted or static | **Back up all**, a zip of project files | **Import projects** on the new origin | Hosted: reload for updates. Static: deploy a new build, then reload. |
+| Local mode | Stop the server and copy the whole folder | Copy the folder, then start local mode with its new path | Pull and rebuild the clone. |
+| Docker | Stop the container and copy the mounted host folder | Copy that folder and mount it at `/data` | Pull the new image and recreate the container. |
+
+## Back up browser charts
+
+On **Charts**, press **Back up all**. Keep every part if the download is split across several zip files. Readable charts use `.studio.json`; damaged or newer files use `.raw.json` so their original bytes can be recovered. **Import projects** restores supported project files as new charts. A raw file still needs repair or a compatible editor before it can be imported.
+
+Browser storage belongs to an origin: scheme, host and port. Moving to another origin starts with separate storage. Make the backup on the old origin before switching, then use **Import projects** on the new one. Clearing site data deletes that browser's charts.
+
+## Back up folder charts
+
+Stop local mode or the container before copying, so charts and metadata come from the same point in time. Copy the whole chosen folder, including `.openstudio/`: it holds deleted charts, assistant records and the token as well as working state. Keep that backup private. The default folder is `~/OpenStudio`; Docker uses the host folder mounted at `/data`.
+
+Themes and uploaded fonts stay in browser storage, so copying the chart folder does not back them up. Use **Back up all** in each browser before moving; it includes stored themes and their available font files. Check any backup warnings. A single **Download project** keeps the chart's theme snapshot but not its uploaded fonts; missing fonts fall back to a bundled font.
+
+Use the clone build steps in [local mode](/docs/local-mode/overview/) or the pull and recreate steps in [Docker](/docs/self-hosting/docker/). Keep the backup until you've opened the charts in the new build.
+
+## Open an older or newer project
+
+OpenStudio migrates version 1 projects when opening them and validates version 2. An older editor refuses a newer format, or recipe content it cannot read from a newer writer, with `NewerProjectError`. A higher writer version alone doesn't prevent opening a file whose shape it understands.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Saved by OpenStudio 99.0.0. Update this install to open it.” | The file names a newer writer and uses something this build cannot read; `99.0.0` is an example writer version | Upgrade this install to a compatible build. |
+| “Saved by a newer OpenStudio. Update this install to open it.” | A newer file format has no writer version the editor can report | Upgrade this install. |
+
+The refusal keeps the file from being loaded; it doesn't convert it to an older format. Restore your pre-upgrade backup if you need to return to the old editor. Don't change a file's version number to bypass validation.
+
+## Next
+
+- [Troubleshooting](/docs/configuration/troubleshooting/)

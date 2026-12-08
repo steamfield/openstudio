@@ -1,0 +1,47 @@
+---
+title: Find public data
+description: Find a public dataset, review its coverage and bring a smaller table into your chart.
+section: add-data
+order: 3
+updated: 2026-12-06
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import FindPublicData from '../../../docs-demos/add-data/find-public-data/FindPublicData';
+
+You'll find a public dataset and bring the rows you need into your chart with OpenData, a catalog of public tables. This recorded example uses world energy shares from 2015 to 2024. Nothing is sent from this page.
+
+<Walkthrough demo="docs/add-data/find-public-data">
+  <FindPublicData client:visible />
+</Walkthrough>
+
+## Search, then choose your rows
+
+From **New chart**, open **Search public data** and describe what you need. In the editor, **Search** sends your search text to OpenData. Picking a result lets you read its years, columns and limitations before you use it.
+
+Press **Use this dataset** to open a new chart with the assistant. Connect OpenData and a model provider before sending a request; [Ask the assistant](/docs/assistant/ask-the-assistant/) explains the provider connection. Nothing goes to a model until you press **Send**.
+
+In **Request**, say what to measure, which places or groups to include, and the period you need. Your question, dataset names and queries go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to your connected provider.
+
+Review the assistant's **Data plan** before pressing **Use this data**. A dataset can be larger than the editor's 20,000-row limit: ask for a shorter period, fewer places or a summary so the plan fits. The example reduces a 23,232-row dataset to 50 rows, one for each year and energy source.
+
+**Use this data** imports the table and its source as one change. **Undo** takes back **Use OpenData data**. You can then choose a chart type in **Visualize**.
+
+## Free searches and an OpenData account
+
+You can search without an OpenData account until the hourly free-search limit is reached. The editor tells you when you have one free search left. A free OpenData account removes that search limit and lets the assistant query the dataset for your chart. Follow **Sign up free** in the editor to connect it.
+
+## If you can't bring the data in
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “OpenData has nothing on this yet.” | No dataset matches your search | Try a different place, measure or period, or press **Request this dataset** |
+| “You’ve used this hour’s free searches” | Your hourly allowance is used | Press **Sign up free** to connect a free OpenData account |
+| “Couldn’t reach OpenData. Try again, or go back to New chart to use your own data.” | The search service couldn't be reached | Try again, or return to **New chart** to paste or upload a table |
+| “Your OpenData connection expired.” | Your saved OpenData key no longer works | Connect OpenData again in the assistant |
+| “Studio accepts up to 20,000 rows.” | The proposed table is too large | Ask the assistant for fewer rows or a summary, then review the new plan |
+
+## Next
+
+- [Ask the assistant](/docs/assistant/ask-the-assistant/) to connect a provider.
+- [Choose a chart type](/docs/make-the-chart/choose-a-chart-type/) after importing your table.

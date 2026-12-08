@@ -6,20 +6,34 @@
  * SVG for the server render; the AgentsDemo island (client:visible) plays the
  * same session in the browser. The demo frame enters as `scale-in-media`, and
  * the island mounts its live chart only once that entrance has finished.
+ * @throws {AgentSessionError} When the session has no final chart or image description.
  */
-import { agentsLede } from '../../../landing/agents';
-import { staticSvg } from '../../../lib/studio-demo';
+import { agentsLede, agentsPortability } from '../../../landing/agents';
+import { staticSpecSvg, staticSvg } from '../../../lib/studio-demo';
+import { STILL_WIDTHS } from '../../../demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { AgentSessionError, buildAgentSession } from './agent-session';
 import { AgentsDemo } from './AgentsDemo';
+import { stackedSpec } from './stacked-spec';
 import '../../shared/chart-fonts';
 
 /** Where a reader learns to connect their own agent. */
-const AGENT_DOCS = '/docs/agents/working-with-an-agent/';
+const AGENT_DOCS = '/docs/agents/connect-an-agent/';
 
 const last = buildAgentSession().turns.at(-1);
 if (!last) throw new AgentSessionError('The agents demo session has no turns.');
 const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: 'agents-chart' });
+const phone = staticSpecSvg(stackedSpec(last.end.project, STILL_WIDTHS.narrow), { width: STILL_WIDTHS.narrow, height: 416, idPrefix: 'agents-phone' });
+// One image role describes both drawings; the SVG viewport follows the chart's box.
+const imageRole = still.match(/role="img" aria-label="[^"]*"/)?.[0];
+if (!imageRole) throw new AgentSessionError('The agents chart has no image description.');
+const frame = still.slice(0, still.indexOf('>') + 1)
+  .replace(/\bviewBox="[^"]*"/, '')
+  .replace('role="group"', imageRole);
+/** Keeps the chart frame as the single accessible image. */
+const withoutImageRole = (svg: string) => svg.replace('role="img"', 'role="presentation"');
+const fallback = `${frame}<g data-still="wide">${withoutImageRole(still)}</g><g data-still="narrow">${withoutImageRole(phone)}</g></svg>`;
+
 ---
 
 <section id="agents" class="landing-section" aria-labelledby="agents-title">
@@ -28,10 +42,13 @@ const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: '
     <div data-reveal>
       <div data-motion="scale-in-media">
         <AgentsDemo client:visible>
-          <Fragment set:html={still} />
+          <Fragment set:html={fallback} />
         </AgentsDemo>
       </div>
     </div>
+    <p class="agents-note" data-reveal="quiet">
+      {agentsPortability.map((part) => typeof part === 'string' ? part : <a href={part.href}>{part.text}</a>)}
+    </p>
     <p class="agents-link" data-reveal="quiet">
       <a href={AGENT_DOCS}>Connect your own agent to local mode</a>
     </p>

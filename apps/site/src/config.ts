@@ -12,7 +12,7 @@ const editorUrl = '/app/';
 const openchartUrl = 'https://openchart.steamfield.io';
 
 /** Where "Make your first chart" links go: the first page a new reader needs. */
-export const DOCS_HOME = '/docs/get-started/introduction/';
+export const DOCS_HOME = '/docs/get-started/make-your-first-chart/';
 
 export const site = {
   name: 'OpenStudio',
@@ -54,17 +54,6 @@ export const site = {
     },
   ] as { title: string; links: Link[] }[],
   license: 'Apache-2.0',
-  /** Components that hydrate on the landing page. The build test fails on any other island. */
-  islands: [
-    'HeroDesk',
-    'DataDemo',
-    'RefineDemo',
-    'AnnotateDemo',
-    'TablesDemo',
-    'ThemesCarousel',
-    'AgentsDemo',
-    'PublishFrame',
-  ] as string[],
 };
 
 /** One blog tag: the id a post lists in its `tags` frontmatter and the label its tag page shows. */
@@ -79,28 +68,39 @@ export const blogTags = [
   { id: 'newsrooms', label: 'Newsrooms' },
   { id: 'agents', label: 'Agents' },
   { id: 'self-hosting', label: 'Self-hosting' },
+  { id: 'chart-design', label: 'Chart design' },
 ] as const satisfies readonly BlogTag[];
 
 /** A tag id from `blogTags`. */
 export type BlogTagId = (typeof blogTags)[number]['id'];
 
-/** The docs areas and their sidebar sections, in display order. A page's `section` frontmatter must be one of these section ids. */
+/**
+ * The docs areas and their sidebar sections, in display order. A page's `section`
+ * frontmatter must be one of these section ids. A section with no pages yet is
+ * left out of the sidebar, area switcher, docs home and search groups.
+ */
 export const docsAreas = [
   {
-    id: 'guides',
-    label: 'Guides',
+    id: 'use',
+    label: 'Use OpenStudio',
     sections: [
       { id: 'get-started', label: 'Get started' },
-      { id: 'editor', label: 'The editor' },
-      { id: 'agents', label: 'Working with agents' },
+      { id: 'add-data', label: 'Add your data' },
+      { id: 'make-the-chart', label: 'Make the chart' },
+      { id: 'style', label: 'Style' },
+      { id: 'share', label: 'Share' },
+      { id: 'assistant', label: 'The assistant' },
     ],
   },
   {
-    id: 'running',
-    label: 'Running OpenStudio',
+    id: 'run',
+    label: 'Run OpenStudio',
     sections: [
-      { id: 'local-mode', label: 'Local mode' },
+      { id: 'choose-how-to-run', label: 'Choose how to run it' },
       { id: 'self-hosting', label: 'Self-hosting' },
+      { id: 'local-mode', label: 'Local mode' },
+      { id: 'agents', label: 'Agents' },
+      { id: 'configuration', label: 'Configuration' },
     ],
   },
   {

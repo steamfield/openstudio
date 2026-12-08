@@ -3,8 +3,8 @@
  * the `data` beat). The column types and suggested chart types come from core
  * at run time (src/lib/studio-data.ts); this module only says them in words.
  */
-import { click, type DemoStep, settle, type, wait } from '../components/shared/demo-pointer';
 import { site } from '../config';
+import { click, type DemoStep, settle, type, wait } from '../demo/authoring';
 import type { ColumnReading, FieldType, GalleryTypeId } from '../lib/studio-data';
 
 /** Seats won by each party in a fictional 300-seat parliament. Made up for the demo. */
@@ -28,6 +28,9 @@ export const DATA_STILLS = [
   { id: 'narrow', width: 316, height: 574 },
 ] as const;
 
+/** Fixed phone chart height, leaving room for the playbar and fields. */
+export const DATA_PHONE_HEIGHT = 280;
+
 /** The two seats cells the pointer replaces, one typed value at a time. */
 export const DATA_EDITS = [
   { party: 'Conservatives', seats: '86' },
@@ -49,7 +52,9 @@ export const DATA_PICK = { type: 'donut', name: 'Donut' } as const;
  * majority needs; change it with the sample.
  */
 export const DATA_TITLE = 'Social Democrats won 112 of 300 seats, short of a majority';
+/** The final chart's description of the fictional parliament. */
 export const DATA_SUBTITLE = 'Seats by party, fictional 300-seat parliament';
+/** The source line the script types on the final chart. */
 export const DATA_SOURCE = 'Source: Electoral Commission, final results';
 
 /** Searches the editor's own find screen offers, checked against OpenData's catalog. */
@@ -59,6 +64,7 @@ export const DATA_EXAMPLE_SEARCHES: readonly string[] = [
   'US electricity generation by source',
 ];
 
+/** Labels and supporting text for the data island. */
 export const dataCopy = {
   lede: 'Paste rows from a spreadsheet and the editor reads each column’s type and suggests charts that fit. Or search public tables from agencies like the Census Bureau and BLS.',
   tabsLabel: 'Ways to start',
@@ -151,10 +157,10 @@ export const DATA_SCRIPT: readonly DemoStep[] = [
   click({ role: 'button', name: 'Bar' }),
   settle(),
   wait(900),
-  ...DATA_EDITS.flatMap(({ seats }) => [
-    click({ role: 'textbox', name: dataCopy.pasteLabel }),
+  ...DATA_EDITS.flatMap(({ party, seats }) => [
+    click({ role: 'textbox', name: dataCopy.pasteLabel }, { caption: party }),
     wait(350),
-    type({ role: 'textbox', name: dataCopy.pasteLabel }, seats),
+    type({ role: 'textbox', name: dataCopy.pasteLabel }, seats, { caption: party }),
     settle(),
     wait(700),
   ]),
@@ -176,3 +182,7 @@ export const DATA_SCRIPT: readonly DemoStep[] = [
     wait(650),
   ]),
 ];
+
+/** Registry metadata; landing playback has one implicit chapter. */
+export const title = 'Data';
+export const chapters = [];

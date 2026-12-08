@@ -7,15 +7,16 @@
  *
  * The server and the first client render show the finished session through
  * `StaticTranscript` beside the build-time SVG (the children), which is also
- * what readers without JavaScript see. Under reduced motion the island keeps
+ * what readers without JavaScript see. Stacked playback keeps that chart visible
+ * until the import produces its first result. Under reduced motion the island keeps
  * the finished transcript and draws the last chart live, with no clock running.
  */
+
 import { AgentDemo, StaticTranscript } from '@steamfield/ui/react/agent-demo';
 import type { DemoView } from '@steamfield/ui/sequencer';
-import type { ReactNode } from 'react';
-import { MOTION_OK_QUERY } from '../../../scripts/motion/reduced';
-import { useHydrated } from '../../shared/use-hydrated';
-import { useMediaQuery } from '../../shared/use-media-query';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { DemoStill, reportDemo, STACKED_QUERY, useMediaQuery, useMotionGate } from '../../../demo';
+import { AGENTS_DEMO_ID } from '../../../landing/agents';
 import { AgentChart } from './AgentChart';
 import { buildAgentSession, type SessionBody } from './agent-session';
 import { changeInView } from './session-view';
@@ -30,18 +31,40 @@ type AgentsDemoProps = {
   children?: ReactNode;
 };
 
-/** The finished session: the whole transcript beside the last chart. */
-function FinishedSession({ children }: { children?: ReactNode }) {
+/** The completed transcript fills the waiting pane until its first live message. */
+function FinishedTranscript() {
   return (
-    <div className="agents-session">
+    <DemoStill>
       <StaticTranscript
         script={session.script}
         tools={AGENTS_TOOLS}
         labels={AGENTS_LABELS}
         renderToolBody={renderSessionBody}
       />
+    </DemoStill>
+  );
+}
+
+/** The finished session: the whole transcript beside the last chart. */
+function FinishedSession({ children }: { children?: ReactNode }) {
+  return (
+    <div className="agents-session">
+      <div className="agents-shell-header" aria-hidden="true" inert>
+        <button type="button" tabIndex={-1} disabled>
+          Play
+        </button>
+        <span>1 · 2 · 3 · 4 · 5</span>
+        <span>Next　1×</span>
+      </div>
+      <FinishedTranscript />
+      <div className="agents-shell-composer" aria-hidden="true" inert>
+        <span>Ask the assistant</span>
+        <span>Enter</span>
+      </div>
       <div data-part="stage">
-        <AgentChart state={lastState}>{children}</AgentChart>
+        <AgentChart state={lastState} restingUndo={lastState?.undo ?? null}>
+          {children}
+        </AgentChart>
       </div>
     </div>
   );
@@ -49,25 +72,60 @@ function FinishedSession({ children }: { children?: ReactNode }) {
 
 /** The chat beside the chart, and the fallback when nothing may play. */
 export function AgentsDemo({ children }: AgentsDemoProps) {
-  const hydrated = useHydrated();
-  const motionOk = useMediaQuery(MOTION_OK_QUERY, true);
-  const stage = (view: DemoView<SessionBody>) => <AgentChart state={changeInView(session, view)} />;
+  const { hydrated, motion } = useMotionGate();
+  const stacked = useMediaQuery(STACKED_QUERY, false);
+  const stage = (view: DemoView<SessionBody>) => (
+    <AgentChart
+      state={changeInView(session, view) ?? (stacked ? lastState : null)}
+      restingUndo={lastState?.undo ?? null}
+    >
+      {stacked ? children : null}
+    </AgentChart>
+  );
+  const root = useRef<HTMLDivElement>(null);
+  // Marks the pane as waiting while the live transcript has no entries. CSS could read that with
+  // :has(:empty), but iPhones left the transcript hidden after its first entry arrived.
+  useLayoutEffect(() => {
+    const demo = root.current;
+    if (!demo || !motion) return;
+    const mark = () => {
+      const turns = demo.querySelector(
+        '.agents-session > [data-part="transcript"] > [data-part="turns"]',
+      );
+      demo.toggleAttribute('data-waiting', turns?.childElementCount === 0);
+    };
+    mark();
+    const watching = new MutationObserver(mark);
+    watching.observe(demo, { childList: true, subtree: true });
+    return () => {
+      watching.disconnect();
+      demo.removeAttribute('data-waiting');
+    };
+  }, [motion]);
   return (
-    <div className="agents-demo">
-      {hydrated && motionOk ? (
-        <AgentDemo
-          className="agents-session"
-          script={session.script}
-          controls="full"
-          beforeStart="start"
-          timing={AGENTS_TIMING}
-          tools={AGENTS_TOOLS}
-          labels={AGENTS_LABELS}
-          renderToolBody={renderSessionBody}
-          stage={stage}
-        />
+    <div ref={root} className="agents-demo">
+      {motion ? (
+        <>
+          <AgentDemo
+            className="agents-session"
+            script={session.script}
+            controls="full"
+            beforeStart={stacked ? 'final' : 'start'}
+            timing={AGENTS_TIMING}
+            tools={AGENTS_TOOLS}
+            labels={AGENTS_LABELS}
+            renderToolBody={renderSessionBody}
+            stage={stage}
+            onComplete={() => reportDemo(AGENTS_DEMO_ID, { kind: 'done' })}
+          />
+          {stacked ? (
+            <div className="agents-start-transcript">
+              <FinishedTranscript />
+            </div>
+          ) : null}
+        </>
       ) : (
-        <FinishedSession>{hydrated ? null : children}</FinishedSession>
+        <FinishedSession>{!hydrated || stacked ? children : null}</FinishedSession>
       )}
     </div>
   );

@@ -1,0 +1,132 @@
+@reference "../../styles/global.css";
+
+@layer components {
+  /* Landing classes retained by the shared Tabs and UndoButton controls. */
+  [data-demo-pressed]:is(.desk-undo, .desk-tab) {
+    @apply bg-panel;
+  }
+
+  .demo-input {
+    @apply border-line-control bg-canvas text-ink h-control w-full rounded-xs border px-2 text-sm disabled:opacity-100;
+  }
+
+  .demo-input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .demo-option {
+    @apply border-line-control bg-canvas text-ink-2 hover:bg-panel inline-flex h-control items-center transition-chrome rounded-xs border px-3 text-sm disabled:hover:bg-canvas;
+  }
+
+  .demo-option[aria-pressed="true"],
+  .demo-option[data-demo-pressed] {
+    @apply bg-ink text-canvas border-ink hover:bg-ink;
+  }
+
+  /* History labels wrap like the editor’s wrapping buttons. */
+  .demo-undo {
+    @apply border-line-strong text-ink hover:bg-panel inline-flex min-h-control min-w-0 items-center text-caption rounded-xs border px-3 py-1 text-left whitespace-normal break-words font-medium disabled:text-muted disabled:border-line disabled:hover:bg-transparent;
+  }
+
+  .demo-check {
+    @apply border-line text-ink-2 flex h-control cursor-pointer items-center gap-2 border-t text-sm first-of-type:border-t-0;
+  }
+
+  .demo-check[data-on] {
+    @apply text-ink font-semibold;
+  }
+
+  .demo-check input {
+    @apply accent-ink size-icon cursor-pointer;
+  }
+
+  .demo-radio {
+    @apply text-ink-2 grid h-control cursor-pointer px-1 text-sm;
+  }
+
+  .demo-radio[data-on] {
+    @apply text-ink font-semibold;
+  }
+
+  .demo-radio-content,
+  .demo-radio-size {
+    @apply col-start-1 row-start-1;
+  }
+
+  .demo-radio-content {
+    @apply flex items-center gap-2;
+  }
+
+  .demo-radio input {
+    @apply accent-ink size-icon cursor-pointer;
+  }
+
+  /* Reserve the selected label's width without adding it to the reading tree. */
+  .demo-radio-size {
+    @apply invisible pl-6 font-semibold;
+  }
+
+  .demo-radio-size::after {
+    content: attr(data-label);
+  }
+
+  .demo-segments {
+    @apply border-line-strong flex gap-6 border-b text-ui;
+  }
+
+  .demo-segment {
+    @apply text-muted hover:text-ink -mb-px flex h-control cursor-pointer items-center border-b-2 border-transparent transition-chrome;
+  }
+
+  .demo-segment:has(input:checked) {
+    @apply text-ink border-accent;
+  }
+
+  .demo-segment:has(input:focus-visible) {
+    @apply focus-ring;
+  }
+
+  .demo-paste-label {
+    @apply text-ink-2 text-caption mb-2 block font-semibold;
+  }
+
+  .demo-paste-box {
+    @apply border-line-control bg-canvas text-ink hover:border-line-strong block w-full resize-y text-caption rounded-xs border p-3 font-mono leading-6;
+  }
+
+  .demo-paste-button {
+    @apply border-line-strong bg-canvas text-ink hover:bg-panel mt-3 h-control cursor-pointer transition-chrome rounded-xs border px-3 text-sm font-medium;
+  }
+
+  /* The resting label sizes the button while shorter scripted labels share its grid cell. */
+  @media (width < 64rem) {
+    .demo-undo[data-resting-label] {
+      @apply grid;
+    }
+
+    .demo-undo[data-resting-label]::before {
+      content: attr(data-resting-label);
+      visibility: hidden;
+      grid-area: 1 / 1;
+    }
+
+    .demo-undo[data-resting-label] > span {
+      grid-area: 1 / 1;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .demo-check,
+    .demo-radio,
+    .demo-paste-button,
+    .demo-segment,
+    .demo-input,
+    .demo-option {
+      @apply h-control-touch;
+    }
+
+    .demo-undo {
+      @apply min-h-control-touch;
+    }
+  }
+}

@@ -1,0 +1,86 @@
+---
+title: Make a table
+description: Make a table with bars inside its cells, search and pages, then choose how readers see it on a phone.
+section: make-the-chart
+order: 5
+updated: 2026-12-07
+---
+
+import Walkthrough from '../../../components/docs/Walkthrough.astro';
+import Tables from '../../../docs-demos/make-the-chart/tables/Tables';
+
+You'll make a table of world energy shares with bars inside the cells, a search box and ten rows per page. Press Play to follow the example, or follow along in the [editor](/app/).
+
+<Walkthrough demo="docs/make-the-chart/tables">
+  <Tables client:visible />
+</Walkthrough>
+
+## Choose what readers can do
+
+Choose **Table** under **Tables and maps** on the **Chart type** tab. A table is a chart type, so you can switch to it from a chart you've already made. On a new chart, **Undo** immediately after **Create chart** also takes the first suggestion back to a table.
+
+Open **Refine** for the whole table's settings, the selected column's settings and the **Columns** list. A table picked from **Chart type** starts with search on and ten rows per page. In the walkthrough, turn search off, choose five rows per page, then finish by restoring search and ten rows per page.
+
+| Setting | What to choose |
+| --- | --- |
+| **Let readers search** | Add or remove the search box above the table |
+| **Rows per page** | Choose **All rows**, **5**, **10**, **25** or **50** |
+| **Phone layout** | Choose **Priority columns + details** to keep essential columns visible and move the others into each row's details, **Cards** to show rows as cards, or **Horizontal scroll** to let readers scroll sideways |
+| **Default sort** | Choose a shown column for the starting sort, or **Data order** to clear that setting |
+| **Sort direction** | Choose **Ascending** or **Descending** after choosing a column to sort by |
+| **Sticky first column** | Keep the first column in view while the other columns scroll sideways |
+| **Totals row** | Add a row of totals at the bottom |
+
+For a wide table, use **Priority columns + details** and set each column's **Mobile priority**. Keep the columns readers need to identify a row as **Essential · always visible**. Use **Supporting** or **Secondary · details** for the others. This changes the table readers see on a phone; use a laptop to edit it.
+
+## Choose how a column looks
+
+Click a column header on the canvas to open its settings. In **Columns**, you can also press its heading to open the same settings. Drag a row to reorder columns, or tick its box to show or hide it. The list shows the visible columns first, followed by the data columns left out of the table.
+
+Choose **Show as** for the selected column. In the example, **Bar** makes the 2024 shares easier to compare while keeping each number in its cell. Choices that the column's data cannot support stay visible but disabled.
+
+| Show as | What the cells show | When it is disabled |
+| --- | --- | --- |
+| **Text** | Values as text | Never; it also works in an empty column |
+| **Bar** | A bar behind each number | The column does not hold single numbers |
+| **Heatmap** | Cell colors based on the numbers | The column does not hold single numbers |
+| **Change** | A change indicator with each number | The column does not hold single numbers |
+| **Sparkline** | A small line chart in each cell | The filled cells are not lists of at least two numbers, such as `[3, 5, 4]` |
+| **Image** | An image from each link | The filled cells are not links beginning with `https://`, `http://` or `data:image/` |
+| **Flag** | A flag for each country code | The filled cells are not two-letter codes, such as `FR` |
+| **Colored category** | Colors for distinct values | There are more distinct values than the theme has colors available for categories |
+
+An empty column supports only **Text**. Blank cells do not block **Sparkline**, **Image** or **Flag**, but at least one filled cell must supply the required values. **Colored category** counts an empty string as a distinct value.
+
+| Column setting | What it changes |
+| --- | --- |
+| **Column heading** | The header text |
+| **Alignment** | **Automatic**, **Left**, **Center** or **Right** |
+| **Width** | The width in pixels; leave it empty for automatic sizing |
+| **Mobile priority** | Which columns stay visible in **Priority columns + details** |
+| **Allow sorting** | Whether readers can sort by this column |
+| **Number format**, **Date format** | How numbers or dates display, when the column holds that type |
+
+## If your table doesn't look right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Bar needs a column of numbers.", "Heatmap needs a column of numbers." or "Change needs a column of numbers." | The values are text or lists rather than single numbers | Check the column's **Read as** setting on **Data**, or choose **Text** |
+| "Sparkline needs a column of number lists." | A filled cell does not hold a list of at least two numbers | Supply number lists, such as `[3, 5, 4]`, or choose **Text** |
+| "Image needs links that start with https://, http:// or data:image/." | A filled cell has another kind of value | Supply image links, or choose **Text** |
+| "Flag needs two-letter country codes, such as FR." | A filled cell is not a two-letter code | Use codes such as `FR` and `US`, or choose **Text** |
+| Rows move when you choose **Bar** | Without a default sort, a sortable bar column orders rows from largest to smallest | Set **Default sort** and **Sort direction** if you need another order |
+| "This column is empty." | There are no values for a cell graphic to use | Add values or choose **Text** |
+| **Colored category** shows a disabled choice with "Needs … or fewer values" | The column has more distinct values than the theme has colors | Use fewer categories or choose **Text** |
+| "This table is wider than a phone. Priority columns + details keeps it readable." | **Horizontal scroll** would run past a phone's width | Choose **Priority columns + details** and check each column's **Mobile priority** |
+
+If a column's data changes, an existing **Show as** choice can stop fitting. Its reason appears below the control; choose an option that fits the new values.
+
+## Export the table
+
+In an [embed](/docs/share/embed-on-your-site/), readers can search, sort and page the table as you allowed. A PNG or SVG image holds the first page in the default sort, with no search box. Choose **All rows** before exporting if the image should include every row.
+
+## Next
+
+- [Check how columns were read](/docs/add-data/check-columns/) if a cell graphic is disabled because of its values.
+- [Export an image](/docs/share/export-an-image/) when your table is ready.

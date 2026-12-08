@@ -1,18 +1,18 @@
 ---
-/** The docs home: every area with its sections and pages. */
+/** The docs home: the Use and Run tracks with their first pages, then Reference as one list. */
 import { site } from '../../config';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { allPages } from '../../lib/collection';
-import { docsAreasNav } from '../../lib/docs';
+import { docsHome } from '../../lib/docs';
 
 const pages = (await allPages()).map((entry) => entry.page);
 const descriptions = new Map(pages.map((page) => [page.id, page.description]));
-const areas = docsAreasNav(pages);
+const { tracks, reference } = docsHome(pages);
 ---
 
 <BaseLayout
   title="Documentation"
-  description={`Guides, visualizations, building blocks and reference for ${site.name}.`}
+  description={`Use and run ${site.name}, and look up its chart types, operations and project format.`}
   path="/docs/"
 >
   <div class="prose mx-auto max-w-4xl px-6 py-10">
@@ -21,22 +21,30 @@ const areas = docsAreasNav(pages);
       Every page here is also served as Markdown, and <a href="/llms.txt">llms.txt</a> lists them
       all.
     </p>
-    {areas.map((area) => (
-      <section aria-labelledby={`area-${area.id}`}>
-        <h2 id={`area-${area.id}`}>{area.label}</h2>
-        {area.sections.map((section) => (
-          <section aria-labelledby={`section-${section.id}`}>
-            <h3 id={`section-${section.id}`}>{section.label}</h3>
-            <ul>
-              {section.items.map((item) => (
-                <li>
-                  <a href={item.href}>{item.label}</a>: {descriptions.get(item.id)}
-                </li>
-              ))}
-            </ul>
-          </section>
+    <div class="grid gap-x-12 sm:grid-cols-2">
+      {tracks.map((track) => (
+        <section aria-labelledby={`track-${track.id}`}>
+          <h2 id={`track-${track.id}`}>{track.label}</h2>
+          <p>{track.audience}</p>
+          <ul>
+            {track.first.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>: {descriptions.get(item.id)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <section aria-labelledby="area-reference">
+      <h2 id="area-reference">Reference</h2>
+      <ul>
+        {reference.map((item) => (
+          <li>
+            <a href={item.href}>{item.label}</a>: {descriptions.get(item.id)}
+          </li>
         ))}
-      </section>
-    ))}
+      </ul>
+    </section>
   </div>
 </BaseLayout>

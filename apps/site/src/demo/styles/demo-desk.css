@@ -1,0 +1,193 @@
+/**
+ * A small editor desk for the refine and annotate demos: the chart on the
+ * left, the fields beside it behind a strong rule from 1024px, stacked below
+ * that. Controls are the editor's: 28px, square, `line-control` edges, the
+ * pressed option filled with ink; 44px where the pointer is a finger. Nothing
+ * here styles what OpenChart draws. The stage and its stills are demo-still.css.
+ */
+@reference "../../styles/global.css";
+
+@layer components {
+  .demo-desk {
+    @apply relative grid gap-8 lg:grid-cols-12 lg:gap-0;
+  }
+
+  /*
+   * The desktop desk keeps a gap between the chart and the panel's rule.
+   * Both demos draw line charts with endpoint labels inside their SVGs;
+   * retain this shared padding to preserve annotate's chart width and spacing.
+   */
+  .demo-desk > .demo-stage {
+    @apply lg:col-span-8 lg:pr-28;
+  }
+
+  /*
+   * The section sets the heights on the desk (`chartHeightStyle`): the host's,
+   * tall enough for its chart's chrome above a readable plot, and the height
+   * the live chart draws at. The still's box is the drawn height, so the
+   * stage keeps its height when the chart replaces it; the stills are drawn
+   * at it too (`demoStills`). The host's fixed height keeps OpenChart from
+   * sizing the chart to a host it is itself growing.
+   */
+  .demo-chart {
+    --demo-host-height: var(--demo-host-narrow);
+    @apply h-(--demo-host-height) w-full;
+
+    @variant sm {
+      --demo-host-height: var(--demo-host-wide);
+    }
+  }
+
+  /* OpenChart can position its host before React has replaced the still. */
+  .demo-chart-slot:not([data-drawn]) {
+    position: absolute;
+    inset: 0;
+  }
+
+  .demo-desk .demo-fallback {
+    @apply h-(--demo-drawn-narrow) sm:h-(--demo-drawn-wide);
+  }
+
+  .demo-footer {
+    @apply lg:col-span-12;
+  }
+
+  .demo-panel {
+    @apply border-line-strong flex min-w-0 flex-col gap-5 border-t pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6;
+  }
+
+  .demo-part {
+    @apply text-ink text-ui font-sans font-semibold;
+  }
+
+  .demo-fields {
+    @apply flex flex-col gap-4;
+  }
+
+  .demo-field {
+    @apply flex flex-col gap-1.5;
+  }
+
+  /* A group of options named by its legend; the legend sits outside the flex flow, so it keeps its own gap. */
+  .demo-fieldset {
+    @apply min-w-0;
+  }
+
+  .demo-fieldset > legend {
+    @apply mb-1.5;
+  }
+
+  .demo-label {
+    @apply text-ink-2 text-caption font-medium;
+  }
+
+  .demo-error {
+    @apply text-danger text-caption;
+  }
+
+  .demo-hint {
+    @apply text-muted text-ui;
+  }
+
+  .demo-options {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .demo-actions {
+    @apply border-line mt-auto flex flex-wrap items-center gap-3 border-t pt-4;
+  }
+  @media (width < 64rem) {
+    .demo-desk {
+      container-type: inline-size;
+    }
+
+    .demo-desk .demo-stage {
+      --demo-chart-height: min(
+        var(--demo-drawn-narrow),
+        calc(100cqi * var(--demo-drawn-narrow) / var(--demo-still-narrow-width))
+      );
+      min-height: var(--demo-chart-height);
+    }
+
+    .demo-desk .demo-chart-slot,
+    .demo-desk .demo-chart-slot:not([data-drawn]) {
+      position: relative;
+      inset: auto;
+      min-height: var(--demo-chart-height);
+      max-width: var(--demo-still-narrow-width);
+    }
+
+    .demo-desk .demo-chart {
+      --demo-host-height: calc(var(--demo-chart-height) - var(--demo-stacked-overflow));
+      position: relative;
+      max-width: var(--demo-still-narrow-width);
+      margin-bottom: var(--demo-stacked-overflow);
+    }
+
+    .demo-desk .demo-fallback {
+      height: var(--demo-chart-height);
+      position: absolute;
+      max-width: var(--demo-still-narrow-width);
+      inset: 0 0 auto;
+    }
+
+    .demo-desk .demo-actions {
+      min-height: 0;
+    }
+    .demo-desk .demo-undo {
+      @apply min-h-control min-w-0 max-w-full;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .demo-desk .demo-undo {
+      @apply min-h-control-touch;
+    }
+  }
+
+  @media (width < 40rem) {
+    .demo-desk {
+      @apply gap-4;
+    }
+
+    .demo-desk .demo-stage {
+      --demo-chart-height: var(--demo-phone-height);
+      --demo-still-height: var(--demo-phone-height);
+      --demo-stacked-overflow: 0px;
+    }
+
+    .demo-desk :is(.demo-chart, .demo-chart-slot, .demo-fallback) {
+      max-width: none;
+    }
+
+    .demo-desk .demo-fallback svg {
+      width: 100%;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) {
+      @apply gap-3 pt-3;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) .demo-fields {
+      @apply gap-2;
+    }
+
+    .demo-panel:has(.demo-fieldset[role="radiogroup"]) .demo-actions {
+      @apply pt-3;
+    }
+  }
+
+  @media (40rem <= width < 64rem) {
+    .demo-desk .demo-stage {
+      --demo-chart-height: min(
+        var(--demo-drawn-wide),
+        calc(100cqi * var(--demo-drawn-wide) / var(--demo-still-wide-width))
+      );
+      --demo-stacked-overflow: 0px;
+    }
+
+    .demo-desk :is(.demo-chart, .demo-chart-slot, .demo-fallback) {
+      max-width: none;
+    }
+  }
+}

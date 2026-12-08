@@ -1,0 +1,79 @@
+---
+title: What is sent where
+description: See what your model receives, choose whether to share rows, and check where your key stays.
+section: assistant
+order: 2
+updated: 2026-12-07
+---
+
+See what leaves your browser before you ask the assistant. Each model request goes straight from your browser to the provider or endpoint you connected. OpenStudio's server is outside that path.
+
+<svg role="img" aria-labelledby="assistant-flow-title assistant-flow-desc" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" style={{width: '100%', height: 'auto', color: 'var(--color-ink)'}}>
+  <title id="assistant-flow-title">Your browser sends requests directly to your model provider</title>
+  <desc id="assistant-flow-desc">Your browser keeps your key and chart. It sends your words, chart settings, column summaries and tools directly to your connected model provider. Chart rows are off by default and sent only when you turn on Send rows for this chart. Replies return directly to your browser. OpenStudio's server receives neither your key nor model requests.</desc>
+  <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="8" y="24" width="230" height="192" />
+    <rect x="422" y="24" width="230" height="192" />
+    <path d="M250 90 H410 l-8 -6 m8 6 l-8 6 M410 172 H250 l8 -6 m-8 6 l8 6" />
+  </g>
+  <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
+    <text x="123" y="56" font-weight="600">Your browser</text>
+    <text x="123" y="90">Key and chart kept here</text>
+    <text x="123" y="126">Words, settings, columns, tools</text>
+    <text x="123" y="160">Rows off by default</text>
+    <text x="123" y="192">Rows on: share chart rows</text>
+    <text x="537" y="56" font-weight="600">Your connected provider</text>
+    <text x="537" y="90">Receives model requests</text>
+    <text x="537" y="126">Returns replies and tool calls</text>
+    <text x="330" y="78">Request</text>
+    <text x="330" y="160">Reply</text>
+    <text x="330" y="242">OpenStudio's server receives neither your key nor model requests.</text>
+  </g>
+</svg>
+
+## What the model receives by default
+
+Row sharing starts off for each chart. Your request still includes column names, ranges and category values, so check these too before sending sensitive information.
+
+| Part | What is sent |
+| --- | --- |
+| Your words | The conversation so far and the request you are writing |
+| The chart | Its settings without row data: type, text, colors, axes, labels, notes and the rest |
+| Data steps | Each filter, summary, sort and stack step, by its label |
+| Selection | The chart part you have selected, if any |
+| Checks | The Publish checks included when you press **Fix with assistant** |
+| Columns | Names, types and assigned roles, with number ranges, date ranges and up to 50 distinct category values per column. Hidden columns keep their names and types but omit values |
+| Tools | Descriptions of the edits and data checks the model can request |
+| Rows | Omitted until you turn on **Send rows for this chart** |
+
+With rows off, the model can still ask the editor to compute totals and averages. Each returned group must combine at least two rows. The computed results go back to the model, so switching rows off does not hide every figure in your data.
+
+## Choose whether to send rows
+
+Open **What is sent** beside the request box. Turn on **Send rows for this chart** to include the chart's prepared rows, after its filters and summaries. Up to 5,000 rows are sent in full; above 5,000, the first 200 are sent. Hidden columns and internal row identities are excluded.
+
+Turn the switch off to leave rows out of the chart information sent with your next request. Rows or computed results already included in the conversation can remain in its history. Start a **New conversation** if you need to clear that context before another request.
+
+Press **See exactly what is sent** to open the next request in full, as the provider will receive it, without the key. Check both the summary and the request body.
+
+Finding public data uses a separate path: your question, dataset names and the assistant's queries go to OpenData. Your question, dataset columns and up to 50 preview rows go to the connected model. The chart's row-sharing switch does not control those query previews. See [Find public data](/docs/add-data/find-public-data/).
+
+## Where your key stays
+
+With **Remember on this device** off, the key lives in this tab's memory and disappears when the tab closes. With it on, the browser stores an encrypted copy in separate key storage, alongside the key used to encrypt it. This keeps it out of plain-text storage; code running on the same site can still use it.
+
+**Forget key**, under **Provider, key and cost**, removes the tab's key and its remembered copy. Remembering keys is disabled on shared `github.io` addresses. The key travels to the connected provider for authentication, and OpenStudio's server receives neither it nor your model requests.
+
+The [assistant RFC's data rules](https://github.com/steamfield/openstudio/blob/main/plans/technical/19-ai-assistant.md#what-is-sent) and [key rules](https://github.com/steamfield/openstudio/blob/main/plans/technical/19-ai-assistant.md#keys) describe the design behind these choices.
+
+## If sharing doesn't work as expected
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.” | A requested calculation would expose a single row | Ask for larger groups, or explicitly choose to send rows |
+| “This browser can’t remember keys here. Keep the key for this tab only.” | Browser key storage is unavailable | Leave **Remember on this device** off and reconnect when you open another tab |
+| “This address is shared with other sites, so keys can’t be remembered here.” | The site is on a shared GitHub Pages address | Keep the key for this tab only |
+
+## Next
+
+- [Ask the assistant](/docs/assistant/ask-the-assistant/) shows how to connect a model and make changes.

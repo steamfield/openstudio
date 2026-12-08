@@ -4,6 +4,7 @@
  * query. The last readable field names survive an empty or refused paste;
  * the current column profile, suggestions and chart are derived through core.
  */
+import { DemoScriptError } from '../../../demo';
 import {
   DATA_EDITED_CSV,
   DATA_EXAMPLE_SEARCHES,
@@ -149,4 +150,23 @@ export function pickedChart(
     project = result.project;
   }
   return { ok: true, project };
+}
+
+/** The authored end project, shared by the project hook and server stills. */
+export function endDataProject(): StudioProject {
+  const end = endData();
+  const chart = pickedChart(readPaste(end.text), end.picked, end);
+  if (!chart?.ok)
+    throw new DemoScriptError(
+      `The data demo cannot draw its end state: ${chart?.message ?? 'nothing was picked.'} Update DATA_EDITS or DATA_PICK in src/landing/data.ts to match core.`,
+    );
+  return chart.project;
+}
+
+/** Chrome text as core stores it, including structured text values. */
+export function fieldText(project: StudioProject, key: string): string | undefined {
+  const field = TEXT_FIELDS.find((field) => field.key === key);
+  if (!field) return undefined;
+  const value = project.spec.chrome?.[field.key];
+  return typeof value === 'string' ? value : (value?.text ?? '');
 }

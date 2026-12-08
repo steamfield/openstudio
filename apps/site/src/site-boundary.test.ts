@@ -11,6 +11,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SITE = path.resolve(import.meta.dirname, '..');
@@ -52,18 +53,24 @@ const BUILD_ONLY = ['src/lib/studio-export.ts', 'src/components/landing/themes/t
 
 /** The site files `file` imports by relative path, resolved against `sources` (site-relative path to text). */
 function localImports(file: string, sources: ReadonlyMap<string, string>): string[] {
-  return [...(sources.get(file) ?? '').matchAll(SPECIFIER)].flatMap(([, specifier = '']) => {
+  return runtimeImports(file, sources.get(file) ?? '').flatMap((specifier) => {
     if (!specifier.startsWith('.')) return [];
     const target = path.posix.join(path.posix.dirname(file), specifier);
-    const found = [target, `${target}.ts`, `${target}.tsx`, `${target}/index.ts`].find(
-      (candidate) => sources.has(candidate),
-    );
+    const found = [
+      target,
+      `${target}.ts`,
+      `${target}.tsx`,
+      `${target}/index.ts`,
+      `${target}/index.tsx`,
+    ].find((candidate) => sources.has(candidate));
     return found ? [found] : [];
   });
 }
 
 /** Each build-only module an island (`.tsx`) reaches, directly or through other site modules, as `file: why`. */
 function islandReaches(sources: ReadonlyMap<string, string>): string[] {
+  // Parse each file once; the walks below revisit shared modules for every island.
+  const graph = new Map([...sources.keys()].map((file) => [file, localImports(file, sources)]));
   return [...sources.keys()]
     .filter((file) => file.endsWith('.tsx') && !/\.test\.tsx$/.test(file))
     .flatMap((island) => {
@@ -71,7 +78,7 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
       const queue = [island];
       const reached: string[] = [];
       for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-        for (const next of localImports(file, sources)) {
+        for (const next of graph.get(file) ?? []) {
           if (seen.has(next)) continue;
           seen.add(next);
           if (BUILD_ONLY.includes(next)) reached.push(`${island}: reaches build-only ${next}`);
@@ -80,6 +87,98 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
       }
       return reached;
     });
+}
+
+/** Player and state modules that drive the page (DOM, timers on elements); the build reads metadata in Node, so metadata never imports them. */
+const DOM_ONLY = [
+  'src/demo/player/controller.ts',
+  'src/demo/player/cursor.ts',
+  'src/demo/player/perform-step.ts',
+  'src/demo/player/resolve-target.ts',
+  'src/demo/player/run-script.ts',
+  'src/demo/player/stage.ts',
+  'src/demo/state/bind-field.ts',
+];
+
+/** Pure authoring metadata is read by the build without a browser or a React island. */
+function isMetadata(file: string): boolean {
+  return (
+    !/\.test\.ts$/.test(file) &&
+    (/^src\/landing\/[^/]+\.ts$/.test(file) ||
+      /^src\/docs-demos\/.*\.ts$/.test(file) ||
+      /^src\/test\/docs-demo-[\w-]+\.ts$/.test(file) ||
+      file === 'src/demo/test/fixture/meta.ts')
+  );
+}
+
+/**
+ * Metadata entries that run the real operations, so they reach `@openstudio/mount` through the
+ * seam's `studio-demo.ts` re-export; a mount import anywhere else on their path still fails.
+ */
+const RUNS_OPERATIONS = ['src/test/docs-demo-project.ts'];
+
+/** Runtime imports only: erased type imports cannot introduce a renderer dependency. */
+function runtimeImports(file: string, text: string): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const imports: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      if (!node.importClause?.isTypeOnly) imports.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      if (!node.isTypeOnly) imports.push(node.moduleSpecifier.text);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const argument = node.arguments[0];
+      if (argument && ts.isStringLiteral(argument)) imports.push(argument.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return imports;
+}
+
+function metadataCrossings(sources: ReadonlyMap<string, string>): string[] {
+  const graph = new Map([...sources].map(([file, text]) => [file, runtimeImports(file, text)]));
+  return [...sources.keys()].filter(isMetadata).flatMap((entry) => {
+    const failures: string[] = [];
+    const seen = new Set<string>();
+    const walk = (file: string, chain: string[]) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const specifier of graph.get(file) ?? []) {
+        const target = specifier.startsWith('.')
+          ? path.posix.join(path.posix.dirname(file), specifier)
+          : specifier;
+        const resolved =
+          [
+            target,
+            `${target}.ts`,
+            `${target}.tsx`,
+            `${target}/index.ts`,
+            `${target}/index.tsx`,
+          ].find((candidate) => sources.has(candidate)) ?? target;
+        const next = [...chain, resolved];
+        const viaSeam =
+          RUNS_OPERATIONS.includes(entry) &&
+          resolved === '@openstudio/mount' &&
+          file === 'src/lib/studio-demo.ts';
+        if (viaSeam) continue;
+        if (
+          /^(?:react|react-dom|gsap|@openstudio\/mount)(?:\/|$)/.test(resolved) ||
+          /\.(?:tsx|css)$/.test(resolved) ||
+          resolved.startsWith('src/demo/react/') ||
+          DOM_ONLY.includes(resolved)
+        )
+          failures.push(next.join(' → '));
+        else if (sources.has(resolved)) walk(resolved, next);
+      }
+    };
+    walk(entry, [entry]);
+    return failures;
+  });
 }
 
 describe('site boundary', () => {
@@ -133,6 +232,98 @@ describe('site boundary', () => {
     expect(islandReaches(sources)).toEqual([
       'src/components/landing/publish/Frame.tsx: reaches build-only src/lib/studio-export.ts',
       'src/components/landing/themes/Grid.tsx: reaches build-only src/components/landing/themes/theme-renders.ts',
+    ]);
+  });
+
+  it('follows inline type and empty imports while erasing type-only declarations', () => {
+    const sources = new Map([
+      ['src/components/TypeOnly.tsx', "import type { StudioTheme } from '../lib/studio-export';"],
+      ['src/components/InlineType.tsx', "import { type StudioTheme } from '../lib/studio-export';"],
+      ['src/components/Empty.tsx', "import {} from '../lib/studio-export';"],
+      ['src/components/Runtime.tsx', "import { parseTheme } from '../lib/studio-export';"],
+      ['src/lib/studio-export.ts', ''],
+    ]);
+    expect(islandReaches(sources)).toEqual([
+      'src/components/InlineType.tsx: reaches build-only src/lib/studio-export.ts',
+      'src/components/Empty.tsx: reaches build-only src/lib/studio-export.ts',
+      'src/components/Runtime.tsx: reaches build-only src/lib/studio-export.ts',
+    ]);
+  });
+
+  it('keeps metadata transitively free of React, GSAP, mount, TSX, CSS and demo React imports', () => {
+    const sources = new Map(
+      filesUnder(SOURCE)
+        .filter((file) => /\.(?:ts|tsx)$/.test(file))
+        .map((file) => [path.relative(SITE, file), readFileSync(file, 'utf8')]),
+    );
+    expect(metadataCrossings(sources)).toEqual([]);
+  });
+
+  it('keeps docs-demos metadata modules free of React, GSAP and DOM-only modules, and leaves their islands alone', () => {
+    const sources = new Map([
+      [
+        'src/docs-demos/get-started/first-chart.ts',
+        "import { meta } from './steps'; import './first-chart.css';",
+      ],
+      [
+        'src/docs-demos/get-started/steps.ts',
+        "import { useState } from 'react'; import gsap from 'gsap';",
+      ],
+      [
+        'src/docs-demos/get-started/clean.ts',
+        "import type { ReactNode } from 'react'; import { chapter } from '../../demo/player/script';",
+      ],
+      ['src/demo/player/script.ts', ''],
+      [
+        'src/docs-demos/get-started/drives-page.ts',
+        "import { createController } from '../../demo/player/controller';",
+      ],
+      ['src/demo/player/controller.ts', ''],
+      ['src/docs-demos/get-started/FirstChart.tsx', "import { useState } from 'react';"],
+      [
+        'src/docs-demos/get-started/first-chart.browser.test.tsx',
+        "import { render } from 'react';",
+      ],
+    ]);
+    expect(metadataCrossings(sources)).toEqual([
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/first-chart.ts → src/docs-demos/get-started/first-chart.css',
+      'src/docs-demos/get-started/steps.ts → react',
+      'src/docs-demos/get-started/steps.ts → gsap',
+      'src/docs-demos/get-started/drives-page.ts → src/demo/player/controller.ts',
+    ]);
+  });
+
+  it('names runtime dependency chains and ignores erased type imports and exports', () => {
+    const sources = new Map([
+      [
+        'src/landing/probe.ts',
+        "import './helper'; import type { X } from 'react'; export type { Y } from 'gsap'; import { type Z } from '@openstudio/mount'; export { type W } from './Bad.tsx';",
+      ],
+      ['src/landing/helper.ts', "export * from '../demo/index';"],
+      [
+        'src/demo/index.ts',
+        "export * from './bad'; import './bad.css'; import 'gsap'; import '@openstudio/mount'; import 'react-dom'; import './react/pure';",
+      ],
+      ['src/demo/bad/index.tsx', ''],
+      ['src/demo/react/pure.ts', ''],
+    ]);
+    const from = (entry: string) => [
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → src/demo/bad/index.tsx`,
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → src/demo/bad.css`,
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → gsap`,
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → @openstudio/mount`,
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → react-dom`,
+      `${entry} → src/landing/helper.ts → src/demo/index.ts → src/demo/react/pure.ts`,
+    ];
+    expect(metadataCrossings(sources)).toEqual([
+      ...from('src/landing/probe.ts'),
+      'src/landing/probe.ts → @openstudio/mount',
+      'src/landing/probe.ts → src/landing/Bad.tsx',
+      ...from('src/landing/helper.ts').map((chain) =>
+        chain.replace('src/landing/helper.ts → src/landing/helper.ts', 'src/landing/helper.ts'),
+      ),
     ]);
   });
 
