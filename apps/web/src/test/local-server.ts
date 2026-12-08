@@ -1,12 +1,19 @@
 /** Browser-side helpers backed by Vitest's typed Node commands. */
+
 import type { ServerTag } from '@openstudio/library/location';
+import type { ChartMeta } from '@openstudio/library/types';
 import { onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+import type { Accounts } from './local-server-process';
 
 type LocalTag = ServerTag & { port: number };
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    accountsStart(): Promise<{ key: string; accounts?: Accounts }>;
+    accountsSignIn(key: string, email: string): Promise<ServerTag>;
+    accountsSignOut(key: string, email: string): Promise<void>;
+    accountsCharts(key: string): Promise<{ charts: ChartMeta[]; misnamed: string[] }>;
     localMcp(token: string, name: string, args: Record<string, unknown>): Promise<unknown>;
     localStart(): Promise<LocalTag>;
     localDispose(token: string): Promise<void>;
@@ -20,6 +27,9 @@ declare module 'vitest/browser' {
   }
 }
 
+/** Starts a token-mode server and registers its cleanup before returning its helpers.
+ * @throws Command or network errors when the server cannot start or answer a request.
+ */
 export async function localServer() {
   const tag = await commands.localStart();
   const meta = document.createElement('meta');
@@ -46,6 +56,45 @@ export async function localServer() {
     request: (path: string, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       headers.set('X-OpenStudio-Token', tag.token);
+      return fetch(`/_studio/v1${path}`, { ...init, headers });
+    },
+  };
+}
+
+/** Starts an accounts server as Ada and routes page-tag refreshes within this test iframe.
+ * @throws Command, HTTP or network errors when startup, sign-in or a helper request fails.
+ */
+export async function accountsServer() {
+  const { key, accounts } = await commands.accountsStart();
+  const meta = document.createElement('meta');
+  const originalFetch = globalThis.fetch;
+  onTestFinished(async () => {
+    meta.remove();
+    globalThis.fetch = originalFetch;
+    await commands.localDispose(key);
+  });
+  if (!accounts) throw new Error('The accounts server did not return member credentials.');
+  const tag = await commands.accountsSignIn(key, accounts.admin.email);
+  meta.name = 'openstudio-server';
+  meta.content = JSON.stringify(tag);
+  document.head.append(meta);
+  globalThis.fetch = (input, init) =>
+    input === './'
+      ? originalFetch('/_studio/__accounts-page', {
+          ...init,
+          headers: { ...Object.fromEntries(new Headers(init?.headers)), 'X-OpenStudio-Token': key },
+        })
+      : originalFetch(input, init);
+  return {
+    key,
+    accounts,
+    ...tag,
+    signIn: (email: string) => commands.accountsSignIn(key, email),
+    signOut: (email: string) => commands.accountsSignOut(key, email),
+    listCharts: () => commands.accountsCharts(key),
+    request: (path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (!headers.has('X-OpenStudio-Token')) headers.set('X-OpenStudio-Token', tag.token);
       return fetch(`/_studio/v1${path}`, { ...init, headers });
     },
   };
