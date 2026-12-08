@@ -163,7 +163,8 @@ async function relayTurn(
     clearInterval(timer);
     stopStall.clear();
     try {
-      if (state.upstream.signal.aborted && !state.usageArrived) {
+      // A member's stop is charged an estimate; a stall is a provider failure and records nothing.
+      if (state.upstream.signal.aborted && !state.usageArrived && !state.stalled) {
         const usage = {
           type: 'usage',
           inputTokens: Math.ceil(JSON.stringify(turn.body.request).length / 4),
