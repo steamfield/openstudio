@@ -1,0 +1,96 @@
+---
+title: How to make a dumbbell chart (range plot)
+description: A dumbbell chart shows two values per row as dots joined by a line. How to shape the data, sort by the gap, color by direction, and when the chart misleads.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [chart-design]
+related: [chart-types/list, add-data/shape-your-data, make-the-chart/axes-labels-sorting]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/how-to-make-a-dumbbell-chart/figures';
+
+A dumbbell chart draws two values for each row as two dots on the same axis, joined by a line, so the length of the line is the gap between them. It works when you have many rows and the gap is your story, such as this election against the last or men against women. Datawrapper and OpenStudio both call it a range plot.
+
+Turnout among eligible voters fell in 44 states and the District of Columbia between the 2020 and 2024 presidential elections, and rose in six, according to estimates from Michael McDonald at the [University of Florida Election Lab](https://election.lab.ufl.edu/2024-general-election-turnout/). As grouped bars, that's 102 bars, and the change in each state is the small difference between two long ones. As a dumbbell, the change is a line you can see, and sorting by it puts California's 6.6-point drop at the top and Nevada's 1.9-point rise at the bottom.
+
+<BlogFigure figure={figures.groupedVsDumbbell} />
+
+The grouped bars have a second problem. Bars start at zero, and turnout runs between 50% and 80% in every state, so each bar spends most of its length getting from zero to 50 and the differences are squeezed into the ends. A dumbbell's dots mark positions, so its axis can start at 50 and give the gaps the whole width. That's the same reason [a dot plot can zoom in where a bar chart can't](/blog/dot-plot-vs-bar-chart/).
+
+## Shape the data: one row per item
+
+Datawrapper and OpenStudio both want a wide table for a dumbbell: one row per item, a column for the start value and a column for the end value.
+
+| State | 2020 | 2024 |
+| --- | --- | --- |
+| California | 68.83 | 62.26 |
+| Washington | 75.33 | 70.23 |
+| Hawaii | 55.35 | 50.26 |
+
+Data you download usually comes long instead, with one row per item per year:
+
+| State | Year | Turnout |
+| --- | --- | --- |
+| Alabama | 2020 | 61.46 |
+| Alabama | 2024 | 58.70 |
+| Alaska | 2020 | 68.23 |
+| Alaska | 2024 | 63.55 |
+
+To turn long into wide in a spreadsheet, list each state once and look up its two values. If the long table is on a sheet called `long` with State, Year and Turnout in columns A to C and 102 rows of data, put this in A2 of a new sheet:
+
+```
+=UNIQUE(long!A2:A103)
+```
+
+Type `2020` in B1 and `2024` in C1, then put this in B2 and fill it right and down:
+
+```
+=SUMIFS(long!$C$2:$C$103, long!$A$2:$A$103, $A2, long!$B$2:$B$103, B$1)
+```
+
+`SUMIFS` adds up every Turnout value whose State matches the row and whose Year matches the column heading. There's one such value per cell, so the sum is that value. Both formulas work in Google Sheets and current Excel; a pivot table with State as rows, Year as columns and Turnout as values does the same job.
+
+Do this before you import. OpenStudio can go the other way, from wide to long, with **Stack columns into series** on **Data**, but it has no step that turns long rows into wide ones. [Shape your data](/docs/add-data/shape-your-data/) covers what it can do.
+
+## Sort by the gap
+
+Unsorted, this chart is 51 lines of different lengths in alphabetical order, and the reader has to find the long ones. Sorted by the gap, the order of the rows tells the story, with the biggest falls at the top and the six rises at the bottom.
+
+Sorting by the gap needs the gap as a column. Add one after the two values with `=C2-B2`, then sort the rows by it, smallest to largest, so the biggest falls come first.
+
+Datawrapper's range plot can [sort by the difference or the percentage change](https://www.datawrapper.de/docs/how-to-create-a-range-plot) on its own, so there you can skip the column. If you're choosing between Datawrapper and another hosted editor for charts like this, I compared the two big ones in [Datawrapper vs. Flourish](/blog/datawrapper-vs-flourish/).
+
+OpenStudio's range plot can't sort by the gap yet. Import the sorted table, choose **Range plot** in the **Bars** group under **Chart type**, and check the column pickers: **Labels** for the state names, **Start** for 2020 and **End** for 2024. It picks the first two number columns for Start and End, so a Change column after them is left out of the chart. Then, under **Sorting**, keep **Data** so the rows stay in your sorted order. **Value** sorts by the Start column, which would order the states by their 2020 turnout.
+
+Sort alphabetically instead when readers come to find their own state rather than to see the pattern. A 51-row chart sorted by the gap is hard to search, and a reader looking for Ohio shouldn't have to scan for it.
+
+## Color by direction
+
+When some rows rise and others fall, direction is the first thing readers look for, and a two-color dumbbell makes them work for it. In the toggle above, gray is 2020 and teal is 2024, so finding the six states that rose means checking, row by row, whether the teal dot sits right of the gray one. Color the line and the end dot by direction instead, keep the start dot gray, and the risers stand out at a glance.
+
+<BlogFigure figure={figures.colorByDirection} />
+
+Avoid red and blue for the two directions on election data, since readers will see party colors. The chart above uses amber for a fall and teal for a rise.
+
+OpenStudio's range plot can't do this yet. It draws a gray start dot, a gray line and an end dot in one color for every row, and **Colors** changes that one color. The chart above was drawn with [OpenChart](https://openchart.steamfield.io), the library OpenStudio uses, by adding a direction column and a color setting by hand.
+
+## Label only some ends
+
+Labeling every dot on a 51-row chart puts 102 numbers on it, and nobody reads them. Label the rows you write about, such as the largest fall and the states that went the other way, and let the axis carry the rest.
+
+A range plot also has no legend, so tell readers which dot is which. The subtitle in the toggle says "Gray dots are 2020, teal dots 2024."
+
+OpenStudio's range plot doesn't draw value labels on its dots yet. To call out a row, add a text note with **Annotate** and drag it beside the dots; [notes and text](/docs/make-the-chart/notes-and-text/) covers how.
+
+## When a dumbbell chart misleads
+
+A zoomed axis makes small gaps look like findings. Rhode Island's turnout rose 0.23 points, and on a 50-to-80 axis that's a short line that still reads as a rise. The 2024 numbers are estimates the Election Lab says it will revise as more data come in, so a change that small may not survive the revision. Say so in the text, or leave those rows out of the story.
+
+With a handful of rows, use a table or a grouped bar chart instead. Three or four pairs of numbers are easy to read directly, and the zero baseline of the bars shows how big each value is, which the dumbbell gives up.
+
+When the two values are nearly equal, the dots overlap. Maryland's turnout moved 0.02 points, and its two dots sit on top of each other, which looks the same as a state with only one value. Use a note or the text to say "no change" where it happens.
+
+Both values have to be on the same scale. A dumbbell joining a rate to a count draws a line whose length means nothing.
+
+Before you publish your next grouped bar chart with more than a dozen pairs, try it as a range plot sorted by the gap. If the order of the rows reads like the first paragraph of your story, keep it.

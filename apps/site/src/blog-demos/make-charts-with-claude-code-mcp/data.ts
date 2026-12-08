@@ -1,0 +1,65 @@
+/**
+ * Global land and ocean temperature, January to December average, departure from the
+ * 1901–2000 average in degrees Celsius, 1976–2025.
+ * Source: NOAA National Centers for Environmental Information, Climate at a Glance: Global
+ * Time Series. Fetched 2026-12-07 from
+ * https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series/globe/land_ocean/12/12/1850-2025/data.csv
+ * Transcribed exactly; this is the CSV the post's MCP session passed to create_chart.
+ */
+export const globalTemperature = {
+  source: 'NOAA National Centers for Environmental Information',
+  sourceURL:
+    'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series',
+  rows: [
+    { Year: '1976', 'Departure from Average': -0.06 },
+    { Year: '1977', 'Departure from Average': 0.2 },
+    { Year: '1978', 'Departure from Average': 0.11 },
+    { Year: '1979', 'Departure from Average': 0.19 },
+    { Year: '1980', 'Departure from Average': 0.29 },
+    { Year: '1981', 'Departure from Average': 0.33 },
+    { Year: '1982', 'Departure from Average': 0.15 },
+    { Year: '1983', 'Departure from Average': 0.32 },
+    { Year: '1984', 'Departure from Average': 0.17 },
+    { Year: '1985', 'Departure from Average': 0.15 },
+    { Year: '1986', 'Departure from Average': 0.22 },
+    { Year: '1987', 'Departure from Average': 0.33 },
+    { Year: '1988', 'Departure from Average': 0.38 },
+    { Year: '1989', 'Departure from Average': 0.26 },
+    { Year: '1990', 'Departure from Average': 0.42 },
+    { Year: '1991', 'Departure from Average': 0.41 },
+    { Year: '1992', 'Departure from Average': 0.23 },
+    { Year: '1993', 'Departure from Average': 0.26 },
+    { Year: '1994', 'Departure from Average': 0.32 },
+    { Year: '1995', 'Departure from Average': 0.46 },
+    { Year: '1996', 'Departure from Average': 0.34 },
+    { Year: '1997', 'Departure from Average': 0.48 },
+    { Year: '1998', 'Departure from Average': 0.61 },
+    { Year: '1999', 'Departure from Average': 0.4 },
+    { Year: '2000', 'Departure from Average': 0.4 },
+    { Year: '2001', 'Departure from Average': 0.53 },
+    { Year: '2002', 'Departure from Average': 0.59 },
+    { Year: '2003', 'Departure from Average': 0.6 },
+    { Year: '2004', 'Departure from Average': 0.54 },
+    { Year: '2005', 'Departure from Average': 0.67 },
+    { Year: '2006', 'Departure from Average': 0.63 },
+    { Year: '2007', 'Departure from Average': 0.62 },
+    { Year: '2008', 'Departure from Average': 0.53 },
+    { Year: '2009', 'Departure from Average': 0.65 },
+    { Year: '2010', 'Departure from Average': 0.71 },
+    { Year: '2011', 'Departure from Average': 0.6 },
+    { Year: '2012', 'Departure from Average': 0.63 },
+    { Year: '2013', 'Departure from Average': 0.66 },
+    { Year: '2014', 'Departure from Average': 0.73 },
+    { Year: '2015', 'Departure from Average': 0.88 },
+    { Year: '2016', 'Departure from Average': 1 },
+    { Year: '2017', 'Departure from Average': 0.93 },
+    { Year: '2018', 'Departure from Average': 0.87 },
+    { Year: '2019', 'Departure from Average': 0.99 },
+    { Year: '2020', 'Departure from Average': 1.01 },
+    { Year: '2021', 'Departure from Average': 0.86 },
+    { Year: '2022', 'Departure from Average': 0.89 },
+    { Year: '2023', 'Departure from Average': 1.17 },
+    { Year: '2024', 'Departure from Average': 1.26 },
+    { Year: '2025', 'Departure from Average': 1.12 },
+  ],
+} as const;

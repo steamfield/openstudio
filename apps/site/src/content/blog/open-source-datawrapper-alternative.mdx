@@ -1,0 +1,72 @@
+---
+title: Open-source Datawrapper alternative you can self-host
+description: An open-source chart editor and embeds you host yourself, compared with Datawrapper, Flourish, RAWGraphs and other no-code tools as of December 2026.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [self-hosting, newsrooms]
+related: [choose-how-to-run/compare, self-hosting/static-build, share/embed-on-your-site, get-started/what-openstudio-is]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/open-source-datawrapper-alternative/figures';
+
+OpenStudio is a free chart editor, open source under Apache-2.0, that you can serve from your own domain as a static build, and the embeds it makes run with no server behind them. Each person's charts live in their own browser, so there's no shared library and no accounts, and it has no maps and no hosted publishing yet.
+
+I built it for desks that make daily charts in Datawrapper or Flourish and want the editor, the published charts, or both on their own servers. Those vendors answer that question on their top plans. When I checked on December 7, 2026, [Datawrapper's pricing page](https://www.datawrapper.de/pricing) offered "Self-hosting of published visualizations" only on Enterprise, which is priced through sales, and listed no plan that runs the editor itself. Its custom theme add-on cost $499 a month for the first theme and $299 for each one after that. [Flourish's pricing page](https://flourish.studio/pricing/) put "HTML export for self-hosting" on Publisher, a plan with no listed price. If you're choosing between those two hosted tools instead, I compared their free plans in [Datawrapper vs. Flourish for a small newsroom](/blog/datawrapper-vs-flourish/).
+
+## Self-hosting the editor vs. the charts
+
+Self-hosting a chart tool can mean running the editor on your servers, serving the finished charts from your servers, or both.
+
+Hosting the editor decides who serves the app your reporters type data into. With Datawrapper and Flourish, every chart is made on the vendor's site, and the data goes there with it. OpenStudio's [static build](/docs/self-hosting/static-build/) is a folder of files you put on your own HTTPS host. It has no application server or database: the editor runs in each person's browser, and their charts are saved in that browser's storage for your domain.
+
+Hosting the output decides where readers' browsers fetch the chart from when they open a story. A Datawrapper chart on the Free, Pro or Business plan loads from Datawrapper's servers. Datawrapper's own [self-hosting guide](https://www.datawrapper.de/docs/how-to-self-host-your-datawrapper-visualizations) marks the feature Enterprise only, with charts sent to your S3 bucket, Google Cloud Storage bucket or SFTP server, or exported as a ZIP. In OpenStudio every chart can be [downloaded as an embed folder](/docs/share/embed-on-your-site/): a page, the chart's data, the script that draws it, its fonts and a fallback image. You upload the folder to your CMS or web server and paste a responsive or iframe code into the story. [How to embed a responsive chart on your site](/blog/embed-responsive-chart-on-your-site/) explains the difference between the two codes.
+
+Here's a chart a desk might publish that way, drawn live with OpenChart, the library the embed's script uses to draw it.
+
+<BlogFigure figure={figures.unemploymentWidth} />
+
+By default only the columns the chart uses go into the folder, so a column you didn't chart stays out of the published files. Hosting it yourself makes corrections slower: with no hosted link to update, fixing a published chart means downloading the embed again and replacing the folder at the same address.
+
+## No-code chart editors compared
+
+The table covers tools a reporter can use without writing code, checked against each tool's own site or repository on December 7, 2026. "Run the editor yourself" means the vendor or project supports serving the editing app from your own servers.
+
+| Tool | Run the editor yourself | Host the charts yourself | Embeds | Shared library | License and status |
+| --- | --- | --- | --- | --- | --- |
+| OpenStudio | Yes, static build | Yes, an embed folder for every chart | Yes | No | Apache-2.0; launched December 2026 |
+| [RAWGraphs](https://github.com/rawgraphs/rawgraphs-app) | Yes, build from source | SVG, PNG or JPG files | No | No | Apache-2.0; version 2.1.0 in October 2026 |
+| [Charticulator](https://github.com/microsoft/charticulator) | Yes, build from source | PNG, JPEG, SVG or an HTML file | HTML file | No | MIT; repository archived, last commit June 2023 |
+| [Chartbuilder](https://github.com/Quartz/Chartbuilder) | Yes, static files | SVG, PNG or exported code | Exported code | No | MIT; last commit June 2017 |
+| [Datawrapper](https://www.datawrapper.de/pricing) | No | Enterprise only | Yes, hosted by Datawrapper | Teams and shared folders | Proprietary |
+| [Flourish](https://flourish.studio/pricing/) | No | HTML export on Publisher | Yes, hosted by Flourish | Team features on Publisher | Proprietary |
+| [Infogram](https://infogram.com/pricing) | No | HTML export on Enterprise | Iframe integrations from Business, $67 a month billed yearly | Collaboration on Team, $149 a month billed yearly | Proprietary |
+| [everviz](https://www.everviz.com/pricing/) | No | Self-hosting on Enterprise | Yes | Shared workspaces from Pro, $599 a month | Proprietary |
+
+RAWGraphs is the strongest open-source option for a different job. It has about 30 chart layouts, among them Sankey and alluvial diagrams, treemaps, beeswarms, bump charts, violin plots and contour plots, none of which OpenStudio draws. Its data stays in the browser, it's maintained, and its SVG output is built to be finished in Illustrator or Inkscape. What it doesn't make is an interactive embed that resizes in a story, and it has no house themes or tables. For a one-off graphic you'll polish by hand, RAWGraphs is the better choice; for the daily chart that goes into a CMS at three widths, it isn't built for that.
+
+Chartbuilder was the newsroom answer a decade ago. Quartz built it to produce charts in a house style, and NPR and The Wall Street Journal published charts made with it. Its last commit was in June 2017, so a desk adopting it now would be maintaining it alone. Charticulator, a Microsoft Research project for building custom chart layouts, is archived on GitHub.
+
+If a developer will build each chart, code libraries such as Chart.js, ECharts and Vega-Lite are open source and self-hosted by nature, but they aren't editors a reporter can use on deadline.
+
+Datawrapper itself was once open source: a [2014 copy of its repository](https://github.com/runa/datawrapper) is MIT-licensed and calls the tool "entirely open-source." The [datawrapper/datawrapper repository](https://github.com/datawrapper/datawrapper) now holds shared utility functions, not the editor.
+
+## What moving a desk over involves
+
+House style moves as a file. OpenStudio's theme editor holds a palette, fonts, a logo, dark mode and the locale for numbers and dates, and flags palette colors that are too similar or too low in contrast. A theme exports as a `.theme.json` file with its fonts inside. With no shared library, each person on the desk imports that file into their own browser, and a change to the theme means sending the file around again.
+
+Existing embeds stay where they are. Charts you published from Datawrapper or Flourish keep loading from their servers for as long as those charts exist there. OpenStudio can't import a Datawrapper chart today, so any chart you want to change later gets rebuilt from its source spreadsheet. Data comes in as CSV, TSV, Excel or JSON, or pasted from a spreadsheet.
+
+Some chart types don't come with you. The gallery has 18 chart types and a table, including dot plots, range plots, scatter plots and an election donut, and the [chart type list](/docs/chart-types/list/) shows each. It has no choropleth, symbol or locator maps, no bar chart races or other animated charts, no parliament seat charts, and no charts that follow a live spreadsheet. A desk that makes a map most days should keep its current tool for maps.
+
+Shared folders go away. Charts are saved in each browser for the domain that served the editor, so a colleague can't open your chart unless you send them its project file. **Back up all** downloads every chart as one zip, and clearing the browser's site data deletes the charts, so backups are each person's job. A self-hosted server with accounts and one shared library for the desk is next on the roadmap.
+
+## How to try it
+
+Start in the [hosted editor](/app/). It needs no account and saves charts in your browser, and the [what OpenStudio is](/docs/get-started/what-openstudio-is/) page covers the three steps from data to a published chart. Remake a chart you made in Datawrapper last week from the same spreadsheet, download its embed folder, and press **Test locally** to open it in a new tab before you upload anything.
+
+When the desk wants the editor on its own domain, build it from a clone with Bun and Node.js and serve `apps/web/dist/` with the response headers the [static build guide](/docs/self-hosting/static-build/) lists for nginx, Caddy, Netlify, Cloudflare Pages and S3 with CloudFront. Give it a hostname of its own, because every page on a domain can read that domain's browser storage, including chart data and any assistant keys a reporter chose to remember. Moving to a new hostname starts with empty storage, so make a backup on the old one first.
+
+[Docker](/docs/self-hosting/docker/) is for trying the folder-based setup on one computer. No image is published yet, so you build it from the source, and it answers only on that computer's loopback address; it can't sit behind your domain. The [comparison of ways to run it](/docs/choose-how-to-run/compare/) shows that none of the four setups has accounts or a shared library.
+
+Then upload that one embed folder to your CMS and open the story on your phone, checking the things [that usually break on a small screen](/blog/charts-that-work-on-phones/). If the chart reads at that width with your desk's fonts and colors, you have the answer to whether the rest of your charts can move.

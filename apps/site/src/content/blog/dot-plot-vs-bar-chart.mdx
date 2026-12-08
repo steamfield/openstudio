@@ -1,0 +1,63 @@
+---
+title: 'Dot plot vs. bar chart: when to switch'
+description: Bars have to start at zero, so values that sit close together look the same. A dot plot can zoom in without misleading. When to switch, and how.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [chart-design]
+related: [make-the-chart/choose-a-chart-type, chart-types/list, make-the-chart/axes-labels-sorting]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/dot-plot-vs-bar-chart/figures';
+
+In 2022, life expectancy at birth in the 12 Midwest states ran from 75.2 years in Missouri to 79.3 in Minnesota, according to the [National Center for Health Statistics](https://www.cdc.gov/nchs/data/nvsr/nvsr74/nvsr74-12.pdf). That four-year gap is the story, and a bar chart hides it. Each bar runs from zero to somewhere past 75, so the difference between the longest and the shortest is about 5% of a bar, and all twelve look the same length.
+
+A bar chart has to start at zero because readers judge it by length. A dot plot doesn't, because readers judge it by position, so its axis can start near the lowest value and spread the four years across the whole width. When the values you're comparing sit close together and far from zero, switch from bars to dots.
+
+<BlogFigure figure={figures.barsLollipopsDots} />
+
+The dot plot here is the one William Cleveland proposed as a replacement for bar charts [in 1984](https://doi.org/10.1080/00031305.1984.10483224): one row per category, one dot per row, every dot on the same value axis. Statistics classes teach a different chart under the same name, a stack of dots counting how often each value occurs. That one shows how a single set of values is spread out.
+
+## Why bars have to start at zero
+
+A reader looking at two bars compares their lengths. If one bar is twice as long, they read the value as twice as large, and they do it before they look at the axis. That only works when every bar starts at zero.
+
+Start the axis at 74 instead and Minnesota's bar would be 5.3 units long while Missouri's would be 1.2. Minnesota's bar would be more than four times longer, and a reader would come away thinking Minnesotans live four times as long as Missourians. The axis labels would be correct and the chart would still mislead, because the lengths carry the message and the labels don't.
+
+OpenStudio lets you change this under **Axes** in the **Baseline** setting, which offers **Include zero**, **Automatic for this chart** and **Fit the observations**. On a bar chart, keep zero. The [axes guide](/docs/make-the-chart/axes-labels-sorting/) warns that fitting the observations on bars can exaggerate differences between lengths.
+
+## Why dots can start anywhere
+
+A dot has no length. Readers locate it on the scale and compare it with its neighbors, the way they would read points on a ruler that doesn't start at zero. No reader takes a dot at 75.2 for a fraction of a dot at 79.3, so the axis can run from 75 to 80 and every gap stays honest.
+
+Switch to **Dots** in the toggle above and the axis starts at about 75. Minnesota pulls away from the pack, Michigan and Kansas sit in a gap between the middle group and the bottom three, and Iowa and North Dakota land on the same spot at 77.9. None of that is visible in the bars.
+
+What you give up is the sense of scale. The dot plot doesn't show that four years is about 5% of a lifetime, so a reader could take the gap for bigger than it is. If the size of the gap relative to the total matters to your story, say it in the subtitle or the text.
+
+Stay with bars when zero means something the reader should see. With counts and money, a reader wants to see that one county had twice the cases of another or spent half as much. Switch to dots when the values cluster and your point is the differences between them: rates, scores, ages, prices that all sit in a narrow band.
+
+## Lollipop charts
+
+A lollipop chart draws each bar as a thin line with a dot at the end. It's still a length from zero, so it has the same axis rule as a bar and the same problem with clustered values. Switch the toggle between **Bars** and **Lollipops** and the comparison is just as hard, with less ink.
+
+That lighter ink is the reason to pick one. With 30 or 40 rows, solid bars turn into a dark block, and a lollipop keeps the zero reference while letting the reader's eye go to the ends, where the values are. If your bars don't feel heavy, the lollipop is only a style choice, and plain bars are easier for readers to recognize.
+
+## Two values per row
+
+A dot plot can carry two values per row, such as men and women, or this year and last year, as two dots in different colors on the same line. Readers then compare the dots within a row and the rows with each other, and neither comparison needs a zero baseline.
+
+Once the gap between the two dots is the story, connect them with a line. That's a dumbbell chart, also called a range plot, and [how to make a dumbbell chart](/blog/how-to-make-a-dumbbell-chart/) covers the data shape, sorting by the gap and when one misleads.
+
+## Sorting and labels
+
+Sort the rows by value unless their order means something else. A ranked dot plot lets readers see the clusters and the outliers at a glance, as the gap above Michigan and Kansas shows. Alphabetical order is right when readers come to look up their own row, and an order the reader already knows, such as regions or age groups, beats both when the comparison runs along it.
+
+Keep the value axis gridlines light so readers can trace a dot down to its value, and skip value labels unless readers need exact numbers; twelve labels crowd a chart that's meant to show positions.
+
+## Dot plots in OpenStudio
+
+In OpenStudio, **Bar**, **Lollipop** and **Dot plot** sit together in the **Bars** group under **Chart type**, and switching between them keeps your columns and your sort order. A bar or lollipop axis includes zero, and a dot plot's axis fits your values. A dot plot needs a column of category names and at least one column of numbers. To draw two dots per row, choose a **Group by** column or several **Values** columns, and each becomes a series in its own color. The [chart type list](/docs/chart-types/list/) has the columns each type needs.
+
+Datawrapper has [a dot plot type](https://www.datawrapper.de/docs/how-to-create-a-dot-plot), and if you're choosing between the hosted editors, I compared two of them in [Datawrapper vs. Flourish](/blog/datawrapper-vs-flourish/).
+
+Before you publish your next bar chart, look at where the bars end. If they all stop in the last fifth of the axis, most of each bar is showing the distance from zero, and the differences you meant to show are in the slivers at the tips. Try it as dots.

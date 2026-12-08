@@ -1,0 +1,91 @@
+---
+title: 'Colorblind-safe chart colors: what to check'
+description: Two checks for any chart palette, whether readers with red-green color blindness can tell the series apart and whether each color reaches 3:1.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [chart-design]
+related: [style/make-your-house-theme, make-the-chart/highlight-and-color, style/use-a-theme]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/colorblind-safe-chart-colors/figures';
+
+The chart below shows how the US generates its electricity, from [Ember's data via Our World in Data](https://ourworldindata.org/grapher/share-elec-by-source?country=~USA). It's drawn in the first four colors of D3's category10 palette, which matplotlib also uses by default. Coal is red, wind and solar are green, and the legend is the only way to tell which is which. Set the Color vision control to Deuteranopia and the two lines that cross in 2024 turn the same olive brown.
+
+<BlogFigure figure={figures.redGreen} />
+
+About 8% of men and 0.4% of women of European descent have some red-green color deficiency, according to [Jennifer Birch's 2012 review](https://pubmed.ncbi.nlm.nih.gov/22472762/) of population surveys; among men of Chinese and Japanese descent it's 4% to 6.5%. Most of them have the milder form, anomalous trichromacy, where reds and greens look closer together and take longer to tell apart. The full form, dichromacy, where one of the three kinds of cone (the cells in the eye that sense color) is missing and the two colors can match, is about 2.5% of men and 0.02% of women in the prevalence table of the [Webvision textbook](https://www.webvision.pitt.edu/book/part-vii-color-vision/color-perception/). The Color vision control shows that full form, so it's the worst case for about one man in 40 and an exaggeration of what another one in 18 sees.
+
+A palette works for those readers when it passes two checks: every pair of series colors stays distinct after the shift, and every color stands out from the background at 3:1 contrast or better. When a palette fails the first check, naming the series on the chart fixes more than swapping colors does.
+
+## Which colors run together
+
+Red-green deficiencies come in two kinds. Protanopia is missing the cones most sensitive to long, reddish wavelengths, and deuteranopia is missing the ones most sensitive to medium, greenish wavelengths. Both squeeze the red-to-green range into one band of yellows and browns, so red, orange, brown and green land close together. Under deuteranopia, category10's red `#d62728` comes out as `#8b7c1f` and its green `#2ca02c` as `#968838`, two olives a reader can't match to a legend. Under protanopia the red also goes darker, to `#615725`.
+
+Blue survives both, which is why blue-and-orange pairs are the usual advice. Blue and purple don't: purple is blue plus red, and with the red signal gone the two read as the same blue. Masataka Okabe and Kei Ito list blue and violet, green and brown, and red and brown among the pairs colorblind readers confuse, in their [Color Universal Design guide](https://jfly.uni-koeln.de/color/).
+
+Lightness survives everything. Two colors far apart in lightness, such as a dark blue and a pale orange, stay apart under any deficiency, so varying lightness as well as hue is the cheapest insurance a palette can have.
+
+Tritanopia, the blue-yellow form, affects fewer than 1 in 10,000 people according to [MedlinePlus](https://medlineplus.gov/genetics/condition/color-vision-deficiency/), and it affects men and women equally. It's worth a look in the simulator, but red and green are where palettes fail.
+
+## Checking that every pair stays distinct
+
+To check a palette, simulate each color under protanopia and deuteranopia and compare every pair, not only the colors that sit next to each other. A legend makes every pair matter, because the reader matches a swatch at the top to a line anywhere in the plot.
+
+The figures here recolor the chart with OpenChart's simulation, which uses the model Machado, Oliveira and Fernandes published in 2009 at full severity. To score a pair, OpenChart converts both simulated colors to CIELAB, a color space built so that equal distances look about equally different, and flags the pair when the distance is under 15 units. The threshold is a screening rule, and a pair just over it can still be hard to tell apart in a thin line, so look at the simulated chart as well as the score.
+
+In OpenChart's check, category10's first four fail on two pairs, red with green and orange with green. Blue passes against all of them.
+
+## Checking contrast against the background
+
+Each series color also has to stand out from the paper. [WCAG 1.4.11, Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html), asks for 3:1 between a graphical object a reader needs and the colors next to it. Contrast ratio compares how light two colors are, from 1:1 for the same color to 21:1 for black on white. For a line chart, W3C's explanation says each line needs 3:1 against the background, and the lines don't need it against each other. Category10's orange `#ff7f0e` reaches 2.53:1 on white, so it fails.
+
+The same page exempts a graphic whose information is also given as text, such as values or labels printed on it. That exemption is one more reason to label series directly.
+
+Text has a higher bar. [WCAG 1.4.3, Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), asks for 4.5:1, or 3:1 for large text, which it defines as at least 18 point, or 14 point bold. That matters for charts that write each series name in the series color, as OpenChart's end-of-line labels do: a color that passes as a line at 3.42:1 fails as a 13-pixel label.
+
+## Palettes that pass
+
+Okabe and Ito's eight colors are the usual starting point. All seven non-black colors pass the pair check under protanopia, deuteranopia and tritanopia in OpenChart's simulation, and the values below come from the RGB numbers in their guide. I measured the contrast on white.
+
+| Color | Hex | Contrast on white |
+| --- | --- | --- |
+| Black | `#000000` | 21.00:1 |
+| Orange | `#E69F00` | 2.25:1 |
+| Sky blue | `#56B4E9` | 2.31:1 |
+| Bluish green | `#009E73` | 3.42:1 |
+| Yellow | `#F0E442` | 1.32:1 |
+| Blue | `#0072B2` | 5.19:1 |
+| Vermilion | `#D55E00` | 3.87:1 |
+| Reddish purple | `#CC79A7` | 3.06:1 |
+
+Orange, sky blue and yellow fall under 3:1 on a white background, so a line in any of them fails 1.4.11 unless the values are printed on the chart. On white, the usable lines are black, bluish green, blue, vermilion and reddish purple, and only black and blue are dark enough for colored text.
+
+For colored labels, Paul Tol's [muted scheme](https://sronpersonalpages.nl/~pault/), which he describes as colorblind-safe, has four colors that clear 4.5:1 on white: wine `#882255` (8.73:1), indigo `#332288` (12.17:1), purple `#AA4499` (5.26:1) and green `#117733` (5.66:1). The four also pass the pair check under all three simulations. The second chart uses them.
+
+## Direct labels
+
+A direct label, the series name printed next to its line or bar, removes the legend lookup that color blindness breaks. Once each line carries its name, the colors only need to separate lines that cross, and a reader who can't tell any of them apart can still read the chart.
+
+<BlogFigure figure={figures.tolLabeled} />
+
+OpenChart labels the ends of a line chart's lines automatically when there are between two and eight series, and switches to a legend above that. In OpenStudio that's **Endpoint labels** set to **Automatic** in **Refine**, and the legend stays hidden while the labels name the lines. For bar charts the category axis already names each bar, so color is free to mark emphasis instead of identity.
+
+When only one or two series carry the story, a highlight beats any palette. **Highlight** mode in **Refine** keeps the series you tick in color and draws the rest in gray, which reads the same under every deficiency. [Highlight and color](/docs/make-the-chart/highlight-and-color/) walks through it.
+
+## What OpenStudio's theme flags check
+
+OpenStudio's theme editor runs the same simulation on a theme's palette and flags problems beside each color. Paste category10's first four into **Paste hex values** and you get "Similar" flags on red and green and on orange and green, each reading "hard to tell from" the other color's number "with red-green color blindness", plus a "Low contrast" flag at 2.5:1 on orange. Paste Okabe and Ito's seven colors and there are no Similar flags and three Low contrast flags, on orange, sky blue and yellow.
+
+The flags check every pair in the theme's categorical palette under protanopia and deuteranopia, and each color's contrast against the theme's background, flagging anything under 3:1. When the theme has a dark mode they check the dark colors against the dark background as well. [Make your house theme](/docs/style/make-your-house-theme/) covers the Colors section where they appear.
+
+They don't check four things:
+
+- Tritanopia. Use the simulator for that one.
+- Colors outside the theme palette. A named palette chosen under **Palette** in **Refine**, or a color set for one series, gets a 3:1 contrast note beside each series color and no pair check.
+- The series a chart actually draws. A twelve-color palette is checked as twelve colors, even when the chart uses three of them.
+- The 4.5:1 that colored text needs. A color the flags pass can still be too light for an end-of-line label.
+
+Datawrapper's [automatic colorblind check](https://www.datawrapper.de/academy/automatic-colorblind-check) looks at the chart you're building. It simulates deuteranopia, protanopia and tritanopia on the colors you pick and puts a warning on a type's simulator button when they fail under it, on every plan. If that difference matters to your desk, [the open-source Datawrapper alternative post](/blog/open-source-datawrapper-alternative/) covers where else the two tools part ways.
+
+Before you publish your next multi-series chart, look at it under deuteranopia and protanopia, and if two series merge, put their names on the lines.

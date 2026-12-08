@@ -1,0 +1,74 @@
+---
+title: 'Chart annotation examples: titles, notes and lines'
+description: How to annotate a chart so readers get the point, with a title that states the finding and notes, ranges and reference lines that each answer a question.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [chart-design]
+related: [make-the-chart/notes-and-text, make-the-chart/highlight-and-color]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import AnnotateTry from '../../components/blog/demos/AnnotateTry.astro';
+import { figures } from '../../blog-demos/how-to-annotate-a-chart/figures';
+
+Both charts below plot the same 47 quarters of US inflation, measured by the [PCE price index from FRED](https://fred.stlouisfed.org/series/PCEPI). The first is correct and says nothing.
+
+<BlogFigure figure={figures.bare} />
+
+The second adds four things: a title that states the finding, a dashed line at the Federal Reserve's 2% target, a shaded band for the 16 months when the Fed raised interest rates, and one note on the peak.
+
+<BlogFigure figure={figures.annotated} />
+
+A reader of the first chart sees a line that rises and falls and has to bring their own context to know whether 3% is high. A reader of the second knows within a few seconds that inflation has run above target for five years, how far above it went and what the Fed did about it. Annotation is the layer that carries that meaning, and each piece of it should answer a question the reader would otherwise have to ask.
+
+## The title
+
+The title is the first thing a reader reads on a chart. A title that names the topic, such as "PCE price index, 2015–2026", tells them what was measured. A title that states the finding, such as "Inflation has stayed above the Fed's target since 2021", tells them what happened, and the chart becomes the evidence for a sentence they've already read.
+
+The finding has to be true across the whole chart. PCE inflation was 1.98% in the first quarter of 2021 and above 2% in every quarter after that through the third quarter of 2026, the latest in the data, so "since 2021" holds. When a chart updates with new data, check the title again before you republish.
+
+Keep the measure and its units in the subtitle, "Change in the PCE price index from a year earlier, by quarter", so the title can stay short.
+
+## Notes, ranges and reference lines
+
+A reference line answers "compared with what?". It marks a value the reader should measure the data against: a target, a legal limit, an average, a previous record. The Fed's [stated goal](https://www.federalreserve.gov/faqs/economy_14400.htm) is 2% inflation over the longer run, measured by the annual change in this same index, so a line at 2% turns every quarter into a visible distance from the goal. Drawing it dashed keeps it from being read as another data series.
+
+A shaded range answers "what was happening then?". It marks a span of time or a band of values: a recession, a policy, a season. The band here runs from March 17, 2022 to July 27, 2023, the first and last of the Fed's 11 rate increases in that run, when the top of its target range for interest rates went from 0.25% to 5.50% ([FRED](https://fred.stlouisfed.org/series/DFEDTARU)). With the band in place, the reader can see inflation turn down while the increases were still coming.
+
+A note on a point answers "what is this?". It names a value the reader would otherwise estimate from the axis, such as the peak at 6.9% in the spring of 2022, or explains an outlier. A short connector line ties the text to its point so the note can sit in open space.
+
+OpenChart, the engine that draws OpenStudio's charts, has one form for each: a `text` note anchored at an x and y value, with an optional connector; a `range` with `x1` and `x2` for a vertical band, `y1` and `y2` for a horizontal one, or all four for a rectangle; and a `refline` at one x or y value. In the editor they're the **Text**, **Range** and **Line** tools under **Annotate**, and [Add notes and text](/docs/make-the-chart/notes-and-text/) covers placing them by clicking or by typed values.
+
+## How many is too many
+
+Stop when the next annotation answers a question nobody would ask. The inflation chart could also mark the pandemic dip to 0.6% in the second quarter of 2020, but the story is about the years above target, and a fourth callout would compete with the peak for the reader's attention.
+
+I keep text notes to one or two a chart. Reference lines and ranges are lighter, because they sit behind the data and carry short labels, so a chart can hold one of each beside two notes. When a chart needs more than that, split it into two charts or move the explanation into the story's text.
+
+If several series need explaining, a highlight often does the job of a note. Keep the series you're writing about in color and draw the rest in gray; [Highlight and color](/docs/make-the-chart/highlight-and-color/) shows how in OpenStudio.
+
+## Placement
+
+A note belongs in open space, near its point, with nothing of the data under it. On the inflation chart the open space is below the line after 2021 and to the left of the peak, so the peak note sits left of its point and the range label sits low in its band. My first draft put the range label at the top of the band, where it ran into the peak note, so I moved it down.
+
+Two habits help. Anchor a note to the exact value it describes and move the text with an offset, so the connector still points at the right place when the chart is resized. And read the finished chart for labels touching lines, other labels or the axis, since every annotation added after the first one can land on something.
+
+## On a phone
+
+A phone gives the same annotations about half the width. Range bands and reference lines stretch or shrink with the axes, while a note's words stay the same size, so notes run out of room first.
+
+The common answer is to number the notes and move their text under the chart at narrow widths. OpenStudio does this by default: under **On phones**, **Move to the numbered list** lets a narrow chart replace the note with a numbered marker, **Keep on the chart** pins it and **Hide on phones** drops it. Datawrapper's equivalent is [Show as key on mobile](https://www.datawrapper.de/academy/how-to-create-text-annotations), also on by default. The two editors agree here, so if you're weighing them, [the open-source Datawrapper alternative post](/blog/open-source-datawrapper-alternative/) covers where they differ.
+
+Pin one note at most, the one the story depends on, and make its text short enough to fit beside its point at 320 pixels.
+
+## Source and notes lines
+
+The text under the chart is annotation too. A source line names who produced the data and links to it, so a reader can check the numbers. A notes line holds what the reader needs to read the chart correctly and nothing more: the inflation chart would say the figures are quarterly averages compared with the same quarter a year earlier. In OpenStudio these are **Source name**, **Source link** and **Notes** under **Annotate**, alongside **Alt text** for readers who can't see the chart.
+
+## Add a note and move it
+
+The chart below is the editor's revenue sample, five companies from 2019 to 2024. Add a note to Amazon's 2024 revenue, then drag it into open space and watch the connector follow.
+
+<AnnotateTry />
+
+Then open your own chart, the one with the correct data and the topic for a title, and write the sentence a reader should leave with. Put it in the title, and add only the notes that sentence needs.

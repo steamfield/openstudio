@@ -68,6 +68,7 @@ export const blogTags = [
   { id: 'newsrooms', label: 'Newsrooms' },
   { id: 'agents', label: 'Agents' },
   { id: 'self-hosting', label: 'Self-hosting' },
+  { id: 'chart-design', label: 'Chart design' },
 ] as const satisfies readonly BlogTag[];
 
 /** A tag id from `blogTags`. */
@@ -97,6 +98,7 @@ export const docsAreas = [
     sections: [
       { id: 'choose-how-to-run', label: 'Choose how to run it' },
       { id: 'self-hosting', label: 'Self-hosting' },
+  { id: 'chart-design', label: 'Chart design' },
       { id: 'local-mode', label: 'Local mode' },
       { id: 'agents', label: 'Agents' },
       { id: 'configuration', label: 'Configuration' },

@@ -1,0 +1,73 @@
+---
+title: 'Charts on small screens: what breaks on a phone'
+description: What fails first when a news chart shrinks to phone width (category labels, legends, ticks and notes), which fixes the renderer makes and which are yours.
+published: 2026-12-08
+author: Riley Hilliard
+tags: [chart-design]
+related: [make-the-chart/axes-labels-sorting, make-the-chart/notes-and-text, share/export-an-image]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/charts-that-work-on-phones/figures';
+
+This column chart of job growth by industry, from the Bureau of Labor Statistics' [payroll survey through FRED](https://fred.stlouisfed.org/series/USEHS), reads fine at 720 pixels. At 360, about the width of a phone held upright, the eleven industry names turn on their side, run into each other and into the values, and "Mining and logging" loses its last letters.
+
+<BlogFigure figure={figures.columnsOnPhone} />
+
+The fault is in the layout, which was chosen in a desktop preview. OpenChart, the engine that draws OpenStudio's charts, rotated the labels because they no longer fit side by side, and that's the best any renderer can do with eleven long names under eleven narrow columns.
+
+On a small screen the text fails before the marks do: category names, legends, tick labels and notes. Some of the fixes happen automatically in most charting tools now, and the rest depend on choices the author makes before anyone opens the story on a phone.
+
+## Long category names
+
+A column chart gives each category name the width of one column. At 360 pixels with eleven columns, that's under 30 pixels a name, so the engine rotates the labels 45 degrees, which the [EU's data visualisation guide](https://data.europa.eu/apps/data-visualisation-guide/responsiveness-adapting-annotations-axes-and-legends) advises against because rotated text is harder to read. A horizontal bar chart gives every name the full width of a line. Turn the same data on its side and the names read level at any width.
+
+<BlogFigure figure={figures.barsResizable} />
+
+The bars fix the angle, and the length is still yours to fix. OpenChart caps how much of the width the names may take and cuts longer ones with an ellipsis, so "Education and health services" became "Education and health servi…" in my first try at phone width. I shortened five of the Bureau of Labor Statistics' names to what a reader needs, such as "Health, education" for "Education and health services" and "Business services" for "Professional and business services".
+
+In OpenStudio the switch is in **Chart type**: **Bar** draws horizontal bars and **Column** draws vertical ones. **Sorting** in **Refine** puts the bars in order of value. Shorten long names in your spreadsheet before you import, since a category name repeats on every row that carries it.
+
+Columns still suit a few short categories, such as quarters or years, where the names stay level without rotating.
+
+## Legends
+
+A legend costs height on a phone, and it costs every reader a trip from the line back to the key. OpenChart keeps a legend above the chart to two rows. In this chart of [unemployment by education](https://fred.stlouisfed.org/series/LNS14027662), the four series names are BLS's own, and the two rows fill up after two of them. The rest collapse into "+2 more".
+
+<BlogFigure figure={figures.legendOnPhone} />
+
+The fix is a direct label: the series name printed at the end of its line. The names sit where the eye already is, and the legend's two rows go back to the plot. Long names still crowd the label column, so I cut the four education groups to "No diploma", "High school", "Some college" and "Bachelor's+".
+
+<BlogFigure figure={figures.endLabelsResizable} />
+
+OpenStudio does the labeling for you on line and area charts with two to eight series: **Endpoint labels** under **Labels** in **Refine** defaults to **Automatic**, which names the lines and hides the legend. The legend comes back if you choose **Hidden · use legend** or add a ninth series. Short names stay your job.
+
+## Tick labels
+
+The classic phone failure is a time axis with a label every year, crushed into an unreadable strip. OpenChart prevents it: it measures the tick labels and drops ticks until they no longer overlap, even when the author asked for more, and below 400 pixels a time or number axis along the bottom gets at most three labels. That's why the charts above show 2000, 2010 and 2020 at phone width.
+
+What you control is the format and the starting count. A short format ("2010" rather than "Jan. 1, 2010") fits more labels before thinning starts. In OpenStudio, **Number of ticks** and **Tick interval** on a number axis set how many you want at wider widths, and [Axes, labels and sorting](/docs/make-the-chart/axes-labels-sorting/) covers both. If you build charts by hand with a code library, check whether it thins labels on its own.
+
+## Notes
+
+A note that sits in open space on a desktop chart often has nowhere to go on a phone. The two below are set to stay on the chart at every width, and at 360 pixels they collide over the peaks they describe.
+
+<BlogFigure figure={figures.pinnedNotesOnPhone} />
+
+The usual fix is to move notes off the chart at narrow widths and point to them with numbers. OpenChart does this by default: a note that doesn't fit becomes a numbered marker on its point, and its text moves to a numbered list under the chart. Drag this one narrower and watch the second note go first.
+
+<BlogFigure figure={figures.notesResizable} />
+
+OpenStudio sets this per note under **On phones**. **Move to the numbered list** is the default and lets a narrow chart move the note below it. **Keep on the chart** pins it, which is what produced the collision above. **Hide on phones** drops it on narrow screens. Pin at most one note, the one the story depends on, and keep its text short enough to fit beside its point at 320 pixels. [Add notes and text](/docs/make-the-chart/notes-and-text/) has the details.
+
+## Titles
+
+Chart titles wrap at word breaks on a phone, so a title that fits one line at 720 pixels takes two or three at 360 and pushes the chart down the screen. "Recessions hit workers without a diploma hardest" is 48 characters and needs two lines at 360. Put the finding in the title in as few words as it takes, and move the date range and units into the subtitle, where a second line costs less.
+
+## Testing at the widths readers use
+
+Desktop previews hide all of this, so check the chart at a phone's width before you publish. Datawrapper's editor has a [drag handle for previewing other widths](https://www.datawrapper.de/academy/how-to-change-the-size-of-your-visualizations) and notes that a phone may show a chart at 380 to 400 pixels. In OpenStudio, set **Preview width** above the canvas to **Phone**, which is 320 pixels, or type the width of your site's article column on a phone. The same widths are presets when you [export an image](/docs/share/export-an-image/).
+
+The preview only helps if the published chart gets the same width. An embed whose height was fixed for a desktop layout crops or leaves a gap on a phone, even when the chart itself redraws correctly. [How to embed a responsive chart](/blog/embed-responsive-chart-on-your-site/) explains how the page learns the chart's new height.
+
+The last check costs nothing: open the published story on your own phone, scroll to the chart, and read it without zooming. If you have to turn the phone or pinch to read a name, shorten the name or turn the columns into bars.
