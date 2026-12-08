@@ -17,6 +17,7 @@ import { accountFailure } from './accounts/http-errors';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
 import { assistantFailure } from './assistant-proxy/errors';
+import { type Attribution, createAttribution } from './attribution/attribution';
 import type { Backups } from './backup';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
@@ -74,7 +75,7 @@ export interface AppOptions {
   maxBodyBytes?: number;
   /** Which editor tab has which chart open; one per server. */
   presence?: Presence;
-  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen'>;
+  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen' | 'attribution'>;
   /** Public mode: the one host to answer besides loopback, and the origin for every generated URL. */
   site?: Site;
 }
@@ -106,7 +107,13 @@ export function createApp(options: AppOptions) {
   app.use(requestBodyLimit(options));
 
   const derivedOptions = { ...options, accounts };
-  mountResourceRoutes(app, derivedOptions, { presence, logger, tokenRequired, streams });
+  mountResourceRoutes(app, derivedOptions, {
+    presence,
+    logger,
+    tokenRequired,
+    streams,
+    attribution: accounts ? createAttribution(accounts.db, { logger }) : undefined,
+  });
   mountAssetRoutes(app, derivedOptions, checkToken, limit);
   installErrorHandlers(app, logger);
 
@@ -224,6 +231,7 @@ function mountResourceRoutes(
     logger: Logger;
     tokenRequired: boolean;
     streams?: StreamRegistry;
+    attribution?: Attribution;
   },
 ): void {
   const { presence, logger, tokenRequired } = dependencies;
@@ -232,6 +240,7 @@ function mountResourceRoutes(
     '/_studio/v1',
     chartRoutes(options.store, {
       now: options.now ?? Date.now,
+      attribution: dependencies.attribution,
       requireRevision: options.mode === 'accounts',
     }),
   );
@@ -272,6 +281,7 @@ function mountResourceRoutes(
         openChart: presence.openChart,
         requestOpen: presence.requestOpen,
         store: options.store,
+        attribution: dependencies.attribution,
         logger,
         token: options.mode !== 'accounts' && tokenRequired ? options.token : null,
       }),

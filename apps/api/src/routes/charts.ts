@@ -7,7 +7,8 @@ import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, ForbiddenError, StaleWriteError } from '@openstudio/library/errors';
-import type { ChartMeta, ChartStore, PutOptions } from '@openstudio/library/types';
+import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
+import type { Attribution } from '../attribution/attribution';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
@@ -170,6 +171,19 @@ const purge = createRoute({
   },
 });
 
+/** Validates portable project text before a chart write.
+ * @throws {ProjectFormatError} When the body is not a valid project.
+ */
+function validateBody(body: string): void {
+  try {
+    parseProject(body);
+  } catch (cause) {
+    if (cause instanceof SyntaxError)
+      throw new ProjectFormatError('This is not a valid Studio project.', { cause });
+    throw cause;
+  }
+}
+
 function chartId(id: string): string {
   if (!isChartId(id)) throw new ChartNotFoundError(id);
   return id;
@@ -203,86 +217,109 @@ export type RouteStore = ChartStore &
         ): Promise<ChartMeta>;
       }
     | { readonly derivesMeta?: false }
-  ) & { misnamed?(): Promise<string[]> };
+  ) & {
+    get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
+    misnamed?(): Promise<string[]>;
+  };
 
 /** Builds chart routes with shared parsing, revision checks and error envelopes. */
 export function chartRoutes(
   store: RouteStore,
-  options: { now: () => number; requireRevision?: boolean },
+  options: { now: () => number; requireRevision?: boolean; attribution?: Attribution },
 ): OpenAPIHono<AppEnv> {
   return createRouter()
-    .openapi(list, async (c) =>
-      c.json(
+    .openapi(list, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      return c.json(
         {
-          charts: await store.list({ includeDeleted: c.req.valid('query').includeDeleted === '1' }),
-          misnamed: (await store.misnamed?.()) ?? [],
+          charts: await s.list({ includeDeleted: c.req.valid('query').includeDeleted === '1' }),
+          misnamed: (await s.misnamed?.()) ?? [],
         },
         200,
-      ),
-    )
+      );
+    })
     .openapi(get, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
-      const record = await store.get(id);
+      const record = await s.get(id);
       if (!record) throw new ChartNotFoundError(id);
       c.header('ETag', `"${record.meta.revision}"`);
       return c.json({ meta: record.meta, body: record.body }, 200);
     })
     .openapi(getAssistant, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
-      return c.json(await store.getAssistant(id), 200);
+      return c.json(await s.getAssistant(id), 200);
     })
     .openapi(putAssistant, async (c) => {
-      await store.putAssistant(chartId(c.req.valid('param').id), c.req.valid('json'));
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      await s.putAssistant(chartId(c.req.valid('param').id), c.req.valid('json'));
       return c.body(null, 204);
     })
     .openapi(meta, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
-      const result = await store.getMeta(id);
+      const result = await s.getMeta(id);
       if (!result) throw new ChartNotFoundError(id);
       return c.json(result, 200);
     })
     .openapi(put, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
       const body = await c.req.text();
-      try {
-        parseProject(body);
-      } catch (cause) {
-        if (cause instanceof SyntaxError)
-          throw new ProjectFormatError('This is not a valid Studio project.', { cause });
-        throw cause;
-      }
+      validateBody(body);
       const headers = c.req.valid('header');
       const match = headers['if-match'];
       const none = headers['if-none-match'];
       let expectedRevision = precondition(match, none);
-      const previous = await store.getMeta(id);
+      const previous = await s.getMeta(id);
       const missingPrecondition = match === undefined && none === undefined;
       if (previous && (missingPrecondition || (options.requireRevision && match === '*')))
         throw new StaleWriteError('Read the chart revision before saving it.', previous);
       if (missingPrecondition) expectedRevision = null;
-      if (store.derivesMeta)
-        return c.json(await store.put({ meta: { id }, body }, { expectedRevision }), 200);
+      if (s.derivesMeta)
+        return c.json(await s.put({ meta: { id }, body }, { expectedRevision }), 200);
       const meta = deriveMeta(id, body, previous, options.now());
-      return c.json(await store.put({ meta, body }, { expectedRevision }), 200);
+      return c.json(await s.put({ meta, body }, { expectedRevision }), 200);
     })
     .openapi(remove, async (c) => {
-      await store.delete(chartId(c.req.valid('param').id), c.req.valid('query').at);
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      await s.delete(chartId(c.req.valid('param').id), c.req.valid('query').at);
       return c.body(null, 204);
     })
     .openapi(restore, async (c) => {
+      const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
-      const current = await store.getMeta(id);
+      const current = await s.getMeta(id);
       if (!current) throw new ChartNotFoundError(id);
       if (current.deletedAt === undefined)
         throw new StaleWriteError('This chart is already live.', current);
-      await store.restore(id);
+      await s.restore(id);
       return c.body(null, 204);
     })
     .openapi(purge, async (c) => {
       const member = c.get('member');
+      const s =
+        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       if (member && member.role !== 'admin')
         throw new ForbiddenError('Only admins can purge deleted charts.');
       const { before, keep } = c.req.valid('json');
-      return c.json({ purged: await store.purge(before, { keep }) }, 200);
+      return c.json({ purged: await s.purge(before, { keep }) }, 200);
     });
 }
