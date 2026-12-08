@@ -99,7 +99,7 @@ export function createApp(options: AppOptions) {
   app.use(refusalLogger(logger, options.site));
   app.use(hostGuard(options.site));
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
-  app.use(requestBodyLimit(options.maxBodyBytes));
+  app.use(requestBodyLimit(options));
 
   const derivedOptions = { ...options, accounts };
   mountResourceRoutes(app, derivedOptions, { presence, logger, tokenRequired, streams });
@@ -191,14 +191,25 @@ function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
 }
 
 /** Limits request bodies before resource handlers read them. */
-function requestBodyLimit(maxBodyBytes?: number): MiddlewareHandler<AppEnv> {
-  return bodyLimit({
-    maxSize: maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
+function requestBodyLimit(options: AppOptions): MiddlewareHandler<AppEnv> {
+  const limit = bodyLimit({
+    maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
     onError: () => {
       // parseProject's refusal sentence is not exported by core.
       throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
     },
   });
+  return (c, next) => {
+    // Font uploads have a smaller route limit and their own refusal sentence.
+    if (
+      options.mode === 'accounts' &&
+      options.themes &&
+      c.req.method === 'POST' &&
+      c.req.path === '/_studio/v1/theme-assets'
+    )
+      return next();
+    return limit(c, next);
+  };
 }
 
 /** Mounts resources with the deployment authentication policy. */

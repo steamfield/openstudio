@@ -4,7 +4,9 @@ import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_FONT_BYTES } from '@openstudio/core/theme/files';
 import { ThemeAssetMissingError, ThemeNotFoundError } from '@openstudio/library/theme-errors';
+import { THEME_ASSET_ID_PATTERN, THEME_ID_PATTERN } from '@openstudio/library/theme-ids';
 import type { ThemeStore } from '@openstudio/library/theme-types';
+import { bodyLimit } from 'hono/body-limit';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
 import {
@@ -19,16 +21,22 @@ import {
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
 // Path refusals use theme-specific 404s rather than the shared validation hook's 400.
 const params = z.object({
-  id: z.string().transform((id) => {
-    if (!ThemeIdParam.safeParse({ id }).success) throw new ThemeNotFoundError(id);
-    return id;
-  }),
+  id: z
+    .string()
+    .transform((id) => {
+      if (!ThemeIdParam.safeParse({ id }).success) throw new ThemeNotFoundError(id);
+      return id;
+    })
+    .openapi({ type: 'string', pattern: THEME_ID_PATTERN.source }),
 });
 const assetParams = z.object({
-  id: z.string().transform((id) => {
-    if (!ThemeAssetIdParam.safeParse({ id }).success) throw new ThemeAssetMissingError([id]);
-    return id;
-  }),
+  id: z
+    .string()
+    .transform((id) => {
+      if (!ThemeAssetIdParam.safeParse({ id }).success) throw new ThemeAssetMissingError([id]);
+      return id;
+    })
+    .openapi({ type: 'string', pattern: THEME_ASSET_ID_PATTERN.source }),
 });
 const headers = z.object({
   'if-match': z.string().optional(),
@@ -68,6 +76,7 @@ const put = createRoute({
     404: errorResponse('Theme or font asset missing'),
     409: errorResponse('Theme cannot be changed'),
     412: errorResponse('Theme revision changed'),
+    413: errorResponse('Theme text exceeds 2 MiB of UTF-8'),
     415: errorResponse('Expected JSON'),
     422: errorResponse('Invalid theme'),
     507: errorResponse('Store is full'),
@@ -114,6 +123,12 @@ const putAsset = createRoute({
   method: 'post',
   path: '/theme-assets',
   operationId: 'putThemeAsset',
+  middleware: bodyLimit({
+    maxSize: MAX_FONT_BYTES,
+    onError: () => {
+      throw new ImportRefusedError('This font is over 2 MB. Choose a file of 2 MB or less.');
+    },
+  }),
   request: {
     body: {
       required: true,
@@ -145,15 +160,32 @@ const getAsset = createRoute({
  * @throws BadRequestError when headers conflict or a revision is malformed.
  */
 function precondition(match: string | undefined, none?: string): number | null | undefined {
-  if (match !== undefined && none !== undefined) throw new BadRequestError();
+  if (match !== undefined && none !== undefined)
+    throw new BadRequestError([
+      {
+        path: 'header.if-none-match',
+        message: 'Use either If-Match or If-None-Match, not both.',
+      },
+    ]);
   if (none !== undefined) {
-    if (none !== '*') throw new BadRequestError();
+    if (none !== '*')
+      throw new BadRequestError([
+        {
+          path: 'header.if-none-match',
+          message: 'Expected * to create a new theme.',
+        },
+      ]);
     return null;
   }
   if (match === undefined) return undefined;
-  if (!/^"[0-9]+"$/.test(match)) throw new BadRequestError();
-  const revision = Number(match.slice(1, -1));
-  if (!Number.isSafeInteger(revision)) throw new BadRequestError();
+  const revision = /^"[0-9]+"$/.test(match) ? Number(match.slice(1, -1)) : Number.NaN;
+  if (!Number.isSafeInteger(revision))
+    throw new BadRequestError([
+      {
+        path: 'header.if-match',
+        message: 'Expected a quoted revision such as "3".',
+      },
+    ]);
   return revision;
 }
 
@@ -199,7 +231,13 @@ export function themeRoutes(store: ThemeStore): OpenAPIHono<AppEnv> {
     .openapi(remove, async (c) => {
       const id = c.req.valid('param').id;
       const header = c.req.valid('header');
-      if (header['if-none-match'] !== undefined) throw new BadRequestError();
+      if (header['if-none-match'] !== undefined)
+        throw new BadRequestError([
+          {
+            path: 'header.if-none-match',
+            message: 'If-None-Match is not supported when deleting a theme.',
+          },
+        ]);
       const expectedRevision = precondition(header['if-match']);
       await store.delete(id, { expectedRevision: expectedRevision ?? undefined });
       return c.body(null, 204);
@@ -212,8 +250,6 @@ export function themeRoutes(store: ThemeStore): OpenAPIHono<AppEnv> {
     .openapi(putAsset, async (c) => {
       const bytes = await c.req.arrayBuffer();
       if (bytes.byteLength === 0) throw new BadRequestError();
-      if (bytes.byteLength > MAX_FONT_BYTES)
-        throw new ImportRefusedError('This font is over 2 MB. Choose a file of 2 MB or less.');
       return c.json({ id: await store.putAsset(new Blob([bytes])) }, 200);
     })
     .openapi(getAsset, async (c) => {

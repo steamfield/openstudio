@@ -7,8 +7,13 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from './errors';
-import type { StoreToken } from './http-store';
 import { errorFor } from './wire';
+
+/** One credential shared by requests and the events stream. */
+export interface StoreToken {
+  currentToken(): string;
+  refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
+}
 
 /**
  * Classifies access refusals before the request decides whether to refresh its credential.

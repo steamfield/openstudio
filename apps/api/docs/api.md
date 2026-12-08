@@ -100,12 +100,22 @@ session's `X-OpenStudio-Token` CSRF value and matching Origin.
 
 Theme PUT accepts `If-None-Match: *` for creation or `If-Match: "<revision>"`
 for an existing revision. Omitting both permits an unconditional overwrite.
-DELETE accepts an optional quoted `If-Match` revision. Malformed or conflicting
-preconditions return 400. Stale themes always return 412 with `current` metadata
+DELETE accepts an optional quoted `If-Match` revision; `If-None-Match` on DELETE
+returns 400. Malformed or conflicting preconditions also return 400 with field
+issues naming the invalid header. Stale themes always return 412 with `current` metadata
 or null. Built-in themes cannot be changed (409); invalid theme bodies return 422.
-Invalid theme ids return 404 before store access.
+Invalid theme ids return 404 before store access. Theme PUT limits the decoded
+`body` string to 2 MiB (2,097,152 bytes) of UTF-8 text; larger bodies return 413
+with "This theme is over 2 MB. Choose a theme of 2 MB or less."
+The JSON request envelope is also subject to the app's 20 MB project request limit.
 
-Asset uploads accept any nonempty bytes up to 2 MB; the editor checks font format.
+`PUT /theme-default` stores any well-formed id without checking that the theme
+exists. Send null to clear it.
+
+Asset uploads accept any nonempty bytes up to 2 MiB; the editor checks font format.
+The upload route limits bytes before reading the whole body. Larger uploads return
+413 with "This font is over 2 MB. Choose a file of 2 MB or less.", including
+requests larger than the app's project limit.
 Missing assets and invalid hashes return 404 with `assetIds`. Downloads use
 `Cache-Control: private, max-age=31536000, immutable`. All refusals use the shared
 error envelope and typed library mappings.

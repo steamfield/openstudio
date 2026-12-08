@@ -173,21 +173,30 @@ test('quoted zero on a missing theme and create-only on an existing theme return
   ]);
 });
 
-const invalidHeaders: Record<string, string>[] = [
-  { 'if-match': '"1"', 'if-none-match': '*' },
-  { 'if-match': '"x"' },
-  { 'if-match': '*' },
-  { 'if-match': '"-1"' },
-  { 'if-match': '"1.5"' },
-  { 'if-match': '"9007199254740992"' },
-  { 'if-none-match': '"1"' },
+const invalidHeaders: { headers: Record<string, string>; path: string; message: string }[] = [
+  {
+    headers: { 'if-match': '"1"', 'if-none-match': '*' },
+    path: 'header.if-none-match',
+    message: 'Use either If-Match or If-None-Match, not both.',
+  },
+  ...['"x"', '*', '"-1"', '"1.5"', '"9007199254740992"'].map((match) => ({
+    headers: { 'if-match': match },
+    path: 'header.if-match',
+    message: 'Expected a quoted revision such as "3".',
+  })),
+  {
+    headers: { 'if-none-match': '"1"' },
+    path: 'header.if-none-match',
+    message: 'Expected * to create a new theme.',
+  },
 ];
-for (const headers of invalidHeaders) {
+for (const { headers, path, message } of invalidHeaders) {
   test(`refuses malformed put preconditions ${JSON.stringify(headers)}`, async () => {
     const { request } = fixture();
     await refusal(await request('/themes/herald', put(undefined, headers)), 400, {
       code: 'bad_request',
       message: 'Invalid request.',
+      issues: [{ path, message }],
     });
   });
 }
@@ -197,7 +206,11 @@ for (const match of ['*', '"x"', '"-1"', '"1.5"']) {
     await refusal(
       await request('/themes/herald', { method: 'DELETE', headers: { 'if-match': match } }),
       400,
-      { code: 'bad_request', message: 'Invalid request.' },
+      {
+        code: 'bad_request',
+        message: 'Invalid request.',
+        issues: [{ path: 'header.if-match', message: 'Expected a quoted revision such as "3".' }],
+      },
     );
   });
 }
@@ -377,10 +390,11 @@ test('font uploads accept the limit, refuse one byte over and refuse empty bytes
     (byte) => byte.toString(16).padStart(2, '0'),
   ).join('');
   expect([accepted.status, await accepted.json()]).toEqual([200, { id: hash }]);
-  await refusal(await send(MAX_FONT_BYTES + 1), 413, {
-    code: 'payload_too_large',
-    message: 'This font is over 2 MB. Choose a file of 2 MB or less.',
-  });
+  for (const size of [MAX_FONT_BYTES + 1, 21 * 1024 * 1024])
+    await refusal(await send(size), 413, {
+      code: 'payload_too_large',
+      message: 'This font is over 2 MB. Choose a file of 2 MB or less.',
+    });
   await refusal(await send(0), 400, { code: 'bad_request', message: 'Invalid request.' });
 });
 
@@ -424,8 +438,18 @@ test('local mode does not mount themes and accounts OpenAPI lists all eight them
   ]);
   const { request } = fixture();
   const response = await request('/openapi.json');
-  const doc: { paths: Record<string, Record<string, { operationId: string }>> } =
-    await response.json();
+  const doc: {
+    paths: Record<
+      string,
+      Record<
+        string,
+        {
+          operationId: string;
+          parameters?: { in: string; name: string; required: boolean; schema: unknown }[];
+        }
+      >
+    >;
+  } = await response.json();
   expect([
     response.status,
     Object.fromEntries(
@@ -448,6 +472,52 @@ test('local mode does not mount themes and accounts OpenAPI lists all eight them
       '/_studio/v1/theme-assets/{id}': { get: 'getThemeAsset' },
     },
   ]);
+  expect(
+    Object.fromEntries(
+      [
+        ['/themes/{id}', 'get'],
+        ['/themes/{id}', 'put'],
+        ['/themes/{id}', 'delete'],
+        ['/theme-assets/{id}', 'get'],
+      ].map(([path, method]) => [
+        `${method} ${path}`,
+        doc.paths[`/_studio/v1${path}`][method].parameters?.filter((param) => param.in === 'path'),
+      ]),
+    ),
+  ).toEqual({
+    'get /themes/{id}': [
+      {
+        in: 'path',
+        name: 'id',
+        required: true,
+        schema: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' },
+      },
+    ],
+    'put /themes/{id}': [
+      {
+        in: 'path',
+        name: 'id',
+        required: true,
+        schema: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' },
+      },
+    ],
+    'delete /themes/{id}': [
+      {
+        in: 'path',
+        name: 'id',
+        required: true,
+        schema: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' },
+      },
+    ],
+    'get /theme-assets/{id}': [
+      {
+        in: 'path',
+        name: 'id',
+        required: true,
+        schema: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+      },
+    ],
+  });
 });
 
 const fullRoutes: [string, RequestInit, 'put' | 'delete' | 'setDefaultId' | 'putAsset'][] = [
@@ -558,5 +628,94 @@ test('delete rejects create-only and conflicting precondition headers', async ()
     await refusal(await request('/themes/herald', { method: 'DELETE', headers }), 400, {
       code: 'bad_request',
       message: 'Invalid request.',
+      issues: [
+        {
+          path: 'header.if-none-match',
+          message: 'If-None-Match is not supported when deleting a theme.',
+        },
+      ],
     });
+});
+
+test('font uploads refuse known oversized bodies before reading their stream', async () => {
+  const { request } = fixture();
+  for (const size of [MAX_FONT_BYTES + 1, 21 * 1024 * 1024]) {
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          throw new Error('An oversized upload must not be read.');
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    await refusal(
+      await request('/theme-assets', {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream', 'content-length': String(size) },
+        body,
+      }),
+      413,
+      {
+        code: 'payload_too_large',
+        message: 'This font is over 2 MB. Choose a file of 2 MB or less.',
+      },
+    );
+  }
+});
+
+test('theme writes accept 2 MiB of UTF-8 and refuse larger serialized bodies with a theme sentence', async () => {
+  const { request } = fixture();
+  const atLimit = record().body.padEnd(2 * 1024 * 1024, ' ');
+  const accepted = await request('/themes/herald', put({ body: atLimit, updatedAt: 100 }));
+  expect([accepted.status, await accepted.json()]).toEqual([200, record().meta]);
+  for (const body of [
+    `${atLimit} `,
+    JSON.stringify({ ...JSON.parse(record().body), name: 'é'.repeat(1024 * 1024) }),
+  ])
+    await refusal(await request('/themes/herald', put({ body, updatedAt: 100 })), 413, {
+      code: 'payload_too_large',
+      message: 'This theme is over 2 MB. Choose a theme of 2 MB or less.',
+    });
+});
+
+test('the workspace default stores a well-formed id even without a stored theme', async () => {
+  const { request } = fixture();
+  const written = await request('/theme-default', put({ id: 'not-created' }));
+  const read = await request('/theme-default');
+  const themes = await request('/themes');
+  expect([
+    written.status,
+    await written.text(),
+    read.status,
+    await read.json(),
+    themes.status,
+    await themes.json(),
+  ]).toEqual([204, '', 200, { id: 'not-created' }, 200, { themes: [] }]);
+});
+
+test('font upload streaming stops at the route limit before buffering the rest', async () => {
+  const { request } = fixture();
+  let sent = false;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (sent) throw new Error('Read past the font limit.');
+        sent = true;
+        controller.enqueue(new Uint8Array(MAX_FONT_BYTES + 1));
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  await refusal(
+    await request('/theme-assets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body,
+    }),
+    413,
+    {
+      code: 'payload_too_large',
+      message: 'This font is over 2 MB. Choose a file of 2 MB or less.',
+    },
+  );
 });

@@ -6,14 +6,11 @@ import {
   parseAssistantRecord,
 } from './assistant-record';
 import { ChartNotFoundError, StoreUnavailableError } from './errors';
-import { createServedRequest } from './served-request';
+import { createServedRequest, type StoreToken } from './served-request';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
 
-/** One credential shared by requests and the events stream. */
-export interface StoreToken {
-  currentToken(): string;
-  refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
-}
+/** Preserves the chart store's credential type import path. */
+export type { StoreToken } from './served-request';
 
 /**
  * Creates a token-authenticated store over the served chart resources.

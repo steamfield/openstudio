@@ -2,28 +2,16 @@
 
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from './errors';
-import type { StoreToken } from './http-store';
-import { createServedRequest } from './served-request';
+import { createServedRequest, type StoreToken } from './served-request';
 import { ThemeAssetMissingError, ThemeNotFoundError } from './theme-errors';
-import type { ThemeMeta, ThemeRecord, ThemeStore } from './theme-types';
+import { THEME_ASSET_ID_PATTERN, THEME_ID_PATTERN } from './theme-ids';
+import { incomingMeta } from './theme-record';
+import type { ThemeRecord, ThemeStore } from './theme-types';
+import { isThemeMeta } from './wire';
 
-/** Checks the complete record shape before accepting a theme list from the server. */
+/** Checks the complete record shape before accepting a theme response. */
 function isRecord(value: unknown): value is ThemeRecord {
-  if (!isPlainObject(value) || typeof value.body !== 'string' || !isPlainObject(value.meta))
-    return false;
-  const meta = value.meta;
-  return (
-    typeof meta.id === 'string' &&
-    typeof meta.name === 'string' &&
-    typeof meta.revision === 'number' &&
-    Number.isFinite(meta.revision) &&
-    typeof meta.updatedAt === 'number' &&
-    Number.isFinite(meta.updatedAt) &&
-    (meta.status === 'ok' || meta.status === 'damaged' || meta.status === 'newer') &&
-    Array.isArray(meta.assetIds) &&
-    meta.assetIds.every((id) => typeof id === 'string') &&
-    typeof meta.editable === 'boolean'
-  );
+  return isPlainObject(value) && typeof value.body === 'string' && isThemeMeta(value.meta);
 }
 
 /** Creates a theme store using the served client's shared authentication path.
@@ -37,30 +25,43 @@ export function createHttpThemeStore(
 ): ThemeStore & { kind: 'http' } {
   const { request, readJson } = createServedRequest(base, options);
   const themePath = (id: string) => `/themes/${encodeURIComponent(id)}`;
+
+  /** Reads a response with its resource's shape and corrective refusal sentence.
+   * @throws StoreUnavailableError when JSON cannot be read or its shape is malformed.
+   */
+  async function readChecked<T>(
+    response: Response,
+    accepts: (value: unknown) => value is T,
+    resource: string,
+  ): Promise<T> {
+    const message = `OpenStudio could not read the ${resource}. Reload the page and try again.`;
+    let value: unknown;
+    try {
+      value = await readJson<unknown>(response);
+    } catch (cause) {
+      if (!(cause instanceof StoreUnavailableError)) throw cause;
+      throw new StoreUnavailableError(message, { cause });
+    }
+    if (!accepts(value))
+      throw new StoreUnavailableError(message, { cause: { status: response.status, body: value } });
+    return value;
+  }
+
   return {
     kind: 'http',
     async list() {
-      const response = await request('/themes');
-      let page: unknown;
-      try {
-        page = await readJson<unknown>(response);
-      } catch (cause) {
-        if (!(cause instanceof StoreUnavailableError)) throw cause;
-        throw new StoreUnavailableError(
-          'OpenStudio could not read the theme list. Reload the page and try again.',
-          { cause },
-        );
-      }
-      if (!isPlainObject(page) || !Array.isArray(page.themes) || !page.themes.every(isRecord))
-        throw new StoreUnavailableError(
-          'OpenStudio could not read the theme list. Reload the page and try again.',
-          { cause: { status: response.status, body: page } },
-        );
+      const page = await readChecked(
+        await request('/themes'),
+        (value): value is { themes: ThemeRecord[] } =>
+          isPlainObject(value) && Array.isArray(value.themes) && value.themes.every(isRecord),
+        'theme list',
+      );
       return page.themes;
     },
     async get(id) {
+      if (!THEME_ID_PATTERN.test(id)) return null;
       try {
-        return await readJson<ThemeRecord>(await request(themePath(id)));
+        return await readChecked(await request(themePath(id)), isRecord, 'theme');
       } catch (error) {
         if (error instanceof ThemeNotFoundError) return null;
         throw error;
@@ -68,25 +69,39 @@ export function createHttpThemeStore(
     },
     async put(record, { expectedRevision } = {}) {
       const input = structuredClone(record);
+      if (!THEME_ID_PATTERN.test(input.meta.id)) {
+        incomingMeta(input);
+        throw new ThemeNotFoundError(input.meta.id);
+      }
       const body = JSON.stringify({ body: input.body, updatedAt: input.meta.updatedAt });
       const headers = new Headers({ 'Content-Type': 'application/json' });
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else if (expectedRevision !== undefined) headers.set('If-Match', `"${expectedRevision}"`);
-      return readJson<ThemeMeta>(
+      return readChecked(
         await request(themePath(input.meta.id), {
           method: 'PUT',
           headers,
           body,
         }),
+        isThemeMeta,
+        'theme metadata',
       );
     },
     async delete(id, { expectedRevision } = {}) {
+      if (!THEME_ID_PATTERN.test(id)) throw new ThemeNotFoundError(id);
       const headers = new Headers();
       if (expectedRevision !== undefined) headers.set('If-Match', `"${expectedRevision}"`);
       await request(themePath(id), { method: 'DELETE', headers });
     },
     async getDefaultId() {
-      return (await readJson<{ id: string | null }>(await request('/theme-default'))).id;
+      return (
+        await readChecked(
+          await request('/theme-default'),
+          (value): value is { id: string | null } =>
+            isPlainObject(value) && (value.id === null || typeof value.id === 'string'),
+          'default theme',
+        )
+      ).id;
     },
     async setDefaultId(id) {
       await request('/theme-default', {
@@ -97,16 +112,19 @@ export function createHttpThemeStore(
     },
     async putAsset(file) {
       return (
-        await readJson<{ id: string }>(
+        await readChecked(
           await request('/theme-assets', {
             method: 'POST',
             headers: { 'Content-Type': 'application/octet-stream' },
             body: file,
           }),
+          (value): value is { id: string } => isPlainObject(value) && typeof value.id === 'string',
+          'font asset id',
         )
       ).id;
     },
     async getAsset(id) {
+      if (!THEME_ASSET_ID_PATTERN.test(id)) return null;
       try {
         return await (await request(`/theme-assets/${encodeURIComponent(id)}`)).blob();
       } catch (error) {

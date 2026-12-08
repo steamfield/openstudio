@@ -1,8 +1,8 @@
 /** Checks theme request snapshots and credential recovery at the HTTP boundary. */
 import { expect, it } from 'vitest';
 import { ForbiddenError, SignedOutError, StoreUnavailableError } from './errors';
-import type { StoreToken } from './http-store';
 import { createHttpThemeStore } from './http-theme-store';
+import type { StoreToken } from './served-request';
 import type { ThemeRecord } from './theme-types';
 
 const input: ThemeRecord = {
@@ -186,7 +186,7 @@ it('sends quoted revisions on put and delete and omits an unspecified delete rev
     },
   });
   expect(await store.put(input, { expectedRevision: 0 })).toEqual(meta);
-  await store.delete('a b', { expectedRevision: 1 });
+  await store.delete('other', { expectedRevision: 1 });
   await store.delete('herald');
   expect(requests).toEqual([
     {
@@ -201,7 +201,7 @@ it('sends quoted revisions on put and delete and omits an unspecified delete rev
       body: JSON.stringify({ body: input.body, updatedAt: 100 }),
     },
     {
-      url: `${base}/_studio/v1/themes/a%20b`,
+      url: `${base}/_studio/v1/themes/other`,
       method: 'DELETE',
       headers: { 'if-match': '"1"', origin: base, 'x-openstudio-token': 'csrf' },
       body: undefined,

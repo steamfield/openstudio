@@ -108,7 +108,8 @@ function isChartMeta(value: unknown): value is ChartMeta {
   );
 }
 
-function isThemeMeta(value: unknown): value is ThemeMeta {
+/** Checks theme metadata carried by success responses and stale-write refusals. */
+export function isThemeMeta(value: unknown): value is ThemeMeta {
   if (!isPlainObject(value)) return false;
   return (
     typeof value.id === 'string' &&
