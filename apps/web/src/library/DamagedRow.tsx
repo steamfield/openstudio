@@ -11,13 +11,14 @@ const NEWER_REASON = 'Saved by a newer OpenStudio. Update this install to open i
 /** The metadata and download action of an unreadable chart. */
 export interface DamagedRowProps {
   meta: ChartMeta;
+  /** Whether any chart in the library names a person; every row then uses the attribution columns. */
+  attributed: boolean;
   onDownload(): void;
 }
 
 /** Shows why the chart cannot open; linked rows reserve the raw-download space. */
-export function DamagedRow({ meta, onDownload }: DamagedRowProps) {
+export function DamagedRow({ meta, attributed, onDownload }: DamagedRowProps) {
   const created = createdLabel(meta.createdBy);
-  const attributed = created !== null || meta.updatedBy !== undefined;
   const linked = meta.statusReason === LINKED_FILE_REASON;
   const reason = meta.statusReason ?? (meta.status === 'newer' ? NEWER_REASON : DAMAGE_REASON);
   return (

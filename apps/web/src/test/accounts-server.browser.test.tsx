@@ -175,7 +175,8 @@ it("member commands use independent sessions and reuse each member's agent token
   );
   const added = await server.addMember({ name: 'Lin', email: 'lin@example.org', role: 'member' });
   const lin = server.as(added.email);
-  expect(await lin.request('/me')).toEqual({
+  const me = await lin.request('/me');
+  expect(me).toEqual({
     status: 200,
     body: {
       id: expect.any(String),
@@ -185,6 +186,8 @@ it("member commands use independent sessions and reuse each member's agent token
       workspace: 'Metro Desk',
     },
   });
+  const linId =
+    me.body !== null && typeof me.body === 'object' && 'id' in me.body ? me.body.id : null;
   const record = chartFixture('lin-chart', { title: 'Rainfall' });
   const saved = await lin.request('/charts/lin-chart', {
     method: 'PUT',
@@ -200,6 +203,8 @@ it("member commands use independent sessions and reuse each member's agent token
       updatedAt: expect.any(Number),
       bytes: expect.any(Number),
       thumbnail: expect.any(String),
+      createdBy: { id: linId, name: 'Lin' },
+      updatedBy: { id: linId, name: 'Lin' },
     },
   });
   const { charts } = await server.listCharts();
