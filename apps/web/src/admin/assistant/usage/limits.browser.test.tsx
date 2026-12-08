@@ -1,12 +1,9 @@
 /** Exercises member budgets through the real admin page and accounts server. */
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { createAccountsApi } from '../../../accounts/api';
-import { openStore } from '../../../store/open-store';
 import { accountsServer } from '../../../test/local-server';
 import { enableAssistant, json, spend } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
-import { AssistantUsage } from './AssistantUsage';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const kimi = 'moonshotai/kimi-k3.1-pro';
@@ -135,23 +132,16 @@ test('the inline help names the default and Cancel restores the unchanged row', 
     .not.toBeInTheDocument();
 });
 
-test('a saved default reloads the existing table and its meter without navigation', async () => {
+test('a default saved in Settings reloads the existing Usage table and its meter without navigation', async () => {
   await workspace();
   const studio = await renderStudio({ hash: '#/admin/assistant' });
-  const { token } = await openStore();
-  if (!token) throw new Error('Expected an accounts token.');
-  const api = createAccountsApi({ base: location.origin, fetch: globalThis.fetch, token });
-  await studio.rerender(<AssistantUsage api={api} saved={0} />);
   await rows(studio, [bea, ada]);
-  const settings = await api.assistantSettings();
-  await api.setAssistantPolicy({
-    enabled: settings.enabled,
-    sendRows: settings.sendRows,
-    ownKeys: settings.ownKeys,
-    defaultModel: settings.defaultModel,
-    defaultWeeklyLimitUsd: 1,
-  });
-  await studio.rerender(<AssistantUsage api={api} saved={1} />);
+  const limit = studio.getByRole('textbox', { name: 'Weekly limit per member, US dollars' });
+  await expect.element(limit).toHaveValue('0.5');
+  await limit.fill('1');
+  await studio.userEvent.tab();
+  await expect.element(studio.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Save changes', exact: true }).click();
   await rows(studio, [
     bea.map((cell) => (cell === '$0.50 default' ? '$1.00 default' : cell)),
     ada.map((cell) => (cell === '$0.50 default' ? '$1.00 default' : cell)),

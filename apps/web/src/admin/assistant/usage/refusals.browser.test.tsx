@@ -104,8 +104,16 @@ test('a member sees the role refusal and no usage tables', async () => {
   });
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await expect
-    .element(studio.getByRole('alert'))
-    .toHaveTextContent('Your role does not allow this.');
+    .poll(() =>
+      studio
+        .getByRole('alert')
+        .elements()
+        .map((alert) => alert.textContent),
+    )
+    .toEqual(['Your role does not allow this.']);
+  await expect
+    .element(studio.getByRole('heading', { name: 'Usage', exact: true }))
+    .not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('table', { name: 'Usage', exact: true }))
     .not.toBeInTheDocument();

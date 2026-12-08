@@ -6,11 +6,13 @@ import { ModelUsage } from './ModelUsage';
 import { weekDate } from './usage-report';
 import { useUsage } from './use-usage';
 
-/** Reloads workspace usage and labels whenever assistant settings are saved.
+/** Reloads workspace usage and labels whenever assistant settings are saved. On a role refusal
+ * it renders nothing, because the settings above it show that refusal once for the page.
  * @throws RangeError when the server supplies an invalid week timestamp.
  */
 export function AssistantUsage({ api, saved }: { api: AccountsApi; saved: number }) {
-  const { data, error, reload, failure, clearError } = useUsage(api, saved);
+  const { data, error, forbidden, reload, failure, clearError } = useUsage(api, saved);
+  if (forbidden) return null;
   return (
     <section aria-label="Usage" className="grid gap-4 py-4">
       <h2 className="type-heading">Usage</h2>

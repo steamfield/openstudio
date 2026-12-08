@@ -1,4 +1,5 @@
 /** Loads workspace reports and reconciles mutation failures at the admin boundary. */
+import { ForbiddenError } from '@openstudio/library/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccountError,
@@ -19,6 +20,7 @@ export interface UsageData {
 export function useUsage(api: AccountsApi, saved: number) {
   const [data, setData] = useState<UsageData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const revision = useRef<{ saved: number } | null>(null);
   useEffect(() => {
     const request = { saved };
@@ -40,6 +42,7 @@ export function useUsage(api: AccountsApi, saved: number) {
       (cause: unknown) => {
         if (revision.current !== request) return;
         setData(null);
+        setForbidden(cause instanceof ForbiddenError);
         setError(adminFailure(cause));
       },
     );
@@ -62,5 +65,5 @@ export function useUsage(api: AccountsApi, saved: number) {
     setError(adminFailure(cause));
     if (cause instanceof AccountError && cause.code === 'not_found') await reload();
   };
-  return { data, error, reload, failure, clearError: () => setError(null) };
+  return { data, error, forbidden, reload, failure, clearError: () => setError(null) };
 }
