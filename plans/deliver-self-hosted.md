@@ -1577,13 +1577,14 @@ Depends on: phase 4, phase 7, phase 8
 ### Phase 10: themes in the editor
 
 Demo: in the web suite, a spawned accounts-mode server. Ada's browser holds two themes in IndexedDB; the theme screen offers "Copy this browser's themes to 127.0.0.1:<port>" once; after copying, the server lists both; and a new chart starts in the workspace default Ada set.
+Scaffold: da9e4899 (none of its own: one lane on phase 6's contracts)
 Depends on: phase 3, phase 6
 
 Decisions 2026-12-08: the copy offer shows on the theme screen only, once per browser per server; it never copies the browser's default; on a server a zip import never sets the workspace default (change `restoreThemeEntries`' adoption for the http store and test it).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/web/src/charts/served-regressions.test.ts, apps/web/src/themes/browser-theme-copy.ts, apps/web/src/themes/theme-words.ts, apps/web/src/theme-editor/BrowserThemesOffer.tsx, apps/web/src/theme-editor/ThemeEditorScreen.tsx, apps/web/src/theme-editor/theme-failure.ts, apps/web/src/theme-editor/ImportThemeDialog.tsx, apps/web/src/theme-editor/DeleteThemeDialog.tsx, apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/library/backup-notice.ts, apps/web/src/test/local-server-commands.ts, apps/web/src/test/local-server-process.ts, apps/web/src/themes/server-themes.browser.test.tsx | contracts, apps/web/src/themes/theme-backup.ts | | gpt-6.1-sol | pending | | server theme browser tests pass |
+| a | M | apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/web/src/charts/served-regressions.test.ts, apps/web/src/themes/browser-theme-copy.ts, apps/web/src/themes/theme-words.ts, apps/web/src/theme-editor/BrowserThemesOffer.tsx, apps/web/src/theme-editor/ThemeEditorScreen.tsx, apps/web/src/theme-editor/theme-failure.ts, apps/web/src/theme-editor/ImportThemeDialog.tsx, apps/web/src/theme-editor/DeleteThemeDialog.tsx, apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/library/backup-notice.ts, apps/web/src/test/local-server-commands.ts, apps/web/src/test/local-server-process.ts, apps/web/src/themes/server-themes.browser.test.tsx | contracts, apps/web/src/themes/theme-backup.ts | | gpt-6.1-sol | running | foreman/rfc12-10a | server theme browser tests pass |
 
 #### Lane a brief
 
