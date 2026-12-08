@@ -123,9 +123,9 @@ test('conflict notices name the saved editor and time, including after Bea renam
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const field = studio.getByRole('textbox', { name: 'Title', exact: true });
   const notice = studio.getByRole('region', { name: 'Notification' });
-  for (const [name, draft, saved] of [
-    ['Bea', 'Ada’s first draft', 'Bea’s first save'],
-    ['Bea Lind', 'Ada’s second draft', 'Bea’s second save'],
+  for (const [name, before, saved] of [
+    ['Bea', 'Rainfall', 'Bea’s first save'],
+    ['Bea Lind', 'Bea’s first save', 'Bea’s second save'],
   ]) {
     if (name === 'Bea Lind') {
       expect(
@@ -137,9 +137,12 @@ test('conflict notices name the saved editor and time, including after Bea renam
       ).toMatchObject({ status: 200, body: { name } });
     }
     await field.click();
+    // Ada appends one character: each keystroke redraws the chart, so a slow host stays fast.
+    expect(field.element()).toHaveValue(before);
+    const draft = `${before}!`;
     holdAutosave();
     // Keyboard commands do not advance the held delay while waiting for an element.
-    await studio.userEvent.keyboard(`{ControlOrMeta>}a{/ControlOrMeta}${draft}{Tab}`);
+    await studio.userEvent.keyboard('{End}!{Tab}');
     expect(field.element()).toHaveValue(draft);
     await beaTitle(server, saved);
     const { charts } = await server.listCharts();
