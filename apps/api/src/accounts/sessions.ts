@@ -14,6 +14,8 @@ export interface SignedIn {
   sessionId: string;
   /** The value the page tag carries and `/_studio` writes echo in `X-OpenStudio-Token`. */
   csrf: string;
+  /** Set-Cookie headers to add to the response when the session slid forward; often empty. */
+  responseHeaders: Headers;
 }
 
 /** The outcome of a sign-in form. */
