@@ -196,16 +196,118 @@ Test cases (each lane's brief carries its own list).
 
 ### Phase 2: sign in to a server
 
-Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=<32+> bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170`; open `/`, set up with the printed code, sign in, the editor shows "Stored on 127.0.0.1:6170"; create an invite with `curl`, accept it in a private window, both members see one library; each creates an agent token and `claude mcp add` connects.
+Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=$(openssl rand -hex 32) bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170 --no-open`; open the printed URL, set up with the printed code, sign in, the library reads "Stored on 127.0.0.1:6170."; create an invite with `curl` (the session cookie and CSRF value), accept it in a private window; both members see one library; each creates an agent token and `claude mcp add` connects with it.
 Depends on: phase 1
+
+Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
+
+    apps/api/src/app.ts             AppOptions.mode gains 'accounts' and an `accounts?: AccountsDeps` field; createApp's accounts branch is wired by lane a
+    apps/api/src/accounts/deps.ts   AccountsDeps: { db, auth, sessions, backoff, setupFile, clock: LinkClock, site: Site, workspace: () => string | null }; implemented
+    apps/api/src/accounts/http-errors.ts  accountFailure(error): maps AccountInputError (400 invalid_input, with field), MemberNotFoundError (404 not_found), LastAdminError (409 last_admin), EmailTakenError (409 email_taken), AgentTokenNameError (400 invalid_input, field name), SetupCodeError (400 invalid_input, field code), SetupDoneError (409 setup_done), LinkUnusableError (410 link_unusable) to the error envelope with the error's own message; implemented and called by installErrorHandlers after statusFor
+    apps/api/src/errors.ts          rows: signed_out 401, csrf 403, setup_required 503, too_many_requests 429, invalid_input 400, last_admin 409, email_taken 409, setup_done 409, link_unusable 410
+    apps/api/src/accounts/guard.ts  stub: accountsGuard(deps, streams) middleware
+    apps/api/src/accounts/streams.ts  stub: createStreamRegistry(): register(userId, sessionId, abort), closeMember(userId)
+    apps/api/src/pages/index.ts     stub: accountPages(deps): Hono router for /setup, /sign-in, /sign-out, /invite/:code, /reset/:code
+    apps/api/src/routes/accounts.ts stub: accountRoutes(deps): OpenAPIHono for /me, /me/password, /me/tokens
+    apps/api/src/routes/admin.ts    stub: adminRoutes(deps): OpenAPIHono for /admin/members, /admin/invites
+    apps/api/tests/helpers/accounts.ts  implemented: accountsDeps({ secure, now }) builds a migrated in-memory database, a real auth instance with Bun.password Argon2id, sessions and backoff; plus helpers that create the first admin and sign a member in, returning the cookie header and CSRF value
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/guard.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/assets.ts, apps/api/src/mcp/server.ts, apps/api/tests/accounts-mode/, deploy/compose.yaml | contracts | | gpt-6.1-sol | pending | | accounts-mode guard matrix and config tests pass |
-| b | M | apps/api/src/pages/ | contracts, apps/api/src/sign-in.ts | | gpt-6.1-sol | pending | | page tests pass |
+| a | M | apps/api/src/accounts/guard.ts, apps/api/src/accounts/streams.ts, apps/api/src/app.ts, apps/api/src/assets.ts, apps/api/src/routes/events.ts, apps/api/tests/accounts-mode/ | contracts, apps/api/src/guards.ts | | gpt-6.1-sol | pending | | the accounts-mode guard matrix passes |
+| b | M | apps/api/src/pages/, apps/api/tests/pages/ | contracts, apps/api/src/sign-in.ts | | gpt-6.1-sol | pending | | page tests pass |
 | c | M | apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/tests/routes/accounts/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | pending | | route tests pass |
+| d | M | apps/api/src/main.ts, apps/api/tests/accounts-config/, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts, docs/local-mode.md | contracts | | gpt-6.1-sol | pending | | config and start-up tests pass |
 
-(Briefs written while phase 1 runs. Lane a carries `review: lane`: it is the authentication boundary.)
+#### Lane a brief
+
+- Goal: `createApp({ mode: 'accounts', accounts, site, ... })` serves accounts mode: the session guard replaces the token and sign-in guards, the page tag is built per request from the session, `/mcp` accepts agent tokens, revoked members' events streams close, and chart writes require a revision.
+- Interface: `AccountsDeps` (scaffold); `Sessions.resolve`, `Sessions.csrfMatches`, `Sessions.accessChanged` (phase 1); `resolveAgentToken`; `needsSetup`; `accountPages`, `accountRoutes`, `adminRoutes` (scaffold stubs; this lane mounts them, lanes b and c implement them); `assetRoutes(options, tag)` in `assets.ts` changes to accept `tag: ServerTag | ((c: Context) => ServerTag)`; `chartRoutes(..., { requireRevision: true })` in accounts mode.
+- Behavior:
+  - Middleware order in accounts mode: request id, logger, security headers, refusal logger, `hostGuard(site)`, `originGuard(site)`, `accountsGuard`, body limit. No `limitGuard`, `tokenGuard` or `signInGuard`; `options.token` is unused.
+  - `accountsGuard`: `/_studio/v1/health` passes. Before setup (`needsSetup`), every `/_studio` and `/mcp` request answers 503 `setup_required` and every page except `/setup` redirects (303) to `/setup`. After setup, `/setup` redirects to `/sign-in`. `/sign-in`, `/invite/*`, `/reset/*` pass without a session. `/mcp` needs `Authorization: Bearer <agent token>` resolved by `resolveAgentToken`, else 401 `signed_out` (JSON envelope); it sets `member`. Every other request resolves the session cookie: none for `/_studio` is 401 `signed_out`; none for a page is a 303 to `/sign-in` (the sign-in page restores the hash itself). A `/_studio` request other than GET and HEAD whose `X-OpenStudio-Token` fails `csrfMatches` is 403 `csrf`. A signed-in request sets `member` and appends `responseHeaders` to the response.
+  - The page tag in accounts mode is `{ token: csrf, folder: site.host, version, mode: 'accounts' }`, built per request from the resolved session; `/sign-in` and the other pages are not the editor and get no tag.
+  - `accessChanged` composition: `createApp` wraps `deps.sessions.accessChanged` so it also calls `streams.closeMember(userId)`; the events route registers each stream with the session's user and closes it on that call.
+  - Accounts mode mounts `chartRoutes` with `requireRevision: true`; purge already refuses members (phase 1).
+  - Local and shared-token modes are unchanged: every existing `apps/api/tests` file passes as is.
+- Test cases (in `apps/api/tests/accounts-mode/`, over `createApp` with `tests/helpers/accounts.ts`):
+  1. The guard matrix, one row each with exact status and body: no cookie on `/_studio/v1/charts` (401 `signed_out`); expired session; removed member's still-signed cookie inside the cache window (401); stale CSRF on a PUT (403 `csrf`); missing CSRF on a PUT (403 `csrf`); GET without CSRF (200); wrong Origin on a PUT (403, empty, as today); a member on `/_studio/v1/admin/members` (403 `forbidden`, once lane c lands; until then assert the guard passes the request on); `X-OpenStudio-Token` holding the old shared token (401); `/mcp` with no bearer, a bad bearer, an expired agent token (401); `/mcp` with a valid agent token runs `tools/list`; setup required (503 on `/_studio` and `/mcp`, 303 to `/setup` on `/` and `/charts/x`); after setup `/setup` redirects to `/sign-in`; `If-Match: *` on an existing chart refused; purge as a member 403.
+  2. The editor page for a signed-in member carries the tag `{ token: <that session's csrf>, folder: <host>, version, mode: 'accounts' }`; two members' pages carry different tokens; an unauthenticated `/` redirects to `/sign-in`.
+  3. A session that slides returns the refreshed Set-Cookie on the response.
+  4. An events stream opened by a member closes when that member is removed (the stream's body ends), and another member's stream stays open.
+  5. A health probe answers without a session before and after setup.
+- Entry points: `createApp` and every middleware it installs; `mountAssetRoutes`; `mountEventRoutes`; `mountResourceRoutes`; `assetRoutes` (dir, devProxy and embedded sources all inject the per-request tag).
+- Invalid inputs: a cookie that is not a session, two session cookies, an `Authorization` header with another scheme, an `X-OpenStudio-Token` of a different length, a Host other than the site (421 as today).
+- Mutations: skip the CSRF check on DELETE; build the tag once at start (every member gets one token); let `/mcp` accept a session cookie instead of a bearer; leave a removed member's events stream open.
+- Decisions already made: 401 means signed out, 403 `csrf` means refresh the tag, 403 `forbidden` means no retry (phase 1 client). No address-wide lockout for API requests.
+- Out of scope: the pages' content (lane b), the account and admin routes (lane c), `main.ts` (lane d).
+- Done when: `bun test apps/api/tests/accounts-mode apps/api/tests/public-mode.test.ts apps/api/tests/public-mode-regressions.test.ts apps/api/tests/local.test.ts apps/api/tests/http-contract.test.ts apps/api/tests/events apps/api/tests/mcp/guards.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+- Review: `lane`, because it is the authentication boundary.
+
+#### Lane b brief
+
+- Goal: the server-rendered accounts pages: setup, sign-in, sign-out, accept invite and reset password, as plain semantic HTML forms with the same markup conventions as today's `sign-in.ts` (phase 4 restyles them from the `ServerSetup` and `ServerSignIn` boards; their copy is the boards' copy, given below).
+- Interface: `accountPages(deps: AccountsDeps)` returns a Hono router built with `createRouter()`; forms are read with `c.req.raw.formData()` as `sign-in.ts` does (the boundary plugin forbids `c.req.parseBody`). Calls `completeSetup`, `ensureSetupCode` is not called here, `Sessions.signIn`, `Sessions.signOut`, `readLink`, `consumeLink`, `releaseLink`, `createMember`, `setPassword`, `findMember`, `backoff.formPosted`, `workspaceName`.
+- Behavior:
+  - Every page: `Cache-Control: no-store`, `Referrer-Policy: same-origin`, the workspace name in the title and heading where the board has it ("Sign in to Metro Desk"), and the line "OpenStudio on <host>". Every POST must come from the site's origin (`Origin` equals `site.origin`, or a missing or `null` Origin with `Sec-Fetch-Site: same-origin`), else 403; every POST first calls `backoff.formPosted(address)` and answers 429 with the page and "Too many attempts from this network. Wait a few minutes and try again." when it is false. The address is `clientAddress(c, site)` from `token-limit.ts`.
+  - `GET /setup`: fields setup code, your name, email, password, workspace name; "The setup code is in the server log and in .openstudio/setup-code." `POST /setup`: `completeSetup`; on success sign the new admin in (`Sessions.signIn` with the same email and password) and 303 to `/`; `SetupCodeError` and `AccountInputError` re-render with the message beside the field (`aria-describedby`), keeping typed values except passwords and the code; `SetupDoneError` 303 to `/sign-in`.
+  - `GET /sign-in`: email, password, "Forgot your password? Ask an admin for a reset link." One inline script copies `location.hash` into a hidden `next` field. `POST /sign-in`: `signIn`; `signed-in` sets the cookies and 303 to `/` plus `next` when `next` starts with `#/` and has no other `#`, else `/`; `mismatch` re-renders 401 with "Wrong email or password. Check both and try again." keeping the email; `wait` re-renders 429 with "Too many attempts. Wait <n> seconds, then try again. Each wrong password for this email adds to the wait." and a `Retry-After` header.
+  - `POST /sign-out`: `signOut`, its cookies, 303 to `/sign-in`. No GET sign-out.
+  - `GET /invite/:code`: `readLink('invite')`; live shows "Join <workspace>", "<inviter name> invited <email> to OpenStudio on <host>, as a member|an admin.", fields your name and password, "At least 12 characters. You sign in with <email> and this password."; unusable shows 410 "This invite link can't be used", "It was already used, or it expired. Invite links work once, for 7 days.", "Ask an admin for a new link", and a link to sign in. GET never consumes. `POST /invite/:code`: validate name and password first (re-render with the message, nothing consumed), then `consumeLink`, then `createMember` with the link's email and role; if `createMember` throws, `releaseLink` and re-render with its message (`EmailTakenError` included); success signs in and 303 to `/`.
+  - `GET /reset/:code`: `readLink('reset')`; live shows "Choose a new password", "For <email> on <workspace>. You were signed out everywhere when this link was made.", one field, "At least 12 characters."; unusable shows the reset version of the 410 page ("Reset links work once, for 1 hour."). `POST /reset/:code`: validate the password, `consumeLink`, `setPassword`, sign in, 303 to `/`; a failure after consuming releases the link.
+  - All user text is HTML-escaped (names, emails, workspace).
+- Test cases (in `apps/api/tests/pages/`, over the router with `tests/helpers/accounts.ts`; assert whole HTML for each distinct page state, as `tests/public-mode.test.ts` does):
+  1. Setup: GET form; wrong code (400, message, typed name and email kept, password empty); success creates the admin, sets a session cookie and redirects; a second POST redirects to `/sign-in`.
+  2. Sign-in: GET form; mismatch page and status; `wait` page with `Retry-After`; success Set-Cookie and redirect; `next=#/charts/abc` redirects there; `next=https://evil.example`, `next=#/a#b` and `next=/x` redirect to `/`.
+  3. Invite: GET twice does not consume (the link still works); POST with a short password re-renders and does not consume; POST success creates the member with the invite's email and role and signs them in; reusing the code shows the 410 page; an expired code shows it; a duplicate email releases the link and shows "Someone on this server already uses that email."
+  4. Reset: GET does not consume; POST sets the password (the old one is refused, the new one works) and signs in; reused code 410.
+  5. Sign-out clears the cookie, and the old cookie no longer resolves.
+  6. A POST from another origin is 403; the 31st form post from one address within 10 minutes is 429.
+  7. A name containing `<script>` is escaped on the invite page.
+- Entry points: every route above; `sign-in.ts` stays the shared-token page and is untouched.
+- Invalid inputs: a missing field, a non-form body (415-free: treat as empty fields and re-render), an unknown code, a 22-character code that was never issued, a `next` value that is not a hash path.
+- Mutations: consume the invite on GET; skip `releaseLink` when `createMember` throws; accept any `next` value as the redirect; skip the Origin check on `/reset/:code`.
+- Decisions already made: pages have no editor chrome and load no editor assets; copy is from the boards; minimum password 12; no SMTP.
+- Out of scope: styling beyond semantic markup (phase 4), the guard (lane a), the account menu.
+- Done when: `bun test apps/api/tests/pages` passes, plus `bun run typecheck` and `bun run lint`.
+- Review: `lane`, because it is authentication.
+
+#### Lane c brief
+
+- Goal: the account and admin APIs the editor's account menu and Members page call, each declared with `createRoute` on `createRouter()`.
+- Interface: `accountRoutes(deps)` and `adminRoutes(deps)` (scaffold stubs) mounted under `/_studio/v1` by lane a; the request's member is `c.get('member')` (non-null behind the guard; tests set it with a middleware). Calls `findMember`, `listMembers`, `renameMember`, `changeRole`, `removeMember`, `setPassword`, `Sessions.signIn` (to check the current password), `createAgentToken`, `listAgentTokens`, `revokeAgentToken`, `createInvite`, `createReset`, `listOpenInvites`, `revokeInvite`, `checkEmail`. Errors go through `accountFailure` (scaffold) and `statusFor`.
+- Behavior:
+  - `GET /me`: `{ id, name, email, role, workspace }`. `PUT /me` `{ name }`: renames, returns the same shape.
+  - `POST /me/password` `{ current, next }`: a wrong `current` is 400 `invalid_input` field `current` "That isn't your current password."; success sets the password, keeps this session (sign in again and return its Set-Cookie), ends others, 204.
+  - `GET /me/tokens`, `POST /me/tokens` `{ name, expiresAt: number | null }` (201 with `{ token, info }`, the only time the token appears), `DELETE /me/tokens/{id}` (204, 404 when not the member's).
+  - Admin routes refuse a non-admin with `ForbiddenError` (403 `forbidden`). `GET /admin/members` (`listMembers`), `PUT /admin/members/{id}/role` `{ role }`, `DELETE /admin/members/{id}` (an admin may not remove themself: 409 `last_admin` only when last; otherwise allowed), `POST /admin/members/{id}/reset` (201 `{ url, expiresAt }`, url is `<site.origin>/reset/<code>`), `GET /admin/invites`, `POST /admin/invites` `{ email, role }` (201 `{ url, expiresAt, invite }`; an email already a member is 409 `email_taken`), `DELETE /admin/invites/{id}` (204 or 404). Role changes, removals and resets call `sessions.accessChanged` through the deps.
+  - Strict schemas: unknown keys 400 as every route does.
+- Test cases (in `apps/api/tests/routes/accounts/`): for each route, success with its exact status and whole body, each declared error status, an unknown body key, and a malformed path parameter (the `apps/api/docs/testing.md` rule); plus: a member on every admin route is 403 `forbidden`; demoting or removing the last admin is 409 `last_admin`; a created invite's URL works with `readLink`; a reset ends the member's sessions (their cookie no longer resolves) and agent tokens; a token created by one member can't be deleted by another (404).
+- Entry points: every route above; `/openapi.json` lists them all (assert the operation ids).
+- Invalid inputs: bad email, empty name, unknown role value, `expiresAt` in the past (400 `invalid_input` field `expiresAt`, "Choose a time in the future."), non-JSON body (415), oversized name.
+- Mutations: let a member call an admin route; return the token on `GET /me/tokens`; skip `accessChanged` on role change; allow deleting another member's token.
+- Decisions already made: invites carry email and role (board `AdminMembers`); no email is sent; reset links expire in 1 hour and end sessions at creation.
+- Out of scope: the Members page UI (phase 4), workspace settings beyond reading the name (phase 6).
+- Done when: `bun test apps/api/tests/routes/accounts apps/api/tests/http-contract.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+
+#### Lane d brief
+
+- Goal: `openstudio local` starts in accounts mode when `OPENSTUDIO_ACCOUNTS=1`, opens and migrates `.openstudio/server.db`, prints the setup code until setup is done, and refuses bad configurations at start.
+- Interface: `parseLocalArgs` gains `accounts?: { secret: string }` in `LocalArgs`; `main()` builds `AccountsDeps` and calls `createApp({ mode: 'accounts', accounts, site, ... })`; `startLines` gains the accounts variant. `bun:sqlite` and `Bun.password` are used only in `main.ts`.
+- Behavior:
+  - Start-up refusals (`UsageError`, one line on stderr, exit 1): `OPENSTUDIO_ACCOUNTS=1` without a public URL ("Accounts mode needs --public-url (OPENSTUDIO_PUBLIC_URL)."); without `OPENSTUDIO_SECRET` or with one shorter than 32 characters ("Accounts mode needs OPENSTUDIO_SECRET with at least 32 characters."); with `OPENSTUDIO_TOKEN` ("Accounts mode doesn't use OPENSTUDIO_TOKEN. Unset it."); with an `http://` public URL that is not loopback ("Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine."); `OPENSTUDIO_ACCOUNTS` other than 1 or 0 ("Set OPENSTUDIO_ACCOUNTS to 1 or 0."). `--token` with accounts is refused the same way as `OPENSTUDIO_TOKEN`.
+  - Opening: `new Database(<folder>/.openstudio/server.db, { create: true, strict: true })`, `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000`, then `migrate(db, MIGRATIONS)`; `NewerDatabaseError` exits 1 with its message; the database closes on shutdown after the server closes. `delete process.env.BETTER_AUTH_TELEMETRY` and `BETTER_AUTH_TELEMETRY_ENDPOINT` before `createAuth`. Passwords: `Bun.password.hash(p, { algorithm: 'argon2id' })` and `Bun.password.verify`. `ensureSetupCode` with 16 random bytes as 32 lowercase hex characters.
+  - The folder's token file is neither read nor created in accounts mode, and MCP is mounted (agent tokens authenticate it), including in Docker.
+  - The secret is redacted from logs like the token is today; so is the setup code.
+  - Start lines in accounts mode: `OpenStudio <version>, accounts mode`, the charts line, `Editor   <origin>/`, then either `Set up   <origin>/setup with code <code in four groups of 8, dash-separated>` (and "The code is also in .openstudio/setup-code.") or `Members  <n> (<m> admins)`, then `MCP      <origin>/mcp` with "Each member creates an agent token from the account menu.", the logs line, the HTTPS note when it applies, and "Press Ctrl+C to stop."
+  - `deploy/compose.yaml` passes `OPENSTUDIO_ACCOUNTS: ${OPENSTUDIO_ACCOUNTS:-0}` and `OPENSTUDIO_SECRET: ${OPENSTUDIO_SECRET:-}`; `docs/local-mode.md`'s configuration list gains both, and `tests/docs-flags.test.ts` keeps passing (extend its list if it enumerates variables).
+- Test cases (in `apps/api/tests/accounts-config/`): every refusal above with its exact sentence (through `parseLocalArgs`); accepted accounts settings for https and loopback http; `startLines` for setup-needed and set-up states (whole output); a process test that starts `bun src/main.ts local <tmp> --public-url http://127.0.0.1:<port> --no-open` with `OPENSTUDIO_ACCOUNTS=1` and a secret, reads the setup code from stdout, finds the same code in `.openstudio/setup-code` with mode 0600 and `server.db` present, gets 503 `setup_required` from `/_studio/v1/charts`, and stops cleanly on SIGTERM (follow `tests/cli.test.ts` and `tests/helpers/process.ts`; kill the child in a finalizer); a second start against a database whose `user_version` is set past the migrations exits 1 with the newer-database sentence; `BETTER_AUTH_TELEMETRY=1` in the environment makes no outbound request (start with a fetch-recording preload is not possible in a child; assert instead that `main.ts` removes the variable by checking `parseLocalArgs`' returned environment cleanup list or an exported helper; pick the simplest observable check and report it).
+- Entry points: `parseLocalArgs`, `publicOptions`, `main`, `startLines`, `announceStart`, the shutdown path.
+- Invalid inputs: the refusals above, a secret of 31 characters, whitespace in the secret, `OPENSTUDIO_ACCOUNTS=true`.
+- Mutations: accept accounts mode without a secret; create the token file in accounts mode; print the secret in the start lines; skip `PRAGMA foreign_keys`.
+- Decisions already made: accounts mode is off by default; loopback http allowed; the image's command and health check are unchanged.
+- Out of scope: backups and the System page (phase 7), the guard (lane a).
+- Done when: `bun test apps/api/tests/accounts-config apps/api/tests/cli.test.ts apps/api/tests/public-config.test.ts apps/api/tests/public-config-regressions.test.ts apps/api/tests/token-flag.test.ts apps/api/tests/docs-flags.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
 
 ### Phase 3: accounts in the editor
 
