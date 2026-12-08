@@ -1,5 +1,5 @@
 /** The bundled boundary sets the picker lists, with where each comes from. Data only; no geometry. */
-import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
 
 /** One bundled boundary set as the picker and the docs describe it. */
 export interface GeographyEntry {
@@ -20,28 +20,28 @@ const US_CENSUS = 'US Census Bureau cartographic boundaries, via us-atlas';
 export const GEOGRAPHIES: readonly GeographyEntry[] = [
   {
     id: 'world-countries',
-    name: 'World countries',
+    name: BUNDLED_GEOGRAPHY_NAMES['world-countries'],
     source: NATURAL_EARTH,
     license: 'Public domain',
     keyParts: 1,
   },
   {
     id: 'us-states',
-    name: 'US states',
+    name: BUNDLED_GEOGRAPHY_NAMES['us-states'],
     source: US_CENSUS,
     license: 'Public domain',
     keyParts: 1,
   },
   {
     id: 'us-counties',
-    name: 'US counties',
+    name: BUNDLED_GEOGRAPHY_NAMES['us-counties'],
     source: US_CENSUS,
     license: 'Public domain',
     keyParts: 2,
   },
   {
     id: 'europe-countries',
-    name: 'Europe countries',
+    name: BUNDLED_GEOGRAPHY_NAMES['europe-countries'],
     source: NATURAL_EARTH,
     license: 'Public domain',
     keyParts: 1,

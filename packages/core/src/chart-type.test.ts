@@ -72,6 +72,7 @@ describe('chart type', () => {
       histogram: 'Histogram',
       table: 'Table',
       map: 'Map',
+      choropleth: 'Choropleth map',
       custom: 'Custom chart',
     });
   });
