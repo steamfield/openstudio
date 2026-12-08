@@ -1,8 +1,10 @@
+/** Configures Node and Chromium editor tests with the real server commands and proxy. */
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
 
+/** Editor test projects with isolated per-request server routing in Chromium. */
 export const projects = [
   defineProject({
     root: import.meta.dirname,
@@ -13,7 +15,13 @@ export const projects = [
       // React Aria's Virtualizer renders every row when NODE_ENV is "test" unless VIRT_ON is
       // set, and reads `process`, which the browser lacks. The Data grid's tests need the
       // virtualized grid the app ships.
-      server: { proxy: { '/_studio': localServerProxy } },
+      server: {
+        proxy: {
+          '/_studio': localServerProxy,
+          '/sign-in': localServerProxy,
+          '/sign-out': localServerProxy,
+        },
+      },
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
       // vitest-browser-react loads react-dom/client after the first scan. On a cold optimizer
       // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
@@ -43,4 +51,5 @@ export const projects = [
   ),
 ];
 
+/** Registers both editor test projects. */
 export default defineConfig({ test: { projects } });

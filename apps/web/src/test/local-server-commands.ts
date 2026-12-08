@@ -1,11 +1,81 @@
+/** Node commands and per-server HTTP routing for real local and accounts browser fixtures. */
 import { lstat, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import type { ServerTag } from '@openstudio/library/location';
+import type { ChartMeta } from '@openstudio/library/types';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
-import { type LocalServer, startLocalServer } from './local-server-process';
+import { type AccountSession, type LocalServer, startLocalServer } from './local-server-process';
 import { setLocalWritesBlocked } from './local-write-permissions';
 
 const servers = new Map<string, LocalServer>();
+const routes = new Map<string, LocalServer>();
+const sessions = new Map<string, Map<string, AccountSession[]>>();
+
+function cookiePrefix(server: LocalServer) {
+  return `os_${server.token}_`;
+}
+
+/** Signs in through the Vite proxy so its Set-Cookie translation reaches the shared browser jar.
+ * @throws HTTP or parse errors when sign-in or the authenticated page is refused.
+ */
+async function accountsSignIn(
+  { context, project }: Parameters<BrowserCommand>[0],
+  key: string,
+  email: string,
+) {
+  const server = serverFor(key);
+  const credentials =
+    server.accounts && Object.values(server.accounts).find((member) => member.email === email);
+  if (!credentials) throw new Error(`No fixture member has email ${email}.`);
+  const origin = project.vite.resolvedUrls?.local[0];
+  if (!origin) throw new Error('Vitest has no accounts proxy origin.');
+  const response = await context.request.post(new URL('/sign-in', origin).href, {
+    headers: { 'X-OpenStudio-Token': key },
+    form: credentials,
+    maxRedirects: 0,
+  });
+  if (response.status() !== 303)
+    throw new Error(`Sign-in returned ${response.status()}: ${await response.text()}`);
+  const cookie = response
+    .headersArray()
+    .filter(({ name }) => name.toLowerCase() === 'set-cookie')
+    .map(({ value }) => value.split(';')[0]?.replace(cookiePrefix(server), ''))
+    .join('; ');
+  const page = await context.request.get(new URL('/_studio/__accounts-page', origin).href, {
+    headers: { 'X-OpenStudio-Token': key },
+    maxRedirects: 0,
+  });
+  const content = (await page.text()).match(
+    /<meta name="openstudio-server" content="([^"]*)">/,
+  )?.[1];
+  const tag: ServerTag | null = content ? JSON.parse(content.replace(/&quot;/g, '"')) : null;
+  if (!page.ok() || tag?.mode !== 'accounts')
+    throw new Error('The proxied page has no accounts tag.');
+  routes.set(tag.token, server);
+  const members = sessions.get(key) ?? new Map<string, AccountSession[]>();
+  members.set(email, [...(members.get(email) ?? []), { cookie, csrf: tag.token }]);
+  sessions.set(key, members);
+  return tag;
+}
+
+/** Ends every session this browser harness opened for the member without changing membership.
+ * @throws HTTP or network errors when a real sign-out request fails.
+ */
+async function accountsSignOut(key: string, email: string) {
+  const server = serverFor(key);
+  if (!server.accounts || !Object.values(server.accounts).some((member) => member.email === email))
+    throw new Error(`No fixture member has email ${email}.`);
+  for (const session of sessions.get(key)?.get(email) ?? []) {
+    const response = await fetch(`${server.origin}/sign-out`, {
+      method: 'POST',
+      headers: { origin: server.origin, cookie: session.cookie },
+      redirect: 'manual',
+    });
+    if (response.status !== 303) throw new Error(`Sign-out returned ${response.status}.`);
+  }
+  sessions.get(key)?.delete(email);
+}
 
 function serverFor(token: string): LocalServer {
   const server = servers.get(token);
@@ -31,7 +101,34 @@ async function filePath(server: LocalServer, path: string) {
   return file;
 }
 
+/** Commands available to browser tests; failures propagate to the calling test.
+ * @throws Process, filesystem, HTTP or browser errors when a command cannot complete.
+ */
 export const localServerCommands = {
+  accountsStart: (async ({ project }) => {
+    const origin = project.vite.resolvedUrls?.local[0];
+    if (!origin) throw new Error('Vitest has no accounts proxy origin.');
+    const server = await startLocalServer(origin, { accounts: true });
+    servers.set(server.token, server);
+    routes.set(server.token, server);
+    return { key: server.token, accounts: server.accounts };
+  }) satisfies BrowserCommand,
+  accountsSignIn: accountsSignIn satisfies BrowserCommand<[string, string]>,
+  accountsSignOut: (async (_, key: string, email: string) =>
+    accountsSignOut(key, email)) satisfies BrowserCommand<[string, string]>,
+  accountsCharts: (async (_, key: string) => {
+    const server = serverFor(key);
+    const email = server.accounts?.admin.email;
+    const session = email && sessions.get(key)?.get(email)?.at(-1);
+    if (!session) throw new Error('Sign Ada in before listing accounts charts.');
+    const response = await fetch(`${server.origin}/_studio/v1/charts`, {
+      headers: { cookie: session.cookie },
+    });
+    if (!response.ok)
+      throw new Error(`Charts returned ${response.status}: ${await response.text()}`);
+    const page: { charts: ChartMeta[]; misnamed: string[] } = await response.json();
+    return page;
+  }) satisfies BrowserCommand<[string]>,
   localMcp: (async (_, token: string, name: string, args: Record<string, unknown>) => {
     const server = serverFor(token);
     const response = await fetch(`${server.origin}/mcp`, {
@@ -78,12 +175,16 @@ export const localServerCommands = {
       port: server.port,
     };
   }) satisfies BrowserCommand,
-  localDispose: (async (_, token: string) => {
+  localDispose: (async ({ context }, token: string) => {
     const server = serverFor(token);
     try {
       await server.dispose();
     } finally {
       servers.delete(token);
+      sessions.delete(token);
+      for (const [tag, owner] of routes) if (owner === server) routes.delete(tag);
+      if (server.accounts)
+        await context.clearCookies({ name: new RegExp(`^${cookiePrefix(server)}`) });
     }
   }) satisfies BrowserCommand<[string]>,
   localStop: (async (_, token: string) => serverFor(token).stop()) satisfies BrowserCommand<
@@ -113,20 +214,38 @@ export const localServerCommands = {
   >,
 };
 
-/** Select per request: browser files may run concurrently against distinct servers. */
+/** Selects each request by key or session tag and isolates the browser jar's accounts cookies. */
 export const localServerProxy: ProxyOptions = {
   target: 'http://127.0.0.1',
   configure(proxy) {
+    proxy.on('proxyRes', (response, request) => {
+      const token = request.headers['x-openstudio-token'];
+      const server = typeof token === 'string' ? routes.get(token) : undefined;
+      if (server?.accounts && response.headers['set-cookie'])
+        response.headers['set-cookie'] = response.headers['set-cookie'].map((cookie) =>
+          cookie.replace(/^([^=]+)=/, `${cookiePrefix(server)}$1=`),
+        );
+    });
     proxy.on('error', (error, _request, response) => {
       if ('code' in error && error.code === 'ECONNREFUSED') response.destroy(error);
     });
     proxy.before('web', 'stream', (request, response, options) => {
       const token = request.headers['x-openstudio-token'];
-      const server = typeof token === 'string' ? servers.get(token) : undefined;
+      const server =
+        typeof token === 'string' ? (routes.get(token) ?? servers.get(token)) : undefined;
       if (!server) {
         response.writeHead(503);
         response.end('No local test server matches this request.');
         return true;
+      }
+      if (server.accounts) {
+        request.headers.cookie = (request.headers.cookie ?? '')
+          .split(';')
+          .map((cookie) => cookie.trim())
+          .filter((cookie) => cookie.startsWith(cookiePrefix(server)))
+          .map((cookie) => cookie.slice(cookiePrefix(server).length))
+          .join('; ');
+        if (request.url?.startsWith('/_studio/__accounts-page')) request.url = '/index.html';
       }
       request.headers.origin = server.origin;
       request.headers.host = new URL(server.origin).host;

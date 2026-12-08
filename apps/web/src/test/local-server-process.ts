@@ -1,5 +1,6 @@
 /** Node-side lifecycle shared by Vitest commands and the Playwright fixture. */
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -22,20 +23,56 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
+/** Credentials for the two members created through setup and an invite. */
+export interface Accounts {
+  admin: { email: string; password: string };
+  member: { email: string; password: string };
+}
+
+/** A session's request cookie and page CSRF value. */
+export interface AccountSession {
+  cookie: string;
+  csrf: string;
+}
+
+/** A temporary server owned by its caller's finalizer. */
 export interface LocalServer extends ServerTag {
+  accounts?: Accounts;
+  /** Signs in a fixture member over HTTP and reads the real page's CSRF value.
+   * @throws HTTP, parse or network errors, or an error for an unknown fixture member.
+   */
+  signIn(email: string): Promise<AccountSession>;
   origin: string;
   port: number;
+  /** Stops the process while keeping its folder for a restart.
+   * @throws Process errors when the child cannot be stopped.
+   */
   stop(): Promise<void>;
+  /** Restarts on the same port with the same credentials.
+   * @throws Process, filesystem or HTTP errors when startup fails.
+   */
   restart(options?: { folder?: string }): Promise<void>;
+  /** Stops the process and removes the owned temporary folder.
+   * @throws Process or filesystem errors when cleanup fails.
+   */
   dispose(): Promise<void>;
 }
 
-/** Owns a fresh folder and a child process; callers register dispose in their finalizer. */
+/** Owns a fresh folder and a child process; callers register dispose in their finalizer.
+ * @throws Process, filesystem or HTTP errors when startup or accounts setup fails.
+ */
 export async function startLocalServer(
   devProxy?: string,
-  options: { assets?: string; entry?: string } = {},
+  options: { assets?: string; entry?: string; accounts?: true } = {},
 ): Promise<LocalServer> {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
+  const accounts = options.accounts
+    ? {
+        admin: { email: 'ada@example.org', password: 'twelve words are enough' },
+        member: { email: 'bea@example.org', password: 'twelve words are enough' },
+      }
+    : undefined;
+  const secret = randomBytes(32).toString('hex');
   let activeFolder = folder;
   let child: ChildProcess | undefined;
   let exited: Promise<void> | undefined;
@@ -59,6 +96,15 @@ export async function startLocalServer(
   async function startAttempt() {
     output = '';
     spawnError = undefined;
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...(options.assets ? { OPENSTUDIO_ASSETS: options.assets } : {}),
+    };
+    if (accounts) {
+      env.OPENSTUDIO_ACCOUNTS = '1';
+      env.OPENSTUDIO_SECRET = secret;
+      delete env.OPENSTUDIO_TOKEN;
+    }
     child = spawn(
       'bun',
       [
@@ -68,12 +114,13 @@ export async function startLocalServer(
         '--port',
         String(port),
         '--no-open',
+        ...(accounts ? ['--public-url', `http://127.0.0.1:${port}`] : []),
         ...(devProxy ? ['--dev-proxy', devProxy] : []),
       ],
       {
         cwd: root,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, ...(options.assets ? { OPENSTUDIO_ASSETS: options.assets } : {}) },
+        env,
       },
     );
     child.stdout?.on('data', (chunk) => {
@@ -131,8 +178,20 @@ export async function startLocalServer(
   try {
     port = await freePort();
     const version = await start();
-    const token = (await readFile(join(folder, '.openstudio/token'), 'utf8')).trim();
+    const origin = `http://127.0.0.1:${port}`;
+    if (accounts) await setUpAccounts(origin, folder, accounts);
+    const token = accounts
+      ? randomBytes(24).toString('hex')
+      : (await readFile(join(folder, '.openstudio/token'), 'utf8')).trim();
     return {
+      accounts,
+      async signIn(email) {
+        const credentials =
+          accounts && Object.values(accounts).find((member) => member.email === email);
+        if (!credentials) throw new Error(`No fixture member has email ${email}.`);
+        const response = await accountForm(origin, '/sign-in', credentials);
+        return sessionFromCookies(origin, response.headers.getSetCookie());
+      },
       folder,
       port,
       token,
@@ -164,5 +223,81 @@ export async function startLocalServer(
       await rm(folder, { recursive: true, force: true });
     }
     throw error;
+  }
+}
+
+/** Submits a real account form without following the session-setting redirect.
+ * @throws HTTP or network errors when the form is refused.
+ */
+async function accountForm(origin: string, path: string, fields: Record<string, string>) {
+  const response = await fetch(`${origin}${path}`, {
+    method: 'POST',
+    headers: { origin },
+    body: new URLSearchParams(fields),
+    redirect: 'manual',
+  });
+  if (response.status !== 303)
+    throw new Error(`${path} returned ${response.status}: ${await response.text()}`);
+  return response;
+}
+
+/** Resolves a newly issued session from the real editor page.
+ * @throws HTTP or parse errors when the session has no accounts page tag.
+ */
+async function sessionFromCookies(origin: string, cookies: string[]): Promise<AccountSession> {
+  const cookie = cookies.map((line) => line.split(';')[0]).join('; ');
+  const page = await fetch(`${origin}/index.html`, { headers: { cookie } });
+  const html = await page.text();
+  const content = html.match(/<meta name="openstudio-server" content="([^"]*)">/)?.[1];
+  const tag: ServerTag | null = content ? JSON.parse(content.replace(/&quot;/g, '"')) : null;
+  if (!page.ok || tag?.mode !== 'accounts')
+    throw new Error(
+      `The signed-in page has no accounts tag (HTTP ${page.status}, url ${page.url}, cookie names ${cookies.map((cookie) => cookie.split('=')[0]).join(',')}).`,
+    );
+  return { cookie, csrf: tag.token };
+}
+
+/** Creates Ada's workspace and accepts Ada's invite as Bea, then ends the bootstrap sessions.
+ * @throws Filesystem, network or HTTP errors when setup or invite acceptance fails.
+ */
+async function setUpAccounts(origin: string, folder: string, accounts: Accounts) {
+  const code = (await readFile(join(folder, '.openstudio/setup-code'), 'utf8')).trim();
+  const setup = await accountForm(origin, '/setup', {
+    code,
+    name: 'Ada',
+    workspace: 'Metro Desk',
+    ...accounts.admin,
+  });
+  const admin = await sessionFromCookies(origin, setup.headers.getSetCookie());
+  const invite = await fetch(`${origin}/_studio/v1/admin/invites`, {
+    method: 'POST',
+    headers: {
+      origin,
+      cookie: admin.cookie,
+      'X-OpenStudio-Token': admin.csrf,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email: accounts.member.email, role: 'member' }),
+  });
+  if (invite.status !== 201)
+    throw new Error(`Invite returned ${invite.status}: ${await invite.text()}`);
+  const { url }: { url: string } = await invite.json();
+  const accepted = await accountForm(origin, new URL(url).pathname, {
+    name: 'Bea',
+    password: accounts.member.password,
+  });
+  for (const cookie of [
+    admin.cookie,
+    accepted.headers
+      .getSetCookie()
+      .map((line) => line.split(';')[0])
+      .join('; '),
+  ]) {
+    const response = await fetch(`${origin}/sign-out`, {
+      method: 'POST',
+      headers: { origin, cookie },
+      redirect: 'manual',
+    });
+    if (response.status !== 303) throw new Error(`Bootstrap sign-out returned ${response.status}.`);
   }
 }
