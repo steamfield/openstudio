@@ -1,7 +1,8 @@
 /** Identifies chart types with one ordered decision table. */
 
 import type { ChartTypeId } from '../chart-type';
-import type { SupportedSpec } from '../spec-kind';
+import { keyedOnRegions } from '../geography/predicates';
+import { mapOf, type SupportedSpec } from '../spec-kind';
 import { chartShape } from './shape';
 import type { ChartShape } from './types';
 
@@ -34,7 +35,16 @@ export function typeOfShape(shape: ChartShape): ChartTypeId {
   return 'custom';
 }
 
+/**
+ * A map's type: a choropleth when it is keyed on matched regions and draws no points layer, and
+ * otherwise the plain map an imported or hand-written spec is.
+ */
+function mapType(spec: SupportedSpec): ChartTypeId {
+  return keyedOnRegions(spec) && !mapOf(spec)?.points ? 'choropleth' : 'map';
+}
+
 /** Derives a chart type from its spec; unfamiliar shapes become custom charts. */
 export function deriveType(spec: SupportedSpec): ChartTypeId {
-  return typeOfShape(chartShape(spec));
+  const shape = chartShape(spec);
+  return shape.kind === 'map' ? mapType(spec) : typeOfShape(shape);
 }

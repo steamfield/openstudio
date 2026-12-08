@@ -5,6 +5,7 @@ import { barBehaviors } from './bars';
 import { columnBehaviors } from './columns';
 import { distributionBehaviors } from './distribution';
 import { lineBehaviors } from './lines';
+import { choroplethBehavior } from './maps';
 import { CHART_TYPE_METADATA } from './metadata';
 import { partBehaviors } from './parts';
 import { pointBehaviors } from './points';
@@ -21,6 +22,7 @@ const BEHAVIORS: Record<GalleryTypeId, ChartTypeBehavior> = {
   ...distributionBehaviors,
   ...pointBehaviors,
   ...tableBehaviors,
+  choropleth: choroplethBehavior,
 };
 
 /** Every gallery type in group and tile order, with its final role contracts. */
