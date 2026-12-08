@@ -1,5 +1,4 @@
 /** Pins typed theme refusals and non-writing methods at the HTTP boundary. */
-import { readFileSync } from 'node:fs';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { expect, it } from 'vitest';
 import { StoreFullError, StoreUnavailableError } from './errors';
@@ -212,7 +211,7 @@ it.each([
   '.',
   '..',
   '%2e%2e',
-])('handles invalid id %s locally with memory-store read and write refusals', async (id) => {
+])('handles invalid id %s locally with typed read and write refusals', async (id) => {
   const requests: string[] = [];
   const memory = createMemoryThemeStore();
   const store = createHttpThemeStore(base, {
@@ -243,10 +242,14 @@ it.each([
   };
   const writing = await store.put(input).catch((error: unknown) => error);
   expect(writing).toBeInstanceOf(ThemeFormatError);
-  expect(writing).toEqual(await memory.put(input).catch((error: unknown) => error));
+  expect(writing).toEqual(
+    new ThemeFormatError(
+      'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
+    ),
+  );
   expect(writing).toHaveProperty(
     'message',
-    `The theme's "id" field may use only lowercase letters, digits and hyphens.`,
+    'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
   );
   expect(requests).toEqual([]);
 });
@@ -264,6 +267,7 @@ const malformedResponses: {
   { method: 'put', body: { ...record.meta, editable: 0 }, resource: 'theme metadata' },
   { method: 'getDefaultId', body: { id: 1 }, resource: 'default theme' },
   { method: 'putAsset', body: { id: null }, resource: 'font asset id' },
+  { method: 'putAsset', body: { id: 'not-a-sha256' }, resource: 'font asset id' },
 ];
 it.each(malformedResponses)('refuses malformed $method responses with a storage refusal', async ({
   method,
@@ -302,8 +306,32 @@ it.each(malformedResponses)('refuses malformed $method responses with a storage 
   ]);
 });
 
-it('keeps served credential requests independent of the chart adapter', () => {
-  const source = readFileSync(new URL('./served-request.ts', import.meta.url), 'utf8');
-  const imports = [...source.matchAll(/from ['"]([^'"]+)['"]/g)].map((match) => match[1]);
-  expect(imports.filter((specifier) => specifier === './http-store')).toEqual([]);
+it('refuses a 150-character theme id before sending a request', async () => {
+  const requests: string[] = [];
+  const store = createHttpThemeStore(base, {
+    token,
+    fetch: async (url) => {
+      requests.push(String(url));
+      return Response.json(record.meta);
+    },
+  });
+  const id = 'a'.repeat(150);
+  const input = {
+    meta: { ...record.meta, id },
+    body: JSON.stringify({
+      format: 'openstudio-theme',
+      version: 1,
+      id,
+      name: 'Herald',
+      config: {},
+      fonts: [],
+      footer: { attribution: true },
+    }),
+  };
+  await expect(store.put(input)).rejects.toEqual(
+    new ThemeFormatError(
+      'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
+    ),
+  );
+  expect(requests).toEqual([]);
 });

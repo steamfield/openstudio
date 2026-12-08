@@ -1,11 +1,11 @@
 /** Adapts the served theme resources to the shared theme store contract. */
 
 import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { StoreUnavailableError } from './errors';
 import { createServedRequest, type StoreToken } from './served-request';
 import { ThemeAssetMissingError, ThemeNotFoundError } from './theme-errors';
 import { THEME_ASSET_ID_PATTERN, THEME_ID_PATTERN } from './theme-ids';
-import { incomingMeta } from './theme-record';
 import type { ThemeRecord, ThemeStore } from './theme-types';
 import { isThemeMeta } from './wire';
 
@@ -70,8 +70,9 @@ export function createHttpThemeStore(
     async put(record, { expectedRevision } = {}) {
       const input = structuredClone(record);
       if (!THEME_ID_PATTERN.test(input.meta.id)) {
-        incomingMeta(input);
-        throw new ThemeNotFoundError(input.meta.id);
+        throw new ThemeFormatError(
+          'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
+        );
       }
       const body = JSON.stringify({ body: input.body, updatedAt: input.meta.updatedAt });
       const headers = new Headers({ 'Content-Type': 'application/json' });
@@ -118,7 +119,10 @@ export function createHttpThemeStore(
             headers: { 'Content-Type': 'application/octet-stream' },
             body: file,
           }),
-          (value): value is { id: string } => isPlainObject(value) && typeof value.id === 'string',
+          (value): value is { id: string } =>
+            isPlainObject(value) &&
+            typeof value.id === 'string' &&
+            THEME_ASSET_ID_PATTERN.test(value.id),
           'font asset id',
         )
       ).id;

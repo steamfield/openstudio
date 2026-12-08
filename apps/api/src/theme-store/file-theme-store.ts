@@ -1,8 +1,10 @@
 /** Stores themes and content-addressed fonts in the workspace data folder. */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import { StoreUnavailableError } from '@openstudio/library/errors';
 import { ThemeNotFoundError } from '@openstudio/library/theme-errors';
 import {
   allowWrite,
@@ -39,7 +41,13 @@ export interface ThemeDefaults {
 /** A theme store whose pending writes can be drained before database shutdown. */
 export type FileThemeStore = ThemeStore & {
   kind: 'file';
-  /** Waits for every queued write to finish. */
+  /** Runs work inside the write queue.
+   * @throws Errors from held work; StoreFullError for disk capacity failures. */
+  hold<T>(work: () => Promise<T>): Promise<T>;
+  /** Collects unreferenced uploads strictly older than a day through the write queue.
+   * @throws StoreUnavailableError after close; StoreFullError or filesystem errors on failure. */
+  sweep(): Promise<void>;
+  /** Refuses new writes and waits for every queued write to finish. */
   close(): Promise<void>;
 };
 
@@ -69,6 +77,7 @@ export async function createFileThemeStore(
 
 class DiskThemes implements FileThemeStore {
   readonly kind = 'file';
+  private closed = false;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(
     private readonly folder: string,
@@ -83,7 +92,11 @@ class DiskThemes implements FileThemeStore {
   private path(id: string): string {
     return join(this.folder, 'themes', `${id}${THEME_SUFFIX}`);
   }
-  private queued<T>(work: () => Promise<T>): Promise<T> {
+  private requireOpen(): void {
+    if (this.closed) throw new StoreUnavailableError('The theme store is closed.');
+  }
+  private async queued<T>(work: () => Promise<T>): Promise<T> {
+    this.requireOpen();
     const next = this.queue.then(
       () => withSpaceError(work),
       () => withSpaceError(work),
@@ -100,17 +113,19 @@ class DiskThemes implements FileThemeStore {
       storedAt: this.entry(meta.id)?.storedAt ?? 0,
     }));
   }
-  async sweep(): Promise<void> {
-    // Strictly older than a day; normal post-write collection includes its cutoff.
-    const candidates = Object.keys(this.index.assets).filter(
-      (id) => this.index.assets[id].addedAt < this.options.now() - 86_400_000,
-    );
-    await collectAssets(this.folder, this.index, this.fs, {
-      bodies: await this.bodies(),
-      candidates,
-      cutoff: Infinity,
+  sweep(): Promise<void> {
+    return this.queued(async () => {
+      // Strictly older than a day; normal post-write collection includes its cutoff.
+      const candidates = Object.keys(this.index.assets).filter(
+        (id) => this.index.assets[id].addedAt < this.options.now() - 86_400_000,
+      );
+      await collectAssets(this.folder, this.index, this.fs, {
+        bodies: await this.bodies(),
+        candidates,
+        cutoff: Infinity,
+      });
+      await this.persist();
     });
-    await this.persist();
   }
   async list(): Promise<ThemeRecord[]> {
     const records: ThemeRecord[] = [];
@@ -148,17 +163,19 @@ class DiskThemes implements FileThemeStore {
       assetIds: [],
       editable: true,
     };
-    return checkedMeta({ meta, body }, entry.revision);
+    const checked = checkedMeta({ meta, body }, entry.revision);
+    return { ...checked, id, status: checked.id === id ? checked.status : 'damaged' };
   }
   async put(
     record: ThemeRecord,
     { expectedRevision }: { expectedRevision?: number | null } = {},
   ): Promise<ThemeMeta> {
+    this.requireOpen();
     const input = structuredClone(record);
     const incoming = incomingMeta(input);
     if (!isThemeId(incoming.id))
       throw new ThemeFormatError(
-        'Choose a theme id of at most 240 lowercase letters, digits or hyphens.',
+        'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
       );
     return this.queued(async () => {
       const entry = this.entry(incoming.id);
@@ -166,21 +183,36 @@ class DiskThemes implements FileThemeStore {
       checkRevision(
         entry && entry.deletedAt === undefined
           ? (previous?.meta ?? this.meta(incoming.id, '', entry))
-          : null,
+          : (previous?.meta ?? null),
         expectedRevision,
       );
       await requireAssets(this.folder, this.index, this.fs, incoming.assetIds);
-      const meta = { ...incoming, revision: (entry?.revision ?? 0) + 1 };
+      const meta = { ...incoming, revision: (entry?.revision ?? previous?.meta.revision ?? 0) + 1 };
       const storedAt = bodyTime(
         meta.assetIds.map((id) => this.index.assets[id]),
         this.options.now(),
       );
-      await atomicWrite(this.folder, this.path(meta.id), input.body, this.fs);
-      this.index.themes[meta.id] = { revision: meta.revision, updatedAt: meta.updatedAt, storedAt };
-      await this.persist();
+      await this.writeBody(meta, input.body, storedAt);
       await this.collectPrevious(previous, entry?.storedAt ?? 0);
       return meta;
     });
+  }
+  /** Stages bytes before persisting the revision floor, then publishes the body.
+   * @throws StoreFullError or filesystem errors when staging, indexing or publishing fails. */
+  private async writeBody(meta: ThemeMeta, body: string, storedAt: number): Promise<void> {
+    const temporary = join(
+      this.folder,
+      '.openstudio/tmp',
+      `${meta.id}${THEME_SUFFIX}-${randomUUID()}`,
+    );
+    try {
+      await this.fs.writeFile(temporary, body, { flag: 'wx' });
+      this.index.themes[meta.id] = { revision: meta.revision, updatedAt: meta.updatedAt, storedAt };
+      await this.persist();
+      await this.fs.rename(temporary, this.path(meta.id));
+    } finally {
+      await remove(temporary, this.fs);
+    }
   }
   private async collectPrevious(previous: ThemeRecord | null, storedAt: number): Promise<void> {
     await collectAssets(this.folder, this.index, this.fs, {
@@ -194,6 +226,7 @@ class DiskThemes implements FileThemeStore {
     id: string,
     { expectedRevision }: { expectedRevision?: number } = {},
   ): Promise<void> {
+    this.requireOpen();
     allowWrite(id);
     if (!isThemeId(id)) throw new ThemeNotFoundError(id);
     return this.queued(async () => {
@@ -237,13 +270,24 @@ class DiskThemes implements FileThemeStore {
   async getAsset(id: string): Promise<Blob | null> {
     if (!isAssetId(id)) return null;
     try {
-      return new Blob([await this.fs.readFile(assetPath(this.folder, id))]);
+      if (!(await assetExists(this.folder, id, this.fs))) return null;
+      return new Blob([
+        await this.fs.readFile(assetPath(this.folder, id), {
+          flag: constants.O_RDONLY | constants.O_NOFOLLOW,
+        }),
+      ]);
     } catch (error) {
-      if (hasCode(error, 'ENOENT')) return null;
+      if (hasCode(error, 'ENOENT') || hasCode(error, 'ELOOP')) return null;
       throw error;
     }
   }
+  /** Holds later mutations until work completes.
+   * @throws Errors from held work; StoreFullError for disk capacity failures. */
+  hold<T>(work: () => Promise<T>): Promise<T> {
+    return this.closed ? work() : this.queued(work);
+  }
   async close(): Promise<void> {
+    this.closed = true;
     await Promise.allSettled([this.queue]);
   }
 }

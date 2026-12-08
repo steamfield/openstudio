@@ -1,4 +1,4 @@
-/** Creates portable folder snapshots while chart writes are held. */
+/** Creates portable folder snapshots while chart and theme writes are held. */
 import * as nodeFs from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { StoreFullError } from '@openstudio/library/errors';
@@ -65,6 +65,7 @@ export function createBackups(options: {
   directory: string;
   db: SqlDatabase | null;
   store: Holdable | null;
+  themes?: Holdable;
   now: () => number;
   version: string;
   fs?: BackupFs;
@@ -77,7 +78,8 @@ export function createBackups(options: {
       if (running) throw new BackupRunningError();
       running = true;
       try {
-        const work = () => takeSnapshot(options);
+        const snapshot = () => takeSnapshot(options);
+        const work = () => (options.themes ? options.themes.hold(snapshot) : snapshot());
         return await (options.store ? options.store.hold(work) : work());
       } catch (error) {
         if (error instanceof BackupFailedError || error instanceof StoreFullError) throw error;
