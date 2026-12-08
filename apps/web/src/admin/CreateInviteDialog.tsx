@@ -66,7 +66,7 @@ export function CreateInviteDialog({
     >
       {error && <Notice tone="danger" title={error} />}
       <Field label="Email" layout="stack" error={emailError}>
-        <TextField label="Email" value={email} onChange={setEmail} isDisabled={busy} />
+        <TextField label="Email" autoFocus value={email} onChange={setEmail} isDisabled={busy} />
       </Field>
       <Field label="Role" layout="stack">
         <Segmented

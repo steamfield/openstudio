@@ -32,8 +32,11 @@ async function rows(studio: Studio, table: string, expected: string[][]) {
 async function inviteLink(studio: Studio, email: string, admin = false) {
   await studio.getByRole('button', { name: 'Create invite link', exact: true }).click();
   const form = studio.getByRole('dialog', { name: 'Create invite link', exact: true });
+  await studio.userEvent.keyboard(email);
+  await expect
+    .element(form.getByRole('textbox', { name: 'Email', exact: true }))
+    .toHaveValue(email);
   await expect.element(form.getByRole('radio', { name: 'Member', exact: true })).toBeChecked();
-  await form.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
   if (admin)
     await form
       .getByRole('radiogroup', { name: 'Role' })
@@ -170,6 +173,7 @@ test('a confirmed reset names Bea and produces a link that works exactly once', 
   await studio.getByRole('button', { name: 'More for Bea' }).click();
   await studio.getByRole('menuitem', { name: 'Create reset link' }).click();
   const confirm = studio.getByRole('dialog', { name: 'Create a reset link for Bea?' });
+  await expect.element(confirm.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
   await expect
     .element(
       confirm.getByText(
@@ -216,6 +220,7 @@ test('removing Bea refreshes the singular count and prevents her from signing in
   await studio.getByRole('button', { name: 'More for Bea' }).click();
   await studio.getByRole('menuitem', { name: 'Remove Bea', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Remove Bea?', exact: true });
+  await expect.element(dialog.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
   await expect
     .element(
       dialog.getByText(

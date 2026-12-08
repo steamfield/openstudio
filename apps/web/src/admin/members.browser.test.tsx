@@ -88,6 +88,15 @@ test('name and email filtering is trimmed and case-insensitive and combines with
     .toBeVisible();
 });
 
+test('filtering an empty invite list keeps its whole unfiltered empty-state text', async () => {
+  await accountsServer();
+  const studio = await renderStudio({ hash: '#/admin/members' });
+  const invites = studio.getByRole('region', { name: 'Open invites', exact: true });
+  await expect.poll(() => invites.element().textContent).toBe('Open invitesNo open invites.');
+  await studio.getByRole('textbox', { name: 'Filter members by name or email' }).fill('zzz');
+  await expect.poll(() => invites.element().textContent).toBe('Open invitesNo open invites.');
+});
+
 test('shared filters narrow invites, replace unmatched members, and Clear filter restores rows and focus', async () => {
   const server = await accountsServer();
   await extraMembers(server);

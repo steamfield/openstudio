@@ -21,11 +21,12 @@ export function OpenInvites({
   now: number;
   onRevoke: (invite: AccountLink) => void;
 }) {
+  const filtered = filtering && total > 0;
   return (
     <section className="grid gap-3 pt-6" aria-label="Open invites">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="type-heading">Open invites</h2>
-        {filtering && (
+        {filtered && (
           <p className="type-body text-muted">
             {invites.length} of {total} match
           </p>
@@ -78,7 +79,7 @@ export function OpenInvites({
         </table>
       ) : (
         <p className="type-body text-muted">
-          {filtering ? `No open invites match "${query}".` : 'No open invites.'}
+          {filtered ? `No open invites match "${query}".` : 'No open invites.'}
         </p>
       )}
     </section>

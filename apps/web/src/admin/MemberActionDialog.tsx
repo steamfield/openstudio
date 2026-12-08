@@ -60,7 +60,9 @@ export function MemberActionDialog({
       onOpenChange={() => onClose(false)}
       actions={
         <>
-          <Button onPress={() => onClose(false)}>Cancel</Button>
+          <Button autoFocus onPress={() => onClose(false)}>
+            Cancel
+          </Button>
           <Button variant="primary" isDisabled={busy} onPress={() => void confirm()}>
             {reset ? 'Create reset link' : 'Remove member'}
           </Button>
