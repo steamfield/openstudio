@@ -37,6 +37,7 @@ import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
 import { systemRoutes } from './routes/system';
+import { themeRoutes } from './routes/themes';
 import { signInGuard, signInRoutes } from './sign-in';
 import type { SystemDeps } from './system';
 import { matchesToken } from './token';
@@ -102,7 +103,7 @@ export function createApp(options: AppOptions) {
   app.use(refusalLogger(logger, options.site));
   app.use(hostGuard(options.site));
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
-  app.use(requestBodyLimit(options.maxBodyBytes));
+  app.use(requestBodyLimit(options));
 
   const derivedOptions = { ...options, accounts };
   mountResourceRoutes(app, derivedOptions, { presence, logger, tokenRequired, streams });
@@ -193,14 +194,25 @@ function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
 }
 
 /** Limits request bodies before resource handlers read them. */
-function requestBodyLimit(maxBodyBytes?: number): MiddlewareHandler<AppEnv> {
-  return bodyLimit({
-    maxSize: maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
+function requestBodyLimit(options: AppOptions): MiddlewareHandler<AppEnv> {
+  const limit = bodyLimit({
+    maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
     onError: () => {
       // parseProject's refusal sentence is not exported by core.
       throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
     },
   });
+  return (c, next) => {
+    // Font uploads have a smaller route limit and their own refusal sentence.
+    if (
+      options.mode === 'accounts' &&
+      options.themes &&
+      c.req.method === 'POST' &&
+      c.req.path === '/_studio/v1/theme-assets'
+    )
+      return next();
+    return limit(c, next);
+  };
 }
 
 /** Mounts resources with the deployment authentication policy. */
@@ -223,6 +235,8 @@ function mountResourceRoutes(
       requireRevision: options.mode === 'accounts',
     }),
   );
+  if (options.mode === 'accounts' && options.themes)
+    app.route('/_studio/v1', themeRoutes(options.themes));
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
