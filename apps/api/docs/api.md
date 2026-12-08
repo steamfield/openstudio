@@ -128,3 +128,27 @@ one corrective stderr line and exit 1. Watcher and refresh failures use that sam
 confirmation; a transient folder rename can recover. Network
 drives and Docker bind mounts can miss
 notifications; conditional PUT still forces a hash check to refuse stale writes.
+
+## Assistant
+
+Accounts mode serves these routes under `/_studio/v1`. Every route requires a
+signed-in member. Routes under `/admin` require an administrator; mutations also
+require the page's CSRF value.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /assistant` | 200 | `AssistantConfig` |
+| `POST /assistant/turn` | 200 | SSE `TurnFrame` data and heartbeat comments |
+| `GET /me/assistant-usage` | 200 | `AssistantUsage` |
+| `GET /admin/assistant` | 200 | `AssistantSettings` |
+| `PUT /admin/assistant` | 200 | `AssistantSettings` |
+| `PUT /admin/assistant/keys/{provider}` | 200 | `ProviderKeyInfo` |
+| `DELETE /admin/assistant/keys/{provider}` | 204 | Empty |
+| `GET /admin/assistant/catalog/{provider}` | 200 | `CatalogModel[]` |
+| `PUT /admin/assistant/models` | 200 | `AllowedModel[]` |
+| `PUT /admin/assistant/limits/{memberId}` | 200 | `{ memberId, weeklyUsd }` |
+| `DELETE /admin/assistant/limits/{memberId}` | 204 | Empty |
+| `GET /admin/assistant/usage[?week=<ms>]` | 200 | `WorkspaceAssistantUsage` |
+
+The declarations reserve these contracts for the implementation lanes. Their
+handlers currently throw `not implemented`.

@@ -2,6 +2,8 @@
  * SSE and HTTP recording replay harness over a stubbed `fetch` for provider adapter tests.
  */
 
+import type { FetchTransport } from '../src/model-client';
+
 /** One captured SSE frame (or HTTP error body) inside a recorded exchange. */
 export interface RecordedEvent {
   frame: string;
@@ -41,7 +43,7 @@ export interface RecordedRequest {
 
 /** Stubbed `fetch` paired with the recorded requests it received. */
 export interface ReplayFetch {
-  fetch: typeof globalThis.fetch;
+  fetch: FetchTransport;
   readonly requests: RecordedRequest[];
 }
 
@@ -102,7 +104,7 @@ export function replayFetch(recording: Recording): ReplayFetch {
   const requests: RecordedRequest[] = [];
   let nextExchange = 0;
 
-  const stubFetch: typeof globalThis.fetch = async (input, init) => {
+  const stubFetch: FetchTransport = async (input, init) => {
     const request = new Request(input, init);
     if (request.signal.aborted) throw abortError(request.signal);
 

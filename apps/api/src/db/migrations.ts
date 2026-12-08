@@ -44,4 +44,30 @@ export const MIGRATIONS: readonly Migration[] = [
       db.run(ACCOUNTS_SCHEMA);
     },
   },
+  {
+    name: 'assistant',
+    up(db) {
+      db.run(`
+        create table provider_key (
+          provider text primary key check (provider in ('openrouter','openai','anthropic','gemini')),
+          label text not null, nonce blob not null, ciphertext blob not null,
+          updatedAt integer not null, updatedBy text references user(id) on delete set null
+        );
+        create table model_allow (
+          provider text not null check (provider in ('openrouter','openai','anthropic','gemini')),
+          model text not null, label text not null, inputPrice real not null,
+          outputPrice real not null, contextLength integer, position integer not null,
+          primary key (provider, model)
+        );
+        create table assistant_limit (
+          userId text primary key references user(id) on delete cascade, weeklyMicros integer
+        );
+        create table assistant_usage (
+          userId text not null, day integer not null, provider text not null, model text not null,
+          inputTokens integer not null, outputTokens integer not null, costMicros integer not null,
+          turns integer not null, primary key (userId, day, provider, model)
+        );
+      `);
+    },
+  },
 ];

@@ -28,6 +28,7 @@
     "zod": "catalog:",
     "pino": "catalog:",
     "@openstudio/library": "workspace:*",
+    "@openstudio/assistant": "workspace:*",
     "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
     "@cf-wasm/resvg": "catalog:",

@@ -8,6 +8,7 @@ import { access, readFile, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { createModelClient } from '@openstudio/assistant/providers';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
@@ -22,6 +23,7 @@ import { ensureSetupCode, setupCodeFile } from './accounts/setup';
 import { listMembers } from './accounts/users';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
+import { createKeyring } from './assistant-proxy/keyring';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory } from './backup-format';
@@ -515,6 +517,10 @@ function accountsDependencies(
     auth,
     backoff,
     site,
+    assistant: {
+      keyring: createKeyring(secret),
+      connect: (provider, key) => createModelClient(provider, { key }),
+    },
     sessions: createSessions({ auth, db, backoff, secret, now: Date.now }),
     setupFile: setupCodeFile(folder),
     clock: { now: Date.now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },

@@ -16,6 +16,7 @@ import { accountsGuard } from './accounts/guard';
 import { accountFailure } from './accounts/http-errors';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
+import { assistantFailure } from './assistant-proxy/errors';
 import type { Backups } from './backup';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
@@ -27,6 +28,9 @@ import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
 import { accountRoutes } from './routes/accounts';
 import { adminRoutes } from './routes/admin';
+import { assistantSettingsRoutes } from './routes/assistant-settings';
+import { assistantTurnRoutes } from './routes/assistant-turn';
+import { assistantUsageRoutes } from './routes/assistant-usage';
 import { backupRoutes } from './routes/backups';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
@@ -225,6 +229,12 @@ function mountResourceRoutes(
   if (options.mode === 'accounts' && options.accounts) {
     app.route('/_studio/v1', accountRoutes(options.accounts));
     app.route('/_studio/v1', adminRoutes(options.accounts));
+    app.route('/_studio/v1', assistantSettingsRoutes(options.accounts));
+    app.route(
+      '/_studio/v1',
+      assistantTurnRoutes(options.accounts, { logger, heartbeatMs: 15_000 }),
+    );
+    app.route('/_studio/v1', assistantUsageRoutes(options.accounts));
     if (options.operations) {
       app.route(
         '/_studio/v1',
@@ -341,7 +351,7 @@ function installErrorHandlers(app: App, logger: Logger): void {
       const { status, ...failure } = wire;
       return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
     }
-    const appError = accountFailure(error) ?? toAppError(error);
+    const appError = assistantFailure(error) ?? accountFailure(error) ?? toAppError(error);
     if (appError.code === 'internal') logUnhandledError(logger, error, c.get('requestId'));
     return c.json(envelope(appError, c.get('requestId')), appError.status);
   });

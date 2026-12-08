@@ -15,9 +15,20 @@ import type { ThemeMeta } from '@openstudio/library/theme-types';
 import { statusFor, type WireError } from '@openstudio/library/wire';
 import { HTTPException } from 'hono/http-exception';
 import {
+  AssistantInputError,
+  AssistantOffError,
+  assistantFailure,
+  KeyUnreadableError,
+  ModelNotAllowedError,
+  OverLimitError,
+  ProviderUnavailableError,
+} from './assistant-proxy/errors';
+import {
   AppError,
   BadRequestError,
+  type ErrorCode,
   ErrorEnvelope,
+  type ErrorStatus,
   envelope,
   errorTable,
   NotFoundError,
@@ -164,4 +175,80 @@ it.each([
   1,
 ])('refuses an invalid theme asset path id %j', (id) => {
   expect(ThemeAssetIdParam.safeParse({ id }).success).toBe(false);
+});
+
+it.each([
+  [
+    new AssistantOffError(),
+    {
+      code: 'assistant_off',
+      field: undefined,
+      status: 409,
+      message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+    },
+  ],
+  [
+    new ModelNotAllowedError('example/model'),
+    {
+      code: 'model_not_allowed',
+      status: 400,
+      field: 'body.request.model',
+      message: "This server doesn't offer example/model. Choose another model.",
+    },
+  ],
+  [
+    new OverLimitError(25_500_000, 604_800_000),
+    {
+      code: 'over_limit',
+      field: undefined,
+      status: 429,
+      message:
+        "You've reached your weekly assistant limit of $25.50. It resets Monday at 00:00 UTC.",
+    },
+  ],
+  [
+    new KeyUnreadableError('openrouter'),
+    {
+      code: 'key_unreadable',
+      field: undefined,
+      status: 503,
+      message: "The server can't read its OpenRouter key. Ask an admin to enter it again.",
+    },
+  ],
+  [
+    new ProviderUnavailableError('openai', 'The provider refused this request.'),
+    {
+      code: 'provider_unavailable',
+      field: undefined,
+      status: 502,
+      message: 'The provider refused this request.',
+    },
+  ],
+  [
+    new AssistantInputError('weeklyUsd', 'Enter a whole-cent dollar limit.'),
+    {
+      code: 'invalid_input',
+      status: 400,
+      message: 'Enter a whole-cent dollar limit.',
+      field: 'weeklyUsd',
+    },
+  ],
+] satisfies [
+  Error,
+  { code: ErrorCode; status: ErrorStatus; message: string; field?: string },
+][])('preserves the assistant refusal %s', (error, { code, status, message, field }) => {
+  const failure = assistantFailure(error);
+  expect(failure).toBeInstanceOf(AppError);
+  if (!failure) throw new Error('Expected an assistant refusal.');
+  expect(failure.status).toBe(status);
+  const body = {
+    error: {
+      code,
+      message,
+      requestId: 'assistant-request',
+      ...(field ? { issues: [{ path: field, message }] } : {}),
+    },
+  };
+  expect(envelope(failure, 'assistant-request')).toEqual(body);
+  expect(ErrorEnvelope.parse(body)).toEqual(body);
 });

@@ -53,6 +53,30 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
       ]),
     ),
   ).toEqual({
+    '/_studio/v1/assistant': { get: ['200', '400', '401', '500', '503'] },
+    '/_studio/v1/admin/assistant': {
+      get: ['200', '400', '401', '403', '500', '503'],
+      put: ['200', '400', '401', '403', '415', '500', '503'],
+    },
+    '/_studio/v1/admin/assistant/keys/{provider}': {
+      put: ['200', '400', '401', '403', '415', '500', '502', '503'],
+      delete: ['204', '400', '401', '403', '404', '500', '503'],
+    },
+    '/_studio/v1/admin/assistant/catalog/{provider}': {
+      get: ['200', '400', '401', '403', '404', '500', '502', '503'],
+    },
+    '/_studio/v1/admin/assistant/models': {
+      put: ['200', '400', '401', '403', '415', '500', '503'],
+    },
+    '/_studio/v1/assistant/turn': {
+      post: ['200', '400', '401', '403', '409', '413', '415', '429', '500', '503'],
+    },
+    '/_studio/v1/me/assistant-usage': { get: ['200', '400', '401', '500', '503'] },
+    '/_studio/v1/admin/assistant/usage': { get: ['200', '400', '401', '403', '500', '503'] },
+    '/_studio/v1/admin/assistant/limits/{memberId}': {
+      put: ['200', '400', '401', '403', '404', '415', '500', '503'],
+      delete: ['204', '400', '401', '403', '404', '500', '503'],
+    },
     '/_studio/v1/admin/system': { get: ['200', '400', '401', '403', '500', '503'] },
     '/_studio/v1/backups': { post: ['201', '401', '403', '409', '500', '503', '507'] },
     '/_studio/v1/health': { get: ['200'] },
