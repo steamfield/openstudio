@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1, 2, 3 and 6 of 11 tagged (`self-hosted-phase-1`, `-2`, `-3`, `-6`, 2026-12-08); phase 6 review fixes pending merge; phases 4, 7 and 8 running (7a, 7b, 8a merged); boards approved 2026-12-08.
+Progress: phases 1, 2, 3, 6 and 8 of 11 tagged (`self-hosted-phase-1`, `-2`, `-3`, `-6`, `-8`, 2026-12-08); phase 4 lanes merged, waiting on its gate; phase 7 running (7a, 7b merged, 7c in review); 10a running; phase 11 briefed; boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -1226,6 +1226,7 @@ Depends on: phase 2
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): Anthropic, OpenAI and Gemini prices come from a price table shipped beside the tested-model list (the approved board shows prices for those rows), OpenRouter's from its model list; cost is always tokens times the listed price, never a provider's own figure; a stopped turn stops the provider call and records nothing (Follow-ups); a member's limit has 'no limit' (`PUT { weeklyUsd: null }`) apart from 'use default' (`DELETE`); no starting default limit; no organization custom endpoints; turn route caps: 4 MiB body, `maxTokens` at most 4096. Draft checked against the code: only OpenRouter's list carries prices (`perMillion` in `openai-chat.ts`), usage arrives only at the end of a stream, `apps/api` does not yet depend on `@openstudio/assistant`.
 
 Scaffold: 1dc91ec2
+Tag: self-hosted-phase-8
 
 Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `bun run typecheck` on it before dispatch.
 
@@ -1646,19 +1647,287 @@ Decisions 2026-12-08: the copy offer shows on the theme screen only, once per br
 
 In accounts mode, the assistant panel connects through `createProxyClient` when the server's assistant is on. It shows the organization's models with prices and the member's weekly spend from `GET /me/assistant-usage`. Organization refusals show as is. The rows switch and the own-key option follow the advisory switches.
 
-Depends on: phase 3, phase 8
+Depends on: phase 3, phase 8, phase 10
 
-Not briefed yet: brief it when phase 8 lands. Its browser tests need a way for a spawned server to reach a fake provider without a test-only branch in product code; settle that in the brief. Panel copy follows the approved boards' terms; the organization key wins at restore, a member's own key only through Change provider for that tab.
+Lane 10a owns `apps/web/src/test/local-server-commands.ts` and `local-server-process.ts` first; this lane starts from 10a's merge.
 
-One lane (M, gpt-6.1-sol) owning:
-- `apps/web/src/assistant/organization.ts` (transport over `StoreToken`: CSRF header, one refresh on a csrf 403, Origin on POST)
-- `apps/web/src/assistant/assistant-session.ts`
-- `apps/web/src/assistant/useAssistant.ts` (passes `useChartStore().location`/`token` into `SessionDeps`)
-- `apps/web/src/assistant/ProviderMenu.tsx`
-- `apps/web/src/assistant/SetupCard.tsx`
-- `apps/web/src/assistant/organization.browser.test.tsx`
+Decisions 2026-12-08 (orchestrator): browser tests reach a fake provider through a test entry that redirects the provider hosts' `fetch` and then calls `run()`, with no product-code change; the organization key wins at restore when the server's assistant is on, and a member's own key is used only after they choose it through Change provider in that tab, and only when the policy allows own keys; panel copy follows the approved boards (`AdminAssistant`, `LibraryAccount`), with every sentence no board shows marked (unconfirmed) for the user's sign-off; `ProviderError` kind `organization` shows its message as is, `over_limit` and `too_many_turns` included; "send sample rows" off means the editor sends no rows; "members may not use their own key" hides the own-key option; the server's over-limit and off sentences change to the approved boards' wording (one wording, server and panel), so the lane owns those messages too.
 
-Its browser tests run on `accountsServer()`, with the org key pointed at a fake provider. That needs open decision 6, or another way for the spawned server to reach a fake provider. Copy needs a board or the user's sign-off (open decision 7).
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M (upper end) | apps/api/src/errors.ts, apps/api/src/assistant-proxy/errors.ts, apps/api/src/errors.test.ts, apps/api/tests/assistant-proxy/turn/usage.test.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts, apps/web/src/assistant/organization.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/ProviderMenu.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/AssistantPanel.tsx, packages/assistant/src/proxy-wire.ts, packages/assistant/src/proxy-client.ts, apps/web/src/assistant/organization.browser.test.tsx, apps/web/src/assistant/organization.test.ts, apps/web/src/test/fake-provider.ts, apps/web/src/test/local-server.ts, apps/web/src/test/local-server-commands.ts, apps/web/src/test/local-server-process.ts, apps/api/tests/helpers/redirected-provider-main.ts | contracts, packages/library/src/served-request.ts, apps/web/src/store/open-store.ts, apps/api/src/routes/assistant-settings.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/helpers/fake-provider.ts, apps/web/src/test/assistant.ts | | gpt-6.1-sol | pending | foreman/rfc12-11a | organization browser tests and the existing assistant browser tests pass |
+
+Why the files beyond the plan's first cut:
+- `SentPopover.tsx`, `Composer.tsx` and one prop in `AssistantPanel.tsx`: the rows switch has to say why it is off. Without them the switch would show off and ignore presses.
+- `proxy-wire.ts` and `proxy-client.ts`: the config guard (`isConfig`) moves to `proxy-wire.ts` as the exported `isOrganizationAssistant`, so `organization.ts` reads `GET /assistant` with the same check instead of a copy. A move only; the proxy tests pass unchanged.
+- `apps/api/tests/helpers/redirected-provider-main.ts`: the test entry. It can't live in `apps/web/src/test/` because `apps/web/src/test/workspace-boundary.test.ts` refuses a relative import from another app, and the entry has to import `run` from `apps/api/src/main.ts`. The web helpers name it only as a path string passed to `bun`, which the boundary test doesn't read as an import.
+- `apps/web/src/test/fake-provider.ts`: the fake runs on the Vitest node side, which is Node, so the Bun-only `apps/api/tests/helpers/fake-provider.ts` (`Bun.serve`) can't be reused there. Same request record and response shapes, on `node:http`.
+- `local-server.ts`, `local-server-commands.ts`, `local-server-process.ts`: the `provider` option, the provider commands and the admin request command below.
+
+If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, the three helper files) can land first as a scaffold commit; the brief below works either way.
+
+#### Lane a brief
+
+- **Goal:** on an accounts server whose assistant is on, a member's assistant panel connects through the server's proxy on the organization key without any key of their own. It lists the organization's models with prices, shows this week's spend against their weekly limit, and shows organization refusals as the server words them. The rows switch and the own-key path follow the workspace's advisory switches. Local mode, shared-token mode and the browser library work exactly as today.
+
+- **Interface:**
+  - Read-only: `createProxyClient`, `ProxyTransport`, `OrganizationAssistant`, `OrganizationModel`, `OrganizationProvider`, `ORGANIZATION_PROVIDERS` (`@openstudio/assistant/proxy-client`, `proxy-wire`); `StoreToken` (`@openstudio/library/served-request`); `useChartStore()` (`location`, `token`); `PROVIDERS`.
+  - `packages/assistant/src/proxy-wire.ts` gains `export function isOrganizationAssistant(value: unknown): value is OrganizationAssistant`, moved from `proxy-client.ts` (`isConfig` and its `isModel`/`isProvider`/`finite` helpers). `proxy-client.ts` imports it. No behavior change.
+  - New `apps/web/src/assistant/organization.ts`:
+    - `interface OrganizationTransport extends ProxyTransport { usage(signal: AbortSignal): Promise<Response> }` (`GET /_studio/v1/me/assistant-usage`).
+    - `createOrganizationTransport(token: StoreToken, fetch: typeof globalThis.fetch): OrganizationTransport`.
+    - `readOrganization(transport, signal): Promise<{ kind: 'ready'; config: OrganizationAssistant } | { kind: 'failed'; message: string }>`. Never throws except an abort.
+    - `interface MemberUsage { weekStart: number; resetsAt: number; spentUsd: number; limitUsd: number | null; inputTokens: number; outputTokens: number; turns: number }` (the wire's `AssistantUsage`, `models` ignored) and `readUsage(transport, signal): Promise<MemberUsage | null>`.
+    - `usageLines(usage: MemberUsage): string[]` and `tokenCount(tokens: number): string`, exported so phase 9's account-menu section can reuse them.
+    - `organizationModels(config): ModelInfo[]` and `modelProvider(config, id): OrganizationProvider | undefined`.
+    - `readOrganizationModel(host): string | undefined` and `writeOrganizationModel(host, id): void` over localStorage key `openstudio.assistant.organizationModel.<host>`, refused storage ignored as `model-choice.ts` does.
+  - `assistant-session.ts`:
+    - `SessionDeps` gains `organization?: { host: string; transport: OrganizationTransport }`.
+    - The `connected` variant of `Connection` gains `organization?: true`. An organization connection carries `key: { provider: <the chosen model's provider>, label: '', remembered: false }`, so every reader of `connected.key.provider` (picker, preview, find data, Sent dialog) keeps working.
+    - `AssistantView` gains `organization?: OrganizationView`:
+
+          interface OrganizationView {
+            host: string;
+            /** 'on': the workspace key is usable. Otherwise `notice` says why. */
+            status: 'on' | 'off' | 'noModels' | 'unavailable';
+            notice?: string;
+            /** False hides Change provider and the own-key setup. */
+            ownKeys: boolean;
+            /** False: no rows are sent, whatever the chart's switch says. */
+            rows: boolean;
+            usage?: MemberUsage;
+          }
+
+    - `AssistantSession` gains `useOrganization(): Promise<void>` (back to the workspace key from an own key).
+  - `useAssistant.ts` builds `deps.organization` when `useChartStore().location.kind === 'server'` and `token` is set: `host = location.host`, `transport = createOrganizationTransport(token, (input, init) => globalThis.fetch(input, init))` (a late-bound fetch, so tests' spies see the traffic). Anything else passes no `organization`.
+  - Test plumbing:
+    - `apps/api/tests/helpers/redirected-provider-main.ts`: reads `OPENSTUDIO_TEST_PROVIDER_URL` (throws "OPENSTUDIO_TEST_PROVIDER_URL is not set." without it). It replaces `globalThis.fetch` with a function that sends any request whose host is the host of `PROVIDERS[p].baseUrl` for `p` in `ORGANIZATION_PROVIDERS` (`openrouter.ai`, `api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`) to `${OPENSTUDIO_TEST_PROVIDER_URL}/${host}${pathname}${search}` as `new Request(target, request)`, keeping method, headers, body and signal, and passes every other request to the real fetch. Then it does `await run()`. `main.ts`'s own `if (import.meta.main)` stays false when imported, so the server starts once.
+    - Why this reaches every SDK: the server builds a new client per call (`connect: (provider, key) => createModelClient(provider, { key })`), after the entry replaced the global. OpenAI's SDK is given `fetch: globalThis.fetch` at construction, Gemini calls `globalThis.fetch` per request, and Anthropic's SDK takes the global fetch when constructed (no `fetch` option). Test case 9 confirms the Anthropic path.
+    - `apps/web/src/test/fake-provider.ts` (Node): `startFakeProvider(): Promise<FakeProvider>` on `127.0.0.1:0`, with `url`, `queue(path, response)`, `requests(): ProviderRequest[]` and `close()`. `path` is `/<host><pathname>`, for example `/openrouter.ai/api/v1/chat/completions`. `ProviderRequest` is `{ method, path, headers (lower-case names), body (parsed JSON or null), hungUp }`. A response is `{ status: number; json: unknown }` or `{ frames: string[]; status?: number; hold?: boolean }`. Frames are written as `text/event-stream`; `hold` keeps the stream open until the client hangs up, which sets `hungUp`. An unqueued path answers 500 `{ error: { message: 'No queued response for <path>' } }`.
+    - `local-server-process.ts`: `startLocalServer` options gain `env?: Record<string, string>`, merged into the spawn environment, and kept on restart.
+    - `local-server-commands.ts`:
+      - `accountsStart` takes `options?: { provider?: true }`. With it, it starts the fake first, then spawns with `entry: 'apps/api/tests/helpers/redirected-provider-main.ts'` and `env: { OPENSTUDIO_TEST_PROVIDER_URL: fake.url }`. `localDispose` closes that fake.
+      - New `providerQueue(key, path, response)` and `providerRequests(key)`.
+      - New `accountsAdmin(key, method, path, body?) => { status: number; body: unknown }`. It sends to `${server.origin}/_studio/v1${path}` with a Node-side Ada session from `server.signIn(adminEmail)`, cached per server and dropped in `localDispose`, with `cookie`, `X-OpenStudio-Token: csrf`, `origin` and, with a body, `Content-Type: application/json`. It never touches the browser's cookie jar, so the browser can stay signed in as Bea.
+    - `local-server.ts`: `accountsServer(options?: { as?: 'admin' | 'member'; provider?: true })` declares the new commands and returns `admin(method, path, body?)` and, with `provider`, `provider: { queue(path, response), requests() }`.
+
+- **Behavior:**
+  - **Transport** (`createOrganizationTransport`):
+    - Every request, GET included, carries `X-OpenStudio-Token: token.currentToken()`, as `createServedRequest` does. The test proxy also routes by that header.
+    - POST adds `Content-Type: application/json` and `Origin: location.origin`. Requests go to `${location.origin}/_studio/v1${path}` with the caller's signal.
+    - On a 403, it reads `response.clone()`. When the envelope code isn't `forbidden` (csrf, or an empty or non-JSON body, as `checkAccess` treats it), it calls `token.refreshToken(rejected, signal)` once. With a new value it sends once more and returns that response. When the refresh returns null or throws (other than an abort, which it rethrows), it returns the original 403, which the proxy client maps to `organization` with the envelope's sentence.
+    - Every other response, 401 included, is returned as is for the proxy client to map. A fetch `TypeError` propagates, and the proxy client turns it into its network sentence.
+    - It doesn't use `createServedRequest`: that throws `SignedOutError` and `StoreStoppedError`, which the proxy client passes through as unexpected errors ("The assistant stopped on an unexpected error.").
+  - **Reading the workspace's assistant** (`readOrganization`):
+    - A 200 that passes `isOrganizationAssistant` is `ready`.
+    - A 401 fails with "Signed out. Sign in again to use the assistant."
+    - A 200 that isn't the shape, or isn't JSON, fails with "OpenStudio's server sent assistant settings it can't read. Reload the page."
+    - Anything else (other statuses, a `TypeError`) fails with "OpenStudio's server is not answering. Try again in a minute."
+    - The three sentences are the proxy client's own; import them if it exports them, otherwise keep them equal.
+  - **Models.** `organizationModels` maps `config.models` in server order to `ModelInfo { id, label, tested: PROVIDERS[provider].testedModels.includes(id), pricing, contextLength? }`, with `suggested: true` on `config.defaultModel`. When two providers list the same id, the first in server order wins, and `modelProvider` answers with its provider.
+  - **Restore** (`restore()` with `deps.organization`), in the existing epoch and signal:
+    1. `readOrganization`.
+    2. If it's ready, `enabled` and `models` isn't empty, and this tab hasn't chosen an own key for this host (see below), or the policy forbids own keys: connect on the workspace key and stop. It never reads the key vault on this path.
+       - The model is the tab's last organization choice if still listed, else `readOrganizationModel(host)` if listed, else `config.defaultModel.id`, else `''` (the existing "Choose a model to send").
+       - `activeClient = createProxyClient(modelProvider(config, model) ?? config.models[0].provider, transport)`.
+       - `connection = { state: 'connected', organization: true, key: { provider, label: '', remembered: false }, models, model }`.
+       - No `checkKey` or `listModels` call: the config just read is the check.
+       - Then it reads usage.
+    3. Otherwise it restores from the vault exactly as today.
+    - `view.organization` is set from what was read:
+      - `on`: enabled with models.
+      - `off`: `enabled: false`, notice "The assistant is turned off for this workspace. Ask an admin to turn it on."
+      - `noModels`: enabled with no models, notice "This workspace's assistant has no models yet. Ask an admin to add one."
+      - `unavailable`: the read failed, notice = its message, `ownKeys: true` and `rows: true` (policy unknown; both switches are advisory).
+  - **Own key only through Change provider, per tab.**
+    - A module-level `ownKeyHosts: Set<string>` (in memory, like `lastChoice`) records the hosts where this tab connected an own key.
+    - `connect()` adds `deps.organization.host` on success. `useOrganization()` and `forget()` remove it.
+    - Restore uses an own key on an `on` server only when the host is in the set and `config.ownKeys` is true.
+    - Keyed by host so test files that share the module don't leak into each other, and because the choice belongs to the server.
+  - **`useOrganization()`** removes the host, stops any reply and runs the organization path of restore. A failed read leaves the current connection and sets `connectError` to the read's message. The own key stays in the vault.
+  - **`forget()`** on an own connection works as today, then, when `view.organization.status === 'on'`, connects on the workspace key. On an organization connection it does nothing; the menu doesn't offer it there.
+  - **`chooseModel(id)`** on an organization connection:
+    - It writes `writeOrganizationModel(host, id)` and the tab choice instead of `writeModelChoice`.
+    - When the model's provider differs, it replaces `activeClient` with `createProxyClient(newProvider, transport)` and `key` with a new object for that provider.
+    - The existing conversation reset on a model switch stays. The server refuses messages from another provider, so a reset is required.
+  - **Rows.**
+    - When `view.organization?.rows === false`, every request sends no rows: `send`, `retry`, `suggestCharts`, `preview` and find data's turn messages use `sendRows && rows`.
+    - `view.sendRows` is that effective value, and `setSendRows` is ignored. The chart's own record keeps its value, so when the switch is back on, the chart's choice returns at the next restore.
+    - `SentPopover` gets `rowsBlocked`. The switch "Send rows for this chart" is disabled and off, and the caption reads "This workspace doesn't send rows to the assistant." The trigger reads "What is sent: no rows".
+    - `Composer` passes the prop. `AssistantPanel` passes `view.organization?.rows === false`. That is its only change.
+  - **Usage.**
+    - `readUsage` runs after an organization connect, and after every reply or suggestion on an organization connection settles (done, refused or failed).
+    - Failure leaves the last usage in place and logs `console.warn('Could not read assistant usage.', { status })` once per failure.
+    - A body that isn't `MemberUsage` (finite numbers, `limitUsd` number or null) counts as a failure.
+  - **`usageLines`** (S = `spentUsd`, L = `limitUsd`, T = `tokenCount(inputTokens + outputTokens)`, dollars as `$` + `toFixed(2)`):
+    - No limit: [`This week: $S`, `No weekly limit. T tokens. The week starts again Monday 00:00 UTC.`]
+    - S ≥ L: [`This week: $S of $L`, `T tokens this week.`, `You've used this week's assistant budget. It resets Monday 00:00 UTC.`]
+    - S ≥ 0.8 × L: [`This week: $S of $L`, `$<L − S> left, T tokens. Resets Monday 00:00 UTC.`]
+    - Otherwise: [`This week: $S of $L`, `T tokens. Resets Monday 00:00 UTC.`]
+    - `tokenCount`: under 1,000 the plain number (`303`); under 999,500 `Math.round(n / 1000)` + `k` (`110k`, `729k`); else millions to two decimals with trailing zeros dropped + `M` (`1.84M`, `2M`).
+  - **Provider menu** (`ProviderMenu`, organization connection):
+    - The heading `type-body-strong` reads "Assistant".
+    - A caption reads "Through <host>, on this workspace's key."
+    - Then one `type-caption text-muted` line per `usageLines` entry, when usage was read.
+    - Then the existing "This conversation: $x.xxx".
+    - "Change provider" shows only when `ownKeys`. There is no "Forget key".
+    - The own-key menu is unchanged.
+  - **Setup card** (`SetupCard`, reading `view.organization`):
+    - When `status !== 'on'` and the notice is set, the notice shows at the top of setup as a `Notice`.
+    - With `ownKeys` false, the card shows only that notice: no sign-in, paste or endpoint path, no remember control.
+    - In `change` intro while the connection is an own key and the status is `on`, a button "Use this workspace's assistant" sits under the "Change provider" heading and calls `session.useOrganization()`.
+    - Outside accounts mode the card is unchanged.
+  - **Refusals.** Nothing new in `assistant-copy.ts`: `providerErrorCopy`'s existing `organization` case returns the message as is, and `organization` stays out of `RETRYABLE_PROVIDER_ERRORS`, so those replies show no Retry. The vault's `discardRejectedKey` runs only on `auth`, which the proxy never yields (the server maps a provider `auth` to `organization`).
+
+- **Every user-visible sentence** (board = in the approved boards, version 1796752625-e2ad):
+  - "Assistant" (menu heading; board: the account menu's section)
+  - "Through <host>, on this workspace's key." (unconfirmed)
+  - "This week: $S of $L" / "This week: $S" (board)
+  - "T tokens. Resets Monday 00:00 UTC." (board)
+  - "$R left, T tokens. Resets Monday 00:00 UTC." (board text; the 80% point where "left" appears is unconfirmed)
+  - "No weekly limit. T tokens. The week starts again Monday 00:00 UTC." (board)
+  - "T tokens this week." (board)
+  - "You've used this week's assistant budget. It resets Monday 00:00 UTC." (board)
+  - "The assistant is turned off for this workspace. Ask an admin to turn it on." (board says the panel tells members it is "turned off for this workspace"; the second sentence is unconfirmed)
+  - "This workspace's assistant has no models yet. Ask an admin to add one." (unconfirmed)
+  - "Use this workspace's assistant" (button, unconfirmed)
+  - "This workspace doesn't send rows to the assistant." (unconfirmed)
+  - Reused as is, already shipped: "Signed out. Sign in again to use the assistant.", "OpenStudio's server is not answering. Try again in a minute.", "OpenStudio's server sent assistant settings it can't read. Reload the page.", "The connection to the server dropped."
+  - Server refusals shown as is, not drafted here:
+    - over limit, changed in this lane to the board's words: "You've used this week's assistant budget. It resets Monday 00:00 UTC." (`OverLimitError` in `apps/api/src/assistant-proxy/errors.ts` and the `over_limit` fallback in `apps/api/src/errors.ts`; the limit amount leaves the sentence, since the panel's usage line already shows it)
+    - too many turns: "You have two answers running. Wait for one to finish."
+    - off, changed in this lane to the board's words: "The assistant is turned off for this workspace. Ask an admin to turn it on." (`AssistantOffError`, the `assistant_off` fallback, and `OFF` in `packages/assistant/src/proxy-client.ts`)
+    - unlisted model: "This server doesn't offer <model>. Choose another model."
+    - unreadable key: "The server can't read its <Label> key. Ask an admin to enter it again."
+    - refused key: "<Label> refused this server's key. Ask an admin to check it."
+    - no credit: "<Label> declined the request: this server's account is out of credit. Ask an admin."
+    - stale page: "This page is out of date. Reload it and try again."
+
+- **Test cases** (`organization.browser.test.tsx`, each on `accountsServer({ as: 'member', provider: true })` then `renderStudio()`, so Bea opens the revenue sample on the server; seeding through `server.admin` as Ada):
+  - **Shared seed** (a local helper `enableAssistant(server, options)`):
+    1. Queue `/openrouter.ai/api/v1/key` with `{ status: 200, json: { data: { label: 'test' } } }`.
+    2. `PUT /admin/assistant/keys/openrouter { key: 'sk-or-v1-' + 'a'.repeat(64) }`. Expect 200 with label `••••aaaa`.
+    3. `PUT /admin/assistant/models` with:
+       - `{ provider: 'openrouter', id: 'deepseek/deepseek-v4.1-flash-1017', label: 'DeepSeek V4.1 Flash', pricing: { input: 0.2, output: 0.8 }, contextLength: 128000 }`
+       - `{ provider: 'openrouter', id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro', pricing: { input: 3, output: 15 }, contextLength: 256000 }`
+    4. `PUT /admin/assistant { enabled: true, sendRows, ownKeys, defaultModel, defaultWeeklyLimitUsd }`. Defaults: rows on, own keys on, default DeepSeek, no limit.
+    - Assert each seed answer's status. Bea's member id comes from Ada's `GET /admin/members`.
+  - **Frames:** a local `textFrames(text, promptTokens, completionTokens)` writes OpenAI chat chunks: a content delta, a `finish_reason: 'stop'` chunk, a usage chunk with `prompt_tokens` and `completion_tokens`, and `data: [DONE]`. Tool replies reuse `@openstudio/assistant/test/recordings/openai/session-set-title.json`'s two exchanges' frames unchanged: `text_set`, title "Assistant title", usage 125/18 and 155/5.
+
+  1. **Bea connects on the workspace key with the allowed models and prices.**
+     - Open the assistant.
+     - The composer's model control reads "Model: DeepSeek V4.1 Flash".
+     - No "Connect a provider", "Sign in with OpenRouter" or "Paste a key" in the panel, asserted after the composer is visible.
+     - The picker's options are exactly, in order, "Kimi K3.1 Pro" with "256K · $3 / $15", then "DeepSeek V4.1 Flash" with "128K · $0.20 / $0.80" (both tested, so Suggested, in OpenRouter's suggested order).
+     - `provider.requests()` is exactly the one key check.
+     - A fetch spy shows `GET /_studio/v1/assistant` and no request to `openrouter.ai`.
+  2. **A request on the workspace key edits the chart and shows this week's spend.**
+     - Queue the two set-title exchanges at `/openrouter.ai/api/v1/chat/completions`. Send "Retitle it".
+     - The chart's title becomes "Assistant title". The reply lists its change and the recording's final text.
+     - The fake's two chat requests carry `authorization: 'Bearer sk-or-v1-aaaa…'` (the whole key), `model: 'deepseek/deepseek-v4.1-flash-1017'`, `stream: true`, and no `cookie` header.
+     - The fetch spy shows exactly two `POST /_studio/v1/assistant/turn` with body `provider: 'openrouter'`, and nothing to `openrouter.ai`.
+     - The provider menu's full text, in order: "Assistant", "Through 127.0.0.1:<port>, on this workspace's key.", "This week: $0.00", "No weekly limit. 303 tokens. The week starts again Monday 00:00 UTC.", "This conversation: $0.000", and the one button "Change provider".
+  3. **The weekly limit: near, then reached, and the refusal shows as is.**
+     - Seed default Kimi and a default limit of 0.5. Queue `textFrames('Revenue rose each year.', 100000, 10000)`. Send. The cost is $0.45.
+     - The menu reads "This week: $0.45 of $0.50" and "$0.05 left, 110k tokens. Resets Monday 00:00 UTC."
+     - Ada sets Bea's limit to 0.4 (`PUT /admin/assistant/limits/<bea>`). Send again.
+     - The reply ends with exactly "You've reached your weekly assistant limit of $0.40. It resets Monday at 00:00 UTC.", with no Retry, and the fake received no second chat request.
+     - The menu now reads "This week: $0.45 of $0.40", "110k tokens this week." and "You've used this week's assistant budget. It resets Monday 00:00 UTC." This is the transition from the near state.
+  4. **Organization refusals mid-session show as is and keep the connection.**
+     - The fake answers a chat request 401 `{ error: { message: 'No auth credentials found' } }`. The reply ends "OpenRouter refused this server's key. Ask an admin to check it." with no Retry. The composer stays enabled and no setup card shows.
+     - Then Ada turns the assistant off. The next send ends "The assistant is turned off on this server. Ask an admin to turn it on."
+     - Neither changes the key vault: `keyLines()` is `[]` before and after.
+  5. **Two answers already running.**
+     - Queue two held responses. Start two turns directly with `server.request('/assistant/turn', { method: 'POST', … })` on abort controllers aborted in `onTestFinished`, and wait until the fake holds both.
+     - The panel's send ends "You have two answers running. Wait for one to finish."
+  6. **Stop on the workspace key.** Queue one held stream with a first text delta. Send, wait for the delta, press Stop. The reply ends with the stopped sentence, and `provider.requests()` shows that chat request `hungUp: true` (polled).
+  7. **Rows follow the workspace switch.**
+     - Rows allowed: turn "Send rows for this chart" on, send, and the chat request's messages contain a value from the revenue sample's first row. That is the positive control.
+     - Close the assistant. Ada sets `sendRows: false`. Reopen.
+     - The trigger reads "What is sent: no rows". In its dialog the switch is disabled and unchecked, with the caption "This workspace doesn't send rows to the assistant."
+     - A send's messages don't contain that value; scope the check to the last request's user message.
+     - Close. Ada sets `sendRows: true`. Reopen. The trigger reads "What is sent: rows" again, which is the chart's own choice coming back.
+  8. **Own key only through Change provider, for this tab.**
+     - Spy `fetch` for `http://localhost:11434/` (models list and a text reply), passing everything else through.
+     - From the workspace connection, go through Change provider, "Use an endpoint" and Connect. The menu shows the existing custom-endpoint lines.
+     - A send goes to `localhost:11434`, and the fake gets no chat request.
+     - Close and reopen the assistant. It is still the own endpoint, because the tab chose it.
+     - Change provider, then "Use this workspace's assistant". The menu heading is "Assistant".
+     - Close and reopen. It is still the workspace key.
+  9. **Choosing a model from another provider switches the proxy client.**
+     - Also seed an Anthropic key: queue `/api.anthropic.com/v1/models` with `{ data: [], has_more: false, first_id: null, last_id: null }`, then `PUT keys/anthropic`. Add `{ provider: 'anthropic', id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', pricing: { input: 3, output: 15 }, contextLength: 200000 }`.
+     - Bea picks Claude Sonnet 5.5. Queue `/api.anthropic.com/v1/messages` with 529 `{ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }`. Send.
+     - The reply ends "Anthropic is not answering right now. Try again in a minute, or choose another model."
+     - The fake's last request is `/api.anthropic.com/v1/messages` with `x-api-key` the Anthropic key and `model: 'claude-sonnet-5-5'`.
+     - The browser's turn body has `provider: 'anthropic'`.
+  10. **A remembered own key doesn't replace the workspace key at restore.**
+      - Before `renderStudio`, `keepKey('custom', '', { remember: true, baseUrl: 'http://localhost:11434/v1', hostname: location.hostname })`. That's the product API, standing in for a key remembered on an earlier page load, which Vitest can't reload.
+      - Spy `fetch` for `localhost:11434`. Open the assistant. The menu heading is "Assistant", and the spy received no request.
+  11. **Members may not use their own key.**
+      - Seed `ownKeys: false`. The menu holds no buttons at all (no "Change provider", no "Forget key"), asserted after "Assistant" shows.
+      - Then Ada turns the assistant off. Close and reopen. The panel shows "The assistant is turned off for this workspace. Ask an admin to turn it on." Asserted after that notice shows, "Sign in with OpenRouter", "Paste a key" and "Use an endpoint" are absent in the panel.
+  12. **Off with own keys allowed keeps today's setup.** A fresh server (assistant never turned on) shows today's first-run setup ("Ask for a change in plain words", "Sign in with OpenRouter") and no organization notice.
+  13. **A stale page value refreshes once** (transport alone over `(await openStore()).token`, no editor mounted, as `accounts-server.browser.test.tsx` does it):
+      - Queue a text reply. Sign Bea out and in again (`server.signOut`, `server.signIn`).
+      - `transport.post('/assistant/turn', body)` answers 200, and a fetch spy shows exactly `[POST /_studio/v1/assistant/turn 403, ./ 200, POST /_studio/v1/assistant/turn 200]`.
+      - `transport.get('/assistant')` carries `X-OpenStudio-Token` equal to the fresh value.
+      - In the editor: signed out, a send ends "Signed out. Sign in again to use the assistant."
+  - **Unit cases** in `organization.ts`'s neighbor `organization.test.ts` (web-node, pure): `usageLines` for all four branches and the exact boundary values (S = 0.8 L, S = L); `tokenCount` at 999, 1,000, 999,499, 999,500, 1,840,000 and 2,000,000; `organizationModels` with a duplicate id across providers.
+  - **Watch each fail once:** for each case, name in the handback which mutation below made it fail.
+
+- **Entry points:**
+  - `restore`, `connect`, `forget`, `useOrganization`, `chooseModel`, `send`, `retry`, `suggestCharts`, `preview` and find data's turn on an organization connection.
+  - `createOrganizationTransport`'s `get`, `post` and `usage`.
+  - The provider menu, the setup card, the Sent popover.
+  - `accountsServer({ provider: true })` and the new commands.
+
+- **Invalid inputs:**
+  - `GET /assistant` that isn't JSON, a wrong shape (for example `models` not an array), a 500, or a 401: the matching notice. Own-key setup stays available, because the policy is unknown.
+  - `GET /me/assistant-usage` with a missing field or a string number: no usage lines, one warn, no throw.
+  - A stored organization model id no longer listed: the default, else `''`.
+  - A refresh that returns null or throws: the original 403's sentence. An abort during refresh: rethrown.
+  - A chart switch while the config read is pending: the old read is dropped (epoch), with no state change.
+  - The same model id under two providers: the first in server order.
+  - A redirect entry started without `OPENSTUDIO_TEST_PROVIDER_URL`: it refuses to start.
+
+- **Mutations the tests must catch:**
+  - Restore reads the vault before the workspace (case 10).
+  - The own-key choice is kept in localStorage or not keyed by host (case 8, last reopen).
+  - Own keys allowed while `ownKeys` is false: Change provider or Forget key shows (case 11).
+  - Rows sent while the workspace switch is off, or the chart's record overwritten (case 7).
+  - The transport omits `X-OpenStudio-Token` on GET (case 1 fails at routing), refreshes on `forbidden`, refreshes twice, or doesn't refresh (case 13).
+  - Organization errors passed through provider copy ("OpenRouter no longer accepts this key…") or made retryable (cases 3, 4).
+  - The proxy client built for the default model's provider instead of the chosen model's (case 9).
+  - Usage not re-read after a reply (case 3's second menu), or the 80% and limit boundaries off by one (unit cases).
+  - The browser calls the provider directly on the workspace path (case 2's traffic).
+  - The abort signal not passed to fetch (case 6).
+
+- **Decisions already made:**
+  - The orchestrator's five above.
+  - Made in this brief:
+    - The transport is written in `organization.ts`, not on `createServedRequest`, for the error reason given.
+    - An organization connection reuses `Connection` with `organization: true` and a synthesized `key`.
+    - Model choice is remembered per host.
+    - Off with own keys allowed shows today's setup with no notice, so a server that never turned the assistant on behaves as today (unconfirmed with the user).
+    - "Send sample rows" off applies to own-key requests on that server too, because it is about the member's data, not the key.
+    - The policy is read when the panel restores, not before every send; the server enforces off, models and limits on every turn anyway.
+
+- **Out of scope:**
+  - The account menu's usage section (phase 9; it can reuse `usageLines`) and the admin Assistant page.
+  - Contextual "ask the assistant" shortcuts (`key-present.ts`, publish checks): they still key off a browser key, so they stay hidden on the workspace key until the panel has been opened. This needs a follow-up.
+  - Server copy beyond the over-limit and off sentences.
+  - `assistant-copy.ts`'s network wording for a proxy failure ("<Provider> is not answering" when OpenStudio's server is the one not answering). This needs a follow-up.
+  - Organization custom endpoints.
+  - Live policy changes without reopening the panel.
+
+- **Done when:**
+  - `bun run test -- --project web-browser src/assistant/organization.browser.test.tsx src/assistant/setup-card.browser.test.tsx src/assistant/assistant-panel.browser.test.tsx src/assistant/assistant-session.browser.test.tsx src/assistant/one-composer.browser.test.tsx src/assistant/no-auto-run.browser.test.tsx src/assistant/new-chart-suggest.browser.test.tsx src/assistant/find-data-setup.browser.test.tsx src/assistant/model-picker.browser.test.tsx src/assistant/keys src/steps/publish/fix-with-assistant.browser.test.tsx src/test/accounts-server.browser.test.tsx src/themes/server-themes.browser.test.tsx --maxWorkers=4` passes
+  - `bun run test -- --project web-node src/assistant/organization.test.ts src/test/workspace-boundary.test.ts --maxWorkers=4` passes
+  - `bun run test -- --project assistant packages/assistant/src/proxy-client packages/assistant/src/proxy-wire --maxWorkers=4` passes
+  - `bun test apps/api/src/errors.test.ts apps/api/tests/assistant-proxy` passes, asserting the two new sentences whole
+  - `bun run typecheck` and `bun run lint` pass
+
+- **Review:** phase.
 
 ## Log
 
