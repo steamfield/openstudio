@@ -1,6 +1,7 @@
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
 import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
+import type { GeographyRef } from '../geography/types';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
@@ -101,8 +102,8 @@ export interface StudioProjectV2 {
   sourceReading?: SourceReading;
   /** RFC 10: the theme this chart follows and its dark mode; the snapshot is `spec.theme`. */
   theme?: ChartTheme;
-  /** RFC 08 geography reference. */
-  geography?: Reserved;
+  /** RFC 08: which boundaries a map draws and how its rows match them. */
+  geography?: GeographyRef;
   /** RFC 14 linked source. */
   linkedSource?: Reserved;
   /** Where the source rows came from, when the assistant fetched them from OpenData. */

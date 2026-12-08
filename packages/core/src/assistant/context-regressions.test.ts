@@ -135,7 +135,7 @@ it('clones map settings and summarizes primary and detail geometry without chang
     !('type' in project.spec) ||
     project.spec.type !== 'map' ||
     !project.spec.chrome ||
-    !project.spec.points
+    !project.spec.points?.longitude
   )
     throw new Error('Expected map');
   project.spec.chrome.title = 'Changed later';
