@@ -1,3 +1,4 @@
+/** Verifies the complete copy for each store location. */
 import { expect, it } from 'vitest';
 import { storeWords } from './store-words';
 
@@ -81,4 +82,31 @@ it('supplies every folder sentence with the chart folder path', () => {
   };
   expect(allWords({ kind: 'folder', path: '/Users/a/OpenStudio' })).toEqual(expected);
   expect(allWords({ kind: 'folder', path: '/Users/a/OpenStudio/' })).toEqual(expected);
+});
+
+it('supplies every server sentence with the public host', () => {
+  expect(allWords({ kind: 'server', host: 'studio.example.org' })).toEqual({
+    stored: 'Stored on studio.example.org.',
+    notSaved: 'Your changes are not saved to studio.example.org',
+    full: 'studio.example.org is out of disk space',
+    conflict: 'This chart was changed by someone else.',
+    deleted: 'This chart was deleted or moved on studio.example.org.',
+    saveFailed:
+      'OpenStudio could not save the chart to studio.example.org. Try again, or download the project.',
+    libraryFailed: 'OpenStudio could not complete the request. Try again, or reload the page.',
+    libraryStopped: 'studio.example.org is not answering. Try again in a moment.',
+    libraryFull: 'studio.example.org is out of disk space; download a project or delete charts.',
+    libraryConflict: 'This chart changed on the server. Refresh the list and try again.',
+    libraryMissing: 'This chart is no longer on the server. Refresh the list.',
+    missing: 'That chart is not on the server.',
+    recovery:
+      'Download the saved chart from the server, or start a separate chart from an example.',
+    recoveryMissing: 'No saved chart is available on the server.',
+    dataPrivacy: 'Your data stays on studio.example.org.',
+    ...notices,
+    stopped: {
+      title: 'studio.example.org is not answering',
+      body: 'Your edits are kept in this tab and save when it answers.',
+    },
+  });
 });

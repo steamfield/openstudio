@@ -1,3 +1,5 @@
+import { served } from '@openstudio/library/location';
+/** Coordinates the application routes and chart presence. */
 import { useEffect, useRef, useState } from 'react';
 import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
@@ -73,7 +75,7 @@ function FolderPresence({ route }: { route: AppRoute }) {
   latestRoute.current = route;
   const presence = useRef<ReturnType<typeof startPresence> | null>(null);
   useEffect(() => {
-    if (library.location.kind !== 'folder' || !library.token) return;
+    if (!served(library.location) || !library.token) return;
     let active = true;
     let latestOpen = 0;
     const stopFolder = onFolderChanged(() => {

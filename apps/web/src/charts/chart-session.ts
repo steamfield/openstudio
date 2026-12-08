@@ -6,12 +6,13 @@ import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
+  ForbiddenError,
   StaleWriteError,
   StoreFolderChangedError,
   StoreFullError,
   StoreStoppedError,
 } from '@openstudio/library/errors';
-import type { StoreLocation } from '@openstudio/library/location';
+import { type StoreLocation, served } from '@openstudio/library/location';
 import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
@@ -67,7 +68,8 @@ export interface ChartSession {
 function saveFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof ProjectFormatError ||
     error instanceof ImportRefusedError ||
-    error instanceof StoreFolderChangedError
+    error instanceof StoreFolderChangedError ||
+    error instanceof ForbiddenError
     ? error.message
     : storeWords(location).saveFailed;
 }
@@ -80,10 +82,11 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   }
   if (error instanceof StoreFullError)
     return { status: 'full', message: storeWords(location).full };
-  if (error instanceof StoreStoppedError && location.kind === 'folder')
+  if (error instanceof StoreStoppedError && served(location))
     return { status: 'stopped', message: error.message };
   if (
     !(
+      error instanceof ForbiddenError ||
       error instanceof StoreFolderChangedError ||
       error instanceof ProjectFormatError ||
       error instanceof ImportRefusedError
@@ -115,7 +118,7 @@ async function readLiveMeta(
     return { failure: storeWords(location).deleted };
   const readable = readChart(record);
   return readable.status === 'ready' ||
-    (overwrite && location.kind === 'folder' && readable.status === 'damaged')
+    (overwrite && served(location) && readable.status === 'damaged')
     ? { meta: record.meta, holdsAssistant: record.assistant != null }
     : { failure: readable.reason };
 }
@@ -311,7 +314,7 @@ export function createChartSession(
     id,
     location,
     followChanges(nextObserver) {
-      if (location.kind !== 'folder') return () => {};
+      if (!served(location)) return () => {};
       observer = nextObserver;
       const unsubscribe = onLibraryChange((changedId, changedRevision, change) => {
         if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;

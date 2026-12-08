@@ -1,3 +1,4 @@
+/** Verifies local and cross-tab library notifications. */
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   announceChartWrite,
@@ -121,13 +122,14 @@ it('a refused local listener cannot turn a landed write into a failure or stop o
   expect(received).toEqual([{ id: 'chart-1', revision: 2 }]);
 });
 
-it('folder writes stay local while browser writes and stream events are broadcast once', async () => {
+it('server and folder writes stay local while browser writes and stream events are broadcast once', async () => {
   const messages: unknown[] = [];
   const local: unknown[] = [];
   const channel = new BroadcastChannel(LIBRARY_CHANNEL);
   onTestFinished(() => channel.close());
   channel.addEventListener('message', ({ data }) => messages.push(data));
   onTestFinished(onLibraryChange((id, revision) => local.push({ id, revision })));
+  announceChartWrite('server-chart', 1, { kind: 'server', host: 'studio.example.org' });
   announceChartWrite('folder-chart', 2, { kind: 'folder', path: '/charts' });
   announceChartWrite('browser-chart', 3, { kind: 'browser' });
   announceLibraryChange('folder-chart', 2);
@@ -138,6 +140,7 @@ it('folder writes stay local while browser writes and stream events are broadcas
     ]),
   );
   expect(local).toEqual([
+    { id: 'server-chart', revision: 1 },
     { id: 'folder-chart', revision: 2 },
     { id: 'browser-chart', revision: 3 },
     { id: 'folder-chart', revision: 2 },

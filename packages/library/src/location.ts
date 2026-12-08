@@ -1,3 +1,4 @@
+/** Identifies browser, folder and accounts-mode chart stores from the page tag. */
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
 /**
@@ -11,6 +12,7 @@ export interface ServerTag {
   mode?: 'accounts';
 }
 
+/** The location where the chart library persists its projects. */
 export type StoreLocation =
   | { kind: 'browser' }
   | { kind: 'folder'; path: string }
@@ -48,8 +50,14 @@ export function readServerTag(content: string | null): ServerTag | null {
     typeof value.token !== 'string' ||
     !value.token ||
     typeof value.folder !== 'string' ||
-    typeof value.version !== 'string'
+    typeof value.version !== 'string' ||
+    (value.mode !== undefined && value.mode !== 'accounts')
   )
     return null;
-  return { token: value.token, folder: value.folder, version: value.version };
+  return {
+    token: value.token,
+    folder: value.folder,
+    version: value.version,
+    ...(value.mode === 'accounts' ? { mode: value.mode } : {}),
+  };
 }
