@@ -7,6 +7,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import type { Attribution } from '../attribution/attribution';
 import type { Logger } from '../logging';
 import type { AppEnv } from '../router';
 import type { RouteStore } from '../routes/charts';
@@ -17,6 +18,7 @@ import { MCP_TOOLS } from './tools';
 /** Shared server dependencies with presence lookups scoped at request time. */
 export interface McpDeps {
   store: RouteStore;
+  attribution?: Attribution;
   token: string | null;
   logger: Logger;
   now(): number;
@@ -119,6 +121,8 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
     const member = c.get('member')?.id ?? null;
     const context: ToolContext = {
       ...deps,
+      store:
+        deps.attribution && member ? deps.attribution.storeFor(deps.store, member) : deps.store,
       member,
       openChart: () => deps.openChart(member),
       requestOpen: (id) => deps.requestOpen(member, id),

@@ -216,12 +216,12 @@ test('an agent opens a chart only in its member streams even with the same tab i
   );
   expect([owner.events, other.events]).toEqual([
     [
-      { id: 'agent-chart', revision: 1 },
+      { id: 'agent-chart', revision: 1, editor: { id: f.ada.member.id, name: f.ada.member.name } },
       { type: 'open', id: 'agent-chart', tab: 'same-tab' },
       { id: 'marker', revision: 1 },
     ],
     [
-      { id: 'agent-chart', revision: 1 },
+      { id: 'agent-chart', revision: 1, editor: { id: f.ada.member.id, name: f.ada.member.name } },
       { id: 'marker', revision: 1 },
     ],
   ]);

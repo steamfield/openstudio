@@ -25,6 +25,7 @@ import { defaultThemeId, setDefaultThemeId } from './accounts/workspace-settings
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createKeyring } from './assistant-proxy/keyring';
+import { createAttribution } from './attribution/attribution';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
@@ -659,6 +660,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site) {
       db = openAccountsDatabase(folder);
+      createAttribution(db, { logger }).prune(
+        new Set((await store.list({ includeDeleted: true })).map(({ id }) => id)),
+      );
       accounts = await accountsDependencies(db, site, args.accounts.secret, folder);
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
@@ -728,6 +732,12 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const dailyPurge = setInterval(() => {
       activeStore
         .purge(Date.now() - RETENTION_MS)
+        .then(async () => {
+          if (accounts)
+            createAttribution(accounts.db, { logger }).prune(
+              new Set((await activeStore.list({ includeDeleted: true })).map(({ id }) => id)),
+            );
+        })
         .catch((error: unknown) => logFailure(error, 'purge failed'));
       activeThemes?.sweep().catch((error: unknown) => logFailure(error, 'theme sweep failed'));
       void warnDiskSpace(folder, logger);

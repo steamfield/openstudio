@@ -42,6 +42,10 @@ export type FileStore = ChartStore & {
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
     options?: PutOptions,
   ): Promise<ChartMeta>;
+  /** Reads a chart, optionally leaving the shared assistant sidecar unopened.
+   * @throws Filesystem errors when the chart cannot be read.
+   */
+  get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
@@ -143,10 +147,20 @@ class DiskStore implements FileStore {
     return () => this.listeners.delete(listener);
   }
 
-  private emit(id: string, revision: number, origin?: PutOptions['origin']): void {
+  private emit(
+    id: string,
+    revision: number,
+    origin?: PutOptions['origin'],
+    editor?: PutOptions['editor'],
+  ): void {
     for (const listener of this.listeners) {
       try {
-        listener({ id, revision, ...(origin === undefined ? {} : { change: origin }) });
+        listener({
+          id,
+          revision,
+          ...(origin === undefined ? {} : { change: origin }),
+          ...(editor === undefined ? {} : { editor }),
+        });
       } catch (error) {
         this.logger.error(
           {
@@ -484,12 +498,12 @@ class DiskStore implements FileStore {
     return this.queued(id, () => this.refresh(id));
   }
 
-  get(id: string): Promise<ChartRecord | null> {
+  get(id: string, options?: { assistant: false }): Promise<ChartRecord | null> {
     if (!isChartId(id)) return Promise.resolve(null);
-    if (this.drains.length) return this.heldRead(() => this.heldRecord(id));
+    if (this.drains.length) return this.heldRead(() => this.heldRecord(id, options));
     return this.queued(id, async () => {
       try {
-        return await this.readRecord(id);
+        return await this.readRecord(id, false, options);
       } catch (error) {
         if (hasCode(error, 'ENOENT')) return this.forget(id);
         throw error;
@@ -508,31 +522,44 @@ class DiskStore implements FileStore {
   /** Reads the stable held chart without refreshing the index.
    * @throws Filesystem errors when reading fails.
    */
-  private async heldRecord(id: string): Promise<ChartRecord | null> {
+  private async heldRecord(
+    id: string,
+    options?: { assistant: false },
+  ): Promise<ChartRecord | null> {
     const meta = this.meta(id);
     if (!meta) return null;
     const body = await readProjectText(this.path(id, meta.deletedAt !== undefined), this.fs);
     if (body === null) return null;
-    const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
+    const assistant =
+      options?.assistant === false
+        ? undefined
+        : await readAssistant(this.folder, id, this.fs, this.logger);
     return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
   }
 
-  private async readRecord(id: string, force = false): Promise<ChartRecord | null> {
+  private async readRecord(
+    id: string,
+    force = false,
+    options?: { assistant: false },
+  ): Promise<ChartRecord | null> {
     const meta = await this.refresh(id, force);
     if (!meta) return null;
     const path = await this.exactPath(id, meta.deletedAt !== undefined);
     if (!path) return null;
     const body = await readProjectText(path, this.fs);
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
-      const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
+      const assistant =
+        options?.assistant === false
+          ? undefined
+          : await readAssistant(this.folder, id, this.fs, this.logger);
       return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
     }
-    return force ? null : this.readRecord(id, true);
+    return force ? null : this.readRecord(id, true, options);
   }
 
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    { expectedRevision, origin }: PutOptions = {},
+    { expectedRevision, origin, editor }: PutOptions = {},
   ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
@@ -558,7 +585,8 @@ class DiskStore implements FileStore {
       };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      return this.writeRecord(meta, body, previous ? assistant : (assistant ?? null), origin);
+      const sidecar = previous ? assistant : (assistant ?? null);
+      return this.writeRecord(meta, body, sidecar, { origin, editor });
     });
   }
 
@@ -566,10 +594,11 @@ class DiskStore implements FileStore {
     meta: ChartMeta,
     body: string,
     assistant?: AssistantRecord | null,
-    origin?: PutOptions['origin'],
+    { origin, editor }: Pick<PutOptions, 'origin' | 'editor'> = {},
   ): Promise<ChartMeta> {
     const { id } = meta;
-    if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
+    if (assistant !== undefined && editor === undefined)
+      await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
     const { thumbnail, ...indexedMeta } = meta;
@@ -585,7 +614,7 @@ class DiskStore implements FileStore {
       thumbnail,
     );
     this.removedRevisions.delete(id);
-    this.emit(id, meta.revision, origin);
+    this.emit(id, meta.revision, origin, editor);
     return this.meta(id) ?? meta;
   }
 
