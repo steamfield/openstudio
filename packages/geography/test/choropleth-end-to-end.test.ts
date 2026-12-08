@@ -99,7 +99,25 @@ it('attaches US states to a State, Rate choropleth, draws every state and reopen
   );
   expect(validateSpec(attached.spec).errors).toEqual([]);
   const layout = compileGeoMap(attached.spec, { width: 640, height: 360 });
-  expect(layout.warnings.filter((warning) => /UNMATCHED|KEYS/.test(warning.code))).toEqual([]);
+  // Every table row matched. The five territories have no row and albersUsa cannot project them,
+  // and those two warnings are all the engine reports.
+  expect(
+    layout.warnings.map((warning) => ({ code: warning.code, context: warning.context })),
+  ).toEqual([
+    { code: 'UNMATCHED_FEATURES', context: { count: 5 } },
+    {
+      code: 'NULL_PROJECTION',
+      context: {
+        features: [
+          'American Samoa',
+          'Guam',
+          'Commonwealth of the Northern Mariana Islands',
+          'Puerto Rico',
+          'United States Virgin Islands',
+        ],
+      },
+    },
+  ]);
   expect(
     layout.features
       .filter((feature) => !feature.noData)

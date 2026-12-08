@@ -107,7 +107,7 @@ function featureWithId(loaded: LoadedGeography, id: string): Feature {
 }
 
 describe('loadGeography us-states', () => {
-  it('loads the 56 states, DC and territories drawn with albersUsa and a Puerto Rico inset', async () => {
+  it('loads the 56 states, DC and territories drawn with albersUsa and no inset', async () => {
     const loaded = await loadGeography('us-states');
     const { features, idField, ...settings } = loaded.geo;
 
@@ -118,19 +118,9 @@ describe('loadGeography us-states', () => {
     ).toEqual(US_STATE_IDS);
     expect(features).toBeDefined();
     expect(idField ?? 'id').toBe('id');
-    expect(settings).toEqual({
+    expect(settings).toStrictEqual({
       objectKey: 'states',
       projection: 'albersUsa',
-      insets: [
-        {
-          id: 'pr',
-          label: 'Puerto Rico',
-          featureIds: ['72'],
-          placement: 'bottom-right',
-          width: 120,
-          projection: 'mercator',
-        },
-      ],
     });
     expect(loaded.id).toBe('us-states');
     expect(loaded.name).toBe(GEOGRAPHIES.find((entry) => entry.id === 'us-states')?.name);
