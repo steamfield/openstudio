@@ -18,6 +18,7 @@ import { setLocalWritesBlocked } from './local-write-permissions';
 
 const servers = new Map<string, LocalServer>();
 const routes = new Map<string, LocalServer>();
+const pageRequests = new WeakSet<object>();
 const sessions = new Map<string, Map<string, AccountSession[]>>();
 
 function cookiePrefix(server: LocalServer) {
@@ -228,13 +229,31 @@ export const localServerCommands = {
   >,
 };
 
+/** Routes the session tag in a proxied accounts page to the server that rendered it. */
+function registerPageTag(response: NodeJS.ReadableStream, server: LocalServer) {
+  let page = '';
+  response.on('data', (chunk: Buffer) => {
+    page += chunk.toString('utf8');
+  });
+  response.on('end', () => {
+    const content = page.match(/<meta name="openstudio-server" content="([^"]*)">/)?.[1];
+    const tag: ServerTag | null = content ? JSON.parse(content.replace(/&quot;/g, '"')) : null;
+    if (tag?.mode === 'accounts') routes.set(tag.token, server);
+  });
+}
+
 /** Selects each request by key or session tag and isolates the browser jar's accounts cookies. */
 export const localServerProxy: ProxyOptions = {
   target: 'http://127.0.0.1',
   configure(proxy) {
     proxy.on('proxyRes', (response, request) => {
       const token = request.headers['x-openstudio-token'];
-      const server = typeof token === 'string' ? routes.get(token) : undefined;
+      const server =
+        typeof token === 'string' ? (routes.get(token) ?? servers.get(token)) : undefined;
+      // A CSRF refresh reads a new tag from the page; route that tag to the same server. The
+      // body is read here as it streams to the browser, which can only send the new tag after it
+      // has received the whole page.
+      if (server?.accounts && pageRequests.has(request)) registerPageTag(response, server);
       if (server?.accounts && response.headers['set-cookie'])
         response.headers['set-cookie'] = response.headers['set-cookie'].map((cookie) =>
           cookie.replace(/^([^=]+)=/, `${cookiePrefix(server)}$1=`),
@@ -259,7 +278,10 @@ export const localServerProxy: ProxyOptions = {
           .filter((cookie) => cookie.startsWith(cookiePrefix(server)))
           .map((cookie) => cookie.slice(cookiePrefix(server).length))
           .join('; ');
-        if (request.url?.startsWith('/_studio/__accounts-page')) request.url = '/index.html';
+        if (request.url?.startsWith('/_studio/__accounts-page')) {
+          pageRequests.add(request);
+          request.url = '/index.html';
+        }
       }
       request.headers.origin = server.origin;
       request.headers.host = new URL(server.origin).host;
