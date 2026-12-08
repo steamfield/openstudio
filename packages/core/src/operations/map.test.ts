@@ -1,0 +1,597 @@
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { attachGeography } from '../geography/attach';
+import { readColorScale } from '../geography/color-scale';
+import {
+  choroplethProject,
+  LOADED_SETS,
+  STATE_ROWS,
+  US_COUNTIES,
+  WORLD_COUNTRIES,
+} from '../geography/fixtures/map-geographies';
+import { needsGeography } from '../geography/reference';
+import type { GeographyLookup, GeographyRef } from '../geography/types';
+import { newProject, parseProject, type StudioProject, serializeProject } from '../project';
+import { mapOf } from '../spec-kind';
+import { applyOperation } from './apply';
+import type { OperationName, OperationResult } from './types';
+
+const NO_SETS: GeographyLookup = () => undefined;
+
+/** The keys `STATE_ROWS` get from the five-state set: Washington DC and Puerto Rico match nothing. */
+const STATE_KEYS = ['01', '06', '13', '48', null, null];
+
+function run(
+  project: StudioProject,
+  name: OperationName,
+  input: unknown,
+  geography: GeographyLookup = LOADED_SETS,
+): OperationResult {
+  return applyOperation(project, { name, input }, { now: () => 0, newId: () => 'id', geography });
+}
+
+/** The project and label of an operation that must apply. */
+function applied(
+  project: StudioProject,
+  name: OperationName,
+  input: unknown,
+  geography?: GeographyLookup,
+): { project: StudioProject; label: string } {
+  const result = run(project, name, input, geography);
+  if (!result.ok) throw new Error(`${name} did not apply: ${result.message}`);
+  return result;
+}
+
+function regionKeys(project: StudioProject): unknown[] {
+  return (project.spec.data as DataRow[]).map((row) => row['Region id']);
+}
+
+function scaleOf(project: StudioProject) {
+  const map = mapOf(project.spec);
+  if (!map) throw new Error('Expected a map.');
+  return map.encoding.color?.scale;
+}
+
+/** A scale split into its color range and everything else, so the rest can be compared whole. */
+function splitRange(scale: ReturnType<typeof scaleOf>) {
+  const { range, ...rest } = scale ?? {};
+  return { rest, range };
+}
+
+function rejectedAs(result: OperationResult, reason: 'refused' | 'input') {
+  expect(result).toMatchObject({ ok: false, reason });
+}
+
+/** A refusal whose sentence the plan does not fix: it must refuse or reject the input, nothing more. */
+function rejected(result: OperationResult) {
+  expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/^(input|refused)$/) });
+}
+
+/** The project as a reader's library holds it: saved without boundaries, opened without them. */
+function unattached(project: StudioProject): StudioProject {
+  const reopened = parseProject(serializeProject(project));
+  expect(needsGeography(reopened)).toBe(
+    project.geography?.source.kind === 'bundled' ? project.geography.source.id : undefined,
+  );
+  return reopened;
+}
+
+const companyRows: DataRow[] = [
+  { Company: 'Acme', Country: 'France', Rate: 3.1 },
+  { Company: 'Globex', Country: 'Germany', Rate: 4.2 },
+  { Company: 'Initech', Country: 'Atlantis', Rate: 1.5 },
+  { Company: 'Umbrella', Country: 'Japan', Rate: 2.2 },
+];
+
+describe('map.setGeography', () => {
+  it('moves to another loaded set, keeps the value column and scale, picks match columns again and drops assign and ignore', () => {
+    const before = choroplethProject({
+      rows: companyRows,
+      match: { columns: ['Company'], assign: { Acme: '01' }, ignore: ['Globex'] },
+      scale: { type: 'quantize', scheme: 'green' },
+    });
+    expect(regionKeys(before)).toEqual(['01', null, null, null]);
+
+    const result = run(before, 'map.setGeography', { id: 'world-countries' });
+
+    const geography: GeographyRef = {
+      source: { kind: 'bundled', id: 'world-countries' },
+      match: { columns: ['Country'] },
+    };
+    expect(result).toEqual({
+      ok: true,
+      label: 'Change the map to World countries',
+      project: attachGeography({ ...before, geography }, WORLD_COUNTRIES),
+    });
+    if (!result.ok) return;
+    expect(regionKeys(result.project)).toEqual(['250', '276', null, '392']);
+    expect(result.project.spec.data).toEqual([
+      { Company: 'Acme', Country: 'France', Rate: 3.1, 'Region id': '250' },
+      { Company: 'Globex', Country: 'Germany', Rate: 4.2, 'Region id': '276' },
+      { Company: 'Initech', Country: 'Atlantis', Rate: 1.5, 'Region id': null },
+      { Company: 'Umbrella', Country: 'Japan', Rate: 2.2, 'Region id': '392' },
+    ]);
+    expect(mapOf(result.project.spec)?.encoding).toEqual(mapOf(before.spec)?.encoding);
+    expect(result.project.geography).toEqual(geography);
+  });
+
+  it('gives keys to rows that matched nothing under the old set when the new set fits them', () => {
+    const before = choroplethProject({ set: WORLD_COUNTRIES });
+    expect(regionKeys(before)).toEqual([null, null, null, null, null, null]);
+
+    const result = applied(before, 'map.setGeography', { id: 'us-states' });
+
+    expect(result.label).toBe('Change the map to US states');
+    expect(regionKeys(result.project)).toEqual(STATE_KEYS);
+    expect(result.project.geography).toEqual({
+      source: { kind: 'bundled', id: 'us-states' },
+      match: { columns: ['State'] },
+    });
+  });
+
+  it('refuses a set the context has not loaded, naming the boundaries', () => {
+    const before = choroplethProject({ set: WORLD_COUNTRIES });
+    expect(run(before, 'map.setGeography', { id: 'us-states' }, NO_SETS)).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: "Load the map's boundaries first.",
+    });
+  });
+
+  it('refuses on a map whose own boundaries are not loaded', () => {
+    expect(
+      run(unattached(choroplethProject()), 'map.setGeography', { id: 'world-countries' }, NO_SETS),
+    ).toEqual({ ok: false, reason: 'refused', message: "Load the map's boundaries first." });
+  });
+
+  it('rejects an id that is not a bundled geography, naming the field', () => {
+    const result = run(choroplethProject(), 'map.setGeography', { id: 'atlantis' });
+    rejectedAs(result, 'input');
+    expect(!result.ok && result.message).toContain('id');
+  });
+});
+
+describe('map.setMatchColumns', () => {
+  it('re-keys the rows: a key "48" under State is null under a column of numbers, and comes back', () => {
+    const before = choroplethProject();
+    expect(regionKeys(before)).toEqual(STATE_KEYS);
+
+    const moved = run(before, 'map.setMatchColumns', { columns: ['Rate'] });
+    expect(moved).toEqual({
+      ok: true,
+      label: 'Match map places by Rate',
+      project: {
+        ...before,
+        geography: {
+          source: { kind: 'bundled', id: 'us-states' },
+          match: { columns: ['Rate'] },
+        },
+        spec: {
+          ...before.spec,
+          data: STATE_ROWS.map((row) => ({ ...row, 'Region id': null })),
+        },
+      },
+    });
+    if (!moved.ok) return;
+
+    const back = run(moved.project, 'map.setMatchColumns', { columns: ['State'] });
+    expect(back).toEqual({ ok: true, label: 'Match map places by State', project: before });
+  });
+
+  it('matches a county by its name and state when the set has two key parts', () => {
+    const rows: DataRow[] = [
+      { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
+      { County: 'Washington County', State: 'Georgia', Rate: 2.2 },
+      { County: 'Multnomah County', State: 'OR', Rate: 5.5 },
+    ];
+    const before = choroplethProject({ set: US_COUNTIES, rows, match: { columns: ['County'] } });
+    expect(regionKeys(before)).toEqual([null, null, '41051']);
+
+    const result = applied(before, 'map.setMatchColumns', { columns: ['County', 'State'] });
+
+    expect(result.project.geography?.match).toEqual({ columns: ['County', 'State'] });
+    expect(regionKeys(result.project)).toEqual(['41067', '13303', '41051']);
+  });
+
+  it('refuses two columns on a set with one key part', () => {
+    rejectedAs(
+      run(choroplethProject(), 'map.setMatchColumns', { columns: ['State', 'Rate'] }),
+      'refused',
+    );
+  });
+
+  it('refuses a column that is not in the data', () => {
+    rejectedAs(
+      run(choroplethProject(), 'map.setMatchColumns', { columns: ['Nowhere'] }),
+      'refused',
+    );
+  });
+
+  it('rejects columns that are not a list of names, naming the field', () => {
+    const result = run(choroplethProject(), 'map.setMatchColumns', { columns: 'State' });
+    rejectedAs(result, 'input');
+    expect(!result.ok && result.message).toContain('columns');
+  });
+});
+
+describe('map.assignRegion', () => {
+  it('keys a place that matched nothing to the chosen region', () => {
+    const before = choroplethProject();
+
+    const result = run(before, 'map.assignRegion', { place: 'Washington DC', featureId: '11' });
+
+    expect(result).toEqual({
+      ok: true,
+      label: 'Match “Washington DC” to District of Columbia',
+      project: {
+        ...before,
+        geography: {
+          source: { kind: 'bundled', id: 'us-states' },
+          match: { columns: ['State'], assign: { 'Washington DC': '11' } },
+        },
+        spec: {
+          ...before.spec,
+          data: STATE_ROWS.map((row, position) => ({
+            ...row,
+            'Region id': ['01', '06', '13', '48', '11', null][position],
+          })),
+        },
+      },
+    });
+  });
+
+  it('wins over a place that would have matched on its own', () => {
+    const result = applied(choroplethProject(), 'map.assignRegion', {
+      place: 'Texas',
+      featureId: '06',
+    });
+
+    expect(regionKeys(result.project)).toEqual(['01', '06', '13', '06', null, null]);
+    expect(result.project.geography?.match).toEqual({
+      columns: ['State'],
+      assign: { Texas: '06' },
+    });
+  });
+
+  it('accepts a place the rows do not hold, leaving every key as it was', () => {
+    const before = choroplethProject();
+
+    const result = applied(before, 'map.assignRegion', { place: 'Atlantis', featureId: '11' });
+
+    expect(result.project.geography?.match).toEqual({
+      columns: ['State'],
+      assign: { Atlantis: '11' },
+    });
+    expect(result.project.spec.data).toEqual(before.spec.data);
+  });
+
+  it('refuses a region the geography does not have, naming the set', () => {
+    expect(
+      run(choroplethProject(), 'map.assignRegion', { place: 'Washington DC', featureId: '99' }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'That region is not in US states.',
+    });
+    expect(
+      run(choroplethProject({ set: WORLD_COUNTRIES }), 'map.assignRegion', {
+        place: 'Narnia',
+        featureId: '11',
+      }),
+    ).toEqual({ ok: false, reason: 'refused', message: 'That region is not in World countries.' });
+  });
+
+  it('refuses while the map boundaries are not loaded', () => {
+    expect(
+      run(
+        unattached(choroplethProject()),
+        'map.assignRegion',
+        { place: 'Washington DC', featureId: '11' },
+        NO_SETS,
+      ),
+    ).toEqual({ ok: false, reason: 'refused', message: "Load the map's boundaries first." });
+  });
+});
+
+describe('map.ignorePlace', () => {
+  it('leaves one place off the map and names it in the label', () => {
+    const before = choroplethProject();
+
+    const result = run(before, 'map.ignorePlace', { places: ['Puerto Rico'], ignored: true });
+
+    expect(result).toEqual({
+      ok: true,
+      label: 'Leave “Puerto Rico” off the map',
+      project: {
+        ...before,
+        geography: {
+          source: { kind: 'bundled', id: 'us-states' },
+          match: { columns: ['State'], ignore: ['Puerto Rico'] },
+        },
+      },
+    });
+  });
+
+  it('takes a list of places and counts them in the label', () => {
+    const places = Array.from({ length: 46 }, (_, number) => `Place ${number + 1}`);
+
+    const result = applied(choroplethProject(), 'map.ignorePlace', { places, ignored: true });
+
+    expect(result.label).toBe('Leave 46 places off the map');
+    expect(result.project.geography?.match).toEqual({ columns: ['State'], ignore: places });
+  });
+
+  it('clears the key of a matched place, and un-ignoring restores it', () => {
+    const before = choroplethProject();
+    const ignoredTexas = applied(before, 'map.ignorePlace', { places: ['Texas'], ignored: true });
+    expect(regionKeys(ignoredTexas.project)).toEqual(['01', '06', '13', null, null, null]);
+
+    const restored = applied(ignoredTexas.project, 'map.ignorePlace', {
+      places: ['Texas'],
+      ignored: false,
+    });
+
+    expect(regionKeys(restored.project)).toEqual(STATE_KEYS);
+    expect(restored.project.spec.data).toEqual(before.spec.data);
+    expect(restored.project.geography?.match?.ignore ?? []).toEqual([]);
+  });
+
+  it('lists a place once however often it is ignored', () => {
+    const once = applied(choroplethProject(), 'map.ignorePlace', {
+      places: ['Texas'],
+      ignored: true,
+    });
+    const twice = applied(once.project, 'map.ignorePlace', {
+      places: ['Texas', 'Alabama'],
+      ignored: true,
+    });
+
+    expect(twice.project.geography?.match?.ignore).toEqual(['Texas', 'Alabama']);
+  });
+
+  it('rejects places that are not a list of text and an ignored flag that is not a boolean', () => {
+    const project = choroplethProject();
+    const places = run(project, 'map.ignorePlace', { places: 'Texas', ignored: true });
+    rejectedAs(places, 'input');
+    expect(!places.ok && places.message).toContain('places');
+    const flag = run(project, 'map.ignorePlace', { places: ['Texas'], ignored: 'yes' });
+    rejectedAs(flag, 'input');
+    expect(!flag.ok && flag.message).toContain('ignored');
+  });
+});
+
+describe('map.setMeasure on a keyed map', () => {
+  it('refuses the match column', () => {
+    rejectedAs(run(choroplethProject(), 'map.setMeasure', { field: 'State' }), 'refused');
+  });
+
+  it('refuses the Region id column', () => {
+    rejectedAs(run(choroplethProject(), 'map.setMeasure', { field: 'Region id' }), 'refused');
+  });
+});
+
+describe('map.setColorScale', () => {
+  const blue = { scheme: 'blue' };
+
+  it('colors in quantile steps and labels the change by its class count', () => {
+    const before = choroplethProject({ scale: blue });
+
+    const result = applied(before, 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 5,
+    });
+
+    expect(result.label).toBe('Color the map in 5 quantile steps');
+    const { rest, range } = splitRange(scaleOf(result.project));
+    expect(rest).toEqual({ type: 'quantile', scheme: 'blue' });
+    expect(range).toHaveLength(5);
+    expect(result.project.spec.data).toEqual(before.spec.data);
+  });
+
+  it('colors in equal steps with one color per class', () => {
+    const result = applied(choroplethProject({ scale: blue }), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'equal',
+      classes: 4,
+    });
+
+    const { rest, range } = splitRange(scaleOf(result.project));
+    expect(rest).toEqual({ type: 'quantize', scheme: 'blue' });
+    expect(range).toHaveLength(4);
+  });
+
+  it('colors in steps between custom breaks, and a later equal scale drops them', () => {
+    const custom = applied(choroplethProject({ scale: blue }), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'custom',
+      breaks: [3, 4, 5],
+    });
+    expect(splitRange(scaleOf(custom.project)).rest).toEqual({
+      type: 'threshold',
+      scheme: 'blue',
+      domain: [3, 4, 5],
+    });
+
+    const equal = applied(custom.project, 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'equal',
+      classes: 3,
+    });
+    expect(splitRange(scaleOf(equal.project)).rest).toEqual({ type: 'quantize', scheme: 'blue' });
+  });
+
+  it('goes back to a continuous gradient without the classes of the stepped scale before it', () => {
+    const stepped = applied(choroplethProject({ scale: blue }), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 5,
+    });
+
+    const result = applied(stepped.project, 'map.setColorScale', { mode: 'continuous' });
+
+    expect(scaleOf(result.project)).toEqual({ type: 'linear', scheme: 'blue' });
+    expect(readColorScale(mapOf(result.project.spec) as GeoMapSpec)).toEqual({
+      mode: 'continuous',
+    });
+  });
+
+  it('centers a diverging palette on a midpoint, and clearing the midpoint removes it', () => {
+    const before = choroplethProject({ scale: { scheme: 'redBlue' } });
+
+    const centered = applied(before, 'map.setColorScale', { mode: 'continuous', midpoint: 4 });
+    expect(scaleOf(centered.project)).toEqual({ type: 'linear', scheme: 'redBlue', domainMid: 4 });
+
+    const cleared = applied(centered.project, 'map.setColorScale', { mode: 'continuous' });
+    expect(scaleOf(cleared.project)).toEqual({ type: 'linear', scheme: 'redBlue' });
+  });
+
+  it('refuses a measure that is text with the sentence that asks for a numeric one', () => {
+    const rows = STATE_ROWS.map((row, position) => ({
+      ...row,
+      Trend: position % 2 === 0 ? 'up' : 'down',
+    }));
+    const text = applied(choroplethProject({ rows }), 'map.setMeasure', { field: 'Trend' });
+    expect(mapOf(text.project.spec)?.encoding.color?.type).toBe('nominal');
+
+    expect(
+      run(text.project, 'map.setColorScale', { mode: 'stepped', method: 'equal', classes: 5 }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Choose a numeric map measure to set its color scale.',
+    });
+  });
+
+  it('refuses class counts outside 2 to 9 and counts that are not whole numbers', () => {
+    for (const classes of [1, 10, 4.5]) {
+      rejected(
+        run(choroplethProject(), 'map.setColorScale', {
+          mode: 'stepped',
+          method: 'equal',
+          classes,
+        }),
+      );
+    }
+    for (const classes of [2, 9]) {
+      expect(
+        run(choroplethProject(), 'map.setColorScale', {
+          mode: 'stepped',
+          method: 'equal',
+          classes,
+        }),
+      ).toMatchObject({ ok: true });
+    }
+  });
+
+  it('refuses breaks that are not strictly ascending, or a single break', () => {
+    for (const breaks of [
+      [5, 4, 3],
+      [3, 4, 4],
+      [3, 5, 4],
+    ]) {
+      expect(
+        run(choroplethProject(), 'map.setColorScale', {
+          mode: 'stepped',
+          method: 'custom',
+          breaks,
+        }),
+      ).toEqual({ ok: false, reason: 'refused', message: 'Put the breaks in ascending order.' });
+    }
+    rejected(
+      run(choroplethProject(), 'map.setColorScale', {
+        mode: 'stepped',
+        method: 'custom',
+        breaks: [4],
+      }),
+    );
+  });
+
+  it('refuses a midpoint on a sequential palette and on custom breaks', () => {
+    rejected(
+      run(choroplethProject({ scale: blue }), 'map.setColorScale', {
+        mode: 'continuous',
+        midpoint: 4,
+      }),
+    );
+    rejected(
+      run(choroplethProject({ scale: { scheme: 'redBlue' } }), 'map.setColorScale', {
+        mode: 'stepped',
+        method: 'custom',
+        breaks: [3, 4, 5],
+        midpoint: 4,
+      }),
+    );
+  });
+
+  it('keeps its class count when the palette changes afterwards', () => {
+    const stepped = applied(choroplethProject({ scale: blue }), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 5,
+    });
+
+    const recolored = applied(stepped.project, 'map.setPalette', { scheme: 'green' });
+
+    expect(scaleOf(recolored.project)?.scheme).toBe('green');
+    expect(readColorScale(mapOf(recolored.project.spec) as GeoMapSpec)).toEqual({
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 5,
+    });
+  });
+});
+
+describe('map operations on a map whose boundaries are not loaded', () => {
+  const closed = unattached(choroplethProject({ scale: { scheme: 'blue' } }));
+
+  it('matches on other columns without the set, leaving every key null', () => {
+    const result = run(closed, 'map.setMatchColumns', { columns: ['Rate'] }, NO_SETS);
+
+    expect(result).toMatchObject({ ok: true, label: 'Match map places by Rate' });
+    if (!result.ok) return;
+    expect(result.project.geography?.match).toEqual({ columns: ['Rate'] });
+    expect(needsGeography(result.project)).toBe('us-states');
+    expect(regionKeys(result.project)).toEqual([null, null, null, null, null, null]);
+  });
+
+  it('ignores places and sets the color scale', () => {
+    const ignored = run(closed, 'map.ignorePlace', { places: ['Texas'], ignored: true }, NO_SETS);
+    expect(ignored).toMatchObject({ ok: true, label: 'Leave “Texas” off the map' });
+    if (!ignored.ok) return;
+    expect(ignored.project.geography?.match).toEqual({ columns: ['State'], ignore: ['Texas'] });
+
+    const scaled = run(
+      ignored.project,
+      'map.setColorScale',
+      { mode: 'stepped', method: 'quantile', classes: 6 },
+      NO_SETS,
+    );
+    expect(scaled).toMatchObject({ ok: true, label: 'Color the map in 6 quantile steps' });
+    if (!scaled.ok) return;
+    expect(splitRange(scaleOf(scaled.project)).range).toHaveLength(6);
+    expect(needsGeography(scaled.project)).toBe('us-states');
+  });
+});
+
+describe('map operations on a chart', () => {
+  const chart = newProject({
+    mark: 'bar',
+    data: [{ Place: 'a', Value: 1 }],
+    encoding: {
+      x: { field: 'Place', type: 'nominal' },
+      y: { field: 'Value', type: 'quantitative' },
+    },
+  });
+  const calls: [OperationName, unknown][] = [
+    ['map.setGeography', { id: 'us-states' }],
+    ['map.setMatchColumns', { columns: ['Place'] }],
+    ['map.assignRegion', { place: 'a', featureId: '01' }],
+    ['map.ignorePlace', { places: ['a'], ignored: true }],
+    ['map.setColorScale', { mode: 'continuous' }],
+  ];
+
+  it.each(calls)('%s refuses', (name, input) => {
+    rejectedAs(run(chart, name, input), 'refused');
+  });
+});
