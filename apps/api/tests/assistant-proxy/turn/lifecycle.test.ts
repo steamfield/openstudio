@@ -341,7 +341,7 @@ test('abort during an Anthropic tool-call batch charges arrived real usage', asy
   ]);
 });
 
-test('120 seconds without a provider event ends the stream, hangs up and charges an estimate', async () => {
+test('120 seconds without a provider event ends the stream, hangs up and records no usage, like any provider failure', async () => {
   fake.enqueue('/api/v1/chat/completions', { frames: [], hold: true });
   jest.useFakeTimers();
   const response = await post();
@@ -362,18 +362,7 @@ test('120 seconds without a provider event ends the stream, hangs up and charges
       },
     ]);
     await until('stalled provider disconnected', () => fake.requests[0]?.hungUp === true);
-    expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([
-      {
-        userId: bea.member.id,
-        day: now,
-        provider: 'openrouter',
-        model: kimi.model,
-        inputTokens: 23,
-        outputTokens: 0,
-        costMicros: 46,
-        turns: 1,
-      },
-    ]);
+    expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([]);
   } finally {
     await frames.return(undefined);
     jest.useRealTimers();
@@ -414,18 +403,7 @@ test('provider text resets the stall deadline while heartbeat comments do not', 
       },
     ]);
     await until('reset deadline hang-up', () => fake.requests[0]?.hungUp === true);
-    expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([
-      {
-        userId: bea.member.id,
-        day: now,
-        provider: 'openrouter',
-        model: kimi.model,
-        inputTokens: 23,
-        outputTokens: 6,
-        costMicros: 70,
-        turns: 1,
-      },
-    ]);
+    expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([]);
   } finally {
     await frames.return(undefined);
     jest.useRealTimers();
