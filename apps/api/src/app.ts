@@ -10,9 +10,8 @@ import { statusFor } from '@openstudio/library/wire';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
-import { routePath } from 'hono/route';
 import type { AccountsDeps } from './accounts/deps';
-import { accountSession, accountsGuard } from './accounts/guard';
+import { accountsGuard } from './accounts/guard';
 import { accountFailure } from './accounts/http-errors';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
@@ -85,8 +84,9 @@ export function createApp(options: AppOptions) {
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
   app.use(requestBodyLimit(options.maxBodyBytes));
 
-  mountResourceRoutes(app, options, { presence, logger, tokenRequired, streams });
-  mountAssetRoutes(app, options, checkToken, limit);
+  const derivedOptions = { ...options, accounts };
+  mountResourceRoutes(app, derivedOptions, { presence, logger, tokenRequired, streams });
+  mountAssetRoutes(app, derivedOptions, checkToken, limit);
   installErrorHandlers(app, logger);
 
   return app;
@@ -96,17 +96,20 @@ export function createApp(options: AppOptions) {
  * @throws When accounts mode lacks its services or site.
  */
 function accountServices(options: AppOptions) {
-  const accounts = options.mode === 'accounts' ? options.accounts : undefined;
-  if (options.mode === 'accounts' && (!accounts || !options.site))
+  const deps = options.mode === 'accounts' ? options.accounts : undefined;
+  if (options.mode === 'accounts' && (!deps || !options.site))
     throw new Error('Accounts mode needs accounts services and a site.');
-  const streams = accounts ? createStreamRegistry() : undefined;
-  if (accounts && streams) {
-    const accessChanged = accounts.sessions.accessChanged.bind(accounts.sessions);
-    accounts.sessions.accessChanged = (userId) => {
+  if (!deps) return { accounts: undefined, streams: undefined };
+  const streams = createStreamRegistry();
+  const accessChanged = deps.sessions.accessChanged.bind(deps.sessions);
+  const sessions = {
+    ...deps.sessions,
+    accessChanged(userId: string) {
       accessChanged(userId);
       streams.closeMember(userId);
-    };
-  }
+    },
+  };
+  const accounts = { ...deps, sessions };
   return { accounts, streams };
 }
 
@@ -128,6 +131,8 @@ function installAuthentication(
   else {
     app.use(async (c, next) => {
       c.set('member', null);
+      c.set('session', null);
+      c.set('sessionStartedAt', 0);
       await next();
     });
     app.use(
@@ -146,24 +151,9 @@ function installAuthentication(
 function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   const warned = new Set<string>();
   return async (c, next) => {
-    const started = performance.now();
     await next();
     const status = c.res.status;
-    if (status === 403 && c.res.headers.get('content-type')?.includes('application/json')) {
-      const failure = await c.res.clone().json();
-      logger.info(
-        {
-          requestId: c.get('requestId'),
-          method: c.req.method,
-          route: routePath(c) === '/*' ? '(unmatched)' : routePath(c),
-          status,
-          code: failure.error.code,
-          durationMs: Math.round((performance.now() - started) * 10) / 10,
-        },
-        'request',
-      );
-      return;
-    }
+    if (status === 403 && c.res.headers.get('content-type')?.includes('application/json')) return;
     if (status !== 421 && status !== 403) return;
     const address = clientAddress(c, site);
     if (warned.has(address)) return;
@@ -266,10 +256,10 @@ function mountAssetRoutes(
   checkToken: (value: string | undefined) => boolean,
   limit: TokenLimit,
 ): void {
-  const tag: ServerTag | ((c: Context) => ServerTag) =
+  const tag: ServerTag | ((c: Context<AppEnv>) => ServerTag) =
     options.mode === 'accounts'
       ? (c) => {
-          const session = accountSession(c);
+          const session = c.get('session');
           if (!session || !options.site) throw new AppError('internal');
           return {
             token: session.csrf,

@@ -145,15 +145,17 @@ test('member purge returns forbidden, retains trash and logs its request id and 
     },
     { meta: { ...expected, revision: 2, deletedAt: 50 }, body },
   ]);
-  expect(records.filter((r) => r.msg === 'request' && r.status === 403).at(-1)).toEqual({
-    level: 'info',
-    time: expect.any(String),
-    msg: 'request',
-    requestId: 'chart-test',
-    method: 'POST',
-    route: '/_studio/v1/purge',
-    status: 403,
-    code: 'forbidden',
-    durationMs: expect.any(Number),
-  });
+  expect(records.filter((r) => r.msg === 'request' && r.status === 403)).toEqual([
+    {
+      level: 'info',
+      time: expect.any(String),
+      msg: 'request',
+      requestId: 'chart-test',
+      method: 'POST',
+      route: '/_studio/v1/purge',
+      status: 403,
+      code: 'forbidden',
+      durationMs: expect.any(Number),
+    },
+  ]);
 });

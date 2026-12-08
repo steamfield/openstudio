@@ -6,6 +6,8 @@ import type { ServerTag } from '@openstudio/library/location';
 import { type Context, Hono, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { getMimeType } from 'hono/utils/mime';
+import { apiPath } from './paths';
+import type { AppEnv } from './router';
 
 /** The editor files, embedded bundle or development server to serve. */
 export type AssetSource =
@@ -84,13 +86,14 @@ async function safeFile(root: string, path: string): Promise<string | undefined>
  */
 export function assetRoutes(
   options: AssetSource,
-  tag: ServerTag | ((c: Context) => ServerTag),
-): Hono {
-  const app = new Hono();
+  tag: ServerTag | ((c: Context<AppEnv>) => ServerTag),
+): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
   const root = 'dir' in options ? realpathSync(options.dir) : undefined;
   app.all('*', async (c, next) => {
-    if (c.req.path === '/_studio' || c.req.path.startsWith('/_studio/')) return next();
-    const requestTag = typeof tag === 'function' ? tag(c) : tag;
+    if (apiPath(c.req.path)) return next();
+    if (c.get('session') && c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const requestTag = () => (typeof tag === 'function' ? tag(c) : tag);
     if ('devProxy' in options) {
       return proxy(c.req.raw, options.devProxy, requestTag);
     }
@@ -106,10 +109,10 @@ export function assetRoutes(
 }
 
 async function serveFile(
-  c: Context,
+  c: Context<AppEnv>,
   next: Next,
   read: (path: string) => Promise<Uint8Array<ArrayBuffer> | undefined>,
-  tag: ServerTag,
+  tag: () => ServerTag,
 ) {
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
   const path = decodedPath(c.req.path);
@@ -120,14 +123,14 @@ async function serveFile(
   if (bytes === undefined) return next();
   if (isIndex) {
     c.header('Cache-Control', 'no-store');
-    return c.html(inject(new TextDecoder().decode(bytes), tag));
+    return c.html(inject(new TextDecoder().decode(bytes), tag()));
   }
   return c.body(bytes, 200, {
     'Content-Type': getMimeType(path) ?? 'application/octet-stream',
   });
 }
 
-async function proxy(request: Request, origin: string, tag: ServerTag): Promise<Response> {
+async function proxy(request: Request, origin: string, tag: () => ServerTag): Promise<Response> {
   const url = new URL(request.url);
   const target = new URL(origin);
   target.pathname = url.pathname;
@@ -145,7 +148,7 @@ async function proxy(request: Request, origin: string, tag: ServerTag): Promise<
     outputHeaders.delete('etag');
     outputHeaders.set('cache-control', 'no-store');
   }
-  return new Response(isHtml ? inject(await response.text(), tag) : response.body, {
+  return new Response(isHtml ? inject(await response.text(), tag()) : response.body, {
     status: response.status,
     headers: outputHeaders,
   });

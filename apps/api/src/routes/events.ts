@@ -2,7 +2,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { type ChartEvent, formatChartEvent, HEARTBEAT } from '@openstudio/library/events';
 import { streamSSE } from 'hono/streaming';
-import { accountSession } from '../accounts/guard';
 import type { StreamRegistry } from '../accounts/streams';
 import { errorResponse } from '../errors';
 import { createRouter } from '../router';
@@ -67,10 +66,16 @@ export function eventRoutes(source: ChartEventSource, options: EventOptions) {
         options.signal?.removeEventListener('abort', finish);
         resolveDone();
       };
-      const session = accountSession(c);
+      const session = c.get('session');
       if (session)
         unregister =
-          options.streams?.register(session.member.id, session.sessionId, finish) ?? unregister;
+          options.streams?.register(
+            session.member.id,
+            session.sessionId,
+            finish,
+            c.get('sessionStartedAt'),
+          ) ?? unregister;
+      if (ended) return;
       stream.onAbort(finish);
       options.signal?.addEventListener('abort', finish, { once: true });
       write(HEARTBEAT);

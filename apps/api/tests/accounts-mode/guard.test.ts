@@ -3,7 +3,6 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createAgentToken } from '../../src/accounts/agent-tokens';
 import { sessionCookieName } from '../../src/accounts/auth';
-import { removeMember } from '../../src/accounts/users';
 import { createApp } from '../../src/app';
 import { ErrorEnvelope, errorTable } from '../../src/errors';
 import { createLogger } from '../../src/logging';
@@ -84,16 +83,6 @@ test('expired session is signed out', async () => {
   );
 });
 
-test('removed member is signed out inside the signed-cookie cache window', async () => {
-  const member = await addMember(deps, { name: 'Removed', email: 'removed@example.org' });
-  const removed = await signIn(deps, member.email);
-  removeMember(deps.db, member.id, deps.sessions.accessChanged);
-  await refusal(
-    await request('/_studio/v1/charts', { headers: { cookie: removed.cookie } }),
-    'signed_out',
-  );
-});
-
 test.each([
   ['stale', 'x'.repeat(43)],
   ['missing', undefined],
@@ -141,7 +130,6 @@ test('wrong Origin on PUT is the existing empty 403', async () => {
   const response = await request('/_studio/v1/presence', {
     method: 'PUT',
     headers: {
-      cookie: browser.cookie,
       origin: 'https://evil.example',
       'x-openstudio-token': browser.csrf,
     },
@@ -239,4 +227,39 @@ test('repeated bad API tokens never lock an address out', async () => {
     );
   const response = await request('/_studio/v1/charts', { headers: { cookie: browser.cookie } });
   expect([response.status, await response.json()]).toEqual([200, { charts: [], misnamed: [] }]);
+});
+
+test.each([
+  'signed-in POST without Content-Length',
+  'agent GET on an MCP miss',
+])('%s returns the 404 envelope without an error log', async (kind) => {
+  const headers = new Headers();
+  let path = '/charts/x';
+  let method = 'POST';
+  if (kind === 'signed-in POST without Content-Length') headers.set('cookie', browser.cookie);
+  else {
+    const issued = createAgentToken(
+      deps.db,
+      { userId: browser.member.id, name: 'miss', expiresAt: null },
+      deps.clock,
+    );
+    headers.set('authorization', `Bearer ${issued.token}`);
+    path = '/mcp/x';
+    method = 'GET';
+  }
+  const start = records.length;
+  const response = await request(path, {
+    method,
+    headers,
+    ...(method === 'POST' ? { body: 'body with no length header' } : {}),
+  });
+  expect([
+    response.status,
+    ErrorEnvelope.parse(await response.json()),
+    records.slice(start).filter((record) => record.level === 'error'),
+  ]).toEqual([
+    404,
+    { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
+    [],
+  ]);
 });

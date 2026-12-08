@@ -205,3 +205,87 @@ test('before setup studio and MCP require setup, pages redirect, and health stay
     fresh.db.close();
   }
 });
+
+test.each([
+  ['HEAD', '/_studio/v1/charts', 503],
+  ['POST', '/mcp', 503],
+  ['GET', '/assets/app.js', 303],
+  ['GET', '/unknown/path', 303],
+])('before setup %s %s follows setup policy', async (method, path, status) => {
+  const fresh = accountsDeps();
+  try {
+    const target = createApp({ ...options, accounts: fresh });
+    const response = await target.request(`${fresh.site.origin}${path}`, {
+      method,
+      headers: {
+        host: fresh.site.host,
+        origin: fresh.site.origin,
+        'x-request-id': 'setup-row',
+        'content-type': 'application/json',
+      },
+      ...(method === 'POST' ? { body: '{}' } : {}),
+    });
+    const body =
+      method === 'HEAD' || status === 303
+        ? await response.text()
+        : ErrorEnvelope.parse(await response.json());
+    const expectedBody: string | ErrorEnvelope =
+      method === 'HEAD' || status === 303
+        ? ''
+        : {
+            error: {
+              code: 'setup_required',
+              message: 'This server needs setting up. Open it in a browser.',
+              requestId: 'setup-row',
+            },
+          };
+    expect([response.status, response.headers.get('location'), body]).toEqual([
+      status,
+      status === 303 ? '/setup' : null,
+      expectedBody,
+    ]);
+  } finally {
+    fresh.db.close();
+  }
+});
+
+test('accounts proxy POST keeps its context session after body limiting and returns 404', async () => {
+  const forwarded: string[] = [];
+  const records: Record<string, unknown>[] = [];
+  const proxy = Bun.serve({
+    port: 0,
+    fetch: (request) => {
+      forwarded.push(request.method);
+      return new Response('upstream response');
+    },
+  });
+  try {
+    const target = createApp({
+      ...options,
+      assets: { devProxy: proxy.url.origin },
+      logger: createLogger('info', {
+        write: (line: string) => {
+          records.push(JSON.parse(line));
+        },
+      }),
+    });
+    const response = await target.request(`${deps.site.origin}/charts/x`, {
+      method: 'POST',
+      headers: { host: deps.site.host, cookie: ada.cookie, 'x-request-id': 'proxy-post' },
+      body: 'no content length header',
+    });
+    expect([
+      response.status,
+      ErrorEnvelope.parse(await response.json()),
+      forwarded,
+      records.filter((record) => record.level === 'error'),
+    ]).toEqual([
+      404,
+      { error: { code: 'not_found', message: 'Resource not found.', requestId: 'proxy-post' } },
+      [],
+      [],
+    ]);
+  } finally {
+    proxy.stop(true);
+  }
+});

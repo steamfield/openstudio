@@ -6,15 +6,7 @@ import type { AppEnv } from '../router';
 import { resolveAgentToken } from './agent-tokens';
 import { sessionCookieName } from './auth';
 import type { AccountsDeps } from './deps';
-import type { SignedIn } from './sessions';
 import { needsSetup } from './setup';
-
-const sessions = new WeakMap<Request, SignedIn>();
-
-/** Returns the browser session resolved for this request, when one exists. */
-export function accountSession(c: Context): SignedIn | undefined {
-  return sessions.get(c.req.raw);
-}
 
 /** Builds the accounts guard.
  * @throws Authentication and database errors when a request cannot be authenticated.
@@ -22,6 +14,9 @@ export function accountSession(c: Context): SignedIn | undefined {
  */
 export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    c.set('member', null);
+    c.set('session', null);
+    c.set('sessionStartedAt', performance.now());
     const path = c.req.path;
     if (path === HEALTH_PATH) return next();
     if (needsSetup(deps.db)) {
@@ -48,7 +43,7 @@ async function browserRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () =
     return c.redirect('/sign-in', 303);
   }
   c.set('member', signedIn.member);
-  sessions.set(c.req.raw, signedIn);
+  c.set('session', signedIn);
   // Prepare headers before a refusal too, so a sliding session keeps its refreshed cookies.
   signedIn.responseHeaders.forEach((value, key) => {
     if (key !== 'set-cookie') c.header(key, value, { append: true });

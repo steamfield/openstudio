@@ -6,10 +6,14 @@
 import type { MiddlewareHandler } from 'hono';
 import { routePath } from 'hono/route';
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
+import { type ErrorCode, ErrorEnvelope } from './errors';
 
+/** The structured logger accepted by the server. */
 export type { Logger } from 'pino';
 
+/** Supported logging thresholds, from most detailed to disabled. */
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const;
+/** One supported logging threshold. */
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 // A backstop for keys that must never be written, wherever they appear one level down. Request
@@ -52,13 +56,19 @@ export function requestLogger(logger: Logger): MiddlewareHandler<{
   return async (c, next) => {
     const started = performance.now();
     await next();
-    if (c.res.status === 421 || c.res.status === 403) return;
+    let code: ErrorCode | undefined;
+    if (c.res.status === 421 || c.res.status === 403) {
+      const body = await c.res.clone().text();
+      if (body === '') return;
+      code = refusalCode(body);
+    }
     const route = routePath(c);
     const record = {
       requestId: c.get('requestId'),
       method: c.req.method,
       route: route === '/*' ? '(unmatched)' : route,
       status: c.res.status,
+      ...(code ? { code } : {}),
       durationMs: Math.round((performance.now() - started) * 10) / 10,
       ...(c.req.path === '/mcp' || c.req.path.startsWith('/mcp/')
         ? {
@@ -71,4 +81,19 @@ export function requestLogger(logger: Logger): MiddlewareHandler<{
     const level = route === '/_studio/v1/health' ? 'debug' : 'info';
     logger[level](record, 'request');
   };
+}
+
+/** Reads only validated envelope codes without logging arbitrary refusal bodies.
+ * @throws Unexpected errors from JSON parsing.
+ */
+function refusalCode(body: string): ErrorCode | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+  const result = ErrorEnvelope.safeParse(value);
+  return result.success ? result.data.error.code : undefined;
 }
