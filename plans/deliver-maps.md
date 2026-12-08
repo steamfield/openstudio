@@ -193,12 +193,14 @@ Test-writing lanes run first, on sonnet, one per implementation lane, each ownin
 Demo: import the end-to-end project file in the editor (`bun run dev`) and the map draws; the saved file has no geometry; a core test runs `chartType.choose` with `{ type: 'choropleth', geography: 'us-counties' }` over a FIPS table.
 Depends on: phase 1
 
+Scaffold: ad2b408d
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-types/maps.ts, packages/core/src/chart-types/types.ts, packages/core/src/chart-types/metadata.ts, packages/core/src/chart-types/registry.ts, packages/core/src/chart-types/derive.ts, packages/core/src/chart-type.ts, packages/core/src/operations/chart-type.ts, packages/core/src/chart-types/registry.test.ts, apps/site/src/lib/studio-chart-types.ts, apps/web/src/library/ChartThumb.browser.test.tsx, packages/core/src/chart-types/maps-regressions.test.ts | contracts, packages/core/src/chart-types/table.ts, packages/core/src/chart-types/carry-over.ts | packages/core/src/chart-types/maps.test.ts | opus | pending | | |
+| a | M | packages/core/src/chart-types/maps.ts, packages/core/src/chart-types/types.ts, packages/core/src/chart-types/metadata.ts, packages/core/src/chart-types/registry.ts, packages/core/src/chart-types/derive.ts, packages/core/src/chart-type.ts, packages/core/src/operations/chart-type.ts, packages/core/src/operations/columns.ts, packages/core/src/chart-types/registry.test.ts, apps/site/src/lib/studio-chart-types.ts, apps/web/src/library/ChartThumb.browser.test.tsx, packages/core/src/chart-types/maps-regressions.test.ts | contracts, packages/core/src/chart-types/table.ts, packages/core/src/chart-types/carry-over.ts | packages/core/src/chart-types/maps.test.ts | opus | pending | | |
 | b | M | packages/core/src/operations/map.ts, packages/core/src/operations/registry.ts, packages/core/src/geography/color-scale.ts, packages/core/src/assistant/tool-specs/, packages/core/src/operations/map-regressions.test.ts, packages/core/src/rename-column.ts, packages/core/src/operations/source-columns.ts, packages/core/src/geography/match-columns-regressions.test.ts | contracts, packages/core/src/operations/refine-table-map.ts | packages/core/src/operations/map.test.ts, packages/core/src/geography/color-scale.test.ts | opus | pending | | |
-| e | M | packages/core/src/geography/data-checks.ts, packages/geography/src/names-index.ts, packages/core/src/geography/data-checks-regressions.test.ts | contracts, packages/core/src/geography/match.ts | packages/core/src/geography/data-checks.test.ts, packages/geography/src/names-index.test.ts | opus | pending | | |
-| c | M | packages/geography/src/europe.ts, packages/geography/src/counties.ts, packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/names/, packages/geography/src/sets-regressions.test.ts | contracts | packages/geography/src/europe.test.ts, packages/geography/src/counties.test.ts, packages/geography/test/match-rate.test.ts | opus | pending | | |
+| e | M | packages/core/src/geography/data-checks.ts, packages/core/src/geography/data-checks-regressions.test.ts | contracts, packages/core/src/geography/match.ts | packages/core/src/geography/data-checks.test.ts | opus | pending | | |
+| c | M | packages/geography/src/europe.ts, packages/geography/src/counties.ts, packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/names/, packages/geography/src/names-index.ts, packages/geography/src/sets-regressions.test.ts | contracts | packages/geography/src/europe.test.ts, packages/geography/src/counties.test.ts, packages/geography/src/names-index.test.ts, packages/geography/test/match-rate.test.ts | opus | pending | | |
 | d | M | apps/web/src/charts/geography.ts, apps/web/src/charts/chart-session.ts, apps/web/src/editor/open-chart.ts, apps/web/src/charts/import-projects.ts, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/commands/run-operation.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/charts/geography-regressions.browser.test.tsx | contracts | apps/web/src/charts/geography.browser.test.tsx | opus | pending | | |
 
 The phase's scaffold moves `keyedOnRegions` and `isUnattached` into one module that imports neither `prepare.ts` nor `feature-index.ts` (ending the import cycle the phase 1 fixes left) and adds: the optional third `build` parameter; stubs `choroplethBehavior` (`chart-types/maps.ts`), `mapOperations` (`operations/map.ts`, an empty list registered in `operations/registry.ts`), `readColorScale` and `writeColorScale` (`geography/color-scale.ts`), `mapDataChecks` (`geography/data-checks.ts`) with its `MapDataIssue` type, `loadNamesIndex` (`packages/geography/src/names-index.ts`), and in the editor `loadedGeography`, `ensureGeography` and `attachOpened` (`apps/web/src/charts/geography.ts`); `@openstudio/geography` in `apps/web/package.json`; and each lane's tests, written by sonnet test lanes from the list below.
@@ -269,12 +271,12 @@ Test cases:
 - [e] `value-is-text` fires for "4.2%" and "1,204" cells and not for genuine categories.
 - [e] `coordinates-swapped` fires for latitude values over 90 with longitudes under 90, and `coordinates-out-of-range` lists the row numbers.
 - [e] Without a `geography` (before the pick) only the shape checks run: `too-few-columns`, `no-value-column`, `no-coordinates`.
-- [e] `loadNamesIndex(id)` returns an index whose lookups equal the loaded set's `featureIndex` for every name, code and alias in the table, and imports no atlas file (asserted by the module's own imports in a source-level check).
+- [c] `loadNamesIndex(id)` returns an index whose lookups equal the loaded set's `featureIndex` for every name, code and alias in the table, and imports no atlas file (asserted by the module's own imports in a source-level check).
 
 #### Lane a brief
 
 - Goal: make Choropleth map a chart type that `chartType.choose` builds from a table and a loaded geography.
-- Interface: `choroplethBehavior` in `chart-types/maps.ts`; `'choropleth'` in `GalleryTypeId`, `CHART_TYPE_METADATA` (no roles), `BEHAVIORS`, `CHART_TYPE_LABELS`, and not in `GALLERY_GROUPS`; `chartType.choose` reads an optional `geography` input, takes the set from `context.geography`, and for a map type builds, sets `project.geography` and runs `prepareProject`; `deriveType` per the cases.
+- Interface: `choroplethBehavior` in `chart-types/maps.ts`, whose `build` takes the scaffold's third parameter `BuildContext { geography?: LoadedGeography }`, passed from `chartType.choose` and from `buildColumnAssignment` at `operations/columns.ts:142`; `'choropleth'` in `GalleryTypeId`, `CHART_TYPE_METADATA` (no roles), `BEHAVIORS`, `CHART_TYPE_LABELS`, and not in `GALLERY_GROUPS`; `chartType.choose` reads an optional `geography` input, takes the set from `context.geography`, and for a map type builds, sets `project.geography` and runs `prepareProject`; `deriveType` per the cases.
 - Behavior: every [a] case.
 - Entry points: `chartType.choose`, `chartType.applyFirstSuggestion`, `suggestChartTypes`, `carryOver`, `deriveChartType` on open and in `updateSpec`, the early return at `operations/chart-type.ts:41`, and every `Record<GalleryTypeId, …>` or `Record<ChartTypeId, …>` the typecheck flags (`apps/site/src/lib/studio-chart-types.ts`, `apps/web/src/library/ChartThumb.browser.test.tsx` are known and owned; report any other).
 - Invalid inputs: the [a] refusals; a map type chosen on a project with no rows.
@@ -301,7 +303,7 @@ Column operations and the match (phase 1 review, finding 2): `renameColumn` (`pa
 #### Lane c brief
 
 - Goal: US counties and Europe countries, and ids for the world features the atlas leaves without one.
-- Interface: `loadGeography` for the two sets, with `europe.ts` (filter, part trimming, fit object) and `counties.ts` (names from the atlas, parent states, the detail layer) as pure modules `load.ts` calls.
+- Interface: `loadGeography` for the two sets, with `europeGeo(world, names)` in `europe.ts` (filter, part trimming, fit object) and `countyNames(atlas, states)` and `countiesGeo(atlas, states)` in `counties.ts` (parent states, the detail layer) as pure modules `load.ts` calls; `loadNamesIndex(id)` in `names-index.ts`, which gives a set's `FeatureIndex` from its names table alone. County names are a committed table `names/us-counties.ts` generated from `counties-10m.json` by a script kept beside it, so the names index imports no atlas; a regression test compares the table with `countyNames` over the atlas.
 - Behavior: every [c] case. Counties take their names from `counties-10m.json`'s own `properties.name` and their parent from the first two FIPS digits; `parentTerms` (added in the phase 1 review fixes, read by `parentMatches`) holds the state's name, codes and aliases from `US_STATE_NAMES`. Europe is `countries-50m.json` filtered to the UN geoscheme's Europe plus Cyprus, Turkey, Georgia, Armenia and Azerbaijan, and Kosovo.
 - Entry points: `loadGeography`, `catalog.ts`'s `available` flags, `enrich` if idless features need it (say what changed).
 - Invalid inputs: a county FIPS given as a number loses its leading zero ("1001" for Autauga) and still matches; a county row whose state is a postal code, a name or a FIPS.
@@ -325,14 +327,14 @@ Column operations and the match (phase 1 review, finding 2): `renameColumn` (`pa
 #### Lane e brief
 
 - Goal: one pure list of what in a table stops or weakens a map, each with its sentence and fix.
-- Interface: `mapDataChecks` and `MapDataIssue` in `geography/data-checks.ts`; `loadNamesIndex` in `packages/geography/src/names-index.ts`.
+- Interface: `mapDataChecks`, `MapDataIssue`, `MapDataFix`, `MapDataCheckInput` and `FieldTypes` in `geography/data-checks.ts`, as the scaffold wrote them: `several-rows-per-place` offers `keep-one-value` then `combine-rows` with `summary: 'sum'` and `summary: 'mean'`; `midpoint-outside-data` offers `use-median`; the input carries optional `measure` and `midpoint`.
 - Behavior: every [e] case; sentences from the RFC's "Data checks" table, with the set, column and counts filled in.
 - Entry points: none in the editor yet; phases 4 and 5 call it.
 - Invalid inputs: no rows (only `too-few-columns` or nothing); a match naming a missing column; rows with every place empty.
 - Mutations: `places-in-headers` firing on two headers; `other-geography` firing on a tie; `value-is-text` firing on categories; severity `blocks` on `partly-matched`.
 - Decisions already made: thresholds are the ones in the cases. Checks never throw.
 - Out of scope: any interface, any operation.
-- Done when: `bun run test -- packages/core/src/geography/data-checks.test.ts packages/geography/src/names-index.test.ts` and `bun run typecheck` pass.
+- Done when: `bun run test -- packages/core/src/geography/data-checks.test.ts` and `bun run typecheck` pass.
 
 ### Phase 3: the server and symbol maps in the domain
 
