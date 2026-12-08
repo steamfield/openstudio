@@ -758,7 +758,7 @@ Landing (after both lanes merge; the orchestrator, because phase 7 lane a owns `
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/theme-store/, apps/api/src/accounts/workspace-settings.ts, apps/api/src/file-store/io.ts, apps/api/tests/theme-store/ | contracts, apps/api/src/file-store/file-store.ts | | gpt-6.1-sol | running | foreman/rfc12-6a | file theme store contract and persistence tests pass |
+| a | M | apps/api/src/theme-store/, apps/api/src/accounts/workspace-settings.ts, apps/api/src/file-store/io.ts, apps/api/tests/theme-store/ | contracts, apps/api/src/file-store/file-store.ts | | gpt-6.1-sol | merged | foreman/rfc12-6a | file theme store contract and persistence tests pass |
 | b | M | packages/library/src/served-request.ts, packages/library/src/http-store.ts, packages/library/src/http-theme-store.ts, packages/library/src/http-theme-store.test.ts, packages/library/src/http-theme-store-regressions.test.ts, apps/api/src/routes/themes.ts, apps/api/src/app.ts, apps/api/docs/api.md, apps/api/tests/theme-routes/, apps/api/tests/http-theme-store/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | running | foreman/rfc12-6b | theme route and HTTP theme store contract tests pass |
 
 #### Lane a brief
@@ -1026,7 +1026,7 @@ Phase 7 scaffold (lanes start from it):
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/backup.ts, apps/api/src/backup-command.ts, apps/api/src/file-store/file-store.ts, apps/api/src/routes/backups.ts, apps/api/src/accounts/guard.ts, apps/api/src/main.ts, apps/api/tests/backup/, apps/api/tests/docker/backup.test.ts, apps/api/tests/release/backup.test.ts | contracts, apps/api/src/file-store/io.ts, apps/api/tests/file-store/fs-seam.ts | | gpt-6.1-sol | running | foreman/rfc12-7a | backup tests pass |
-| b | M | apps/api/src/system.ts, apps/api/src/routes/system.ts, apps/api/tests/system/, apps/api/tests/docker/accounts.test.ts, .github/workflows/docker.yml | contracts, apps/api/src/routes/admin.ts, apps/api/tests/docker/public.test.ts | | gpt-6.1-sol | pending | foreman/self-hosted-7b | system tests pass |
+| b | M | apps/api/src/system.ts, apps/api/src/routes/system.ts, apps/api/tests/system/, apps/api/tests/docker/accounts.test.ts, .github/workflows/docker.yml | contracts, apps/api/src/routes/admin.ts, apps/api/tests/docker/public.test.ts | | gpt-6.1-sol | running | foreman/rfc12-7b | system tests pass |
 | c | M | apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/docs/configuration/troubleshooting.mdx, docs/agents.md, docs/local-mode.md, docs/testing.md, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts | contracts, apps/api/tests/publish-config.test.ts | | gpt-6.1-terra | pending | foreman/self-hosted-7c | docs checks pass |
 
 #### Lane a brief
