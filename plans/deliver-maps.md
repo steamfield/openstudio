@@ -101,6 +101,7 @@ The scaffold also holds: the bump to 9.14.0 with the one type fix; `us-atlas` an
 Demo: `bun run test -- packages/geography/test/choropleth-end-to-end.test.ts`, which builds a choropleth project by hand over a `State, Rate` table with `geography` naming `us-states`, loads and attaches the set, prepares the rows, compiles the spec with no unmatched keys, serializes it with no geometry and reads it back to the same map. Then `bun packages/geography/test/render-sample.ts <path>` writes its SVG for a look.
 
 Scaffold: 6bdc0884
+Tag: deliver-maps-phase-1
 Test cases (written by test lanes from this list; `[x]` names the implementation lane):
 - [a] A bundled project serializes with `spec.geo.features` equal to `UNATTACHED_TOPOLOGY`, no `geo.detailLayers`, and every other field unchanged, including the `Region id` values in `spec.data`; an embedded project and a map with no `geography` serialize with their geometry.
 - [a] Serializing does not change the project passed in (its features are still attached afterwards).
