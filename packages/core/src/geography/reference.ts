@@ -7,7 +7,7 @@ import { ProjectFormatError } from '../errors';
 import type { StudioProject } from '../project';
 import { isPlainObject, isStringList } from '../project-format/fields';
 import { mapOf } from '../spec-kind';
-import { keyedOnRegions } from './prepare';
+import { isUnattached, keyedOnRegions } from './predicates';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
@@ -23,9 +23,6 @@ const MATCH_KEYS = ['columns', 'assign', 'ignore'];
 
 /** A match reads one place column, or two for a place and its parent (county and state). */
 const MAX_MATCH_COLUMNS = 2;
-
-/** The object `UNATTACHED_TOPOLOGY` holds, which marks a saved map's missing boundaries. */
-const UNATTACHED_OBJECT: keyof typeof UNATTACHED_TOPOLOGY.objects = 'unattached';
 
 /** The refusal for a `geography` field at `path` that is not what it must be. */
 function fieldRefusal(path: string, requirement: string): ProjectFormatError {
@@ -140,15 +137,6 @@ export function withoutBundledGeometry(project: StudioProject): StudioProject {
   const geo = bundled ? savedGeo(map.geo) : map.geo;
   const data = derived ? withoutRegionKeys(map.data) : map.data;
   return { ...project, spec: { ...map, data, geo } };
-}
-
-/** True when `features` is the saved placeholder `UNATTACHED_TOPOLOGY` rather than real boundaries. */
-export function isUnattached(features: unknown): boolean {
-  return (
-    isPlainObject(features) &&
-    isPlainObject(features.objects) &&
-    Object.hasOwn(features.objects, UNATTACHED_OBJECT)
-  );
 }
 
 /** The bundled geography a map is waiting for, or undefined when its boundaries are attached or it names none. */

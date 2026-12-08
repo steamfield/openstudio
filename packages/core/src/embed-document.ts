@@ -13,7 +13,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
-import { isUnattached } from './geography/reference';
+import { isUnattached } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';

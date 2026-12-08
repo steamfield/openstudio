@@ -4,7 +4,7 @@
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { isPlainObject } from '../project-format/fields';
-import { isUnattached } from './reference';
+import { isUnattached } from './predicates';
 import type { FeatureIndex } from './types';
 
 type Geo = GeoMapSpec['geo'];
