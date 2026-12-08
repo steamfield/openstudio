@@ -29,6 +29,8 @@ const servers = new Map<string, LocalServer>();
 const routes = new Map<string, LocalServer>();
 const pageRequests = new WeakSet<object>();
 const sessions = new Map<string, Map<string, AccountSession[]>>();
+const memberSessions = new Map<string, Map<string, Promise<AccountSession>>>();
+const agentTokens = new Map<string, Map<string, Promise<string>>>();
 
 function cookiePrefix(server: LocalServer) {
   return `os_${server.token}_`;
@@ -43,8 +45,7 @@ async function accountsSignIn(
   email: string,
 ) {
   const server = serverFor(key);
-  const credentials =
-    server.accounts && Object.values(server.accounts).find((member) => member.email === email);
+  const credentials = server.accountMembers.get(email);
   if (!credentials) throw new Error(`No fixture member has email ${email}.`);
   const origin = project.vite.resolvedUrls?.local[0];
   if (!origin) throw new Error('Vitest has no accounts proxy origin.');
@@ -82,8 +83,7 @@ async function accountsSignIn(
  */
 async function accountsSignOut(key: string, email: string) {
   const server = serverFor(key);
-  if (!server.accounts || !Object.values(server.accounts).some((member) => member.email === email))
-    throw new Error(`No fixture member has email ${email}.`);
+  if (!server.accountMembers.has(email)) throw new Error(`No fixture member has email ${email}.`);
   for (const session of sessions.get(key)?.get(email) ?? []) {
     const response = await fetch(`${server.origin}/sign-out`, {
       method: 'POST',
@@ -93,6 +93,7 @@ async function accountsSignOut(key: string, email: string) {
     if (response.status !== 303) throw new Error(`Sign-out returned ${response.status}.`);
   }
   sessions.get(key)?.delete(email);
+  memberSessions.get(key)?.delete(email);
 }
 
 function serverFor(token: string): LocalServer {
@@ -128,6 +129,116 @@ async function filePath(server: LocalServer, path: string) {
     }
   }
   return file;
+}
+
+/** Opens an independent session without changing the browser's cookie jar.
+ * @throws Authentication errors, including the email of an unknown fixture member.
+ */
+function memberSession(key: string, email: string): Promise<AccountSession> {
+  const members = memberSessions.get(key) ?? new Map<string, Promise<AccountSession>>();
+  memberSessions.set(key, members);
+  let pending = members.get(email);
+  if (!pending) {
+    pending = serverFor(key)
+      .signIn(email)
+      .then((session) => {
+        const known = sessions.get(key) ?? new Map<string, AccountSession[]>();
+        known.set(email, [...(known.get(email) ?? []), session]);
+        sessions.set(key, known);
+        return session;
+      });
+    members.set(email, pending);
+  }
+  return pending;
+}
+
+/** Sends a member's API request with their real session and CSRF value.
+ * @throws Authentication, network or JSON parse errors.
+ */
+async function accountsRequest(key: string, email: string, path: string, init: RequestInit = {}) {
+  const server = serverFor(key);
+  const session = await memberSession(key, email);
+  const headers = new Headers(init.headers);
+  headers.set('cookie', session.cookie);
+  headers.set('origin', server.origin);
+  headers.set('X-OpenStudio-Token', session.csrf);
+  const response = await fetch(`${server.origin}/_studio/v1${path}`, { ...init, headers });
+  const text = await response.text();
+  const body: unknown = text ? JSON.parse(text) : null;
+  return { status: response.status, body };
+}
+
+/** Creates one agent token per server and member, including concurrent calls.
+ * @throws HTTP or parse errors when token creation is refused.
+ */
+function agentToken(key: string, email: string): Promise<string> {
+  const members = agentTokens.get(key) ?? new Map<string, Promise<string>>();
+  agentTokens.set(key, members);
+  let pending = members.get(email);
+  if (!pending) {
+    pending = accountsRequest(key, email, '/me/tokens', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Browser test agent', expiresAt: null }),
+    }).then(({ status, body }) => {
+      if (
+        status !== 201 ||
+        !body ||
+        typeof body !== 'object' ||
+        !('token' in body) ||
+        typeof body.token !== 'string'
+      )
+        throw new Error(
+          `Agent token for ${email} returned HTTP ${status}: ${JSON.stringify(body)}`,
+        );
+      return body.token;
+    });
+    members.set(email, pending);
+  }
+  return pending;
+}
+
+/** Calls MCP with the same client metadata in local and accounts mode.
+ * @throws HTTP, network or parse errors when MCP cannot answer.
+ */
+async function callMcp(
+  server: LocalServer,
+  name: string,
+  args: Record<string, unknown>,
+  token?: string,
+) {
+  const response = await fetch(`${server.origin}/mcp`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'Mcp-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': name,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name,
+        arguments: args,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': {},
+          'io.modelcontextprotocol/clientInfo': {
+            name: 'claude-code',
+            title: 'Claude Code',
+            version: '1',
+          },
+        },
+      },
+    }),
+  });
+  if (!response.ok)
+    throw new Error(`MCP returned HTTP ${response.status}: ${await response.text()}`);
+  return response.json();
 }
 
 /** Commands available to browser tests; failures propagate to the calling test.
@@ -203,40 +314,23 @@ export const localServerCommands = {
     const meta: ThemeMeta = await response.json();
     return meta;
   }) satisfies BrowserCommand<[string, StudioTheme]>,
-  localMcp: (async (_, token: string, name: string, args: Record<string, unknown>) => {
-    const server = serverFor(token);
-    const response = await fetch(`${server.origin}/mcp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        'Mcp-Protocol-Version': '2026-07-28',
-        'Mcp-Method': 'tools/call',
-        'Mcp-Name': name,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name,
-          arguments: args,
-          _meta: {
-            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-            'io.modelcontextprotocol/clientCapabilities': {},
-            'io.modelcontextprotocol/clientInfo': {
-              name: 'claude-code',
-              title: 'Claude Code',
-              version: '1',
-            },
-          },
-        },
-      }),
-    });
-    if (!response.ok)
-      throw new Error(`MCP returned HTTP ${response.status}: ${await response.text()}`);
-    return response.json();
-  }) satisfies BrowserCommand<[string, string, Record<string, unknown>]>,
+  accountsRequest: (async (_, key: string, email: string, path: string, init: RequestInit) =>
+    accountsRequest(key, email, path, init)) satisfies BrowserCommand<
+    [string, string, string, RequestInit]
+  >,
+  accountsMcp: (async (
+    _,
+    key: string,
+    email: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) => callMcp(serverFor(key), name, args, await agentToken(key, email))) satisfies BrowserCommand<
+    [string, string, string, Record<string, unknown>]
+  >,
+  localMcp: (async (_, token: string, name: string, args: Record<string, unknown>) =>
+    callMcp(serverFor(token), name, args)) satisfies BrowserCommand<
+    [string, string, Record<string, unknown>]
+  >,
   localStart: (async ({ project }) => {
     const origin = project.vite.resolvedUrls?.local[0];
     if (!origin) throw new Error('Vitest has no dev-server origin for the local server proxy.');
@@ -256,6 +350,8 @@ export const localServerCommands = {
     } finally {
       servers.delete(token);
       sessions.delete(token);
+      memberSessions.delete(token);
+      agentTokens.delete(token);
       for (const [tag, owner] of routes) if (owner === server) routes.delete(tag);
       if (server.accounts)
         await context.clearCookies({ name: new RegExp(`^${cookiePrefix(server)}`) });

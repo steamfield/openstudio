@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
 import { betterAuthSchema } from '../../scripts/better-auth-schema';
 import { revokeAccess } from '../../src/accounts/revoke';
-import { migrate } from '../../src/db/migrate';
+import { migrate, schemaVersion } from '../../src/db/migrate';
 import { BETTER_AUTH_SCHEMA, MIGRATIONS } from '../../src/db/migrations';
 
 const handles: Database[] = [];
@@ -116,5 +116,75 @@ test('an existing accounts database upgrades without losing rows or writing poli
       'turns',
     ],
   });
+  expect(migrate(db, MIGRATIONS)).toEqual([]);
+});
+
+test('a version-2 database with a user row migrates to 3 and keeps the row', () => {
+  const db = migrated(MIGRATIONS.slice(0, 2));
+  db.run(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt, role)
+    VALUES ('ada', 'Ada', 'ada@example.org', 0, 1000, 1000, 'admin');`);
+  expect(migrate(db, MIGRATIONS)).toEqual([3]);
+  expect(schemaVersion(db)).toBe(3);
+  expect(db.prepare('SELECT * FROM user').all()).toEqual([
+    {
+      id: 'ada',
+      name: 'Ada',
+      email: 'ada@example.org',
+      emailVerified: 0,
+      image: null,
+      createdAt: 1000,
+      updatedAt: 1000,
+      role: 'admin',
+      banned: null,
+      banReason: null,
+      banExpires: null,
+    },
+  ]);
+  expect(
+    db
+      .prepare<{ name: string }, []>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+      )
+      .all()
+      .map((row) => row.name),
+  ).toEqual([
+    'account',
+    'agent_token',
+    'assistant_limit',
+    'assistant_usage',
+    'chart_assistant',
+    'chart_author',
+    'link',
+    'model_allow',
+    'provider_key',
+    'session',
+    'setting',
+    'user',
+    'verification',
+  ]);
+  expect(
+    Object.fromEntries(
+      ['chart_author', 'chart_assistant'].map((table) => [
+        table,
+        db
+          .prepare<{ name: string }, []>(`PRAGMA table_info(${table})`)
+          .all()
+          .map((row) => row.name),
+      ]),
+    ),
+  ).toEqual({
+    chart_author: ['chartId', 'createdBy', 'updatedBy', 'updatedAt'],
+    chart_assistant: ['chartId', 'userId', 'record'],
+  });
+  expect(db.prepare('PRAGMA index_info("chart_assistant_userId_idx")').all()).toEqual([
+    { seqno: 0, cid: 1, name: 'userId' },
+  ]);
+  db.run(`INSERT INTO chart_author VALUES ('rainfall', 'ada', 'ada', 1000);
+    INSERT INTO chart_assistant VALUES ('rainfall', 'ada', '{}');
+    DELETE FROM user WHERE id = 'ada';`);
+  expect(db.prepare('SELECT * FROM chart_author').all()).toEqual([
+    { chartId: 'rainfall', createdBy: 'ada', updatedBy: 'ada', updatedAt: 1000 },
+  ]);
+  expect(db.prepare('SELECT * FROM chart_assistant').all()).toEqual([]);
   expect(migrate(db, MIGRATIONS)).toEqual([]);
 });

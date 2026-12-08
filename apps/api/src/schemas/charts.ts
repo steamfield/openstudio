@@ -3,12 +3,19 @@
 import { z } from '@hono/zod-openapi';
 import type { ChartMeta } from '@openstudio/library/types';
 
+/** A member's current name, or null after removal. */
+export const ChartPersonSchema = z
+  .object({ id: z.string(), name: z.string().nullable() })
+  .openapi('ChartPerson');
+
 /** Metadata returned by chart resources and conflict refusals. */
 export const ChartMetaSchema = z
   .object({
     id: z.string(),
     title: z.string(),
     typeLabel: z.string(),
+    createdBy: ChartPersonSchema.optional(),
+    updatedBy: ChartPersonSchema.optional(),
     createdAt: z.number(),
     updatedAt: z.number(),
     revision: z.number(),

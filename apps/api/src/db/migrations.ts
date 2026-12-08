@@ -35,6 +35,13 @@ create index "agent_token_userId_idx" on "agent_token" ("userId");
 create table "setting" ("key" text not null primary key, "value" text not null);
 `;
 
+/** Member ids survive removal in chart_author; private assistant records do not. */
+const ATTRIBUTION_SCHEMA = `
+create table "chart_author" ("chartId" text not null primary key, "createdBy" text, "updatedBy" text not null, "updatedAt" integer not null);
+create table "chart_assistant" ("chartId" text not null, "userId" text not null references "user" ("id") on delete cascade, "record" text not null, primary key ("chartId", "userId"));
+create index "chart_assistant_userId_idx" on "chart_assistant" ("userId");
+`;
+
 /** Every schema step, oldest first. */
 export const MIGRATIONS: readonly Migration[] = [
   {
@@ -68,6 +75,12 @@ export const MIGRATIONS: readonly Migration[] = [
           turns integer not null, primary key (userId, day, provider, model)
         );
       `);
+    },
+  },
+  {
+    name: 'attribution',
+    up(db) {
+      db.run(ATTRIBUTION_SCHEMA);
     },
   },
 ];
