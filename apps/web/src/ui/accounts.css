@@ -1,0 +1,8 @@
+/** Frames the accounts meters with the design system's control edge. */
+@layer components {
+  .mk-meter {
+    height: 8px;
+    border: 1px solid var(--line-control);
+    background: var(--canvas);
+  }
+}

@@ -8,22 +8,20 @@ test('Ada opens the account header and ordered actions with an Admin group', asy
   const studio = await renderStudio({ hash: '#/' });
   await studio.getByRole('button', { name: 'Ada', exact: true }).click();
   const menu = studio.getByRole('menu', { name: 'Account', exact: true });
-  await expect
-    .element(studio.getByText('Adaada@example.orgAdmin of Metro Desk', { exact: true }))
-    .toHaveTextContent('Adaada@example.orgAdmin of Metro Desk');
+  await expect.element(studio.getByText(/^Adaada@example\.orgAdmin of Metro Desk/)).toBeVisible();
   expect(
     menu
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Agent tokens', 'Change password', 'Members', 'Sign out']);
+  ).toEqual(['Agent tokens', 'Change password', 'Members', 'Assistant', 'System', 'Sign out']);
   expect(
     menu
       .getByRole('group', { name: 'Admin', exact: true })
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Members']);
+  ).toEqual(['Members', 'Assistant', 'System']);
   await studio.userEvent.keyboard('{Home}');
   await expect
     .element(menu.getByRole('menuitem', { name: 'Agent tokens', exact: true }))
@@ -35,9 +33,7 @@ test('Bea opens only member actions without an Admin group', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await studio.getByRole('button', { name: 'Bea', exact: true }).click();
   const menu = studio.getByRole('menu', { name: 'Account', exact: true });
-  await expect
-    .element(studio.getByText('Beabea@example.orgMember of Metro Desk', { exact: true }))
-    .toHaveTextContent('Beabea@example.orgMember of Metro Desk');
+  await expect.element(studio.getByText(/^Beabea@example\.orgMember of Metro Desk/)).toBeVisible();
   expect(
     menu
       .getByRole('menuitem')
@@ -127,4 +123,12 @@ test('Agent tokens reports a session that ended after the menu loaded', async ()
   await expect
     .element(studio.getByRole('dialog', { name: 'Agent tokens', exact: true }).getByRole('alert'))
     .toHaveTextContent('Signed out. Sign in again to save.');
+});
+
+test('System navigates to the admin system route', async () => {
+  await accountsServer();
+  const studio = await renderStudio({ hash: '#/' });
+  await studio.getByRole('button', { name: 'Ada', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'System', exact: true }).click();
+  await expect.poll(() => location.hash).toBe('#/admin/system');
 });

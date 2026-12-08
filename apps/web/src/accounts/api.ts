@@ -1,4 +1,10 @@
 /** Sends accounts requests through the served store's shared credential lifecycle. */
+import type { ModelInfo } from '@openstudio/assistant/model-client';
+import type {
+  OrganizationAssistant,
+  OrganizationModel,
+  OrganizationProvider,
+} from '@openstudio/assistant/proxy-wire';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
@@ -47,6 +53,90 @@ export interface AccountLink {
   usedAt: number | null;
 }
 
+/** A completed portable snapshot and its destination. */
+export interface Backup {
+  format: 1;
+  app: string;
+  schema: number | null;
+  createdAt: number;
+  charts: number;
+  deleted: number;
+  files: number;
+  bytes: number;
+  name: string;
+  path: string;
+}
+/** Operational facts exposed by the System route. */
+export interface SystemStatus {
+  version: string;
+  url: { configured: string; current: string };
+  storage: {
+    folder: string;
+    usedBytes: number;
+    disk: { totalBytes: number; freeBytes: number } | null;
+    warning: 'low' | null;
+  };
+  backups: { directory: string; command: string; last: Backup | null };
+  database: { schema: number; bytes: number };
+  process: { startedAt: number; rssBytes: number };
+}
+/** A credential's safe metadata. */
+export interface ProviderKeyInfo {
+  provider: OrganizationProvider;
+  label: string;
+  updatedAt: number;
+  readable: boolean;
+}
+/** An organization model with its allowlist price. */
+export type AllowedModel = OrganizationModel;
+/** A provider's catalog entry. */
+export type CatalogModel = ModelInfo;
+/** Policy writable by an administrator. */
+export interface AssistantPolicyInput {
+  enabled: boolean;
+  sendRows: boolean;
+  ownKeys: boolean;
+  defaultModel: OrganizationAssistant['defaultModel'];
+  defaultWeeklyLimitUsd: number | null;
+}
+/** Full administrator settings including credentials and member overrides. */
+export interface AssistantSettings extends AssistantPolicyInput {
+  keys: ProviderKeyInfo[];
+  models: AllowedModel[];
+  limits: { memberId: string; weeklyUsd: number | null }[];
+}
+/** Weekly usage attributed to one provider model. */
+export interface ModelUsage {
+  provider: OrganizationProvider;
+  model: string;
+  spentUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  turns: number;
+}
+/** A member's current calendar-week report. */
+export interface AssistantUsage {
+  weekStart: number;
+  resetsAt: number;
+  spentUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  turns: number;
+  limitUsd: number | null;
+  models: ModelUsage[];
+}
+/** Workspace usage ordered by spend, then member name and id. */
+export interface WorkspaceAssistantUsage {
+  weekStart: number;
+  resetsAt: number;
+  members: (Omit<AssistantUsage, 'weekStart' | 'resetsAt'> & {
+    memberId: string;
+    name: string;
+    current: boolean;
+    limitSource: 'member' | 'default';
+  })[];
+}
+
 /** An expected account refusal, with the server's message and optional field. */
 export class AccountError extends Error {
   override name = 'AccountError';
@@ -83,7 +173,7 @@ async function refuse(response: Response): Promise<never> {
   throw new AccountError(error.message, error.code, field);
 }
 
-/** Creates the profile, token and member API for a served accounts workspace.
+/** Creates the accounts, system and assistant API for a served accounts workspace.
  * @throws TypeError when the base URL is invalid.
  * @throws AccountError for account refusals; SignedOutError or ForbiddenError for access refusals.
  * @throws StoreStoppedError, StoreFolderChangedError or StoreUnavailableError for connection failures.
@@ -99,9 +189,15 @@ export function createAccountsApi(options: {
    * @throws AccountError, SignedOutError, ForbiddenError or served transport failures.
    * @throws StoreUnavailableError when an answer cannot be read.
    */
-  async function send(path: string, method = 'GET', body?: unknown): Promise<Response> {
+  async function send(
+    path: string,
+    method = 'GET',
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     const response = await transport.request(path, {
       method,
+      signal,
       ...(body === undefined
         ? {}
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -113,8 +209,13 @@ export function createAccountsApi(options: {
   /** Reads a successful JSON answer.
    * @throws AccountError, access or transport failures, or StoreUnavailableError for unreadable JSON.
    */
-  async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    const response = await send(path, method, body);
+  async function request<T>(
+    path: string,
+    method = 'GET',
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const response = await send(path, method, body, signal);
     try {
       return await response.json();
     } catch (cause) {
@@ -131,6 +232,40 @@ export function createAccountsApi(options: {
 
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
+    systemStatus: () => request<SystemStatus>('/admin/system'),
+    takeBackup: () => request<Backup>('/backups', 'POST'),
+    assistantConfig: () => request<OrganizationAssistant>('/assistant'),
+    myAssistantUsage: () => request<AssistantUsage>('/me/assistant-usage'),
+    assistantSettings: () => request<AssistantSettings>('/admin/assistant'),
+    setAssistantPolicy: (input: AssistantPolicyInput) =>
+      request<AssistantSettings>('/admin/assistant', 'PUT', input),
+    putProviderKey: (provider: OrganizationProvider, key: string) =>
+      request<ProviderKeyInfo>(`/admin/assistant/keys/${encodeURIComponent(provider)}`, 'PUT', {
+        key,
+      }),
+    deleteProviderKey: (provider: OrganizationProvider) =>
+      empty(`/admin/assistant/keys/${encodeURIComponent(provider)}`, 'DELETE'),
+    assistantCatalog: (provider: OrganizationProvider, signal?: AbortSignal) =>
+      request<CatalogModel[]>(
+        `/admin/assistant/catalog/${encodeURIComponent(provider)}`,
+        'GET',
+        undefined,
+        signal,
+      ),
+    replaceAllowedModels: (models: AllowedModel[]) =>
+      request<AllowedModel[]>('/admin/assistant/models', 'PUT', { models }),
+    setMemberLimit: (memberId: string, weeklyUsd: number | null) =>
+      request<{ memberId: string; weeklyUsd: number | null }>(
+        `/admin/assistant/limits/${encodeURIComponent(memberId)}`,
+        'PUT',
+        { weeklyUsd },
+      ),
+    clearMemberLimit: (memberId: string) =>
+      empty(`/admin/assistant/limits/${encodeURIComponent(memberId)}`, 'DELETE'),
+    workspaceUsage: (week?: number) =>
+      request<WorkspaceAssistantUsage>(
+        `/admin/assistant/usage${week === undefined ? '' : `?week=${encodeURIComponent(week)}`}`,
+      ),
     me: () => request<AccountProfile>('/me'),
     changePassword: (input: { current: string; next: string }) =>
       empty('/me/password', 'POST', input),

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../../accounts/use-account';
 import { Button, Icon, Menu, type MenuSection, Notice } from '../../ui';
+import { AssistantUsage } from './AssistantUsage';
 import { PasswordDialog } from './PasswordDialog';
 import { TokensDialog } from './TokensDialog';
 
@@ -54,15 +55,13 @@ export function AccountMenu() {
     sections.push({
       id: 'admin',
       title: 'Admin',
-      items: [
-        {
-          id: 'members',
-          label: 'Members',
-          onAction: () => {
-            location.hash = '#/admin/members';
-          },
+      items: ['Members', 'Assistant', 'System'].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+        onAction: () => {
+          location.hash = `#/admin/${label.toLowerCase()}`;
         },
-      ],
+      })),
     });
   sections.push({
     id: 'session',
@@ -88,6 +87,7 @@ export function AccountMenu() {
             <p className="type-caption text-muted">
               {me.role === 'admin' ? 'Admin' : 'Member'} of {me.workspace}
             </p>
+            <AssistantUsage api={api} />
           </div>
         }
         sections={sections}

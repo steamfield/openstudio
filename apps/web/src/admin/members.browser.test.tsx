@@ -43,8 +43,8 @@ test('Ada sees the Admin shell and the complete Members table without her own Mo
   await expect
     .element(studio.getByRole('tab', { name: 'Members', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
-  await expect.element(studio.getByRole('tab', { name: 'Assistant' })).toBeDisabled();
-  await expect.element(studio.getByRole('tab', { name: 'System' })).toBeDisabled();
+  await expect.element(studio.getByRole('tab', { name: 'Assistant' })).toBeEnabled();
+  await expect.element(studio.getByRole('tab', { name: 'System' })).toBeEnabled();
   await expect
     .element(studio.getByText("2 members. Admins see this page; members don't.", { exact: true }))
     .toBeVisible();

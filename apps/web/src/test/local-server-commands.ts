@@ -1,4 +1,5 @@
 /** Node commands and per-server HTTP routing for real local and accounts browser fixtures. */
+import { spawn } from 'node:child_process';
 import { lstat, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { StudioTheme } from '@openstudio/core/theme/types';
@@ -7,6 +8,7 @@ import type { ThemeMeta, ThemeRecord } from '@openstudio/library/theme-types';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
+import { type FakeProvider, type ProviderResponse, startFakeProvider } from './fake-provider';
 import {
   type AccountSession,
   type AddedMember,
@@ -25,6 +27,7 @@ declare module 'vitest/browser' {
   }
 }
 
+const providers = new Map<string, FakeProvider>();
 const servers = new Map<string, LocalServer>();
 const routes = new Map<string, LocalServer>();
 const pageRequests = new WeakSet<object>();
@@ -87,7 +90,7 @@ async function accountsSignOut(key: string, email: string) {
   for (const session of sessions.get(key)?.get(email) ?? []) {
     const response = await fetch(`${server.origin}/sign-out`, {
       method: 'POST',
-      headers: { origin: server.origin, cookie: session.cookie },
+      headers: { origin: server.publicOrigin, cookie: session.cookie },
       redirect: 'manual',
     });
     if (response.status !== 303) throw new Error(`Sign-out returned ${response.status}.`);
@@ -160,11 +163,15 @@ async function accountsRequest(key: string, email: string, path: string, init: R
   const session = await memberSession(key, email);
   const headers = new Headers(init.headers);
   headers.set('cookie', session.cookie);
-  headers.set('origin', server.origin);
+  headers.set('origin', server.publicOrigin);
   headers.set('X-OpenStudio-Token', session.csrf);
   const response = await fetch(`${server.origin}/_studio/v1${path}`, { ...init, headers });
   const text = await response.text();
-  const body: unknown = text ? JSON.parse(text) : null;
+  const body: unknown = !text
+    ? null
+    : response.headers.get('content-type')?.includes('application/json')
+      ? JSON.parse(text)
+      : text;
   return { status: response.status, body };
 }
 
@@ -245,14 +252,97 @@ async function callMcp(
  * @throws Process, filesystem, HTTP or browser errors when a command cannot complete.
  */
 export const localServerCommands = {
-  accountsStart: (async ({ project }) => {
+  accountsStart: (async (
+    { project },
+    options: { provider?: true; publicUrl?: 'localhost'; env?: Record<string, string> } = {},
+  ) => {
     const origin = project.vite.resolvedUrls?.local[0];
     if (!origin) throw new Error('Vitest has no accounts proxy origin.');
-    const server = await startLocalServer(origin, { accounts: true });
+    const fake = options.provider ? await startFakeProvider() : undefined;
+    let server: LocalServer;
+    try {
+      server = await startLocalServer(origin, {
+        accounts: true,
+        publicUrl: options.publicUrl,
+        ...(fake || options.env?.OPENSTUDIO_TEST_DISK_USED !== undefined
+          ? { entry: 'apps/api/tests/helpers/redirected-provider-main.ts' }
+          : {}),
+        env: { ...(fake ? { OPENSTUDIO_TEST_PROVIDER_URL: fake.url } : {}), ...options.env },
+      });
+    } catch (cause) {
+      await fake?.close();
+      throw cause;
+    }
+    if (fake) providers.set(server.token, fake);
     servers.set(server.token, server);
     routes.set(server.token, server);
     return { key: server.token, accounts: server.accounts };
-  }) satisfies BrowserCommand,
+  }) satisfies BrowserCommand<
+    [{ provider?: true; publicUrl?: 'localhost'; env?: Record<string, string> }?]
+  >,
+  providerQueue: (async (_, key: string, path: string, response: ProviderResponse) => {
+    const fake = providers.get(key);
+    if (!fake) throw new Error('Start this accounts server with provider: true.');
+    fake.queue(path, response);
+  }) satisfies BrowserCommand<[string, string, ProviderResponse]>,
+  providerRequests: (async (_, key: string) => {
+    const fake = providers.get(key);
+    if (!fake) throw new Error('Start this accounts server with provider: true.');
+    return fake.requests();
+  }) satisfies BrowserCommand<[string]>,
+  accountsSeedUsage: (async (
+    _,
+    key: string,
+    entries: {
+      email: string;
+      provider: string;
+      model: string;
+      weeksAgo: number;
+      inputTokens: number;
+      outputTokens: number;
+    }[],
+  ) => {
+    const server = serverFor(key);
+    if (!server.accounts) throw new Error('Usage seeding needs an accounts server.');
+    const result = await accountsRequest(key, server.accounts.admin.email, '/admin/members');
+    const members = result.body;
+    if (result.status !== 200 || !Array.isArray(members))
+      throw new Error('Could not read members for usage seeding.');
+    const rows = entries.map(({ email, ...entry }) => {
+      const member = members.find((member) => member.email === email);
+      if (!member) throw new Error(`No fixture member has email ${email}.`);
+      return { ...entry, userId: member.id };
+    });
+    const child = spawn(
+      'bun',
+      [
+        'apps/api/tests/helpers/seed-usage.ts',
+        resolve(server.folder, '.openstudio/server.db'),
+        JSON.stringify(rows),
+      ],
+      { cwd: resolve(import.meta.dirname, '../../../..'), stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    await new Promise<void>((done, reject) => {
+      child.on('error', reject);
+      child.on('close', (code) => (code === 0 ? done() : reject(new Error(stderr))));
+    });
+  }) satisfies BrowserCommand<
+    [
+      string,
+      {
+        email: string;
+        provider: string;
+        model: string;
+        weeksAgo: number;
+        inputTokens: number;
+        outputTokens: number;
+      }[],
+    ]
+  >,
   accountsSignIn: accountsSignIn satisfies BrowserCommand<[string, string]>,
   accountsAddMember: (async (_, key: string, member: AddedMember) =>
     addAccountMember(serverFor(key), member)) satisfies BrowserCommand<[string, AddedMember]>,
@@ -303,7 +393,7 @@ export const localServerCommands = {
       method: 'PUT',
       headers: {
         ...headers,
-        origin: server.origin,
+        origin: server.publicOrigin,
         'Content-Type': 'application/json',
         ...(record ? { 'If-Match': `"${record.meta.revision}"` } : { 'If-None-Match': '*' }),
       },
@@ -346,8 +436,13 @@ export const localServerCommands = {
   localDispose: (async ({ context }, token: string) => {
     const server = serverFor(token);
     try {
-      await server.dispose();
+      try {
+        await server.dispose();
+      } finally {
+        await providers.get(token)?.close();
+      }
     } finally {
+      providers.delete(token);
       servers.delete(token);
       sessions.delete(token);
       memberSessions.delete(token);
@@ -360,9 +455,12 @@ export const localServerCommands = {
   localStop: (async (_, token: string) => serverFor(token).stop()) satisfies BrowserCommand<
     [string]
   >,
-  localRestart: (async (_, token: string) => serverFor(token).restart()) satisfies BrowserCommand<
-    [string]
-  >,
+  localRestart: (async (_, token: string, env?: Record<string, string>) => {
+    await serverFor(token).restart({ env });
+    sessions.delete(token);
+    memberSessions.delete(token);
+    agentTokens.delete(token);
+  }) satisfies BrowserCommand<[string, Record<string, string>?]>,
   localBlockWrites: (async (_, token: string, blocked: boolean) =>
     setLocalWritesBlocked(serverFor(token).folder, blocked)) satisfies BrowserCommand<
     [string, boolean]
@@ -438,7 +536,7 @@ export const localServerProxy: ProxyOptions = {
           request.url = '/index.html';
         }
       }
-      request.headers.origin = server.origin;
+      request.headers.origin = server.publicOrigin;
       request.headers.host = new URL(server.origin).host;
       options.target = new URL(server.origin);
     });

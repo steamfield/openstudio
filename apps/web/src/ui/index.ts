@@ -26,6 +26,8 @@ export { GridList, type GridListProps, type GridListRowAction } from './GridList
 export { HoverCard, type HoverCardProps } from './HoverCard';
 export { Icon, type IconName, type IconProps } from './Icon';
 export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';
+/** A share of a known whole, paired with visible numbers. */
+export { Meter, type MeterProps } from './Meter';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
