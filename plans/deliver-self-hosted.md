@@ -1680,6 +1680,8 @@ Its browser tests run on `accountsServer()`, with the org key pointed at a fake 
 
 ## Follow-ups
 
+- Assistant price table (`apps/api/src/assistant-proxy/catalog.ts`), checked 2026-12-08: it holds one price per model, so OpenAI's long-context rate (over 272K input tokens) and Claude Haiku 5.5's rate over 100K tokens are not modeled, and Gemini 3.8 Flash doubles on 2027-01-01 ($1.50 / $7.50). Update the table before then; admins can edit prices meanwhile. gemini-2.5-flash's $0.30 / $2.50 came from secondary sources because Google's pricing page no longer lists it.
+
 - Flaky on main: `apps/site/src/components/landing/themes/themes-carousel.browser.test.tsx` "holds while keyboard focus is inside it" failed once in the phase 3 gate on macOS while four Codex runs loaded the machine (hover took 900 ms, the carousel moved on); it passed 5 of 5 on the Linux host and in `rr vitest-ci`. Needs the flaky-test procedure in `.claude/rules/testing.md`.
 
 - Sign-out and session expiry don't close that session's events stream; it ends when the tab disconnects (lane 2/a review). The registry already receives `sessionId`, so a `closeSession` called from `Sessions.signOut`'s caller would close it.
