@@ -1,7 +1,13 @@
 /** Declares weekly member and administrator assistant usage reports. */
 import { createRoute, z } from '@hono/zod-openapi';
 import type { AccountsDeps } from '../accounts/deps';
-import { errorResponse } from '../errors';
+import { AssistantInputError } from '../assistant-proxy/errors';
+import {
+  memberUsage as readMemberUsage,
+  workspaceUsage as readWorkspaceUsage,
+} from '../assistant-proxy/usage';
+import { weekStart } from '../assistant-proxy/week';
+import { AppError, errorResponse } from '../errors';
 import { createRouter } from '../router';
 import { AssistantUsage, WorkspaceAssistantUsage } from '../schemas/assistant';
 
@@ -39,16 +45,27 @@ const workspaceUsage = createRoute({
   },
 });
 
-/** Builds the declared usage routes.
- * @throws {Error} Each handler throws until usage reporting is implemented.
+/** Builds member reports and admin-only workspace reports for UTC calendar weeks.
+ * @throws {AssistantInputError} If the requested week is not Monday at 00:00 UTC.
+ * @throws {AppError} If no member is signed in or a member requests the admin report.
+ * @throws {Error} Propagates database failures and invalid stored policy.
  */
-export function assistantUsageRoutes(_deps: AccountsDeps) {
+export function assistantUsageRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.openapi(memberUsage, () => {
-    throw new Error('not implemented');
+  router.use('/admin/assistant/usage', async (c, next) => {
+    if (c.get('member')?.role !== 'admin') throw new AppError('forbidden');
+    await next();
   });
-  router.openapi(workspaceUsage, () => {
-    throw new Error('not implemented');
+  router.openapi(memberUsage, (c) => {
+    const member = c.get('member');
+    if (!member) throw new AppError('signed_out');
+    return c.json(readMemberUsage(deps.db, member.id, deps.clock.now()), 200);
+  });
+  router.openapi(workspaceUsage, (c) => {
+    const start = c.req.valid('query').week ?? weekStart(deps.clock.now());
+    if (start !== weekStart(start))
+      throw new AssistantInputError('week', 'Choose a week starting Monday 00:00 UTC.');
+    return c.json(readWorkspaceUsage(deps.db, start), 200);
   });
   return router;
 }
