@@ -374,24 +374,347 @@ Scaffold: ab985563
 
 ### Phase 4: board-gated interface for accounts
 
-Boards approved 2026-12-08 (https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ, version 1796752617-5983). Styled setup, sign-in, invite and reset pages; the admin area shell and the Members page; the account menu (agent tokens, change password, sign out).
+Boards approved 2026-12-08 (https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ, version 1796752617-5983). Styled setup, sign-in, invite and reset pages; the admin area shell and the Members page; the account menu (agent tokens, change password, sign out). The account menu's Assistant usage section waits for phase 8's `GET /_studio/v1/me/assistant-usage` and lands in phase 9 through the menu's `header` slot. The editor's signed-out notice keeps lane 3a's copy: no board draws it.
+
+Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=$(openssl rand -hex 32) bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170 --no-open`. The printed URL shows the styled "Set up this server" page in Newsreader and Schibsted Grotesk. Set up as Maya, then open the account menu (Maya Okafor, "Admin of Metro Desk"). Admin > Members, "Create invite link" for sam@example.org, accept it in a private window on the styled "Join Metro Desk" page. Back as Maya, filter the Members page by "sam" to "1 of 2 members". Sam creates an agent token from the account menu and connects `claude mcp add` with the command shown once. Sign out lands on the styled sign-in page.
 Depends on: phase 3
+
+Decisions 2026-12-08 (orchestrator, from the draft's open questions, with the copy checked against the board files `project/AdminMembers.dc.html` and `project/LibraryAccount.dc.html`, artifact version 1796752625-e2ad): page fonts served from the public `/_pages/fonts/` path; the setup code stays visible after a refusal, as the board draws it; `SetupCodeError` takes the board's sentence; dialogs use neutral pronouns and no token counts (the board's "his 2 agent tokens" needs data the API lacks); the remove dialog drops "They show her as a former member." until phase 5; invite dialogs name the email until the person accepts; Assistant and System tabs render disabled until phase 9; your own row has no More menu; the CSRF retry moves to `packages/library/src/server-request.ts`; "Last active" reads "Never" for a member never seen. The Agent tokens and Change password dialogs are not drawn on any board: their copy stays as briefed and the orchestrator checks them by eye before merge.
+
+Phase 4 scaffold (lanes start from it; it is written by me, not a lane):
+
+    apps/web/src/app/routes.ts            AdminTab = 'members' | 'assistant' | 'system'; ADMIN_TABS; ADMIN_TAB_LABELS { members: 'Members', assistant: 'Assistant', system: 'System' }; AppRoute gains { name: 'admin'; tab: AdminTab }; parseAppRoute reads '#/admin' as members and '#/admin/<tab>' for a known tab (unknown tab: library); formatAppRoute writes '#/admin/<tab>'; routes.test.ts gains those rows
+    apps/web/src/app/App.tsx              LibraryRoute: case 'admin' renders <AdminScreen tab={route.tab} /> (RouteBoundary key 'admin')
+    apps/web/src/library/LibraryScreen.tsx  the top bar renders <AccountMenu /> after "New chart" when storeLocation.kind === 'server'
+    apps/web/src/ui/Menu.tsx              MenuProps gains header?: ReactNode (read-only block above the items, inside the popover, on a line rule) and placement?: 'bottom start' | 'bottom end' (default 'bottom start'); the specimen's Menu section shows a header; DESIGN.md's "Popover, menu" row gains "An account menu may open with a read-only header (name, email, role) above its items"
+    packages/library/src/server-request.ts  implemented: createServerRequest(base: string, options: { fetch: typeof fetch; token: StoreToken }): (path: string, init?: RequestInit) => Promise<Response>, moved out of createHttpStore.request: sets X-OpenStudio-Token and Origin on writes, 401 -> SignedOutError, 403 forbidden -> ForbiddenError, 403 csrf or empty -> one refresh and retry, a second csrf 403 -> StoreStoppedError, fetch failure -> StoreStoppedError; returns every other response unthrown. createHttpStore uses it and keeps its own !ok -> errorFor; http-store.test.ts passes unchanged
+    apps/web/src/accounts/api.ts          implemented: types Role, AccountProfile { id, name, email, role, workspace: string | null }, AgentTokenInfo, MemberSummary { id, name, email, role, createdAt, lastActiveAt: number | null }, AccountLink (the server's AccountLink schema); class AccountError extends Error { code: string; field?: string } (field from the envelope's issues[0].path); createAccountsApi({ base, fetch, token }) returning { me(), changePassword({ current, next }), listTokens(), createToken({ name, expiresAt: number | null }): { token, info }, revokeToken(id), listMembers(), changeRole(id, role), removeMember(id), createReset(id): { url, expiresAt }, listInvites(), createInvite({ email, role }): { url, expiresAt, invite }, revokeInvite(id) } over createServerRequest; a non-ok enveloped answer throws AccountError with the server's message; an unreadable one throws StoreUnavailableError('OpenStudio could not complete the request. Try again, or reload the page.')
+    apps/web/src/accounts/use-account.ts  implemented: useAccountsApi(): AccountsApi | null (null unless location.kind === 'server'); useAccount(): { status: 'loading' } | { status: 'ready'; me: AccountProfile; reload(): void } | { status: 'failed'; error: Error }
+    apps/web/src/admin/AdminScreen.tsx    stub: AdminScreen({ tab }: { tab: AdminTab }) renders null (lane b)
+    apps/web/src/library/account-menu/AccountMenu.tsx  stub: AccountMenu() renders null (lane c)
+    apps/web/src/test/local-server.ts     accountsServer(options?: { as?: 'admin' | 'member' }) signs in Ada (default) or Bea and puts that member's tag in the page; returns addMember({ name, email, role }) -> { email, password } (an invite by Ada accepted server-side, its session ended, as Bea's is) and useLink(url, { name?, password }) -> { status, location } (posts the invite or reset form with the server's Origin)
+    apps/web/src/test/local-server-commands.ts, local-server-process.ts  the commands accountsAddMember(key, member) and accountsUseLink(key, url, fields) behind the two helpers
+    apps/api/src/accounts/deps.ts         AccountsDeps gains pageFonts: ReadonlyMap<string, Uint8Array> keyed by source file name ('SchibstedGrotesk-Variable.woff2', 'Newsreader-Variable.woff2', 'IBMPlexMono-Regular.woff2')
+    apps/api/src/main.ts                  reads those three from FONT_FACES into pageFonts when building AccountsDeps
+    apps/api/src/accounts/guard.ts        publicPage and beforeSetup let GET '/_pages/fonts/*' through without a session or setup
+    apps/api/tests/helpers/accounts.ts    accountsDeps fills pageFonts from packages/fonts/files
+    playwright.config.ts                  local-desktop testMatch gains account-pages and account-menu; studio-desktop testIgnore gains both
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/pages/styles.ts, apps/api/tests/pages-style/ | contracts | | gpt-6.1-sol | pending | | page style tests pass |
-| b | M | apps/web/src/admin/ | contracts | | gpt-6.1-sol | pending | | Members page browser tests pass |
-| c | M | apps/web/src/library/account-menu/ | contracts | | gpt-6.1-sol | pending | | account menu browser tests pass |
+| a | M | apps/api/src/pages/, apps/api/src/accounts/setup.ts (the SetupCodeError message only), apps/api/tests/pages/, e2e/account-pages.spec.ts | contracts, apps/web/src/styles/tokens.css, apps/web/src/shared/Brand.tsx | | gpt-6.1-sol | pending | foreman/self-hosted-4a | page tests and the account-pages spec pass |
+| b | M | apps/web/src/admin/ | contracts, apps/web/src/library/library-list.ts | | gpt-6.1-sol | pending | foreman/self-hosted-4b | admin browser tests pass |
+| c | M | apps/web/src/library/account-menu/, e2e/account-menu.spec.ts | contracts, apps/web/src/ui/CodeBlock.tsx | | gpt-6.1-sol | pending | foreman/self-hosted-4c | account menu browser tests and the account-menu spec pass |
+
+Every lane's brief: copy marked **(unconfirmed)** is not in the approved renders; I replace it from the board files before dispatch. Every other quoted string is the board's and is used exactly.
+
+#### Lane a brief
+
+- Goal: the accounts pages look like the `ServerSetup` and `ServerSignIn` boards: setup, sign-in (with its wrong-password, too-many-attempts and network-limit states), accept invite, reset password, and the two "can't be used" pages. They stay server-rendered HTML with one inline stylesheet, the page fonts and no editor assets.
+- Interface: `accountPages(deps)` and its helpers in `apps/api/src/pages/` (`document`, `field`, `formMessage`, `setupPage`, `signInPage`, `passwordSignIn`, `postSetup`, `linkPage`, `postLink`); signatures may change inside the folder, and `accountPages(deps)` stays its only export used outside. New `pages/styles.ts` exports `PAGE_CSS: string`: tokens as custom properties with the light values of `apps/web/src/styles/tokens.css`, plus `@font-face` rules for `/_pages/fonts/<file>`. `AccountsDeps.pageFonts` (scaffold). No `node:` import in `pages/` (boundary plugin).
+- Behavior:
+  - Every page: `<style>${PAGE_CSS}</style>` in the head and no `<link rel="stylesheet">`. A top bar holds the small OpenStudio mark (the static 16px SVG from `Brand.tsx`, at rest) and "OpenStudio" on a `line-strong` rule. Below it sits one left-aligned column of `measure`-ish width: a Newsreader `type-headline` h1, the copy in `type-body`, and fields at `control-h` with `line-control` edges and `radius-xs`. The primary button is accent, one per page. Help in `type-caption` `muted`; field errors in `danger` under the input, which takes a `danger` edge. Groups sit on `line` hairlines. Every page keeps today's `Cache-Control: no-store` and `Referrer-Policy: same-origin`. The trailing "OpenStudio on <host>" line goes; the host line appears only where the board has it (sign-in).
+  - `GET /_pages/fonts/:file`: serves a `pageFonts` entry as `font/woff2` with `Cache-Control: public, max-age=31536000, immutable`; any other name is 404 with no body. It is mounted in `accountPages`; the guard exception is the scaffold's.
+  - Setup: title "Set up this server"; lede "Create the first admin account. Until you do, this server shows only this page and its API answers that setup is needed." Field "Setup code" is a text input in `type-data` with `autocomplete="off"` and `spellcheck="false"`, and its value is kept after a refusal. Help: "The server printed it in its log when it started. It is also in `.openstudio/setup-code` in the data folder." Then a rule; "Your name", "Email", "Password" with "At least 12 characters."; a rule; "Workspace name" with "Shown on the sign-in page and in the library."; button "Create admin account". `SetupCodeError`'s message becomes "That setup code doesn't match. Copy it again from the server log or the file." (in `accounts/setup.ts`), shown under the code field. On submit, one inline script disables the fields and the button and shows a working status "Creating your account" beside it.
+  - Sign-in: title "Sign in to <workspace>", then "OpenStudio on <host>"; fields "Email", "Password"; button "Sign in"; "Forgot your password? Ask an admin for a reset link." The hash script stays. A mismatch shows an inline notice above the fields (a `line-strong` rule above, `line` below, a warning icon and a `danger` title): title "Wrong email or password", body "Check both and try again.", email kept. `wait` shows title "Too many attempts", body "Wait <n> seconds, then try again. Each wrong password for this email adds to the wait.", the Sign in button disabled, and beside it "Try again in m:ss" counting down from `Retry-After`. The script re-enables the button at zero. Without JavaScript the button stays enabled and the server answers. The network budget (429) shows title "Too many attempts from this network" and body "Wait a few minutes and try again." **(unconfirmed)**.
+  - Invite, live: title "Join <workspace>"; "<inviter> invited <email> to OpenStudio on <host>, as a member." (or "an admin"), with the email in `ink`. Fields "Your name", "Password"; help "At least 12 characters. You sign in with <email> and this password."; button "Create account".
+  - Reset, live: title "Choose a new password"; "For <email> on <workspace>. You were signed out everywhere when this link was made."; field "New password"; help "At least 12 characters."; button "Save password and sign in".
+  - Can't be used (410): title "This invite link can't be used" or "This reset link can't be used"; "It was already used, or it expired. Invite links work once, for 7 days." (reset: "Reset links work once, for 1 hour."). Then an inline notice with title "Ask an admin for a new link" and body "Admins of <workspace> can create one under Admin, Members.", then "Already have an account? Sign in", where "Sign in" links to `/sign-in`.
+  - Statuses, redirects, cookies, link consumption and escaping are unchanged from phase 2.
+- Test cases (bun, `apps/api/tests/pages/`; update `fixtures.ts` so each state's whole HTML is still asserted):
+  1. Each page state above renders its exact HTML: setup empty, wrong code (code, name and email kept; password empty), sign-in empty, mismatch, wait (`Retry-After: 45`, the countdown's data attribute 45), network limit, invite live as member and as admin, reset live, both 410 pages.
+  2. Every page has exactly one `<style>` holding `PAGE_CSS` and no stylesheet link or editor asset path.
+  3. `PAGE_CSS`'s colour, space and type custom properties equal the light values in `apps/web/src/styles/tokens.css`, read from disk (a token that drifts fails, as in `apps/site/src/styles/tokens.test.ts`).
+  4. Fonts over `createApp` in accounts mode: each of the three files is 200 with type, cache header and the exact bytes, before setup and after setup while signed out; `/_pages/fonts/Inter.woff2`, `/_pages/fonts/..%2Fsetup-code` and `/_pages/fonts/` are 404; `/_pages/other` still redirects to `/sign-in` (or to `/setup` before setup).
+  5. A workspace or name holding `<script>` is escaped on the sign-in, invite and reset pages.
+  6. Playwright `e2e/account-pages.spec.ts` (boundary: the server-rendered pages and their scripts outside the editor bundle, with real navigation): submitting setup disables every field and shows "Creating your account" before the redirect; after four wrong passwords the button is disabled with "Try again in 0:05", and with `page.clock` advanced 5 s it is enabled and signing in works; the fonts load (`document.fonts.check('16px "Newsreader Variable"')` is true after load).
+- Entry points: every route in `accountPages`; `limitedPage`; `e2e/support/accounts.ts` signs in by the labels "Email" and "Password" and the button "Sign in", so keep them; `e2e/accounts.spec.ts` must still pass.
+- Invalid inputs: a font name with a path, an encoded separator or an unknown file; a `Retry-After` of 0 or over 900; a non-form POST (as today).
+- Mutations: link the editor's CSS instead of inlining; drop the kept setup code; let the countdown leave the button disabled at zero; serve any file under `/_pages/fonts/`.
+- Decisions already made: the pages are light only; no editor assets before sign-in; the shared-token `sign-in.ts` is untouched; copy is the board's.
+- Out of scope: the guard and `main.ts` (scaffold), the editor, the admin pages.
+- Done when: `bun test apps/api/tests/pages apps/api/tests/accounts-mode apps/api/tests/accounts/identity/setup.test.ts` passes, `bun run build && bunx playwright test e2e/account-pages.spec.ts e2e/accounts.spec.ts --project local-desktop` passes, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900 and 375x812, for every state in test case 1: the column sits where the board puts it, the headline is in Newsreader, no field or notice overflows at 375, the error text wraps under its field, and the countdown sits beside the disabled button without moving it.
+- Review: `lane`, because it is the sign-in surface.
+
+#### Lane b brief
+
+- Goal: the admin area at `#/admin/<tab>` and its Members page as drawn on the `AdminMembers` board, plus the approved filter: a name-or-email filter, a role filter, a live count, invites narrowed by the filter, and a no-matches state.
+- Interface: `AdminScreen({ tab })` (scaffold stub, this lane implements); `useAccount`, `useAccountsApi`, `AccountError`, `MemberSummary`, `AccountLink` (scaffold); `AccountMenu` (stub now, lane c implements; render it, don't test it); `ADMIN_TAB_LABELS`, `formatAppRoute` (scaffold); `ui` primitives `Tabs`, `TabList`, `Tab` (`isDisabled`), `TabPanel`, `Menu`, `Dialog`, `Segmented`, `TextField`, `Button`, `Notice`; `LibraryTopBar`.
+- Behavior:
+  - Shell: the top bar holds `Brand` and, at the end, `AccountMenu`. The h1 "Admin" (`type-headline`) sits over a tab row "Members", "Assistant", "System"; Assistant and System are disabled until phase 9. Selecting a tab sets the hash. Outside a `server` location, `#/admin/*` replaces the hash with `#/`. For a member the Members request's `ForbiddenError` message ("Your role does not allow this.") shows as a danger notice and no table.
+  - Members: a count line "<M> members. Admins see this page; members don't." ("1 member." when one) and a primary "Create invite link" at the line's end. Below that, a filter row: a search field labelled "Filter members by name or email" (board aria-label) and a `Segmented` labelled "Role" with "All", "Admins", "Members". The table `aria-label` "Members" has columns "Name", "Email", "Role", "Last active". Your own name has a muted " (you)". Roles read "Admin" and "Member". Rows come admins first, as the server sends them. Every row but yours ends in a square ghost More button, `aria-label` "More for <name>", opening a `Menu`: "Make admin" or "Make member", "Create reset link", and "Remove <first name>" as a danger item. The first name is the name's first word.
+  - Filter: a trimmed, case-insensitive substring match on name or email, and the role filter on role. While either is set, the count reads "<N> of <M> members". The same filter narrows "Open invites" (email and role). When no member matches, the table is replaced by `No admins match "<query>".` ("members" for the Members role and for All), the hint "The filter looks at names and emails. Try All roles, or clear the filter to see all <M> members." (with All selected: "Clear the filter to see all <M> members.") and a "Clear filter" button, which empties the field, sets the role to All and moves focus to the field. While filtering, the Open invites heading line reads "<n> of <m> match", and with none: `No open invites match "<query>".`
+  - Last active: under a minute "Now"; under an hour "<n> minutes ago" ("1 minute ago"); under a day "<n> hours ago"; the previous calendar day "Yesterday"; else "<d> <Month>" ("28 November"), with the year when it differs; null "Never" **(unconfirmed)**. This is in `admin/member-times.ts`, with `now` passed in.
+  - Open invites: heading "Open invites"; table `aria-label` "Open invites" with "Email", "Role", "Created by" (the creator's name from the members list, else "A former member" **(unconfirmed)**), "Expires" ("Expires in <n> days", or "Expires in <n> hours" under a day), and a text button "Revoke invite" that deletes it and refreshes.
+  - Create invite: a dialog "Create invite link" with field "Email", `Segmented` "Role" with "Member" (default) and "Admin", the text "OpenStudio doesn't send email. You copy the link and send it yourself. It works once and expires in 7 days." (board names the person; see decision 6), and buttons "Cancel" and "Create link". A field refusal (`AccountError` with `field: 'email'`) shows under Email and the dialog stays. On success the dialog becomes "Invite link for <email>": a read-only URL field labelled "Invite link" and a "Copy link" button that turns to "Copied." status on success; "Send it to <email> yourself. This is the only time the link is shown. It works once and expires on <d Month> at <HH:MM>."; button "Done". Done refreshes members and invites.
+  - Reset: a confirm dialog "Create a reset link for <first name>?" with "<name> is signed out everywhere, and their agent tokens stop working, as soon as you create it. Unsaved edits in their open tabs are kept and save after they sign in again." and "The link works once, for 1 hour.", buttons "Cancel" and "Create reset link". Then "Reset link for <first name>": the URL field, "Copy link", and "Send it to <first name> yourself. This is the only time it is shown. It works once and expires today at <HH:MM>." ("tomorrow at" or "on <d Month> at" when it falls later), then "Done".
+  - Remove: dialog "Remove <name>?" with "<first name> is signed out everywhere and their agent tokens stop working. They can't sign in again unless you invite them." and "Their charts stay in the library.", buttons "Cancel" and "Remove member" (the screen's primary in the dialog, as drawn). On success the member list refreshes.
+  - Role change: immediate, then refresh. Any `AccountError`, `SignedOutError` or `ForbiddenError` from an action shows its message in a danger notice above the table, or in the open dialog. Any other error shows "OpenStudio could not complete the request. Try again, or reload the page." and is logged.
+  - Times use 24-hour `HH:MM` and "15 December" (en-GB day-month), in the browser's time zone.
+- Test cases (browser, `apps/web/src/admin/*.browser.test.tsx`, each starting with `accountsServer()` then `renderStudio({ hash: '#/admin/members' })`; node cases in `admin/member-times.test.ts`):
+  1. Ada sees the heading "Admin", the Members tab selected, Assistant and System disabled, the count "2 members. Admins see this page; members don't.", and the whole Members table: `[["Ada (you)", "ada@example.org", "Admin", "Now"], ["Bea", "bea@example.org", "Member", "Never"]]`. There is no "More for Ada" button and there is a "More for Bea".
+  2. Filter: after `addMember` Cara (cara@example.org, member) and Dan (dan@example.org, admin), typing "ca" shows only Cara's row and "1 of 4 members". Role "Admins" with an empty field shows Ada and Dan, "2 of 4 members". "ex" with role "Members" shows Bea and Cara. Each case asserts the whole row list.
+  3. Invites narrowed: with invites for cy@example.org (member) and zed@other.org (admin), filtering "zed" shows the no-matches text and only the zed invite row; role "Members" with an empty field hides zed's invite. "Clear filter" restores all four members and both invites, the field is empty and focused, and "All" is checked.
+  4. Create invite for sam@example.org as Admin: the URL field's value matches `^http://127\.0\.0\.1:\d+/invite/[A-Za-z0-9_-]{22}$`; the text names sam@example.org. After Done, Open invites lists `["sam@example.org", "Admin", "Ada", "Expires in 7 days", "Revoke invite"]`. `useLink(url, { name: 'Sam', password })` answers 303. Reopening the page lists Sam as Admin and no invite.
+  5. Invite refusals: bea@example.org shows "Someone on this server already uses that email." under Email; "bea" shows "Enter an email address like dana@example.org."; the dialog stays open both times and no invite is listed.
+  6. Revoke invite removes the row, and `useLink` on its URL then answers 410.
+  7. "More for Bea", then "Make admin": Bea's row reads Admin, and `server.request('/admin/members')` agrees. Then "Make member" returns it.
+  8. Reset for Bea: after the confirm, the link works once (`useLink` 303, then 410), and the dialog text matches `^Send it to Bea yourself\. This is the only time it is shown\. It works once and expires (today|tomorrow) at \d{2}:\d{2}\.$`.
+  9. "Remove Bea", then "Remove member": the table is Ada's row alone, the count reads "1 member. …", and `server.signIn('bea@example.org')` rejects.
+  10. `accountsServer({ as: 'member' })`: `#/admin/members` shows "Your role does not allow this." and no Members table.
+  11. Without a server (`renderStudio({ hash: '#/admin/members' })` on the browser store), the library heading "Charts" shows and the hash is `#/`.
+  12. Ada's sessions end (`server.signOut`), then "Create invite link", fill, and "Create link" shows "Signed out. Sign in again to save." in the dialog.
+  13. Node: `lastActiveLabel` and `expiryLabel` for every band boundary above (59 s, 60 s, 59 min, 1 h, 23 h 59 min, previous calendar day across midnight, a date last year, null; expiry today, tomorrow across midnight, a later date) with a pinned `now` and the project's time zone.
+- Entry points: `AdminScreen` for each `AdminTab`; every button and menu item above; the hash `#/admin`.
+- Invalid inputs: a filter of only spaces (treated as empty); a member list that changes between the open and an action (`MemberNotFoundError`'s "That member is no longer on this server." shown, then refresh); a 403 forbidden on any admin call after a demotion.
+- Mutations: filter members but not invites; match the filter case-sensitively; show a More button on your own row; leave the count unfiltered; show the URL again after Done.
+- Decisions already made: invites carry email and role; no email is sent; links are shown once; the role filter applies to invites by their role; no confirm for role changes (board); Assistant and System tabs are disabled until phase 9.
+- Out of scope: the account menu (lane c), the Assistant and System pages (phase 9), "former member" attribution in the library (phase 5), purge UI.
+- Done when: `bun run test -- --project web-browser src/admin --maxWorkers=4`, `bun run test -- --project web-node src/admin/member-times.test.ts` and `bun run test -- design-rules` pass, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900: the table's columns line up as on the board, the More menu opens at the row's end, each dialog matches its board frame, a long email truncates with its full text on hover, and the no-matches state replaces the table with no blank space reserved.
+
+#### Lane c brief
+
+- Goal: the account menu in the library's top bar (and the admin screen's), as drawn on `LibraryAccount`, with agent tokens, change password and sign out.
+- Interface: `AccountMenu()` (scaffold stub; the library and admin screens already render it for `server` locations); `useAccount`, `useAccountsApi`, `AccountError`, `AgentTokenInfo` (scaffold); `Menu` with `header` and `placement: 'bottom end'` (scaffold); `Dialog`, `TextField`, `Segmented`, `Button`, `Notice`, `CodeBlock`.
+- Behavior:
+  - Trigger: a ghost button showing the member's name and the select caret. It is not rendered while `/me` loads; if `/me` fails, it is not rendered and the failure is logged.
+  - Header: the name in `type-body-strong`, the email in `muted`, then "Admin of <workspace>" or "Member of <workspace>" in `type-caption` `muted`.
+  - Items in order: "Agent tokens", "Change password"; for admins only, a section titled "Admin" with "Members" (it sets `#/admin/members`; phase 9 adds "Assistant" and "System"); then "Sign out". Sign out submits a hidden `<form method="post" action="/sign-out">`, so the browser follows the 303 to `/sign-in`.
+  - Agent tokens dialog **(the whole dialog unconfirmed)**: title "Agent tokens"; the member's tokens as rows of name, "Created <editedLabel-style time>", "Last used <time>" or "Never used", "Expires <d Month>" or "No expiry", and a "Revoke" text button. Empty state "No agent tokens yet." A form with "Name" (placeholder none), `Segmented` "Expires" with "Never", "30 days" and "90 days", and "Create token". The server's refusal shows under Name ('Name the token with 1 to 60 characters, such as "Claude on my laptop".'). After creation the dialog shows the token once: a read-only field "Token", "Copy token", the `CodeBlock` titled "Connect Claude Code" with `claude mcp add --transport http openstudio <location.origin>/mcp --header "Authorization: Bearer <token>"`, and "This is the only time the token is shown." Done returns to the list and the token text is gone.
+  - Change password dialog **(unconfirmed)**: title "Change password"; fields "Current password" and "New password" with help "At least 12 characters."; buttons "Cancel" and "Change password". Field refusals come from the server: `current` "That isn't your current password.", `next` "Use a password of at least 12 characters.". A 429 shows the server's message. On success the dialog closes and a notice "Password changed. Your other sessions were signed out." appears. The next write refreshes the page tag through the store's CSRF retry.
+  - `docs/local-mode.md` line 68's "until the account menu lands" wording is phase 7 lane c's (that lane owns the file and runs after this phase).
+- Test cases (browser, `apps/web/src/library/account-menu/*.browser.test.tsx`, with `accountsServer()` and `renderStudio({ hash: '#/' })`):
+  1. Ada: pressing "Ada" opens a menu whose header text is "Adaada@example.orgAdmin of Metro Desk" and whose items, in order, are `["Agent tokens", "Change password", "Members", "Sign out"]`, with a group named "Admin" holding "Members".
+  2. `accountsServer({ as: 'member' })`: "Bea" opens `["Agent tokens", "Change password", "Sign out"]` and no "Admin" group.
+  3. "Members" sets the hash to `#/admin/members`.
+  4. Create a token "Claude on my laptop" with "Never": the Token field matches `^os_[A-Za-z0-9_-]{43}$`, and the command block's text equals the command with that token and `location.origin`. Copy (with the clipboard permission pattern in `ui/status.browser.test.tsx`) pastes the token. After Done the list is `[["Claude on my laptop", "Created just now", "Never used", "No expiry", "Revoke"]]`, no element contains the token, and `GET /me/tokens` returns one token with `expiresAt: null`.
+  5. "30 days" stores `expiresAt` within one minute of now + 30 days, and the row reads "Expires <d Month>".
+  6. A blank name shows the server's sentence under Name, and nothing is created.
+  7. "Revoke" empties the list ("No agent tokens yet.") and `GET /me/tokens` is `[]`.
+  8. Change password: a wrong current password shows "That isn't your current password."; a new password of 11 characters shows "Use a password of at least 12 characters."; success closes the dialog with the notice. Then creating a token still succeeds (the CSRF refresh path), and `server.signIn('ada@example.org')` with the old fixture password rejects.
+  9. The browser store (`renderStudio({ hash: '#/' })` without a server) has no account menu: the top bar's buttons and links are exactly the ones it has today.
+  10. Ada's sessions end (`server.signOut`), then "Agent tokens" shows "Signed out. Sign in again to save."
+  11. Playwright `e2e/account-menu.spec.ts` (boundary: a real form POST, its 303 and the cookies): Ada opens the menu, presses "Sign out", lands on `/sign-in` showing "Sign in to Metro Desk", and `page.request.get('/_studio/v1/me')` answers 401 `signed_out`.
+- Entry points: `AccountMenu` in `LibraryScreen` and `AdminScreen`; each item; both dialogs.
+- Invalid inputs: names of 0, 61 and only-space characters; a current password with surrounding spaces (sent as typed); revoking a token another tab already revoked (404 shows "Not found" from the envelope, then the list refreshes).
+- Mutations: show the Admin section for members; keep the token visible after Done; build the command from the page tag's host instead of the origin; sign out with a GET.
+- Decisions already made: tokens are shown once; sign-in and sign-out happen on the server pages; no Assistant usage block until phase 9; the signed-out notice in the editor is lane 3a's.
+- Out of scope: the Members page (lane b), the server pages (lane a), the editor's notices.
+- Done when: `bun run test -- --project web-browser src/library/account-menu src/library/LibraryScreen.browser.test.tsx --maxWorkers=4` and `bun run test -- design-rules` pass, `bun run build && bunx playwright test e2e/account-menu.spec.ts --project local-desktop` passes, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900: the menu opens right-aligned under the trigger as on the board, the header doesn't take focus, the token field and command don't overflow the dialog, and "New chart" stays the only primary button in the top bar.
 
 ### Phase 5: people on charts
 
-`chart_author`, author and last editor in the library, the named conflict notice and Undo label, the per-member assistant record (RFC phase 2). Attribution stores member ids and reads names from the `user` table when it answers; the session's `member.name` can be up to 5 minutes stale after a rename (cookie cache) and is never written into a record.
-Depends on: phase 3
+`chart_author`, author and last editor in the library, the named conflict notice and Undo label, the per-member assistant record (RFC phase 2). Attribution stores member ids and reads names from the `user` table when it answers. The session's `member.name` can be up to 5 minutes stale after a rename (cookie cache), so it is never used and never written into a record.
+
+Demo: an accounts server (`bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170`, accounts env as in phase 2), with Ada and Bea signed in in two browsers:
+- Bea creates "Rainfall". Ada's library row reads "Created by Bea" and "Edited just now by Bea".
+- With Ada's tab open on the chart, Bea renames it. Ada's preview updates and the Undo tooltip reads "Undo: Change by Bea".
+- Ada edits while Bea saves first. Ada's conflict notice reads "Bea changed this chart at 10:42."
+- Bea's agent (her agent token) runs `change_chart`. Ada's Undo reads "Undo: Set title (Claude Code for Bea)".
+- Ada removes Bea and reloads the library. The rows read "Created by a former member" and "Edited 3 minutes ago by a former member".
+- Each member's assistant panel on the same chart shows only their own conversation.
+
+In local mode, a shared-token server and the browser stores, every screen is the same as today.
+
+Depends on: phase 3, phase 6, phase 7
+
+Decisions 2026-12-08 (orchestrator, from the draft's open questions): Undo labels "Change by Bea" and "Set title (Claude Code for Bea)"; the conflict sentence names the member ("Bea changed this chart at 10:42."), with no "You" wording for one's own other tab; the legacy shared assistant sidecar is ignored in accounts mode; `updatedBy` drops after an index rebuild (compared by `updatedAt`); renames show on the next list; lane b's dispatch carries the approved `LibraryAccount` board's row markup for placement and truncation; the scaffold starts after phases 6 and 7 are tagged, because lane a shares `app.ts`, `main.ts` and `file-store.ts` with their lanes and lane b shares lane 3/a's editor files. Board copy (`LibraryAccount`): "Created by <name>", "Created by a former member", "Edited 2 minutes ago by <name>", "Edited on disk, last week". Draft checked against the code: the library shows no author today (`library-list.ts` `editedLabel`), delete and restore bump the revision, a browser save's changed event carries no name.
+
+
+Phase 5 scaffold (lanes start from it):
+
+    apps/api/src/db/migrations.ts   implemented: migration 2 `{ name: 'attribution', up(db) { db.run(ATTRIBUTION_SCHEMA) } }` with
+                                    create table "chart_author" ("chartId" text not null primary key, "createdBy" text, "updatedBy" text not null, "updatedAt" integer not null);
+                                    create table "chart_assistant" ("chartId" text not null, "userId" text not null references "user" ("id") on delete cascade, "record" text not null, primary key ("chartId", "userId"));
+                                    create index "chart_assistant_userId_idx" on "chart_assistant" ("userId");
+                                    (no foreign key on chart_author: a removed member's id must stay so it reads "a former member"; camelCase columns as migration 1)
+    apps/api/tests/db/better-auth-schema.test.ts  the table list gains chart_assistant and chart_author; new test: a version-1 database with a user row migrates to 2 and keeps the row
+    packages/library/src/chart-person.ts  implemented: `export interface ChartPerson { id: string; name: string | null }` (name null = removed member) and `export function isChartPerson(value: unknown): value is ChartPerson`
+    packages/library/src/types.ts   ChartMeta gains `createdBy?: ChartPerson` ("Accounts mode: who created the chart; absent for charts that predate attribution") and `updatedBy?: ChartPerson` ("Accounts mode: who wrote the stored version; absent when the file changed outside a member's save"); PutOptions gains `editor?: ChartPerson` ("The member writing; stores that emit events put it on the changed event; others ignore it")
+    packages/library/src/wire.ts    implemented: isChartMeta also requires createdBy and updatedBy to be undefined or isChartPerson; tests in wire.test.ts: a 412 whose current carries both fields rebuilds StaleWriteError with them; `createdBy: { id: 1 }` gives StoreUnavailableError
+    packages/library/src/events.ts  implemented: the changed variant gains `editor?: ChartPerson`; chartEvent keeps a valid editor and drops the frame (null) for a malformed one, as it does for a malformed change; tests in events.test.ts
+    apps/api/src/schemas/charts.ts  implemented: ChartPersonSchema `z.object({ id: z.string(), name: z.string().nullable() }).openapi('ChartPerson')`; ChartMetaSchema gains both fields optional (ChartMetaSchemaMatches keeps compiling)
+    apps/api/src/attribution/attribution.ts  stub (lane a may add parameters and files in the folder):
+                                    export interface Attribution {
+                                      /** A store bound to one member: records their puts, adds createdBy/updatedBy to every meta it returns (StaleWriteError.current included), keeps that member's own assistant record. */
+                                      storeFor(inner: RouteStore, memberId: string): RouteStore;
+                                      /** Deletes chart_author and chart_assistant rows whose chartId is not in liveIds. */
+                                      prune(liveIds: ReadonlySet<string>): void;
+                                    }
+                                    export function createAttribution(db: SqlDatabase, options: { logger: Logger }): Attribution
+    apps/web/src/test/local-server-commands.ts, local-server.ts  implemented: browser commands `accountsRequest(key, email, path, init)` (a `/_studio/v1` request with that member's session and CSRF value, returning { status, body }) and `accountsMcp(key, email, tool, args)` (creates an agent token for that member through POST /me/tokens once per server and member, then calls the tool over /mcp with the same clientInfo `localMcp` sends); `accountsServer()` returns `as(email).request(path, init)` and `as(email).mcp(tool, args)`
+    apps/web/src/library/attribution.browser.test.tsx  the landing test (cases L1 to L6 below); fails until both lanes land; owned by the orchestrator
+    AGENTS.md                       Invariants: "Library writes" gains "in accounts mode the chart routes and the MCP tools write through `Attribution.storeFor(store, member)` (`apps/api/src/attribution/`), which records `chart_author` and keeps each member's assistant record in `chart_assistant`"; the describeChartStore sentence gains "and the attributed file store its derived-meta variant"
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/attribution/ | contracts | | gpt-6.1-sol | pending | | attribution tests pass |
-| b | M | apps/web/src/library/attribution/ | contracts | | gpt-6.1-sol | pending | | library attribution browser tests pass |
+| a | M | apps/api/src/attribution/, apps/api/src/routes/charts.ts, apps/api/src/mcp/server.ts, apps/api/src/app.ts, apps/api/src/file-store/file-store.ts, apps/api/src/main.ts, apps/api/tests/attribution/ | contracts, apps/api/src/mcp/chart-target.ts, apps/api/tests/helpers/accounts.ts | | gpt-6.1-sol | pending | foreman/self-hosted-5a | attribution tests and the existing route, MCP, file-store and accounts-mode tests pass |
+| b | M | apps/web/src/library/library-list.ts, apps/web/src/library/library-list.test.ts, apps/web/src/library/ChartRow.tsx, apps/web/src/library/DamagedRow.tsx, apps/web/src/charts/store-words.ts, apps/web/src/charts/store-words.test.ts, apps/web/src/charts/library-events.ts, apps/web/src/charts/library-events.test.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/events-stream.test.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/chart-session.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/EditorNotice.tsx | contracts, apps/web/src/editor/outside-change.browser.test.tsx | | gpt-6.1-sol | pending | foreman/self-hosted-5b | web-node tests for the owned files pass |
+
+The plan's first cut, `apps/web/src/library/attribution/`, is gone: the work edits existing rows, copy and editor state. The editor half of the phase had no lane, so it moved into b. Library and editor are one lane because they share `store-words.ts` and the person-name helper, and the library half alone is S.
+
+Landing test cases (`apps/web/src/library/attribution.browser.test.tsx`, `accountsServer()`, signed in as Ada; run after both lanes merge with `bun run test -- --project web-browser src/library/attribution.browser.test.tsx src/test/accounts-server.browser.test.tsx --maxWorkers=4`):
+- **L1.** Bea creates "Rainfall" (`as(bea).request` PUT with `If-None-Match: *`). Ada's library row for it reads exactly "Created by Bea" and "Edited just now by Bea". A chart Ada made in the same test reads "Created by Ada" and "Edited just now by Ada".
+- **L2.** Ada removes Bea (`DELETE /admin/members/{id}`), then goes back to the library. The Rainfall row reads "Created by a former member" and "Edited just now by a former member". Bea's name was asserted in that row before the removal.
+- **L3.** Ada opens Rainfall. Bea PUTs a new title at the current revision. Ada's preview shows it, and the Undo button's accessible description is "Change by Bea". Before Bea's save, it was Ada's own last label.
+- **L4.** Ada's title edit is held with `holdAutosave()`. Bea saves first, then Ada's save is released. The notice title is exactly `Bea changed this chart at <time>.`, where `<time>` is `updatedAt` from `accountsCharts` formatted with `{ hour: '2-digit', minute: '2-digit' }`. Ada chooses "Load the newer version". Bea renames herself to "Bea Lind" (`PUT /me`) and saves again over another held edit. The notice now names "Bea Lind": a transition from an already-named state.
+- **L5.** Bea's agent runs `change_chart` (`as(bea).mcp`) to set the title. Ada's Undo description is "Set title (Claude Code for Bea)". Use the operation label and client name the existing outside-change tests show, read from the code.
+- **L6.** Ada's and Bea's assistant records are separate. Ada's panel conversation is saved; `as(bea).request('GET /charts/<id>/assistant')` returns null. After Bea saves her own record, Ada's record is unchanged (whole record compared).
+
+#### Lane a brief
+
+- **Goal:** in accounts mode, every chart write records who made it and who last wrote it. That covers the HTTP routes, MCP `saveChart`, and agent tokens acting as their member. Every meta the server returns carries `createdBy` and `updatedBy`, with names read from `user` when it answers. Change events name the editor. The assistant record is kept per chart and member. Local and shared-token modes don't change.
+- **Interface:**
+  - `Attribution` and `createAttribution` (scaffold stub). `ChartPerson`, `ChartMeta.createdBy/updatedBy`, `PutOptions.editor` and `ChartEvent.editor` (scaffold). `findMember` in `accounts/users.ts`, `inTransaction` and `SqlDatabase` in `db/sqlite.ts`, `parseAssistantRecord`.
+  - `chartRoutes(store, options)` gains `options.attribution?: Attribution`. Every handler uses `const s = options.attribution && member ? options.attribution.storeFor(store, member.id) : store`, where `member = c.get('member')`.
+  - `McpDeps` gains `attribution?: Attribution`. `mcpRoutes` builds `ToolContext.store` the same way from `c.get('member')`, which the guard sets from `resolveAgentToken` for `/mcp`. `AppOptions.mcp`'s `Omit` adds `'attribution'`.
+  - `createApp` builds `createAttribution(options.accounts.db, { logger })` in accounts mode and passes it to both.
+  - `main.ts`, accounts branch, after the database opens: `prune` with the ids from `store.list({ includeDeleted: true })`. The start-up purge runs before the database opens.
+- **Behavior** (`storeFor(inner, memberId)`):
+  - **Reads:** `list`, `get`, `getMeta` return the inner results decorated.
+  - **Decorating:** read the `chart_author` row and left-join `user` for both ids, in one query for a list.
+    - `createdBy` is `{ id, name }` when the row's `createdBy` is non-null. `name` is null when the user row is gone.
+    - `updatedBy` is `{ id, name }` only when the row's `updatedAt` equals `meta.updatedAt`. A disk edit or an index rebuild changes `updatedAt`; delete and restore don't.
+    - Otherwise both keys are absent, not undefined-valued.
+  - **`get`:** returns the member's `chart_assistant` record (parsed, omitted when none) instead of the inner sidecar.
+  - **`put`:**
+    1. Strip `createdBy` and `updatedBy` from `record.meta`.
+    2. `previous = await inner.getMeta(id)`. A deleted chart counts as existing.
+    3. `editor = { id: memberId, name: findMember(db, memberId)?.name ?? null }`.
+    4. Call `inner.put` with the record minus `assistant` and the options plus `editor`.
+    5. A `StaleWriteError` is rethrown as `new StaleWriteError(error.message, current decorated or null, { cause: error })`. A refused put writes no row.
+    6. Then, in one `inTransaction`, upsert `chart_author`: `createdBy = memberId` when `previous === null`, else keep the stored value (null when there was no row); `updatedBy = memberId`; `updatedAt = saved.updatedAt`. When `previous === null`, also delete every `chart_assistant` row for the id, since the id may be a purged chart's. When `record.assistant !== undefined`, write (or delete, for null) the member's row.
+    7. Return the decorated saved meta.
+  - **`getAssistant`, `putAssistant`:** `ChartNotFoundError` when `inner.getMeta(id)` is null; otherwise only the member's row. Records are validated with `parseAssistantRecord` on write. An unreadable stored row is omitted and logged without its contents. The file sidecar `.openstudio/assistant/<id>.json` is neither read nor written in accounts mode.
+  - **`delete`, `restore`, `misnamed`:** delegated; errors carrying `current` are decorated.
+  - **`purge`:** delegated, then `prune` with the ids from `inner.list({ includeDeleted: true })`. `derivesMeta` matches the inner store.
+  - **Events:** the file store's `put` passes `options.editor` to `emit`. The changed event becomes `{ id, revision, change?, editor? }`, and only puts carry `editor`. Delete, restore, disk changes and local mode don't.
+  - **Names:** read from `user` at answer time. `chart_author` and `chart_assistant` hold ids only. The session's `member.name` is never used.
+- **Test cases** (`apps/api/tests/attribution/`, over `createApp` in accounts mode with `tests/helpers/accounts.ts` (Ada admin, Bea member), a real file store in a temp folder, `ErrorEnvelope.parse` for refusals):
+  1. Ada creates a chart (`If-None-Match: *`). The 200 meta, `GET /charts`, `GET /charts/{id}` and `/meta` all equal the same whole meta, with `createdBy` and `updatedBy` `{ id: ada, name: 'Ada' }`.
+  2. Bea saves with `If-Match`: `createdBy` is Ada and `updatedBy` is Bea, on all three reads.
+  3. `renameMember(bea, 'Bea Lind')`: the next list shows "Bea Lind" without a write. The `chart_author` row (whole row asserted) holds only ids and `updatedAt`.
+  4. `removeMember(bea)`: the list shows `updatedBy: { id: bea, name: null }`, and `createdBy` is unchanged.
+  5. A chart written through the raw file store before attribution has no `createdBy` or `updatedBy` key. Bea saves it: no `createdBy`, `updatedBy` is Bea.
+  6. A disk edit (write the file, `store.changed`) drops `updatedBy` and keeps `createdBy`. The next save by Ada sets `updatedBy` to Ada.
+  7. Delete then restore keeps both fields while the revision rises by 2.
+  8. An index rebuild (remove `.openstudio/library.json`, reopen the store over the same database) keeps `createdBy` and drops `updatedBy`.
+  9. A stale save by Ada after Bea's is a 412 whose `current.updatedBy` is Bea. `errorFor` on that envelope gives a `StaleWriteError` with that current.
+  10. MCP with Bea's agent token: `create_chart` sets `createdBy` and `updatedBy` to Bea. `change_chart` sets `updatedBy` to Bea. The events stream frame for the change is exactly `{ id, revision, change: { by, changes }, editor: { id: bea, name: 'Bea' } }`.
+  11. A browser PUT's event frame carries `editor` and no `change`. A delete's frame has neither. In local mode, a PUT's frame has no `editor` key.
+  12. Assistant records:
+      - Ada PUTs a record. Bea's GET is null.
+      - Bea PUTs hers; Ada's GET still returns Ada's record (whole record).
+      - Bea PUTs null: only Bea's row goes.
+      - A record on `PUT /charts/{id}` with `assistant` goes to the member's row.
+      - The `.openstudio/assistant` sidecar is not created.
+      - An unknown chart is 404 for GET and PUT.
+      - Removing Bea deletes her row by cascade.
+  13. Re-creating a purged id: an admin purges, then Bea creates the same id. `createdBy` is Bea, and Ada's old assistant row is gone.
+  14. An admin `POST /purge` prunes `chart_author` and `chart_assistant` rows of the purged ids (whole tables asserted). `prune` from `main.ts` at start does the same.
+  15. `describeChartStore(..., 'derived-meta')` passes over `createAttribution(db).storeFor(fileStore, ada)`.
+  16. Local mode: list metas have no attribution keys, and `PUT /charts/{id}/assistant` writes the sidecar as today (existing tests pass unchanged).
+  17. A refused put (422 invalid project, 412 stale) writes no `chart_author` row.
+- **Entry points:**
+  - `chartRoutes`: list, get, meta, put, getAssistant, putAssistant, remove, restore, purge.
+  - `mcpRoutes` building `ToolContext.store`, which reaches `saveChart` (`mcp/chart-target.ts`, used by `create_chart` in `chart-tools.ts:132` and `change_chart` in `change-tools.ts:89`) and `readLiveChart`.
+  - `DiskStore.put`, `writeRecord` and `emit` in `file-store.ts`.
+  - `createApp`, the start-up prune in `main.ts`.
+  - Check with `grep -rn "store\.\(put\|putAssistant\|delete\|restore\|purge\)" apps/api/src` that nothing else writes. Today that leaves the `main.ts:368` seed and the `:601` purge, both raw stores with no member.
+- **Invalid inputs:** a member id with no user row while writing (editor name null, the write proceeds); a malformed assistant body (400 `invalid_assistant`); an unknown chart id; a chart id that is not `isChartId` (404 as today); a stored `chart_assistant.record` that fails `parseAssistantRecord` (omitted and logged).
+- **Mutations:**
+  - compare by revision instead of `updatedAt` (case 7 catches it)
+  - write the name into `chart_author` (case 3)
+  - add a foreign key with cascade on `chart_author` (case 4)
+  - record a refused put (case 17)
+  - read the shared sidecar in accounts mode (case 12)
+  - leave `StaleWriteError.current` undecorated (case 9)
+  - set `createdBy` on every save (case 2)
+  - keep assistant rows on re-create (case 13)
+- **Decisions already made:**
+  - ids, not names, are stored; removed members read `name: null`
+  - charts written before attribution have no `createdBy`; nobody is guessed
+  - the legacy shared sidecar is ignored in accounts mode, not migrated to anyone
+  - the file write and the database write are two steps; a database failure after a saved file leaves the chart saved without a row, logged
+  - delete and restore are not edits
+  - `describeChartStore` gets no third variant: the attributed store runs the derived-meta variant, and the attribution cases live here
+- **Out of scope:** client copy and editor state (lane b), Playwright, theme attribution, RFC 15 ownership.
+- **Done when:** `bun test apps/api/tests/attribution apps/api/tests/accounts-mode apps/api/tests/member-scope apps/api/tests/routes apps/api/tests/mcp apps/api/tests/file-store apps/api/tests/http-store apps/api/tests/events apps/api/tests/db apps/api/tests/http-contract.test.ts apps/api/tests/local.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+- **Review:** `lane`, because it changes the library-writes invariant on the server.
+
+#### Lane b brief
+
+- **Goal:** the library rows show who created and last edited a chart. An outside change from a member gets an Undo label naming them, and the conflict notice names who saved over the author and when. Local mode, shared-token servers and browser stores show exactly what they show today.
+- **Interface:**
+  - `ChartPerson` and `ChartMeta.createdBy/updatedBy`; `ChartEvent.editor`, parsed by `readChartEvents` (all scaffold).
+  - In `store-words.ts`:
+    - `personName(person: ChartPerson): string`: the name, or "a former member" when null.
+    - `outsideEditLabel(change?: AgentChange, editor?: ChartPerson): string`
+    - `conflictTitle(location: StoreLocation, current: ChartMeta): string`
+  - In `library-list.ts`:
+    - `editedLabel(updatedAt: number, now: number, updatedBy?: ChartPerson): string`
+    - `createdLabel(createdBy?: ChartPerson): string | null`
+  - `announceLibraryChange(id, revision, change?, editor?)`; `onLibraryChange(listener(id, revision, change?, editor?))`.
+  - `ChartSession.followChanges` observer: `reload(project, change?, editor?)`.
+  - `EditorAction` `outsideChartChanged` gains `editor?: ChartPerson`.
+- **Behavior:**
+  - **Library rows:**
+    - `editedLabel` appends ` by <personName>` when `updatedBy` is set, e.g. "Edited 2 minutes ago by Luis Ortega" or "Edited 2 minutes ago by a former member"; without it, today's text exactly.
+    - `createdLabel` gives "Created by Dana Reyes", "Created by a former member", or null when absent.
+    - `ChartRow` shows the created line as a second caption in the title column, after the type label, only when non-null, and passes `updatedBy` to `editedLabel`. `DamagedRow` does the same with the edited line.
+    - Exact placement and truncation follow the approved `LibraryAccount` board, pasted into the dispatch prompt.
+  - **Events:**
+    - `events-stream.ts` passes `event.editor` to `announceLibraryChange`.
+    - `library-events.ts` carries `editor` on the changed message, both locally and over the BroadcastChannel, validated with `isChartPerson`; a malformed one is dropped and the message kept.
+    - `chart-session.ts` keeps `outsideEditors: Map<number, ChartPerson>` beside `outsideChanges`. When it reloads, `editor` is the shared person only when every revision in `(revision, chart.revision]` has an editor with one `id`; otherwise undefined. It is cleared where `outsideChanges` is cleared: unsaved edits, reconnect, and seen revisions.
+    - `autosave.ts` passes `editor` into `outsideChartChanged`.
+  - **Undo label:** `outsideEditLabel` with agent changes and an editor gives `<label> (<by> for <personName>)`. With agent changes only, today's `<label> (<by>)`. With an editor only, `Change by <personName>`. Otherwise `OUTSIDE_EDIT_UNDO`.
+  - **Conflict notice:**
+    - `conflictTitle` gives `<Person> changed this chart at <time>.` when `location.kind === 'server'` and `current.updatedBy` is set. The first letter is capitalized, so a removed member reads "A former member". The time uses `Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })`, as `EditorNotice`'s `formatEditTime` does. Otherwise it gives `storeWords(location).conflict`.
+    - `saveConflicted` puts that sentence in `notice.message`.
+    - `ConflictNotice` titles itself `state.notice?.source === 'conflict' ? state.notice.message : storeWords(location).conflict`.
+    - No new per-chart state is added: the notice already resets in `chartOpened` (`openedProject`). Say so in the hand-off.
+- **Test cases** (web-node, next to the owned files):
+  1. `editedLabel` with and without `updatedBy`, and with name null: the existing table plus three rows, whole strings.
+  2. `createdLabel`: named, null name, absent.
+  3. `outsideEditLabel`: all four branches, whole strings (agent plus editor: "Set title (Claude Code for Bea)").
+  4. `conflictTitle`:
+     - server with `updatedBy`
+     - server with null name ("A former member changed this chart at …")
+     - server without `updatedBy` ("This chart was changed by someone else.")
+     - folder and browser locations with `updatedBy` set: their own `conflict` sentence, unchanged
+  5. `chart-session`, over a memory store and `announceLibraryChange`:
+     - two revisions by one editor reload with that editor
+     - two editors reload with none
+     - a revision with no event reloads with none
+     - after `onStoreReconnect` the editor is dropped
+  6. `library-events`: an editor survives the BroadcastChannel round trip, and a malformed editor is dropped while the change still arrives.
+  7. `events-stream`: a frame with `editor` reaches `onLibraryChange` with it.
+  8. Reducer (`state-ui.test.ts`):
+     - `outsideChartChanged` with an editor records the label "Change by Bea"
+     - `saveConflicted` with a server location and `current.updatedBy` sets the notice message to the named sentence
+     - `chartOpened` clears it
+- **Entry points:**
+  - `ChartRow` and `DamagedRow`, the only `editedLabel` callers.
+  - The events stream, BroadcastChannel and local announce paths.
+  - `refreshOutside` in `chart-session.ts`.
+  - Every `saveConflicted` dispatch (`autosave.ts:37`, `reportSave`, which covers autosave, the leave save and the overwrite path).
+  - `ConflictNotice`.
+  - The existing `outside-change*.browser.test.tsx` and `live-changes.browser.test.tsx` must pass unchanged, since local mode has no editor.
+- **Invalid inputs:** an editor with a non-string id or a numeric name (dropped); `createdBy: { id, name: null }`; `updatedBy` on a folder or browser location (ignored by `conflictTitle`; `editedLabel` still names it, which can't happen outside accounts mode).
+- **Mutations:**
+  - name the editor when revisions came from two members (case 5)
+  - use the live session's name instead of the meta's (L4 rename)
+  - show the named sentence for the folder kind (case 4)
+  - leave `ConflictNotice` on `storeWords(...).conflict` (L4)
+  - drop `editor` on the BroadcastChannel (case 6)
+- **Decisions already made:** names come from the server's answer, never from `/me` or the session; "a former member" is lowercase mid-sentence and capitalized at the start; a row with `createdBy` but no `updatedBy` (the file changed outside a member's save) reads "Edited on disk, <relative>" as the `LibraryAccount` board draws it; a row with neither reads as today.
+- **Out of scope:** server code (lane a), the landing test file (orchestrator), Playwright, account menu.
+- **Done when:**
+  - `bun run test -- --project web-node src/library/library-list.test.ts src/charts/store-words.test.ts src/charts/library-events.test.ts src/charts/events-stream.test.ts src/charts/chart-session.test.ts src/editor/state/state-ui.test.ts --maxWorkers=4` passes
+  - `bun run test -- --project web-browser src/editor/outside-change.browser.test.tsx src/editor/outside-change-regressions.browser.test.tsx src/editor/live-changes.browser.test.tsx --maxWorkers=4` passes
+  - `bun run typecheck` and `bun run lint` pass
+  - By-eye checks, which the orchestrator runs at 1280x900 against the landing test's state before merging: a long name in "Edited … by …" wraps or truncates as the board shows, without pushing the actions menu; the created line doesn't change the row height for charts without one.
 
 ### Phase 6: themes and workspace settings on the server
 
@@ -858,7 +1181,7 @@ Phase 7 scaffold (lanes start from it):
   - `reference.mdx`: the env table gains `OPENSTUDIO_BACKUP_DIR`. A new `## Commands` section after the environment variables lists `backup` and `restore`. The Options section is unchanged.
   - `troubleshooting.mdx`: the accounts start-up refusals and the backup and restore refusals, each quoted, with its fix.
   - `docs/agents.md`: connecting in accounts mode with a member's agent token (the `claude mcp add` line with `--header "Authorization: Bearer os_…"`).
-  - `docs/local-mode.md`: the backup section points at the command.
+  - `docs/local-mode.md`: the backup section points at the command, and line 68's "(`POST /_studio/v1/me/tokens` until the account menu lands)" becomes "from the account menu (Agent tokens)" (moved here from phase 4 lane c so one lane owns the file).
   - `docs/testing.md`: the Docker row names the accounts, upgrade, budget and backup cases and the network need.
 - Test cases: extend `apps/api/tests/docs-flags.test.ts` with these:
   1. The reference's environment table lists exactly the `OPENSTUDIO_*` names `apps/api/src/main.ts` reads (collect `env.OPENSTUDIO_[A-Z_]+` and `process.env.OPENSTUDIO_[A-Z_]+` from the source), plus `OPENSTUDIO_DOCKER`.
