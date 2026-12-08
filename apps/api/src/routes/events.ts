@@ -5,7 +5,8 @@ import { errorResponse } from '../errors';
 import { createRouter } from '../router';
 
 export interface ChartEventSource {
-  subscribe(listener: (event: ChartEvent) => void): () => void;
+  /** `member` is the stream's signed-in member, or null in local and shared-token modes. */
+  subscribe(listener: (event: ChartEvent) => void, member: string | null): () => void;
 }
 
 export interface EventOptions {
@@ -44,7 +45,10 @@ export function eventRoutes(source: ChartEventSource, options: EventOptions) {
           if (stream.aborted) finish();
         }, finish);
       };
-      const unsubscribe = source.subscribe((event) => write(formatChartEvent(event)));
+      const unsubscribe = source.subscribe(
+        (event) => write(formatChartEvent(event)),
+        c.get('member')?.id ?? null,
+      );
       const timer = setInterval(() => write(HEARTBEAT), options.heartbeatMs);
       const finish = () => {
         if (ended) return;

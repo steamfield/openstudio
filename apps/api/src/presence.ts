@@ -7,7 +7,11 @@ export interface Presence {
   report(member: string | null, tab: string, chart: string | null, visible: boolean): void;
   openChart(member: string | null): string | null;
   requestOpen(member: string | null, id: string): boolean;
-  events(listener: (event: Extract<ChartEvent, { type: 'open' }>) => void): () => void;
+  /** Open requests for tabs that belong to `member` (null for local mode's tabs); a tab id never reaches another member's stream. */
+  events(
+    member: string | null,
+    listener: (event: Extract<ChartEvent, { type: 'open' }>) => void,
+  ): () => void;
 }
 
 /** Visible tabs are eligible until 60 seconds after their last report. */
@@ -23,7 +27,10 @@ export function createPresence(now: () => number): Presence {
       activeAt: number;
     }
   >();
-  const listeners = new Set<(event: Extract<ChartEvent, { type: 'open' }>) => void>();
+  const listeners = new Set<{
+    member: string | null;
+    listener: (event: Extract<ChartEvent, { type: 'open' }>) => void;
+  }>();
 
   function visibleTab(member: string | null) {
     const time = now();
@@ -70,12 +77,14 @@ export function createPresence(now: () => number): Presence {
     requestOpen(member, id) {
       const report = visibleTab(member);
       if (report === null) return false;
-      for (const listener of listeners) listener({ type: 'open', id, tab: report.tab });
+      for (const entry of listeners)
+        if (entry.member === report.member) entry.listener({ type: 'open', id, tab: report.tab });
       return true;
     },
-    events(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    events(member, listener) {
+      const entry = { member, listener };
+      listeners.add(entry);
+      return () => listeners.delete(entry);
     },
   };
 }

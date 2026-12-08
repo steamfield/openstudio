@@ -97,7 +97,7 @@ test('an MCP edit with no id changes only the request member open chart', async 
 test('MCP creation opens only a tab of the request member when another member reported later', async () => {
   const { context, store, presence, call } = memberMcp();
   const events: unknown[] = [];
-  presence.events((event) => events.push(event));
+  presence.events('m1', (event) => events.push(event));
   presence.report('m1', 'one', null, true);
   presence.report('m2', 'two', null, true);
   const response = await call('create_chart', { csv: 'name\nAlice', image: false });

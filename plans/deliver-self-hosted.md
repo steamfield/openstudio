@@ -204,7 +204,7 @@ Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
     apps/api/src/app.ts             AppOptions.mode gains 'accounts' and an `accounts?: AccountsDeps` field; createApp's accounts branch is wired by lane a
     apps/api/src/accounts/deps.ts   AccountsDeps: { db, auth, sessions, backoff, setupFile, clock: LinkClock, site: Site, workspace: () => string | null }; implemented
     apps/api/src/accounts/http-errors.ts  accountFailure(error): maps AccountInputError (400 invalid_input, with field), MemberNotFoundError (404 not_found), LastAdminError (409 last_admin), EmailTakenError (409 email_taken), AgentTokenNameError (400 invalid_input, field name), SetupCodeError (400 invalid_input, field code), SetupDoneError (409 setup_done), LinkUnusableError (410 link_unusable) to the error envelope with the error's own message; implemented and called by installErrorHandlers after statusFor
-    apps/api/src/errors.ts          rows: signed_out 401, csrf 403, setup_required 503, too_many_requests 429, invalid_input 400, last_admin 409, email_taken 409, setup_done 409, link_unusable 410
+    apps/api/src/errors.ts          rows: signed_out 401, csrf 403, setup_required 503, too_many_requests 429, invalid_input 400, last_admin 409, email_taken 409, setup_done 409, link_unusable 410; `codeForStatus` maps only the statuses Hono itself raises, by an explicit list, so a new row with a shared status can't change what an `HTTPException` answers (pinned by an `errors.test.ts` row for 403 and 409)
     apps/api/src/accounts/guard.ts  stub: accountsGuard(deps, streams) middleware
     apps/api/src/accounts/streams.ts  stub: createStreamRegistry(): register(userId, sessionId, abort), closeMember(userId)
     apps/api/src/pages/index.ts     stub: accountPages(deps): Hono router for /setup, /sign-in, /sign-out, /invite/:code, /reset/:code
@@ -229,6 +229,8 @@ Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
   - The page tag in accounts mode is `{ token: csrf, folder: site.host, version, mode: 'accounts' }`, built per request from the resolved session; `/sign-in` and the other pages are not the editor and get no tag.
   - `accessChanged` composition: `createApp` wraps `deps.sessions.accessChanged` so it also calls `streams.closeMember(userId)`; the events route registers each stream with the session's user and closes it on that call.
   - Accounts mode mounts `chartRoutes` with `requireRevision: true`; purge already refuses members (phase 1).
+  - Presence `open` events reach only the streams of the member whose tab was chosen: the events route already passes `c.get('member')?.id ?? null` to `subscribe` and `presence.events(member, listener)` filters by owner (phase 1 review fix); accounts mode must keep that wiring.
+  - Enveloped 403s (`forbidden`, `csrf`) are logged by the request logger with their code and request id; only the empty-body Host, Origin and token refusals stay out of it, as today.
   - Local and shared-token modes are unchanged: every existing `apps/api/tests` file passes as is.
 - Test cases (in `apps/api/tests/accounts-mode/`, over `createApp` with `tests/helpers/accounts.ts`):
   1. The guard matrix, one row each with exact status and body: no cookie on `/_studio/v1/charts` (401 `signed_out`); expired session; removed member's still-signed cookie inside the cache window (401); stale CSRF on a PUT (403 `csrf`); missing CSRF on a PUT (403 `csrf`); GET without CSRF (200); wrong Origin on a PUT (403, empty, as today); a member on `/_studio/v1/admin/members` (403 `forbidden`, once lane c lands; until then assert the guard passes the request on); `X-OpenStudio-Token` holding the old shared token (401); `/mcp` with no bearer, a bad bearer, an expired agent token (401); `/mcp` with a valid agent token runs `tools/list`; setup required (503 on `/_studio` and `/mcp`, 303 to `/setup` on `/` and `/charts/x`); after setup `/setup` redirects to `/sign-in`; `If-Match: *` on an existing chart refused; purge as a member 403.
@@ -236,6 +238,8 @@ Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
   3. A session that slides returns the refreshed Set-Cookie on the response.
   4. An events stream opened by a member closes when that member is removed (the stream's body ends), and another member's stream stays open.
   5. A health probe answers without a session before and after setup.
+  6. Two members each hold an events stream; one member's agent opens a chart (`/mcp` `open_chart`); only that member's stream carries the `open` frame, even when the other member reported the same tab id.
+  7. The member-scope purge and `If-Match: *` cases from `tests/member-scope/charts.test.ts` run again here through `createApp`, asserting the real envelopes (`forbidden`, `precondition_failed`) with `ErrorEnvelope.parse`; a refused purge appears in the request log with its code.
 - Entry points: `createApp` and every middleware it installs; `mountAssetRoutes`; `mountEventRoutes`; `mountResourceRoutes`; `assetRoutes` (dir, devProxy and embedded sources all inject the per-request tag).
 - Invalid inputs: a cookie that is not a session, two session cookies, an `Authorization` header with another scheme, an `X-OpenStudio-Token` of a different length, a Host other than the site (421 as today).
 - Mutations: skip the CSRF check on DELETE; build the tag once at start (every member gets one token); let `/mcp` accept a session cookie instead of a bearer; leave a removed member's events stream open.
@@ -333,7 +337,7 @@ Depends on: phase 3
 
 ### Phase 5: people on charts
 
-`chart_author`, author and last editor in the library, the named conflict notice and Undo label, the per-member assistant record (RFC phase 2).
+`chart_author`, author and last editor in the library, the named conflict notice and Undo label, the per-member assistant record (RFC phase 2). Attribution stores member ids and reads names from the `user` table when it answers; the session's `member.name` can be up to 5 minutes stale after a rename (cookie cache) and is never written into a record.
 Depends on: phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -394,5 +398,8 @@ Depends on: phase 4, phase 7, phase 8
 - 2026-12-08: lane 1/c merged. Accepted choices: `checkAccess` reads a 403 body once and treats non-JSON or unknown codes as csrf; `open-theme-store.ts` does not read the tag (phase 6 handles themes).
 - 2026-12-08: lane 1/d merged. Changed at landing: removed the lane's router-local `onError` that rewrote a refused `If-Match: *` to 409; the shared handler answers 412 `precondition_failed`, which the client maps to the same `StaleWriteError`. Accepted: tabs keyed by `[member, tab]`; the `open` event still carries only the tab id. Added the `forbidden` row to `apps/api/src/errors.ts`'s error table, which the lane flagged.
 - 2026-12-08: boards drawn in https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ (six boards: the RFC's five plus `LibraryAccount`); sent to the user for approval.
+- 2026-12-08: lane 1/b merged after its lane review: `resolveAgentToken` returns null unless the stored role is `admin` or `member`; code, id and hash rules live once in `links.ts`.
+- 2026-12-08: lane 1/a merged after its lane review (2 block, 3 follow-up, all fixed by the lane): sign-in counts the attempt before the password verify and caps three concurrent checks per email; an empty setup code is refused and the code file is written by rename; every session check reads the database for the first cookie-cache window after start; a concurrent duplicate email maps to `EmailTakenError`; the workspace name is stored before the admin is created.
+- 2026-12-08: phase 1 review (opus): 2 block, 3 follow-up. Fixed at landing: Better Auth runs with `transaction: false` through Kysely's `SqliteDialect` over our handle, because its `bun:sqlite` path held BEGIN across awaits on the connection our synchronous `inTransaction` shares (accepted cost: a failure between Better Auth's user and account inserts can leave a user with no password row; an admin removes and re-invites); presence `open` events reach only the tab owner's streams. Moved to phase 2: `codeForStatus` by explicit list (scaffold), enveloped 403s logged, two-member events stream test, member-scope envelope cases through `createApp` (lane a). Decided for phase 5: attribution stores ids and reads names on answer, instead of `renameMember` calling `accessChanged` (which phase 2 wires to closing event streams).
 
 ## Follow-ups

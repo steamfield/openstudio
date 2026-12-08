@@ -35,7 +35,8 @@
     "bidi-js": "catalog:",
     "unicode-properties": "catalog:",
     "buffer": "catalog:",
-    "better-auth": "catalog:"
+    "better-auth": "catalog:",
+    "kysely": "catalog:"
   },
   "bin": {
     "openstudio": "dist/main.js"

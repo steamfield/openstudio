@@ -4,7 +4,7 @@ import { createPresence } from '../src/presence';
 test('the latest report wins ties and a visible library tab can open a chart', () => {
   const presence = createPresence(() => 100);
   const events: unknown[] = [];
-  const off = presence.events((event) => events.push(event));
+  const off = presence.events(null, (event) => events.push(event));
   presence.report(null, 'one', 'chart-1', true);
   presence.report(null, 'two', 'chart-2', true);
   presence.report(null, 'one', null, true);
@@ -24,7 +24,7 @@ test('each report renews only its own expiry and a hidden tab cannot take an ope
   let now = 100;
   const presence = createPresence(() => now);
   const events: unknown[] = [];
-  presence.events((event) => events.push(event));
+  presence.events(null, (event) => events.push(event));
   presence.report(null, 'one', 'chart-1', true);
   now += 30_000;
   presence.report(null, 'two', 'chart-2', true);

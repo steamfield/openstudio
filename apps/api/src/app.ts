@@ -34,7 +34,9 @@ export interface AppOptions {
   requireEditorToken?: boolean;
   version: string;
   assets: AssetSource;
-  store: RouteStore & { subscribe?: ChartEventSource['subscribe'] };
+  store: RouteStore & {
+    subscribe?: (listener: Parameters<ChartEventSource['subscribe']>[0]) => () => void;
+  };
   events?: Omit<EventOptions, 'heartbeatMs'>;
   now?: () => number;
   logger?: Logger;
@@ -153,9 +155,9 @@ function mountEventRoutes(app: App, options: AppOptions, presence: Presence): vo
       '/_studio/v1',
       eventRoutes(
         {
-          subscribe(listener) {
+          subscribe(listener, member) {
             const unsubscribeStore = subscribeStore(listener);
-            const unsubscribePresence = presence.events(listener);
+            const unsubscribePresence = presence.events(member, listener);
             return () => {
               unsubscribeStore();
               unsubscribePresence();

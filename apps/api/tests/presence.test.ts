@@ -63,7 +63,7 @@ test('an open request targets the visible tab and emits exactly one event', () =
   let now = 100;
   const presence = createPresence(() => now);
   const events: unknown[] = [];
-  const off = presence.events((event) => events.push(event));
+  const off = presence.events(null, (event) => events.push(event));
   expect(presence.requestOpen(null, 'chart-2')).toBe(false);
   expect(events).toEqual([]);
   presence.report(null, 'tab-1', 'chart-1', true);

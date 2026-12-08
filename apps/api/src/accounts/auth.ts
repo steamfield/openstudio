@@ -6,6 +6,7 @@
  */
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { admin } from 'better-auth/plugins/admin';
+import { SqliteDialect } from 'kysely';
 
 /** Sessions last 30 days and slide forward at most once a day. */
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -21,7 +22,7 @@ export interface PasswordHasher {
 /** What the auth instance needs from start-up. */
 export interface AuthOptions {
   /** The open `bun:sqlite` Database, also passed to the app as its `SqlDatabase`. */
-  database: BetterAuthOptions['database'];
+  database: SqliteHandle;
   /** `OPENSTUDIO_SECRET`; signs cookies. */
   secret: string;
   /** The public URL's origin. */
@@ -29,6 +30,39 @@ export interface AuthOptions {
   /** False only for a loopback `http://` public URL, which drops `Secure` and the `__Host-` prefix. */
   secure: boolean;
   passwords: PasswordHasher;
+}
+
+/** The part of `bun:sqlite`'s Database that Better Auth's queries use. */
+export interface SqliteHandle {
+  prepare(sql: string): {
+    columnNames: string[];
+    all(...params: never[]): unknown[];
+    run(...params: never[]): { changes: number; lastInsertRowid: number | bigint };
+    iterate(...params: never[]): IterableIterator<unknown>;
+  };
+  close(): void;
+}
+
+/**
+ * Better Auth's database option for our handle. Its own `bun:sqlite` path holds BEGIN across
+ * awaits (admin `createUser`), and our synchronous `inTransaction` and raw writes share the same
+ * connection, so they would fail inside it or join it. With `transaction: false` every Better
+ * Auth statement commits on its own and our transactions stay the only ones on the handle.
+ */
+function authDatabase(handle: SqliteHandle): BetterAuthOptions['database'] {
+  const database = {
+    close: () => handle.close(),
+    prepare(sql: string) {
+      const statement = handle.prepare(sql);
+      return {
+        reader: statement.columnNames.length > 0,
+        all: (params: readonly unknown[]) => statement.all(...(params as never[])),
+        run: (params: readonly unknown[]) => statement.run(...(params as never[])),
+        iterate: (params: readonly unknown[]) => statement.iterate(...(params as never[])),
+      };
+    },
+  };
+  return { dialect: new SqliteDialect({ database }), type: 'sqlite', transaction: false };
 }
 
 /** The session cookie's name for this transport. */
@@ -40,7 +74,7 @@ export function sessionCookieName(secure: boolean): string {
 export function createAuth(options: AuthOptions) {
   const { secure } = options;
   return betterAuth({
-    database: options.database,
+    database: authDatabase(options.database),
     secret: options.secret,
     baseURL: options.origin,
     telemetry: { enabled: false },
