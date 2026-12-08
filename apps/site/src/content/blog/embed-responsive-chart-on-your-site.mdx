@@ -10,7 +10,7 @@ related: [share/embed-on-your-site, self-hosting/static-build, share/export-an-i
 import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
 import { figures } from '../../blog-demos/embed-responsive-chart-on-your-site/figures';
 
-Paste a chart into a story as `<iframe height="591">` and it looks right in the CMS preview, because 591 pixels is how tall the chart was where you measured it. On a 375-pixel phone the title wraps onto a third line, the chart needs 615 pixels, and the last line of text under it is cut off. On a 1,280-pixel desktop the title fits on one line and the chart leaves 30 pixels of blank space below it. Those numbers come from the bar chart below, and any chart whose text wraps behaves the same way.
+Paste a chart into a story as `<iframe height="591">` and it looks right in the CMS preview, because 591 pixels is how tall the chart was at the 768-pixel width where you measured it. On a 375-pixel phone the title wraps onto a third line, the chart needs 615 pixels, and the last line of text under it is cut off. On a 1,280-pixel desktop the title fits on one line and the chart leaves 30 pixels of blank space below it. Those numbers come from the bar chart below, and any chart whose text wraps behaves the same way.
 
 An iframe can't size itself to what's inside it, so something has to tell the page how tall the chart is at the reader's width. The fix that works for a chart from any tool is a few lines of script on the host page that listen for a height message from the chart's frame and set the iframe to match. If your CMS lets you add one script tag, use it. If it doesn't, a fixed-height iframe is the fallback, and there's a right way to pick its height.
 
