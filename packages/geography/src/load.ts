@@ -4,13 +4,14 @@
  * atlas in its own chunk.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { ProjectFormatError } from '@openstudio/core/errors';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import type { Topology } from 'topojson-specification';
 import { GEOGRAPHIES, type GeographyEntry } from './catalog';
+import { countiesGeo } from './counties';
 import { enrich, type RegionNames } from './enrich';
+import { europeGeo } from './europe';
 import { US_STATE_NAMES } from './names/us';
-import { WORLD_NAMES } from './names/world';
+import { ASSIGNED_WORLD_IDS, WORLD_NAMES } from './names/world';
 
 /** The geo settings one set draws with, everything but the enriched features. */
 type DrawSettings = Omit<GeoMapSpec['geo'], 'features' | 'objectKey'> & { objectKey: string };
@@ -23,15 +24,23 @@ const US_STATES: DrawSettings = { objectKey: 'states', projection: 'albersUsa' }
 
 const WORLD_COUNTRIES: DrawSettings = { objectKey: 'countries', projection: 'equalEarth' };
 
-/** The sets this version can load. A catalog entry missing here is "not available yet". */
-const LOADERS: Partial<Record<BundledGeographyId, GeoLoader>> = {
+/** How each bundled set loads. */
+const LOADERS: Record<BundledGeographyId, GeoLoader> = {
   'us-states': async () => {
     const atlas = await import('us-atlas/states-10m.json');
     return drawable(atlas.default as unknown as Topology, US_STATES, US_STATE_NAMES);
   },
   'world-countries': async () => {
     const atlas = await import('world-atlas/countries-50m.json');
-    return drawable(atlas.default as unknown as Topology, WORLD_COUNTRIES, WORLD_NAMES);
+    return drawable(identified(atlas.default as unknown as Topology), WORLD_COUNTRIES, WORLD_NAMES);
+  },
+  'us-counties': async () => {
+    const atlas = await import('us-atlas/counties-10m.json');
+    return countiesGeo(atlas.default as unknown as Topology, US_STATE_NAMES);
+  },
+  'europe-countries': async () => {
+    const atlas = await import('world-atlas/countries-50m.json');
+    return europeGeo(identified(atlas.default as unknown as Topology), WORLD_NAMES);
   },
 };
 
@@ -43,8 +52,6 @@ const loads = new Map<BundledGeographyId, Promise<LoadedGeography>>();
  * and the same promise for calls that overlap. A load that fails is forgotten, so the next call
  * tries again.
  * @throws {TypeError} When `id` is not a bundled geography id.
- * @throws {ProjectFormatError} "That geography is not available yet." for a set this version
- * does not load.
  */
 export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> {
   const started = loads.get(id);
@@ -56,12 +63,13 @@ export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> 
   return loading;
 }
 
-/** Reads, enriches and describes the set `id`, refusing ids it cannot load. */
+/**
+ * Reads, enriches and describes the set `id`.
+ * @throws {TypeError} When `id` is not a bundled geography id.
+ */
 async function startLoad(id: BundledGeographyId): Promise<LoadedGeography> {
   const entry = catalogEntry(id);
-  const load = LOADERS[id];
-  if (!load) throw new ProjectFormatError('That geography is not available yet.');
-  return { id, name: entry.name, keyParts: entry.keyParts, geo: await load() };
+  return { id, name: entry.name, keyParts: entry.keyParts, geo: await LOADERS[id]() };
 }
 
 /**
@@ -78,4 +86,24 @@ function catalogEntry(id: BundledGeographyId): GeographyEntry {
 /** The set's draw settings with `atlas` enriched from `names` as the features. */
 function drawable(atlas: Topology, settings: DrawSettings, names: RegionNames): GeoMapSpec['geo'] {
   return { ...settings, features: enrich(atlas, settings.objectKey, names) };
+}
+
+/**
+ * A copy of the world atlas whose idless countries carry the id `ASSIGNED_WORLD_IDS` gives their
+ * name, so rows can join them. Shares everything else with `world`, which it never mutates.
+ */
+function identified(world: Topology): Topology {
+  const countries = world.objects[WORLD_COUNTRIES.objectKey];
+  if (countries?.type !== 'GeometryCollection') return world;
+  const geometries = countries.geometries.map((geometry) => {
+    const assigned =
+      ASSIGNED_WORLD_IDS[String((geometry.properties as { name?: unknown } | undefined)?.name)];
+    return geometry.id === undefined && assigned !== undefined
+      ? { ...geometry, id: assigned }
+      : geometry;
+  });
+  return {
+    ...world,
+    objects: { ...world.objects, [WORLD_COUNTRIES.objectKey]: { ...countries, geometries } },
+  };
 }

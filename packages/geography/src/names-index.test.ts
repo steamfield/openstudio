@@ -101,7 +101,7 @@ describe('loadNamesIndex', () => {
   });
 });
 
-/** Every `from '…'`, side-effect `import '…'` and `import('…')` specifier in `source`. */
+/** Every module specifier in `source`: static and side-effect imports, re-exports and `import()`. */
 function specifiersIn(source: string): string[] {
   const pattern =
     /(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;

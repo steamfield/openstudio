@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { ProjectFormatError } from '@openstudio/core/errors';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
@@ -188,7 +187,7 @@ describe('loadGeography world-countries', () => {
     expect(unnamed).toEqual([]);
   });
 
-  it('gives each country its ISO numeric, alpha-2 and alpha-3 codes', async () => {
+  it('gives each country its ISO numeric, alpha-2 and alpha-3 codes where ISO assigns them', async () => {
     const loaded = await loadGeography('world-countries');
     const codesOf = (id: string) => [...featureWithId(loaded, id).properties.codes].sort();
 
@@ -197,7 +196,6 @@ describe('loadGeography world-countries', () => {
     expect(codesOf('384')).toEqual(['384', 'CI', 'CIV']);
 
     const missing = featuresOf(loaded)
-      .filter((item) => item.id !== undefined)
       .filter((item) => {
         const { codes } = item.properties;
         return !(
@@ -206,8 +204,10 @@ describe('loadGeography world-countries', () => {
           codes.some((code) => /^[A-Z]{3}$/.test(code))
         );
       })
-      .map((item) => String(item.id));
-    expect(missing).toEqual([]);
+      .map((item) => `${item.id} ${item.properties.name}`);
+    // Somaliland, Northern Cyprus and Siachen Glacier have no ISO 3166-1 codes; their ids are
+    // Natural Earth's.
+    expect(missing).toEqual(['SOL Somaliland', 'CYN Northern Cyprus', 'KAS Siachen Glacier']);
   });
 
   it('leaves the imported atlas file as it was', async () => {
@@ -233,18 +233,6 @@ describe('loadGeography caching and refusals', () => {
     expect(second).toBe(first);
     expect(third).toBe(first);
     expect(await loadGeography('world-countries')).not.toBe(first);
-  });
-
-  it.each<BundledGeographyId>([
-    'us-counties',
-    'europe-countries',
-  ])('rejects %s as not available yet with a ProjectFormatError', async (id) => {
-    const refusal = await loadGeography(id).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(refusal).toBeInstanceOf(ProjectFormatError);
-    expect(refusal).toEqual(new ProjectFormatError('That geography is not available yet.'));
   });
 
   it('rejects an id that is not a bundled geography with a TypeError', async () => {

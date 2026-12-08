@@ -1,5 +1,6 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '@openstudio/core/geography/types';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
 import { GEOGRAPHIES } from './catalog';
@@ -7,8 +8,8 @@ import { enrich } from './enrich';
 import { loadGeography } from './load';
 
 /**
- * Cases the load and enrich tests leave open: a refused load is not kept, the catalog's
- * `available` flag agrees with what loads, and `enrich` on a topology it cannot read.
+ * Cases the load and enrich tests leave open: a rejected load is not kept, every catalog entry
+ * loads, and `enrich` on a topology it cannot read.
  */
 
 /** A two-feature topology: one feature the names table knows, one it does not. */
@@ -36,29 +37,24 @@ const TWO_REGIONS: Topology = {
 const ALPHA_NAMES = { a: { name: 'Alpha Land', codes: ['A'], aliases: ['Alphaland'] } };
 
 describe('loadGeography refusals', () => {
-  it('does not keep a refused load, so the next call tries again', async () => {
-    const first = loadGeography('us-counties');
-    await expect(first).rejects.toThrow('That geography is not available yet.');
+  it('does not keep a rejected load, so the next call tries again', async () => {
+    const unknown = 'atlantis' as BundledGeographyId;
+    const first = loadGeography(unknown);
+    await expect(first).rejects.toThrow(TypeError);
 
-    const second = loadGeography('us-counties');
+    const second = loadGeography(unknown);
 
     expect(second).not.toBe(first);
-    await expect(second).rejects.toThrow('That geography is not available yet.');
+    await expect(second).rejects.toThrow(TypeError);
   });
 
-  it('loads exactly the catalog entries marked available', async () => {
-    const outcomes = await Promise.all(
-      GEOGRAPHIES.map(async (entry) => {
-        const loaded = await loadGeography(entry.id).then(
-          () => true,
-          () => false,
-        );
-        return { id: entry.id, available: entry.available, loaded };
-      }),
-    );
+  it('loads every catalog entry under its own id, name and key parts', async () => {
+    const loaded = await Promise.all(GEOGRAPHIES.map((entry) => loadGeography(entry.id)));
 
-    expect(outcomes.filter((outcome) => outcome.available !== outcome.loaded)).toEqual([]);
-    expect(outcomes.map((outcome) => outcome.loaded)).toEqual([true, true, false, false]);
+    expect(loaded.map(({ id, name, keyParts }) => ({ id, name, keyParts }))).toEqual(
+      GEOGRAPHIES.map(({ id, name, keyParts }) => ({ id, name, keyParts })),
+    );
+    expect(GEOGRAPHIES.map((entry) => entry.id)).toEqual([...BUNDLED_GEOGRAPHY_IDS]);
   });
 });
 
