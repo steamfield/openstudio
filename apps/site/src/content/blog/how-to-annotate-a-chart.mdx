@@ -19,11 +19,11 @@ The second adds four things: a title that states the finding, a dashed line at t
 
 <BlogFigure figure={figures.annotated} />
 
-A reader of the first chart sees a line that rises and falls and has to bring their own context to know whether 3% is high. A reader of the second knows within a few seconds that inflation has run above target for five years, how far above it went and what the Fed did about it. Annotation is the layer that carries that meaning, and each piece of it should answer a question the reader would otherwise have to ask.
+A reader of the first chart sees a line that rises and falls and has to bring their own context to know whether 3% is high. A reader of the second knows within a few seconds that inflation has run above target for five years, how far above it went and what the Fed did about it. Each annotation on it answers a question the reader would otherwise have to ask.
 
 ## The title
 
-The title is the first thing a reader reads on a chart. A title that names the topic, such as "PCE price index, 2015–2026", tells them what was measured. A title that states the finding, such as "Inflation has stayed above the Fed's target since 2021", tells them what happened, and the chart becomes the evidence for a sentence they've already read.
+A title that names the topic, such as "PCE price index, 2015–2026", tells them what was measured. A title that states the finding, such as "Inflation has stayed above the Fed's target since 2021", tells them what happened, and the chart becomes the evidence for a sentence they've already read.
 
 The finding has to be true across the whole chart. PCE inflation was 1.98% in the first quarter of 2021 and above 2% in every quarter after that through the third quarter of 2026, the latest in the data, so "since 2021" holds. When a chart updates with new data, check the title again before you republish.
 
@@ -37,7 +37,7 @@ A shaded range answers "what was happening then?". It marks a span of time or a 
 
 A note on a point answers "what is this?". It names a value the reader would otherwise estimate from the axis, such as the peak at 6.9% in the spring of 2022, or explains an outlier. A short connector line ties the text to its point so the note can sit in open space.
 
-OpenChart, the engine that draws OpenStudio's charts, has one form for each: a `text` note anchored at an x and y value, with an optional connector; a `range` with `x1` and `x2` for a vertical band, `y1` and `y2` for a horizontal one, or all four for a rectangle; and a `refline` at one x or y value. In the editor they're the **Text**, **Range** and **Line** tools under **Annotate**, and [Add notes and text](/docs/make-the-chart/notes-and-text/) covers placing them by clicking or by typed values.
+[OpenChart](https://openchart.steamfield.io), the engine that draws OpenStudio's charts, has one form for each: a `text` note anchored at an x and y value, with an optional connector; a `range` with `x1` and `x2` for a vertical band, `y1` and `y2` for a horizontal one, or all four for a rectangle; and a `refline` at one x or y value. In the editor they're the **Text**, **Range** and **Line** tools under **Annotate**, and [Add notes and text](/docs/make-the-chart/notes-and-text/) covers placing them by clicking or by typed values.
 
 ## How many is too many
 
@@ -51,15 +51,13 @@ If several series need explaining, a highlight often does the job of a note. Kee
 
 A note belongs in open space, near its point, with nothing of the data under it. On the inflation chart the open space is below the line after 2021 and to the left of the peak, so the peak note sits left of its point and the range label sits low in its band. My first draft put the range label at the top of the band, where it ran into the peak note, so I moved it down.
 
-Two habits help. Anchor a note to the exact value it describes and move the text with an offset, so the connector still points at the right place when the chart is resized. And read the finished chart for labels touching lines, other labels or the axis, since every annotation added after the first one can land on something.
+Anchor a note to the exact value it describes and move the text with an offset, so the connector still points at the right place when the chart is resized. Then read the finished chart for labels touching lines, other labels or the axis, since every annotation added after the first one can land on something.
 
 ## On a phone
 
 A phone gives the same annotations about half the width. Range bands and reference lines stretch or shrink with the axes, while a note's words stay the same size, so notes run out of room first.
 
-The common answer is to number the notes and move their text under the chart at narrow widths. OpenStudio does this by default: under **On phones**, **Move to the numbered list** lets a narrow chart replace the note with a numbered marker, **Keep on the chart** pins it and **Hide on phones** drops it. Datawrapper's equivalent is [Show as key on mobile](https://www.datawrapper.de/academy/how-to-create-text-annotations), also on by default. The two editors agree here, so if you're weighing them, [the open-source Datawrapper alternative post](/blog/open-source-datawrapper-alternative/) covers where they differ.
-
-Pin one note at most, the one the story depends on, and make its text short enough to fit beside its point at 320 pixels.
+The common answer is to number the notes and move their text under the chart at narrow widths. OpenStudio does this by default: under **On phones**, **Move to the numbered list** lets a narrow chart replace the note with a numbered marker, **Keep on the chart** pins it and **Hide on phones** drops it. Datawrapper's equivalent is [Show as key on mobile](https://www.datawrapper.de/academy/how-to-create-text-annotations), also on by default. Pinning every note is the mistake to avoid: [what breaks on a phone](/blog/charts-that-work-on-phones/#notes) shows two pinned notes colliding at 360 pixels.
 
 ## Source and notes lines
 
@@ -71,4 +69,4 @@ The chart below is the editor's revenue sample, five companies from 2019 to 2024
 
 <AnnotateTry />
 
-Then open your own chart, the one with the correct data and the topic for a title, and write the sentence a reader should leave with. Put it in the title, and add only the notes that sentence needs.
+Open your own chart, the one with the correct data and the topic for a title, and write the sentence a reader should leave with. Put it in the title, and add only the notes that sentence needs.

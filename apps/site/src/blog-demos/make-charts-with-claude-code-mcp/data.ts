@@ -8,8 +8,7 @@
  */
 export const globalTemperature = {
   source: 'NOAA National Centers for Environmental Information',
-  sourceURL:
-    'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series',
+  sourceURL: 'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series',
   rows: [
     { Year: '1976', 'Departure from Average': -0.06 },
     { Year: '1977', 'Departure from Average': 0.2 },

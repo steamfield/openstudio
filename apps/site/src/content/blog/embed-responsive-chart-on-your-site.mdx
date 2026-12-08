@@ -35,7 +35,7 @@ A fixed-height iframe is one tag, and it works in any CMS that allows iframes:
   title="Internet use by country, 2024" width="100%" height="620" style="border:0"></iframe>
 ```
 
-It's right at one width and wrong at the rest. Choose which way it's wrong. Measure the chart at the narrowest width your readers use, around 320 to 375 pixels, and use that height. Desktop readers then see some blank space under the chart, which is a better failure than a phone reader losing the source line.
+It's right at one width and wrong at every other, so choose which way it's wrong: measure the chart at the narrowest width your readers use, around 320 to 375 pixels, and use that height. Desktop readers then see some blank space under the chart, which is a better failure than a phone reader losing the source line.
 
 The height also goes stale. If you correct the chart later and the new title wraps onto one more line, the iframe code in the story still holds the old number, so you have to edit the story as well as replace the chart.
 
@@ -118,7 +118,7 @@ The best way around it is to ask whoever runs the site to add the host listener 
 
 ## Hosting the chart files yourself
 
-An OpenStudio embed is a folder of static files: `index.html`, `embed.js`, a `runtime/` folder with the script that draws the chart, the fonts, `fallback.png` for readers whose browsers don't run scripts, and `data.csv` when **Get the data** is on. Any web server or CMS media library that serves files over HTTPS can host it, with no OpenStudio server behind it. The chart's data and settings sit inside `index.html`.
+An OpenStudio embed is a folder of static files: `index.html`, `embed.js`, a `runtime/` folder with the script that draws the chart, the fonts, `fallback.png` for readers whose browsers don't run scripts, and `data.csv` when **Get the data** is on. Any web server or CMS media library that serves files over HTTPS can host it, with no OpenStudio server behind it. The chart's data and settings sit inside `index.html`. Hosted tools serve the files for you and offer self-hosted output only on their top plans; [Open-source Datawrapper alternative you can self-host](/blog/open-source-datawrapper-alternative/) compares them on that.
 
 Two server settings decide whether it works. The first is caching. A correction replaces files at the same address, and most of the folder's files, `index.html` and `embed.js` included, keep their names from one download to the next. Serve the folder with `Cache-Control: no-cache`, which makes the browser check for a newer copy on every load. The files in `runtime/` other than `runtime.js` carry a content hash in their names and can be cached for a long time. If a CDN sits in front, purge the folder after you replace it.
 

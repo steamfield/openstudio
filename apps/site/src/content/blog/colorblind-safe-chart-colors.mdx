@@ -1,6 +1,6 @@
 ---
 title: 'Colorblind-safe chart colors: what to check'
-description: Two checks for any chart palette, whether readers with red-green color blindness can tell the series apart and whether each color reaches 3:1.
+description: "Two checks for a colorblind-friendly chart palette: can readers with red-green color blindness tell the series apart, and does each color reach 3:1?"
 published: 2026-12-08
 author: Riley Hilliard
 tags: [chart-design]
@@ -10,7 +10,7 @@ related: [style/make-your-house-theme, make-the-chart/highlight-and-color, style
 import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
 import { figures } from '../../blog-demos/colorblind-safe-chart-colors/figures';
 
-The chart below shows how the US generates its electricity, from [Ember's data via Our World in Data](https://ourworldindata.org/grapher/share-elec-by-source?country=~USA). It's drawn in the first four colors of D3's category10 palette, which matplotlib also uses by default. Coal is red, wind and solar are green, and the legend is the only way to tell which is which. Set the Color vision control to Deuteranopia and the two lines that cross in 2024 turn the same olive brown.
+Wind and solar passed coal in US electricity generation in 2024, and a reader with deuteranopia can't see it in the chart below. It's drawn in the first four colors of D3's category10 palette, which matplotlib also uses by default: coal is red, wind and solar are green, and only the legend names them. Set the Color vision control to Deuteranopia and the two lines that cross turn the same olive brown. The data is [Ember's, via Our World in Data](https://ourworldindata.org/grapher/share-elec-by-source?country=~USA).
 
 <BlogFigure figure={figures.redGreen} />
 
@@ -32,9 +32,9 @@ Tritanopia, the blue-yellow form, affects fewer than 1 in 10,000 people accordin
 
 To check a palette, simulate each color under protanopia and deuteranopia and compare every pair, not only the colors that sit next to each other. A legend makes every pair matter, because the reader matches a swatch at the top to a line anywhere in the plot.
 
-The figures here recolor the chart with OpenChart's simulation, which uses the model Machado, Oliveira and Fernandes published in 2009 at full severity. To score a pair, OpenChart converts both simulated colors to CIELAB, a color space built so that equal distances look about equally different, and flags the pair when the distance is under 15 units. The threshold is a screening rule, and a pair just over it can still be hard to tell apart in a thin line, so look at the simulated chart as well as the score.
+The figures here recolor the chart with the simulation in [OpenChart](https://openchart.steamfield.io), the engine that draws OpenStudio's charts. It uses the model Machado, Oliveira and Fernandes published in 2009, at full severity. To score a pair, it converts both simulated colors to CIELAB, a color space built so that equal distances look about equally different, and flags the pair when the distance is under 15 units. The threshold is a screening rule, and a pair just over it can still be hard to tell apart in a thin line, so look at the simulated chart as well as the score.
 
-In OpenChart's check, category10's first four fail on two pairs, red with green and orange with green. Blue passes against all of them.
+By that check, category10's first four fail on two pairs, red with green and orange with green. Blue passes against all of them.
 
 ## Checking contrast against the background
 
@@ -42,11 +42,11 @@ Each series color also has to stand out from the paper. [WCAG 1.4.11, Non-text C
 
 The same page exempts a graphic whose information is also given as text, such as values or labels printed on it. That exemption is one more reason to label series directly.
 
-Text has a higher bar. [WCAG 1.4.3, Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), asks for 4.5:1, or 3:1 for large text, which it defines as at least 18 point, or 14 point bold. That matters for charts that write each series name in the series color, as OpenChart's end-of-line labels do: a color that passes as a line at 3.42:1 fails as a 13-pixel label.
+Text has a higher bar. [WCAG 1.4.3, Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), asks for 4.5:1, or 3:1 for large text, which it defines as at least 18 point, or 14 point bold. That matters for charts that write each series name in the series color, as OpenStudio's end-of-line labels do: a color that passes as a line at 3.42:1 fails as a 13-pixel label.
 
 ## Palettes that pass
 
-Okabe and Ito's eight colors are the usual starting point. All seven non-black colors pass the pair check under protanopia, deuteranopia and tritanopia in OpenChart's simulation, and the values below come from the RGB numbers in their guide. I measured the contrast on white.
+Okabe and Ito's eight colors are the usual starting point. All seven non-black colors pass the pair check under protanopia, deuteranopia and tritanopia in the same simulation, and the values below come from the RGB numbers in their guide. I measured the contrast on white.
 
 | Color | Hex | Contrast on white |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ A direct label, the series name printed next to its line or bar, removes the leg
 
 <BlogFigure figure={figures.tolLabeled} />
 
-OpenChart labels the ends of a line chart's lines automatically when there are between two and eight series, and switches to a legend above that. In OpenStudio that's **Endpoint labels** set to **Automatic** in **Refine**, and the legend stays hidden while the labels name the lines. For bar charts the category axis already names each bar, so color is free to mark emphasis instead of identity.
+OpenStudio labels the ends of a line chart's lines automatically when there are between two and eight series, and switches to a legend above that. That's **Endpoint labels** set to **Automatic** in **Refine**, and the legend stays hidden while the labels name the lines. For bar charts the category axis already names each bar, so color is free to mark emphasis instead of identity.
 
 When only one or two series carry the story, a highlight beats any palette. **Highlight** mode in **Refine** keeps the series you tick in color and draws the rest in gray, which reads the same under every deficiency. [Highlight and color](/docs/make-the-chart/highlight-and-color/) walks through it.
 
@@ -86,6 +86,6 @@ They don't check four things:
 - The series a chart actually draws. A twelve-color palette is checked as twelve colors, even when the chart uses three of them.
 - The 4.5:1 that colored text needs. A color the flags pass can still be too light for an end-of-line label.
 
-Datawrapper's [automatic colorblind check](https://www.datawrapper.de/academy/automatic-colorblind-check) looks at the chart you're building. It simulates deuteranopia, protanopia and tritanopia on the colors you pick and puts a warning on a type's simulator button when they fail under it, on every plan. If that difference matters to your desk, [the open-source Datawrapper alternative post](/blog/open-source-datawrapper-alternative/) covers where else the two tools part ways.
+Datawrapper's [automatic colorblind check](https://www.datawrapper.de/academy/automatic-colorblind-check) looks at the chart you're building. It simulates deuteranopia, protanopia and tritanopia on the colors you pick and puts a warning on a type's simulator button when they fail under it, on every plan, which OpenStudio's theme-level flags don't do. [Open-source Datawrapper alternative you can self-host](/blog/open-source-datawrapper-alternative/) covers where else the two tools differ.
 
-Before you publish your next multi-series chart, look at it under deuteranopia and protanopia, and if two series merge, put their names on the lines.
+Look at your next multi-series chart under deuteranopia and protanopia, and if two series merge, put their names on the lines.

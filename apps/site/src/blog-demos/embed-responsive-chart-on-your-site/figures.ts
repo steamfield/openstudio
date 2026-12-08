@@ -38,6 +38,6 @@ export const figures = {
     kind: 'embed-compare',
     spec: internetUse,
     caption:
-      'Both frames hold the same chart. Drag them narrower and the fixed-height iframe starts cutting off the text under the chart while the resized one grows to fit; drag them wide and the fixed one leaves blank space.',
+      'Both frames hold the same chart, and the fixed frame’s height was measured at 480 px, the widest the slider goes. Drag the page narrower: the title wraps, the resized frame grows to fit, and the fixed frame crops the bottom of the chart.',
   },
 } satisfies Record<string, BlogFigure>;

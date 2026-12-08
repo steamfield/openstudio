@@ -98,7 +98,7 @@ export const docsAreas = [
     sections: [
       { id: 'choose-how-to-run', label: 'Choose how to run it' },
       { id: 'self-hosting', label: 'Self-hosting' },
-  { id: 'chart-design', label: 'Chart design' },
+      { id: 'chart-design', label: 'Chart design' },
       { id: 'local-mode', label: 'Local mode' },
       { id: 'agents', label: 'Agents' },
       { id: 'configuration', label: 'Configuration' },

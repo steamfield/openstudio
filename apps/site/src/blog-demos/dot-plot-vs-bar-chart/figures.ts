@@ -67,6 +67,9 @@ const dots = {
   mark: { type: 'point', trendline: false },
   encoding: {
     ...encoding(),
+    // A round 75 to 80 instead of the fitted 75.2 to 79.3, so Missouri's and Minnesota's dots
+    // don't sit on the plot's edges.
+    x: { ...encoding().x, scale: { domain: [75, 80] } },
     y: { ...encoding().y, axis: { values: source.rows.map((row) => row.state) } },
   },
 } as VizSpec;
@@ -81,6 +84,6 @@ export const figures = {
       { label: 'Dots', spec: dots },
     ],
     caption:
-      'Every bar and lollipop starts at zero, so the four years between Minnesota and Missouri are a sliver at the tips. Switch to Dots and the axis starts near 75, and the same four years fill the width.',
+      'Every bar and lollipop starts at zero, so the four years between Minnesota and Missouri are a sliver at the tips. Switch to Dots and the axis runs from 75 to 80, so the same four years fill most of the width.',
   },
 } satisfies Record<string, BlogFigure>;

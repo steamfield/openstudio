@@ -6,7 +6,6 @@ const unemployment: VizSpec = {
   theme: clarity,
   watermark: false,
   chromeLayout: 'grow',
-  responsive: { preserveEnd: true },
   mark: { type: 'line', interpolate: 'linear' },
   data: unemploymentRate.rows.map((row) => ({ ...row })),
   encoding: {
@@ -32,8 +31,7 @@ const unemployment: VizSpec = {
     title: 'Unemployment is back down to 4.0%',
     subtitle: 'U.S. unemployment rate, seasonally adjusted, January 2024 to November 2026',
     source: { text: unemploymentRate.source, href: unemploymentRate.sourceURL },
-    footer:
-      'BLS published no October 2025 rate because of the 2025 federal government shutdown.',
+    footer: 'BLS published no October 2025 rate because of the 2025 federal government shutdown.',
   },
 };
 

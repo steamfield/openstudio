@@ -1,6 +1,6 @@
 ---
 title: 'When a table beats a chart: heatmaps and sparklines'
-description: Readers of a state table look for their own row first. Which visual column answers their next question, how to build sparkline cells, and phone layout.
+description: Heatmap, bar, change and sparkline columns in a table, which reader question each answers, how to build sparkline cells from long data, and phone layout.
 published: 2026-12-08
 author: Riley Hilliard
 tags: [chart-design]
@@ -12,7 +12,7 @@ import { figures } from '../../blog-demos/tables-with-sparklines-and-heatmaps/fi
 
 The first thing anyone does with a table of states is look for their own. A reader in Ohio scrolls past Alabama and Alaska, finds Ohio, reads 3.4%, and only then wonders whether that's high, and whether it's going up. A bar chart of 51 states makes that reader hunt for one bar among 51. A table lets them search for it, and a visual column in the table can answer the next question in the same glance.
 
-A table beats a chart when there are many rows and each reader cares about one of them. The design question is which visual column to add, because each one answers a different follow-up. Bars answer "how big is mine next to the others", a heatmap answers "where are the highs and lows", a change column answers "which way did it move", and a sparkline answers "what shape did the movement take".
+A table beats a chart when there are many rows and each reader cares about one of them. The design question is which visual column to add, since each answers a different follow-up question.
 
 <BlogFigure figure={figures.tableViews} />
 
@@ -35,11 +35,11 @@ A table is also the honest choice when readers need the exact number. Nobody rea
 
 Use a heatmap when the table stays in alphabetical order and you want the outliers to stand out anyway. On the first page of the example, the District of Columbia at 5.4% and Connecticut at 5.1% are the darkest cells without anyone sorting the table. Color is a weak way to compare two close values, though, so a reader can't tell 4.3 from 4.4 by shade. Datawrapper's [guide to heatmaps in tables](https://www.datawrapper.de/blog/heatmaps-for-tables/) covers the color choices well.
 
-If you shade several columns, check what each color means. OpenChart, the library that draws OpenStudio's tables, scales each heatmap column to its own lowest and highest value, so the same shade can stand for 3% in one column and 5% in the next. A row of months shaded that way shows a pattern that isn't in the data. OpenChart can share one range across columns with a `domain` setting, which OpenStudio's controls don't offer yet.
+If you shade several columns, check what each color means. OpenStudio's tables scale each heatmap column to its own lowest and highest value, so the same shade can stand for 3% in one column and 5% in the next. A row of months shaded that way shows a pattern that isn't in the data. The table's spec can share one range across columns with a `domain` setting, but OpenStudio's controls don't offer it yet.
 
 Use bars when readers will compare sizes. Bars in a table start at zero like any bar chart, so Alabama's 3.5% bar is about two-thirds the length of DC's 5.4%. OpenStudio sorts a table by a bar column from largest to smallest unless you set a **Default sort**, which is why the example sets it to State.
 
-Use a change column when direction matters more than level. Thirty-three states and DC were lower in October than in November 2025, 13 were higher and four were unchanged. A change column colors a rise green and a fall red, which is backward for unemployment. OpenStudio's **Change** has no switch to flip it, but OpenChart's `invert` setting does, and the example uses it. To set it, open the menu on the chart's name at the top of the editor, choose **View JSON**, add `"invert": true` inside the column's `"delta"` setting, and press **Apply document**.
+Use a change column when direction matters more than level. Thirty-three states and DC were lower in October than in November 2025, 13 were higher and four were unchanged. A change column colors a rise green and a fall red, which is backward for unemployment. OpenStudio's **Change** has no switch to flip it, but the spec's `invert` setting does, and the example uses it. To set it, open the menu on the chart's name at the top of the editor, choose **View JSON**, add `"invert": true` inside the column's `"delta"` setting, and press **Apply document**.
 
 Use a sparkline when the path matters as much as the endpoints. In the example, Colorado is up 0.6 points and Connecticut up 0.8, close enough that the change column makes them look alike. Their sparklines differ. Connecticut climbed from January to June and then leveled off, and Colorado was flat for nine months and rose in the last three. In OpenStudio every sparkline in a column shares one vertical scale, so a flat line means little movement in points, and a steep one means a lot.
 

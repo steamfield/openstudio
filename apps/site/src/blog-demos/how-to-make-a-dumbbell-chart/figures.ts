@@ -7,7 +7,7 @@ import { turnout } from './data';
  * 2020, 2024, sorted by the change): Chart type Grouped bar with both year columns as Values
  * (the editor stacks them into Series and Value rows) and data labels off, and Chart type
  * Range plot. Generated with the real operations on 2026-12-07; the row ids are the state names.
- * One addition: `height`. The editor sizes a chart to its preview pane, and 51 states need about
+ * Two additions: `height`, and the grouped bars' colors (below). The editor sizes a chart to its preview pane, and 51 states need about
  * 1,000 pixels, more than the blog column gives a chart by default.
  */
 
@@ -56,7 +56,12 @@ const groupedBars = {
     key: { field: '_studioStack', type: 'nominal' },
     x: { field: 'Value', type: 'quantitative', stack: null },
     y: { field: 'State', type: 'nominal' },
-    color: { field: 'Series', type: 'nominal' },
+    // The range plot's own gray and teal, so 2020 and 2024 keep their colors when the view switches.
+    color: {
+      field: 'Series',
+      type: 'nominal',
+      scale: { domain: ['2020', '2024'], range: ['#9d9d9d', '#0a879e'] },
+    },
   },
   labels: false,
   height: TALL,
@@ -138,14 +143,16 @@ export const figures = {
       { label: 'Dumbbell', spec: dumbbell },
     ],
     caption:
-      'Both views draw the same 102 numbers. In grouped bars the change is the difference between two long bars; in the dumbbell it is the line between two dots, and the shrinking lines down the chart show the states sorted by it.',
+      'Both views draw the same 102 numbers. In grouped bars the change is the difference between two long bars; in the dumbbell it is the line between two dots, and the rows are sorted by it, from California’s fall at the top to Nevada’s rise at the bottom.',
   },
   colorByDirection: {
     kind: 'still',
     spec: byDirection,
     width: 640,
+    // Room for 14 rows without the labels touching.
+    height: 440,
     caption:
-      'With gaps this small, the line alone doesn’t show which way a state moved. Coloring the 2024 end by direction does. OpenStudio’s Range plot can’t do this yet; this chart was drawn with OpenChart directly.',
+      'With gaps this small, the line alone doesn’t show which way a state moved. Coloring the 2024 end by direction does. OpenStudio’s Range plot can’t do this yet; this chart was drawn from a hand-edited spec.',
     alt: 'Dumbbell chart of 14 states whose turnout changed by less than one point between 2020 and 2024. Rhode Island, North Dakota and Georgia rose and are colored teal; Oklahoma, Missouri, New Mexico, Idaho, Vermont, Nebraska, North Carolina, Virginia, Maine, New Hampshire and Maryland fell and are colored amber.',
   },
 } satisfies Record<string, BlogFigure>;

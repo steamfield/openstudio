@@ -46,7 +46,7 @@ The server prints that second line when it starts, with the port it's using, so 
 
 ## The session, call by call
 
-I ran this session from a script, so that every call and result below could be copied exactly instead of retyped from a chat. The script called local mode's real tools through the official MCP SDK, identified itself with Claude Code's user agent, which is how the server tells that a call came from Claude Code, and worked on a fresh chart folder with an editor tab reporting the chart open. I wrote the tool calls in the form an agent sends them. The results are verbatim; I've trimmed long ones where marked with `…`. I made the hand edit through the same save route the editor uses.
+The calls below come from a script rather than a chat, so every result could be copied exactly. It called local mode's real tools through the official MCP SDK on a fresh chart folder, with an editor tab reporting the chart open, and sent Claude Code's user agent, which is how the server knows to name Claude Code in the Undo history. The tool calls are written the way an agent sends them, and the results are verbatim, with long ones trimmed at `…`.
 
 The data is NOAA's [global land and ocean temperature](https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series) for 1976 to 2025, measured as degrees Celsius above or below the 1901 to 2000 average.
 
@@ -139,7 +139,7 @@ In the editor, the five changes arrive as one Undo step, named for the client: *
 
 ### Fix the axis label by hand
 
-This is the axis label from the top of the post. I clicked the axis title in the editor and changed it to "°C above the 1901–2000 average". The editor saved that as revision 3, with the Undo step **Set the vertical axis title to “°C above the 1901–2000 average”**, and no client name because I made it.
+This is the axis label from the top of the post. In the editor you click the axis title and type. I changed it to "°C above the 1901–2000 average" through the same save route the editor uses, and it saved as revision 3, with the Undo step **Set the vertical axis title to “°C above the 1901–2000 average”** and no client name, because a person made it.
 
 ### Write from an old revision
 
@@ -244,4 +244,4 @@ This is a different default from the assistant inside the editor, which sends no
 
 If you'd rather not run local mode, the editor at [studio.steamfield.io/app](/app/) has a built-in assistant that makes the same kinds of changes from a chat panel beside the chart. It runs on your own key from Anthropic, OpenAI, Google Gemini or OpenRouter, or any OpenAI-compatible endpoint, and each change it makes is an Undo step starting with "Assistant:". [Ask the assistant](/docs/assistant/ask-the-assistant/) covers connecting a key.
 
-Either way, the label you fix by hand stays fixed. Give the agent a CSV you've charted before, let it draft the title, source and notes, and type the one axis label it gets wrong yourself.
+Give the agent a CSV you've charted before, let it draft the title, source and notes, and type the one axis label it gets wrong yourself.

@@ -44,7 +44,7 @@ export const figures = {
     width: 768,
     height: 480,
     caption:
-      'The chart at the end of the session: the agent’s title, source and note, and the axis title I typed in the editor.',
+      'The chart at the end of the session: the agent’s title, source and note, and the axis title from the hand edit.',
     alt: 'Line chart of global land and ocean temperature from 1976 to 2025, in degrees Celsius above the 1901–2000 average. The line climbs from about 0 in 1976 to a peak of 1.26 in 2024, labeled as the warmest year, then 1.12 in 2025.',
   },
 } satisfies Record<string, BlogFigure>;

@@ -1,6 +1,6 @@
 ---
-title: 'Charts on small screens: what breaks on a phone'
-description: What fails first when a news chart shrinks to phone width (category labels, legends, ticks and notes), which fixes the renderer makes and which are yours.
+title: 'Mobile data visualization: what breaks on a phone'
+description: What fails first when a news chart shrinks to mobile width (category labels, legends, ticks and notes), which fixes the renderer makes and which are yours.
 published: 2026-12-08
 author: Riley Hilliard
 tags: [chart-design]
@@ -14,9 +14,9 @@ This column chart of job growth by industry, from the Bureau of Labor Statistics
 
 <BlogFigure figure={figures.columnsOnPhone} />
 
-The fault is in the layout, which was chosen in a desktop preview. OpenChart, the engine that draws OpenStudio's charts, rotated the labels because they no longer fit side by side, and that's the best any renderer can do with eleven long names under eleven narrow columns.
+The fault is in the layout, which was chosen in a desktop preview. [OpenChart](https://openchart.steamfield.io), the engine that draws OpenStudio's charts, rotated the labels because they no longer fit side by side, and that's the best any renderer can do with eleven long names under eleven narrow columns.
 
-On a small screen the text fails before the marks do: category names, legends, tick labels and notes. Some of the fixes happen automatically in most charting tools now, and the rest depend on choices the author makes before anyone opens the story on a phone.
+On a small screen the text fails before the marks do: category names, legends, tick labels and notes. Some fixes happen automatically in most charting tools now; the rest are choices the author makes before anyone opens the story on a phone.
 
 ## Long category names
 
@@ -24,7 +24,7 @@ A column chart gives each category name the width of one column. At 360 pixels w
 
 <BlogFigure figure={figures.barsResizable} />
 
-The bars fix the angle, and the length is still yours to fix. OpenChart caps how much of the width the names may take and cuts longer ones with an ellipsis, so "Education and health services" became "Education and health servi…" in my first try at phone width. I shortened five of the Bureau of Labor Statistics' names to what a reader needs, such as "Health, education" for "Education and health services" and "Business services" for "Professional and business services".
+Bars fix the angle but not the length. The engine caps how much of the width the names may take and cuts longer ones with an ellipsis, so "Education and health services" became "Education and health servi…" in my first try at phone width. I shortened five of the Bureau of Labor Statistics' names to what a reader needs, such as "Health, education" for "Education and health services" and "Business services" for "Professional and business services".
 
 In OpenStudio the switch is in **Chart type**: **Bar** draws horizontal bars and **Column** draws vertical ones. **Sorting** in **Refine** puts the bars in order of value. Shorten long names in your spreadsheet before you import, since a category name repeats on every row that carries it.
 
@@ -32,7 +32,7 @@ Columns still suit a few short categories, such as quarters or years, where the 
 
 ## Legends
 
-A legend costs height on a phone, and it costs every reader a trip from the line back to the key. OpenChart keeps a legend above the chart to two rows. In this chart of [unemployment by education](https://fred.stlouisfed.org/series/LNS14027662), the four series names are BLS's own, and the two rows fill up after two of them. The rest collapse into "+2 more".
+A legend costs height on a phone, and it costs every reader a trip from the line back to the key. The engine keeps a legend above the chart to two rows. In this chart of [unemployment by education](https://fred.stlouisfed.org/series/LNS14027662), the four series names are BLS's own, and the two rows fill up after two of them. The rest collapse into "+2 more".
 
 <BlogFigure figure={figures.legendOnPhone} />
 
@@ -44,7 +44,7 @@ OpenStudio does the labeling for you on line and area charts with two to eight s
 
 ## Tick labels
 
-The classic phone failure is a time axis with a label every year, crushed into an unreadable strip. OpenChart prevents it: it measures the tick labels and drops ticks until they no longer overlap, even when the author asked for more, and below 400 pixels a time or number axis along the bottom gets at most three labels. That's why the charts above show 2000, 2010 and 2020 at phone width.
+The classic phone failure is a time axis with a label every year, crushed into an unreadable strip. The engine prevents it: it measures the tick labels and drops ticks until they no longer overlap, even when the author asked for more, and below 400 pixels a time or number axis along the bottom gets at most three labels. That's why the charts above show 2000, 2010 and 2020 at phone width.
 
 What you control is the format and the starting count. A short format ("2010" rather than "Jan. 1, 2010") fits more labels before thinning starts. In OpenStudio, **Number of ticks** and **Tick interval** on a number axis set how many you want at wider widths, and [Axes, labels and sorting](/docs/make-the-chart/axes-labels-sorting/) covers both. If you build charts by hand with a code library, check whether it thins labels on its own.
 
@@ -54,7 +54,7 @@ A note that sits in open space on a desktop chart often has nowhere to go on a p
 
 <BlogFigure figure={figures.pinnedNotesOnPhone} />
 
-The usual fix is to move notes off the chart at narrow widths and point to them with numbers. OpenChart does this by default: a note that doesn't fit becomes a numbered marker on its point, and its text moves to a numbered list under the chart. Drag this one narrower and watch the second note go first.
+The usual fix is to move notes off the chart at narrow widths and point to them with numbers. The engine does this by default: a note that doesn't fit becomes a numbered marker on its point, and its text moves to a numbered list under the chart. Drag this one narrower and watch the second note go first.
 
 <BlogFigure figure={figures.notesResizable} />
 
