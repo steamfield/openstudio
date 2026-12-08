@@ -14,6 +14,7 @@ import { clientName } from './client-name';
 import { type RenderDeps, recordToolCall, runTool, type ToolContext } from './run';
 import { MCP_TOOLS } from './tools';
 
+/** Shared server dependencies with presence lookups scoped at request time. */
 export interface McpDeps {
   store: RouteStore;
   token: string | null;
@@ -21,8 +22,8 @@ export interface McpDeps {
   now(): number;
   newId(): string;
   origin: string;
-  openChart(): string | null;
-  requestOpen(id: string): boolean;
+  openChart(member: string | null): string | null;
+  requestOpen(member: string | null, id: string): boolean;
   render: RenderDeps | null;
   logArgs?: boolean;
 }
@@ -75,6 +76,7 @@ const methodMessage =
   'Method not allowed. This server is stateless: send requests as HTTP POST. ' +
   'There is no session to resume or terminate, and no server-initiated stream.';
 
+/** Builds stateless MCP routes bound to the request member. */
 export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use(
@@ -114,8 +116,12 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
     // Parse once, then pass the same body to classification and the chosen transport.
     const started = performance.now();
     const era = (await isLegacyRequest(c.req.raw, body)) ? 'legacy' : 'modern';
+    const member = c.get('member')?.id ?? null;
     const context: ToolContext = {
       ...deps,
+      member,
+      openChart: () => deps.openChart(member),
+      requestOpen: (id) => deps.requestOpen(member, id),
       clientName: clientName(c.req.raw, era === 'modern' ? body : undefined),
       era,
       signal: c.req.raw.signal,

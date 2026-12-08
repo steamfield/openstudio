@@ -61,6 +61,10 @@ export function createApp(options: AppOptions) {
   const tokenRequired = Boolean(options.site || options.requireEditorToken);
   const presence = options.presence ?? createPresence(options.now ?? Date.now);
 
+  app.use(async (c, next) => {
+    c.set('member', null);
+    await next();
+  });
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
   app.use(securityHeaders());
@@ -121,7 +125,10 @@ function mountResourceRoutes(
 ): void {
   const { presence, logger, tokenRequired } = dependencies;
   app.route('/', healthRoutes(options.version));
-  app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
+  app.route(
+    '/_studio/v1',
+    chartRoutes(options.store, { now: options.now ?? Date.now, requireRevision: false }),
+  );
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence);
   if (options.mcp)

@@ -1,3 +1,5 @@
+/** Builds real MCP apps and clients for both supported protocol eras. */
+
 import { resolve } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -8,16 +10,19 @@ import { createPresence } from '../../src/presence';
 import type { RouteStore } from '../../src/routes/charts';
 import type { LogRecord } from './app';
 
+/** Modern protocol metadata sent with test calls. */
 export const ENVELOPE = {
   'io.modelcontextprotocol/protocolVersion': '2026-07-28',
   'io.modelcontextprotocol/clientCapabilities': {},
   'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1.0' },
 };
+/** Headers shared by in-process MCP requests. */
 export const MCP_HEADERS = {
   'Content-Type': 'application/json',
   Accept: 'application/json, text/event-stream',
   host: '127.0.0.1',
 };
+/** Public tool names advertised by the server. */
 export const TOOL_NAMES = [
   'list_chart_types',
   'list_charts',
@@ -73,8 +78,9 @@ export function mcpTestApp(options: McpTestOptions = {}) {
     ...mcp,
     store,
     logger,
-    openChart: presence.openChart,
-    requestOpen: presence.requestOpen,
+    member: null,
+    openChart: () => presence.openChart(null),
+    requestOpen: (id) => presence.requestOpen(null, id),
     clientName: 'An agent',
     call: {},
   };

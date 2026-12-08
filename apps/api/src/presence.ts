@@ -1,9 +1,12 @@
+/** Tracks active editor tabs and routes open requests within a member's tabs. */
+
 import type { ChartEvent } from '@openstudio/library/events';
 
+/** Presence reports and open requests shared by HTTP routes and MCP tools; null member lookups consider every tab. */
 export interface Presence {
-  report(tab: string, chart: string | null, visible: boolean): void;
-  openChart(): string | null;
-  requestOpen(id: string): boolean;
+  report(member: string | null, tab: string, chart: string | null, visible: boolean): void;
+  openChart(member: string | null): string | null;
+  requestOpen(member: string | null, id: string): boolean;
   events(listener: (event: Extract<ChartEvent, { type: 'open' }>) => void): () => void;
 }
 
@@ -11,21 +14,32 @@ export interface Presence {
 export function createPresence(now: () => number): Presence {
   const tabs = new Map<
     string,
-    { chart: string | null; visible: boolean; reportedAt: number; activeAt: number }
+    {
+      member: string | null;
+      tab: string;
+      chart: string | null;
+      visible: boolean;
+      reportedAt: number;
+      activeAt: number;
+    }
   >();
   const listeners = new Set<(event: Extract<ChartEvent, { type: 'open' }>) => void>();
 
-  function visibleTab(): string | null {
+  function visibleTab(member: string | null) {
     const time = now();
-    let selected: string | null = null;
+    let selected = null;
     let latest = -Infinity;
-    for (const [tab, report] of tabs) {
+    for (const [key, report] of tabs) {
       if (time - report.reportedAt >= 60_000) {
-        tabs.delete(tab);
+        tabs.delete(key);
         continue;
       }
-      if (report.visible && report.activeAt >= latest) {
-        selected = tab;
+      if (
+        (member === null || report.member === member) &&
+        report.visible &&
+        report.activeAt >= latest
+      ) {
+        selected = report;
         latest = report.activeAt;
       }
     }
@@ -33,28 +47,30 @@ export function createPresence(now: () => number): Presence {
   }
 
   return {
-    report(tab, chart, visible) {
-      visibleTab();
-      const previous = tabs.get(tab);
+    report(member, tab, chart, visible) {
+      visibleTab(null);
+      const key = JSON.stringify([member, tab]);
+      const previous = tabs.get(key);
       const reportedAt = now();
       const activated = !previous || (visible && !previous.visible) || previous.chart !== chart;
       // Reinsert only on activity so tied clocks prefer the latest activation, not heartbeat.
-      if (activated) tabs.delete(tab);
-      tabs.set(tab, {
+      if (activated) tabs.delete(key);
+      tabs.set(key, {
+        member,
+        tab,
         chart,
         visible,
         reportedAt,
         activeAt: activated ? reportedAt : previous.activeAt,
       });
     },
-    openChart() {
-      const tab = visibleTab();
-      return tab === null ? null : (tabs.get(tab)?.chart ?? null);
+    openChart(member) {
+      return visibleTab(member)?.chart ?? null;
     },
-    requestOpen(id) {
-      const tab = visibleTab();
-      if (tab === null) return false;
-      for (const listener of listeners) listener({ type: 'open', id, tab });
+    requestOpen(member, id) {
+      const report = visibleTab(member);
+      if (report === null) return false;
+      for (const listener of listeners) listener({ type: 'open', id, tab: report.tab });
       return true;
     },
     events(listener) {
