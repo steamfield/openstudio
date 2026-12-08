@@ -116,18 +116,17 @@ test.each([
     body: serializeProject(outside),
   });
   expect(written.status).toBe(200);
+  const { updatedAt } = await written.json();
+  const conflictText = `Bea changed this chart at ${new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(updatedAt)}.Load the newer versionKeep this tab's version`;
   await server.signIn(server.accounts.admin.email);
   if (retry === 'reconnect') network.reconnect.resolve();
   else window.dispatchEvent(new PageTransitionEvent('pagehide'));
   await expect.element(notice.getByRole('status')).not.toBeInTheDocument();
-  await expect
-    .element(notice.getByRole('alert'))
-    .toHaveTextContent(
-      "This chart was changed by someone else.Load the newer versionKeep this tab's version",
-    );
-  expect((await notice.getByRole('alert').findElement()).textContent).toBe(
-    "This chart was changed by someone else.Load the newer versionKeep this tab's version",
-  );
+  await expect.element(notice.getByRole('alert')).toHaveTextContent(conflictText);
+  expect((await notice.getByRole('alert').findElement()).textContent).toBe(conflictText);
   await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
   const stored = await server.request(`/charts/${id}`);
   expect(stored.status).toBe(200);
