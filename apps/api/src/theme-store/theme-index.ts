@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
 import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
+import { THEME_ID_PATTERN } from '@openstudio/library/theme-ids';
 import type { FileStoreFs } from '../file-store/file-store';
 import { atomicWrite, hasCode, readProjectText } from '../file-store/io';
 import type { Logger } from '../logging';
@@ -12,8 +13,7 @@ export const THEME_SUFFIX = '.theme.json';
 export function isThemeId(id: string): boolean {
   return (
     typeof id === 'string' &&
-    id.length <= 240 &&
-    /^[a-z0-9-]+$/.test(id) &&
+    THEME_ID_PATTERN.test(id) &&
     !BUILT_IN_IDS.some((builtIn) => builtIn === id)
   );
 }
@@ -65,7 +65,7 @@ export async function readThemeIndex(
   return null;
 }
 
-/** Atomically replaces the index after its body or asset files have landed.
+/** Atomically persists theme revision floors and asset upload times.
  * @throws StoreFullError or filesystem errors when the index cannot be written. */
 export async function writeThemeIndex(
   folder: string,

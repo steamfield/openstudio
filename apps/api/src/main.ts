@@ -680,7 +680,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       mode: accounts ? 'accounts' : 'local',
       accounts,
       themes,
-      operations: operationsDependencies(args, { folder, db, store, logger }),
+      operations: operationsDependencies(args, { folder, db, store, themes, logger }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -729,6 +729,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       activeStore
         .purge(Date.now() - RETENTION_MS)
         .catch((error: unknown) => logFailure(error, 'purge failed'));
+      activeThemes?.sweep().catch((error: unknown) => logFailure(error, 'theme sweep failed'));
       void warnDiskSpace(folder, logger);
     }, DAY_MS);
     dailyPurge.unref();
@@ -833,8 +834,15 @@ function operationsDependencies(
     folder,
     db,
     store,
+    themes,
     logger,
-  }: { folder: string; db: Database | undefined; store: FileStore; logger: Logger },
+  }: {
+    folder: string;
+    db: Database | undefined;
+    store: FileStore;
+    themes: FileThemeStore | undefined;
+    logger: Logger;
+  },
 ): OperationsDeps | undefined {
   if (!args.accounts) return undefined;
   const directory = backupDirectory(folder, args.backupDir);
@@ -853,6 +861,7 @@ function operationsDependencies(
           directory,
           db: db ?? null,
           store,
+          themes,
           now: Date.now,
           version: APP_VERSION,
           logger,

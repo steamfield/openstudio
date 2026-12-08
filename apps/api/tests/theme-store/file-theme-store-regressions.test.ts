@@ -227,6 +227,41 @@ test('reads unindexed files at revision one and stores exact body text with port
   ]);
 });
 
+test('checks unindexed body revisions before creating or replacing them', async () => {
+  const folder = await fixture.temp();
+  const store = await fixture.open(folder);
+  const input = record('outside');
+  const path = join(folder, 'themes/outside.theme.json');
+  await fs.writeFile(path, input.body);
+  const updatedAt = (await fs.lstat(path)).mtimeMs;
+  const current = { ...input.meta, revision: 1, updatedAt };
+  const creating = store.put(input, { expectedRevision: null });
+  await expect(creating).rejects.toEqual(
+    new StaleThemeError('This theme was changed in another tab.', current),
+  );
+  await expect(creating).rejects.toHaveProperty('current', current);
+  expect(await store.get('outside')).toEqual({ meta: current, body: input.body });
+  const replacement = record('outside', [], 'Replacement');
+  const meta = { ...replacement.meta, revision: 2 };
+  expect(await store.put(replacement, { expectedRevision: 1 })).toEqual(meta);
+  expect(await store.list()).toEqual([{ meta, body: replacement.body }]);
+});
+
+test('keeps filename ids and marks a body with another id damaged', async () => {
+  const folder = await fixture.temp();
+  const store = await fixture.open(folder);
+  const herald = await store.put(record());
+  const ledger = record('ledger');
+  const ledgerMeta = await store.put(ledger);
+  await fs.writeFile(join(folder, 'themes/herald.theme.json'), ledger.body);
+  const damaged: ThemeMeta = { ...herald, name: 'ledger', status: 'damaged' };
+  expect(await store.list()).toEqual([
+    { meta: damaged, body: ledger.body },
+    { meta: ledgerMeta, body: ledger.body },
+  ]);
+  expect(await store.get('herald')).toEqual({ meta: damaged, body: ledger.body });
+});
+
 test('checks the live index revision even if the body was removed outside the store', async () => {
   const folder = await fixture.temp();
   const store = await fixture.open(folder);
