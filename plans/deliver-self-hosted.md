@@ -395,13 +395,222 @@ Depends on: phase 3
 
 ### Phase 6: themes and workspace settings on the server
 
-`ThemeStore` in `packages/library`, the file and HTTP theme stores, the default theme, the one-time copy from a browser (RFC phase 3).
+Demo: `bun test apps/api/tests/theme-store apps/api/tests/theme-routes apps/api/tests/http-theme-store` green. Then start an accounts-mode server as in phase 2's demo. With Ada's cookie and CSRF value, `curl -X POST --data-binary @font.woff2 .../_studio/v1/theme-assets`, then `PUT .../_studio/v1/themes/herald` with `If-None-Match: *` and `PUT .../_studio/v1/theme-default` `{"id":"herald"}`. Bea's `GET .../_studio/v1/themes` lists Herald, her `GET .../_studio/v1/theme-default` answers `{"id":"herald"}`, and both survive a restart (`themes/herald.theme.json`, `themes/assets/<sha>.woff2` and the `theme.default` setting row are on disk).
 Depends on: phase 2
+
+Decisions 2026-12-08 (orchestrator, from the draft's open questions): every member may edit themes and the workspace default (RFC open decision 4); workspace rename goes to phase 9's System page; font assets up to 2 MB are stored as bytes without a server-side WOFF2 check. Phase 10 holds the editor side. Draft checked against the code (theme contract and errors live in `apps/web/src/store/`, `ThemeFormatError extends ProjectFormatError`, `bootstrap.ts` always opens IndexedDB themes).
+
+Phase 6 scaffold (lanes start from it; one Codex scaffold run, since it is mostly moves):
+
+    packages/library/src/theme-types.ts      git mv of apps/web/src/store/theme-types.ts; kind becomes 'indexeddb' | 'memory' | 'file' | 'http'; getDefaultId's doc adds "on a server, the workspace's"
+    packages/library/src/theme-errors.ts     git mv of apps/web/src/store/theme-errors.ts; ThemeNotFoundError's message becomes `There is no theme ${id}.`
+    packages/library/src/theme-record.ts     pure helpers moved out of open-theme-store.ts and exported: bodyState, themeAssetIds (was assetIds), checkedMeta, incomingMeta, checkRevision, allowWrite, hashAsset (was hash), bodyTime(assets, now), assetTime(id, bodies, previous, now): the clock becomes a parameter
+    packages/library/src/memory-theme-store.ts  createMemoryThemeStore moved from open-theme-store.ts (unchanged behavior)
+    packages/library/src/memory-theme-store.test.ts  describeThemeStore({ describe, it, expect }, createMemoryThemeStore)
+    packages/library/test/describe-theme-store.ts  describeThemeStore(api, make: () => Promise<ThemeStore> | ThemeStore): the 15 shared cases of theme-contract.test.ts, ported without it.each, vi or IndexedDB (cases listed under lane a, test 1)
+    apps/web/src/store/open-theme-store.ts   keeps createIndexedDbThemeStore, openThemeStore and THEMES_DB; imports the helpers from @openstudio/library/theme-record
+    apps/web/src/store/theme-contract.test.ts  describeThemeStore over IndexedDB, plus its web-only cases (the Date.now-held dedup cases, the seeded damaged/newer listing)
+    apps/web (37 import sites)               '../store/theme-types' and '../store/theme-errors' imports rewritten to '@openstudio/library/theme-types' and '/theme-errors'; createMemoryThemeStore imports to '@openstudio/library/memory-theme-store'
+    packages/library/src/wire.ts             WireCode gains theme_not_found, stale_theme, theme_not_allowed, theme_asset_missing, invalid_theme; WireError gains `assetIds?: string[]` and `current?: ChartMeta | ThemeMeta | null`; statusFor and errorFor implemented (table below), with wire.test.ts rows
+    apps/api/src/schemas/themes.ts           implemented: ThemeMetaSchema ('ThemeMeta'), ThemeRecordSchema ('ThemeRecord'), ThemePutSchema (strict { body: string, updatedAt: finite number }), ThemeDefaultSchema (strict { id: /^[a-z0-9-]{1,100}$/ | null }), ThemeIdParam, ThemeAssetIdParam (/^[a-f0-9]{64}$/)
+    apps/api/src/errors.ts                   errorTable rows: theme_not_found 404, theme_asset_missing 404, theme_not_allowed 409, stale_theme 412, invalid_theme 422; ErrorEnvelope's `current` becomes ChartMetaSchema | ThemeMetaSchema, nullable, and it gains `assetIds`; errors.test.ts rows
+    apps/api/src/app.ts                      AppOptions gains `themes?: ThemeStore` ("accounts mode serves theme routes over it"); no mounting (lane b)
+    apps/api/biome-plugins/boundaries.grit   the node: allow-list gains theme-store/.*; apps/api/tests/boundaries.test.ts gains the probe row
+    docs/architecture.md, AGENTS.md          library row names the theme contract; the store-contract invariant adds "every theme store runs describeThemeStore: memory in library Vitest, IndexedDB in web-node, the file store and the HTTP store over createApp in bun test"
+
+Wire mapping (scaffold; statusFor checks these before ProjectFormatError, because ThemeFormatError extends it):
+
+| Error | Status | Code | Extra fields | errorFor rebuilds |
+| --- | --- | --- | --- | --- |
+| StaleThemeError | 412 (always) | stale_theme | current: ThemeMeta or null | StaleThemeError(message, current) when current is null or a valid ThemeMeta |
+| ThemeNotFoundError | 404 | theme_not_found | id | ThemeNotFoundError(id) |
+| ThemeAssetMissingError | 404 | theme_asset_missing | assetIds | ThemeAssetMissingError(assetIds) when assetIds is a string array |
+| ThemeNotAllowedError | 409 | theme_not_allowed | | ThemeNotAllowedError(message) |
+| ThemeFormatError | 422 | invalid_theme | | ThemeFormatError(message) |
+
+Scaffold check: `bun run typecheck`, `bun run lint`, `bun run test -- --project library packages/library/src --maxWorkers=4`, `bun run test -- --project web-node src/store src/themes src/charts/served-regressions.test.ts src/charts/bootstrap.test.ts src/editor/commands/importing.test.ts --maxWorkers=4`, `bun test apps/api/src/errors.test.ts apps/api/tests/boundaries.test.ts apps/api/tests/http-contract.test.ts`.
+
+Landing (after both lanes merge; the orchestrator, because phase 7 lane a owns `main.ts`): wire `main.ts` as lane a's brief describes (create the file theme store in accounts mode, pass it to `createApp`, close it after the server and before the database) with lane a's test case 10 as `apps/api/tests/theme-store/process.test.ts`; and add `apps/api/tests/http-theme-store/file-theme-store.test.ts`. It runs describeThemeStore through createHttpThemeStore over an accounts-mode createApp backed by createFileThemeStore on a temporary folder, like `tests/http-store/file-store.test.ts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/theme-store/ | contracts | | gpt-6.1-sol | pending | | theme store contract tests pass |
-| b | M | packages/library/src/http-theme-store.ts | contracts | | gpt-6.1-sol | pending | | HTTP theme store tests pass |
+| a | M | apps/api/src/theme-store/, apps/api/src/accounts/workspace-settings.ts, apps/api/src/file-store/io.ts, apps/api/tests/theme-store/ | contracts, apps/api/src/file-store/file-store.ts | | gpt-6.1-sol | pending | | file theme store contract and persistence tests pass |
+| b | M | packages/library/src/served-request.ts, packages/library/src/http-store.ts, packages/library/src/http-theme-store.ts, packages/library/src/http-theme-store.test.ts, packages/library/src/http-theme-store-regressions.test.ts, apps/api/src/routes/themes.ts, apps/api/src/app.ts, apps/api/docs/api.md, apps/api/tests/theme-routes/, apps/api/tests/http-theme-store/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | pending | | theme route and HTTP theme store contract tests pass |
+
+#### Lane a brief
+
+- **Goal:** a theme store over the data folder that passes `describeThemeStore`, a workspace default theme kept in the `setting` table, (the `main.ts` wiring is a landing step).
+- **Interface:**
+  - New `apps/api/src/theme-store/file-theme-store.ts`:
+    - `export interface ThemeDefaults { get(): string | null; set(id: string | null): void }`
+    - `export type FileThemeStore = ThemeStore & { kind: 'file'; close(): Promise<void> }`
+    - `export async function createFileThemeStore(folder: string, options: { now: () => number; defaults: ThemeDefaults; fs?: FileStoreFs; logger?: Logger }): Promise<FileThemeStore>`
+  - Supporting modules:
+    - `theme-store/theme-index.ts`: read, write and rebuild `.openstudio/themes.json`.
+    - `accounts/workspace-settings.ts`: `defaultThemeId(db: SqlDatabase): string | null` and `setDefaultThemeId(db: SqlDatabase, id: string | null): void`, over `setting` key `'theme.default'`.
+  - Uses:
+    - `checkedMeta`, `incomingMeta`, `checkRevision`, `allowWrite`, `themeAssetIds`, `bodyTime`, `assetTime` from `@openstudio/library/theme-record`;
+    - `atomicWrite`, `readProjectText`, `remove`, `withSpaceError`, `hasCode` from `file-store/io.ts`;
+    - `FileStoreFs` from `file-store/file-store.ts`.
+  - `io.ts`'s `atomicWrite` widens `text: string` to `text: string | Uint8Array`, with no other change.
+- **Behavior:**
+  - Layout:
+    - `themes/<id>.theme.json` holds the body text exactly as put.
+    - `themes/assets/<sha256>.woff2` holds the asset bytes.
+    - `.openstudio/themes.json` is `{ version: 1, themes: Record<id, { revision, updatedAt, storedAt, deletedAt? }>, assets: Record<sha256, { addedAt }> }`, parsed with a strict zod schema from `@hono/zod-openapi`.
+  - Opening:
+    - Creates `themes/`, `themes/assets/` and `.openstudio/tmp/`.
+    - If the index is missing or unreadable, rebuilds it from the files: revision 1, `updatedAt` and `storedAt` from each file's mtime, `addedAt` from each asset's mtime.
+    - Then deletes unreferenced assets whose `addedAt` is older than `now() - 86_400_000`, as `openThemeStore` does.
+    - Every write goes through atomic stage-and-rename.
+  - Reads:
+    - `list` reads every `themes/*.theme.json` whose name is `<id>.theme.json`, where the id matches `/^[a-z0-9-]+$/`, isn't built in, and has a live index entry. Ids missing from the index get revision 1.
+    - Each body is read with `readProjectText` (no symlinks; a symlink is skipped).
+    - Meta comes from `checkedMeta`, so a body edited on disk reads with its new name and a broken one reads as `damaged`.
+    - The list is sorted by id.
+    - `get` does the same for one id and returns null for a malformed id without touching the disk.
+  - Writes: `put`, `delete`, `putAsset` and `setDefaultId` run through one in-process queue, so a revision check and its write are atomic.
+  - `put`:
+    1. `incomingMeta` runs before the queue (`ThemeNotAllowedError`, `ThemeFormatError`).
+    2. `checkRevision` runs against the live index entry; a tombstone counts as null.
+    3. Missing assets (not in the index or not on disk) give `ThemeAssetMissingError` with exactly those ids, in body order.
+    4. The new revision is `(entry?.revision ?? 0) + 1`, and `storedAt` is `bodyTime(assets, now())`.
+    5. Write the body, then the index.
+    6. Collect the previous body's assets that are unreferenced and whose `addedAt <= previous storedAt`, by removing the file and the index entry.
+    7. Return the meta.
+  - `delete`:
+    1. `allowWrite`.
+    2. Not found, or tombstoned: `ThemeNotFoundError`.
+    3. `checkRevision`.
+    4. Remove the body file and set `deletedAt = now()`, keeping the revision as the floor.
+    5. If `defaults.get() === id`, call `defaults.set(null)`.
+    6. Collect as `put` does.
+  - Assets:
+    - `putAsset` hashes the bytes with `node:crypto` `createHash('sha256')`.
+    - It writes the file when absent and sets `addedAt = assetTime(id, bodies, previous, now())`.
+    - It returns the hex id.
+    - `getAsset` returns null for an id that isn't 64 lowercase hex characters, or a missing file; otherwise a `Blob` of the bytes.
+  - Defaults: `getDefaultId` and `setDefaultId` delegate to `defaults`, with no check that the id exists (the contract stores any id).
+  - Failures:
+    - ENOSPC and EDQUOT become `StoreFullError` through `withSpaceError`.
+    - Other filesystem errors propagate; the route answers 500 and the client sees `StoreUnavailableError`.
+  - `close()` waits for the queue.
+  - `main.ts`, in accounts mode only: after `openAccountsDatabase`, create `createFileThemeStore(folder, { now: Date.now, defaults: { get: () => defaultThemeId(db), set: (id) => setDefaultThemeId(db, id) }, logger })`, pass it as `createApp({ ..., themes })`, and close it on shutdown after the server closes and before `db.close()`. Local and shared-token starts create no `themes/` folder.
+- **Test cases** (in `apps/api/tests/theme-store/`, with real temporary folders removed in finalizers):
+  1. `describeThemeStore({ describe, it, expect }, () => createFileThemeStore(tmp, { now: Date.now, defaults: <in-memory pair> }))` passes. The cases:
+     - reads and lists a new theme at revision 1, and an accepted edit advances it;
+     - stale puts and deletes carry the current metadata;
+     - missing deletes, and puts expecting an existing revision;
+     - each `BUILT_IN_IDS` id is refused;
+     - assets are addressed by SHA-256 (`'abc'` gives `ba7816bf...15ad`);
+     - pending uploads are kept, and only references dropped by the changed theme are collected;
+     - the revision floor survives a delete and a recreate;
+     - names are derived from the body;
+     - a write whose meta id differs from the body id is refused;
+     - mutating a stale-write error changes nothing stored;
+     - the default is stored and cleared independently of themes;
+     - the three invalid bodies are refused;
+     - missing font assets are refused (whole error asserted);
+     - a deleted default is cleared and another theme's default kept;
+     - inputs and returned values are isolated from stored metadata.
+  2. Persistence across a reopen. Put Herald with one asset, put Ledger, delete Ledger, set the default to `herald` through `defaultThemeId`/`setDefaultThemeId` over a real migrated `bun:sqlite` `:memory:` database, close and reopen on the same folder. `list`, `get('herald')`, `getAsset(<id>)` bytes and `getDefaultId()` all come back equal (whole values asserted). `put(ledger, { expectedRevision: null })` gives revision 2, proving the floor survived.
+  3. The index is rebuilt. Delete `.openstudio/themes.json` (then, in a second case, write `{broken`) and reopen. `list` returns each theme at revision 1 with `updatedAt` equal to the file's mtime. Assets are still readable, and a put expecting revision 1 succeeds.
+  4. A disk edit is seen. Rewrite `themes/herald.theme.json` with a new name and `get` returns it with the derived name. Write `{broken` and `list` shows it as `damaged`. Write `{"version":2}` and it shows as `newer`.
+  5. Strays are ignored: `themes/notes.txt`, `themes/Bad Name.theme.json`, `themes/clarity.theme.json`, and a symlink `themes/linked.theme.json` pointing outside the folder. `list` returns only the real themes.
+  6. ENOSPC through an `fs` seam (follow `tests/file-store/fs-seam.ts`) on the body write throws `StoreFullError`. The earlier record, the index bytes and `getAsset` are unchanged, and no file is left in `.openstudio/tmp`.
+  7. Two concurrent `put(record, { expectedRevision: 1 })` calls: exactly one resolves at revision 2 and the other rejects with `StaleThemeError` whose `current` is that revision-2 meta.
+  8. The open-time sweep, with `now` injected. An unreferenced asset 25 hours old is removed, one an hour old is kept, and a referenced one 25 hours old is kept.
+  9. `defaultThemeId` and `setDefaultThemeId`: null at first; `'broadsheet'` then reads back; `null` deletes the row. The whole `setting` table is asserted, with `workspace.name` untouched.
+  10. Process: `bun src/main.ts local <tmp>` with `OPENSTUDIO_ACCOUNTS=1`, a secret and `--public-url http://127.0.0.1:<port>`, following `tests/accounts-config/` and `tests/helpers/process.ts`. Assert `themes/` and `themes/assets/` exist after start and that SIGTERM exits 0. The same start without accounts creates no `themes/`.
+  11. `atomicWrite` with a `Uint8Array` writes those exact bytes (one row in `file-theme-store-regressions.test.ts` or a new test file in the owned directory).
+- **Entry points:** every `ThemeStore` method on the file store; `createFileThemeStore`'s open path (rebuild, sweep); `main.ts`'s accounts branch and shutdown path; `atomicWrite`'s callers in `file-store/` (they keep passing strings).
+- **Invalid inputs:**
+  - ids such as `../x`, `A`, an empty string, 300 characters, or `clarity` (built in);
+  - a body with a different id;
+  - a `version: 2` body;
+  - asset ids that aren't hex, or are 63 characters;
+  - a corrupt index, or one with unknown keys or negative revisions (rebuild);
+  - a theme file that is a symlink;
+  - ENOSPC.
+- **Mutations:**
+  - forget the tombstone, so recreating restarts at revision 1;
+  - collect an asset another theme still references;
+  - read the body with symlinks followed;
+  - check the revision outside the queue (case 7 catches it);
+  - leave the default set after deleting that theme.
+- **Decisions already made:**
+  - files plus a rebuildable index, with no theme data in SQLite except the default;
+  - revision floors are lost on an index rebuild (as for charts' remembered removals);
+  - the caller's `updatedAt` is kept, because the contract asserts it;
+  - no file watcher for themes;
+  - every member may edit themes and the default (Open decision 4; see the report's open decision 1).
+- **Out of scope:** HTTP routes and the client (lane b); MCP; theme events between members; local and shared-token modes; workspace rename.
+- **Done when:** `bun test apps/api/tests/theme-store apps/api/tests/file-store apps/api/tests/accounts-config apps/api/tests/cli.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+
+#### Lane b brief
+
+- **Goal:** accounts mode serves `/_studio/v1/themes`, `/theme-default` and `/theme-assets` over `AppOptions.themes`, and `createHttpThemeStore` implements `ThemeStore` over them, sharing the chart store's request path (CSRF refresh, `SignedOutError`, `ForbiddenError`).
+- **Interface:**
+  - `themeRoutes(store: ThemeStore): OpenAPIHono<AppEnv>` in `apps/api/src/routes/themes.ts`. Each route is a `createRoute` with the scaffold's schemas and is registered with `.openapi`.
+  - `app.ts` mounts it with `app.route('/_studio/v1', themeRoutes(options.themes))`, only when `options.mode === 'accounts' && options.themes`.
+  - `packages/library/src/served-request.ts`: `createServedRequest(base: string, options: { fetch: typeof fetch; token: StoreToken }): { request(path: string, init?: RequestInit): Promise<Response>; readJson<T>(response: Response): Promise<T> }`. This is `checkAccess`, `request` and `readJson` moved out of `http-store.ts` unchanged; `createHttpStore` uses it.
+  - `packages/library/src/http-theme-store.ts`: `createHttpThemeStore(base: string, options: { fetch: typeof fetch; token: StoreToken }): ThemeStore & { kind: 'http' }`.
+  - `library-boundary.test.ts` forbids the text `fetch(`, so call through an alias as `http-store.ts` does (`const send = options.fetch`).
+- **Behavior:**
+  - Routes. All are behind the accounts guard, so non-GET requests need the CSRF header. Errors are thrown and mapped by `statusFor`.
+    - `GET /themes` (`listThemes`) returns 200 `{ themes: ThemeRecord[] }`.
+    - `GET /themes/{id}` (`getTheme`) returns 200 `ThemeRecord`, or 404 `theme_not_found`. An id not matching `/^[a-z0-9-]{1,100}$/` answers 404 `theme_not_found` before any store access, on every `{id}` route.
+    - `PUT /themes/{id}` (`putTheme`) takes a JSON `ThemePutSchema` body and calls `store.put({ meta: { id, name: id, revision: 0, updatedAt, status: 'ok', assetIds: [], editable: true }, body }, { expectedRevision })`. The headers set the expected revision:
+      - `If-None-Match: *` means `null`;
+      - `If-Match: "<n>"` (n a non-negative integer) means `n`;
+      - neither header means `undefined`, an unconditional write;
+      - both headers, or a malformed one, is 400 `bad_request` (`BadRequestError`).
+
+      It returns 200 `ThemeMeta`. Declared errors: 400, 404 (`theme_not_found`, `theme_asset_missing`), 409 `theme_not_allowed`, 412 `stale_theme`, 415, 422 `invalid_theme`, 507.
+    - `DELETE /themes/{id}` (`deleteTheme`) takes an optional `If-Match: "<n>"` and returns 204. Errors: 404, 409, 412, 507.
+    - `GET /theme-default` (`getThemeDefault`) returns 200 `{ id }`.
+    - `PUT /theme-default` (`putThemeDefault`) takes a `ThemeDefaultSchema` body and returns 204.
+    - `POST /theme-assets` (`putThemeAsset`) takes an `application/octet-stream` body, read with `c.req.arrayBuffer()` (zod-openapi validates no binary body). An empty body is 400 `bad_request`. Over `MAX_FONT_BYTES` (`@openstudio/core/theme/files`) it throws `ImportRefusedError('This font is over 2 MB. Choose a file of 2 MB or less.')` (413). Otherwise it returns 200 `{ id }`.
+    - `GET /theme-assets/{id}` (`getThemeAsset`): an id that isn't 64-hex, or a missing asset, throws `ThemeAssetMissingError([id])` (404). Otherwise 200 with the bytes, `Content-Type: application/octet-stream` and `Cache-Control: private, max-age=31536000, immutable`.
+  - Client:
+    - `list` returns `{ themes }`; a malformed page is `StoreUnavailableError('OpenStudio could not read the theme list. Reload the page and try again.')`.
+    - `get` maps `ThemeNotFoundError` to null.
+    - `put` serializes `{ body, updatedAt }` from `structuredClone(record)` synchronously, before its first await. Headers: `null` sends `If-None-Match: *`, a number sends `If-Match: "<n>"`, `undefined` sends none.
+    - `delete` sends `If-Match` only when `expectedRevision` is given.
+    - `putAsset` POSTs the Blob with `Content-Type: application/octet-stream` and returns `id`.
+    - `getAsset` returns `await response.blob()`, or null on `ThemeAssetMissingError`.
+    - `getDefaultId` and `setDefaultId` use `/theme-default`.
+    - Every refusal is `errorFor`'s typed error, through the shared request path.
+  - `apps/api/docs/api.md` gains a "Theme operations" table in the style of "Chart operations".
+- **Test cases:**
+  1. `apps/api/tests/http-theme-store/contract.test.ts` runs `describeThemeStore` with `createHttpThemeStore(deps.site.origin, { fetch, token })`. Here `fetch` calls `app.request(url, init)` with Ada's cookie and the site Host added. The app is an accounts-mode `createApp` with `themes: createMemoryThemeStore()`, `accountsDeps()` + `setUp` + `signIn` from `tests/helpers/accounts.ts`, and `token` returning her CSRF value.
+  2. In `apps/api/tests/theme-routes/`, for each route: success with its exact status and whole body; each declared error status with `ErrorEnvelope.parse` and the exact code, message, `id`, `current` or `assetIds`; an unknown body key (400); a malformed path id (404 before the store: assert with a store object whose methods throw if called). This follows `apps/api/docs/testing.md`.
+  3. Preconditions: `If-Match: "0"` on a missing theme is 412 with `current: null`; `If-None-Match: *` on an existing theme is 412 with its meta; both headers is 400; `If-Match: "x"` is 400; no header overwrites.
+  4. Assets: the POST answers the SHA-256 of the bytes; the GET returns the exact bytes with the content type and cache headers; `MAX_FONT_BYTES + 1` bytes is 413; an empty body is 400; `GET /theme-assets/abc` is 404 `theme_asset_missing` with `assetIds: ['abc']`.
+  5. Guard: no cookie is 401 `signed_out` on `GET /themes`; a PUT without CSRF is 403 `csrf`; Bea (member) can put a theme and set the default, and Ada reads both.
+  6. Local mode (`testApp()`) answers 404 for `/_studio/v1/themes`, and `/openapi.json` in accounts mode lists all seven operation ids.
+  7. `http-theme-store.test.ts` (library Vitest, fake fetch, the requests it received asserted in order):
+     - a 403 `{ error: { code: 'csrf' } }` on `put` refreshes and retries once;
+     - a 401 throws `SignedOutError`;
+     - a non-JSON list body throws `StoreUnavailableError` with the sentence above;
+     - `put` sends no precondition header for `undefined`;
+     - mutating the input after calling `put` doesn't change the request body.
+  8. The existing `packages/library/src/http-store.test.ts`, `served-regressions.test.ts` and `apps/api/tests/http-store/*` pass unchanged after the extraction.
+- **Entry points:** every route above; `createApp`'s accounts branch (mounting, middleware order unchanged); `createHttpStore` (now through `createServedRequest`); every `createHttpThemeStore` method.
+- **Invalid inputs:** path ids `CLARITY`, `a b`, 101 characters and `..`; `updatedAt` given as `"1"` or `NaN`; an extra body key; a missing body; `{ "id": "Bad" }` on `/theme-default`; asset ids that aren't hex; If-Match values `*`, `"-1"`, `"1.5"`; a non-JSON 403.
+- **Mutations:**
+  - map `ThemeNotAllowedError` to 403 (the csrf retry loop catches it);
+  - let `statusFor` see `ThemeFormatError` as `ProjectFormatError`;
+  - send `If-Match: *` for `undefined`;
+  - read the path id after the store call;
+  - serialize the body after an await (the isolation contract case catches it).
+- **Decisions already made:**
+  - theme routes in accounts mode only;
+  - any bytes up to 2 MB are accepted as an asset (the contract stores arbitrary blobs; `uploadFont` checks WOFF2 in the editor);
+  - `StaleThemeError` is always 412.
+- **Out of scope:** the file store (lane a); the editor's bootstrap and UI (phase 10); MCP.
+- **Done when:** `bun test apps/api/tests/theme-routes apps/api/tests/http-theme-store apps/api/tests/http-store apps/api/tests/http-contract.test.ts apps/api/tests/accounts-mode` and `bun run test -- --project library packages/library/src --maxWorkers=4` pass, plus `bun run typecheck` and `bun run lint`.
+- **Review:** `lane`, because it adds routes behind the authentication boundary.
 
 ### Phase 7: running it
 
@@ -686,6 +895,73 @@ Depends on: phase 4, phase 7, phase 8
 
 (Owned files for phases 2 to 9 are first cuts; each phase's rows are settled with its briefs.)
 
+### Phase 10: themes in the editor
+
+Demo: in the web suite, a spawned accounts-mode server. Ada's browser holds two themes in IndexedDB; the theme screen offers "Copy this browser's themes to 127.0.0.1:<port>" once; after copying, the server lists both; and a new chart starts in the workspace default Ada set.
+Depends on: phase 3, phase 6
+
+Decisions 2026-12-08: the copy offer shows on the theme screen only, once per browser per server; it never copies the browser's default; on a server a zip import never sets the workspace default (change `restoreThemeEntries`' adoption for the http store and test it).
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/web/src/charts/served-regressions.test.ts, apps/web/src/themes/browser-theme-copy.ts, apps/web/src/themes/theme-words.ts, apps/web/src/theme-editor/BrowserThemesOffer.tsx, apps/web/src/theme-editor/ThemeEditorScreen.tsx, apps/web/src/theme-editor/theme-failure.ts, apps/web/src/theme-editor/ImportThemeDialog.tsx, apps/web/src/theme-editor/DeleteThemeDialog.tsx, apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/library/backup-notice.ts, apps/web/src/test/local-server-commands.ts, apps/web/src/test/local-server-process.ts, apps/web/src/themes/server-themes.browser.test.tsx | contracts, apps/web/src/themes/theme-backup.ts | | gpt-6.1-sol | pending | | server theme browser tests pass |
+
+#### Lane a brief
+
+- **Goal:** in accounts mode, the editor reads and writes themes on the server, offers a one-time copy of the browser's own themes, and words theme notices for the server.
+- **Interface:**
+  - `BootstrapDeps` gains `createHttpThemeStore?: typeof createHttpThemeStore`.
+  - `browser-theme-copy.ts`:
+    - `browserThemesToCopy(open = openThemeStore): Promise<{ store: ThemeStore; count: number } | null>`;
+    - `copyBrowserThemes(from: ThemeStore, to: ThemeStore)`, which returns `restoreThemeEntries`'s result;
+    - `themeCopySettled(host: string): boolean` and `settleThemeCopy(host: string): void`, over the localStorage key `openstudio.themeCopy.<host>`.
+  - `theme-words.ts`: `themeWords(location: StoreLocation)` holds every sentence listed below. For `browser` and `folder` it returns today's text unchanged.
+  - New browser commands: `accountsThemes(key)` (GET `/themes`, `/theme-default`) and `accountsPutTheme(key, theme)`.
+- **Behavior:**
+  - Bootstrap: when `opened.location.kind === 'server'` and `opened.token` is set, it returns `themes: createHttpThemeStore(globalThis.location.origin, { fetch, token: opened.token })` and `themesUnavailableReason: null`, and doesn't call `openThemeStore`. Every other location is unchanged. All consumers read `useThemeStore()`, so this one branch covers the theme screen, the Theme section, new charts, find data, paste, zip import, recovery, exports and fonts.
+  - The offer:
+    - When the chart location is `server`, the copy isn't settled for that host, and the browser's IndexedDB holds at least one stored theme with status `ok`, the theme screen shows a notice.
+    - Title: "Copy this browser's themes to <host>?"
+    - Body: "This browser has <n> theme(s) that are not on the server. Copying shares them with everyone who signs in to <host>."
+    - Buttons: "Copy themes" and "Don't copy".
+  - Copy themes:
+    - copies through `themeBackupEntries(from)`, without `themes/default.json`, then `restoreThemeEntries(to, entries)`;
+    - settles the host and refreshes the list;
+    - shows "Copied <n> theme(s) to <host>." with the existing identical, copied-as and failed reasons;
+    - doesn't change the workspace default.
+  - Don't copy settles the host. In both cases the offer doesn't come back in this browser for this host.
+  - Server wording (`themeWords` for `server`):
+    - stale theme: "This theme was changed by someone else."
+    - full disk: "The theme was not saved. <host> is out of disk space."
+    - unavailable: "<host> is not answering. Try again in a moment."
+    - signed out: `SignedOutError`'s own message
+    - "This theme is not on <host>."
+    - "Theme not on <host>", and "This chart uses “<name>”, which is not on <host>. …"
+    - "No charts on <host> use <name>." and "<name> is used by <n> chart(s) on <host>. …"
+    - "“<name>” is already on <host>." and "“<name>” is already on <host> with different settings."
+    - the backup-notice identical line
+- **Test cases** (`server-themes.browser.test.tsx` with `accountsServer()`; bootstrap cases in web-node):
+  1. Bootstrap with a `server` location and a token gives an `http` theme store and no `openThemeStore` call (whole result asserted); `folder` is unchanged.
+  2. Two IndexedDB themes give the offer with its exact text. Copy themes puts both on the server (`accountsThemes`, whole list with bodies). The offer is gone, and the success notice reads exactly as specified.
+  3. After a copy, remounting with the same IndexedDB shows no offer, asserted after the list has rendered "Clarity".
+  4. Don't copy leaves the server list empty, and the offer stays gone after a remount.
+  5. Collisions: the server holds a different `herald` (seeded with `accountsPutTheme`) and an identical `ledger`. The copy gives "Copy of Herald" and reports "“Ledger” is already on <host>."
+  6. No browser themes means no offer.
+  7. The browser's default `herald` isn't copied: the server default stays null.
+  8. Setting Herald as the default on the theme screen makes the server default `herald`, and New chart starts in Herald.
+  9. Editing a theme while the server copy changed shows "This theme was changed by someone else."
+  10. The existing folder-mode and browser theme tests pass unchanged.
+- **Entry points:** `bootstrapLibrary`; the theme screen's load and refresh; every sentence listed above; `useLibraryBackup`'s zip restore, which now reaches the server store.
+- **Invalid inputs:** IndexedDB unavailable or newer (no offer, no settle); a browser theme that is damaged (reported as failed, the others copied); a copy that fails part way (the notice lists the failures, and the copy is still settled).
+- **Mutations:** open IndexedDB as the store in accounts mode; settle before the copy finishes; copy the browser default; show the offer in folder mode.
+- **Decisions already made:**
+  - the copy reuses the backup restore path;
+  - once per browser per host;
+  - workspace default untouched by the copy;
+  - no live theme events between members.
+- **Out of scope:** MCP and the workspace default; theme events over the server stream; workspace rename.
+- **Done when:** `bun run test -- --project web-browser src/themes/server-themes.browser.test.tsx src/test/accounts-server.browser.test.tsx --maxWorkers=4` and `bun run test -- --project web-node src/charts/bootstrap.test.ts src/charts/served-regressions.test.ts src/store src/themes --maxWorkers=4` pass, plus `bun run typecheck` and `bun run lint`.
+
 ## Log
 
 - 2026-12-08: plan critique skipped; the RFC was reviewed by `ce:devils-advocate` today (user confirmed).
@@ -714,3 +990,5 @@ Depends on: phase 4, phase 7, phase 8
 - Flaky on main, not this branch: `apps/site/src/components/landing/publish/publish.browser.test.tsx` "after widening a measured narrow column, Replay uses the edge script ending on Desktop" failed once in `rr vitest-ci` (phase 2, Replay button not found) and passed 6 of 6 alone on prod. Needs the flaky-test procedure in `.claude/rules/testing.md`.
 - The editor has no Deleted view or purge UI; the server's purge route (admins only) has no caller in the interface. Decide whether phase 4's library work adds one.
 - Set the idle-memory budget for the accounts image from the first numbers `tests/docker/accounts.test.ts` reports, then assert it.
+- MCP's `create_chart` and `render` don't see stored themes or the workspace default (`apps/api/src/mcp/chart-tools.ts`, `mcp/render.ts`).
+- A colleague's theme change reaches open theme screens only on reload; theme events are `BroadcastChannel` only (`apps/web/src/themes/theme-events.ts`).
