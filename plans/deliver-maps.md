@@ -392,7 +392,7 @@ Depends on: phase 5
 
 ## Follow-ups
 
-- OpenChart 9.14.0 throws `GEO_INSET_SPACE` when an authored inset does not fit (640x360, 375x300, 320x260 with a 120 px Puerto Rico inset), where a responsive chart should drop or shrink the inset. The bundled US states ship without the inset for now. Upstream issue to file on tryopendata/openchart with the repro; the opt-in "Show Puerto Rico" control waits on it.
+- OpenChart 9.14.0 throws `GEO_INSET_SPACE` when an authored inset does not fit (640x360, 375x300, 320x260 with a 120 px Puerto Rico inset), where a responsive chart should drop or shrink the inset. The bundled US states ship without the inset for now. Filed as https://github.com/tryopendata/openchart/issues/184; the opt-in "Show Puerto Rico" control waits on it.
 
 - packages/core/src/geography/reference-regressions.test.ts:64-114 repeats two save cases and one attach refusal that reference.test.ts now covers; trim to one case per rule.
 - packages/core/src/geography/attach.ts:31 repeats `bundledId` from reference.ts:94; export it and call it.
