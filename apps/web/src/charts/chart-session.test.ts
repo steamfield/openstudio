@@ -13,7 +13,7 @@ import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtur
 import type { ChartStore } from '@openstudio/library/types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createChartSession, type OpenedChart, openChart } from './chart-session';
-import { announceLibraryChange, onLibraryChange } from './library-events';
+import { announceLibraryChange, announceStoreReconnect, onLibraryChange } from './library-events';
 
 const id = 'chart-1';
 const deletedMessage = 'This chart was deleted in another tab.';
@@ -724,4 +724,74 @@ it('a forbidden server save preserves the role refusal', async () => {
     status: 'failed',
     message: 'Only admins can do this.',
   });
+});
+
+const bea = { id: 'bea', name: 'Bea' };
+const luis = { id: 'luis', name: 'Luis' };
+
+it.each([
+  {
+    scenario: 'one editor across two revisions',
+    editors: [bea, bea],
+    reconnect: false,
+    expected: bea,
+  },
+  {
+    scenario: 'a renamed editor with the same id',
+    editors: [bea, { id: 'bea', name: 'Bea Reyes' }],
+    reconnect: false,
+    expected: { id: 'bea', name: 'Bea Reyes' },
+  },
+  {
+    scenario: 'two editors across two revisions',
+    editors: [bea, luis],
+    reconnect: false,
+    expected: undefined,
+  },
+  {
+    scenario: 'a revision with no event',
+    editors: [undefined, bea],
+    reconnect: false,
+    expected: undefined,
+  },
+  {
+    scenario: 'a reconnect after attributed events',
+    editors: [bea, bea],
+    reconnect: true,
+    expected: undefined,
+  },
+])('reloads with the shared editor only for $scenario', async ({
+  editors,
+  reconnect,
+  expected,
+}) => {
+  const { store, opened } = await readyChart();
+  const project = titledChart('Latest outside edit');
+  const first = await store.put(
+    chartFixture(id, {}, serializeProject(titledChart('Earlier outside edit'))),
+  );
+  const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 300, thumbnail: () => null },
+    { kind: 'server', host: 'studio.example.org' },
+  );
+  const reloaded: unknown[] = [];
+  onTestFinished(
+    session.followChanges({
+      hasUnsavedEdits: () => false,
+      reload(project, change, editor) {
+        reloaded.push({ project, change, editor });
+        return true;
+      },
+    }),
+  );
+  // The subscription's initial read is pending while both revision events arrive.
+  if (editors[0]) announceLibraryChange(id, first.revision, undefined, editors[0]);
+  announceLibraryChange(id, latest.revision, undefined, editors[1]);
+  if (reconnect) announceStoreReconnect();
+  await vi.waitFor(() =>
+    expect(reloaded).toEqual([{ project, change: undefined, editor: expected }]),
+  );
 });

@@ -58,7 +58,7 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
             delivered = true;
             warned = false;
             if (event.type === 'open') announceChartOpen(event.id, event.tab);
-            else announceLibraryChange(event.id, event.revision, event.change);
+            else announceLibraryChange(event.id, event.revision, event.change, event.editor);
           });
         } finally {
           if (delivered || Date.now() - connectedAt >= 20_000) {

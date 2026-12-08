@@ -1,6 +1,9 @@
 /** Verifies the complete copy for each store location. */
+import type { StoreLocation } from '@openstudio/library/location';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it } from 'vitest';
-import { storeWords } from './store-words';
+import type { AgentChange } from './library-events';
+import { conflictTitle, outsideEditLabel, personName, storeWords } from './store-words';
 
 function allWords(location: Parameters<typeof storeWords>[0]) {
   const words = storeWords(location);
@@ -114,4 +117,70 @@ it('supplies every server sentence with the public host', () => {
       body: 'Your edits are kept in this tab and save when it answers.',
     },
   });
+});
+
+const bea = { id: 'bea', name: 'Bea' };
+const agent: AgentChange = {
+  by: 'Claude Code',
+  changes: [{ operation: 'chart.setTitle', label: 'Set title' }],
+};
+
+it('names the server member or a former member', () => {
+  expect([personName(bea), personName({ id: 'removed', name: null })]).toEqual([
+    'Bea',
+    'a former member',
+  ]);
+});
+
+it.each([
+  [agent, bea, 'Set title (Claude Code for Bea)'],
+  [agent, undefined, 'Set title (Claude Code)'],
+  [undefined, bea, 'Change by Bea'],
+  [undefined, undefined, 'change made outside the editor'],
+  [{ by: 'Claude Code', changes: [] }, bea, 'Change by Bea'],
+  [{ by: 'Claude Code', changes: [] }, undefined, 'change made outside the editor'],
+])('labels an outside edit %j by %j', (change, editor, expected) => {
+  expect(outsideEditLabel(change, editor)).toBe(expected);
+});
+
+const updatedAt = new Date(2026, 4, 20, 12, 34).getTime();
+const editTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(
+  updatedAt,
+);
+
+it.each<{
+  location: StoreLocation;
+  person?: { id: string; name: string | null };
+  expected: string;
+}>([
+  {
+    location: { kind: 'server', host: 'studio.example.org' },
+    person: bea,
+    expected: `Bea changed this chart at ${editTime}.`,
+  },
+  {
+    location: { kind: 'server', host: 'studio.example.org' },
+    person: { id: 'removed', name: null },
+    expected: `A former member changed this chart at ${editTime}.`,
+  },
+  {
+    location: { kind: 'server', host: 'studio.example.org' },
+    expected: 'This chart was changed by someone else.',
+  },
+  {
+    location: { kind: 'folder', path: '/charts' },
+    person: bea,
+    expected: "This chart's file was changed outside this tab.",
+  },
+  {
+    location: { kind: 'browser' },
+    person: bea,
+    expected: 'This chart was changed in another tab.',
+  },
+])('describes a conflict on $location.kind with $person', ({ location, person, expected }) => {
+  const current = chartFixture('conflict', {
+    updatedAt,
+    ...(person ? { updatedBy: person } : {}),
+  }).meta;
+  expect(conflictTitle(location, current)).toBe(expected);
 });

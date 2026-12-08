@@ -206,13 +206,13 @@ function useChartSave(
     if (!session) return;
     return session.followChanges({
       hasUnsavedEdits,
-      reload(project, change) {
+      reload(project, change, editor) {
         const base = latestState.current.history.present;
         const attempt = { session, project, change, completion: Promise.withResolvers<boolean>() };
         pendingReload.current = attempt;
         // A local update guarantees a commit even when the reducer rejects the action unchanged.
         setReloadAttempt(attempt);
-        dispatch({ type: 'outsideChartChanged', project, base, change });
+        dispatch({ type: 'outsideChartChanged', project, base, change, editor });
         return attempt.completion.promise;
       },
     });

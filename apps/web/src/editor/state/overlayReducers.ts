@@ -1,7 +1,7 @@
 /** Reducer cases for export progress, dialogs, the cell the Data grid reveals, notices and save status. */
 
 import { imageSize } from '@openstudio/core/export-options';
-import { storeWords } from '../../charts/store-words';
+import { conflictTitle } from '../../charts/store-words';
 import { selectSaveIsFailing } from './selectors';
 import {
   type ActionReducers,
@@ -79,11 +79,11 @@ export const overlayReducers = {
     unsavedSince: null,
     notice: state.notice?.source === 'conflict' ? null : state.notice,
   }),
-  saveConflicted: (state, { location }) => ({
+  saveConflicted: (state, { location, current }) => ({
     ...state,
     saveStatus: 'conflict',
     saveFailureKind: null,
-    notice: { tone: 'danger', message: storeWords(location).conflict, source: 'conflict' },
+    notice: { tone: 'danger', message: conflictTitle(location, current), source: 'conflict' },
   }),
   saveStopped: (state, { signedOut }) => ({
     ...state,

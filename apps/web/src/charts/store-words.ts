@@ -1,5 +1,7 @@
 /** Supplies library and editor messages for each chart storage location. */
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartMeta } from '@openstudio/library/types';
 import type { AgentChange } from './library-events';
 
 function folderProblems(names: string[]) {
@@ -101,9 +103,25 @@ function serverWords(host: string) {
 export const OUTSIDE_EDIT_UNDO = 'change made outside the editor';
 
 /** Names the outside change recorded in editor history. */
-export function outsideEditLabel(change?: AgentChange): string {
-  if (!change?.changes.length) return OUTSIDE_EDIT_UNDO;
+export function outsideEditLabel(change?: AgentChange, editor?: ChartPerson): string {
+  if (!change?.changes.length)
+    return editor ? `Change by ${personName(editor)}` : OUTSIDE_EDIT_UNDO;
   const label =
     change.changes.length === 1 ? change.changes[0].label : `${change.changes.length} changes`;
-  return `${label} (${change.by})`;
+  return `${label} (${change.by}${editor ? ` for ${personName(editor)}` : ''})`;
+}
+
+/** Names the member recorded by the server, including a removed member. */
+export function personName(person: ChartPerson): string {
+  return person.name ?? 'a former member';
+}
+
+/** Names the saved edit that refused a write on an accounts server. */
+export function conflictTitle(location: StoreLocation, current: ChartMeta): string {
+  if (location.kind !== 'server' || !current.updatedBy) return storeWords(location).conflict;
+  const name = personName(current.updatedBy);
+  const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(
+    current.updatedAt,
+  );
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} changed this chart at ${time}.`;
 }

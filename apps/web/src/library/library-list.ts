@@ -1,6 +1,8 @@
 /** Filters the library and formats the chart count and edit times. */
 
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { ChartMeta } from '@openstudio/library/types';
+import { personName } from '../charts/store-words';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -29,12 +31,29 @@ export function countLine(charts: ChartMeta[]): string {
 }
 
 /** A relative or calendar label for the chart's last edit. */
-export function editedLabel(updatedAt: number, now: number): string {
+export function editedLabel(updatedAt: number, now: number, updatedBy?: ChartPerson): string {
+  const label = `Edited ${editTime(updatedAt, now)}`;
+  return updatedBy ? `${label} by ${personName(updatedBy)}` : label;
+}
+
+/** The library row's edit caption; an attributed chart with no editor changed on disk. */
+export function rowEditedLabel(meta: ChartMeta, now: number): string {
+  if (meta.createdBy && !meta.updatedBy) return `Edited on disk, ${editTime(meta.updatedAt, now)}`;
+  return editedLabel(meta.updatedAt, now, meta.updatedBy);
+}
+
+/** Names the chart's creator only when the server supplies attribution. */
+export function createdLabel(createdBy?: ChartPerson): string | null {
+  return createdBy ? `Created by ${personName(createdBy)}` : null;
+}
+
+/** Formats the saved edit time independently of member attribution. */
+function editTime(updatedAt: number, now: number): string {
   const elapsed = now - updatedAt;
-  if (elapsed < MINUTE) return 'Edited just now';
-  if (elapsed < HOUR) return `Edited ${RELATIVE.format(-Math.floor(elapsed / MINUTE), 'minute')}`;
-  if (elapsed < DAY) return `Edited ${RELATIVE.format(-Math.floor(elapsed / HOUR), 'hour')}`;
-  if (elapsed < WEEK) return `Edited ${RELATIVE.format(-Math.floor(elapsed / DAY), 'day')}`;
-  if (elapsed <= 60 * DAY) return `Edited ${RELATIVE.format(-Math.floor(elapsed / WEEK), 'week')}`;
-  return `Edited ${CALENDAR.format(updatedAt)}`;
+  if (elapsed < MINUTE) return 'just now';
+  if (elapsed < HOUR) return RELATIVE.format(-Math.floor(elapsed / MINUTE), 'minute');
+  if (elapsed < DAY) return RELATIVE.format(-Math.floor(elapsed / HOUR), 'hour');
+  if (elapsed < WEEK) return RELATIVE.format(-Math.floor(elapsed / DAY), 'day');
+  if (elapsed <= 60 * DAY) return RELATIVE.format(-Math.floor(elapsed / WEEK), 'week');
+  return CALENDAR.format(updatedAt);
 }
