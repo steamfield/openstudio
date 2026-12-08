@@ -25,7 +25,7 @@ import { defaultThemeId, setDefaultThemeId } from './accounts/workspace-settings
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createKeyring } from './assistant-proxy/keyring';
-import { createAttribution } from './attribution/attribution';
+import { type Attribution, createAttribution } from './attribution/attribution';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
@@ -43,6 +43,17 @@ import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
 import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
 import { readOrCreateToken } from './token';
+
+/** Purges expired charts through the daily accounts attribution path.
+ * @throws Store and database errors when purge or collection fails.
+ */
+export function purgeExpiredCharts(
+  store: FileStore,
+  before: number,
+  attribution?: Attribution,
+): Promise<number> {
+  return attribution ? attribution.purge(store, before) : store.purge(before);
+}
 
 /** The validated settings for one local command. */
 export interface LocalArgs {
@@ -389,10 +400,14 @@ export function folderFailure(path: string, error: unknown): never {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
 
-function openLocalStore(folder: string, logger: Logger): Promise<FileStore> {
+/** Opens the folder store with recorded creation times for index recovery.
+ * @throws Filesystem and database errors when the store cannot be opened.
+ */
+function openLocalStore(folder: string, logger: Logger, db?: Database): Promise<FileStore> {
   return createFileStore(folder, {
     logger,
     now: Date.now,
+    createdAtFor: db ? createAttribution(db, { logger }).createdAtFor : undefined,
     seed: async (store) => {
       const project = newProject(structuredClone(revenueSpec));
       await store.put(
@@ -476,11 +491,15 @@ function clearAuthTelemetry(env: Record<string, string | undefined>): void {
 }
 
 /**
- * Opens and migrates the accounts database with the connection's safety settings.
+ * Opens and migrates the accounts database when accounts mode is enabled.
  * @throws {NewerDatabaseError} When a newer install wrote the database.
  * @throws Database or filesystem errors when the database cannot be opened or migrated.
  */
-function openAccountsDatabase(folder: string): Database {
+function openAccountsDatabase(
+  folder: string,
+  accounts: LocalArgs['accounts'],
+): Database | undefined {
+  if (!accounts) return undefined;
   const db = new Database(join(folder, '.openstudio/server.db'), { create: true, strict: true });
   try {
     db.run('PRAGMA journal_mode = WAL');
@@ -646,7 +665,8 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     failureLogs = logs;
     failureLogger = logger;
 
-    store = await openLocalStore(folder, logger).catch((error: unknown) =>
+    db = openAccountsDatabase(folder, args.accounts);
+    store = await openLocalStore(folder, logger, db).catch((error: unknown) =>
       folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
@@ -658,8 +678,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       : undefined;
     let accounts: AccountsDeps | undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
-    if (args.accounts && site) {
-      db = openAccountsDatabase(folder);
+    if (args.accounts && site && db) {
       createAttribution(db, { logger }).prune(
         new Set((await store.list({ includeDeleted: true })).map(({ id }) => id)),
       );
@@ -730,15 +749,11 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const activeThemes = themes;
     await writeBackupKey(accounts, args.folder, server.port);
     const dailyPurge = setInterval(() => {
-      activeStore
-        .purge(Date.now() - RETENTION_MS)
-        .then(async () => {
-          if (accounts)
-            createAttribution(accounts.db, { logger }).prune(
-              new Set((await activeStore.list({ includeDeleted: true })).map(({ id }) => id)),
-            );
-        })
-        .catch((error: unknown) => logFailure(error, 'purge failed'));
+      purgeExpiredCharts(
+        activeStore,
+        Date.now() - RETENTION_MS,
+        accounts ? createAttribution(accounts.db, { logger }) : undefined,
+      ).catch((error: unknown) => logFailure(error, 'purge failed'));
       activeThemes?.sweep().catch((error: unknown) => logFailure(error, 'theme sweep failed'));
       void warnDiskSpace(folder, logger);
     }, DAY_MS);

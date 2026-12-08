@@ -119,12 +119,12 @@ test('an existing accounts database upgrades without losing rows or writing poli
   expect(migrate(db, MIGRATIONS)).toEqual([]);
 });
 
-test('a version-2 database with a user row migrates to 3 and keeps the row', () => {
+test('a version-2 database with a user row migrates to 4 and keeps the row', () => {
   const db = migrated(MIGRATIONS.slice(0, 2));
   db.run(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt, role)
     VALUES ('ada', 'Ada', 'ada@example.org', 0, 1000, 1000, 'admin');`);
-  expect(migrate(db, MIGRATIONS)).toEqual([3]);
-  expect(schemaVersion(db)).toBe(3);
+  expect(migrate(db, MIGRATIONS)).toEqual([3, 4]);
+  expect(schemaVersion(db)).toBe(4);
   expect(db.prepare('SELECT * FROM user').all()).toEqual([
     {
       id: 'ada',
@@ -173,18 +173,36 @@ test('a version-2 database with a user row migrates to 3 and keeps the row', () 
       ]),
     ),
   ).toEqual({
-    chart_author: ['chartId', 'createdBy', 'updatedBy', 'updatedAt'],
+    chart_author: ['chartId', 'createdBy', 'updatedBy', 'updatedAt', 'createdAt'],
     chart_assistant: ['chartId', 'userId', 'record'],
   });
   expect(db.prepare('PRAGMA index_info("chart_assistant_userId_idx")').all()).toEqual([
     { seqno: 0, cid: 1, name: 'userId' },
   ]);
-  db.run(`INSERT INTO chart_author VALUES ('rainfall', 'ada', 'ada', 1000);
+  db.run(`INSERT INTO chart_author (chartId, createdBy, updatedBy, updatedAt) VALUES ('rainfall', 'ada', 'ada', 1000);
     INSERT INTO chart_assistant VALUES ('rainfall', 'ada', '{}');
     DELETE FROM user WHERE id = 'ada';`);
   expect(db.prepare('SELECT * FROM chart_author').all()).toEqual([
-    { chartId: 'rainfall', createdBy: 'ada', updatedBy: 'ada', updatedAt: 1000 },
+    { chartId: 'rainfall', createdBy: 'ada', updatedBy: 'ada', updatedAt: 1000, createdAt: null },
   ]);
   expect(db.prepare('SELECT * FROM chart_assistant').all()).toEqual([]);
+  expect(migrate(db, MIGRATIONS)).toEqual([]);
+});
+
+test('migration 4 preserves legacy author rows with a nullable creation time', () => {
+  const db = migrated(MIGRATIONS.slice(0, 3));
+  db.run("INSERT INTO chart_author VALUES ('legacy', 'ada', 'bea', 2000)");
+  expect(migrate(db, MIGRATIONS)).toEqual([4]);
+  expect(schemaVersion(db)).toBe(4);
+  expect(db.prepare('SELECT * FROM chart_author').all()).toEqual([
+    { chartId: 'legacy', createdBy: 'ada', updatedBy: 'bea', updatedAt: 2000, createdAt: null },
+  ]);
+  expect(db.prepare('PRAGMA table_info(chart_author)').all()).toEqual([
+    { cid: 0, name: 'chartId', type: 'TEXT', notnull: 1, dflt_value: null, pk: 1 },
+    { cid: 1, name: 'createdBy', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 },
+    { cid: 2, name: 'updatedBy', type: 'TEXT', notnull: 1, dflt_value: null, pk: 0 },
+    { cid: 3, name: 'updatedAt', type: 'INTEGER', notnull: 1, dflt_value: null, pk: 0 },
+    { cid: 4, name: 'createdAt', type: 'INTEGER', notnull: 0, dflt_value: null, pk: 0 },
+  ]);
   expect(migrate(db, MIGRATIONS)).toEqual([]);
 });

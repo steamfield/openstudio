@@ -13,6 +13,7 @@ import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtur
 import type { ChartStore } from '@openstudio/library/types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createChartSession, type OpenedChart, openChart } from './chart-session';
+import type { AgentChange } from './library-events';
 import { announceLibraryChange, announceStoreReconnect, onLibraryChange } from './library-events';
 
 const id = 'chart-1';
@@ -793,5 +794,53 @@ it.each([
   if (reconnect) announceStoreReconnect();
   await vi.waitFor(() =>
     expect(reloaded).toEqual([{ project, change: undefined, editor: expected }]),
+  );
+});
+
+it.each([
+  { scenario: 'different members', editors: [bea, luis], attributed: false },
+  {
+    scenario: 'one member renamed',
+    editors: [bea, { id: 'bea', name: 'Bea Reyes' }],
+    attributed: true,
+  },
+  { scenario: 'local agents without members', editors: [undefined, undefined], attributed: true },
+])('merges same-named agent batches only for $scenario', async ({ editors, attributed }) => {
+  const { store, opened } = await readyChart();
+  const project = titledChart('Latest agent edit');
+  const first = await store.put(
+    chartFixture(id, {}, serializeProject(titledChart('Earlier agent edit'))),
+  );
+  const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 300, thumbnail: () => null },
+    { kind: 'server', host: 'studio.example.org' },
+  );
+  const batch: AgentChange = {
+    by: 'Claude Code',
+    changes: [{ label: 'Set title', operation: 'text.set' }],
+  };
+  const reloaded: unknown[] = [];
+  onTestFinished(
+    session.followChanges({
+      hasUnsavedEdits: () => false,
+      reload(...args) {
+        reloaded.push(args);
+        return true;
+      },
+    }),
+  );
+  announceLibraryChange(id, first.revision, batch, editors[0]);
+  announceLibraryChange(id, latest.revision, batch, editors[1]);
+  await vi.waitFor(() =>
+    expect(reloaded).toEqual([
+      [
+        project,
+        attributed ? { by: batch.by, changes: [...batch.changes, ...batch.changes] } : undefined,
+        attributed ? editors[1] : undefined,
+      ],
+    ]),
   );
 });

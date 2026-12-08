@@ -25,6 +25,7 @@ test('admin purge prunes both whole tables while retaining live and kept deleted
       createdBy: f.ada.id,
       updatedBy: f.ada.id,
       updatedAt: 1000,
+      createdAt: 1000,
     })),
   );
   expect(f.deps.db.query('SELECT * FROM chart_assistant ORDER BY chartId').all()).toEqual(
@@ -44,7 +45,7 @@ test('startup prune removes orphan authors and assistant rows after a raw startu
   await f.store.purge(100);
   f.attribution.prune(new Set((await f.store.list({ includeDeleted: true })).map(({ id }) => id)));
   expect(f.deps.db.query('SELECT * FROM chart_author').all()).toEqual([
-    { chartId: 'live', createdBy: f.ada.id, updatedBy: f.ada.id, updatedAt: 1000 },
+    { chartId: 'live', createdBy: f.ada.id, updatedBy: f.ada.id, updatedAt: 1000, createdAt: 1000 },
   ]);
   expect(f.deps.db.query('SELECT * FROM chart_assistant').all()).toEqual([
     { chartId: 'live', userId: f.ada.id, record: JSON.stringify(assistant) },
@@ -69,7 +70,9 @@ test('recreating a purged id replaces the creator and clears every old assistant
   expect([response.status, await response.json()]).toEqual([200, { purged: 1 }]);
   // A raw external purge can also leave rows until startup or a member recreates the id.
   f.deps.db
-    .query('INSERT INTO chart_author VALUES (?, ?, ?, ?)')
+    .query(
+      'INSERT INTO chart_author (chartId, createdBy, updatedBy, updatedAt) VALUES (?, ?, ?, ?)',
+    )
     .run('chart-1', f.ada.id, f.ada.id, 1000);
   f.deps.db
     .query('INSERT INTO chart_assistant VALUES (?, ?, ?)')
@@ -97,7 +100,7 @@ test('a missing member still writes a chart with null editor name', async () => 
   expect(events).toEqual([{ id: 'chart-1', revision: 1, editor: person }]);
 });
 
-test('a database failure after the file write leaves the saved chart and logs the failure without contents', async () => {
+test('a database failure after the file write leaves the saved chart and logs one diagnostic', async () => {
   const f = await fixture();
   f.deps.db.run(
     "CREATE TRIGGER refuse_author BEFORE INSERT ON chart_author BEGIN SELECT RAISE(ABORT, 'private diagnostic'); END",
@@ -112,15 +115,10 @@ test('a database failure after the file write leaves the saved chart and logs th
     {
       level: 'error',
       time: expect.any(String),
-      msg: 'unhandled error',
-      requestId: 'chart-attribution',
-      errorClass: 'Error',
-      stack: expect.any(String),
-    },
-    {
-      level: 'error',
-      time: expect.any(String),
       msg: 'chart saved but attribution could not be recorded',
+      errorClass: 'Error',
+      message: 'private diagnostic',
+      stack: expect.stringContaining('private diagnostic'),
       chartId: 'chart-1',
     },
   ]);

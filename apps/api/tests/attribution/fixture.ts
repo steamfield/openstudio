@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { ChartMeta } from '@openstudio/library/types';
 import { createApp } from '../../src/app';
 import { createAttribution } from '../../src/attribution/attribution';
-import { createFileStore } from '../../src/file-store/file-store';
+import { createFileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../helpers/accounts';
 
@@ -18,7 +18,7 @@ afterEach(async () => {
 /** Opens a temporary server with Ada and Bea and a settable file clock.
  * @throws Setup, filesystem and database errors when the fixture cannot open.
  */
-export async function fixture() {
+export async function fixture(fs?: FileStoreFs) {
   const folder = await mkdtemp(join(tmpdir(), 'openstudio-attribution-'));
   const deps = accountsDeps();
   const clock = { time: 1000 };
@@ -28,7 +28,13 @@ export async function fixture() {
       logs.push(JSON.parse(line));
     },
   });
-  let store = await createFileStore(folder, { now: () => clock.time, logger });
+  const attribution = createAttribution(deps.db, { logger });
+  let store = await createFileStore(folder, {
+    now: () => clock.time,
+    logger,
+    fs,
+    createdAtFor: attribution.createdAtFor,
+  });
   const abort = new AbortController();
   cleanups.push(async () => {
     abort.abort();
@@ -39,7 +45,6 @@ export async function fixture() {
   const ada = await setUp(deps);
   const bea = await addMember(deps, { name: 'Bea', email: 'bea@example.org' });
   const browsers = { ada: await signIn(deps, ada.email), bea: await signIn(deps, bea.email) };
-  const attribution = createAttribution(deps.db, { logger });
   const build = () =>
     createApp({
       mode: 'accounts',
@@ -92,7 +97,12 @@ export async function fixture() {
     request,
     async reopen() {
       await store.close();
-      store = await createFileStore(folder, { now: () => clock.time, logger });
+      store = await createFileStore(folder, {
+        now: () => clock.time,
+        logger,
+        fs,
+        createdAtFor: attribution.createdAtFor,
+      });
       app = build();
     },
     async rawMeta(id = 'chart-1') {

@@ -38,14 +38,24 @@ export type FileStoreFs = Pick<
 export type FileStore = ChartStore & {
   kind: 'file';
   readonly derivesMeta: true;
+  /** Saves a chart and its shared assistant sidecar unless explicitly disabled.
+   * @throws Project, stale-write and filesystem errors when the chart cannot be saved.
+   */
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    options?: PutOptions,
+    options?: PutOptions & { assistant?: false },
   ): Promise<ChartMeta>;
   /** Reads a chart, optionally leaving the shared assistant sidecar unopened.
    * @throws Filesystem errors when the chart cannot be read.
    */
   get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
+  /** Purges trash and reports chart ids removed entirely, excluding live shadow files.
+   * @throws Filesystem errors when trash cannot be removed.
+   */
+  purgeRemoved(
+    before: number,
+    options?: { keep?: readonly string[] },
+  ): Promise<{ purged: number; removed: string[] }>;
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
@@ -66,6 +76,8 @@ export async function createFileStore(
   options: {
     now: () => number;
     fs?: FileStoreFs;
+    /** Supplies a recorded chart creation time when rebuilding a missing index. */
+    createdAtFor?: (id: string) => number | undefined;
     seed?: (store: ChartStore) => Promise<void>;
     logger?: Logger;
   },
@@ -559,7 +571,12 @@ class DiskStore implements FileStore {
 
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    { expectedRevision, origin, editor }: PutOptions = {},
+    {
+      expectedRevision,
+      origin,
+      editor,
+      assistant: sidecarOption,
+    }: PutOptions & { assistant?: false } = {},
   ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
@@ -586,7 +603,7 @@ class DiskStore implements FileStore {
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
       const sidecar = previous ? assistant : (assistant ?? null);
-      return this.writeRecord(meta, body, sidecar, { origin, editor });
+      return this.writeRecord(meta, body, sidecar, { origin, editor, assistant: sidecarOption });
     });
   }
 
@@ -594,10 +611,14 @@ class DiskStore implements FileStore {
     meta: ChartMeta,
     body: string,
     assistant?: AssistantRecord | null,
-    { origin, editor }: Pick<PutOptions, 'origin' | 'editor'> = {},
+    {
+      origin,
+      editor,
+      assistant: sidecarOption,
+    }: Pick<PutOptions, 'origin' | 'editor'> & { assistant?: false } = {},
   ): Promise<ChartMeta> {
     const { id } = meta;
-    if (assistant !== undefined && editor === undefined)
+    if (assistant !== undefined && sidecarOption !== false)
       await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
@@ -692,9 +713,20 @@ class DiskStore implements FileStore {
   }
 
   async purge(before: number, { keep = [] }: { keep?: readonly string[] } = {}): Promise<number> {
+    return (await this.purgeRemoved(before, { keep })).purged;
+  }
+
+  /** Purges trash and identifies charts removed entirely.
+   * @throws Filesystem errors when trash cannot be removed.
+   */
+  async purgeRemoved(
+    before: number,
+    { keep = [] }: { keep?: readonly string[] } = {},
+  ): Promise<{ purged: number; removed: string[] }> {
     const retained = new Set(keep);
+    const removed: string[] = [];
     const trash = await chartNames(join(this.folder, '.openstudio/trash'), this.fs);
-    if (this.closed) return 0;
+    if (this.closed) return { purged: 0, removed };
     const ids = new Set([
       ...Object.keys(this.index.charts),
       ...trash.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
@@ -709,11 +741,12 @@ class DiskStore implements FileStore {
           if (meta.deletedAt >= before) return 0;
           await remove(this.path(id, true), this.fs);
           await this.forget(id);
+          removed.push(id);
           return 1;
         }),
       ),
     );
-    return purged.reduce<number>((sum, value) => sum + value, 0);
+    return { purged: purged.reduce<number>((sum, value) => sum + value, 0), removed };
   }
 
   private async purgeShadow(id: string, before: number): Promise<number> {
