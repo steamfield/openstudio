@@ -404,7 +404,7 @@ Phase 4 scaffold (lanes start from it; it is written by me, not a lane):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/pages/, apps/api/src/accounts/setup.ts (the SetupCodeError message only), apps/api/tests/pages/, e2e/account-pages.spec.ts | contracts, apps/web/src/styles/tokens.css, apps/web/src/shared/Brand.tsx | | gpt-6.1-sol | pending | foreman/self-hosted-4a | page tests and the account-pages spec pass |
+| a | M | apps/api/src/pages/, apps/api/src/accounts/setup.ts (the SetupCodeError message only), apps/api/tests/pages/, e2e/account-pages.spec.ts | contracts, apps/web/src/styles/tokens.css, apps/web/src/shared/Brand.tsx | | gpt-6.1-sol | running | foreman/rfc12-4a | page tests and the account-pages spec pass |
 | b | M | apps/web/src/admin/ | contracts, apps/web/src/library/library-list.ts | | gpt-6.1-sol | running | foreman/rfc12-4b | admin browser tests pass |
 | c | M | apps/web/src/library/account-menu/, e2e/account-menu.spec.ts | contracts, apps/web/src/ui/CodeBlock.tsx | | gpt-6.1-sol | pending | foreman/self-hosted-4c | account menu browser tests and the account-menu spec pass |
 
