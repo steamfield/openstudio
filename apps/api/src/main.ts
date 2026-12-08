@@ -440,7 +440,7 @@ function announceStart(
 }
 
 /** Removes environment overrides that can re-enable Better Auth telemetry. */
-export function clearAuthTelemetry(env: Record<string, string | undefined>): void {
+function clearAuthTelemetry(env: Record<string, string | undefined>): void {
   delete env.BETTER_AUTH_TELEMETRY;
   delete env.BETTER_AUTH_TELEMETRY_ENDPOINT;
 }
@@ -450,7 +450,7 @@ export function clearAuthTelemetry(env: Record<string, string | undefined>): voi
  * @throws {NewerDatabaseError} When a newer install wrote the database.
  * @throws Database or filesystem errors when the database cannot be opened or migrated.
  */
-export function openAccountsDatabase(folder: string): Database {
+function openAccountsDatabase(folder: string): Database {
   const db = new Database(join(folder, '.openstudio/server.db'), { create: true, strict: true });
   try {
     db.run('PRAGMA journal_mode = WAL');
@@ -542,6 +542,11 @@ async function accountsStartState(accounts: AccountsDeps, secrets: string[]) {
   };
 }
 
+/** Chooses the editor origin used in every MCP chart link. */
+export function mcpOrigin(args: LocalArgs): string {
+  return args.publicUrl?.origin ?? `http://127.0.0.1:${args.port}`;
+}
+
 /** Loads MCP render dependencies when the selected server mode permits agent access.
  * @throws Filesystem errors when the rendering fonts cannot be read.
  */
@@ -550,7 +555,7 @@ async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
   return {
     now: Date.now,
     newId: randomUUID,
-    origin: `http://127.0.0.1:${args.port}`,
+    origin: mcpOrigin(args),
     render: createRenderDeps(
       await Promise.all(
         FONT_FACES.map(async (face) => ({

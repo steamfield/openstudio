@@ -40,10 +40,18 @@ const invite = z
 const params = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) });
 const failure = {
   400: errorResponse('Invalid input or query'),
-  403: errorResponse('Only admins can manage members and invites'),
+  403: errorResponse('forbidden: only admins can manage members and invites'),
+  401: errorResponse('signed_out: sign in again'),
+  503: errorResponse('setup_required: complete server setup'),
   500: errorResponse('Unexpected account failure'),
 };
-const targetFailure = { ...failure, 404: errorResponse('Member no longer exists') };
+const writeFailure = {
+  ...failure,
+  403: errorResponse(
+    'csrf: refresh the page and retry; forbidden: only admins can manage members and invites',
+  ),
+};
+const targetFailure = { ...writeFailure, 404: errorResponse('Member no longer exists') };
 const list = createRoute({
   method: 'get',
   path: '/admin/members',
@@ -113,7 +121,7 @@ const addInvite = createRoute({
       description: 'Invite and its one-time link',
       content: json(z.object({ url: z.string(), expiresAt: z.number(), invite })),
     },
-    ...failure,
+    ...writeFailure,
     409: errorResponse('Email already belongs to a member'),
     415: errorResponse('Expected application/json'),
   },
@@ -125,7 +133,7 @@ const deleteInvite = createRoute({
   request: { query, params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }) },
   responses: {
     204: { description: 'Invite revoked' },
-    ...failure,
+    ...writeFailure,
     404: errorResponse('No invite with this id'),
   },
 });
