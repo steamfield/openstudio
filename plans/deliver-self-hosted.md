@@ -1222,7 +1222,7 @@ Depends on: phase 2
 
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): Anthropic, OpenAI and Gemini prices come from a price table shipped beside the tested-model list (the approved board shows prices for those rows), OpenRouter's from its model list; cost is always tokens times the listed price, never a provider's own figure; a stopped turn stops the provider call and records nothing (Follow-ups); a member's limit has 'no limit' (`PUT { weeklyUsd: null }`) apart from 'use default' (`DELETE`); no starting default limit; no organization custom endpoints; turn route caps: 4 MiB body, `maxTokens` at most 4096. Draft checked against the code: only OpenRouter's list carries prices (`perMillion` in `openai-chat.ts`), usage arrives only at the end of a stream, `apps/api` does not yet depend on `@openstudio/assistant`.
 
-Scaffold:
+Scaffold: 1dc91ec2
 
 Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `bun run typecheck` on it before dispatch.
 
