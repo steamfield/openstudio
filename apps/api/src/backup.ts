@@ -1,7 +1,18 @@
-/** Declares backup creation, restore and their typed refusals. */
-import type * as nodeFs from 'node:fs/promises';
-import type { BackupManifest } from './backup-format';
+/** Creates portable folder snapshots while chart writes are held. */
+import * as nodeFs from 'node:fs/promises';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { StoreFullError } from '@openstudio/library/errors';
+import {
+  type BackupManifest,
+  COPIED_ROOTS,
+  EXCLUDED_STATE,
+  MANIFEST_FILE,
+  readManifest,
+  snapshotName,
+} from './backup-format';
+import { schemaVersion } from './db/migrate';
 import type { SqlDatabase } from './db/sqlite';
+import { hasCode } from './file-store/io';
 import type { Logger } from './logging';
 
 /** Filesystem operations used to copy and publish snapshots. */
@@ -48,10 +59,8 @@ export class RestoreRefusedError extends Error {
   override name = 'RestoreRefusedError';
 }
 
-/** Builds the folder's snapshot service.
- * @throws {Error} Until backup creation is implemented.
- */
-export function createBackups(_options: {
+/** Builds the folder's snapshot service. */
+export function createBackups(options: {
   folder: string;
   directory: string;
   db: SqlDatabase | null;
@@ -61,19 +70,216 @@ export function createBackups(_options: {
   fs?: BackupFs;
   logger?: Logger;
 }): Backups {
-  throw new Error('not implemented');
+  let running = false;
+  return {
+    directory: options.directory,
+    async take() {
+      if (running) throw new BackupRunningError();
+      running = true;
+      try {
+        const work = () => takeSnapshot(options);
+        return await (options.store ? options.store.hold(work) : work());
+      } catch (error) {
+        if (error instanceof BackupFailedError || error instanceof StoreFullError) throw error;
+        throw backupFailure(options.directory, error);
+      } finally {
+        running = false;
+      }
+    },
+  };
+}
+
+/** Copies a held folder and publishes its manifest atomically.
+ * @throws {BackupFailedError} When snapshot creation or cleanup fails.
+ * @throws {StoreFullError} When the destination is full.
+ */
+async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
+  const { folder, directory, db, version, logger } = options;
+  const fs = options.fs ?? nodeFs;
+  let partial: string | undefined;
+  try {
+    const createdAt = options.now();
+    await fs.mkdir(directory, { recursive: true });
+    const name = await availableName(directory, snapshotName(createdAt), fs);
+    partial = join(directory, `.${name}.partial`);
+    await fs.mkdir(partial);
+    if (db) {
+      await fs.mkdir(join(partial, '.openstudio'));
+      db.prepare('VACUUM INTO ?').run(join(partial, '.openstudio/server.db'));
+    }
+    for (const root of COPIED_ROOTS) {
+      const source = join(folder, root);
+      if (await exists(source, fs))
+        await copyTree(
+          source,
+          join(partial, root),
+          fs,
+          (path) =>
+            resolve(path) === resolve(directory) ||
+            (resolve(join(path, '..')) === resolve(folder, '.openstudio') &&
+              EXCLUDED_STATE.some((name) => name === basename(path))),
+        );
+    }
+    const manifest: BackupManifest = {
+      format: 1,
+      app: version,
+      schema: db ? schemaVersion(db) : null,
+      createdAt,
+      ...(await inventory(partial, fs)),
+    };
+    await fs.writeFile(join(partial, MANIFEST_FILE), JSON.stringify(manifest));
+    const path = join(directory, name);
+    await fs.rename(partial, path);
+    logger?.info({ name, charts: manifest.charts, bytes: manifest.bytes }, 'backup taken');
+    return { ...manifest, name, path };
+  } catch (error) {
+    await cleanup(partial, fs, directory, error);
+    throw backupFailure(directory, error);
+  }
 }
 
 /** Restores a snapshot into an empty folder.
- * @throws {Error} Until restore is implemented.
+ * @throws {RestoreRefusedError} When the snapshot, schema or target is unsuitable.
+ * @throws {BackupFailedError} When copying or cleanup fails.
+ * @throws {StoreFullError} When the destination is full.
  */
 export async function restoreSnapshot(
-  _snapshot: string,
-  _folder: string,
-  _options: {
-    knownSchema: number;
-    fs?: BackupFs;
-  },
+  snapshot: string,
+  folder: string,
+  options: { knownSchema: number; fs?: BackupFs },
 ): Promise<BackupManifest> {
-  throw new Error('not implemented');
+  const fs = options.fs ?? nodeFs;
+  let copying = false;
+  try {
+    const manifest = await readManifest(snapshot);
+    if (!manifest || basename(snapshot).endsWith('.partial'))
+      throw new RestoreRefusedError(
+        `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`,
+      );
+    if (manifest.schema !== null && manifest.schema > options.knownSchema)
+      throw new RestoreRefusedError(
+        'This backup was made by a newer OpenStudio. Update this install, then restore it.',
+      );
+    if ((await exists(folder, fs)) && (await fs.readdir(folder)).length !== 0)
+      throw new RestoreRefusedError(
+        `Restore into a new or empty folder. ${folder} already has files.`,
+      );
+    refuseNestedRestore(snapshot, folder);
+    copying = true;
+    await fs.mkdir(folder, { recursive: true });
+    for (const name of await fs.readdir(snapshot)) {
+      if (name !== MANIFEST_FILE)
+        await copyTree(join(snapshot, name), join(folder, name), fs, () => false);
+    }
+    return manifest;
+  } catch (error) {
+    if (copying) await cleanup(folder, fs, folder, error);
+    if (error instanceof RestoreRefusedError) throw error;
+    throw backupFailure(folder, error);
+  }
+}
+
+/** Refuses a destination that would recursively copy the snapshot into itself.
+ * @throws {Error} When the target lies inside the snapshot.
+ */
+function refuseNestedRestore(snapshot: string, folder: string): void {
+  const child = relative(resolve(snapshot), resolve(folder));
+  if (child === '' || (!isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`)))
+    throw new Error('Restore target is inside snapshot.');
+}
+
+/** Finds a free completed and staging name without replacing existing snapshots.
+ * @throws Filesystem errors when checking names fails.
+ */
+async function availableName(directory: string, stamp: string, fs: BackupFs): Promise<string> {
+  let name = stamp;
+  for (let suffix = 2; ; suffix++) {
+    if (
+      !(await exists(join(directory, name), fs)) &&
+      !(await exists(join(directory, `.${name}.partial`), fs))
+    )
+      return name;
+    name = `${stamp}-${suffix}`;
+  }
+}
+
+/** Checks existence without following symbolic links.
+ * @throws Filesystem errors other than a missing path.
+ */
+async function exists(path: string, fs: BackupFs): Promise<boolean> {
+  try {
+    await fs.lstat(path);
+    return true;
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) return false;
+    throw error;
+  }
+}
+
+/** Copies regular files and directories, excluding links and transient paths.
+ * @throws Filesystem errors when reading or copying fails.
+ */
+async function copyTree(
+  source: string,
+  target: string,
+  fs: BackupFs,
+  excluded: (path: string) => boolean,
+): Promise<void> {
+  if (excluded(source)) return;
+  const stat = await fs.lstat(source);
+  if (stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    await fs.mkdir(target, { recursive: true });
+    for (const name of await fs.readdir(source))
+      await copyTree(join(source, name), join(target, name), fs, excluded);
+  } else if (stat.isFile()) await fs.copyFile(source, target);
+}
+
+/** Counts the completed payload, including the vacuumed database.
+ * @throws Filesystem errors when enumerating the snapshot fails.
+ */
+async function inventory(folder: string, fs: BackupFs, directory = '') {
+  const result = { charts: 0, deleted: 0, files: 0, bytes: 0 };
+  for (const name of await fs.readdir(join(folder, directory))) {
+    const path = join(directory, name);
+    const stat = await fs.lstat(join(folder, path));
+    if (stat.isDirectory()) {
+      const nested = await inventory(folder, fs, path);
+      result.charts += nested.charts;
+      result.deleted += nested.deleted;
+      result.files += nested.files;
+      result.bytes += nested.bytes;
+    } else {
+      result.files++;
+      result.bytes += stat.size;
+      if (!name.endsWith('.studio.json')) continue;
+      result.charts += Number(directory === 'charts');
+      result.deleted += Number(directory === '.openstudio/trash');
+    }
+  }
+  return result;
+}
+
+/** Removes incomplete output while retaining both errors if cleanup also fails.
+ * @throws {BackupFailedError} When cleanup fails.
+ */
+async function cleanup(path: string | undefined, fs: BackupFs, directory: string, cause: unknown) {
+  if (!path) return;
+  try {
+    await fs.rm(path, { recursive: true, force: true });
+  } catch (error) {
+    throw new BackupFailedError(directory, {
+      cause: new AggregateError([cause, error], 'Backup and cleanup failed.'),
+    });
+  }
+}
+
+/** Maps storage failures to the shared refusal and preserves all other causes. */
+function backupFailure(directory: string, cause: unknown): Error {
+  if (cause instanceof StoreFullError || hasCode(cause, 'ENOSPC') || hasCode(cause, 'EDQUOT'))
+    return new StoreFullError(
+      `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+      { cause },
+    );
+  return new BackupFailedError(directory, { cause });
 }

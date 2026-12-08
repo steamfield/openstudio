@@ -1,4 +1,5 @@
 /** Guards accounts requests with setup state, browser sessions and agent tokens. */
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { AppError } from '../errors';
 import { HEALTH_PATH, mcpPath, studioPath } from '../paths';
@@ -23,11 +24,33 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
     if (needsSetup(deps.db)) {
       return beforeSetup(c, next);
     }
+    if (backupRequest(deps, c)) return next();
     if (path === '/setup') return c.redirect('/sign-in', 303);
     if (publicPage(path)) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
+}
+
+/** Authenticates a bearer only on the live snapshot endpoint.
+ * @throws {AppError} When that endpoint receives an invalid bearer.
+ */
+function backupRequest(deps: AccountsDeps, c: Context<AppEnv>): boolean {
+  if (c.req.path !== '/_studio/v1/backups' || c.req.method !== 'POST') return false;
+  const authorization = c.req.header('authorization');
+  if (!authorization || !/^Bearer(?:\s|$)/i.test(authorization)) return false;
+  const bearer = authorization.match(/^Bearer (\S+)$/i)?.[1];
+  if (
+    !deps.backupKey ||
+    !bearer ||
+    !timingSafeEqual(
+      createHash('sha256').update(deps.backupKey).digest(),
+      createHash('sha256').update(bearer).digest(),
+    )
+  )
+    throw new AppError('signed_out');
+  c.set('backupKey', true);
+  return true;
 }
 
 /** Resolves one unambiguous browser session and checks writes before entering the routes.

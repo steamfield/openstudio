@@ -1,0 +1,186 @@
+/** Exercises the CLI's live key, HTTP backup and shutdown across the process boundary. */
+import { afterEach, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { readManifest } from '../../src/backup-format';
+import { PASSWORD } from '../helpers/accounts';
+import { processHarness } from '../helpers/process';
+
+const harness = processHarness();
+afterEach(harness.cleanup);
+const API = resolve(import.meta.dirname, '../..');
+
+/** Creates a minimal editor and isolated process settings.
+ * @throws Filesystem errors when creating the fixture fails.
+ */
+async function fixture(accounts: boolean) {
+  const folder = await realpath(await harness.temp());
+  const assets = join(await harness.temp(), 'assets');
+  await mkdir(assets);
+  await writeFile(join(assets, 'index.html'), '<html><head></head><body>Editor</body></html>');
+  const env = {
+    ...process.env,
+    OPENSTUDIO_ACCOUNTS: accounts ? '1' : '0',
+    OPENSTUDIO_SECRET: 'backup-process-secret-with-at-least-32-characters',
+    OPENSTUDIO_TOKEN: '',
+    OPENSTUDIO_PUBLIC_URL: '',
+    OPENSTUDIO_TRUST_PROXY: '0',
+    OPENSTUDIO_DOCKER: '0',
+    OPENSTUDIO_ASSETS: assets,
+    OPENSTUDIO_BACKUP_DIR: join(folder, 'snapshots'),
+  };
+  return { folder, assets, env };
+}
+
+test('running accounts CLI writes a private redacted key, backs up through HTTP, then removes it', async () => {
+  const { folder, env } = await fixture(true);
+  const server = await harness.startLocal(
+    (port) => [
+      process.execPath,
+      'src/main.ts',
+      'local',
+      folder,
+      '--port',
+      String(port),
+      '--public-url',
+      `http://127.0.0.1:${port}`,
+      '--no-open',
+      '--log-level',
+      'debug',
+    ],
+    API,
+    env,
+  );
+  const origin = `http://127.0.0.1:${server.port}`;
+  const keyPath = join(folder, '.openstudio/backup-key');
+  const key = JSON.parse(await readFile(keyPath, 'utf8'));
+  expect({ mode: (await stat(keyPath)).mode & 0o777, credentials: key }).toEqual({
+    mode: 0o600,
+    credentials: { url: origin, origin, key: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  });
+  const code = await readFile(join(folder, '.openstudio/setup-code'), 'utf8');
+  const setup = await fetch(`${origin}/setup`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { origin },
+    body: new URLSearchParams({
+      code,
+      name: 'Ada',
+      email: 'ada@example.org',
+      password: PASSWORD,
+      workspace: 'Metro Desk',
+    }),
+  });
+  expect([setup.status, setup.headers.get('location')]).toEqual([303, '/']);
+  await setup.text();
+  const health = await fetch(`${origin}/_studio/v1/health`, {
+    headers: { 'x-request-id': key.key },
+  });
+  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+  const backedUp = await harness.command([process.execPath, 'src/main.ts', 'backup', folder], API, {
+    ...env,
+    OPENSTUDIO_BACKUP_DIR: 'relative',
+  });
+  const names = await readdir(env.OPENSTUDIO_BACKUP_DIR);
+  expect(names).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/)]);
+  const path = join(env.OPENSTUDIO_BACKUP_DIR, names[0]);
+  expect(backedUp).toEqual({
+    status: 0,
+    stdout: `Backed up 1 chart to ${path}\nRestore it with: openstudio restore ${path} <empty folder>\n`,
+    stderr: '',
+  });
+  expect((await readManifest(path))?.charts).toBe(1);
+  server.child.kill('SIGTERM');
+  expect(await server.exited).toBe(0);
+  expect({ key: existsSync(keyPath), lock: existsSync(join(folder, '.openstudio/lock')) }).toEqual({
+    key: false,
+    lock: false,
+  });
+  const log = await readFile(join(folder, '.openstudio/logs/server.log'), 'utf8');
+  expect(log.includes(key.key)).toBe(false);
+  const records: { [key: string]: unknown; msg: string; requestId?: string }[] = log
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(records.filter((record) => record.msg === 'backup taken')).toEqual([
+    {
+      time: expect.any(String),
+      level: 'info',
+      msg: 'backup taken',
+      name: names[0],
+      charts: 1,
+      bytes: expect.any(Number),
+    },
+  ]);
+  expect(records.filter((record) => record.requestId === '[redacted]')).toEqual([
+    {
+      time: expect.any(String),
+      level: 'debug',
+      msg: 'request',
+      requestId: '[redacted]',
+      method: 'GET',
+      route: '/_studio/v1/health',
+      status: 200,
+      durationMs: expect.any(Number),
+    },
+  ]);
+});
+
+test('running local mode has no backup key and backup prints the unsupported-server refusal', async () => {
+  const { folder, env } = await fixture(false);
+  const server = await harness.startLocal(
+    (port) => [
+      process.execPath,
+      'src/main.ts',
+      'local',
+      folder,
+      '--port',
+      String(port),
+      '--no-open',
+    ],
+    API,
+    env,
+  );
+  expect(existsSync(join(folder, '.openstudio/backup-key'))).toBe(false);
+  expect(
+    await harness.command([process.execPath, 'src/main.ts', 'backup', folder], API, env),
+  ).toEqual({
+    status: 1,
+    stdout: '',
+    stderr: `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.\n`,
+  });
+  server.child.kill('SIGTERM');
+  expect(await server.exited).toBe(0);
+});
+
+test('accounts startup failure removes stale backup credentials before releasing the lock', async () => {
+  const { folder, assets, env } = await fixture(true);
+  await mkdir(join(folder, '.openstudio'));
+  await writeFile(join(folder, '.openstudio/backup-key'), 'stale');
+  const missing = join(assets, 'missing');
+  expect(
+    await harness.command(
+      [
+        process.execPath,
+        'src/main.ts',
+        'local',
+        folder,
+        '--public-url',
+        'http://127.0.0.1:6170',
+        '--no-open',
+      ],
+      API,
+      { ...env, OPENSTUDIO_ASSETS: missing },
+    ),
+  ).toEqual({
+    status: 1,
+    stdout: '',
+    stderr: `Editor files not found at ${missing}. Run bun run build or set OPENSTUDIO_ASSETS.\n`,
+  });
+  expect({
+    key: existsSync(join(folder, '.openstudio/backup-key')),
+    lock: existsSync(join(folder, '.openstudio/lock')),
+  }).toEqual({ key: false, lock: false });
+});
