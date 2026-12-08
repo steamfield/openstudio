@@ -68,6 +68,7 @@ export const blogTags = [
   { id: 'newsrooms', label: 'Newsrooms' },
   { id: 'agents', label: 'Agents' },
   { id: 'self-hosting', label: 'Self-hosting' },
+  { id: 'chart-design', label: 'Chart design' },
 ] as const satisfies readonly BlogTag[];
 
 /** A tag id from `blogTags`. */

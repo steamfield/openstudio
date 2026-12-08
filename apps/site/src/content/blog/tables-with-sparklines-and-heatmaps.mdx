@@ -1,0 +1,94 @@
+---
+title: 'When a table beats a chart: heatmaps and sparklines'
+description: Heatmap, bar, change and sparkline columns in a table, which reader question each answers, how to build sparkline cells from long data, and phone layout.
+published: 2026-10-19
+author: Riley Hilliard
+tags: [chart-design]
+related: [make-the-chart/tables, add-data/check-columns, add-data/shape-your-data]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/tables-with-sparklines-and-heatmaps/figures';
+
+The first thing anyone does with a table of states is look for their own. A reader in Ohio scrolls past Alabama and Alaska, finds Ohio, reads 3.4%, and only then wonders whether that's high, and whether it's going up. A bar chart of 51 states makes that reader hunt for one bar among 51. A table lets them search for it, and a visual column in the table can answer the next question in the same glance.
+
+A table beats a chart when there are many rows and each reader cares about one of them. The design question is which visual column to add, since each answers a different follow-up question.
+
+<BlogFigure figure={figures.tableViews} />
+
+The data is the [Bureau of Labor Statistics](https://www.bls.gov/lau/) seasonally adjusted unemployment rate for each state and the District of Columbia from November 2025 to October 2026, the latest month, which is still preliminary. The year starts in November because BLS has no October 2025 state figures; its data notes say they're unavailable because of the 2025 lapse in appropriations.
+
+## Lookup or comparison
+
+Decide first whether readers come to look something up or to compare. If the story is a ranking or a pattern, such as which states have the highest unemployment, a sorted bar chart or a map tells it faster than any table. If readers come for their own row, as they do with state unemployment or school test scores, a searchable table sorted alphabetically serves them, and the visual columns add the comparison back.
+
+A table is also the honest choice when readers need the exact number. Nobody reads 3.4% off the end of a bar.
+
+## Which visual column for which question
+
+| Show as | The question it answers | In the example |
+| --- | --- | --- |
+| **Bar** | How big is this value next to the others? | The October rate, as a bar behind each number |
+| **Heatmap** | Where are the highs and lows, without sorting? | The October rate, shaded from light to dark |
+| **Change** | Which way did it move, and how far? | Points since November 2025, with an arrow |
+| **Sparkline** | What shape did the movement take? | The twelve monthly rates as a small line |
+
+Use a heatmap when the table stays in alphabetical order and you want the outliers to stand out anyway. On the first page of the example, the District of Columbia at 5.4% and Connecticut at 5.1% are the darkest cells without anyone sorting the table. Color is a weak way to compare two close values, though, so a reader can't tell 4.3 from 4.4 by shade. Datawrapper's [guide to heatmaps in tables](https://www.datawrapper.de/blog/heatmaps-for-tables/) covers the color choices well.
+
+If you shade several columns, check what each color means. OpenStudio's tables scale each heatmap column to its own lowest and highest value, so the same shade can stand for 3% in one column and 5% in the next. A row of months shaded that way shows a pattern that isn't in the data. The table's spec can share one range across columns with a `domain` setting, but OpenStudio's controls don't offer it yet.
+
+Use bars when readers will compare sizes. Bars in a table start at zero like any bar chart, so Alabama's 3.5% bar is about two-thirds the length of DC's 5.4%. OpenStudio sorts a table by a bar column from largest to smallest unless you set a **Default sort**, which is why the example sets it to State.
+
+Use a change column when direction matters more than level. Thirty-three states and DC were lower in October than in November 2025, 13 were higher and four were unchanged. A change column colors a rise green and a fall red, which is backward for unemployment. OpenStudio's **Change** has no switch to flip it, but the spec's `invert` setting does, and the example uses it. To set it, open the menu on the chart's name at the top of the editor, choose **View JSON**, add `"invert": true` inside the column's `"delta"` setting, and press **Apply document**.
+
+Use a sparkline when the path matters as much as the endpoints. In the example, Colorado is up 0.6 points and Connecticut up 0.8, close enough that the change column makes them look alike. Their sparklines differ. Connecticut climbed from January to June and then leveled off, and Colorado was flat for nine months and rose in the last three.
+
+By default every sparkline in a column shares one vertical scale, which keeps their heights comparable. Here that scale would run from South Dakota's 2.0% to DC's 6.7%, and most states moved less than a point all year, so every line came out nearly flat. The example scales each row to its own lowest and highest month instead, with `"domain": "row"` inside the column's `"sparkline"` setting, added through **View JSON** the same way as `invert`. Each line then shows its path clearly, but a steep line no longer means a big move: Alaska's half-point drop fills the cell as fully as DC's 1.3-point swing. The change column next to it carries the size.
+
+## Building sparkline cells from long data
+
+A sparkline needs the whole series in one cell, as a list of numbers like `[4.3, 4.3, 4.5, 4.7]`. Time series often come long instead, with one row per state per month:
+
+| State | Month | Rate |
+| --- | --- | --- |
+| Alabama | 2025-11 | 2.7 |
+| Alabama | 2025-12 | 2.7 |
+| Alabama | 2026-01 | 2.7 |
+
+A spreadsheet can collapse each state's months into one list. Sort the long sheet by state and then by month, since the list keeps the sheet's order. If it's on a sheet called `long` with State, Month and Rate in columns A to C and 612 rows of data, list the states in A2 of a new sheet with `=UNIQUE(long!A2:A613)`, then put this in C2 and fill it down:
+
+```
+="[" & TEXTJOIN(",", TRUE, FILTER(long!$C$2:$C$613, long!$A$2:$A$613=$A2)) & "]"
+```
+
+`FILTER` picks out the rates whose State matches the row, and `TEXTJOIN` writes them with commas between, inside square brackets. Alabama's cell becomes `[2.7,2.7,2.7,2.7,2.7,2.8,3,3.2,3.4,3.4,3.5,3.5]`. Both functions work in Google Sheets and current Excel.
+
+OpenStudio reads a list only from JSON. If you save that sheet as CSV and import it, the list arrives as text, and **Sparkline** stays disabled with "Sparkline needs a column of number lists." The spreadsheet can write the JSON too. With the latest rate in B2, put this in D2 and fill it down to build one row per state:
+
+```
+="{""State"":""" & A2 & """,""Oct. 2026"":" & B2 & ",""Trend"":" & C2 & "}"
+```
+
+Then join every row into a table document in one cell:
+
+```
+="{""type"":""table"",""columns"":[{""key"":""State""},{""key"":""Oct. 2026""},{""key"":""Trend""}],""data"":[" & TEXTJOIN(",", TRUE, D2:D52) & "]}"
+```
+
+Copy that cell and paste it where you'd paste a table on OpenStudio's new-chart screen, or save it as a `.json` file and upload it. JSON opens a new chart, and **Show as** › **Sparkline** on the Trend column draws the lines. For the 51 states the document is about 4,900 characters, well inside the 32,767 an Excel cell holds. A table made this way starts with no search box and every row on one page, so turn on **Let readers search** and choose **Rows per page** in **Refine**.
+
+## Phone layout
+
+A four-column table with a sparkline is too wide for a phone screen, so decide which columns a reader can't do without. For a lookup table that's the name and the number they came for, and the rest can go in each row's details.
+
+OpenStudio's **Phone layout** has three choices. **Priority columns + details** keeps the columns you mark **Essential · always visible** and moves the others into each row's details. **Cards** turns each row into a card, and **Horizontal scroll** keeps the full table and lets readers swipe sideways. The example uses priority columns, with State and the October rate essential and the sparkline as **Secondary · details**, so a reader on a phone sees two columns and opens a row's details for the rest.
+
+Horizontal scroll suits a table whose columns are all equally important, and then **Sticky first column** keeps the state names in view while the numbers slide. [Make a table](/docs/make-the-chart/tables/) lists every setting.
+
+## Search and sort
+
+Search is what makes a 51-row table work. With ten rows to a page, a reader in Wyoming would otherwise page forward five times. A table picked from **Chart type** starts with search on and ten rows per page, and readers can sort by any column whose **Allow sorting** is on.
+
+A table that follows a spreadsheet as it changes is where Datawrapper is ahead. Its tables can [link to a Google Sheet or a CSV URL](https://www.datawrapper.de/docs/live-updates-overview) and update without republishing, on every plan including the free one (checked December 2026). An OpenStudio embed holds the rows as they were when you downloaded it, and updating it means downloading the embed again and replacing the folder. If a live table is the deciding feature, [Open-source Datawrapper alternative you can self-host](/blog/open-source-datawrapper-alternative/) covers what else differs between the two.
+
+The reader in Ohio types "Ohi" into the search box and gets one row: 3.4%, a green arrow for a fall of 0.9 points since November, and a line that slid from the winter into the summer and then leveled off.

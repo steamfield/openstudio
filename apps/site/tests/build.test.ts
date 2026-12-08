@@ -22,6 +22,7 @@ import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { docsAreas, site } from '../src/config';
+import { blogIslandProblems, hasFigures } from '../src/demo/blog-islands';
 import { demoEntries, demoEntry } from '../src/demo/registry';
 import {
   agentsPortability,
@@ -47,10 +48,14 @@ afterEach(async () => {
 });
 
 function page(root: string, path: string): Document {
-  return new window.DOMParser().parseFromString(
-    read(root, path),
-    'text/html',
-  ) as unknown as Document;
+  // happy-dom names every element with an id on the window that parsed it (window[id]),
+  // even in a DOMParser document. A closed window stays reachable until V8 runs a
+  // memory-reducing collection, so through those names each test's pages outlived it and
+  // the worker's heap climbed toward the 2 GB limit across tests. Drop the names the parse added.
+  const named = new Set(Object.keys(window));
+  const doc = new window.DOMParser().parseFromString(read(root, path), 'text/html');
+  for (const key of Object.keys(window)) if (!named.has(key)) Reflect.deleteProperty(window, key);
+  return doc as unknown as Document;
 }
 
 /**
@@ -180,6 +185,17 @@ function docsSource(file: string): string {
   const id = file.replace(/^docs\//, '').replace(/\/index\.html$/, '');
   const mdx = join('src/content/docs', `${id}.mdx`);
   return existsSync(mdx) ? readFileSync(mdx, 'utf8') : '';
+}
+
+/** The source of the blog post built at `dist/<file>` (`blog/<slug>/index.html`), or undefined when the page is not a post. */
+function blogSource(file: string): string | undefined {
+  const slug = /^blog\/([^/]+)\/index\.html$/.exec(file)?.[1];
+  if (!slug) return undefined;
+  for (const extension of ['mdx', 'md']) {
+    const path = join('src/content/blog', `${slug}.${extension}`);
+    if (existsSync(path)) return readFileSync(path, 'utf8');
+  }
+  return undefined;
 }
 
 /**
@@ -528,20 +544,44 @@ describe('the whole site', () => {
     expect(unregistered).toEqual([]);
   });
 
-  it('hydrates every landing demo on the landing page, and no island off the landing page and docs pages', () => {
+  it('hydrates every landing demo on the landing page, and no island off the landing, docs and blog pages', () => {
     expect([...new Set(hydratedIslands('index.html'))].sort()).toEqual(
       demoEntries
-        .filter((entry) => entry.kind !== 'walkthrough')
+        .filter((entry) => entry.kind === 'landing' || entry.kind === 'transcript')
         .map((entry) => entry.island)
         .sort(),
     );
     const elsewhere = htmlFiles('dist').filter(
-      (file) => file !== 'index.html' && !file.startsWith('docs/'),
+      (file) => file !== 'index.html' && !file.startsWith('docs/') && !blogSource(file),
     );
     expect(elsewhere.length).toBeGreaterThan(0);
     expect(
       elsewhere.flatMap((file) => hydratedIslands(file).map((island) => `${file}: ${island}`)),
     ).toEqual([]);
+  });
+
+  it('hydrates on a blog post only its figures’ islands, and nothing on a post without figures', () => {
+    const posts = htmlFiles('dist').filter((file) => blogSource(file) !== undefined);
+    expect(posts.length).toBeGreaterThan(0);
+    expect(
+      posts.flatMap((file) =>
+        blogIslandProblems(file, hydratedIslands(file), blogSource(file) ?? '', demoEntries),
+      ),
+    ).toEqual([]);
+  });
+
+  it('loads OpenChart’s stylesheet on no blog post without a figure', () => {
+    const plain = htmlFiles('dist').filter(
+      (file) => blogSource(file) !== undefined && !hasFigures(blogSource(file) ?? ''),
+    );
+    expect(plain.length).toBeGreaterThan(0);
+    const withChartStyles = plain.filter((file) =>
+      [...page('dist', file).querySelectorAll('link[rel="stylesheet"]')].some((link) =>
+        // `oc-transitioning` is a class OpenChart's stylesheet styles and the site's own does not.
+        read('dist', (link.getAttribute('href') ?? '').slice(1)).includes('oc-transitioning'),
+      ),
+    );
+    expect(withChartStyles).toEqual([]);
   });
 
   it('hydrates on a docs page exactly the islands its Walkthroughs name', () => {

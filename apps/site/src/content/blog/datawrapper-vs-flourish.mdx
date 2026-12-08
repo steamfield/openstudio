@@ -1,0 +1,69 @@
+---
+title: Datawrapper vs. Flourish for a small newsroom
+description: Datawrapper's and Flourish's free plans compared for a one- or two-person desk, from their pricing and help pages checked December 2026.
+published: 2026-11-23
+draft: true
+author: Riley Hilliard
+tags: [newsrooms]
+related: [get-started/what-openstudio-is, share/export-an-image, share/embed-on-your-site]
+---
+
+Datawrapper's free plan downloads a PNG of every chart you make, and Flourish's free plan has no image download at all, according to both vendors' pricing pages on December 7, 2026.
+
+For a one- or two-person desk making daily charts and maps on no budget, Datawrapper is the better fit. Its free plan downloads images and updates charts from a Google Sheet, two things Flourish keeps for paid plans, and it makes choropleth, symbol and locator maps. Flourish is the pick when the story needs motion, such as a bar chart race or a parliament seat chart, and its free plan includes those templates. On both free plans the published chart lives on the vendor's servers and carries its attribution.
+
+Everything below comes from the vendors' own pricing and help pages, linked and dated, plus one public example from each; I didn't open accounts to test them.
+
+## The free plans side by side
+
+Checked December 7, 2026, on [Datawrapper's pricing page](https://www.datawrapper.de/pricing) and Flourish's [pricing page](https://flourish.studio/pricing/) and [FAQ](https://flourish.studio/resources/faq).
+
+| | Datawrapper Free | Flourish Free |
+| --- | --- | --- |
+| Charts you can make | No limit | No limit |
+| Image download | PNG | None; images start on Presenter |
+| SVG and PDF | Pro, $21 per user a month | SVG on Presenter and up |
+| Web embeds | Yes, with "Created with Datawrapper" | Yes, with Flourish attribution |
+| Maps | Choropleth, symbol and locator | Map templates included |
+| Bar chart races, parliament charts | Not in its chart types | Included |
+| Live data from a Google Sheet | Yes, on all plans | Publisher only |
+| Shared folders | Teams and shared folders | Publisher only |
+| Host the chart on your own site | Enterprise only | HTML export on Publisher |
+| Custom theme | Add-on, $499 a month | Publisher, one theme |
+| Next plan up | Pro, $21 per user a month | Presenter, through a Canva Business or Enterprise plan |
+
+Neither tool is open source. Datawrapper's Enterprise and Flourish's Publisher and Enterprise plans are priced through their sales teams.
+
+## Where Datawrapper is the better pick
+
+Maps are the clearest reason. Datawrapper [offers](https://www.datawrapper.de/maps) choropleth maps (areas shaded by a value), symbol maps (a sized shape on each place) and locator maps (a map that marks and labels places), and its pricing page lists "charts, maps, and tables" in the free plan. Its own blog shows what the locator map can do: in a [November 26, 2026 remake of an 80-year-old map](https://www.datawrapper.de/blog/pie-map-remake-wwii) of wartime destruction in German cities, each city carries a small pie chart.
+
+Live data is the second. Datawrapper marks [live-updating charts from Google Sheets](https://www.datawrapper.de/docs/how-to-create-live-updating-visualizations-using-google-sheets) "Available on all plans," including Free. You link the chart to a sheet anyone can view, and Datawrapper copies the sheet every minute for the first 24 hours and every hour for the next 29 days, so a results table or a running count updates without a republish; after that, republishing restarts the schedule. Flourish lists the same feature on Publisher.
+
+The paid step is small and published. Pro costs $21 per user a month and adds SVG and PDF downloads, removes the attribution, and keeps 90 days of edit history, so a two-person desk can pay for one seat. Datawrapper [introduced that plan](https://www.datawrapper.de/blog/pro-and-business-plans) on July 23, 2026; before it, paid plans started at 10 user accounts. Its custom theme add-on, for a house font, palette and defaults, costs $499 a month for the first theme, and the pricing page doesn't say which plans can buy it.
+
+Each Datawrapper help page lists the plans its feature is on. In November 2026 Datawrapper renamed those pages from the Academy to [Datawrapper Docs](https://www.datawrapper.de/blog/new-docs-and-dev-docs). If you publish in WordPress, the [Datawrapper oEmbed plugin](https://wordpress.org/plugins/datawrapper-oembed/) turns a pasted chart link into the live chart, but test it first: its listing says it hasn't been tested with the latest three major WordPress releases and was last updated in August 2024.
+
+## Where Flourish is the better pick
+
+Flourish has more than 50 templates against [Datawrapper's 23 chart types](https://www.datawrapper.de/charts), and the free plan includes the "full range" of them, animated ones among them. The [bar chart race template](https://flourish.studio/visualisations/bar-chart-race/) animates rankings over time and has variants with racing columns or a line chart underneath, and the [parliament chart templates](https://flourish.studio/visualisations/parliament-charts/) come preset for the European Parliament and the UK Parliament. For an election night seat count or a ranking that changes over decades, a free Flourish account makes a chart that isn't among Datawrapper's chart types.
+
+Stories are free too. A Flourish story is a sequence of slides built from visualizations, and the free plan includes them. Scrollytelling, where the graphic changes as the reader scrolls the article, is on Publisher.
+
+Anything you publish from a free Flourish account is public. Flourish's FAQ says that once published, your projects "are discoverable and duplicable by other users," which means anyone can copy your data and chart setup into their own account. (One line on the same page says free users can choose whether to allow that; the pricing page lists duplication controls as a paid feature.) Unpublished projects stay private, so an embargoed chart is safe until you publish it.
+
+Without image downloads, a free Flourish chart that also has to run in print or on social needs a screenshot or a paid plan.
+
+The paid path is harder to price. Presenter, which adds PNG, JPEG and SVG export, comes only with a Canva Business or Enterprise plan. Publisher, which adds attribution-free embeds, live data, a custom theme and HTML export, has no listed price and is sold through Flourish's sales team.
+
+## Moving to another tool later
+
+On both free plans your published charts are served from the vendor's servers, and the self-hosting options sit on plans a small desk is unlikely to buy. If you leave either tool, the charts you've published stay on its servers, and anything you want to change you rebuild elsewhere.
+
+Keep the cleaned spreadsheet behind every chart in your own files, named so you can find it from the story, and a rebuild starts from your data instead of from the published chart. If owning the published files matters to your desk now, the open-source editors that let you host them yourself are compared in [Open-source Datawrapper alternative you can self-host](/blog/open-source-datawrapper-alternative/).
+
+## A third option for SVG or self-hosted embeds
+
+OpenStudio, which I build, is a free and open-source chart editor that covers the two things neither free plan gives you. It [exports SVG](/docs/share/export-an-image/) along with PNG, JPG and WebP, and every chart [downloads as an embed folder](/docs/share/embed-on-your-site/) you upload to your own site, with no server of ours behind it and an [OpenChart](https://openchart.steamfield.io) credit you can turn off. [How to embed a responsive chart on your site](/blog/embed-responsive-chart-on-your-site/) explains how that folder resizes in a story. It has no maps, no live data, no animated charts and no hosted link, so a correction means replacing the uploaded folder. Charts are saved in your own browser, with no account or shared library, as [what OpenStudio is](/docs/get-started/what-openstudio-is/) explains.
+
+Pick by the chart your desk makes most weeks. A county map or a results table that updates through election night points to Datawrapper, and a ranking readers watch change over time points to Flourish. Make that chart on the free plan before you pay for anything.

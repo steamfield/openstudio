@@ -22,7 +22,7 @@
     @apply m-0 flex flex-wrap gap-x-6 gap-y-2 text-ui;
   }
 
-  .blog-cta-links a {
+  .blog-cta-links a:not(.btn) {
     @apply text-ink decoration-line underline underline-offset-4 hover:decoration-current;
   }
 }

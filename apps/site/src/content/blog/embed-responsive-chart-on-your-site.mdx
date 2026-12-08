@@ -1,0 +1,133 @@
+---
+title: How to embed a responsive chart on your site
+description: Why an iframe chart crops on phones, the small host script that fixes it for a chart from any tool, and what changes when you host the chart files yourself.
+published: 2026-11-16
+author: Riley Hilliard
+tags: [self-hosting]
+related: [share/embed-on-your-site, self-hosting/static-build, share/export-an-image]
+---
+
+import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+import { figures } from '../../blog-demos/embed-responsive-chart-on-your-site/figures';
+
+Paste a chart into a story as `<iframe height="591">` and it looks right in the CMS preview, because 591 pixels is how tall the chart was at the 768-pixel width where you measured it. On a 375-pixel phone the title wraps onto a third line, the chart needs 615 pixels, and the last line of text under it is cut off. On a 1,280-pixel desktop the title fits on one line and the chart leaves 30 pixels of blank space below it. Those numbers come from the bar chart below, and any chart whose text wraps behaves the same way.
+
+An iframe can't size itself to what's inside it, so something has to tell the page how tall the chart is at the reader's width. The fix that works for a chart from any tool is a few lines of script on the host page that listen for a height message from the chart's frame and set the iframe to match. If your CMS lets you add one script tag, use it. If it doesn't, a fixed-height iframe is the fallback, and there's a right way to pick its height.
+
+<BlogFigure figure={figures.fixedVsResized} />
+
+## Why an iframe can't size itself
+
+An iframe is a separate web page drawn inside a box on your page, and the box keeps whatever height you give it. CSS can't make the box follow the page inside it. When the chart is served from another domain, which is the usual case, the browser's same-origin rule also stops your article's scripts from reading anything inside the frame, including its height. The one sanctioned channel between the two pages is `postMessage`, a browser function that lets one window send a small message to another.
+
+The usual responsive-video trick doesn't help here. A video keeps its proportions at every width, so you can fix its aspect ratio in CSS and be done. A chart doesn't: its title and notes wrap onto more lines as the column narrows, axis labels thin out, and the plot keeps a usable height. The chart below is 561 pixels tall at 1,280 wide and 615 pixels at 375 wide, so it gets taller as it gets narrower, which no aspect ratio can describe.
+
+<BlogFigure figure={figures.reflow} />
+
+The data is [the World Bank's share of people using the internet](https://data.worldbank.org/indicator/IT.NET.USER.ZS) in 2024, from ITU figures, for 15 countries.
+
+## A fixed-height iframe
+
+A fixed-height iframe is one tag, and it works in any CMS that allows iframes:
+
+```html
+<iframe src="https://charts.example.org/internet-use/index.html"
+  title="Internet use by country, 2024" width="100%" height="620" style="border:0"></iframe>
+```
+
+It's right at one width and wrong at every other, so choose which way it's wrong: measure the chart at the narrowest width your readers use, around 320 to 375 pixels, and use that height. Desktop readers then see some blank space under the chart, which is a better failure than a phone reader losing the source line.
+
+The height also goes stale. If you correct the chart later and the new title wraps onto one more line, the iframe code in the story still holds the old number, so you have to edit the story as well as replace the chart.
+
+## An iframe the page resizes
+
+The responsive version has two halves: the chart page posts its height whenever it changes, and the host page listens and sets the iframe to that height. Datawrapper's responsive embed works this way with `datawrapper-height` messages ([its developer docs show the script](https://www.datawrapper.de/developer/responsive-iframe)), and so does [NPR's Pym.js](https://github.com/nprapps/pym.js) library, which many newsrooms have used. If you build charts yourself or your tool doesn't ship a resizer, you can write both halves.
+
+Inside the chart page, measure the element that wraps the chart and post its height to the parent page:
+
+```html
+<div id="chart">…the chart…</div>
+<script>
+  const chart = document.getElementById('chart');
+  let last = 0;
+  const post = () => {
+    const height = Math.ceil(chart.getBoundingClientRect().height);
+    if (height > 0 && height !== last) {
+      last = height;
+      window.parent.postMessage({ type: 'chart:height', height }, '*');
+    }
+  };
+  new ResizeObserver(post).observe(chart);
+  post();
+</script>
+```
+
+Measure the wrapper element, not `document.documentElement.scrollHeight`. The document's scroll height never reports less than the frame's current height, so a frame sized by it can grow but never shrink back when a reader turns a phone sideways. `ResizeObserver` calls `post` every time the wrapper's size changes, which covers fonts loading late, a reader resizing the window and a chart that redraws.
+
+On the host page, put the iframe in the story and this listener once on the page or in your article template:
+
+```html
+<iframe src="https://charts.example.org/internet-use/index.html"
+  title="Internet use by country, 2024" width="100%" height="620" style="border:0;display:block"></iframe>
+<script>
+  window.addEventListener('message', (event) => {
+    if (event.origin !== 'https://charts.example.org') return;
+    const data = event.data;
+    if (!data || data.type !== 'chart:height') return;
+    const height = data.height;
+    if (typeof height !== 'number' || !(height > 0) || height > 10000) return;
+    for (const frame of document.querySelectorAll('iframe')) {
+      if (frame.contentWindow === event.source) frame.style.height = `${Math.ceil(height)}px`;
+    }
+  });
+</script>
+```
+
+The `height` attribute stays as a starting value, so the frame has a sensible size before the first message arrives. Because the listener finds the sending frame among all the page's iframes, one copy handles every chart on the page.
+
+## Checking where a message came from
+
+Every frame on the page can post messages to it, ads and video players included, so the listener should check three things before it changes anything.
+
+The source check, `frame.contentWindow === event.source`, ties the message to one iframe. A message from an ad frame matches none of your chart frames and changes nothing. Datawrapper's script and OpenStudio's both match frames this way.
+
+The origin check, `event.origin`, compares the sender's site with the address you host charts on, written as scheme and host with no trailing slash. It catches a chart frame that has navigated somewhere else, for example through a link inside it. Skip it only when you embed charts from several hosts and can't list them, and keep the source check either way.
+
+The value check rejects anything that isn't a positive number below a ceiling. Without it a buggy or hostile frame could set your chart to zero height or to a million pixels. OpenStudio's loader uses 10,000 pixels as its ceiling.
+
+The chart side sends with `'*'` as the target, meaning any parent page may receive the message. That's safe because the message only holds a height, and it lets the same chart be embedded on any site. If a frame ever sends something private, it should name the parent's origin instead.
+
+## What OpenStudio's two embed codes do
+
+OpenStudio's Publish step offers both patterns, and [Embed it on your site](/docs/share/embed-on-your-site/) walks through downloading the folder and copying the code. The **Responsive** code is a placeholder element and a loader script:
+
+```html
+<div data-openstudio="https://charts.example.org/internet-use/" title="Internet use by country, 2024"></div>
+<script async src="https://charts.example.org/internet-use/embed.js"></script>
+```
+
+The loader, `embed.js`, replaces each such element with a full-width iframe and listens for `openstudio:height` messages. It resizes an iframe only from that iframe's own window, and only to a finite height above zero and at most 10,000 pixels. The chart page inside posts the height of its chart container when it starts and again whenever a `ResizeObserver` sees that container change, including when images inside it finish loading.
+
+The **Iframe** code is the fixed-height pattern. Its height is measured once, from the chart at the editor's **Preview width** (768 pixels unless you change it), plus a row for the download link when **Get the data** is on. Set **Preview width** above the canvas to **Phone** before you copy it, for the reason above.
+
+## When your CMS removes scripts
+
+Many CMSes strip script tags from story bodies for most users, and the Responsive code then does nothing. In WordPress the line is the `unfiltered_html` capability. [WordPress's roles documentation](https://wordpress.org/documentation/article/roles-and-capabilities/#unfiltered_html) gives it to administrators and editors on a single site and only to super admins on a multisite network, so an author or contributor's script tag is removed when the post is saved.
+
+The best way around it is to ask whoever runs the site to add the host listener to the article template once. After that, plain iframes resize in every story and nobody pastes a script, which also suits CMSes with no script permission at all. Until that happens, an editor or administrator can paste the Responsive code for you, and anyone can use the fixed-height iframe measured at phone width.
+
+## Hosting the chart files yourself
+
+An OpenStudio embed is a folder of static files: `index.html`, `embed.js`, a `runtime/` folder with the script that draws the chart, the fonts, `fallback.png` for readers whose browsers don't run scripts, and `data.csv` when **Get the data** is on. Any web server or CMS media library that serves files over HTTPS can host it, with no OpenStudio server behind it. The chart's data and settings sit inside `index.html`. Hosted tools serve the files for you and offer self-hosted output only on their top plans; [Open-source Datawrapper alternative you can self-host](/blog/open-source-datawrapper-alternative/) compares them on that.
+
+Two server settings decide whether it works. The first is caching. A correction replaces files at the same address, and most of the folder's files, `index.html` and `embed.js` included, keep their names from one download to the next. Serve the folder with `Cache-Control: no-cache`, which makes the browser check for a newer copy on every load. The files in `runtime/` other than `runtime.js` carry a content hash in their names and can be cached for a long time. If a CDN sits in front, purge the folder after you replace it.
+
+The second is framing. An `X-Frame-Options: SAMEORIGIN` header, or a `Content-Security-Policy` whose `frame-ancestors` leaves out your story's domain, stops browsers from showing the chart inside a story on another domain. Security plugins and CDN settings sometimes add one. If your charts live on `charts.example.org` and your stories on `www.example.org`, drop `X-Frame-Options` for the chart folder and list `https://www.example.org` in `frame-ancestors`. The [static build guide](/docs/self-hosting/static-build/) sets `X-Frame-Options: SAMEORIGIN` for the editor, which is right there, so don't copy those headers onto your embed folders.
+
+## Correcting a published chart
+
+With OpenStudio today, a correction means downloading the embed again and replacing the folder on your server. The embed code in the story stays the same as long as the folder keeps its address, and a Responsive embed picks up the new height by itself. With the Iframe code, check whether the corrected chart got taller, and if it did, update the height in the story too. If the chart only needs to appear as a picture, in a newsletter or on social, [Export an image](/docs/share/export-an-image/) at Phone, Tablet or Desktop size avoids the iframe question altogether.
+
+## Testing at three widths
+
+Before the story goes out, open it in your browser's responsive mode at 375, 768 and 1,280 pixels wide. At each width, check that the source line and any notes under the chart are fully visible and that no band of blank space sits below the chart. Then reload at 375 with the browser's cache disabled, since a cached old copy of the chart can hide a stale height. If the bottom of the chart is cut off at 375, the page isn't hearing the frame's height, and the first place to look is whether your CMS kept the script tag.

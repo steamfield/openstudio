@@ -1,7 +1,7 @@
 /**
  * Node-safe demo metadata. Only islands listed here hydrate: landing demos on
- * the landing page, walkthroughs on the docs pages whose MDX names them,
- * enforced by tests/build.test.ts. Metadata loaders stay lazy.
+ * the landing page, walkthroughs on the docs pages whose MDX names them, blog
+ * figures on the posts that use them, enforced by tests/build.test.ts. Metadata loaders stay lazy.
  */
 import type { DemoCheckpoint } from './player/script';
 
@@ -11,10 +11,13 @@ export type DemoMeta = {
 };
 export type DemoEntry = {
   id: string;
-  kind: 'landing' | 'walkthrough' | 'transcript';
+  kind: 'landing' | 'walkthrough' | 'transcript' | 'blog';
   meta: () => Promise<DemoMeta>;
   island: string;
 };
+
+/** Blog figures have no chapters; their metadata is the figure's name. */
+const blogMeta = (title: string) => async (): Promise<DemoMeta> => ({ title, chapters: [] });
 
 export const demoEntries: readonly DemoEntry[] = [
   {
@@ -161,6 +164,24 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'ChooseAChartType',
     meta: async () =>
       (await import('../docs-demos/make-the-chart/choose-a-chart-type/choose-a-chart-type')).meta,
+  },
+  {
+    id: 'blog/toggle',
+    kind: 'blog',
+    island: 'ToggleFigure',
+    meta: blogMeta('Blog figure: switch between views'),
+  },
+  {
+    id: 'blog/vision',
+    kind: 'blog',
+    island: 'VisionFigure',
+    meta: blogMeta('Blog figure: color vision simulation'),
+  },
+  {
+    id: 'blog/embed-compare',
+    kind: 'blog',
+    island: 'EmbedCompare',
+    meta: blogMeta('Blog figure: fixed-height and resized embeds'),
   },
 ];
 
