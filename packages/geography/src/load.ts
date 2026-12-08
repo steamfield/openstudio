@@ -11,29 +11,14 @@ import { enrich, type RegionNames } from './enrich';
 import { US_STATE_NAMES } from './names/us';
 import { WORLD_NAMES } from './names/world';
 
-type Inset = NonNullable<GeoMapSpec['geo']['insets']>[number];
-
 /** The geo settings one set draws with, everything but the enriched features. */
 type DrawSettings = Omit<GeoMapSpec['geo'], 'features' | 'objectKey'> & { objectKey: string };
 
 /** Reads one atlas file and turns it into the set's draw settings with enriched features. */
 type GeoLoader = () => Promise<GeoMapSpec['geo']>;
 
-/** `albersUsa` has no projection for Puerto Rico, so it gets its own Mercator inset. */
-const PUERTO_RICO_INSET: Inset = {
-  id: 'pr',
-  label: 'Puerto Rico',
-  featureIds: ['72'],
-  placement: 'bottom-right',
-  width: 120,
-  projection: 'mercator',
-};
-
-const US_STATES: DrawSettings = {
-  objectKey: 'states',
-  projection: 'albersUsa',
-  insets: [PUERTO_RICO_INSET],
-};
+/** `albersUsa` does not draw Puerto Rico; its rows still match, there is just no shape for them. */
+const US_STATES: DrawSettings = { objectKey: 'states', projection: 'albersUsa' };
 
 const WORLD_COUNTRIES: DrawSettings = { objectKey: 'countries', projection: 'equalEarth' };
 

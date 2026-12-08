@@ -1,3 +1,5 @@
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
 import { GEOGRAPHIES } from './catalog';
@@ -103,5 +105,39 @@ describe('enrich edge cases', () => {
     expect(() => enrich(single, 'outline', ALPHA_NAMES)).toThrow(
       new TypeError('The topology\'s object "outline" is a Polygon, not a GeometryCollection.'),
     );
+  });
+});
+
+describe('loadGeography us-states on short charts', () => {
+  it.each([
+    { width: 320, height: 260 },
+    { width: 375, height: 300 },
+    { width: 640, height: 360 },
+  ])('compiles a three-row choropleth at $width x $height and matches the Puerto Rico row', async (size) => {
+    const loaded = await loadGeography('us-states');
+    const spec: GeoMapSpec = {
+      type: 'map',
+      data: [
+        { fips: '06', rate: 5.4 },
+        { fips: '48', rate: 4.2 },
+        { fips: '72', rate: 6.1 },
+      ],
+      geo: loaded.geo,
+      encoding: {
+        key: { field: 'fips', type: 'nominal' },
+        color: { field: 'rate', type: 'quantitative' },
+      },
+    };
+
+    const layout = compileGeoMap(spec, size);
+
+    // Puerto Rico is not drawn by albersUsa, but its row still matches a region, so it is not reported.
+    expect(layout.warnings.filter((warning) => warning.code === 'UNMATCHED_DATA_KEYS')).toEqual([]);
+    expect(
+      layout.features
+        .filter((feature) => !feature.noData)
+        .map((feature) => String(feature.id))
+        .sort(),
+    ).toEqual(['06', '48']);
   });
 });
