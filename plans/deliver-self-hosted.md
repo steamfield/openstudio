@@ -202,7 +202,9 @@ Test cases (each lane's brief carries its own list).
 Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=$(openssl rand -hex 32) bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170 --no-open`; open the printed URL, set up with the printed code, sign in, the library reads "Stored on 127.0.0.1:6170."; create an invite with `curl` (the session cookie and CSRF value), accept it in a private window; both members see one library; each creates an agent token and `claude mcp add` connects with it.
 Depends on: phase 1
 
-Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
+Scaffold: 101042cc
+
+Phase 2 scaffold (lanes start from it):
 
     apps/api/src/app.ts             AppOptions.mode gains 'accounts' and an `accounts?: AccountsDeps` field; createApp's accounts branch is wired by lane a
     apps/api/src/accounts/deps.ts   AccountsDeps: { db, auth, sessions, backoff, setupFile, clock: LinkClock, site: Site }; the workspace name is `workspaceName(db)`; implemented
