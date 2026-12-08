@@ -6,7 +6,7 @@ import { groupChannel, keyEncoding } from '../chart-types/build-base';
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
-import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
+import type { BuildContext, ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
 import { prepareProject, type StudioProject, updateSpec } from '../project';
 import { withColumnsStack } from '../recipe/columns-stack';
@@ -103,7 +103,19 @@ function valuesStack(
 }
 
 /**
+ * What a build needs beyond the spec: for a project naming a bundled geography, that set as the
+ * operation context has loaded it. Empty when the project names none or the set has not loaded.
+ */
+function buildContextOf(project: StudioProject, context: OperationContext): BuildContext {
+  const source = project.geography?.source;
+  if (source?.kind !== 'bundled') return {};
+  const geography = context.geography?.(source.id);
+  return geography ? { geography } : {};
+}
+
+/**
  * Builds an assignment using the one Columns stack, or its first Value for an unstackable type.
+ * A map type is built on the bundled geography the project names, as `context` has loaded it.
  * @throws {CompositionError} When the assignment cannot represent the observations.
  * @throws {OperationRefusedError} When several Values also specify Group by.
  * @throws {Error} When recipe preparation or authored transforms fail.
@@ -139,7 +151,7 @@ export function buildColumnAssignment(
     facet &&
     ((def.smallMultiples && chart.encoding.facet) || def.group === 'Parts of a whole');
   const facetField = faceted ? facet : undefined;
-  const built = def.build(withFacet(spec, facetField), columns);
+  const built = def.build(withFacet(spec, facetField), columns, buildContextOf(project, context));
   return updateSpec({ ...project, recipe }, carryOver(project.spec, withFacet(built, facetField)));
 }
 

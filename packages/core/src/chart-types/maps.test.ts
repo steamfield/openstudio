@@ -5,6 +5,7 @@
  * so the loaded sets are small hand-written topologies shaped as `enrich` writes them.
  */
 import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-core';
+import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
 import { deriveChartType } from '../chart-type';
 import {
@@ -13,11 +14,12 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '../geography/types';
-import { applyOperation, UNEXPECTED_FAILURE_MESSAGE } from '../operations/apply';
+import { newChartFromText } from '../new-chart';
+import { applyOperation } from '../operations/apply';
 import { columnInputSpec } from '../operations/columns';
 import type { OperationName, OperationResult } from '../operations/types';
 import { newProject, type StudioProject } from '../project';
-import { mapOf } from '../spec-kind';
+import { chartOf, mapOf } from '../spec-kind';
 import { profileColumns } from './assign';
 import { US_STATES, WORLD_COUNTRIES } from './fixtures/map-geographies';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
@@ -49,14 +51,21 @@ function applied(result: OperationResult) {
   return result;
 }
 
-/** A table the way a pasted `Column, Column` source starts, with every column visible. */
-function pastedTable(data: DataRow[], title = 'Unemployment rate by state'): StudioProject {
-  return newProject({
-    type: 'table',
-    data,
-    columns: Object.keys(data[0] ?? {}).map((key) => ({ key })),
-    chrome: { title },
-  });
+/** A table as the editor's paste makes it from `data` written as CSV, with its row ids. */
+function pastedTable(data: DataRow[]): StudioProject {
+  return newChartFromText(csvFormat(data));
+}
+
+/** What a pasted table's spec carries into any chart built from it. */
+const PASTED_SETTINGS = {
+  chrome: { title: 'What does your data show?' },
+  theme: clarity,
+  watermark: true,
+};
+
+/** The source rows of `project`, each with its matched region id, in order. */
+function keyedRows(project: StudioProject, keys: (string | null)[]): DataRow[] {
+  return project.source.map((row, index) => ({ ...row, [REGION_KEY_FIELD]: keys[index] }));
 }
 
 /** A project's spec as a map, with the boundaries left out of the comparison. */
@@ -106,13 +115,18 @@ describe('chartType.choose with a map type', () => {
     expect(result.label).toBe('Change chart type to Choropleth map');
     expect(mapWithoutFeatures(result.project)).toEqual({
       type: 'map',
-      data: KEYED_STATE_RATES,
+      data: keyedRows(table, ['48', '39', '06', '13']),
+      fields: {
+        State: { type: 'text' },
+        Rate: { type: 'number' },
+        _rowId: { type: 'text', role: 'identity' },
+      },
       geo: { objectKey: 'states', projection: 'albersUsa' },
       encoding: {
         key: { field: REGION_KEY_FIELD, type: 'nominal' },
         color: { field: 'Rate', type: 'quantitative' },
       },
-      chrome: { title: 'Unemployment rate by state' },
+      ...PASTED_SETTINGS,
     });
     expect(mapOf(result.project.spec)?.geo.features).toEqual(US_STATES.geo.features);
     expect(result.project.geography).toEqual({
@@ -120,8 +134,9 @@ describe('chartType.choose with a map type', () => {
       match: { columns: ['State'] },
     });
     expect(result.project.chartType).toBe('choropleth');
-    expect(result.project.source).toEqual(STATE_RATES);
-    expect(result.project.sourceKey).toBeUndefined();
+    expect(result.project.source).toEqual(table.source);
+    expect(result.project.sourceFields).toEqual(table.sourceFields);
+    expect(result.project.sourceKey).toBe('_rowId');
   });
 
   it('matches a column of FIPS numbers and colors by the next numeric column', () => {
@@ -136,11 +151,7 @@ describe('chartType.choose with a map type', () => {
       field: 'Rate',
       type: 'quantitative',
     });
-    expect(mapWithoutFeatures(project).data).toEqual([
-      { FIPS: 48, Rate: 4.2, [REGION_KEY_FIELD]: '48' },
-      { FIPS: 39, Rate: 4.6, [REGION_KEY_FIELD]: '39' },
-      { FIPS: 6, Rate: 5.4, [REGION_KEY_FIELD]: '06' },
-    ]);
+    expect(mapWithoutFeatures(project).data).toEqual(keyedRows(table, ['48', '39', '06']));
   });
 
   it('still builds when no column matches the set, with the first text column and null keys', () => {
@@ -149,14 +160,13 @@ describe('chartType.choose with a map type', () => {
       { Name: 'Beta', Score: 9 },
       { Name: 'Gamma', Score: 3 },
     ];
-    const { project } = applied(run(pastedTable(rows), 'chartType.choose', CHOOSE_US_STATES));
+    const table = pastedTable(rows);
+    const { project } = applied(run(table, 'chartType.choose', CHOOSE_US_STATES));
     expect(project.geography).toEqual({
       source: { kind: 'bundled', id: 'us-states' },
       match: { columns: ['Name'] },
     });
-    expect(mapWithoutFeatures(project).data).toEqual(
-      rows.map((row) => ({ ...row, [REGION_KEY_FIELD]: null })),
-    );
+    expect(mapWithoutFeatures(project).data).toEqual(keyedRows(table, [null, null, null]));
     expect(mapWithoutFeatures(project).encoding.color).toEqual({
       field: 'Score',
       type: 'quantitative',
@@ -246,12 +256,12 @@ describe('chartType.choose with a map type', () => {
     expect(again.label).toBe('Change chart type to Choropleth map');
   });
 
-  it('fails as unexpected, with the fixed sentence, when the context has not loaded the set', () => {
+  it('refuses until the boundaries are loaded when the context has not loaded the set', () => {
     const result = run(pastedTable(STATE_RATES), 'chartType.choose', CHOOSE_US_STATES, {});
     expect(result).toEqual({
       ok: false,
-      reason: 'unexpected',
-      message: UNEXPECTED_FAILURE_MESSAGE,
+      reason: 'refused',
+      message: "Load the map's boundaries first.",
     });
   });
 
@@ -292,9 +302,8 @@ describe('chartType.choose with a map type', () => {
   });
 
   it('drops the geography and every Region id when the author switches to bars', () => {
-    const { project: choropleth } = applied(
-      run(pastedTable(STATE_RATES), 'chartType.choose', CHOOSE_US_STATES),
-    );
+    const table = pastedTable(STATE_RATES);
+    const { project: choropleth } = applied(run(table, 'chartType.choose', CHOOSE_US_STATES));
     expect(JSON.stringify(choropleth.spec)).toContain(REGION_KEY_FIELD);
     expect(choropleth.geography).toBeDefined();
 
@@ -302,10 +311,42 @@ describe('chartType.choose with a map type', () => {
     expect(label).toBe('Change chart type to Bar');
     expect(bars.chartType).toBe('bar');
     expect(bars.geography).toBeUndefined();
-    expect(bars.spec.data).toEqual(STATE_RATES);
-    expect(bars.spec.fields).toBeUndefined();
+    expect(bars.spec.data).toEqual(table.source);
+    expect(bars.spec.fields).toEqual(table.sourceFields);
     expect(JSON.stringify(bars.spec)).not.toContain(REGION_KEY_FIELD);
-    expect(bars.sourceKey).toBeUndefined();
+    expect(bars.sourceKey).toBe('_rowId');
+  });
+
+  it('keeps the column types the author set through a choropleth and back to bars or a table', () => {
+    const pasted = newChartFromText('State,Code,Rate\nTexas,48,4.2\nOhio,39,4.6\nCalifornia,6,5.4');
+    const typed = applied(
+      run(pasted, 'data.setColumnType', { column: 'Code', type: 'text' }),
+    ).project;
+    const fields = {
+      State: { type: 'text' },
+      Code: { type: 'text' },
+      Rate: { type: 'number' },
+      _rowId: { type: 'text', role: 'identity' },
+    };
+    expect(typed.sourceFields).toEqual(fields);
+
+    const { project: choropleth } = applied(run(typed, 'chartType.choose', CHOOSE_US_STATES));
+    expect(choropleth.sourceFields).toEqual(fields);
+    expect(choropleth.spec.fields).toEqual(fields);
+    expect(choropleth.sourceKey).toBe('_rowId');
+
+    const { project: bars } = applied(run(choropleth, 'chartType.choose', { type: 'bar' }));
+    expect(bars.sourceFields).toEqual(fields);
+    expect(bars.sourceKey).toBe('_rowId');
+    expect(chartOf(bars.spec)?.encoding).toEqual({
+      x: { field: 'Rate', type: 'quantitative' },
+      y: { field: 'State', type: 'nominal' },
+      key: { field: '_rowId', type: 'nominal' },
+    });
+
+    const { project: table } = applied(run(choropleth, 'chartType.choose', { type: 'table' }));
+    expect(table.sourceFields).toEqual(fields);
+    expect(table.sourceKey).toBe('_rowId');
   });
 
   it('changes the geography when choropleth is chosen again with another one', () => {

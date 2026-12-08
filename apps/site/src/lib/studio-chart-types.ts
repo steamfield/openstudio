@@ -32,6 +32,7 @@ const DRAWS: Readonly<Record<GalleryTypeId, string>> = {
   histogram: 'Counts of values in bins',
   point: 'A point per row at its x and y values',
   table: 'The rows as a table',
+  choropleth: 'Regions of a map shaded by a value',
 };
 
 /** The Columns cell of a type with no column pickers. */

@@ -18,13 +18,26 @@ const groups: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
 ];
 
 describe('gallery registry', () => {
-  it('lists 19 unique types in the seven ordered groups, exactly once each', () => {
+  it('lists 20 unique types, the 19 with tiles in the seven ordered groups exactly once each', () => {
     const ids = CHART_TYPES.map((def) => def.id);
-    expect(ids).toHaveLength(19);
-    expect(new Set(ids).size).toBe(19);
+    expect(ids).toEqual([...groups.flatMap((group) => group.types), 'choropleth']);
+    expect(new Set(ids).size).toBe(20);
     expect(GALLERY_GROUPS).toEqual(groups);
-    expect(ids).toEqual(groups.flatMap((group) => group.types));
-    expect(GALLERY_GROUPS.flatMap((group) => group.types)).toEqual(ids);
+  });
+
+  it('has Choropleth map in Tables and maps with no roles, no Refine sections and no tile', () => {
+    const def = chartTypeDef('choropleth');
+    expect(def).toMatchObject({
+      id: 'choropleth',
+      name: 'Choropleth map',
+      plural: 'Choropleth maps',
+      group: 'Tables and maps',
+      roles: [],
+      channels: {},
+      smallMultiples: false,
+      refine: expectedRefine.choropleth,
+    });
+    expect(GALLERY_GROUPS.flatMap((group) => group.types)).not.toContain('choropleth');
   });
 
   it('has no gallery definition for map or custom charts', () => {
@@ -218,6 +231,8 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'legend', operations: legend },
   ],
   table: [],
+  // A map draws no axes or series, so like `map` it lists no chart Refine sections.
+  choropleth: [],
 };
 
 for (const group of groups) {

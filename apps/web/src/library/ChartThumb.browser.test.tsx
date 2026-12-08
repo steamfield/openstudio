@@ -108,6 +108,7 @@ const sketchByType: Record<ChartTypeId, ThumbnailKind> = {
   range: 'range',
   histogram: 'histogram',
   table: 'table',
+  choropleth: 'choropleth',
   map: 'map',
   custom: 'arc',
 };

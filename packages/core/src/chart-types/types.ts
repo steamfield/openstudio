@@ -5,7 +5,7 @@ import type { LoadedGeography } from '../geography/types';
 import type { OperationName } from '../operations/types';
 import type { SupportedSpec } from '../spec-kind';
 
-/** The 19 named chart types in the gallery. */
+/** The 20 named chart types; every one but `choropleth` has a gallery tile. */
 export type GalleryTypeId =
   | 'bar'
   | 'stacked-bar'
@@ -25,7 +25,8 @@ export type GalleryTypeId =
   | 'election-donut'
   | 'histogram'
   | 'point'
-  | 'table';
+  | 'table'
+  | 'choropleth';
 
 /** A named section of the gallery. */
 export type GalleryGroup =

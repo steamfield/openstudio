@@ -113,7 +113,7 @@ describe('Chart type operations', () => {
       ok: false,
       reason: 'input',
       message:
-        '“type” must be one of bar, stacked-bar, grouped-bar, split-bars, lollipop, dot, range, column, stacked-column, grouped-column, line, area, stacked-area, pie, donut, election-donut, histogram, point, table, map, custom.',
+        '“type” must be one of bar, stacked-bar, grouped-bar, split-bars, lollipop, dot, range, column, stacked-column, grouped-column, line, area, stacked-area, pie, donut, election-donut, histogram, point, table, choropleth, map, custom.',
     });
     expectBadInput(
       newProject(rates),

@@ -312,9 +312,22 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     smallMultiples: false,
     refine: [],
   },
+  {
+    id: 'choropleth',
+    name: 'Choropleth map',
+    plural: 'Choropleth maps',
+    group: 'Tables and maps',
+    roles: [],
+    channels: {},
+    smallMultiples: false,
+    refine: [],
+  },
 ];
 
-/** The seven gallery groups in display order, with each tile listed once. */
+/**
+ * The seven gallery groups in display order, with each tile listed once. Choropleth map has no
+ * tile until its geography picker exists.
+ */
 export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   {
     name: 'Bars',
