@@ -127,10 +127,13 @@ it('attaches US states to a State, Rate choropleth, draws every state and reopen
 
   const text = serializeProject(attached);
   expect(JSON.parse(text).spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
+  // The region ids are matched again on open, so the saved rows are the table as the author has it.
+  expect(JSON.parse(text).spec.data).toEqual(STATES.map(([State, , Rate]) => ({ State, Rate })));
   // The placeholder's one arc list is the only topology left in the saved text.
   expect(text.match(/"arcs":\[\[\[/g)).toEqual(['"arcs":[[[']);
 
   const reopened = parseProject(text);
   expect(needsGeography(reopened)).toBe('us-states');
+  expect(serializeProject(reopened)).toBe(text);
   expect(attachGeography(reopened, loaded).spec).toEqual(attached.spec);
 });

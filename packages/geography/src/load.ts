@@ -4,6 +4,7 @@
  * atlas in its own chunk.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import type { Topology } from 'topojson-specification';
 import { GEOGRAPHIES, type GeographyEntry } from './catalog';
@@ -42,7 +43,8 @@ const loads = new Map<BundledGeographyId, Promise<LoadedGeography>>();
  * and the same promise for calls that overlap. A load that fails is forgotten, so the next call
  * tries again.
  * @throws {TypeError} When `id` is not a bundled geography id.
- * @throws {Error} "That geography is not available yet." for a set this version does not load.
+ * @throws {ProjectFormatError} "That geography is not available yet." for a set this version
+ * does not load.
  */
 export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> {
   const started = loads.get(id);
@@ -58,7 +60,7 @@ export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> 
 async function startLoad(id: BundledGeographyId): Promise<LoadedGeography> {
   const entry = catalogEntry(id);
   const load = LOADERS[id];
-  if (!load) throw new Error('That geography is not available yet.');
+  if (!load) throw new ProjectFormatError('That geography is not available yet.');
   return { id, name: entry.name, keyParts: entry.keyParts, geo: await load() };
 }
 

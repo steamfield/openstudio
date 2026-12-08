@@ -4,6 +4,7 @@
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { isPlainObject } from '../project-format/fields';
+import { isUnattached } from './reference';
 import type { FeatureIndex } from './types';
 
 type Geo = GeoMapSpec['geo'];
@@ -19,8 +20,6 @@ interface FeatureRecord {
   properties: Properties;
 }
 
-/** The topology object `UNATTACHED_TOPOLOGY` uses, which marks boundaries that are not loaded. */
-const UNATTACHED_OBJECT = 'unattached';
 const DEFAULT_ID_FIELD = 'id';
 const COMBINING_MARKS = /\p{M}/gu;
 const NOT_LETTER_DIGIT_OR_SPACE = /[^\p{L}\p{N}\s]/gu;
@@ -61,9 +60,8 @@ function textsOf(value: unknown): string[] {
 
 /** The topology's geometries under `objectKey`, or under its first object when there is none. */
 function topologyGeometries(features: Properties, objectKey: string | undefined): unknown[] {
-  if (!isPlainObject(features.objects)) return [];
+  if (!isPlainObject(features.objects) || isUnattached(features)) return [];
   const objects = features.objects;
-  if (Object.hasOwn(objects, UNATTACHED_OBJECT)) return [];
   const object = objects[objectKey ?? Object.keys(objects)[0] ?? ''];
   if (!isPlainObject(object)) return [];
   return Array.isArray(object.geometries) ? object.geometries : [object];
@@ -124,14 +122,18 @@ function addTerm(terms: Map<string, number[]>, term: string, position: number): 
   terms.set(term, positions);
 }
 
-/** True when a feature's parent equals `parent` by name or by code. */
-function parentMatches(featureParent: string | undefined, parent: string): boolean {
-  if (featureParent === undefined) return false;
+/** Every term a feature's parent answers to: its `parent` id and its `parentTerms`. */
+function parentTermsOf(properties: Properties): string[] {
+  const parent = textOf(properties.parent);
+  return [...(parent === undefined ? [] : [parent]), ...textsOf(properties.parentTerms)];
+}
+
+/** True when one of a feature's parent terms equals `parent` by name or by code. */
+function parentMatches(terms: readonly string[], parent: string): boolean {
   const name = nameKey(parent);
   const code = codeKey(parent);
-  return (
-    (name !== '' && nameKey(featureParent) === name) ||
-    (code !== '' && codeKey(featureParent) === code)
+  return terms.some(
+    (term) => (name !== '' && nameKey(term) === name) || (code !== '' && codeKey(term) === code),
   );
 }
 
@@ -159,7 +161,7 @@ function buildIndex(geo: Geo): FeatureIndex {
         .filter(
           (record): record is FeatureRecord =>
             record !== undefined &&
-            (parent === undefined || parentMatches(textOf(record.properties.parent), parent)),
+            (parent === undefined || parentMatches(parentTermsOf(record.properties), parent)),
         )
         .map(({ id }) => id);
     },
@@ -167,8 +169,9 @@ function buildIndex(geo: Geo): FeatureIndex {
 }
 
 /**
- * The lookup by name, code, alias and parent over `geo.features`, the same object for the same
- * features object. Reads enriched `RegionProperties`, and falls back to the feature id and
+ * The lookup by name, code, alias and parent (its id or any of its `parentTerms`) over
+ * `geo.features`, the same object for the same features object. Reads enriched
+ * `RegionProperties`, and falls back to the feature id and
  * `properties[geo.idField]` for boundaries that were never enriched. A topology, a GeoJSON
  * FeatureCollection or Feature are read; `UNATTACHED_TOPOLOGY` and anything else match nothing.
  */
