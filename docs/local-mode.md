@@ -65,11 +65,13 @@ the names keep two running servers from overwriting each other's session.
 
 ## Agents
 
-Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
+Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available in accounts mode, or when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
 
 ## Public URL mode
 
-Set `OPENSTUDIO_PUBLIC_URL` or pass `--public-url <url>` to use a public HTTP or HTTPS origin with no path, credentials, query or fragment. This enables token mode. Set `OPENSTUDIO_TOKEN` to a private token of at least 32 characters with no spaces, or leave it unset to use the generated token in `.openstudio/token`. Set `OPENSTUDIO_TRUST_PROXY=1` or pass `--trust-proxy` when a trusted proxy forwards requests. Proxy trust requires a public URL. `OPENSTUDIO_LOG_LEVEL` sets the file log level; flags take precedence over corresponding variables, and empty variables count as unset.
+Set `OPENSTUDIO_PUBLIC_URL` or pass `--public-url <url>` to use a public HTTP or HTTPS origin with no path, credentials, query or fragment. This enables token mode unless `OPENSTUDIO_ACCOUNTS=1`. Set `OPENSTUDIO_TOKEN` to a private token of at least 32 characters with no spaces, or leave it unset to use the generated token in `.openstudio/token`. Set `OPENSTUDIO_TRUST_PROXY=1` or pass `--trust-proxy` when a trusted proxy forwards requests. Proxy trust requires a public URL. `OPENSTUDIO_LOG_LEVEL` sets the file log level; flags take precedence over corresponding variables, and empty variables count as unset.
+
+Set `OPENSTUDIO_ACCOUNTS=1` to give each member a sign-in and their own agent tokens. It defaults to `0`. Accounts mode requires a public URL and `OPENSTUDIO_SECRET` with at least 32 characters and no whitespace. Keep this secret private and stable across restarts: it signs session cookies. Unset `OPENSTUDIO_TOKEN` and omit `--token`. Use HTTPS, or `http://127.0.0.1` or `http://localhost` to try it on one machine. On first start, open `/setup` with the printed code, also saved in `.openstudio/setup-code`. Accounts data lives in `.openstudio/server.db`; the shared token file is left untouched.
 
 Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. Put a proxy on the same machine in front of the server, forward Host, X-Forwarded-For and X-Forwarded-Proto, and use HTTPS. See [Docker](https://studio.steamfield.io/docs/self-hosting/docker/) for shared-token limits and sign-in behavior.
 
@@ -79,7 +81,7 @@ Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. P
 | --- | --- |
 | `--port <number>` | Choose a port instead of `6170` outside Docker. |
 | `--no-open` | Print the editor URL without opening the browser. |
-| `--public-url <url>` | Set the public origin and enable token mode. |
+| `--public-url <url>` | Set the public origin; required in accounts mode. |
 | `--trust-proxy` | Trust forwarded headers; requires a public URL. |
 | `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |
 | `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |
