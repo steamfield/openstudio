@@ -7,8 +7,9 @@ import { unemployment } from './data';
  * the October 2026 rate, the change since November 2025 and the twelve monthly rates as a list),
  * after the post's settings: headings, number formats, search on, 10 rows per page, Priority
  * columns + details, sorted by State, and each view's Show as choices. Generated with the real
- * operations on 2026-12-07. The last view also flips the Change colors with `invert`, which
- * the editor accepts only through View JSON.
+ * operations on 2026-12-07. The last view also flips the Change colors with `invert` and
+ * scales each sparkline to its own row with `domain: 'row'`, which the editor accepts only
+ * through View JSON.
  */
 
 const LATEST = 'Oct. 2026';
@@ -59,7 +60,8 @@ export const figures = {
           state,
           latest,
           { ...change, delta: { invert: true } },
-          { ...trend, sparkline: {} },
+          // Each row on its own scale: one shared 2.0 to 6.7 scale left every line nearly flat.
+          { ...trend, sparkline: { domain: 'row' } },
         ]),
       },
     ],

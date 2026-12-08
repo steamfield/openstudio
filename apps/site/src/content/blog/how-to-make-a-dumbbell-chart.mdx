@@ -1,7 +1,7 @@
 ---
 title: How to make a dumbbell chart (range plot)
 description: A dumbbell chart shows two values per row as dots joined by a line. How to shape the data, sort by the gap, color by direction, and when the chart misleads.
-published: 2026-12-08
+published: 2026-10-26
 author: Riley Hilliard
 tags: [chart-design]
 related: [chart-types/list, add-data/shape-your-data, make-the-chart/axes-labels-sorting]
@@ -59,7 +59,7 @@ Unsorted, this chart is 51 lines of different lengths in alphabetical order, and
 
 Sorting by the gap needs the gap as a column. Add one after the two values with `=C2-B2`, then sort the rows by it, smallest to largest, so the biggest falls come first.
 
-Datawrapper's range plot can [sort by the difference or the percentage change](https://www.datawrapper.de/docs/how-to-create-a-range-plot) on its own, so there you can skip the column. If that's the deciding feature, [Datawrapper vs. Flourish](/blog/datawrapper-vs-flourish/) compares its free plan with the other big hosted editor.
+Datawrapper's range plot can [sort by the difference or the percentage change](https://www.datawrapper.de/docs/how-to-create-a-range-plot) on its own, so there you can skip the column.
 
 OpenStudio's range plot can't sort by the gap yet. Import the sorted table, choose **Range plot** in the **Bars** group under **Chart type**, and check the column pickers: **Labels** for the state names, **Start** for 2020 and **End** for 2024. It picks the first two number columns for Start and End, so a Change column after them is left out of the chart. Then, under **Sorting**, keep **Data** so the rows stay in your sorted order. **Value** sorts by the Start column, which would order the states by their 2020 turnout.
 
