@@ -102,23 +102,24 @@ function build(
 
 /**
  * The map type `def` on the named geography, or the one the project already names, with the
- * match recorded on the project and the rows keyed to their regions.
- * @throws {OperationRefusedError} When no geography is named or the columns cannot make a map.
- * @throws {Error} When the operation context has not loaded the named set.
+ * match recorded on the project and the rows keyed to their regions. `choose` never gets here for
+ * a choropleth on the geography it already names, so the author's match is never reset.
+ * @throws {OperationRefusedError} When no geography is named, the operation context has not
+ * loaded it, or the columns cannot make a map.
  */
 function buildMap(
   project: StudioProject,
   def: ChartTypeDef,
   context: OperationContext,
-  { assignment, geography }: ChooseRequest,
+  geography: BundledGeographyId | undefined,
 ): StudioProject {
   const id = geography ?? bundledIdOf(project);
   if (!id) throw new OperationRefusedError('Choose a geography for the map.');
   const loaded = context.geography?.(id);
-  if (!loaded) throw new Error(`The ${id} geography was not loaded before choosing a map.`);
+  if (!loaded) throw new OperationRefusedError("Load the map's boundaries first.");
   const source = { kind: 'bundled', id } as const;
   const named = { ...withoutMatchedRegions(project), geography: { source } };
-  const built = build(named, def, context, assignment);
+  const built = build(named, def, context);
   const match = { columns: choroplethPlaceColumns(columnInputSpec(named), loaded) };
   return prepareProject({ ...built, geography: { source, match } }, built.recipe);
 }
@@ -131,8 +132,11 @@ function alreadyChosen(project: StudioProject, { type, geography }: ChooseReques
 
 /**
  * The project as the requested type, or the same project when nothing would change.
- * @throws {OperationRefusedError} When the type is not in the gallery or cannot be built.
- * @throws {Error} When a map's geography has not been loaded or a build fails unexpectedly.
+ * A map type has no Columns roles, so its `assignment` is ignored, as `geography` is for any
+ * other type.
+ * @throws {OperationRefusedError} When the type is not in the gallery or cannot be built, or a
+ * map's geography is not named or not loaded.
+ * @throws {Error} When a build fails unexpectedly.
  */
 function choose(
   project: StudioProject,
@@ -142,9 +146,11 @@ function choose(
   const def = chartTypeDef(request.type);
   if (!def) throw new OperationRefusedError('Choose a chart type from the gallery.');
   const isMap = MAP_TYPE_IDS.includes(request.type);
-  const asked = isMap ? request : { ...request, geography: undefined };
+  const asked = isMap
+    ? { ...request, assignment: undefined }
+    : { ...request, geography: undefined };
   if (asked.assignment === undefined && alreadyChosen(project, asked)) return project;
-  if (isMap) return buildMap(project, def, context, asked);
+  if (isMap) return buildMap(project, def, context, asked.geography);
   return build(withoutMatchedRegions(project), def, context, asked.assignment);
 }
 
@@ -172,8 +178,8 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
  * The chart type operations in registry order.
  * @throws {OperationInputError} When an input has an unknown type, geography or invalid assignment.
  * @throws {OperationRefusedError} When the requested type cannot be built, or a map names no
- * geography.
- * @throws {Error} When a build fails unexpectedly, or a map's geography has not been loaded.
+ * geography, or names one the context has not loaded.
+ * @throws {Error} When a build fails unexpectedly.
  */
 export const chartTypeOperations = [
   defineOperation({

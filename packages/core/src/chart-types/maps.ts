@@ -72,9 +72,19 @@ function keptTooltip(spec: SupportedSpec, rows: readonly DataRow[]): EncodingCha
   return channels.filter(({ field }) => fields.has(field));
 }
 
+/** The document settings every build keeps: column types and roles, chrome, theme, footer, motion. */
+const CARRIED_SETTINGS = ['fields', 'chrome', 'theme', 'watermark', 'animation'] as const;
+
+/** The carried settings `spec` has set, leaving out the ones it does not. */
+function carriedSettings(spec: SupportedSpec): Partial<GeoMapSpec> {
+  return Object.fromEntries(
+    CARRIED_SETTINGS.filter((key) => spec[key] !== undefined).map((key) => [key, spec[key]]),
+  );
+}
+
 /**
- * The choropleth spec over `spec`'s rows and the loaded set, keeping the chrome, theme and
- * tooltip of the chart it replaces.
+ * The choropleth spec over `spec`'s rows and the loaded set, keeping the column types, chrome,
+ * theme, footer, motion and tooltip of the chart it replaces.
  * @throws {CompositionError} When the spec has no rows or no column besides the places.
  */
 function choroplethSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapSpec {
@@ -90,8 +100,7 @@ function choroplethSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMap
       color,
       ...(tooltip.length ? { tooltip } : {}),
     },
-    ...(spec.chrome === undefined ? {} : { chrome: spec.chrome }),
-    ...(spec.theme === undefined ? {} : { theme: spec.theme }),
+    ...carriedSettings(spec),
   };
 }
 
