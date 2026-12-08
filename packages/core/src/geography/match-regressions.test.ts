@@ -7,7 +7,7 @@ import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
 import { featureIndex } from './feature-index';
-import { matchRegions } from './match';
+import { matchRegions, suggestMatchColumns } from './match';
 import { type GeographyMatch, REGION_KEY_FIELD, type RegionProperties } from './types';
 
 /** A hand-written topology whose features carry the enriched properties the matcher reads. */
@@ -234,4 +234,66 @@ it('reports a county named in two states as ambiguous when no state is given', (
     duplicates: [],
     ignored: [],
   });
+});
+
+/** A JSON-imported cell with no usable string form: `String()` throws on it. */
+const objectCell = JSON.parse('{"toString": 1}') as DataRow[string];
+
+it('matches rows around an object cell, which is the unmatched empty place', () => {
+  const { keys, report } = matchRegions(
+    [{ State: 'California' }, { State: objectCell }, { State: [['Texas']] }, { State: 'Texas' }],
+    { columns: ['State'] },
+    featureIndex(statesGeo),
+  );
+  expect(keys).toEqual(['06', null, null, '48']);
+  expect(report).toEqual({
+    regions: 2,
+    matched: [
+      { place: 'California', featureId: '06', rows: 1 },
+      { place: 'Texas', featureId: '48', rows: 1 },
+    ],
+    unmatched: [{ place: '', rows: 2 }],
+    ambiguous: [],
+    duplicates: [],
+    ignored: [],
+  });
+});
+
+it('suggests the place column past a column of object cells', () => {
+  const rows = [
+    { Detail: objectCell, State: 'California' },
+    { Detail: { nested: true }, State: 'Texas' },
+  ];
+  const index = featureIndex(statesGeo);
+  expect(suggestMatchColumns(rows, ['Detail'], index)).toEqual([]);
+  expect(suggestMatchColumns(rows, ['Detail', 'State'], index)).toEqual(['State']);
+});
+
+it('keys the other rows of a matched map when one place cell is an object', () => {
+  const project = newProject({
+    type: 'map',
+    geo: statesGeo,
+    data: [
+      { State: 'California', Rate: 9 },
+      { State: objectCell, Rate: 5 },
+      { State: 'Texas', Rate: 3 },
+    ],
+    encoding: {
+      key: { field: REGION_KEY_FIELD, type: 'nominal' },
+      color: { field: 'Rate', type: 'quantitative' },
+    },
+  });
+  const prepared = prepareProject(
+    {
+      ...project,
+      sourceKey: undefined,
+      geography: { source: { kind: 'bundled', id: 'us-states' }, match: { columns: ['State'] } },
+    },
+    [],
+  );
+  expect(prepared.spec.data).toEqual([
+    { State: 'California', Rate: 9, [REGION_KEY_FIELD]: '06' },
+    { State: objectCell, Rate: 5, [REGION_KEY_FIELD]: null },
+    { State: 'Texas', Rate: 3, [REGION_KEY_FIELD]: '48' },
+  ]);
 });

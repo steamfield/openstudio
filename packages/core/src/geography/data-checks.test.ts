@@ -737,7 +737,7 @@ describe('mapDataChecks', () => {
         {
           code: 'partly-matched',
           severity: 'warns',
-          message: '0 of 1 places matched.',
+          message: '0 of 1 place matched.',
           columns: ['Country'],
           fixes: [{ kind: 'open-match-report' }],
         },

@@ -111,6 +111,24 @@ describe('mapDataChecks regressions', () => {
     ]);
   });
 
+  it('no-place-column over one row counts it as one place', () => {
+    const issues = mapDataChecks({
+      rows: [{ Name: 'Narnia', Rate: 7 }],
+      fields: { Name: 'text', Rate: 'number' },
+      kind: 'choropleth',
+      geography: usStates,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'no-place-column',
+        severity: 'blocks',
+        message: 'No column matches US states. The closest is Name, with 0 of 1 place.',
+        columns: ['Name'],
+        fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
+      },
+    ]);
+  });
+
   it('one row off the map is named in the singular', () => {
     const issues = mapDataChecks({
       rows: pointRows([
@@ -227,6 +245,30 @@ describe('mapDataChecks regressions', () => {
       others: [{ id: 'us-counties', name: 'US counties', index: usCounties.index }],
     });
     expect(issues.map(({ code }) => code)).toEqual(['no-place-column']);
+  });
+
+  it('an object cell in a column scanned for places is no place, and the checks still run', () => {
+    const issues = mapDataChecks({
+      rows: [
+        { State: 'Texas', Detail: JSON.parse('{"toString": 1}'), Rate: 1 },
+        { State: 'Ohio', Detail: [['Utah']], Rate: 2 },
+        { State: 'Utah', Detail: 'Ohio', Rate: 3 },
+      ] as DataRow[],
+      fields: { State: 'text', Detail: 'text', Rate: 'number' },
+      kind: 'choropleth',
+      geography: usStates,
+      measure: 'Rate',
+      midpoint: 9,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'midpoint-outside-data',
+        severity: 'warns',
+        message: '9.0 is above every value.',
+        columns: ['Rate'],
+        fixes: [{ kind: 'use-median', column: 'Rate' }],
+      },
+    ]);
   });
 
   it('object cells in the measure and beside the matched places do not throw', () => {
