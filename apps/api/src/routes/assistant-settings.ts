@@ -1,8 +1,20 @@
 /** Declares organization assistant configuration and administrator settings routes. */
 import { createRoute, z } from '@hono/zod-openapi';
 import { ORGANIZATION_PROVIDERS } from '@openstudio/assistant/proxy-wire';
+import { ForbiddenError } from '@openstudio/library/errors';
 import type { AccountsDeps } from '../accounts/deps';
-import { errorResponse } from '../errors';
+import { providerCatalog } from '../assistant-proxy/catalog';
+import {
+  assistantConfig,
+  assistantSettings,
+  clearMemberLimit,
+  deleteProviderKey,
+  putProviderKey,
+  replaceAllowedModels,
+  setMemberLimit,
+  setPolicy,
+} from '../assistant-proxy/settings';
+import { errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import {
   AllowedModel,
@@ -151,37 +163,52 @@ const deleteLimit = createRoute({
   },
 });
 
-/** Builds the declared settings routes.
- * @throws {Error} Each handler throws until settings are implemented.
+/** Builds the declared settings routes with administrator checks before validation.
+ * @throws {ForbiddenError} When a member tries to manage settings.
+ * @throws Typed assistant, member and not-found refusals, or unexpected service failures.
  */
-export function assistantSettingsRoutes(_deps: AccountsDeps) {
+export function assistantSettingsRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.openapi(getConfig, () => {
-    throw new Error('not implemented');
+  router.use('/admin/*', async (c, next) => {
+    if (c.get('member')?.role !== 'admin')
+      throw new ForbiddenError('Your role does not allow this.');
+    await next();
   });
-  router.openapi(getSettings, () => {
-    throw new Error('not implemented');
+  router.openapi(getConfig, (c) => c.json(assistantConfig(deps.db), 200));
+  router.openapi(getSettings, async (c) =>
+    c.json(await assistantSettings(deps.db, deps.assistant.keyring), 200),
+  );
+  router.openapi(putPolicy, async (c) => {
+    setPolicy(deps.db, c.req.valid('json'));
+    return c.json(await assistantSettings(deps.db, deps.assistant.keyring), 200);
   });
-  router.openapi(putPolicy, () => {
-    throw new Error('not implemented');
+  router.openapi(putKey, async (c) => {
+    const member = c.get('member');
+    if (!member) throw new ForbiddenError('Your role does not allow this.');
+    return c.json(
+      await putProviderKey(deps, c.req.valid('param').provider, c.req.valid('json').key, member.id),
+      200,
+    );
   });
-  router.openapi(putKey, () => {
-    throw new Error('not implemented');
+  router.openapi(deleteKey, (c) => {
+    if (!deleteProviderKey(deps.db, c.req.valid('param').provider)) throw new NotFoundError();
+    return c.body(null, 204);
   });
-  router.openapi(deleteKey, () => {
-    throw new Error('not implemented');
+  router.openapi(getCatalog, async (c) =>
+    c.json(await providerCatalog(deps, c.req.valid('param').provider, c.req.raw.signal), 200),
+  );
+  router.openapi(putModels, (c) =>
+    c.json(replaceAllowedModels(deps.db, c.req.valid('json').models), 200),
+  );
+  router.openapi(putLimit, (c) => {
+    const { memberId } = c.req.valid('param');
+    const { weeklyUsd } = c.req.valid('json');
+    setMemberLimit(deps.db, memberId, weeklyUsd);
+    return c.json({ memberId, weeklyUsd }, 200);
   });
-  router.openapi(getCatalog, () => {
-    throw new Error('not implemented');
-  });
-  router.openapi(putModels, () => {
-    throw new Error('not implemented');
-  });
-  router.openapi(putLimit, () => {
-    throw new Error('not implemented');
-  });
-  router.openapi(deleteLimit, () => {
-    throw new Error('not implemented');
+  router.openapi(deleteLimit, (c) => {
+    if (!clearMemberLimit(deps.db, c.req.valid('param').memberId)) throw new NotFoundError();
+    return c.body(null, 204);
   });
   return router;
 }
