@@ -1,6 +1,6 @@
 # Blog: ten search-led articles
 
-Status: outline, revised after one devil's advocate review on 2026-12-07 (see "Review changes" at the end). No article is drafted and the blog demo lane isn't built.
+Status: all ten posts drafted with figures on branch blog-seo-articles, edited by a lead editor pass on 2026-12-07; not merged or published. See "Log" at the end.
 
 Ten posts for `apps/site/src/content/blog/`, each aimed at a query people already type, each useful to someone who never opens the editor. The test for every post: a graphics reporter who will never use OpenStudio should still leave with something they can apply to their next chart. The product shows up where it is the honest answer, and its limits are stated in the section where they bite.
 
@@ -205,3 +205,10 @@ One devil's advocate pass on 2026-12-07. Its factual claims about the code were 
 - Post 6 retitled to lead with "dumbbell chart" and says which practices OpenStudio's range type can't do; post 8 corrects the colorblindness figures and uses OpenChart's own simulation so the demo matches the flags; post 9 shows failures as static images since OpenChart thins labels itself; post 7 drops the TablesDemo reuse and covers building sparkline cells.
 - Added: query provenance tags, a "top result and what it lacks" line per post, Search Console and an 8- and 12-week review rule, a weekly cadence, a pre-draft SERP check with fallback queries, the title-suffix budget, a note that structured data is already handled, and a demo lane sized with the build-test changes.
 - Reworked the linking plan so links point toward posts 1 and 2 and are added only once the target post ships, and removed the standalone limits sections and product closers that would make the posts read alike.
+
+## Log
+
+- 2026-12-07: blog figure components built (`apps/site/src/components/blog/demos/`: toggle, vision, width, still, embed-compare, AnnotateTry), with a `blog` kind in the demo registry and build-test checks.
+- 2026-12-07: all ten posts drafted with real data, then edited by a separate lead editor agent that checked every figure in Chromium.
+- 2026-12-07: OpenChart bugs found while drafting, filed upstream: tryopendata/openchart#180 (dot plot draws a scatter trend line), #181 (dot plot labels only every few categories), #182 (end-of-line labels overlap when wrapped names stack taller than the plot), #183 (`preserveEnd` end label drawn over the last tick at about 300 px; post 1 dropped `preserveEnd`). Post 5's Dots view works around #180 and #181 with `trendline: false` and explicit axis values.
+- Open: post 2 can't show the side-by-side free-plan build without Datawrapper and Flourish accounts; post 4's transcript comes from the real MCP server driven by a script, not a Claude Code session with an editor tab open.
