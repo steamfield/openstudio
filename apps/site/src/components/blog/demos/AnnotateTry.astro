@@ -1,0 +1,45 @@
+---
+/**
+ * A blog figure that lets the reader add and drag a note: the landing page's
+ * AnnotateDemo island (the revenue chart in edit mode beside the Annotate
+ * fields) with the build-time stills Annotate.astro makes, in a blog figure
+ * with its caption. Used from MDX as `<AnnotateTry caption="..." />`.
+ */
+import { demoStills, legendForEndLabels } from '../../../demo';
+import { ANNOTATE_PHONE_HEIGHT } from '../../../landing/annotate';
+import { specFor, staticSvg } from '../../../lib/studio-demo';
+import { annotateEnd } from '../../landing/annotate/annotate-states';
+import { ANNOTATE_STILL_SIZES, AnnotateDemo } from '../../landing/annotate/AnnotateDemo';
+import { compactSpec } from '../../landing/annotate/compact-spec';
+import '@opendata-ai/openchart-vanilla/styles.css';
+import '../../shared/chart-fonts';
+import './blog-figure.css';
+
+interface Props {
+  /** The figcaption under the figure. */
+  caption: string;
+}
+const { caption } = Astro.props;
+const { project } = annotateEnd().history;
+const phoneProject = {
+  ...project,
+  spec: legendForEndLabels(compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null)),
+};
+const stills = demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => ({
+  id,
+  svg: staticSvg(id === 'narrow' ? phoneProject : project, {
+    width,
+    height: id === 'narrow' ? ANNOTATE_PHONE_HEIGHT : height,
+    idPrefix: `blog-annotate-${id}`,
+  }),
+}));
+---
+
+<figure class="blog-figure not-prose" data-blog-figure="annotate">
+  <div class="blog-figure-body">
+    <AnnotateDemo client:visible>
+      {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
+    </AnnotateDemo>
+  </div>
+  <figcaption class="figure-caption">{caption}</figcaption>
+</figure>

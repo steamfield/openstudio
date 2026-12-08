@@ -1,0 +1,145 @@
+/*
+ * A blog figure (BlogFigure.astro): the figure sits on the article's `wide`
+ * line from 640px up and edge to edge below, with its caption and toolbar kept
+ * at the page's text inset; the stage that holds a switching figure's chart;
+ * and the embed-compare frames. Rules and type only, no panels. The column
+ * lines (`--blog-wide`, `--blog-gutter`) are blog.css's.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  /* ---- The figure --------------------------------------------------------- */
+
+  .blog-figure {
+    @apply my-12 min-w-0;
+  }
+
+  .blog-figure-body {
+    @apply min-w-0;
+  }
+
+  .blog-figure > .figure-caption {
+    @apply mt-4 max-w-[45rem];
+  }
+
+  @variant max-sm {
+    .blog-figure > .figure-caption,
+    .blog-figure-toolbar {
+      padding-inline: var(--blog-gutter);
+    }
+  }
+
+  /* ---- A switching figure's toolbar and stage ----------------------------- */
+
+  .blog-figure-live {
+    @apply relative;
+  }
+
+  .blog-figure-toolbar {
+    @apply mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2;
+  }
+
+  /* The stage keeps the tallest view's room; the chart fills it, a table sits at its top. */
+  .blog-figure-stage {
+    @apply relative min-w-0;
+    min-height: var(--blog-figure-narrow);
+  }
+
+  /* A chart's own `height` (--blog-figure-host) sets the host, else the default chart height; the stage keeps the tallest view's room. */
+  .blog-figure-host {
+    @apply w-full;
+    height: var(--blog-figure-host, var(--blog-chart-narrow));
+  }
+
+  .blog-figure-host[data-self-sized] {
+    height: auto;
+  }
+
+  @media (min-width: 40rem) {
+    .blog-figure-stage {
+      min-height: var(--blog-figure-wide);
+    }
+
+    .blog-figure-host {
+      height: var(--blog-figure-host, var(--blog-chart-wide));
+    }
+
+    .blog-figure-host[data-self-sized] {
+      height: auto;
+    }
+  }
+
+  /* ---- Embed compare ------------------------------------------------------ */
+
+  .blog-compare {
+    @apply relative flex flex-col gap-5;
+  }
+
+  .blog-compare-slider {
+    @apply text-ink-2 text-ui flex items-center gap-4;
+  }
+
+  .blog-compare-slider input {
+    @apply accent-accent h-control min-w-0 flex-1 cursor-pointer sm:max-w-md;
+  }
+
+  .blog-compare-readout {
+    @apply text-muted text-caption font-mono tabular-nums;
+  }
+
+  .blog-compare-stills,
+  .blog-compare-frames {
+    @apply grid items-start gap-x-6 gap-y-8 sm:grid-cols-2;
+  }
+
+  /* The live frames lay out out of sight until both charts have drawn. */
+  .blog-compare-frames[data-pending] {
+    @apply invisible absolute top-0 left-0 w-full;
+  }
+
+  .blog-compare-stills [data-still] {
+    @apply min-w-0;
+  }
+
+  .blog-compare-stills svg {
+    @apply block h-auto max-w-full;
+  }
+
+  .blog-compare-side {
+    @apply min-w-0;
+  }
+
+  .blog-compare-label {
+    @apply text-ink m-0 text-sm font-semibold;
+  }
+
+  .blog-compare-note {
+    @apply text-muted text-caption m-0 mt-1 min-h-[1.5em] leading-snug;
+  }
+
+  /* The iframe stand-in: ruled, as wide as the slider says inside its rule (less where the column is narrower). */
+  .blog-compare-frame {
+    @apply border-line-strong relative mt-3 box-content min-w-0 overflow-hidden border;
+    width: min(var(--blog-compare-width, 480px), 100% - 2px);
+  }
+
+  .blog-compare-host {
+    @apply w-full;
+  }
+}
+
+/* The figure sits on the article's `wide` line: unlayered, since blog.css's rule that sets every
+   body child to the reading measure is, and this is one class more specific. */
+.prose.blog-prose > .blog-figure {
+  width: min(var(--blog-wide), 100% - 2 * var(--blog-gutter));
+
+  @variant max-sm {
+    width: 100%;
+  }
+}
+
+.blog-figure-still svg {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}

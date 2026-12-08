@@ -1,0 +1,81 @@
+---
+/**
+ * The live kinds of a blog figure (toggle, vision, width, embed-compare): each
+ * one's island with its build-time stills as children. Astro cannot hydrate an
+ * island picked from a map, so each kind names its island here. This is the
+ * one place OpenChart's stylesheet loads for a post (the landing page loads it
+ * in pages/index.astro), so only a post with a live figure carries it.
+ *
+ * Props: `figure`, any `BlogFigure` except `still`.
+ */
+import '@opendata-ai/openchart-vanilla/styles.css';
+import { staticSvg } from '../../../lib/studio-demo';
+import { EmbedCompare } from './EmbedCompare';
+import { MEASURED_WIDTH_PX } from './embed-compare';
+import type { BlogFigure } from './figure-types';
+import { figureProject, idPrefixFor, stageHeights, stills } from './figure-stills';
+import { ToggleFigure } from './ToggleFigure';
+import { VisionFigure } from './VisionFigure';
+import WidthFigure from './WidthFigure.astro';
+
+interface Props {
+  figure: Exclude<BlogFigure, { kind: 'still' }>;
+}
+const { figure } = Astro.props;
+const prefix = idPrefixFor(figure);
+---
+
+{
+  figure.kind === 'toggle' &&
+    (() => {
+      const views = figure.views.map(({ label, spec }) => ({ label, project: figureProject(spec) }));
+      const heights = stageHeights(views.map(({ project }) => project));
+      const first = views[0];
+      return (
+        first && (
+          <ToggleFigure client:visible groupLabel={figure.groupLabel} views={views} heights={heights}>
+            {stills(first.project, prefix, stageHeights([first.project])).map(({ id, svg }) => (
+              <div data-still={id} set:html={svg} />
+            ))}
+          </ToggleFigure>
+        )
+      );
+    })()
+}
+{
+  figure.kind === 'vision' &&
+    (() => {
+      const project = figureProject(figure.spec);
+      const heights = stageHeights([project]);
+      return (
+        <VisionFigure client:visible project={project} heights={heights}>
+          {stills(project, prefix, stageHeights([project])).map(({ id, svg }) => (
+            <div data-still={id} set:html={svg} />
+          ))}
+        </VisionFigure>
+      );
+    })()
+}
+{figure.kind === 'width' && <WidthFigure project={figureProject(figure.spec)} idPrefix={prefix} />}
+{
+  figure.kind === 'embed-compare' &&
+    (() => {
+      const project = figureProject(figure.spec);
+      const still = (suffix: string) =>
+        staticSvg(project, { width: MEASURED_WIDTH_PX, idPrefix: `${prefix}-${suffix}` });
+      return (
+        <EmbedCompare client:visible project={project}>
+          <div data-still="fixed">
+            <h4 class="blog-compare-label">Fixed-height iframe</h4>
+            <p class="blog-compare-note">{`Height set once, at ${MEASURED_WIDTH_PX} px wide.`}</p>
+            <div class="blog-compare-frame" set:html={still('fixed')} />
+          </div>
+          <div data-still="resized">
+            <h4 class="blog-compare-label">Iframe resized by the host page</h4>
+            <p class="blog-compare-note">Height follows the chart.</p>
+            <div class="blog-compare-frame" set:html={still('resized')} />
+          </div>
+        </EmbedCompare>
+      );
+    })()
+}

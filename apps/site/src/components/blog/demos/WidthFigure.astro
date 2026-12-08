@@ -1,0 +1,43 @@
+---
+/**
+ * The `width` kind of a blog figure: the landing page's preview frame
+ * (PublishFrame) around the figure's project, with Phone, Tablet and Desktop
+ * and the draggable edge, and the build-time stills Publish.astro makes: the
+ * Desktop drawing, and the tightly fitted Phone one for stacked layouts.
+ */
+import { PublishFrame } from '../../landing/publish/PublishFrame';
+import { publishCopy } from '../../../landing/publish';
+import type { StaticSvgOptions, StudioProject } from '../../../lib/studio-demo';
+import { measuredSvg, previewFrames } from '../../../lib/studio-export';
+import '../../landing/publish/publish.css';
+
+interface Props {
+  project: StudioProject;
+  /** Keeps this figure's SVG ids apart from the page's other figures. */
+  idPrefix: string;
+}
+const { project, idPrefix } = Astro.props;
+const widths = await previewFrames(project);
+const [phoneFrame, , desktop] = widths;
+const fallback = await measuredSvg(project, { width: desktop.width, idPrefix });
+const phoneOptions: StaticSvgOptions = {
+  width: phoneFrame.width,
+  height: phoneFrame.height,
+  chromeLayout: 'subtract',
+  idPrefix: `${idPrefix}-phone`,
+};
+const phone = await measuredSvg(project, phoneOptions);
+---
+
+<PublishFrame
+  client:visible
+  project={project}
+  widths={widths}
+  groupLabel={publishCopy.widthGroup}
+  frameLabel={publishCopy.frameLabel}
+  resizeLabel={publishCopy.resizeLabel}
+  customLabel={publishCopy.customLabel}
+>
+  <Fragment set:html={fallback} />
+  <Fragment slot="phone" set:html={phone} />
+</PublishFrame>
