@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MIGRATIONS } from '../../src/db/migrations';
+import { readDiskSpace } from '../../src/system';
 import { accountsDeps, addMember, setUp, signIn } from '../helpers/accounts';
 import { systemFixture } from './fixture';
 
@@ -55,6 +56,18 @@ test('Ada reads the whole System status with no backups and the current schema',
       },
       process: { startedAt: 1000, rssBytes: 52428800 },
     },
+  ]);
+});
+
+test('a failed OS disk read reaches System as unknown space without a warning', async () => {
+  fixture = await systemFixture(accounts);
+  const disk = await readDiskSpace(join(fixture.folder, 'missing-disk-path'));
+  const response = await fixture
+    .app({ disk })
+    .request('/_studio/v1/admin/system', { headers: headers() });
+  expect([response.status, (await response.json()).storage]).toEqual([
+    200,
+    { folder: fixture.folder, usedBytes: 3, disk: null, warning: null },
   ]);
 });
 

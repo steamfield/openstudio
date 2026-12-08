@@ -34,7 +34,7 @@ export function ProviderKeys({
           : [];
       })}
       <section aria-labelledby="provider-keys-heading" className="grid gap-3">
-        <h2 id="provider-keys-heading" className="type-title">
+        <h2 id="provider-keys-heading" className="type-heading">
           Provider keys
         </h2>
         <p className="type-body text-muted">

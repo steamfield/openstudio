@@ -9,6 +9,19 @@ import { allowedEntry, openRouterModels } from './catalog-fixture';
 test('a failed catalog retains allowed rows and stored prices, and Try again loads the full catalog', async () => {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server);
+  const anthropic = {
+    data: [{ id: 'claude-sonnet-5-5', display_name: 'Sonnet' }],
+    has_more: false,
+  };
+  await server.provider.queue('/api.anthropic.com/v1/models', { status: 200, json: anthropic });
+  expect(
+    (
+      await server
+        .as(server.accounts.admin.email)
+        .request('/admin/assistant/keys/anthropic', json('PUT', { key: 'anthropic-secret' }))
+    ).status,
+  ).toBe(200);
+  await server.provider.queue('/api.anthropic.com/v1/models', { status: 200, json: anthropic });
   await server.provider.queue('/openrouter.ai/api/v1/models', {
     status: 529,
     json: { error: { message: 'Overloaded' } },
@@ -31,7 +44,7 @@ test('a failed catalog retains allowed rows and stored prices, and Try again loa
         .getByRole('table', { name: 'Models', exact: true })
         .getByRole('row')
         .elements()
-        .slice(2)
+        .slice(1)
         .map((row) =>
           page
             .elementLocator(row)
@@ -41,6 +54,8 @@ test('a failed catalog retains allowed rows and stored prices, and Try again loa
         ),
     )
     .toEqual([
+      ['', 'Sonnetclaude-sonnet-5-5', 'Anthropic', '$2.00', '$10.00', ''],
+      [expect.stringContaining("OpenRouter's model list can't be fetched")],
       [
         '',
         'DeepSeek V4.1 Flashdeepseek/deepseek-v4.1-flash-1017',
@@ -64,7 +79,7 @@ test('a failed catalog retains allowed rows and stored prices, and Try again loa
     json: openRouterModels(300),
   });
   await studio.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect.element(studio.getByText('2 of 301 allowed', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('2 of 302 allowed', { exact: true })).toBeVisible();
   await expect
     .element(studio.getByText("OpenRouter's model list can't be fetched", { exact: true }))
     .not.toBeInTheDocument();

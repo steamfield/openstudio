@@ -10,6 +10,7 @@ import { AssistantPage } from './assistant/AssistantPage';
 import { MembersPage } from './MembersPage';
 import { DiskBanner } from './system/DiskBanner';
 import { SystemPage } from './system/SystemPage';
+import { useSystemStatus } from './system/use-system-status';
 
 /** Opens admin only for server workspaces and keeps tab selection in the hash.
  * @throws Error when rendered outside StoreProvider.
@@ -18,6 +19,7 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
   const { location: storeLocation } = useChartStore();
   const api = useAccountsApi();
   const account = useAccount();
+  const system = useSystemStatus(api);
   useEffect(() => {
     if (storeLocation.kind !== 'server')
       globalThis.location.replace(formatAppRoute({ name: 'library' }));
@@ -31,7 +33,7 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
         </div>
       </LibraryTopBar>
       <main className="mx-auto grid w-full max-w-5xl gap-4 px-8 py-8">
-        <DiskBanner api={api} />
+        <DiskBanner status={system.status} />
         <h1 className="type-headline text-ink">Admin</h1>
         <Tabs
           value={tab}
@@ -53,7 +55,7 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
             <AssistantPage api={api} />
           </TabPanel>
           <TabPanel id="system">
-            <SystemPage api={api} />
+            <SystemPage api={api} {...system} />
           </TabPanel>
         </Tabs>
       </main>

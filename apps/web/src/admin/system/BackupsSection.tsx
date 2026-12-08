@@ -16,7 +16,7 @@ export function BackupsSection({
 }: {
   api: AccountsApi;
   backups: SystemStatus['backups'];
-  reload: () => void;
+  reload: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -25,7 +25,7 @@ export function BackupsSection({
     setProblem(undefined);
     try {
       await api.takeBackup();
-      reload();
+      await reload();
     } catch (cause) {
       setProblem(adminFailure(cause));
     } finally {

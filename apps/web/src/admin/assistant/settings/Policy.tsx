@@ -37,7 +37,7 @@ export function Policy({
         />
       </Field>
       <section aria-labelledby="policy-heading" className="grid gap-3">
-        <h2 id="policy-heading" className="type-title">
+        <h2 id="policy-heading" className="type-heading">
           Policy
         </h2>
         <p className="type-body text-muted">
@@ -92,7 +92,7 @@ export function Policy({
         </div>
       </section>
       <section aria-labelledby="weekly-limit-heading" className="grid gap-3">
-        <h2 id="weekly-limit-heading" className="type-title">
+        <h2 id="weekly-limit-heading" className="type-heading">
           Weekly limit
         </h2>
         <p className="type-body text-muted">

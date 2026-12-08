@@ -122,6 +122,41 @@ test('a member sees the role refusal and no usage tables', async () => {
     .not.toBeInTheDocument();
 });
 
+test('a signed-out Assistant load shows exactly one settings notice', async () => {
+  const server = await accountsServer();
+  const send = globalThis.fetch;
+  const held = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  onTestFinished(() => {
+    held.resolve();
+    globalThis.fetch = send;
+  });
+  globalThis.fetch = async (input, init) => {
+    if (String(input).includes('/admin/assistant')) {
+      requested.resolve();
+      await held.promise;
+    }
+    return send(input, init);
+  };
+  const studio = await renderStudio({ hash: '#/admin/members' });
+  await expect.element(studio.getByRole('table', { name: 'Members', exact: true })).toBeVisible();
+  await requested.promise;
+  await server.signOut(server.accounts.admin.email);
+  await studio.getByRole('tab', { name: 'Assistant', exact: true }).click();
+  held.resolve();
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('alert')
+        .elements()
+        .map((alert) => alert.textContent),
+    )
+    .toEqual(['Signed out. Sign in again to save.']);
+  await expect
+    .element(studio.getByRole('heading', { name: 'Usage', exact: true }))
+    .not.toBeInTheDocument();
+});
+
 test('a last-week refusal leaves this week visible with empty prior cells and one notice', async () => {
   await workspace();
   const send = globalThis.fetch;
