@@ -133,7 +133,7 @@ Test cases (written by test lanes from this list; `[x]` names the implementation
 - [b] `embedDocument` for a keyed map writes `Region id` onto each shipped row and keeps `encoding.key`, with `published.columns` set to the value column only; the embed's rows hold exactly the published columns plus `Region id`.
 - [c] `loadGeography('us-states')` returns 56 features (50 states, DC, five territories), `albersUsa`, a Mercator inset for feature `72`, `keyParts: 1`, and each feature has `name`, the FIPS and postal code in `codes`, and aliases.
 - [c] `loadGeography('world-countries')` returns `equalEarth` and every feature has a name and, where ISO assigns them, alpha-2, alpha-3 and numeric codes.
-- [c] A second `loadGeography` call for the same id returns the same object; a failed import rejects and the next call tries again.
+- [c] A second `loadGeography` call for the same id returns the same object, also when two calls overlap. (A failed import rejecting and the next call trying again is covered in phase 5; see Follow-ups.)
 - [c] `enrich` does not change the topology passed in.
 - [c] Every id in the names tables exists in its atlas file, and every atlas feature with an id has a names row (the whole difference list is asserted empty).
 - [c] No alias normalizes to the name, code or alias of a different feature in the same set.
@@ -141,7 +141,7 @@ Test cases (written by test lanes from this list; `[x]` names the implementation
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | pending | | reference tests pass |
+| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | pending | | reference tests pass |
 | b | M | packages/core/src/geography/feature-index.ts, packages/core/src/geography/match.ts, packages/core/src/geography/prepare.ts, packages/core/src/prepare-spec.ts, packages/core/src/shipped-data.ts, packages/core/src/embed-document.ts, packages/core/src/chart-types/build-base.ts, packages/core/src/geography/match-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts | packages/core/src/geography/match.test.ts, packages/core/src/geography/prepare.test.ts, packages/core/src/geography/shipped-keys.test.ts | opus | pending | | match, prepare and shipped-keys tests pass |
 | c | M | packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/enrich.ts, packages/geography/src/names/, packages/geography/test/render-sample.ts, packages/geography/src/load-regressions.test.ts | contracts, /Users/riley/Projects/openchart/docs/maps.md | packages/geography/src/load.test.ts, packages/geography/src/enrich.test.ts | opus | pending | | load and enrich tests pass |
 
@@ -156,7 +156,8 @@ Test-writing lanes run first, on sonnet, one per implementation lane, each ownin
 - Invalid inputs: the `checkGeography` list above; `attachGeography` on a chart or table project.
 - Mutations: strip mutates the input project; strip also replaces an embedded map's geometry; `needsGeography` returns the id for an attached project; `attachGeography` skips the re-prepare; `attachGeography` overwrites the project's `zoom`.
 - Decisions already made: `parseProject` stays synchronous. Unattached is a valid state and its marker is `UNATTACHED_TOPOLOGY`, not a flag on the project and not an empty topology (OpenChart refuses that).
-- Out of scope: loading (lane c), any caller in `apps/`, the matcher. Your tests use a `geography` with no `match`, since lane b owns matching at prepare time.
+- Existing tests that change: `project-format/parse.test.ts` uses `geography: { id: 'world-110m' }` and reserved-object cases for `geography`; move them to the real shape and keep everything else they assert.
+- Out of scope: loading (lane c), any caller in `apps/`, the matcher. The tests use a `geography` with no `match`, since lane b owns matching at prepare time.
 - Done when: `bun run test -- packages/core/src/geography/reference.test.ts` and `bun run typecheck` pass.
 - Review: `lane`, because it changes the saved-file format.
 
@@ -255,3 +256,9 @@ Depends on: phase 5
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
 ## Follow-ups
+
+- `newProject` over a map spec keyed on `Region id` sets `sourceKey` to `Region id`, a column the source lacks. Phase 2 lane a's choose path must not leave that `sourceKey`, with a test.
+- The broken-step path (`lastGoodRows`) writing keys has no scaffold test; lane 1/b covers it in its regressions file.
+
+- world-atlas 50m has five features with no id (Kosovo, Somaliland, N. Cyprus, Indian Ocean Ter., Siachen Glacier), so no row can join them. Phase 2 lane c gives Kosovo and the others a stable id in `enrich` (Kosovo matters for the Europe set) and adds their names rows.
+- The loader's retry after a failed import has no test: a node test cannot fail an atlas import without faking a module. Cover it in the phase 5 Playwright lane by blocking the chunk request once.
