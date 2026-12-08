@@ -337,7 +337,7 @@ Scaffold: ab985563
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | running | foreman/rfc12-3a | signed-out browser tests pass |
-| b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | running | foreman/rfc12-3b | the accounts Playwright spec passes |
+| b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | merged | foreman/rfc12-3b | the accounts Playwright spec passes |
 
 #### Lane a brief
 
@@ -455,9 +455,11 @@ Depends on: phase 4, phase 7, phase 8
 - 2026-12-08: phase 2 tagged `self-hosted-phase-2` after the gate (lint, typecheck, site check, test:server, test:e2e 126, site e2e 98, assemble-deploy, build:deploy, routes 49) and `rr vitest-ci` (five shards green; shard 1's one failure was the landing publish flake in Follow-ups, 6 of 6 alone on prod). Gate fix at landing: lane 2/d's compose and flag-row changes had left the Docker docs' compose block and the `--public-url` row out of step. Handoff: a member signs in to a server, shares one library, admins manage members and invites, members create agent tokens for `/mcp`.
 - 2026-12-08: phase 2 review (opus): 0 block, 5 follow-up, all fixed in Codex run rfc12-2-fix (merged 1c06ed9d): MCP chart links use the public origin; account-route refusals tested through `createApp`; a short new password is reported on `next`; guard refusals declared in OpenAPI and pinned for accounts mode; accounts docs and reference corrected; the Docker accounts process test reaches `/mcp` with a member token, telemetry checked against a listener, two test-only exports dropped.
 - 2026-12-08: phase 3 scaffold merged (Codex run rfc12-3-scaffold, ab985563): the proxy namespaces session cookies per server and routes by session tag; `accountsServer()` routes the client's `./` tag refresh to the server's page inside the test iframe.
+- 2026-12-08: lane 3/b merged. Brief error: the editor has no Deleted view or purge UI, so case 3 checks a member's purge refusal through Bea's own session against the server; the missing UI is in Follow-ups. Case 4 asserts the 401 until lane 3/a's notice lands.
 
 ## Follow-ups
 
 - Sign-out and session expiry don't close that session's events stream; it ends when the tab disconnects (lane 2/a review). The registry already receives `sessionId`, so a `closeSession` called from `Sessions.signOut`'s caller would close it.
 - OIDC sign-in and SMTP (RFC 12 phase 6) are out of this run by decision 2026-12-08 and tracked as their own Phase 2 row in plans/README.md. Accounts mode keeps Better Auth so its OIDC support can be added there without replacing sessions.
 - Flaky on main, not this branch: `apps/site/src/components/landing/publish/publish.browser.test.tsx` "after widening a measured narrow column, Replay uses the edge script ending on Desktop" failed once in `rr vitest-ci` (phase 2, Replay button not found) and passed 6 of 6 alone on prod. Needs the flaky-test procedure in `.claude/rules/testing.md`.
+- The editor has no Deleted view or purge UI; the server's purge route (admins only) has no caller in the interface. Decide whether phase 4's library work adds one.
