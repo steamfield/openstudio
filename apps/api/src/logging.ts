@@ -97,3 +97,29 @@ function refusalCode(body: string): ErrorCode | undefined {
   const result = ErrorEnvelope.safeParse(value);
   return result.success ? result.data.error.code : undefined;
 }
+
+/** Logs diagnostic classes and frames without secret error messages.
+ * @throws {Error} Propagates failures writing to the logger destination.
+ */
+export function logUnhandledError(logger: Logger, error: unknown, requestId: string): void {
+  // Error and cause messages may hold secrets; log only their classes, the cause code and stack frames.
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : undefined;
+  const causeCode =
+    cause && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
+  logger.error(
+    {
+      requestId,
+      errorClass: error instanceof Error ? error.constructor.name : typeof error,
+      causeClass: cause?.constructor.name,
+      causeCode,
+      stack:
+        error instanceof Error
+          ? error.stack
+              ?.split('\n')
+              .filter((line) => /^\s+at\s/.test(line))
+              .join('\n')
+          : undefined,
+    },
+    'unhandled error',
+  );
+}

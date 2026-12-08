@@ -189,5 +189,46 @@ require the page's CSRF value.
 | `DELETE /admin/assistant/limits/{memberId}` | 204 | Empty |
 | `GET /admin/assistant/usage[?week=<ms>]` | 200 | `WorkspaceAssistantUsage` |
 
-The declarations reserve these contracts for the implementation lanes. Their
-handlers currently throw `not implemented`.
+The turn route validates JSON inputs and caps the body at 4 MiB and `maxTokens` at
+4096. Authentication and CSRF checks run first (401 and 403). Each member may have
+two turns in flight; a third receives 429 `too_many_turns` with "You have two answers
+running. Wait for one to finish." A slot is released on completion, disconnect,
+provider error or a failed admission check.
+
+Before contacting a provider, admission checks run in this order: assistant policy
+(409 `assistant_off`), allowlisted provider/model (400 `model_not_allowed`), matching
+message providers (400 `bad_request`), a stored organization key (409
+`assistant_off`), the member's Monday-based weekly allowance (429 `over_limit`), and
+key decryption (503 `key_unreadable`). Invalid inputs return 400, a body over 4 MiB
+returns 413, and non-JSON content returns 415. Refusals use JSON error envelopes.
+
+An admitted request streams `TurnFrame` data with an immediate `: ping` comment
+and another every 15 seconds. Provider `auth` and `credit` failures become
+`organization` error frames that ask an admin to check the server key or account.
+Other provider failures retain their kind. Every occurrence of the plaintext key
+in provider error text is replaced with `••••`; empty text or text longer than
+300 characters becomes `<Label> returned an error. Try again.` Unexpected failures
+send a fixed `network` error and log diagnostic classes and stack frames without
+error messages, request bodies or credentials.
+
+After 120 seconds without a provider event, the server aborts upstream and ends
+with an `overloaded` frame: `<Label> stopped answering. Try again in a minute.`
+Heartbeats do not reset that deadline; provider events do.
+
+Usage events are priced from the model allowlist and recorded when received,
+before forwarding. Disconnects abort the provider request and stop downstream
+writes. A stopped or stalled turn keeps any real usage already received. If none
+arrived, it records an estimate: input tokens are the serialized `TurnRequest`
+JSON character length divided by four, rounded up; output tokens are streamed
+text and serialized tool-argument characters divided by four, rounded up. The
+estimate uses the same allowlist prices and daily row shape as real usage. A turn
+already admitted may finish over its weekly limit, including two admitted
+concurrent turns.
+
+Member reports cover the current UTC week. The admin report's optional `week`
+query is an epoch-millisecond timestamp for Monday at 00:00 UTC; it defaults to
+the current Monday. Invalid numbers or negative timestamps return 400, and a
+non-Monday boundary returns 400 `invalid_input` with issue path `week` and "Choose
+a week starting Monday 00:00 UTC." Reports include current members with zero
+spend and former members with spend in that week, ordered by spend descending,
+then name and member id.

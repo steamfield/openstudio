@@ -78,10 +78,12 @@ export function assistantFailure(error: unknown): AppError | null {
   if (error instanceof ModelNotAllowedError)
     return new AppError(
       'model_not_allowed',
-      [{ path: 'body.request.model', message: error.message }],
+      [{ path: 'json.request.model', message: error.message }],
       error.message,
     );
   if (error instanceof OverLimitError) return new AppError('over_limit', undefined, error.message);
+  if (error instanceof TooManyTurnsError)
+    return new AppError('too_many_turns', undefined, error.message);
   if (error instanceof KeyUnreadableError)
     return new AppError('key_unreadable', undefined, error.message);
   if (error instanceof ProviderUnavailableError)
@@ -93,4 +95,13 @@ export function assistantFailure(error: unknown): AppError | null {
       error.message,
     );
   return null;
+}
+
+/** Refuses another answer while a member already has two turns in flight. */
+export class TooManyTurnsError extends Error {
+  /** Creates the safe refusal shown before a third provider request can start. */
+  constructor() {
+    super('You have two answers running. Wait for one to finish.');
+    this.name = 'TooManyTurnsError';
+  }
 }

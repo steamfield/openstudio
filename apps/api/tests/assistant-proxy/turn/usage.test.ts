@@ -206,6 +206,25 @@ test('usage at Sunday end and Monday start belongs to separate UTC weeks', async
   now = nextMonday - 1;
   enqueue();
   await completed(await request('/assistant/turn', bea, true));
+  expect(await (await request('/me/assistant-usage')).json()).toEqual({
+    weekStart: monday,
+    resetsAt: nextMonday,
+    spentUsd: 0.31,
+    inputTokens: 320,
+    outputTokens: 48,
+    turns: 1,
+    limitUsd: 1,
+    models: [
+      {
+        provider: 'openrouter',
+        model: kimi.model,
+        spentUsd: 0.31,
+        inputTokens: 320,
+        outputTokens: 48,
+        turns: 1,
+      },
+    ],
+  });
   now = nextMonday;
   expect(await (await request('/me/assistant-usage')).json()).toEqual(emptyReport(1, nextMonday));
   enqueue();
@@ -437,3 +456,106 @@ for (const path of ['/me/assistant-usage', '/admin/assistant/usage']) {
     });
   });
 }
+
+test('admin previous Monday query returns that whole week including Sunday spend', async () => {
+  spend(bea.member.id, monday - 1, 9000000);
+  spend(bea.member.id, now, 100000);
+  const response = await request(`/admin/assistant/usage?week=${monday - 7 * 86400000}`, ada);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    weekStart: monday - 7 * 86400000,
+    resetsAt: monday,
+    members: [
+      {
+        memberId: bea.member.id,
+        name: 'Bea',
+        current: true,
+        limitUsd: 1,
+        limitSource: 'default',
+        spentUsd: 9,
+        inputTokens: 10,
+        outputTokens: 20,
+        turns: 1,
+        models: [
+          {
+            provider: 'openrouter',
+            model: kimi.model,
+            spentUsd: 9,
+            inputTokens: 10,
+            outputTokens: 20,
+            turns: 1,
+          },
+        ],
+      },
+      {
+        memberId: ada.member.id,
+        name: 'Ada',
+        current: true,
+        limitUsd: 1,
+        limitSource: 'default',
+        spentUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        turns: 0,
+        models: [],
+      },
+    ],
+  });
+});
+
+test('former members with equal spend sort by member id after name', async () => {
+  spend('former-Z', now, 100000);
+  spend('former-a', now, 100000);
+  const response = await request('/admin/assistant/usage', ada);
+  expect(await response.json()).toEqual({
+    weekStart: monday,
+    resetsAt: nextMonday,
+    members: [
+      ...['former-a', 'former-Z'].map((memberId) => ({
+        memberId,
+        name: 'Former member',
+        current: false,
+        limitUsd: null,
+        limitSource: 'default',
+        spentUsd: 0.1,
+        inputTokens: 10,
+        outputTokens: 20,
+        turns: 1,
+        models: [
+          {
+            provider: 'openrouter',
+            model: kimi.model,
+            spentUsd: 0.1,
+            inputTokens: 10,
+            outputTokens: 20,
+            turns: 1,
+          },
+        ],
+      })),
+      {
+        memberId: ada.member.id,
+        name: 'Ada',
+        current: true,
+        limitUsd: 1,
+        limitSource: 'default',
+        spentUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        turns: 0,
+        models: [],
+      },
+      {
+        memberId: bea.member.id,
+        name: 'Bea',
+        current: true,
+        limitUsd: 1,
+        limitSource: 'default',
+        spentUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        turns: 0,
+        models: [],
+      },
+    ],
+  });
+});

@@ -99,7 +99,7 @@ test('unlisted model wins over mismatched messages and a missing key', async () 
   await refused(await post(input), 400, {
     code: 'model_not_allowed',
     message: message,
-    issues: [{ path: 'body.request.model', message }],
+    issues: [{ path: 'json.request.model', message }],
   });
 });
 test('mismatched message provider wins over missing key and exhausted limit', async () => {

@@ -1,4 +1,4 @@
-/** Declares the organization assistant streaming turn endpoint. */
+/** Relays bounded organization assistant turns with admission, accounting and stream cleanup. */
 import { createRoute, z } from '@hono/zod-openapi';
 import { ProviderError, type TurnEvent } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
@@ -6,11 +6,12 @@ import { formatTurnFrame, PROXY_HEARTBEAT, type TurnFrame } from '@openstudio/as
 import { bodyLimit } from 'hono/body-limit';
 import { type SSEStreamingApi, streamSSE } from 'hono/streaming';
 import type { AccountsDeps } from '../accounts/deps';
+import { TooManyTurnsError } from '../assistant-proxy/errors';
 import { type PreparedTurn, prepareTurn } from '../assistant-proxy/turn';
 import { recordUsage } from '../assistant-proxy/usage';
 import { turnCostMicros, usdFromMicros } from '../assistant-proxy/week';
 import { AppError, errorResponse } from '../errors';
-import type { Logger } from '../logging';
+import { type Logger, logUnhandledError } from '../logging';
 import { createRouter } from '../router';
 import { TurnBody } from '../schemas/assistant';
 
@@ -33,13 +34,13 @@ const turn = createRoute({
     409: errorResponse('Assistant off or no provider key'),
     413: errorResponse('Turn body exceeds 4 MiB'),
     415: errorResponse('Expected application/json'),
-    429: errorResponse('Weekly assistant limit reached'),
+    429: errorResponse('Weekly limit reached or two turns already running'),
     500: errorResponse('Unexpected assistant failure'),
     503: errorResponse('Complete setup or enter the provider key again'),
   },
 });
 
-/** Builds the bounded turn route, admitting requests before sending SSE headers.
+/** Builds the turn route with two slots per member shared by requests to this app.
  * @throws Typed admission and validation refusals before streaming begins.
  * @throws {Error} Propagates unexpected preparation failures to the app error handler.
  */
@@ -48,6 +49,7 @@ export function assistantTurnRoutes(
   options: { logger: Logger; heartbeatMs: number },
 ) {
   const router = createRouter();
+  const slots = new Map<string, number>();
   router.use(
     '/assistant/turn',
     bodyLimit({
@@ -60,17 +62,42 @@ export function assistantTurnRoutes(
   router.openapi(turn, async (c) => {
     const member = c.get('member');
     if (!member) throw new AppError('signed_out');
-    const body = c.req.valid('json');
-    const prepared = await prepareTurn(deps, member, body, deps.clock.now());
-    const fields = {
-      requestId: c.get('requestId'),
-      memberId: member.id,
-      provider: body.provider,
-      model: body.request.model,
-    };
-    return streamSSE(c, (stream) => relayTurn(stream, deps, { prepared, body, fields }, options));
+    let release: (() => void) | undefined;
+    try {
+      release = takeSlot(slots, member.id);
+      const body = c.req.valid('json');
+      const prepared = await prepareTurn(deps, member, body, deps.clock.now());
+      const fields = {
+        requestId: c.get('requestId'),
+        memberId: member.id,
+        provider: body.provider,
+        model: body.request.model,
+      };
+      const relay = { prepared, body, fields, release };
+      return streamSSE(c, (stream) => relayTurn(stream, deps, relay, options));
+    } catch (error) {
+      release?.();
+      throw error;
+    }
   });
   return router;
+}
+
+/** Takes one member slot and returns an idempotent release operation.
+ * @throws {TooManyTurnsError} If two turns already occupy the member's slots.
+ */
+function takeSlot(slots: Map<string, number>, memberId: string): () => void {
+  const count = slots.get(memberId) ?? 0;
+  if (count >= 2) throw new TooManyTurnsError();
+  slots.set(memberId, count + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const remaining = (slots.get(memberId) ?? 1) - 1;
+    if (remaining) slots.set(memberId, remaining);
+    else slots.delete(memberId);
+  };
 }
 
 /** Safe diagnostics for one admitted turn. */
@@ -80,41 +107,122 @@ interface TurnFields {
   provider: TurnBody['provider'];
   model: string;
 }
+/** One admitted turn and its slot lifetime. */
+interface RelayTurn {
+  prepared: PreparedTurn;
+  body: TurnBody;
+  fields: TurnFields;
+  release: () => void;
+}
+/** The accounting and cancellation state of an active provider request. */
+interface RelayState {
+  upstream: AbortController;
+  usageArrived: boolean;
+  outputCharacters: number;
+  stalled: boolean;
+}
 
-/** Relays provider events and stops all writes and upstream work on disconnect. */
+/** Relays events, charges interrupted turns and always releases admission and timers. */
 async function relayTurn(
   stream: SSEStreamingApi,
   deps: AccountsDeps,
-  turn: { prepared: PreparedTurn; body: TurnBody; fields: TurnFields },
+  turn: RelayTurn,
   options: { logger: Logger; heartbeatMs: number },
 ): Promise<void> {
-  const { prepared, body, fields } = turn;
-  const upstream = new AbortController();
-  const abort = () => {
-    upstream.abort();
-    clearInterval(timer);
+  const state: RelayState = {
+    upstream: new AbortController(),
+    usageArrived: false,
+    outputCharacters: 0,
+    stalled: false,
   };
+  const stopStall = stallDeadline(state);
   const timer = setInterval(() => {
-    if (!upstream.signal.aborted) void stream.write(PROXY_HEARTBEAT);
+    if (!state.upstream.signal.aborted) void stream.write(PROXY_HEARTBEAT);
   }, options.heartbeatMs);
-  stream.onAbort(abort);
+  stream.onAbort(() => {
+    state.upstream.abort();
+    clearInterval(timer);
+    stopStall.clear();
+  });
   try {
     await stream.write(PROXY_HEARTBEAT);
-    for await (const event of prepared.client.streamTurn(body.request, upstream.signal)) {
-      if (upstream.signal.aborted) break;
-      const frame = pricedEvent(deps, event, prepared, fields);
-      await stream.write(formatTurnFrame(frame));
-    }
-  } catch (error) {
-    if (upstream.signal.aborted) return;
-    const frame = streamFailure(options.logger, error, fields);
-    await stream.write(formatTurnFrame(frame));
+    await forwardEvents(stream, deps, turn, {
+      state,
+      reset: stopStall.reset,
+      logger: options.logger,
+    });
+    if (state.stalled && !stream.aborted)
+      await stream.write(
+        formatTurnFrame({
+          type: 'error',
+          kind: 'overloaded',
+          message: `${PROVIDERS[turn.fields.provider].label} stopped answering. Try again in a minute.`,
+        }),
+      );
   } finally {
     clearInterval(timer);
+    stopStall.clear();
+    try {
+      if (state.upstream.signal.aborted && !state.usageArrived) {
+        const usage = {
+          type: 'usage',
+          inputTokens: Math.ceil(JSON.stringify(turn.body.request).length / 4),
+          outputTokens: Math.ceil(state.outputCharacters / 4),
+        } satisfies TurnEvent;
+        pricedEvent(deps, usage, turn.prepared, turn.fields);
+      }
+    } catch (error) {
+      logUnhandledError(options.logger, error, turn.fields.requestId);
+    } finally {
+      turn.release();
+    }
   }
 }
 
-/** Records usage before forwarding the allowlist price in place of a provider cost.
+/** Arms a provider-event deadline; heartbeat writes never reset it. */
+function stallDeadline(state: RelayState) {
+  const expire = () => {
+    state.stalled = true;
+    state.upstream.abort();
+  };
+  let timer = setTimeout(expire, 120_000);
+  return {
+    clear: () => clearTimeout(timer),
+    reset: () => {
+      clearTimeout(timer);
+      if (!state.upstream.signal.aborted) timer = setTimeout(expire, 120_000);
+    },
+  };
+}
+
+/** Accounts for received events before checking whether the downstream stream was cancelled. */
+async function forwardEvents(
+  stream: SSEStreamingApi,
+  deps: AccountsDeps,
+  turn: RelayTurn,
+  relay: { state: RelayState; reset: () => void; logger: Logger },
+): Promise<void> {
+  const { state } = relay;
+  try {
+    for await (const event of turn.prepared.client.streamTurn(
+      turn.body.request,
+      state.upstream.signal,
+    )) {
+      relay.reset();
+      if (event.type === 'usage') state.usageArrived = true;
+      if (event.type === 'text') state.outputCharacters += event.delta.length;
+      if (event.type === 'toolCall') state.outputCharacters += argumentCharacters(event.input);
+      const frame = pricedEvent(deps, event, turn.prepared, turn.fields);
+      if (state.upstream.signal.aborted) break;
+      await stream.write(formatTurnFrame(frame));
+    }
+  } catch (error) {
+    if (state.upstream.signal.aborted) return;
+    await stream.write(formatTurnFrame(streamFailure(relay.logger, error, turn.fields)));
+  }
+}
+
+/** Records usage before forwarding allowlist prices in place of provider costs.
  * @throws {Error} Propagates database failures.
  */
 function pricedEvent(
@@ -156,28 +264,11 @@ function streamFailure(logger: Logger, error: unknown, fields: TurnFields): Turn
       };
     return { type: 'error', kind: error.kind, message: error.message };
   }
-  logStreamError(logger, error, fields.requestId);
+  logUnhandledError(logger, error, fields.requestId);
   return { type: 'error', kind: 'network', message: 'The assistant stopped on a server error.' };
 }
 
-/** Logs only diagnostic classes, cause codes and stack frames for an unexpected failure. */
-function logStreamError(logger: Logger, error: unknown, requestId: string): void {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : undefined;
-  logger.error(
-    {
-      requestId,
-      errorClass: error instanceof Error ? error.constructor.name : typeof error,
-      causeClass: cause?.constructor.name,
-      causeCode:
-        cause && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined,
-      stack:
-        error instanceof Error
-          ? error.stack
-              ?.split('\n')
-              .filter((line) => /^\s+at\s/.test(line))
-              .join('\n')
-          : undefined,
-    },
-    'unhandled error',
-  );
+/** Counts the serialized tool arguments used by stopped-turn token estimates. */
+function argumentCharacters(input: unknown): number {
+  return (typeof input === 'string' ? input : (JSON.stringify(input) ?? '')).length;
 }

@@ -122,6 +122,11 @@ export function workspaceUsage(db: SqlDatabase, start: number): WorkspaceAssista
   return {
     weekStart: start,
     resetsAt: start + WEEK_MS,
-    members: members.sort((a, b) => b.spentUsd - a.spentUsd || a.name.localeCompare(b.name)),
+    members: members.sort(
+      (a, b) =>
+        b.spentUsd - a.spentUsd ||
+        a.name.localeCompare(b.name) ||
+        a.memberId.localeCompare(b.memberId),
+    ),
   };
 }

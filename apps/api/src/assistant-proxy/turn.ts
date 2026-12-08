@@ -1,5 +1,5 @@
 /** Checks organization policy and allowance before connecting a model turn. */
-import type { ModelClient } from '@openstudio/assistant/model-client';
+import { type ModelClient, ProviderError } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { AccountsDeps } from '../accounts/deps';
 import type { Member } from '../accounts/types';
@@ -53,5 +53,30 @@ export async function prepareTurn(
   if (limit !== null && weekSpendMicros(deps.db, member.id, now) >= limit)
     throw new OverLimitError(limit, weekResetsAt(now));
   const plaintext = await deps.assistant.keyring.open(body.provider, key);
-  return { client: await deps.assistant.connect(body.provider, plaintext), price };
+  return {
+    client: safeClient(await deps.assistant.connect(body.provider, plaintext), plaintext),
+    price,
+  };
+}
+
+/** Retains credential redaction at the provider boundary without exposing the key to callers. */
+function safeClient(client: ModelClient, key: string): ModelClient {
+  return {
+    ...client,
+    async *streamTurn(request, signal) {
+      try {
+        yield* client.streamTurn(request, signal);
+      } catch (cause) {
+        if (!(cause instanceof ProviderError)) throw cause;
+        const redacted = key ? cause.message.replaceAll(key, '••••') : cause.message;
+        const message =
+          redacted.trim() && redacted.length <= 300
+            ? redacted
+            : `${PROVIDERS[client.provider].label} returned an error. Try again.`;
+        const error = new ProviderError(cause.kind, cause.provider, message, cause.status);
+        error.cause = cause;
+        throw error;
+      }
+    },
+  };
 }

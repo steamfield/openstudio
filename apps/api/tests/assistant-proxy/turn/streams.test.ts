@@ -319,3 +319,24 @@ test('a provider stream ending without done forwards its network error and recor
   ]);
   expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([]);
 });
+
+for (const [name, message, expected] of [
+  [
+    'key occurrences',
+    'Rejected org-key-secret twice: org-key-secret.',
+    'Rejected •••• twice: ••••.',
+  ],
+  ['long message', 'x'.repeat(2000), 'OpenRouter returned an error. Try again.'],
+  ['empty message', '', 'OpenRouter returned an error. Try again.'],
+  ['300-character boundary', 'x'.repeat(300), 'x'.repeat(300)],
+  ['301-character boundary', 'x'.repeat(301), 'OpenRouter returned an error. Try again.'],
+] as const) {
+  test(`provider errors sanitize ${name} before forwarding`, async () => {
+    await configure('openrouter', kimi.model);
+    fake.enqueue('/api/v1/chat/completions', { status: 400, json: { error: { message } } });
+    expect(await frames(await post('openrouter', kimi.model), 'openrouter')).toEqual([
+      { type: 'error', kind: 'badRequest', message: expected },
+    ]);
+    expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([]);
+  });
+}
