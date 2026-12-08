@@ -67,6 +67,8 @@ The boundary plugin's `node:` list gains `accounts/setup.ts` in the scaffold. `b
 
 ### Phase 1: accounts kernel and the served client (MVP foundation)
 
+Scaffold: 6ce958e6add3fdcee87880b75659f064787d7723
+
 Demo: `bun test apps/api/tests/db apps/api/tests/accounts` green; `bun run test -- --project library packages/library/src/http-store.test.ts` shows 401, csrf and forbidden handling; in the web suite, a page tagged `mode: 'accounts'` opens the HTTP store with location `server` and never runs the browser migration or seeding.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -74,7 +76,7 @@ Demo: `bun test apps/api/tests/db apps/api/tests/accounts` green; `bun run test 
 | a | M | apps/api/src/accounts/passwords.ts, apps/api/src/accounts/users.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/setup.ts, apps/api/src/accounts/backoff.ts, apps/api/tests/accounts/identity/ | contracts, apps/api/src/token.ts | | gpt-6.1-sol | pending | | identity tests pass |
 | b | M | apps/api/src/accounts/links.ts, apps/api/src/accounts/agent-tokens.ts, apps/api/tests/accounts/links/ | contracts, apps/api/src/token.ts | | gpt-6.1-sol | pending | | links and agent-token tests pass |
 | c | M | packages/library/src/location.ts, packages/library/src/location.test.ts, packages/library/src/http-store.ts, packages/library/src/http-store.test.ts, packages/library/src/served-regressions.test.ts, apps/web/src/store/open-store.ts, apps/web/src/store/open-store.test.ts, apps/web/src/store/server-tag.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/events-stream.test.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/chart-session.test.ts, apps/web/src/charts/bootstrap.ts, apps/web/src/charts/library-failure.ts, apps/web/src/charts/library-failure.test.ts, apps/web/src/charts/library-events.ts, apps/web/src/charts/library-events.test.ts, apps/web/src/charts/store-words.ts, apps/web/src/charts/store-words.test.ts, apps/web/src/app/App.tsx, apps/web/src/app/StoreProvider.tsx, apps/web/src/theme-editor/ImportThemeDialog.tsx | contracts, apps/web/src/store/open-store.ts | | gpt-6.1-sol | pending | | library and web-node tests for the owned files pass |
-| d | M | apps/api/src/presence.ts, apps/api/src/routes/presence.ts, apps/api/src/routes/charts.ts, apps/api/src/mcp/run.ts, apps/api/src/mcp/server.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/app.ts, apps/api/tests/member-scope/ | contracts, apps/api/src/mcp/chart-target.ts | | gpt-6.1-sol | pending | | member-scope tests and the existing presence, chart-route and MCP tests pass |
+| d | M | apps/api/src/presence.ts, apps/api/src/routes/presence.ts, apps/api/src/routes/charts.ts, apps/api/src/mcp/run.ts, apps/api/src/mcp/server.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/app.ts, apps/api/tests/member-scope/, apps/api/tests/helpers/mcp-client.ts, apps/api/tests/mcp/chart-tools-regressions.test.ts, apps/api/tests/presence-regressions.test.ts, apps/api/tests/presence.test.ts | contracts, apps/api/src/mcp/chart-target.ts | | gpt-6.1-sol | pending | | member-scope tests and the existing presence, chart-route and MCP tests pass |
 
 Test cases (each lane's brief carries its own list).
 
