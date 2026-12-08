@@ -6,7 +6,24 @@ order: 2
 updated: 2026-12-08
 ---
 
-The published image runs the editor and file server with charts in a mounted folder. In public URL mode, anyone with the shared token can read and change every chart. It suits one person or a small trusted group. Accounts are planned.
+The published image runs the editor, its file server and the agent endpoint in one container, with charts kept in a folder you mount. Run it on your own computer, or behind your domain with HTTPS so a small trusted group shares one chart library. In public URL mode, anyone with the shared token can read and change every chart.
+
+## What the server keeps
+
+The hosted editor and the static build save charts in each person's browser. With this image the charts are files on the server, so everyone who signs in sees the same library, and one backup of the folder covers all of it.
+
+| | Where it lives today |
+| --- | --- |
+| Charts, with their data and design | On the server, as `.studio.json` files in `charts/` inside the mounted folder |
+| Deleted charts, kept for 30 days | On the server, in `.openstudio/trash/` inside the folder |
+| An agent's changes over MCP | Written to the same chart files, and shown in open editor tabs |
+| The shared token | On the server: `OPENSTUDIO_TOKEN`, or the generated `.openstudio/token` |
+| Your theme collection and uploaded fonts | In each browser. A chart file carries a snapshot of its own theme, so the chart looks the same for everyone |
+| A remembered assistant key | In each browser, and sent only to the provider |
+
+Two people can't edit one chart at the same time: the second tab opens it as a viewer until the first leaves or the second presses **Take over**. There are no accounts or roles yet, so the token is the only thing between the internet and your charts.
+
+Planned for this same image, and not in it yet: accounts with sign-in in place of the shared token, themes and settings saved on the server so a desk shares one set, and assistant keys an administrator holds for everyone. An install you start now keeps its folder of charts when those arrive.
 
 ## Try it on this computer
 
