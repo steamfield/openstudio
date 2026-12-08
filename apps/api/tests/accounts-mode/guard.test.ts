@@ -1,0 +1,242 @@
+/** Exercises accounts authentication through the assembled app and real session services. */
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { createAgentToken } from '../../src/accounts/agent-tokens';
+import { sessionCookieName } from '../../src/accounts/auth';
+import { removeMember } from '../../src/accounts/users';
+import { createApp } from '../../src/app';
+import { ErrorEnvelope, errorTable } from '../../src/errors';
+import { createLogger } from '../../src/logging';
+import { accountsDeps, addMember, type Browser, setUp, signIn } from '../helpers/accounts';
+
+let currentTime = Date.now() - 301_000;
+const deps = accountsDeps({ now: () => currentTime });
+currentTime = Date.now();
+const records: Record<string, unknown>[] = [];
+const app = createApp({
+  mode: 'accounts',
+  accounts: deps,
+  site: deps.site,
+  token: 'old-shared-token',
+  folder: '/charts',
+  version: 'test',
+  store: createMemoryStore(),
+  assets: { embedded: new Map([['/index.html', new TextEncoder().encode('<head></head>')]]) },
+  logger: createLogger('info', {
+    write: (line: string) => {
+      records.push(JSON.parse(line));
+    },
+  }),
+  mcp: { origin: deps.site.origin, now: deps.clock.now, newId: () => 'chart-new', render: null },
+});
+let browser: Browser;
+beforeAll(async () => {
+  await setUp(deps);
+  await addMember(deps, { name: 'Bea', email: 'bea@example.org' });
+  browser = await signIn(deps, 'bea@example.org');
+});
+afterAll(() => deps.db.close());
+
+/** Sends a request with the public transport headers and a deterministic request id. */
+function request(path: string, init: RequestInit = {}) {
+  const headers = new Headers({
+    host: deps.site.host,
+    origin: deps.site.origin,
+    'x-request-id': 'guard-test',
+  });
+  new Headers(init.headers).forEach((value, key) => {
+    headers.set(key, value);
+  });
+  return app.request(`${deps.site.origin}${path}`, { ...init, headers });
+}
+
+/** Checks the complete typed refusal, including its safe sentence and request id. */
+async function refusal(response: Response, code: 'signed_out' | 'csrf') {
+  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+    errorTable[code].status,
+    { error: { code, message: errorTable[code].message, requestId: 'guard-test' } },
+  ]);
+}
+
+test.each([
+  ['no cookie', {}],
+  ['garbage cookie', { cookie: '__Host-openstudio_session=garbage' }],
+  ['old shared token', { 'x-openstudio-token': 'old-shared-token' }],
+])('%s on the charts API is signed out', async (_label, headers) => {
+  await refusal(await request('/_studio/v1/charts', { headers }), 'signed_out');
+});
+
+test('two session cookies are refused even when both are valid', async () => {
+  const cookie = `${browser.cookie}; ${sessionCookieName(true)}=${browser.cookie.split(';')[0]?.split('=')[1]}`;
+  await refusal(await request('/_studio/v1/charts', { headers: { cookie } }), 'signed_out');
+});
+
+test('expired session is signed out', async () => {
+  const expired = await signIn(deps, browser.member.email);
+  deps.db
+    .prepare('UPDATE session SET expiresAt = ? WHERE id = ?')
+    .run(new Date(0).toISOString(), expired.sessionId);
+  await refusal(
+    await request('/_studio/v1/charts', {
+      headers: { cookie: expired.cookie.split('; ')[0] ?? '' },
+    }),
+    'signed_out',
+  );
+});
+
+test('removed member is signed out inside the signed-cookie cache window', async () => {
+  const member = await addMember(deps, { name: 'Removed', email: 'removed@example.org' });
+  const removed = await signIn(deps, member.email);
+  removeMember(deps.db, member.id, deps.sessions.accessChanged);
+  await refusal(
+    await request('/_studio/v1/charts', { headers: { cookie: removed.cookie } }),
+    'signed_out',
+  );
+});
+
+test.each([
+  ['stale', 'x'.repeat(43)],
+  ['missing', undefined],
+  ['different length', 'short'],
+])('%s CSRF on PUT is refused and logged', async (_label, token) => {
+  const headers = new Headers({ cookie: browser.cookie });
+  if (token !== undefined) headers.set('x-openstudio-token', token);
+  await refusal(await request('/_studio/v1/presence', { method: 'PUT', headers }), 'csrf');
+  expect(records.filter((r) => r.msg === 'request' && r.status === 403).at(-1)).toEqual({
+    level: 'info',
+    time: expect.any(String),
+    msg: 'request',
+    requestId: 'guard-test',
+    method: 'PUT',
+    route: '(unmatched)',
+    status: 403,
+    code: 'csrf',
+    durationMs: expect.any(Number),
+  });
+});
+
+test('DELETE also requires CSRF', async () => {
+  await refusal(
+    await request('/_studio/v1/charts/chart-1?at=1000', {
+      method: 'DELETE',
+      headers: { cookie: browser.cookie },
+    }),
+    'csrf',
+  );
+});
+
+test.each(['GET', 'HEAD'])('%s without CSRF reads the library', async (method) => {
+  const response = await request('/_studio/v1/charts', {
+    method,
+    headers: { cookie: browser.cookie },
+  });
+  const body = method === 'HEAD' ? await response.text() : await response.json();
+  expect([response.status, body]).toEqual([
+    200,
+    method === 'HEAD' ? '' : { charts: [], misnamed: [] },
+  ]);
+});
+
+test('wrong Origin on PUT is the existing empty 403', async () => {
+  const response = await request('/_studio/v1/presence', {
+    method: 'PUT',
+    headers: {
+      cookie: browser.cookie,
+      origin: 'https://evil.example',
+      'x-openstudio-token': browser.csrf,
+    },
+  });
+  expect([response.status, await response.text()]).toEqual([403, '']);
+});
+
+test('foreign Host retains the existing 421 response', async () => {
+  const response = await request('/_studio/v1/charts', { headers: { host: 'evil.example' } });
+  expect([response.status, await response.text()]).toEqual([
+    421,
+    '<!doctype html><html lang="en"><title>OpenStudio</title><p>This OpenStudio is set up for https://studio.example.org, and the request asked for evil.example.</p></html>',
+  ]);
+});
+
+test('member request passes the guard to the admin route scaffold', async () => {
+  const response = await request('/_studio/v1/admin/members', {
+    headers: { cookie: browser.cookie },
+  });
+  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+    404,
+    { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
+  ]);
+});
+
+test.each([
+  'missing',
+  'bad',
+  'expired',
+  'other scheme',
+  'session cookie',
+  'shared bearer',
+])('MCP refuses %s credentials', async (kind) => {
+  const headers = new Headers({ 'content-type': 'application/json' });
+  if (kind === 'bad') headers.set('authorization', 'Bearer wrong');
+  if (kind === 'other scheme') headers.set('authorization', 'Basic nonsense');
+  if (kind === 'session cookie') headers.set('cookie', browser.cookie);
+  if (kind === 'shared bearer') headers.set('authorization', 'Bearer old-shared-token');
+  if (kind === 'expired') {
+    const issued = createAgentToken(
+      deps.db,
+      { userId: browser.member.id, name: 'expired', expiresAt: 1 },
+      deps.clock,
+    );
+    headers.set('authorization', `Bearer ${issued.token}`);
+  }
+  await refusal(await request('/mcp', { method: 'POST', headers, body: '{}' }), 'signed_out');
+});
+
+test('MCP with a valid agent bearer runs tools/list', async () => {
+  const issued = createAgentToken(
+    deps.db,
+    { userId: browser.member.id, name: 'agent', expiresAt: null },
+    deps.clock,
+  );
+  const response = await request('/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${issued.token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  const body = await response.json();
+  expect([
+    response.status,
+    body.jsonrpc,
+    body.id,
+    body.result.tools.map((tool: { name: string }) => tool.name),
+  ]).toEqual([
+    200,
+    '2.0',
+    1,
+    [
+      'list_chart_types',
+      'list_charts',
+      'read_chart',
+      'create_chart',
+      'change_chart',
+      'replace_data',
+      'list_operations',
+      'compute_rows',
+      'check_chart',
+      'render_chart',
+    ],
+  ]);
+});
+
+test('repeated bad API tokens never lock an address out', async () => {
+  for (let i = 0; i < 12; i++)
+    await refusal(
+      await request('/_studio/v1/charts', { headers: { 'x-openstudio-token': 'bad' } }),
+      'signed_out',
+    );
+  const response = await request('/_studio/v1/charts', { headers: { cookie: browser.cookie } });
+  expect([response.status, await response.json()]).toEqual([200, { charts: [], misnamed: [] }]);
+});

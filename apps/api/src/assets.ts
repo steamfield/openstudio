@@ -7,11 +7,13 @@ import { type Context, Hono, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { getMimeType } from 'hono/utils/mime';
 
+/** The editor files, embedded bundle or development server to serve. */
 export type AssetSource =
   | { dir: string }
   | { devProxy: string }
   | { embedded: ReadonlyMap<string, Uint8Array<ArrayBuffer>> };
 
+/** Encodes server settings in the editor page metadata. */
 export function serverTagHtml(tag: ServerTag): string {
   const content = JSON.stringify(tag).replace(/[&<>"']/g, (char) => {
     const entities: Record<string, string> = {
@@ -77,13 +79,20 @@ async function safeFile(root: string, path: string): Promise<string | undefined>
   }
 }
 
-export function assetRoutes(options: AssetSource, tag: ServerTag): Hono {
+/** Builds asset routes, resolving dynamic server settings for each request.
+ * @throws Filesystem or proxy errors when the asset source cannot be read.
+ */
+export function assetRoutes(
+  options: AssetSource,
+  tag: ServerTag | ((c: Context) => ServerTag),
+): Hono {
   const app = new Hono();
   const root = 'dir' in options ? realpathSync(options.dir) : undefined;
   app.all('*', async (c, next) => {
     if (c.req.path === '/_studio' || c.req.path.startsWith('/_studio/')) return next();
+    const requestTag = typeof tag === 'function' ? tag(c) : tag;
     if ('devProxy' in options) {
-      return proxy(c.req.raw, options.devProxy, tag);
+      return proxy(c.req.raw, options.devProxy, requestTag);
     }
     const read = async (path: string) => {
       if ('embedded' in options) return options.embedded.get(path);
@@ -91,7 +100,7 @@ export function assetRoutes(options: AssetSource, tag: ServerTag): Hono {
       const file = await safeFile(root, path);
       return file === undefined ? undefined : readFile(file);
     };
-    return serveFile(c, next, read, tag);
+    return serveFile(c, next, read, requestTag);
   });
   return app;
 }

@@ -1,4 +1,4 @@
-/** Open events streams by member, so removing a member or changing their access ends their streams. */
+/** Tracks open events streams by member so access changes end their streams. */
 
 /** The events streams the server holds open in accounts mode. */
 export interface StreamRegistry {
@@ -8,7 +8,23 @@ export interface StreamRegistry {
   closeMember(userId: string): void;
 }
 
-/** Creates an empty registry. Implemented by phase 2 lane a. */
+/** Creates an empty registry, retaining each registration until it closes. */
 export function createStreamRegistry(): StreamRegistry {
-  throw new Error('createStreamRegistry is not implemented yet (phase 2 lane a).');
+  const members = new Map<string, Set<() => void>>();
+  return {
+    register(userId, _sessionId, abort) {
+      const streams = members.get(userId) ?? new Set<() => void>();
+      members.set(userId, streams);
+      streams.add(abort);
+      return () => {
+        streams.delete(abort);
+        if (streams.size === 0) members.delete(userId);
+      };
+    },
+    closeMember(userId) {
+      const streams = members.get(userId);
+      members.delete(userId);
+      for (const abort of streams ?? []) abort();
+    },
+  };
 }
