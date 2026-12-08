@@ -406,7 +406,7 @@ Phase 4 scaffold (lanes start from it; it is written by me, not a lane):
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/pages/, apps/api/src/accounts/setup.ts (the SetupCodeError message only), apps/api/tests/pages/, e2e/account-pages.spec.ts | contracts, apps/web/src/styles/tokens.css, apps/web/src/shared/Brand.tsx | | gpt-6.1-sol | merged | foreman/rfc12-4a | page tests and the account-pages spec pass |
 | b | M | apps/web/src/admin/ | contracts, apps/web/src/library/library-list.ts | | gpt-6.1-sol | merged | foreman/rfc12-4b | admin browser tests pass |
-| c | M | apps/web/src/library/account-menu/, e2e/account-menu.spec.ts | contracts, apps/web/src/ui/CodeBlock.tsx | | gpt-6.1-sol | running | foreman/rfc12-4c | account menu browser tests and the account-menu spec pass |
+| c | M | apps/web/src/library/account-menu/, e2e/account-menu.spec.ts | contracts, apps/web/src/ui/CodeBlock.tsx | | gpt-6.1-sol | merged | foreman/rfc12-4c | account menu browser tests and the account-menu spec pass |
 
 Every lane's brief: copy marked **(unconfirmed)** is not in the approved renders; I replace it from the board files before dispatch. Every other quoted string is the board's and is used exactly.
 
@@ -1030,7 +1030,7 @@ Phase 7 scaffold (lanes start from it):
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/backup.ts, apps/api/src/backup-command.ts, apps/api/src/file-store/file-store.ts, apps/api/src/routes/backups.ts, apps/api/src/accounts/guard.ts, apps/api/src/main.ts, apps/api/tests/backup/, apps/api/tests/docker/backup.test.ts, apps/api/tests/release/backup.test.ts | contracts, apps/api/src/file-store/io.ts, apps/api/tests/file-store/fs-seam.ts | | gpt-6.1-sol | merged | foreman/rfc12-7a | backup tests pass |
 | b | M | apps/api/src/system.ts, apps/api/src/routes/system.ts, apps/api/tests/system/, apps/api/tests/docker/accounts.test.ts, .github/workflows/docker.yml | contracts, apps/api/src/routes/admin.ts, apps/api/tests/docker/public.test.ts | | gpt-6.1-sol | merged | foreman/rfc12-7b | system tests pass |
-| c | M | apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/docs/configuration/troubleshooting.mdx, docs/agents.md, docs/local-mode.md, docs/testing.md, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts | contracts, apps/api/tests/publish-config.test.ts | | gpt-6.1-terra | pending | foreman/self-hosted-7c | docs checks pass |
+| c | M | apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/docs/configuration/troubleshooting.mdx, docs/agents.md, docs/local-mode.md, docs/testing.md, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts | contracts, apps/api/tests/publish-config.test.ts | | gpt-6.1-terra | running | foreman/rfc12-7c | docs checks pass |
 
 #### Lane a brief
 
