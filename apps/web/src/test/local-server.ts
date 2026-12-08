@@ -4,13 +4,36 @@ import type { ServerTag } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import { onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+import type { ProviderRequest, ProviderResponse } from './fake-provider';
 import type { Accounts, AddedMember, LinkFields } from './local-server-process';
+
+/** Options for the spawned accounts process and external provider fake. */
+export interface AccountsOptions {
+  as?: 'admin' | 'member';
+  provider?: true;
+  publicUrl?: 'localhost';
+  env?: Record<string, string>;
+}
+/** Historical usage addressed by fixture member email. */
+export interface UsageSeed {
+  email: string;
+  provider: string;
+  model: string;
+  weeksAgo: number;
+  inputTokens: number;
+  outputTokens: number;
+}
 
 type LocalTag = ServerTag & { port: number };
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    accountsStart(): Promise<{ key: string; accounts?: Accounts }>;
+    accountsStart(
+      options?: Omit<AccountsOptions, 'as'>,
+    ): Promise<{ key: string; accounts?: Accounts }>;
+    providerQueue(key: string, path: string, response: ProviderResponse): Promise<void>;
+    providerRequests(key: string): Promise<ProviderRequest[]>;
+    accountsSeedUsage(key: string, entries: UsageSeed[]): Promise<void>;
     accountsRequest(
       key: string,
       email: string,
@@ -39,7 +62,7 @@ declare module 'vitest/browser' {
     localStart(): Promise<LocalTag>;
     localDispose(token: string): Promise<void>;
     localStop(token: string): Promise<void>;
-    localRestart(token: string): Promise<void>;
+    localRestart(token: string, env?: Record<string, string>): Promise<void>;
     localBlockWrites(token: string, blocked: boolean): Promise<void>;
     localRead(token: string, path: string): Promise<string>;
     localWrite(token: string, path: string, text: string): Promise<void>;
@@ -85,8 +108,8 @@ export async function localServer() {
 /** Starts an accounts server as Ada or Bea and routes page-tag refreshes within this test iframe.
  * @throws Command, HTTP or network errors when startup, sign-in or a helper request fails.
  */
-export async function accountsServer(options: { as?: 'admin' | 'member' } = {}) {
-  const { key, accounts } = await commands.accountsStart();
+export async function accountsServer(options: AccountsOptions = {}) {
+  const { key, accounts } = await commands.accountsStart(options);
   const meta = document.createElement('meta');
   const originalFetch = globalThis.fetch;
   onTestFinished(async () => {
@@ -95,7 +118,7 @@ export async function accountsServer(options: { as?: 'admin' | 'member' } = {}) 
     await commands.localDispose(key);
   });
   if (!accounts) throw new Error('The accounts server did not return member credentials.');
-  const tag = await commands.accountsSignIn(key, accounts[options.as ?? 'admin'].email);
+  let tag = await commands.accountsSignIn(key, accounts[options.as ?? 'admin'].email);
   meta.name = 'openstudio-server';
   meta.content = JSON.stringify(tag);
   document.head.append(meta);
@@ -109,6 +132,17 @@ export async function accountsServer(options: { as?: 'admin' | 'member' } = {}) 
   return {
     key,
     accounts,
+    provider: {
+      queue: (path: string, response: ProviderResponse) =>
+        commands.providerQueue(key, path, response),
+      requests: () => commands.providerRequests(key),
+    },
+    seedUsage: (entries: UsageSeed[]) => commands.accountsSeedUsage(key, entries),
+    async restart(restartOptions: { env?: Record<string, string> } = {}) {
+      await commands.localRestart(key, restartOptions.env);
+      tag = await commands.accountsSignIn(key, accounts[options.as ?? 'admin'].email);
+      meta.content = JSON.stringify(tag);
+    },
     ...tag,
     as: (email: string) => ({
       request: (path: string, init: RequestInit = {}) =>

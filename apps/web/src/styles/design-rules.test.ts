@@ -123,6 +123,8 @@ const rules: Rule[] = [
       // The iframe snippet is text for the author's page, not a style prop (RFC 11).
       'packages/core/src/embed-folder.ts',
       'apps/web/src/ui/ColorField.tsx',
+      // The meter's fill is a share computed at runtime.
+      'apps/web/src/ui/Meter.tsx',
       'apps/web/src/editor/Canvas.tsx',
       // Palette strips read authored range or theme colors at runtime.
       'apps/web/src/ui/PalettePicker.tsx',

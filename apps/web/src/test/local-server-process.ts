@@ -58,6 +58,7 @@ export interface LocalServer extends ServerTag {
    */
   signIn(email: string): Promise<AccountSession>;
   origin: string;
+  publicOrigin: string;
   port: number;
   /** Stops the process while keeping its folder for a restart.
    * @throws Process errors when the child cannot be stopped.
@@ -66,7 +67,7 @@ export interface LocalServer extends ServerTag {
   /** Restarts on the same port with the same credentials.
    * @throws Process, filesystem or HTTP errors when startup fails.
    */
-  restart(options?: { folder?: string }): Promise<void>;
+  restart(options?: { folder?: string; env?: Record<string, string> }): Promise<void>;
   /** Stops the process and removes the owned temporary folder.
    * @throws Process or filesystem errors when cleanup fails.
    */
@@ -78,7 +79,13 @@ export interface LocalServer extends ServerTag {
  */
 export async function startLocalServer(
   devProxy?: string,
-  options: { assets?: string; entry?: string; accounts?: true } = {},
+  options: {
+    assets?: string;
+    entry?: string;
+    accounts?: true;
+    env?: Record<string, string>;
+    publicUrl?: 'localhost';
+  } = {},
 ): Promise<LocalServer> {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
   const accounts = options.accounts
@@ -92,6 +99,7 @@ export async function startLocalServer(
   );
   const secret = randomBytes(32).toString('hex');
   let activeFolder = folder;
+  let spawnEnv = options.env ?? {};
   let child: ChildProcess | undefined;
   let exited: Promise<void> | undefined;
   let output = '';
@@ -123,6 +131,7 @@ export async function startLocalServer(
       env.OPENSTUDIO_SECRET = secret;
       delete env.OPENSTUDIO_TOKEN;
     }
+    Object.assign(env, spawnEnv);
     child = spawn(
       'bun',
       [
@@ -132,7 +141,7 @@ export async function startLocalServer(
         '--port',
         String(port),
         '--no-open',
-        ...(accounts ? ['--public-url', `http://127.0.0.1:${port}`] : []),
+        ...(accounts ? ['--public-url', `http://${options.publicUrl ?? '127.0.0.1'}:${port}`] : []),
         ...(devProxy ? ['--dev-proxy', devProxy] : []),
       ],
       {
@@ -197,7 +206,8 @@ export async function startLocalServer(
     port = await freePort();
     const version = await start();
     const origin = `http://127.0.0.1:${port}`;
-    if (accounts) await setUpAccounts(origin, folder, accounts);
+    const publicOrigin = `http://${options.publicUrl ?? '127.0.0.1'}:${port}`;
+    if (accounts) await setUpAccounts(origin, folder, accounts, publicOrigin);
     const token = accounts
       ? randomBytes(24).toString('hex')
       : (await readFile(join(folder, '.openstudio/token'), 'utf8')).trim();
@@ -207,18 +217,20 @@ export async function startLocalServer(
       async signIn(email) {
         const credentials = accountMembers.get(email);
         if (!credentials) throw new Error(`No fixture member has email ${email}.`);
-        const response = await accountForm(origin, '/sign-in', credentials);
+        const response = await accountForm(origin, '/sign-in', credentials, publicOrigin);
         return sessionFromCookies(origin, response.headers.getSetCookie());
       },
       folder,
       port,
       token,
       version,
-      origin: `http://127.0.0.1:${port}`,
+      origin,
+      publicOrigin,
       stop,
       async restart(options = {}) {
         await stop();
         activeFolder = options.folder ?? activeFolder;
+        spawnEnv = { ...spawnEnv, ...options.env };
         try {
           await startAttempt();
         } catch (error) {
@@ -247,10 +259,15 @@ export async function startLocalServer(
 /** Submits a real account form without following the session-setting redirect.
  * @throws HTTP or network errors when the form is refused.
  */
-async function accountForm(origin: string, path: string, fields: Record<string, string>) {
+async function accountForm(
+  origin: string,
+  path: string,
+  fields: Record<string, string>,
+  publicOrigin = origin,
+) {
   const response = await fetch(`${origin}${path}`, {
     method: 'POST',
-    headers: { origin },
+    headers: { origin: publicOrigin },
     body: new URLSearchParams(fields),
     redirect: 'manual',
   });
@@ -278,19 +295,29 @@ async function sessionFromCookies(origin: string, cookies: string[]): Promise<Ac
 /** Creates Ada's workspace and accepts Ada's invite as Bea, then ends the bootstrap sessions.
  * @throws Filesystem, network or HTTP errors when setup or invite acceptance fails.
  */
-async function setUpAccounts(origin: string, folder: string, accounts: Accounts) {
+async function setUpAccounts(
+  origin: string,
+  folder: string,
+  accounts: Accounts,
+  publicOrigin: string,
+) {
   const code = (await readFile(join(folder, '.openstudio/setup-code'), 'utf8')).trim();
-  const setup = await accountForm(origin, '/setup', {
-    code,
-    name: 'Ada',
-    workspace: 'Metro Desk',
-    ...accounts.admin,
-  });
+  const setup = await accountForm(
+    origin,
+    '/setup',
+    {
+      code,
+      name: 'Ada',
+      workspace: 'Metro Desk',
+      ...accounts.admin,
+    },
+    publicOrigin,
+  );
   const admin = await sessionFromCookies(origin, setup.headers.getSetCookie());
   const invite = await fetch(`${origin}/_studio/v1/admin/invites`, {
     method: 'POST',
     headers: {
-      origin,
+      origin: publicOrigin,
       cookie: admin.cookie,
       'X-OpenStudio-Token': admin.csrf,
       'Content-Type': 'application/json',
@@ -300,10 +327,15 @@ async function setUpAccounts(origin: string, folder: string, accounts: Accounts)
   if (invite.status !== 201)
     throw new Error(`Invite returned ${invite.status}: ${await invite.text()}`);
   const { url }: { url: string } = await invite.json();
-  const accepted = await accountForm(origin, new URL(url).pathname, {
-    name: 'Bea',
-    password: accounts.member.password,
-  });
+  const accepted = await accountForm(
+    origin,
+    new URL(url).pathname,
+    {
+      name: 'Bea',
+      password: accounts.member.password,
+    },
+    publicOrigin,
+  );
   for (const cookie of [
     admin.cookie,
     accepted.headers
@@ -313,7 +345,7 @@ async function setUpAccounts(origin: string, folder: string, accounts: Accounts)
   ]) {
     const response = await fetch(`${origin}/sign-out`, {
       method: 'POST',
-      headers: { origin, cookie },
+      headers: { origin: publicOrigin, cookie },
       redirect: 'manual',
     });
     if (response.status !== 303) throw new Error(`Bootstrap sign-out returned ${response.status}.`);
@@ -322,15 +354,17 @@ async function setUpAccounts(origin: string, folder: string, accounts: Accounts)
 
 /** Posts an invite or reset form and ends its issued session without changing the browser's jar.
  * @throws Network or HTTP errors when the request or session cleanup fails.
- * @throws Error when the link is outside this server's invite and reset routes.
+ * @throws Error when the public URL differs from the fetch origin, or the link is outside this server's invite and reset routes.
  */
 export async function useAccountLink(server: LocalServer, url: string, fields: LinkFields) {
+  if (server.publicOrigin !== server.origin)
+    throw new Error('useLink needs the default public URL.');
   const link = new URL(url);
   if (link.origin !== server.origin || !/^\/(invite|reset)\/[A-Za-z0-9_-]+$/.test(link.pathname))
     throw new Error('Account links must belong to this server.');
   const response = await fetch(link, {
     method: 'POST',
-    headers: { origin: server.origin },
+    headers: { origin: server.publicOrigin },
     body: new URLSearchParams({ ...fields }),
     redirect: 'manual',
   });
@@ -339,7 +373,7 @@ export async function useAccountLink(server: LocalServer, url: string, fields: L
     const signedOut = await fetch(`${server.origin}/sign-out`, {
       method: 'POST',
       headers: {
-        origin: server.origin,
+        origin: server.publicOrigin,
         cookie: cookies.map((line) => line.split(';')[0]).join('; '),
       },
       redirect: 'manual',
@@ -359,7 +393,7 @@ export async function addAccountMember(server: LocalServer, member: AddedMember)
     const response = await fetch(`${server.origin}/_studio/v1/admin/invites`, {
       method: 'POST',
       headers: {
-        origin: server.origin,
+        origin: server.publicOrigin,
         cookie: admin.cookie,
         'X-OpenStudio-Token': admin.csrf,
         'Content-Type': 'application/json',
@@ -376,17 +410,17 @@ export async function addAccountMember(server: LocalServer, member: AddedMember)
     server.accountMembers.set(member.email, credentials);
     return credentials;
   } finally {
-    await endAccountSession(server.origin, admin.cookie);
+    await endAccountSession(server.origin, admin.cookie, server.publicOrigin);
   }
 }
 
 /** Ends a helper-owned session after an invite operation.
  * @throws Network or HTTP errors when sign-out fails.
  */
-async function endAccountSession(origin: string, cookie: string) {
+async function endAccountSession(origin: string, cookie: string, publicOrigin: string) {
   const response = await fetch(`${origin}/sign-out`, {
     method: 'POST',
-    headers: { origin, cookie },
+    headers: { origin: publicOrigin, cookie },
     redirect: 'manual',
   });
   if (response.status !== 303)
