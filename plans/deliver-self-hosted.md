@@ -1573,7 +1573,7 @@ Demo: in the web suite, a spawned accounts server with the fake provider. Ada op
 Depends on: phase 4, phase 7, phase 8, phase 10
 
 The scaffold builds on phase 5's scaffold (b1b04ac0: `accountsRequest`, `accountsMcp`, `accountMembers`, and `accountsServer().as(email)`) and on 10a's changes to `local-server-commands.ts` and `local-server-process.ts`. Phase 11 starts from this scaffold's commit. Phase 5's scaffold is merged (c3c61ccc), so phase 9 needs it but not phase 5's lanes.
-Scaffold: (to be written; spec below)
+Scaffold: 1a4ade11 (merged as 981e6b79)
 
 Decisions 2026-12-08 (orchestrator, on this draft):
 - Three lanes: a System page, the disk banner and the account menu's usage section; b Assistant settings; c Assistant usage and limits. As one lane the Assistant page would be L.
@@ -1591,7 +1591,7 @@ Decisions 2026-12-08 (orchestrator, on this draft):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/admin/system/, apps/web/src/library/account-menu/AssistantUsage.tsx, apps/web/src/library/account-menu/assistant-usage.browser.test.tsx | contracts, apps/web/src/admin/member-times.ts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/system.ts, apps/api/src/routes/backups.ts, apps/api/src/schemas/system.ts, apps/api/src/backup.ts | | gpt-6.1-sol | pending | foreman/rfc12-9a | System page, banner and menu usage browser tests pass |
+| a | M | apps/web/src/admin/system/, apps/web/src/library/account-menu/AssistantUsage.tsx, apps/web/src/library/account-menu/assistant-usage.browser.test.tsx | contracts, apps/web/src/admin/member-times.ts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/system.ts, apps/api/src/routes/backups.ts, apps/api/src/schemas/system.ts, apps/api/src/backup.ts | | gpt-6.1-sol | running | foreman/rfc12-9a | System page, banner and menu usage browser tests pass |
 | b | M (upper end) | apps/web/src/admin/assistant/settings/ | contracts, apps/web/src/assistant/model-groups.ts, apps/web/src/admin/member-times.ts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/assistant-settings.ts, apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/schemas/assistant.ts, packages/assistant/src/adapters/openai-chat.ts | | gpt-6.1-sol | pending | foreman/rfc12-9b | Assistant settings browser tests pass |
 | c | M | apps/web/src/admin/assistant/usage/ | contracts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/assistant-usage.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/assistant-proxy/settings.ts, apps/api/src/schemas/assistant.ts | | gpt-6.1-sol | pending | foreman/rfc12-9c | Assistant usage browser tests pass |
 
@@ -2388,3 +2388,4 @@ Why the files beyond the plan's first cut:
 - 2026-12-08: phase 7 review fixes merged (47c8059b). `VACUUM INTO` maps `SQLITE_FULL` to the full-store refusal; copies stream instead of buffering whole files.
 - 2026-12-08: phase 10 review: one block, four follow-ups, all taken in one fix lane (rfc12-10fix): the server wording in the Layout tab's missing-theme notice and the import dialog gets tests; font upload words its failures for the server; the browser-themes offer stays when nothing reached the server, agrees in number and counts only themes not already there; a folder change while editing themes reads as the folder-change refusal, not a timeout. Checked and kept: the settle key is per host (port included), the offer's IndexedDB connection closes on `versionchange`, and a tagged page's fallback opens browser themes.
 - 2026-12-08: lane 5b merged (042956ee). The orchestrator moved the row's on-disk caption into `rowEditedLabel` instead of a string replace in both rows. Its one surviving mutation (the generic conflict title) waits on landing test L4.
+- 2026-12-08: phase 9 scaffold merged (981e6b79). The scaffold writes no product code under `apps/api/src`; the disk shim swaps only `system.ts`'s `node:fs/promises` import in a spawned test server. The scaffold's helper files run past the size guide (`local-server-commands.ts` 544 lines, `local-server-process.ts` 428): logged as a follow-up.
