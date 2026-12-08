@@ -137,7 +137,7 @@ Flags take precedence over the corresponding server variables. An empty variable
 | Variable | Effect |
 | --- | --- |
 | `OPENSTUDIO_PUBLIC_URL` | Public HTTP or HTTPS origin, with no path, credentials, query or fragment. Enables token mode. |
-| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, replacing `<OPENSTUDIO_TOKEN>` with your token. If unset, the folder token is used or generated. |
+| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
 | `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
 | `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.1`. |

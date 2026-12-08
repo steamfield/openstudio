@@ -760,23 +760,16 @@ describe('the whole site', () => {
 });
 
 describe('Run OpenStudio release claims', () => {
-  it('names no unpublished distribution outside the plan-26 note', () => {
+  it('names no unpublished distribution', () => {
     const sections = docsAreas.find((area) => area.id === 'run')?.sections.map(({ id }) => id);
     if (!sections?.length) throw new Error('Run OpenStudio has no sections');
     const files = htmlFiles('dist').filter((file) =>
       sections.some((section) => file.startsWith(`docs/${section}/`)),
     );
-    const marker =
-      "OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show docker pull instead.";
     const problems = files.flatMap((file) => {
       const doc = page('dist', file);
-      // GitHub [!NOTE] alerts build as aside.callout-note, with a separate title.
-      // Only the note carrying the complete marker may mention future distributions.
-      for (const note of doc.querySelectorAll('aside.callout-note')) {
-        const paragraphs = [...note.querySelectorAll('p:not(.callout-title)')];
-        if (paragraphs.some((paragraph) => textOf(paragraph) === marker)) note.remove();
-      }
-      return ['@opendata-ai/openstudio', 'ghcr.io/', 'install.sh']
+      // The image is published (plan 26); the npm package and the installer are not.
+      return ['@opendata-ai/openstudio', 'install.sh']
         .filter((name) => doc.documentElement.outerHTML.includes(name))
         .map((name) => `${file}: ${name}`);
     });
