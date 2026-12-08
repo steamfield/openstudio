@@ -79,6 +79,7 @@ async function importSelectedFiles(
     restored.imported.length,
     restored.copied,
     restored.identical,
+    location,
   );
 }
 

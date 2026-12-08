@@ -1,3 +1,4 @@
+/** Selects chart themes and reports the active library default. */
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { chartOf } from '@openstudio/core/spec-kind';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
@@ -7,9 +8,10 @@ import { ThemeNotAllowedError } from '@openstudio/library/theme-errors';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { type JSX, useEffect, useState } from 'react';
 import { chartHash, themesHash } from '../../../app/routes';
-import { useThemeStore } from '../../../app/StoreProvider';
+import { useChartStore, useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ImportThemeDialog } from '../../../theme-editor/ImportThemeDialog';
+import { themeFailure } from '../../../theme-editor/theme-failure';
 import { onThemeChange } from '../../../themes/theme-events';
 import {
   type ListedTheme,
@@ -17,6 +19,7 @@ import {
   setDefaultTheme,
   type ThemeListing,
 } from '../../../themes/theme-library';
+import { themeWords } from '../../../themes/theme-words';
 import { Button, ColorChips, GridList, Notice, Section } from '../../../ui';
 
 interface LoadedThemes {
@@ -47,6 +50,8 @@ const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
 /** The chart's theme snapshot, the themes this browser offers, and their standing conditions. */
 export function ThemeSection(): JSX.Element {
   const { themes, themesUnavailableReason } = useThemeStore();
+  const { location: chartLocation } = useChartStore();
+  const words = themeWords(chartLocation);
   const { state, spec, apply, chartId } = useEditor();
   const project = state.history.present;
   const ref = chartTheme(project).ref;
@@ -93,10 +98,9 @@ export function ThemeSection(): JSX.Element {
     try {
       await setDefaultTheme(themes, id);
     } catch (cause) {
-      if (cause instanceof StoreFullError) {
-        setSaveError(
-          'The theme was not saved. This browser is out of space; delete charts or themes.',
-        );
+      if (chartLocation.kind === 'server') setSaveError(themeFailure(cause, chartLocation));
+      else if (cause instanceof StoreFullError) {
+        setSaveError(words.full);
       } else if (cause instanceof ThemeNotAllowedError) {
         setSaveError(cause.message);
       } else {
@@ -143,15 +147,21 @@ export function ThemeSection(): JSX.Element {
         <Notice
           isLive={false}
           tone="warning"
-          title="Theme not in this browser"
+          title={words.missingTitle}
           actions={<Button onPress={() => setImportOpen(true)}>Import theme</Button>}
         >
-          This chart uses “{ref.name}”, which is not in this browser. It keeps its look. Import the
-          theme or choose another to change it.
+          {words.missingChart(ref.name)}
         </Notice>
       )}
       {loaded?.listing.failed && (
-        <Notice isLive={false} title="Themes could not be loaded. Reload the page to try again." />
+        <Notice
+          isLive={false}
+          title={
+            chartLocation.kind === 'server'
+              ? words.unavailable
+              : 'Themes could not be loaded. Reload the page to try again.'
+          }
+        />
       )}
       {themesUnavailableReason !== null && (
         <Notice isLive={false} title={themesUnavailableReason} />

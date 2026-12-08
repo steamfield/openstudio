@@ -1,3 +1,4 @@
+/** Edits themes and manages the library default through the active theme store. */
 import { themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
@@ -34,8 +35,10 @@ import {
   type ThemeAssetFont,
   type ThemeListing,
 } from '../themes/theme-library';
+import { themeWords } from '../themes/theme-words';
 import { Badge, Button, Checkbox, Dialog, Field, Menu, Notice, Segmented, TextField } from '../ui';
 import { ApplyAllDialog } from './ApplyAllDialog';
+import { BrowserThemesOffer } from './BrowserThemesOffer';
 import { DeleteThemeDialog } from './DeleteThemeDialog';
 import { ImportThemeDialog } from './ImportThemeDialog';
 import { BrandSection } from './sections/BrandSection';
@@ -50,9 +53,11 @@ import { themeFailure } from './theme-failure';
 import { useThemeDraft } from './useThemeDraft';
 
 const EMPTY_FONTS: ThemeAssetFont[] = [];
+/** Displays the theme library, draft and preview. */
 export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) {
   const { themes: store, themesUnavailableReason } = useThemeStore();
   const { store: charts, location: chartLocation } = useChartStore();
+  const words = themeWords(chartLocation);
   const [uploadingFonts, setUploadingFonts] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const uploading = uploadingFonts || uploadingLogo;
@@ -115,9 +120,13 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       setDefaultId(await store.getDefaultId());
     } catch (cause) {
       console.error('Themes could not load their default.', cause);
-      setMessage('Themes could not be loaded. Reload the page to try again.');
+      setMessage(
+        chartLocation.kind === 'server'
+          ? themeFailure(cause, chartLocation)
+          : 'Themes could not be loaded. Reload the page to try again.',
+      );
     }
-  }, [store]);
+  }, [store, chartLocation]);
   const load = useCallback(
     /** keepEdits: an automatic reload of the open theme leaves edits made while it read. */
     async (themeId: string, { keepEdits = false } = {}) => {
@@ -153,10 +162,14 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         if (sequence !== loadSequence.current) return;
         console.error('Themes could not be loaded.', cause);
         if (changing) setState('failed');
-        setMessage('Themes could not be loaded. Reload the page to try again.');
+        setMessage(
+          chartLocation.kind === 'server'
+            ? themeFailure(cause, chartLocation)
+            : 'Themes could not be loaded. Reload the page to try again.',
+        );
       }
     },
-    [store, dirtyRef],
+    [store, dirtyRef, chartLocation],
   );
   useEffect(() => {
     void refresh();
@@ -239,14 +252,19 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         if (active) await load(themeId, { keepEdits: true });
       } catch (cause) {
         console.error('Themes could not be loaded.', cause);
-        if (active) setMessage('Themes could not be loaded. Reload the page to try again.');
+        if (active)
+          setMessage(
+            chartLocation.kind === 'server'
+              ? themeFailure(cause, chartLocation)
+              : 'Themes could not be loaded. Reload the page to try again.',
+          );
       }
     })();
     return () => {
       active = false;
       loadSequence.current++;
     };
-  }, [id, store, load]);
+  }, [id, store, load, chartLocation]);
   useEffect(
     () =>
       onThemeChange((event) => {
@@ -324,7 +342,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     try {
       await work();
     } catch (cause) {
-      setMessage(themeFailure(cause));
+      setMessage(themeFailure(cause, chartLocation));
       if (cause instanceof StaleThemeError) setConflict(cause.current ? 'changed' : 'deleted');
     } finally {
       setBusy(false);
@@ -430,7 +448,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     try {
       await deleteTheme(store, deletingMeta.id, deletingMeta.revision);
     } catch (cause) {
-      notice = themeFailure(cause);
+      notice = themeFailure(cause, chartLocation);
       setMessage(notice);
       setDeleting(false);
       if (cause instanceof StaleThemeError) {
@@ -558,6 +576,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           </Notice>
         </section>
       )}
+      <BrowserThemesOffer onCopied={refresh} />
       {(themesUnavailableReason || listing.failed || message) && (
         <section aria-label="Theme notices">
           {themesUnavailableReason && (
@@ -568,7 +587,12 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           {(listing.failed || message) && (
             <div className="px-4">
               <Notice
-                title={message ?? 'Themes could not be loaded. Reload the page to try again.'}
+                title={
+                  message ??
+                  (chartLocation.kind === 'server'
+                    ? words.unavailable
+                    : 'Themes could not be loaded. Reload the page to try again.')
+                }
                 tone="warning"
                 actions={
                   conflict && theme ? (
@@ -638,7 +662,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
               <p>Opening theme</p>
             ) : state === 'missing' ? (
               <Notice
-                title="This theme is not in this browser."
+                title={words.missing}
                 actions={<Button onPress={() => navigate()}>Open themes</Button>}
               />
             ) : state === 'unreadable' ? (
