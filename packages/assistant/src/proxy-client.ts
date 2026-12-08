@@ -24,58 +24,21 @@ import {
 } from './model-client';
 import { PROVIDERS } from './providers';
 import {
-  ORGANIZATION_PROVIDERS,
+  isOrganizationAssistant,
   type OrganizationAssistant,
-  type OrganizationModel,
   type OrganizationProvider,
   type ProxyTransport,
   readTurnFrames,
   type TurnBody,
 } from './proxy-wire';
 
-const OFF = 'The assistant is turned off on this server. Ask an admin to turn it on.';
+const OFF = 'The assistant is turned off for this workspace. Ask an admin to turn it on.';
 const UNREADABLE = "OpenStudio's server sent assistant settings it can't read. Reload the page.";
 const NETWORK = "OpenStudio's server is not answering. Try again in a minute.";
 const DROPPED = 'The connection to the server dropped.';
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isProvider(value: unknown): value is OrganizationProvider {
-  return ORGANIZATION_PROVIDERS.some((provider) => provider === value);
-}
-
-function finite(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-function isModel(value: unknown): value is OrganizationModel {
-  return (
-    object(value) &&
-    isProvider(value.provider) &&
-    typeof value.id === 'string' &&
-    typeof value.label === 'string' &&
-    object(value.pricing) &&
-    finite(value.pricing.input) &&
-    finite(value.pricing.output) &&
-    (value.contextLength === null || finite(value.contextLength))
-  );
-}
-
-function isConfig(value: unknown): value is OrganizationAssistant {
-  return (
-    object(value) &&
-    typeof value.enabled === 'boolean' &&
-    typeof value.sendRows === 'boolean' &&
-    typeof value.ownKeys === 'boolean' &&
-    Array.isArray(value.models) &&
-    value.models.every(isModel) &&
-    (value.defaultModel === null ||
-      (object(value.defaultModel) &&
-        isProvider(value.defaultModel.provider) &&
-        typeof value.defaultModel.id === 'string'))
-  );
 }
 
 function failure(
@@ -178,7 +141,7 @@ async function configuration(
     throw failure(provider, 'organization', UNREADABLE, undefined, cause);
   }
   signal.throwIfAborted();
-  if (!isConfig(value)) throw failure(provider, 'organization', UNREADABLE);
+  if (!isOrganizationAssistant(value)) throw failure(provider, 'organization', UNREADABLE);
   if (!value.enabled) throw failure(provider, 'organization', OFF);
   if (!value.models.some((model) => model.provider === provider))
     throw failure(

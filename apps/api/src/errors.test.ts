@@ -185,7 +185,7 @@ it.each([
       code: 'assistant_off',
       field: undefined,
       status: 409,
-      message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+      message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
     },
   ],
   [
@@ -203,8 +203,7 @@ it.each([
       code: 'over_limit',
       field: undefined,
       status: 429,
-      message:
-        "You've reached your weekly assistant limit of $25.50. It resets Monday at 00:00 UTC.",
+      message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
     },
   ],
   [
@@ -261,4 +260,26 @@ it.each([
   };
   expect(envelope(failure, 'assistant-request')).toEqual(body);
   expect(ErrorEnvelope.parse(body)).toEqual(body);
+});
+
+it('uses workspace off and weekly budget sentences in fallback envelopes', () => {
+  expect([
+    envelope(new AppError('assistant_off'), 'off'),
+    envelope(new AppError('over_limit'), 'limit'),
+  ]).toEqual([
+    {
+      error: {
+        code: 'assistant_off',
+        message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
+        requestId: 'off',
+      },
+    },
+    {
+      error: {
+        code: 'over_limit',
+        message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
+        requestId: 'limit',
+      },
+    },
+  ]);
 });

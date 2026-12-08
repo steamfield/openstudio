@@ -15,10 +15,13 @@ import { ThemeMetaSchema } from './schemas/themes';
 export const errorTable = {
   assistant_off: {
     status: 409,
-    message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+    message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
   },
   model_not_allowed: { status: 400, message: 'Choose a model offered by this server.' },
-  over_limit: { status: 429, message: "You've reached your weekly assistant limit." },
+  over_limit: {
+    status: 429,
+    message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
+  },
   too_many_turns: {
     status: 429,
     message: 'You have two answers running. Wait for one to finish.',

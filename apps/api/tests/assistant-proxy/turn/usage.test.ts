@@ -173,8 +173,7 @@ test('a turn under the limit may finish at $1.30, the next is refused, and Monda
     error: {
       code: 'over_limit',
       requestId: 'usage',
-      message:
-        "You've reached your weekly assistant limit of $1.00. It resets Monday at 00:00 UTC.",
+      message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
     },
   });
   now = nextMonday;
@@ -196,8 +195,7 @@ test('unlimited member override beats a zero default and deleting it restores th
     error: {
       code: 'over_limit',
       requestId: 'usage',
-      message:
-        "You've reached your weekly assistant limit of $0.00. It resets Monday at 00:00 UTC.",
+      message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
     },
   });
 });

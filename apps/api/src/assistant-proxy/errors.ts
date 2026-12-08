@@ -7,7 +7,9 @@ import { AppError } from '../errors';
 /** Refuses turns while the server assistant is unavailable by policy. */
 export class AssistantOffError extends Error {
   /** Creates a refusal with a sentence suitable for members. */
-  constructor(message = 'The assistant is turned off on this server. Ask an admin to turn it on.') {
+  constructor(
+    message = 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
+  ) {
     super(message);
     this.name = 'AssistantOffError';
   }
@@ -27,9 +29,7 @@ export class OverLimitError extends Error {
     readonly limitMicros: number,
     readonly resetsAt: number,
   ) {
-    super(
-      `You've reached your weekly assistant limit of $${(limitMicros / 1_000_000).toFixed(2)}. It resets Monday at 00:00 UTC.`,
-    );
+    super(`You've used this week's assistant budget. It resets Monday 00:00 UTC.`);
     this.name = 'OverLimitError';
   }
 }

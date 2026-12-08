@@ -12,7 +12,7 @@ import { createProxyClient } from './proxy-client';
 import { formatTurnFrame, type OrganizationAssistant, type ProxyTransport } from './proxy-wire';
 
 const signal = new AbortController().signal;
-const off = 'The assistant is turned off on this server. Ask an admin to turn it on.';
+const off = 'The assistant is turned off for this workspace. Ask an admin to turn it on.';
 const config: OrganizationAssistant = {
   enabled: true,
   sendRows: false,
@@ -253,8 +253,7 @@ it.each([
   const initial = project;
   const requests: unknown[] = [];
   const events: ReplyEvent[] = [];
-  const refusal =
-    "You've reached your weekly assistant limit of $5.00. It resets Monday at 00:00 UTC.";
+  const refusal = "You've used this week's assistant budget. It resets Monday 00:00 UTC.";
   const proxy = createProxyClient('openrouter', {
     ...configTransport(config),
     post: async (path, body) => {
