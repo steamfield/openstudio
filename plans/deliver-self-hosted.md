@@ -8,6 +8,8 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
+Progress: phase 1 of 9 tagged (`self-hosted-phase-1`, 2026-12-08); phase 2 next; phases 4 and 9 wait for board approval.
+
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
 ## Spec
@@ -68,6 +70,7 @@ The boundary plugin's `node:` list gains `accounts/setup.ts` in the scaffold. `b
 ### Phase 1: accounts kernel and the served client (MVP foundation)
 
 Scaffold: 6ce958e6add3fdcee87880b75659f064787d7723
+Tag: self-hosted-phase-1
 
 Demo: `bun test apps/api/tests/db apps/api/tests/accounts` green; `bun run test -- --project library packages/library/src/http-store.test.ts` shows 401, csrf and forbidden handling; in the web suite, a page tagged `mode: 'accounts'` opens the HTTP store with location `server` and never runs the browser migration or seeding.
 
@@ -400,6 +403,7 @@ Depends on: phase 4, phase 7, phase 8
 - 2026-12-08: boards drawn in https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ (six boards: the RFC's five plus `LibraryAccount`); sent to the user for approval.
 - 2026-12-08: lane 1/b merged after its lane review: `resolveAgentToken` returns null unless the stored role is `admin` or `member`; code, id and hash rules live once in `links.ts`.
 - 2026-12-08: lane 1/a merged after its lane review (2 block, 3 follow-up, all fixed by the lane): sign-in counts the attempt before the password verify and caps three concurrent checks per email; an empty setup code is refused and the code file is written by rename; every session check reads the database for the first cookie-cache window after start; a concurrent duplicate email maps to `EmailTakenError`; the workspace name is stored before the admin is created.
+- 2026-12-08: phase 1 tagged `self-hosted-phase-1` after the gate (lint, typecheck, site check, test:server 917 pass, test:e2e 175, site e2e, assemble-deploy, build:deploy, routes 49) and `rr vitest-ci` (six shards green). Handoff: the accounts kernel (Better Auth over migration 1, setup, members, sessions with per-session CSRF, backoff, invite and reset links, agent tokens) exists as library code with no HTTP surface; the served client knows `SignedOutError`, `ForbiddenError` and the `server` location; chart routes are member-aware (purge admin-only, `requireRevision`), presence is member-scoped. Nothing is reachable in accounts mode until phase 2 wires the guard, pages, routes and start-up.
 - 2026-12-08: phase 1 review (opus): 2 block, 3 follow-up. Fixed at landing: Better Auth runs with `transaction: false` through Kysely's `SqliteDialect` over our handle, because its `bun:sqlite` path held BEGIN across awaits on the connection our synchronous `inTransaction` shares (accepted cost: a failure between Better Auth's user and account inserts can leave a user with no password row; an admin removes and re-invites); presence `open` events reach only the tab owner's streams. Moved to phase 2: `codeForStatus` by explicit list (scaffold), enveloped 403s logged, two-member events stream test, member-scope envelope cases through `createApp` (lane a). Decided for phase 5: attribution stores ids and reads names on answer, instead of `renameMember` calling `accessChanged` (which phase 2 wires to closing event streams).
 
 ## Follow-ups
