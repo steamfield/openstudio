@@ -8,8 +8,9 @@
 import type { RegionNames } from '../enrich';
 
 /**
- * Each country keyed by its ISO numeric id, zero-padded as world-atlas writes it. world-atlas gives
- * Australia and the Ashmore and Cartier Islands the same id, 036, so one row names both.
+ * Each country keyed by its ISO numeric id, zero-padded as world-atlas writes it, or by the id in
+ * `ASSIGNED_WORLD_IDS` for the few the atlas leaves without one. world-atlas gives Australia and
+ * the Ashmore and Cartier Islands the same id, 036, so one row names both.
  */
 export const WORLD_NAMES: RegionNames = {
   '004': { name: 'Afghanistan', codes: ['004', 'AF', 'AFG'], aliases: [] },
@@ -437,4 +438,31 @@ export const WORLD_NAMES: RegionNames = {
   '882': { name: 'Samoa', codes: ['882', 'WS', 'WSM'], aliases: [] },
   '887': { name: 'Yemen', codes: ['887', 'YE', 'YEM'], aliases: [] },
   '894': { name: 'Zambia', codes: ['894', 'ZM', 'ZMB'], aliases: [] },
+  CYN: {
+    name: 'Northern Cyprus',
+    codes: ['CYN'],
+    aliases: ['N. Cyprus', 'Turkish Republic of Northern Cyprus'],
+  },
+  IOA: {
+    name: 'Indian Ocean Territories',
+    codes: ['IOA', 'CX', 'CXR', '162', 'CC', 'CCK', '166'],
+    aliases: ['Indian Ocean Ter.', 'Christmas Island', 'Cocos (Keeling) Islands', 'Cocos Islands'],
+  },
+  KAS: { name: 'Siachen Glacier', codes: ['KAS'], aliases: [] },
+  KOS: { name: 'Kosovo', codes: ['KOS', 'XK', 'XKX'], aliases: ['Republic of Kosovo'] },
+  SOL: { name: 'Somaliland', codes: ['SOL'], aliases: [] },
+};
+
+/**
+ * Ids for the world-atlas countries that come with none, keyed by the name the atlas gives them.
+ * Each is Natural Earth's ADM0_A3 code: stable across atlas releases, and never an ISO numeric id.
+ * The world and Europe sets both use these ids. The Indian Ocean Territories feature draws
+ * Christmas Island and the Cocos (Keeling) Islands, so it answers to their ISO codes.
+ */
+export const ASSIGNED_WORLD_IDS: Readonly<Record<string, string>> = {
+  Somaliland: 'SOL',
+  Kosovo: 'KOS',
+  'N. Cyprus': 'CYN',
+  'Indian Ocean Ter.': 'IOA',
+  'Siachen Glacier': 'KAS',
 };

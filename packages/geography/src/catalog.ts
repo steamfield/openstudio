@@ -42,7 +42,7 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: US_CENSUS,
     license: 'Public domain',
     keyParts: 2,
-    available: false,
+    available: true,
   },
   {
     id: 'europe-countries',
@@ -50,6 +50,6 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: NATURAL_EARTH,
     license: 'Public domain',
     keyParts: 1,
-    available: false,
+    available: true,
   },
 ];
