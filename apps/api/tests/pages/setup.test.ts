@@ -19,16 +19,15 @@ test('setup GET shows the complete form without creating a code or admin', async
   expect([f.deps.setupFile.contents, listMembers(f.deps.db)]).toEqual([null, []]);
 });
 
-test('wrong setup code preserves typed text and clears both secrets', async () => {
+test('wrong setup code preserves code name and email and clears the password', async () => {
   const f = await pages({ setup: false });
   await expectPage(
     await f.post('/setup', { ...values, code: 'wrong' }),
     400,
     setupHtml({
-      values,
+      values: { ...values, code: 'wrong' },
       field: 'code',
-      message:
-        'That setup code doesn&#39;t match. Use the code in the server log or in .openstudio/setup-code.',
+      message: 'That setup code doesn&#39;t match. Copy it again from the server log or the file.',
     }),
   );
   expect(listMembers(f.deps.db)).toEqual([]);
@@ -84,8 +83,7 @@ test('missing setup fields re-render with the setup code refusal', async () => {
     400,
     setupHtml({
       field: 'code',
-      message:
-        'That setup code doesn&#39;t match. Use the code in the server log or in .openstudio/setup-code.',
+      message: 'That setup code doesn&#39;t match. Copy it again from the server log or the file.',
     }),
   );
 });
@@ -103,8 +101,7 @@ test('setup retained names email and workspace escape HTML attributes', async ()
     400,
     setupHtml({
       field: 'code',
-      message:
-        'That setup code doesn&#39;t match. Use the code in the server log or in .openstudio/setup-code.',
+      message: 'That setup code doesn&#39;t match. Copy it again from the server log or the file.',
       values: {
         name: '&lt;script&gt;&quot;&amp;',
         email: 'a&quot;&lt;b@example.org',

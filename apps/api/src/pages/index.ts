@@ -15,7 +15,7 @@ export function accountPages(deps: AccountsDeps) {
   app.get('/_pages/fonts/*', (c) => {
     const file = c.req.path.slice('/_pages/fonts/'.length);
     const bytes = deps.pageFonts.get(file);
-    if (!bytes) return c.body(null, 404);
+    if (!/^[A-Za-z0-9-]+\.woff2$/.test(file) || !bytes) return c.body(null, 404);
     c.header('Content-Type', 'font/woff2');
     c.header('Cache-Control', 'public, max-age=31536000, immutable');
     return c.body(new Uint8Array(bytes));
@@ -32,7 +32,7 @@ export function accountPages(deps: AccountsDeps) {
   for (const path of ['/setup', '/sign-in', '/sign-out', '/invite/:code', '/reset/:code']) {
     app.use(path, boundary);
   }
-  app.get('/setup', (c) => setupPage(c, deps));
+  app.get('/setup', (c) => setupPage(c));
   app.post('/setup', async (c) => postSetup(c, deps, await formFields(c)));
   app.get('/sign-in', (c) => signInPage(c, deps));
   app.post('/sign-in', async (c) => passwordSignIn(c, deps, await formFields(c)));
@@ -65,9 +65,10 @@ function sameOrigin(c: Context, deps: AccountsDeps): boolean {
  */
 function limitedPage(c: Context<AppEnv>, deps: AccountsDeps): Response {
   const issue = {
-    message: 'Too many attempts from this network. Wait a few minutes and try again.',
+    title: 'Too many attempts from this network',
+    message: 'Wait a few minutes and try again.',
   };
-  if (c.req.path === '/setup') return setupPage(c, deps, { issue, status: 429 });
+  if (c.req.path === '/setup') return setupPage(c, { issue, status: 429 });
   for (const kind of ['invite', 'reset'] as const) {
     if (c.req.path.startsWith(`/${kind}/`))
       return linkPage(c, deps, { kind, code: c.req.param('code') ?? '' }, { issue, status: 429 });

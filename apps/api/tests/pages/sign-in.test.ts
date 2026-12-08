@@ -23,17 +23,18 @@ test('a password mismatch keeps the email and clears the password', async () => 
 
 test('sign-in wait reports the remaining seconds and Retry-After', async () => {
   const f = await pages();
-  for (let i = 0; i < 4; i++) f.deps.backoff.failed(values.email);
-  f.tick(1001);
+  for (let i = 0; i < 8; i++) f.deps.backoff.failed(values.email);
+  f.tick(35000);
   const response = await f.post('/sign-in', values);
-  expect(response.headers.get('retry-after')).toBe('4');
+  expect(response.headers.get('retry-after')).toBe('45');
   await expectPage(
     response,
     429,
     signInHtml({
       values,
+      retryAfterSeconds: 45,
       message:
-        'Too many attempts. Wait 4 seconds, then try again. Each wrong password for this email adds to the wait.',
+        'Too many attempts. Wait 45 seconds, then try again. Each wrong password for this email adds to the wait.',
     }),
   );
 });
@@ -82,7 +83,7 @@ test('sign-in escapes workspace names email and hidden next values', async () =>
   const f = await pages();
   f.deps.db
     .prepare('UPDATE setting SET value = ? WHERE key = ?')
-    .run('<Metro> & "Desk"', 'workspace.name');
+    .run('<script> & "Desk"', 'workspace.name');
   await expectPage(
     await f.post('/sign-in', {
       email: 'a"<script>@example.org',
@@ -91,7 +92,7 @@ test('sign-in escapes workspace names email and hidden next values', async () =>
     }),
     401,
     signInHtml({
-      workspace: '&lt;Metro&gt; &amp; &quot;Desk&quot;',
+      workspace: '&lt;script&gt; &amp; &quot;Desk&quot;',
       values: { email: 'a&quot;&lt;script&gt;@example.org', next: '#/&quot;&lt;script&gt;' },
       message: 'Wrong email or password. Check both and try again.',
     }),
@@ -123,7 +124,10 @@ test('a failed sign-in preserves the chart hash when the POST response has no ha
     .join('\n');
   for (const hash of ['', '#/charts/another']) {
     const field = { value: next };
-    runInNewContext(script, { document: { getElementById: () => field }, location: { hash } });
+    runInNewContext(script, {
+      document: { getElementById: (id: string) => (id === 'next' ? field : null) },
+      location: { hash },
+    });
     expect(field).toEqual({ value: hash || next });
     await expectSignedIn(
       f,
@@ -132,4 +136,20 @@ test('a failed sign-in preserves the chart hash when the POST response has no ha
       member,
     );
   }
+});
+
+test('the fourth mismatch keeps its status and starts the five-second countdown', async () => {
+  const f = await pages();
+  for (let i = 0; i < 3; i++) f.deps.backoff.failed(values.email);
+  const response = await f.post('/sign-in', { ...values, password: 'wrong' });
+  expect(response.headers.get('retry-after')).toBe('5');
+  await expectPage(
+    response,
+    401,
+    signInHtml({
+      values,
+      retryAfterSeconds: 5,
+      message: 'Wrong email or password. Check both and try again.',
+    }),
+  );
 });

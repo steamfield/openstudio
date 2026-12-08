@@ -132,3 +132,15 @@ test('a reset revokes sessions and agent tokens created after the reset link', a
   }).toEqual({ session: null, agent: null });
   expect((await f.deps.sessions.resolve(new Headers({ cookie })))?.member).toEqual(intruder.member);
 });
+
+test('reset escapes a workspace containing script markup', async () => {
+  const f = await reset();
+  f.deps.db
+    .prepare('UPDATE setting SET value = ? WHERE key = ?')
+    .run('<script>"&', 'workspace.name');
+  await expectPage(
+    await f.get(f.path),
+    200,
+    resetHtml(f.code, { workspace: '&lt;script&gt;&quot;&amp;' }),
+  );
+});

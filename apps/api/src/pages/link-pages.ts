@@ -46,7 +46,9 @@ function identity(deps: AccountsDeps, kind: Link['kind'], code: string): LinkIde
   return member ? { email: member.email, role: member.role, userId: member.id, inviter: '' } : null;
 }
 
-/** Shows an expired, used or unknown invite or reset link. */
+/** Shows an expired, used or unknown invite or reset link.
+ * @throws Database errors when the workspace cannot be read.
+ */
 function unusablePage(
   c: Context,
   deps: AccountsDeps,
@@ -58,8 +60,8 @@ function unusablePage(
     kind === 'invite'
       ? 'Invite links work once, for 7 days.'
       : 'Reset links work once, for 1 hour.';
-  return document(c, deps, `This ${kind} link can't be used`, {
-    content: `${formMessage(issue)}<p>It was already used, or it expired. ${lifetime}</p><p>Ask an admin for a new link</p><a href="/sign-in">Sign in</a>`,
+  return document(c, `This ${kind} link can't be used`, {
+    content: `${formMessage(issue)}<p class="lede">It was already used, or it expired. ${lifetime}</p><div class="notice"><p class="notice-title">Ask an admin for a new link</p><p>Admins of ${escapeHtml(workspaceName(deps.db) ?? 'OpenStudio')} can create one under Admin, Members.</p></div><p>Already have an account? <a href="/sign-in">Sign in</a></p>`,
     status,
   });
 }
@@ -96,8 +98,8 @@ function livePage(
   const title = kind === 'invite' ? `Join ${workspace}` : 'Choose a new password';
   const introduction =
     kind === 'invite'
-      ? `<p>${escapeHtml(current.inviter)} invited ${email} to OpenStudio on ${escapeHtml(deps.site.host)}, as ${current.role === 'admin' ? 'an admin' : 'a member'}.</p>`
-      : `<p>For ${email} on ${escapeHtml(workspace)}. You were signed out everywhere when this link was made.</p>`;
+      ? `<p class="lede">${escapeHtml(current.inviter)} invited <span class="identity">${email}</span> to OpenStudio on ${escapeHtml(deps.site.host)}, as ${current.role === 'admin' ? 'an admin' : 'a member'}.</p>`
+      : `<p class="lede">For ${email} on ${escapeHtml(workspace)}. You were signed out everywhere when this link was made.</p>`;
   const name =
     kind === 'invite'
       ? field(
@@ -111,8 +113,8 @@ function livePage(
     kind === 'invite'
       ? `At least 12 characters. You sign in with ${email} and this password.`
       : 'At least 12 characters.';
-  return document(c, deps, title, {
-    content: `${introduction}${formMessage(issue)}<form method="post" action="/${kind}/${escapeHtml(code)}">${name}${field('password', kind === 'reset' ? 'New password' : 'Password', { type: 'password', autocomplete: 'new-password' }, issue)}<p>${hint}</p><button type="submit">${kind === 'invite' ? 'Join workspace' : 'Set password'}</button></form>`,
+  return document(c, title, {
+    content: `${introduction}${formMessage(issue)}<form method="post" action="/${kind}/${escapeHtml(code)}">${name}${field('password', kind === 'reset' ? 'New password' : 'Password', { type: 'password', autocomplete: 'new-password', help: hint }, issue)}<div class="actions"><button type="submit">${kind === 'invite' ? 'Create account' : 'Save password and sign in'}</button></div></form>`,
     status,
   });
 }
