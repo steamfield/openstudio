@@ -5,9 +5,9 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { useThemeStore } from '../app/StoreProvider';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
-import type { ThemeStore } from '../store/theme-types';
 import { defaultTheme } from '../themes/theme-library';
 import { Notice } from '../ui';
 import { ImportBox } from './ImportBox';

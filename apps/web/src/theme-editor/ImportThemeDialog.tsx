@@ -3,14 +3,14 @@ import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import { served } from '@openstudio/library/location';
-import { useRef, useState } from 'react';
-import { FileTrigger } from 'react-aria-components';
-import { useChartStore } from '../app/StoreProvider';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
-} from '../store/theme-errors';
+} from '@openstudio/library/theme-errors';
+import { useRef, useState } from 'react';
+import { FileTrigger } from 'react-aria-components';
+import { useChartStore } from '../app/StoreProvider';
 import {
   chartsByTheme,
   importTheme,

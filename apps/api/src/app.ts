@@ -6,6 +6,7 @@
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import type { ServerTag } from '@openstudio/library/location';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { statusFor } from '@openstudio/library/wire';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -60,6 +61,8 @@ export interface AppOptions {
   store: RouteStore & {
     subscribe?: (listener: Parameters<ChartEventSource['subscribe']>[0]) => () => void;
   };
+  /** Accounts mode serves theme routes over this store. */
+  themes?: ThemeStore;
   events?: Omit<EventOptions, 'heartbeatMs'>;
   now?: () => number;
   logger?: Logger;

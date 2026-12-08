@@ -6,7 +6,7 @@ import {
   ThemeAssetMissingError,
   ThemeNotAllowedError,
   ThemeNotFoundError,
-} from '../store/theme-errors';
+} from '@openstudio/library/theme-errors';
 
 export function themeFailure(cause: unknown): string {
   if (cause instanceof StaleThemeError)

@@ -1,4 +1,7 @@
+/** Checks typed refusal round trips and malformed HTTP envelopes. */
+
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { describe, expect, it } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
 import { AssistantRecordError } from './assistant-record';
@@ -11,6 +14,13 @@ import {
   StoreUnavailableError,
 } from './errors';
 import { createHttpStore, type StoreToken } from './http-store';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+  ThemeNotFoundError,
+} from './theme-errors';
+import type { ThemeMeta } from './theme-types';
 import { errorFor, statusFor } from './wire';
 
 function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
@@ -26,7 +36,48 @@ function tokenHolder(value: string, reload: () => Promise<string | null>): Store
 
 describe('store failures on the wire', () => {
   const current = chartFixture().meta;
+  const theme: ThemeMeta = {
+    id: 'herald',
+    name: 'Herald',
+    revision: 2,
+    updatedAt: 100,
+    status: 'ok',
+    assetIds: ['font'],
+    editable: true,
+  };
   it.each([
+    [
+      new StaleThemeError('Changed theme.', theme),
+      false,
+      { status: 412, code: 'stale_theme', current: theme },
+    ],
+    [
+      new StaleThemeError('Changed theme.', theme),
+      true,
+      { status: 412, code: 'stale_theme', current: theme },
+    ],
+    [
+      new StaleThemeError('Removed theme.', null),
+      true,
+      { status: 412, code: 'stale_theme', current: null },
+    ],
+    [
+      new ThemeNotFoundError('missing'),
+      false,
+      {
+        status: 404,
+        code: 'theme_not_found',
+        id: 'missing',
+        message: 'There is no theme missing.',
+      },
+    ],
+    [
+      new ThemeAssetMissingError(['font-a', 'font-b']),
+      false,
+      { status: 404, code: 'theme_asset_missing', assetIds: ['font-a', 'font-b'] },
+    ],
+    [new ThemeNotAllowedError(), false, { status: 409, code: 'theme_not_allowed' }],
+    [new ThemeFormatError('The theme is invalid.'), false, { status: 422, code: 'invalid_theme' }],
     [
       new AssistantRecordError('The assistant "sendRows" field must be true or false.'),
       false,
@@ -78,6 +129,10 @@ describe('store failures on the wire', () => {
     expect(rebuilt.cause).toEqual({ status, body });
     expect(rebuilt).toBeInstanceOf(error.constructor);
     expect(rebuilt.message).toBe(error.message);
+    if (error instanceof StaleThemeError) expect(rebuilt).toMatchObject({ current: error.current });
+    if (error instanceof ThemeNotFoundError) expect(rebuilt).toMatchObject({ id: error.id });
+    if (error instanceof ThemeAssetMissingError)
+      expect(rebuilt).toMatchObject({ assetIds: error.assetIds });
     if (error instanceof StaleWriteError) expect(rebuilt).toMatchObject({ current: error.current });
     if (error instanceof ChartNotFoundError) expect(rebuilt).toMatchObject({ id: error.id });
   });
@@ -167,4 +222,59 @@ it('sends the chosen not-found sentence on the wire', () => {
     id: 'missing',
     message: 'This chart was moved. Refresh the list.',
   });
+});
+
+const validTheme: ThemeMeta = {
+  id: 'herald',
+  name: 'Herald',
+  revision: 1,
+  updatedAt: 100,
+  status: 'ok',
+  assetIds: [],
+  editable: true,
+};
+
+it.each([
+  undefined,
+  {},
+  chartFixture().meta,
+  { ...validTheme, id: 1 },
+  { ...validTheme, name: null },
+  { ...validTheme, revision: '1' },
+  { ...validTheme, revision: Number.POSITIVE_INFINITY },
+  { ...validTheme, updatedAt: Number.NaN },
+  { ...validTheme, status: 'unknown' },
+  { ...validTheme, assetIds: 'font' },
+  { ...validTheme, assetIds: [1] },
+  { ...validTheme, editable: 'true' },
+])('refuses a stale-theme envelope with invalid current metadata %j', (current) => {
+  const body = { error: { code: 'stale_theme', message: 'Changed.', current } };
+  const error = errorFor(412, body);
+  expect(error).toBeInstanceOf(StoreUnavailableError);
+  expect(error.cause).toEqual({ status: 412, body });
+});
+
+it.each([
+  [412, { code: 'stale_theme', message: 'Missing current.' }],
+  [409, { code: 'stale_theme', message: 'Wrong status.', current: null }],
+  [404, { code: 'theme_not_found', message: 'Missing id.' }],
+  [404, { code: 'theme_not_found', message: 'Wrong id.', id: 1 }],
+  [404, { code: 'theme_asset_missing', message: 'Missing ids.' }],
+  [404, { code: 'theme_asset_missing', message: 'Wrong ids.', assetIds: 'font' }],
+  [404, { code: 'theme_asset_missing', message: 'Wrong ids.', assetIds: ['font', null] }],
+  [403, { code: 'theme_not_allowed', message: 'Wrong status.' }],
+  [422, { code: 'invalid_theme', message: null }],
+])('refuses malformed theme failure HTTP %s: %j', (status, failure) => {
+  const body = { error: failure };
+  const error = errorFor(status, body);
+  expect(error).toBeInstanceOf(StoreUnavailableError);
+  expect(error.cause).toEqual({ status, body });
+});
+
+it('rebuilds a theme 404 from its id instead of the server sentence', () => {
+  const error = errorFor(404, {
+    error: { code: 'theme_not_found', id: 'missing', message: 'Server sentence differs.' },
+  });
+  expect(error).toBeInstanceOf(ThemeNotFoundError);
+  expect(error).toMatchObject({ id: 'missing', message: 'There is no theme missing.' });
 });
