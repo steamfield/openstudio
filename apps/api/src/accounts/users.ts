@@ -124,7 +124,7 @@ export async function createMember(auth: Auth, member: NewMember): Promise<Membe
 }
 
 /**
- * Changes a member's role.
+ * Changes a member's role and revokes unused invites when the new role is not admin.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When it would demote the last admin.
  * @throws {APIError} When the role is unknown.
@@ -139,7 +139,10 @@ export function changeRole(
   const member = inTransaction(db, () => {
     const current = requireMember(db, id);
     checkRole(role);
-    if (role !== 'admin') protectLastAdmin(db, current);
+    if (role !== 'admin') {
+      protectLastAdmin(db, current);
+      revokeUnusedInvites(db, id);
+    }
     db.prepare('UPDATE "user" SET role = ?, updatedAt = ? WHERE id = ?').run(
       role,
       new Date().toISOString(),
@@ -169,7 +172,7 @@ export function renameMember(db: SqlDatabase, id: string, name: string): Member 
 }
 
 /**
- * Removes a member and, in the same transaction, their sessions, agent tokens and links.
+ * Removes a member, their access and reset links, and their unused invites in one transaction.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When they are the last admin.
  * @throws Database or notification errors when removal cannot complete.
@@ -178,10 +181,20 @@ export function removeMember(db: SqlDatabase, id: string, accessChanged: AccessC
   inTransaction(db, () => {
     protectLastAdmin(db, requireMember(db, id));
     revokeAccess(db, id);
+    revokeUnusedInvites(db, id);
     db.prepare('DELETE FROM "link" WHERE userId = ?').run(id);
     db.prepare('DELETE FROM "user" WHERE id = ?').run(id);
   });
   accessChanged(id);
+}
+
+/** Revokes unused invites issued by a member inside the caller's transaction.
+ * @throws Database errors when the invites cannot be deleted.
+ */
+function revokeUnusedInvites(db: SqlDatabase, id: string): void {
+  db.prepare('DELETE FROM "link" WHERE createdBy = ? AND kind = \'invite\' AND usedAt IS NULL').run(
+    id,
+  );
 }
 
 /**

@@ -2,6 +2,8 @@
 
 /** Passwords need at least this many characters. */
 export const MIN_PASSWORD_LENGTH = 12;
+/** Passwords can contain at most this many characters. */
+export const MAX_PASSWORD_LENGTH = 256;
 
 /** One form field a person must correct, with the sentence to show beside it. */
 export class AccountInputError extends Error {
@@ -47,7 +49,7 @@ export function checkPassword(password: string): string {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
     throw new AccountInputError('password', 'Use a password of at least 12 characters.');
   }
-  if (password.length > 256) {
+  if (password.length > MAX_PASSWORD_LENGTH) {
     throw new AccountInputError('password', 'Use a password of 256 characters or fewer.');
   }
   return password;
