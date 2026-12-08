@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1, 2, 3, 4, 6, 7 and 8 of 11 tagged (`self-hosted-phase-1` to `-4`, `-6`, `-7`, `-8`, 2026-12-08); phase 10 merged, waiting on its gate; phases 5, 9 and 11 next; boards approved 2026-12-08.
+Progress: phases 1, 2, 3, 4, 6, 7, 8 and 10 of 11 tagged (`self-hosted-phase-1` to `-4`, `-6` to `-8`, `-10`, 2026-12-08); phase 5 scaffolded, lanes starting; phase 9 briefing; phase 11 briefed; boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -523,6 +523,7 @@ Depends on: phase 3, phase 6, phase 7
 
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): Undo labels "Change by Bea" and "Set title (Claude Code for Bea)"; the conflict sentence names the member ("Bea changed this chart at 10:42."), with no "You" wording for one's own other tab; the legacy shared assistant sidecar is ignored in accounts mode; `updatedBy` drops after an index rebuild (compared by `updatedAt`); renames show on the next list; lane b's dispatch carries the approved `LibraryAccount` board's row markup for placement and truncation; the scaffold starts after phases 6 and 7 are tagged, because lane a shares `app.ts`, `main.ts` and `file-store.ts` with their lanes and lane b shares lane 3/a's editor files. Board copy (`LibraryAccount`): "Created by <name>", "Created by a former member", "Edited 2 minutes ago by <name>", "Edited on disk, last week". Draft checked against the code: the library shows no author today (`library-list.ts` `editedLabel`), delete and restore bump the revision, a browser save's changed event carries no name.
 
+Scaffold: c3c61ccc (attribution is migration 3: phase 8 took 2)
 
 Phase 5 scaffold (lanes start from it):
 
@@ -1581,6 +1582,7 @@ Depends on: phase 4, phase 7, phase 8
 
 Demo: in the web suite, a spawned accounts-mode server. Ada's browser holds two themes in IndexedDB; the theme screen offers "Copy this browser's themes to 127.0.0.1:<port>" once; after copying, the server lists both; and a new chart starts in the workspace default Ada set.
 Scaffold: da9e4899 (none of its own: one lane on phase 6's contracts)
+Tag: self-hosted-phase-10
 Depends on: phase 3, phase 6
 
 Decisions 2026-12-08: the copy offer shows on the theme screen only, once per browser per server; it never copies the browser's default; on a server a zip import never sets the workspace default (change `restoreThemeEntries`' adoption for the http store and test it).
@@ -1953,6 +1955,11 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
 - 2026-12-08: the user approved the boards (artifact version 1796752617-5983, after the comment round: weekly dollar limits, cost-first usage, the searchable model picker, member search). Phases 4 and 9 are no longer held.
 
 ## Follow-ups
+- Account failures are worded and logged two ways: lane 4b's `adminFailure` and lane 4c's copied `accountFailure` in `PasswordDialog.tsx` and `TokensDialog.tsx` (different fallback sentence, different logging); `LinkDialog.tsx` sends a clipboard failure through `adminFailure`. One `accountFailure` in `apps/web/src/accounts/` and one copy-failure sentence.
+- `createServedRequest` gained an `allowErrorResponse` flag instead of the scaffold's separate `createServerRequest`; move `errorFor` to the store's callers and drop the flag before more callers use it.
+- `AdminScreen.tsx` and `AccountMenu.tsx` each call `useAccount()` and fetch `/me` separately, so a demotion shows in one and not the other until a reload; load the profile once in a provider.
+- `TokenList.tsx` builds "Created ..." and "Last used ..." with `editedLabel(...).replace('Edited', ...)`; give it a verb-free time label.
+- `MembersPage.tsx` renders the table only when `/me` loaded, with no notice when it failed.
 
 - Assistant price table (`apps/api/src/assistant-proxy/catalog.ts`), checked 2026-12-08: it holds one price per model, so OpenAI's long-context rate (over 272K input tokens) and Claude Haiku 5.5's rate over 100K tokens are not modeled, and Gemini 3.8 Flash doubles on 2027-01-01 ($1.50 / $7.50). Update the table before then; admins can edit prices meanwhile. gemini-2.5-flash's $0.30 / $2.50 came from secondary sources because Google's pricing page no longer lists it.
 
@@ -1973,3 +1980,6 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
 - 2026-12-08: phase 8 tagged at b41ffccf (gate and `rr vitest-ci` green). Phase review: no blocking findings, three follow-ups. Taken: a provider stall now records no usage, like every other provider failure (a member's own stop is still charged its estimate). Kept, deviating from lane 8c's brief: a config of the wrong shape says "OpenStudio's server sent assistant settings it can't read. Reload the page." and a provider with no models says "This server offers no <Label> models. Choose another model.", in place of the off sentence, because both are more accurate. Deferred: the shared provider-refusal helper (Follow-ups).
 - 2026-12-08: phases 4 and 7 tagged at 4c1d3b22 (gate and `rr vitest-ci` green). 7c's Docker page backs up a stopped non-accounts server through `docker compose run`, since the host may have no openstudio CLI. The token and password dialogs open on their first field.
 - 2026-12-08: lane 10a merged. Startup keeps both browser stores opening at once on pages without a server tag; a tagged page opens charts first and, on an accounts server, uses the HTTP theme store without opening the browser's. 10a also changed `useLibraryBackup.ts` (server wording for identical themes) and `theme-backup.ts` (a zip restore on a server never sets the workspace default). By-eye on an accounts server at 1024x768: the copy offer shows once above the theme panels, copying lists both themes on the server, and after a reload the offer is gone and reserves no space.
+- 2026-12-08: phase 10 tagged at 479d9f8b (gate and `rr vitest-ci` green).
+- 2026-12-08: phase 4 review: one block, five follow-ups. Fixed: sign-out no longer spends or meets the shared form budget (a NAT's 30 posts could leave a session alive behind the sign-in page), and the menu treats only the server's redirect as signed out; a role refusal raised in a member dialog keeps the page notice after Cancel. The rest are in Follow-ups. A pre-existing flake surfaced while checking: the token, invite-link and code-block copy tests raced through the one system clipboard in parallel files; `apps/web/src/test/browser-setup.ts` now gives each test page its own clipboard.
+- 2026-12-08: phase 7 review: two blocks, four follow-ups, all taken in one fix lane (rfc12-7fix): backup failures keep their cause and only destination failures are worded as one; Docker restore runs in a one-off container; the System page's command is shell-quoted; a failed index write no longer fails every later hold; the foreign-lock refusal is in troubleshooting; abandoned `.partial` snapshots are removed at the next backup. Orchestrator corrections: `SQLITE_FULL` from `VACUUM INTO` is the space refusal, and file copies stream.
