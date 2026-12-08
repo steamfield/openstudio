@@ -6,6 +6,7 @@
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 03 (store interface), 20 (shared project package). Blocks 13, 14, 15, 16, 22, and RFC 19's server mode (organization keys and the model allowlist).
 > **Size:** L (cut down from XL: one shared library, no offline sync)
+> **Technical RFC:** [technical/12-self-hosted-server.md](technical/12-self-hosted-server.md) (DRAFT 2026-12-08)
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
