@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1, 2, 3, 4, 6, 7, 8 and 10 of 11 tagged (`self-hosted-phase-1` to `-4`, `-6` to `-8`, `-10`, 2026-12-08); phase 5 scaffolded, lanes starting; phase 9 briefing; phase 11 briefed; boards approved 2026-12-08.
+Progress: phases 1 to 10 of 11 tagged (`self-hosted-phase-1` to `-10`, 2026-12-08); phase 11 next; boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -524,6 +524,7 @@ Depends on: phase 3, phase 6, phase 7
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): Undo labels "Change by Bea" and "Set title (Claude Code for Bea)"; the conflict sentence names the member ("Bea changed this chart at 10:42."), with no "You" wording for one's own other tab; the legacy shared assistant sidecar is ignored in accounts mode; `updatedBy` drops after an index rebuild (compared by `updatedAt`); renames show on the next list; lane b's dispatch carries the approved `LibraryAccount` board's row markup for placement and truncation; the scaffold starts after phases 6 and 7 are tagged, because lane a shares `app.ts`, `main.ts` and `file-store.ts` with their lanes and lane b shares lane 3/a's editor files. Board copy (`LibraryAccount`): "Created by <name>", "Created by a former member", "Edited 2 minutes ago by <name>", "Edited on disk, last week". Draft checked against the code: the library shows no author today (`library-list.ts` `editedLabel`), delete and restore bump the revision, a browser save's changed event carries no name.
 
 Scaffold: c3c61ccc (attribution is migration 3: phase 8 took 2)
+Tag: self-hosted-phase-5
 
 Phase 5 scaffold (lanes start from it):
 
@@ -1574,6 +1575,7 @@ Depends on: phase 4, phase 7, phase 8, phase 10
 
 The scaffold builds on phase 5's scaffold (b1b04ac0: `accountsRequest`, `accountsMcp`, `accountMembers`, and `accountsServer().as(email)`) and on 10a's changes to `local-server-commands.ts` and `local-server-process.ts`. Phase 11 starts from this scaffold's commit. Phase 5's scaffold is merged (c3c61ccc), so phase 9 needs it but not phase 5's lanes.
 Scaffold: 1a4ade11 (merged as 981e6b79)
+Tag: self-hosted-phase-9
 
 Decisions 2026-12-08 (orchestrator, on this draft):
 - Three lanes: a System page, the disk banner and the account menu's usage section; b Assistant settings; c Assistant usage and limits. As one lane the Assistant page would be L.
