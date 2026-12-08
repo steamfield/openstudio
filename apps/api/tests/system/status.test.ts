@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { MIGRATIONS } from '../../src/db/migrations';
 import { accountsDeps, addMember, setUp, signIn } from '../helpers/accounts';
 import { systemFixture } from './fixture';
 
@@ -25,7 +26,7 @@ function headers(session = cookie) {
   return { host: accounts.site.host, cookie: session, 'x-request-id': 'system-test' };
 }
 
-test('Ada reads the whole System status with no backups and schema one', async () => {
+test('Ada reads the whole System status with no backups and the current schema', async () => {
   fixture = await systemFixture(accounts);
   const response = await fixture
     .app({ folderLabel: 'The charts' })
@@ -47,7 +48,7 @@ test('Ada reads the whole System status with no backups and schema one', async (
         last: null,
       },
       database: {
-        schema: 1,
+        schema: MIGRATIONS.length,
         bytes:
           (accounts.db.query<{ page_count: number }, []>('PRAGMA page_count').get()?.page_count ??
             0) * 4096,
