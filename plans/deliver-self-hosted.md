@@ -1289,7 +1289,7 @@ Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `b
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/routes/assistant-settings.ts, apps/api/tests/assistant-proxy/settings/ | contracts, apps/api/src/routes/admin.ts | | gpt-6.1-sol | running | foreman/rfc12-8a | settings route tests pass |
+| a | M | apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/routes/assistant-settings.ts, apps/api/tests/assistant-proxy/settings/ | contracts, apps/api/src/routes/admin.ts | | gpt-6.1-sol | merged | foreman/rfc12-8a | settings route tests pass |
 | b | M | apps/api/src/assistant-proxy/turn.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/assistant-proxy/turn/ | contracts, apps/api/src/routes/events.ts | | gpt-6.1-sol | running | foreman/rfc12-8b | turn and usage tests pass |
 | c | S | packages/assistant/src/proxy-client.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts | contracts, packages/library/src/http-store.ts | | gpt-6.1-sol | pending | | proxy client tests pass |
 
