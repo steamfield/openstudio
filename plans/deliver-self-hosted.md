@@ -719,6 +719,7 @@ Landing test cases (`apps/web/src/library/attribution.browser.test.tsx`, `accoun
 ### Phase 6: themes and workspace settings on the server
 
 Demo: `bun test apps/api/tests/theme-store apps/api/tests/theme-routes apps/api/tests/http-theme-store` green. Then start an accounts-mode server as in phase 2's demo. With Ada's cookie and CSRF value, `curl -X POST --data-binary @font.woff2 .../_studio/v1/theme-assets`, then `PUT .../_studio/v1/themes/herald` with `If-None-Match: *` and `PUT .../_studio/v1/theme-default` `{"id":"herald"}`. Bea's `GET .../_studio/v1/themes` lists Herald, her `GET .../_studio/v1/theme-default` answers `{"id":"herald"}`, and both survive a restart (`themes/herald.theme.json`, `themes/assets/<sha>.woff2` and the `theme.default` setting row are on disk).
+Scaffold: 39b33433
 Depends on: phase 2
 
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): every member may edit themes and the workspace default (RFC open decision 4); workspace rename goes to phase 9's System page; font assets up to 2 MB are stored as bytes without a server-side WOFF2 check. Phase 10 holds the editor side. Draft checked against the code (theme contract and errors live in `apps/web/src/store/`, `ThemeFormatError extends ProjectFormatError`, `bootstrap.ts` always opens IndexedDB themes).
@@ -757,8 +758,8 @@ Landing (after both lanes merge; the orchestrator, because phase 7 lane a owns `
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/theme-store/, apps/api/src/accounts/workspace-settings.ts, apps/api/src/file-store/io.ts, apps/api/tests/theme-store/ | contracts, apps/api/src/file-store/file-store.ts | | gpt-6.1-sol | pending | | file theme store contract and persistence tests pass |
-| b | M | packages/library/src/served-request.ts, packages/library/src/http-store.ts, packages/library/src/http-theme-store.ts, packages/library/src/http-theme-store.test.ts, packages/library/src/http-theme-store-regressions.test.ts, apps/api/src/routes/themes.ts, apps/api/src/app.ts, apps/api/docs/api.md, apps/api/tests/theme-routes/, apps/api/tests/http-theme-store/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | pending | | theme route and HTTP theme store contract tests pass |
+| a | M | apps/api/src/theme-store/, apps/api/src/accounts/workspace-settings.ts, apps/api/src/file-store/io.ts, apps/api/tests/theme-store/ | contracts, apps/api/src/file-store/file-store.ts | | gpt-6.1-sol | running | foreman/rfc12-6a | file theme store contract and persistence tests pass |
+| b | M | packages/library/src/served-request.ts, packages/library/src/http-store.ts, packages/library/src/http-theme-store.ts, packages/library/src/http-theme-store.test.ts, packages/library/src/http-theme-store-regressions.test.ts, apps/api/src/routes/themes.ts, apps/api/src/app.ts, apps/api/docs/api.md, apps/api/tests/theme-routes/, apps/api/tests/http-theme-store/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | running | foreman/rfc12-6b | theme route and HTTP theme store contract tests pass |
 
 #### Lane a brief
 
@@ -939,6 +940,7 @@ Landing (after both lanes merge; the orchestrator, because phase 7 lane a owns `
 
 
 Demo: with `OPENSTUDIO_ACCOUNTS=1` on `/tmp/os`, Ada (admin) calls `GET /_studio/v1/admin/system` and sees the version, the configured and current URLs, storage used and free, and no last backup. `POST /_studio/v1/backups` writes `/tmp/os/backups/<stamp>/` while a chart save is in flight. `bun apps/api/src/main.ts backup /tmp/os` from a second shell makes a second snapshot through the running server. `openstudio restore /tmp/os/backups/<stamp> /tmp/os2`, then starting on `/tmp/os2`, signs Ada in with the same password and lists the same charts. The Docker suite starts the built image in accounts mode, upgrades a 0.1.0 folder, and reports the image size and idle memory.
+Scaffold: d3a15f63
 Depends on: phase 2
 
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): lane c starts after phase 4 merges so the docs describe the real invite and token screens; live backup only in accounts mode; idle memory is printed and reported, not asserted, until a first measured number sets the budget (Follow-ups); image budget 320,000,000 bytes; backup before setup answers 503. Draft checked against the code: Dockerfile at the repo root, per-chart queues only in the file store, `statfs` under Bun, stale accounts wording in docker.mdx and compare.mdx, `ghcr.io/steamfield/openstudio:0.1.0` pullable anonymously.
@@ -1023,7 +1025,7 @@ Phase 7 scaffold (lanes start from it):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/backup.ts, apps/api/src/backup-command.ts, apps/api/src/file-store/file-store.ts, apps/api/src/routes/backups.ts, apps/api/src/accounts/guard.ts, apps/api/src/main.ts, apps/api/tests/backup/, apps/api/tests/docker/backup.test.ts, apps/api/tests/release/backup.test.ts | contracts, apps/api/src/file-store/io.ts, apps/api/tests/file-store/fs-seam.ts | | gpt-6.1-sol | pending | foreman/self-hosted-7a | backup tests pass |
+| a | M | apps/api/src/backup.ts, apps/api/src/backup-command.ts, apps/api/src/file-store/file-store.ts, apps/api/src/routes/backups.ts, apps/api/src/accounts/guard.ts, apps/api/src/main.ts, apps/api/tests/backup/, apps/api/tests/docker/backup.test.ts, apps/api/tests/release/backup.test.ts | contracts, apps/api/src/file-store/io.ts, apps/api/tests/file-store/fs-seam.ts | | gpt-6.1-sol | running | foreman/rfc12-7a | backup tests pass |
 | b | M | apps/api/src/system.ts, apps/api/src/routes/system.ts, apps/api/tests/system/, apps/api/tests/docker/accounts.test.ts, .github/workflows/docker.yml | contracts, apps/api/src/routes/admin.ts, apps/api/tests/docker/public.test.ts | | gpt-6.1-sol | pending | foreman/self-hosted-7b | system tests pass |
 | c | M | apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/docs/configuration/troubleshooting.mdx, docs/agents.md, docs/local-mode.md, docs/testing.md, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts | contracts, apps/api/tests/publish-config.test.ts | | gpt-6.1-terra | pending | foreman/self-hosted-7c | docs checks pass |
 
