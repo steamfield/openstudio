@@ -51,10 +51,12 @@ export async function readThemeIndex(
       !['ENOENT', 'EACCES', 'EPERM'].some((code) => hasCode(error, code))
     )
       throw error;
-    logger?.warn(
-      { errorClass: error instanceof Error ? error.name : typeof error },
-      'rebuilding theme index',
-    );
+    // A folder that never held a theme has no index; only a lost or damaged one is news.
+    if (!hasCode(error, 'ENOENT'))
+      logger?.warn(
+        { errorClass: error instanceof Error ? error.name : typeof error },
+        'rebuilding theme index',
+      );
     return null;
   }
   const parsed = indexSchema.safeParse(value);

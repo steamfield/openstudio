@@ -14,6 +14,7 @@ import { defaultThemeId, setDefaultThemeId } from '../../src/accounts/workspace-
 import { migrate } from '../../src/db/migrate';
 import { MIGRATIONS } from '../../src/db/migrations';
 import { atomicWrite } from '../../src/file-store/io';
+import { createLogger } from '../../src/logging';
 import { reads } from '../file-store/fs-seam';
 import { folders, record } from './fixtures';
 
@@ -239,4 +240,16 @@ test('checks the live index revision even if the body was removed outside the st
   );
   await expect(saving).rejects.toHaveProperty('current', current);
   expect(await store.put(input, { expectedRevision: 1 })).toEqual({ ...input.meta, revision: 2 });
+});
+
+test('a fresh folder opens without a warning and a damaged index warns once', async () => {
+  const lines: string[] = [];
+  const logger = createLogger('info', { write: (line: string) => lines.push(line) });
+  const folder = await fixture.temp();
+  const fresh = await fixture.open(folder, { logger });
+  await fresh.close();
+  expect(lines).toEqual([]);
+  await fs.writeFile(join(folder, '.openstudio/themes.json'), '{');
+  await fixture.open(folder, { logger });
+  expect(lines.map((line) => JSON.parse(line).msg)).toEqual(['rebuilding theme index']);
 });

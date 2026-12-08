@@ -102,7 +102,8 @@ test.each([
     token: docker
       ? (await stat(join(privateDir, 'token'))).isDirectory()
       : existsSync(join(privateDir, 'token')),
-  }).toEqual({ code, mode: 0o600, database: true, token: docker });
+    themeAssets: (await stat(join(folder, 'themes/assets'))).isDirectory(),
+  }).toEqual({ code, mode: 0o600, database: true, token: docker, themeAssets: true });
   const response = await fetch(`${origin}/_studio/v1/charts`, {
     headers: { 'X-Request-Id': 'accounts-startup' },
   });
@@ -116,7 +117,14 @@ test.each([
       body: { version: APP_VERSION },
     });
   }
-  await connectAgent(origin, code);
+  const session = await connectAgent(origin, code);
+  const themes = await fetch(`${origin}/_studio/v1/themes`, {
+    headers: { origin, cookie: session.cookie, 'x-openstudio-token': session.tag.token },
+  });
+  expect({ status: themes.status, body: await themes.json() }).toEqual({
+    status: 200,
+    body: { themes: [] },
+  });
   running.child.kill('SIGTERM');
   expect(await running.exited).toBe(0);
   expect(telemetryRequests).toEqual([]);
@@ -275,4 +283,5 @@ async function connectAgent(origin: string, code: string) {
       'render_chart',
     ],
   ]);
+  return { cookie, tag };
 }

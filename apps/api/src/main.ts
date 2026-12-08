@@ -21,6 +21,7 @@ import type { AccountsDeps } from './accounts/deps';
 import { createSessions } from './accounts/sessions';
 import { ensureSetupCode, setupCodeFile } from './accounts/setup';
 import { listMembers } from './accounts/users';
+import { defaultThemeId, setDefaultThemeId } from './accounts/workspace-settings';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createKeyring } from './assistant-proxy/keyring';
@@ -39,6 +40,7 @@ import { createRenderDeps } from './mcp/render';
 import { type PublicSite, PublicUrlError, parsePublicUrl, type Site } from './public-url';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
+import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
 import { readOrCreateToken } from './token';
 
 /** The validated settings for one local command. */
@@ -631,6 +633,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
   let store: FileStore | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
   let db: Database | undefined;
+  let themes: FileThemeStore | undefined;
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   const events = new AbortController();
   try {
@@ -660,6 +663,15 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);
+      const accountsDb = db;
+      themes = await createFileThemeStore(folder, {
+        now: Date.now,
+        defaults: {
+          get: () => defaultThemeId(accountsDb),
+          set: (id) => setDefaultThemeId(accountsDb, id),
+        },
+        logger,
+      }).catch((error: unknown) => folderFailure(args.folder, error));
     }
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
@@ -667,6 +679,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const app = createApp({
       mode: accounts ? 'accounts' : 'local',
       accounts,
+      themes,
       operations: operationsDependencies(args, { folder, db, store, logger }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
@@ -710,6 +723,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       });
     }
     const activeServer = server;
+    const activeThemes = themes;
     await writeBackupKey(accounts, args.folder, server.port);
     const dailyPurge = setInterval(() => {
       activeStore
@@ -733,6 +747,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         deadline.unref();
         activeServer
           .close()
+          .then(() => activeThemes?.close())
           .finally(() => db?.close())
           .then(() => activeStore.close())
           .finally(() => releaseFolder(lock, args.folder))
@@ -760,6 +775,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     events.abort();
     try {
       await server?.close();
+      await themes?.close();
       await store?.close();
     } finally {
       db?.close();
