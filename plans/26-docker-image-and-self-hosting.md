@@ -1,7 +1,7 @@
 # 26. One Docker image on GHCR you can host
 
 > **Status:** DRAFT
-> **Progress:** Built 2026-12-05 through [deliver-docker-image.md](deliver-docker-image.md) on `deliver/docker-image` (tags `docker-image-phase-1`, `docker-image-phase-2`): public URL mode, the compose file with a Caddy profile, the GHCR workflow and the docs. Open questions decided: `ghcr.io/steamfield/openstudio`, public mode ships before RFC 12, first version 0.1.0, `/mcp` on whenever token mode is on. Merged to main 2026-12-08, with the Run OpenStudio docs brought up to date and a "What the server keeps" section on the Docker page. Not yet released: the `v0.1.0` tag, making the package public and the pull check remain. `v0.1.0` tagged 2026-12-08 on `0012aca6` and the image published, with the npm and binaries workflow held off for this tag; the GHCR package is still private, so the two-architecture pull check is open.
+> **Progress:** Built 2026-12-05 through [deliver-docker-image.md](deliver-docker-image.md) on `deliver/docker-image` (tags `docker-image-phase-1`, `docker-image-phase-2`): public URL mode, the compose file with a Caddy profile, the GHCR workflow and the docs. Open questions decided: `ghcr.io/steamfield/openstudio`, public mode ships before RFC 12, first version 0.1.0, `/mcp` on whenever token mode is on. Merged to main 2026-12-08, with the Run OpenStudio docs brought up to date and a "What the server keeps" section on the Docker page. Not yet released: the `v0.1.0` tag, making the package public and the pull check remain. `v0.1.0` tagged 2026-12-08 on `0012aca6` and the image published, with the npm and binaries workflow held off for this tag. The package was made public the same day, and `0.1.0` pulled without credentials and ran healthy (health check passing, editor page 200) on amd64 and arm64.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-04
 > **Phase:** 2 (a desk can run on it), ahead of 12
@@ -116,7 +116,7 @@ Self-hosters expect a public registry image tagged by version plus `latest`, bot
 ### Must have (v1)
 
 - [ ] Publish to the repository owner's namespace (`ghcr.io/steamfield/openstudio`, or move the repository; see Open questions) and make the package public.
-- [ ] Cut the first release (`v0.1.0`) through the existing tag-gated workflow, and verify both architectures pull and run from GHCR on a clean machine.
+- [x] Cut the first release (`v0.1.0`) through the existing tag-gated workflow, and verify both architectures pull and run from GHCR on a clean machine.
 - [ ] Configuration by environment variables for what the command line sets today, at least the data folder, the token and the public URL, with the command line still winning when both are given.
 - [ ] A public URL mode: the Host check accepts the configured host (and still refuses every other one), links and the printed MCP line use the public URL, and the session cookie is `Secure`. Starting in this mode without a token is refused.
 - [ ] Trust a reverse proxy's forwarded protocol only when told to, so the cookie and redirects are right behind Caddy, nginx or a load balancer.
