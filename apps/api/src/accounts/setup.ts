@@ -40,9 +40,7 @@ export interface SetupInput {
 export class SetupCodeError extends Error {
   override name = 'SetupCodeError';
   constructor() {
-    super(
-      "That setup code doesn't match. Use the code in the server log or in .openstudio/setup-code.",
-    );
+    super("That setup code doesn't match. Copy it again from the server log or the file.");
   }
 }
 

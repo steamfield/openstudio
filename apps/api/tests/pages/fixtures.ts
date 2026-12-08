@@ -2,7 +2,36 @@
 import { afterEach, expect } from 'bun:test';
 import type { Role } from '../../src/accounts/types';
 import { accountPages } from '../../src/pages';
+import { PAGE_CSS } from '../../src/pages/styles';
 import { accountsDeps, setUp } from '../helpers/accounts';
+
+/** Disables setup after its fields have been captured for the native POST. */
+const SETUP_SCRIPT = `<script>document.querySelector('form').addEventListener('formdata', function () {
+  this.setAttribute('aria-busy', 'true');
+  for (const control of this.querySelectorAll('input, button')) control.disabled = true;
+  document.getElementById('creating').hidden = false;
+});</script>`;
+
+/** Preserves chart hashes and enables sign-in when the server's bounded wait expires. */
+const SIGN_IN_SCRIPT = `<script>if (location.hash) document.getElementById('next').value = location.hash;
+const countdown = document.getElementById('countdown');
+if (countdown) {
+  const button = document.querySelector('button[type="submit"]');
+  const seconds = Number(countdown.dataset.retryAfter);
+  let remaining = Number.isFinite(seconds) ? Math.min(900, Math.max(0, Math.ceil(seconds))) : 0;
+  const update = () => {
+    button.disabled = remaining > 0;
+    countdown.textContent = remaining > 0 ? 'Try again in ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : '';
+  };
+  update();
+  if (remaining > 0) {
+    const timer = setInterval(() => {
+      remaining -= 1;
+      update();
+      if (remaining === 0) clearInterval(timer);
+    }, 1000);
+  }
+}</script>`;
 
 const opened: ReturnType<typeof accountsDeps>[] = [];
 afterEach(() => {
@@ -39,6 +68,13 @@ export async function pages(options: { setup?: boolean; secure?: boolean } = {})
 
 /** Captures the full page body and its common privacy headers. */
 export async function expectPage(response: Response, status: number, html: string) {
+  const body = await response.text();
+  expect([...body.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1])).toEqual([
+    PAGE_CSS,
+  ]);
+  expect(
+    body.match(/<link[^>]+rel=["']stylesheet["']|(?:\/assets\/|@openstudio\/|\/src\/)/g) ?? [],
+  ).toEqual([]);
   expect({
     status: response.status,
     type: response.headers.get('content-type'),
@@ -46,7 +82,7 @@ export async function expectPage(response: Response, status: number, html: strin
     referrer: response.headers.get('referrer-policy'),
     cookie: response.headers.get('set-cookie'),
     location: response.headers.get('location'),
-    body: await response.text(),
+    body,
   }).toEqual({
     status,
     type: 'text/html; charset=UTF-8',
@@ -92,8 +128,8 @@ export async function expectSignedIn(
 }
 
 /** The literal document shell used by the semantic accounts pages. Arguments are already escaped. */
-function html(title: string, content: string, host = 'studio.example.org') {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1>${content}<p>OpenStudio on ${host}</p></main></body></html>`;
+function html(title: string, content: string) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${PAGE_CSS}</style></head><body><header><span class="brand"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"/><path fill="var(--brand-bar)" d="M0 4h5v5H0z"/><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"/><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"/><path fill="var(--brand-area)" d="M7 16l5-5v5z"/></svg>OpenStudio</span></header><main><h1>${title}</h1>${content}</main></body></html>`;
 }
 
 /** Expected field refusal and retained text for one complete page. */
@@ -103,26 +139,29 @@ export interface ExpectedState {
   values?: Record<string, string>;
   workspace?: string;
   host?: string;
+  retryAfterSeconds?: number;
 }
 
 /** A literal expected form control, including its complete accessible refusal. */
 function input(
   name: string,
   label: string,
-  config: { type: string; autocomplete: string; value?: string },
+  config: { type: string; autocomplete: string; value?: string; help?: string },
   state: ExpectedState,
 ) {
   const message = state.field === name ? state.message : undefined;
-  return `<label for="${name}">${label}</label><input id="${name}" name="${name}" type="${config.type}" autocomplete="${config.autocomplete}" value="${config.value ?? ''}" required${message ? ` aria-describedby="${name}-error" aria-invalid="true"` : ''}>${message ? `<p id="${name}-error" role="alert">${message}</p>` : ''}`;
+  const descriptions = [config.help ? `${name}-help` : '', message ? `${name}-error` : '']
+    .filter(Boolean)
+    .join(' ');
+  return `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${config.type}" autocomplete="${config.autocomplete}" value="${config.value ?? ''}"${name === 'code' ? ' spellcheck="false"' : ''} required${descriptions ? ` aria-describedby="${descriptions}"` : ''}${message ? ' aria-invalid="true"' : ''}>${message ? `<p class="error" id="${name}-error" role="alert">${message}</p>` : ''}${config.help ? `<p class="help" id="${name}-help">${config.help}</p>` : ''}</div>`;
 }
 
 /** Expected complete setup form. Values passed here are literal escaped HTML. */
 export function setupHtml(state: ExpectedState = {}) {
   const values = state.values ?? {};
   return html(
-    state.workspace ? `Set up ${state.workspace}` : 'Set up OpenStudio',
-    `${alert(state)}<form method="post" action="/setup">${input('code', 'Setup code', { type: 'password', autocomplete: 'off' }, state)}<p>The setup code is in the server log and in .openstudio/setup-code.</p>${input('name', 'Your name', { type: 'text', autocomplete: 'name', value: values.name }, state)}${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'new-password' }, state)}<p>At least 12 characters.</p>${input('workspace', 'Workspace name', { type: 'text', autocomplete: 'organization', value: values.workspace }, state)}<button type="submit">Create workspace</button></form>`,
-    state.host,
+    'Set up this server',
+    `<p class="lede">Create the first admin account. Until you do, this server shows only this page and its API answers that setup is needed.</p>${alert(state)}<form method="post" action="/setup">${input('code', 'Setup code', { type: 'text', autocomplete: 'off', value: values.code, help: 'The server printed it in its log when it started. It is also in <code>.openstudio/setup-code</code> in the data folder.' }, state)}<hr>${input('name', 'Your name', { type: 'text', autocomplete: 'name', value: values.name }, state)}${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'new-password', help: 'At least 12 characters.' }, state)}<hr>${input('workspace', 'Workspace name', { type: 'text', autocomplete: 'organization', value: values.workspace, help: 'Shown on the sign-in page and in the library.' }, state)}<div class="actions"><button type="submit">Create admin account</button><span class="action-status" id="creating" role="status" hidden><span class="working" aria-hidden="true"><i></i><i></i><i></i></span>Creating your account</span></div></form>${SETUP_SCRIPT}`,
   );
 }
 
@@ -131,8 +170,7 @@ export function signInHtml(state: ExpectedState = {}) {
   const values = state.values ?? {};
   return html(
     `Sign in to ${state.workspace ?? 'Metro Desk'}`,
-    `${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>if (location.hash) document.getElementById('next').value = location.hash;</script>`,
-    state.host,
+    `<p class="lede">OpenStudio on ${state.host ?? 'studio.example.org'}</p>${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><div class="actions"><button type="submit">Sign in</button>${state.retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${state.retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
   );
 }
 
@@ -145,8 +183,7 @@ export function inviteHtml(
   const email = invitation.email ?? 'dana@example.org';
   return html(
     `Join ${state.workspace ?? 'Metro Desk'}`,
-    `<p>${invitation.inviter ?? 'Ada'} invited ${email} to OpenStudio on ${state.host ?? 'studio.example.org'}, as ${invitation.role === 'admin' ? 'an admin' : 'a member'}.</p>${alert(state)}<form method="post" action="/invite/${code}">${input('name', 'Your name', { type: 'text', autocomplete: 'name', value: state.values?.name }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'new-password' }, state)}<p>At least 12 characters. You sign in with ${email} and this password.</p><button type="submit">Join workspace</button></form>`,
-    state.host,
+    `<p class="lede">${invitation.inviter ?? 'Ada'} invited <span class="identity">${email}</span> to OpenStudio on ${state.host ?? 'studio.example.org'}, as ${invitation.role === 'admin' ? 'an admin' : 'a member'}.</p>${alert(state)}<form method="post" action="/invite/${code}">${input('name', 'Your name', { type: 'text', autocomplete: 'name', value: state.values?.name }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'new-password', help: `At least 12 characters. You sign in with ${email} and this password.` }, state)}<div class="actions"><button type="submit">Create account</button></div></form>`,
   );
 }
 
@@ -154,8 +191,7 @@ export function inviteHtml(
 export function resetHtml(code: string, state: ExpectedState = {}) {
   return html(
     'Choose a new password',
-    `<p>For ada@example.org on ${state.workspace ?? 'Metro Desk'}. You were signed out everywhere when this link was made.</p>${alert(state)}<form method="post" action="/reset/${code}">${input('password', 'New password', { type: 'password', autocomplete: 'new-password' }, state)}<p>At least 12 characters.</p><button type="submit">Set password</button></form>`,
-    state.host,
+    `<p class="lede">For ada@example.org on ${state.workspace ?? 'Metro Desk'}. You were signed out everywhere when this link was made.</p>${alert(state)}<form method="post" action="/reset/${code}">${input('password', 'New password', { type: 'password', autocomplete: 'new-password', help: 'At least 12 characters.' }, state)}<div class="actions"><button type="submit">Save password and sign in</button></div></form>`,
   );
 }
 
@@ -163,13 +199,23 @@ export function resetHtml(code: string, state: ExpectedState = {}) {
 export function unusableHtml(kind: 'invite' | 'reset', message = '') {
   return html(
     `This ${kind} link can&#39;t be used`,
-    `${message ? `<p role="alert">${message}</p>` : ''}<p>It was already used, or it expired. ${kind === 'invite' ? 'Invite links work once, for 7 days.' : 'Reset links work once, for 1 hour.'}</p><p>Ask an admin for a new link</p><a href="/sign-in">Sign in</a>`,
+    `${alert({ message })}<p class="lede">It was already used, or it expired. ${kind === 'invite' ? 'Invite links work once, for 7 days.' : 'Reset links work once, for 1 hour.'}</p><div class="notice"><p class="notice-title">Ask an admin for a new link</p><p>Admins of Metro Desk can create one under Admin, Members.</p></div><p>Already have an account? <a href="/sign-in">Sign in</a></p>`,
   );
 }
 
 /** Expected form-wide refusal when there is no field-specific message. */
 function alert(state: ExpectedState) {
-  return state.message && !state.field ? `<p role="alert">${state.message}</p>` : '';
+  if (!state.message || state.field) return '';
+  const titles = [
+    'Wrong email or password',
+    'Too many attempts',
+    'Too many attempts from this network',
+  ];
+  const title = titles.find((value) => state.message?.startsWith(`${value}. `));
+  const message = title ? state.message.slice(title.length + 2) : '';
+  const warning =
+    '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"/></svg>';
+  return `<div class="notice notice-danger" role="alert"><p class="notice-title">${warning}${title ?? state.message}</p>${title ? `<p>${message}</p>` : ''}</div>`;
 }
 
 /** The network budget's exact refusal. */

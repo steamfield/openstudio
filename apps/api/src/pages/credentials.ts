@@ -4,18 +4,16 @@ import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError } from '../accounts/input';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
+import { SETUP_SCRIPT, SIGN_IN_SCRIPT } from './scripts';
 
 /** The string fields read at the form boundary; missing fields are empty strings. */
 export type Fields = Record<string, string>;
 
-/** Shows the first admin's setup form, never echoing its password or setup code.
- * @throws Database errors when the workspace cannot be read.
- */
-export function setupPage(c: Context, deps: AccountsDeps, state: FormState = {}): Response {
+/** Shows the first admin's setup form, retaining text fields and clearing the password. */
+export function setupPage(c: Context, state: FormState = {}): Response {
   const { values = {}, issue, status = 200 } = state;
-  const workspace = workspaceName(deps.db);
-  return document(c, deps, workspace ? `Set up ${workspace}` : 'Set up OpenStudio', {
-    content: `${formMessage(issue)}<form method="post" action="/setup">${field('code', 'Setup code', { type: 'password', autocomplete: 'off', value: '' }, issue)}<p>The setup code is in the server log and in .openstudio/setup-code.</p>${field('name', 'Your name', { type: 'text', autocomplete: 'name', value: values.name }, issue)}${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'new-password', value: '' }, issue)}<p>At least 12 characters.</p>${field('workspace', 'Workspace name', { type: 'text', autocomplete: 'organization', value: values.workspace }, issue)}<button type="submit">Create workspace</button></form>`,
+  return document(c, 'Set up this server', {
+    content: `<p class="lede">Create the first admin account. Until you do, this server shows only this page and its API answers that setup is needed.</p>${formMessage(issue)}<form method="post" action="/setup">${field('code', 'Setup code', { type: 'text', autocomplete: 'off', value: values.code, help: 'The server printed it in its log when it started. It is also in <code>.openstudio/setup-code</code> in the data folder.' }, issue)}<hr>${field('name', 'Your name', { type: 'text', autocomplete: 'name', value: values.name }, issue)}${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'new-password', help: 'At least 12 characters.' }, issue)}<hr>${field('workspace', 'Workspace name', { type: 'text', autocomplete: 'organization', value: values.workspace, help: 'Shown on the sign-in page and in the library.' }, issue)}<div class="actions"><button type="submit">Create admin account</button><span class="action-status" id="creating" role="status" hidden><span class="working" aria-hidden="true"><i></i><i></i><i></i></span>Creating your account</span></div></form>${SETUP_SCRIPT}`,
     status,
   });
 }
@@ -24,10 +22,10 @@ export function setupPage(c: Context, deps: AccountsDeps, state: FormState = {})
  * @throws Database errors when the workspace cannot be read.
  */
 export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}): Response {
-  const { values = {}, issue, status = 200 } = state;
+  const { values = {}, issue, status = 200, retryAfterSeconds } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
-  return document(c, deps, `Sign in to ${workspace}`, {
-    content: `${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>if (location.hash) document.getElementById('next').value = location.hash;</script>`,
+  return document(c, `Sign in to ${workspace}`, {
+    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
     status,
   });
 }
@@ -50,7 +48,7 @@ export async function postSetup(c: Context, deps: AccountsDeps, values: Fields):
   } catch (error) {
     if (error instanceof SetupDoneError) return c.redirect('/sign-in', 303);
     if (error instanceof SetupCodeError || error instanceof AccountInputError) {
-      return setupPage(c, deps, {
+      return setupPage(c, {
         values,
         issue: {
           field: error instanceof SetupCodeError ? 'code' : error.field,
@@ -77,24 +75,21 @@ export async function passwordSignIn(
     password: values.password ?? '',
   });
   if (result.kind === 'mismatch') {
+    const attempt = deps.backoff.check((values.email ?? '').trim());
+    const retryAfterSeconds =
+      attempt.kind === 'wait' ? boundedSeconds(attempt.retryAfterSeconds) : undefined;
+    if (retryAfterSeconds !== undefined) c.header('Retry-After', String(retryAfterSeconds));
     return signInPage(c, deps, {
       values,
       issue: {
-        message: 'Wrong email or password. Check both and try again.',
+        title: 'Wrong email or password',
+        message: 'Check both and try again.',
       },
       status: 401,
+      retryAfterSeconds,
     });
   }
-  if (result.kind === 'wait') {
-    c.header('Retry-After', String(result.retryAfterSeconds));
-    return signInPage(c, deps, {
-      values,
-      issue: {
-        message: `Too many attempts. Wait ${result.retryAfterSeconds} seconds, then try again. Each wrong password for this email adds to the wait.`,
-      },
-      status: 429,
-    });
-  }
+  if (result.kind === 'wait') return waitPage(c, deps, values, result.retryAfterSeconds);
   for (const cookie of result.headers.getSetCookie())
     c.header('Set-Cookie', cookie, { append: true });
   const next = values.next ?? '';
@@ -103,4 +98,26 @@ export async function passwordSignIn(
     (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
   );
   return c.redirect(hashPath && !hasControl ? `/${next}` : '/', 303);
+}
+
+/** Keeps a countdown finite and within the server's maximum password delay. */
+function boundedSeconds(seconds: number): number {
+  return Number.isFinite(seconds) ? Math.min(900, Math.max(0, Math.ceil(seconds))) : 0;
+}
+
+/** Renders the password delay with a matching header and progressive countdown.
+ * @throws Database errors when the workspace cannot be read.
+ */
+function waitPage(c: Context, deps: AccountsDeps, values: Fields, seconds: number): Response {
+  const retryAfterSeconds = boundedSeconds(seconds);
+  c.header('Retry-After', String(retryAfterSeconds));
+  return signInPage(c, deps, {
+    values,
+    issue: {
+      title: 'Too many attempts',
+      message: `Wait ${retryAfterSeconds} seconds, then try again. Each wrong password for this email adds to the wait.`,
+    },
+    status: 429,
+    retryAfterSeconds,
+  });
 }
