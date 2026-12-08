@@ -203,6 +203,7 @@ Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=$(openssl rand -hex 32) bun run -
 Depends on: phase 1
 
 Scaffold: 101042cc
+Tag: self-hosted-phase-2
 
 Phase 2 scaffold (lanes start from it):
 
@@ -335,8 +336,8 @@ Scaffold: ab985563
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | signed-out browser tests pass |
-| b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | pending | | the accounts Playwright spec passes |
+| a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | running | foreman/rfc12-3a | signed-out browser tests pass |
+| b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | running | foreman/rfc12-3b | the accounts Playwright spec passes |
 
 #### Lane a brief
 
