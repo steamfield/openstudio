@@ -134,11 +134,30 @@ it('keeps deterministic ids across calls and supplies the current project to the
   });
 });
 
-it('reports a validated map whose empty topology fails the real compiler as broken', async () => {
+it('reports a validated map whose missing geography object fails the real compiler as broken', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
   const spec = {
     type: 'map',
-    geo: { features: { type: 'Topology', objects: {}, arcs: [] } },
+    geo: {
+      features: {
+        type: 'Topology',
+        objects: {
+          countries: {
+            type: 'GeometryCollection',
+            geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+          },
+        },
+        arcs: [
+          [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [0, 0],
+          ],
+        ],
+      },
+      objectKey: 'missing',
+    },
     data: parseProject(load(evaluation.project)).spec.data,
     encoding: { key: { field: 'Month' }, color: { field: 'Visits', type: 'quantitative' } },
   };
@@ -169,7 +188,7 @@ it('reports a validated map whose empty topology fails the real compiler as brok
     firstChangeMs: 0,
     costUsd: null,
     failures: [
-      'OpenChart could not compile the final spec: Map spec error: geo.features.objects is empty (no geometry collections found). The TopoJSON file must contain at least one named geometry collection.',
+      'OpenChart could not compile the final spec: Geographic object "missing" is missing from the topology.',
     ],
     project: { ...before, chartType: 'map', spec },
   });

@@ -259,12 +259,28 @@ it('returns validation problems for an invalid chart rather than throwing', () =
 it('reports a compile error even when validation accepts the map', () => {
   const spec = sample('map');
   if (!('type' in spec) || spec.type !== 'map') throw new Error('Map sample missing');
-  spec.geo.features = { type: 'Topology', objects: {}, arcs: [] };
+  spec.geo.features = {
+    type: 'Topology',
+    objects: {
+      countries: {
+        type: 'GeometryCollection',
+        geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+      },
+    },
+    arcs: [
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  };
+  spec.geo.objectKey = 'missing';
   expect(validateSpec(spec).errors).toEqual([]);
   const report = renderReport(newProject(spec), sizes);
   expect(report.failure).toEqual({
-    message:
-      'Map spec error: geo.features.objects is empty (no geometry collections found). The TopoJSON file must contain at least one named geometry collection.',
+    message: 'Geographic object "missing" is missing from the topology.',
     problems: [],
   });
   expect(report.sizes).toEqual([]);
