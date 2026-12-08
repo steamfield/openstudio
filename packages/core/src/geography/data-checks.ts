@@ -2,9 +2,32 @@
  * What in a table stops or weakens a map (RFC 08 "Data checks"): one pure list of issues, each with
  * its sentence and the fixes the interface turns into buttons. The gallery tile, the geography
  * picker, the Chart type tab and Refine's Match section all read this list, so they never disagree.
+ * The checks themselves live in `data-checks/`; this module holds the types, works out what they
+ * read, runs them in the RFC table's order and drops the issues a sharper one explains.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../document';
+import {
+  coordinateColumns,
+  coordinatesOutOfRange,
+  coordinatesSwapped,
+  noCoordinates,
+} from './data-checks/coordinate-checks';
+import {
+  countyNeedsState,
+  noPlaceColumn,
+  otherGeography,
+  partlyMatched,
+  placesInHeaders,
+  severalRowsPerPlace,
+} from './data-checks/place-checks';
+import {
+  midpointOutsideData,
+  noValueColumn,
+  tooFewColumns,
+  valueIsText,
+} from './data-checks/value-checks';
+import { suggestMatchColumns } from './match';
 import type { BundledGeographyId, FeatureIndex, GeographyMatch } from './types';
 
 /** One code per row of the RFC's "Data checks" table. */
@@ -53,7 +76,7 @@ export interface MapDataIssue {
   severity: 'blocks' | 'warns';
   /** The RFC's sentence with the set, column and counts filled in. */
   message: string;
-  /** The columns the issue concerns, in table order. */
+  /** The columns the issue concerns: place columns first, then the rest in table order. */
   columns: string[];
   /** The fixes, recommended first. */
   fixes: MapDataFix[];
@@ -75,11 +98,78 @@ export interface MapDataCheckInput {
   midpoint?: number;
 }
 
+/** What every check reads, worked out once from the input. For the modules in `data-checks/`. */
+export interface CheckContext {
+  input: MapDataCheckInput;
+  columns: string[];
+  /** The chosen set, when there are rows to check against it. */
+  geography?: NonNullable<MapDataCheckInput['geography']>;
+  /** The match's columns, else the suggested one; `[]` when neither is known. */
+  placeColumns: string[];
+  coordinates?: { latitude: string; longitude: string };
+  /** True when the place checks apply: a set is chosen and the map is not placed by coordinates. */
+  placedByRegions: boolean;
+}
+
+/** One row of the RFC table: the issue the context has for it, or undefined. Never throws. */
+export type Check = (context: CheckContext) => MapDataIssue | undefined;
+
+function checkContext(input: MapDataCheckInput): CheckContext {
+  const columns = Object.keys(input.fields);
+  const geography = input.rows.length > 0 ? input.geography : undefined;
+  const placeColumns =
+    input.match?.columns ??
+    (geography ? suggestMatchColumns(input.rows, columns, geography.index) : []);
+  const coordinates = input.kind === 'symbolMap' ? coordinateColumns(columns) : undefined;
+  const placedByCoordinates = coordinates !== undefined && input.match === undefined;
+  return {
+    input,
+    columns,
+    geography,
+    placeColumns,
+    coordinates,
+    placedByRegions: geography !== undefined && !placedByCoordinates,
+  };
+}
+
+/** The checks in the RFC table's order, which is the order issues come back in. */
+const CHECKS: readonly Check[] = [
+  tooFewColumns,
+  noPlaceColumn,
+  otherGeography,
+  placesInHeaders,
+  severalRowsPerPlace,
+  countyNeedsState,
+  valueIsText,
+  noValueColumn,
+  noCoordinates,
+  coordinatesOutOfRange,
+  coordinatesSwapped,
+  partlyMatched,
+  midpointOutsideData,
+];
+
+/**
+ * Issues that say the same thing as a sharper one, keyed by the issue dropped and naming the one
+ * that drops it: places in the headers explain why no column holds places, and swapped coordinates
+ * explain why they fall off the map.
+ */
+const SUPPRESSED_BY: Partial<Record<MapDataIssueCode, MapDataIssueCode>> = {
+  'no-place-column': 'places-in-headers',
+  'coordinates-out-of-range': 'coordinates-swapped',
+};
+
 /**
  * Every issue the table has for a map of `kind`, in the order the table shows them; `[]` when there
  * are none. Never throws: a match naming a missing column or rows with every place empty are
  * reported as issues.
  */
-export function mapDataChecks(_input: MapDataCheckInput): MapDataIssue[] {
-  throw new Error('not implemented: mapDataChecks');
+export function mapDataChecks(input: MapDataCheckInput): MapDataIssue[] {
+  const context = checkContext(input);
+  const issues = CHECKS.flatMap((check) => check(context) ?? []);
+  const codes = new Set(issues.map(({ code }) => code));
+  return issues.filter(({ code }) => {
+    const sharper = SUPPRESSED_BY[code];
+    return sharper === undefined || !codes.has(sharper);
+  });
 }
