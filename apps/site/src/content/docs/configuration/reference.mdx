@@ -17,7 +17,9 @@ Until the first release, build it from a clone and run it as `bun apps/api/dist/
 | --- | --- | --- | --- | --- |
 | `--port` | 1 to 65535 | `6170` | The port the server listens on | Another program already uses 6170, or you run two folders at once |
 | `--no-open` | none | opens | Doesn't open a browser; use the editor address the server prints | Running headless, over SSH, or in a container |
-| `--token` | none | off | Requires the printed token link on the first editor visit, and `Authorization: Bearer <token>` on `/mcp`. The token is kept in `.openstudio/token` in the folder | A shared computer, and always in Docker if you want agents: there `/mcp` only answers with `--token` |
+| `--token` | none | off | Requires the printed token link on the first editor visit, and `Authorization: Bearer <token>` on `/mcp`. The token is kept in `.openstudio/token` in the folder | A shared computer. In Docker, `/mcp` answers only in token mode: this option, `OPENSTUDIO_TOKEN` or a public URL |
+| `--public-url` | An HTTP or HTTPS origin with no path, credentials, query or fragment | none | Serves the editor at that address and turns token mode on. The Host check accepts that host and no other | Putting the server behind a domain; see [Run it with Docker](/docs/self-hosting/docker/) |
+| `--trust-proxy` | none | off | Trusts a proxy's forwarded headers for the visitor's address and protocol. Refused without a public URL: "--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL)." | A proxy such as Caddy or nginx forwards every request |
 | `--host` | `127.0.0.1`, or `0.0.0.0` inside the Docker image | `127.0.0.1` | The address the server listens on. Anything else is refused: "Local mode listens on this computer only. Use --host 127.0.0.1." | Only the Docker image sets it; `0.0.0.0` needs `OPENSTUDIO_DOCKER=1` |
 | `--log-level` | `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent` | `info` | The level written to `server.log`. `errors.log` keeps warnings and errors, and the terminal shows only those | Set `debug` while chasing a problem |
 | `--log-mcp-args` | none | off | Adds up to 4 KB of each tool call's arguments to the MCP log | Debugging what an agent sent |
@@ -26,9 +28,15 @@ Until the first release, build it from a clone and run it as `bun apps/api/dist/
 
 ## Environment variables
 
+An option wins over its variable, and an empty variable counts as unset.
+
 | Variable | Read by | Effect |
 | --- | --- | --- |
-| `OPENSTUDIO_DOCKER` | Local mode | `1` allows `--host 0.0.0.0` and turns `/mcp` off unless `--token` is set. The Docker image sets it |
+| `OPENSTUDIO_DOCKER` | Local mode | `1` allows `--host 0.0.0.0` and turns `/mcp` off outside token mode. The Docker image sets it |
+| `OPENSTUDIO_PUBLIC_URL` | Local mode | The same as `--public-url` |
+| `OPENSTUDIO_TOKEN` | Local mode | The shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Turns token mode on. Unset, token mode uses the token in `.openstudio/token` |
+| `OPENSTUDIO_TRUST_PROXY` | Local mode | `1` is the same as `--trust-proxy` |
+| `OPENSTUDIO_LOG_LEVEL` | Local mode | The same as `--log-level` |
 | `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder name the editor and the start lines show, in place of the container's `/data` |
 | `OPENSTUDIO_ASSETS` | Local mode | A folder of built editor files to serve instead of the bundled ones |
 | `STUDIO_CSP_SCRIPT_SRC` | The static build (`bun run build`) | The script source written into the editor's Content Security Policy: `'self'` (the default) or an absolute URL ending in `/`. See [Host the static build](/docs/self-hosting/static-build/) |

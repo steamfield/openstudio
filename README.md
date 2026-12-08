@@ -4,6 +4,8 @@ A browser-based visualization editor and interactive demo of [OpenChart](https:/
 
 **[Open OpenStudio](https://studio.steamfield.io/app/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
 
+Self-host with the [Docker image](https://studio.steamfield.io/docs/self-hosting/docker/).
+
 ## What you can do
 
 - Explore eight sample documents or import CSV, TSV, OpenChart JSON and Studio project backups.

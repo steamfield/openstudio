@@ -34,8 +34,7 @@ export function processHarness() {
     const ready = Promise.withResolvers<void>();
     child.stdout.setEncoding('utf8').on('data', (data: string) => {
       stdout += data;
-      if (stdout.includes('Only this computer can connect. Press Ctrl+C to stop.\n'))
-        ready.resolve();
+      if (stdout.includes('Press Ctrl+C to stop.\n')) ready.resolve();
     });
     child.stderr.setEncoding('utf8').on('data', (data: string) => {
       stderr += data;

@@ -16,6 +16,8 @@ Every request must have a Host of `127.0.0.1`, `localhost` or `[::1]`, optionall
 
 Docker binds `0.0.0.0` inside its container, with `OPENSTUDIO_DOCKER=1`. Publish it with `-p 127.0.0.1:6170:6170` to keep the host port private. The Host guard still applies.
 
+With a public URL (`--public-url` or `OPENSTUDIO_PUBLIC_URL`), the Host guard accepts that one host in place of the loopback names, and token mode is on. [Run it with Docker](/docs/self-hosting/docker/) covers that setup and the limits of its one shared token.
+
 ## Check browser requests
 
 The editor sends `X-OpenStudio-Token` on `/_studio` API requests. The health probe at `/_studio/v1/health` is public. A state-changing API request also needs an Origin equal to `http://` plus its Host header. The token and Origin checks protect against cross-site request forgery, where a website tries to change your charts through your browser.
@@ -28,7 +30,7 @@ With `--token`, open the terminal's token link. A valid token sets an HttpOnly, 
 
 The token persists in `.openstudio/token`, with file permissions restricted to its owner. It is one shared secret, not an account. Anyone who can read it can connect.
 
-MCP at `/mcp` uses `Authorization: Bearer <token>` when `--token` is on. Native local mode also allows MCP without the flag; Docker disables MCP until the flag is set. MCP refuses an Origin that differs from its own, but permits non-browser clients that omit Origin. MCP POST requests need `Content-Type: application/json`.
+MCP at `/mcp` uses `Authorization: Bearer <token>` when `--token` is on. Native local mode also allows MCP without the flag; Docker disables MCP outside token mode, which `--token`, `OPENSTUDIO_TOKEN` or a public URL turns on. MCP refuses an Origin that differs from its own, but permits non-browser clients that omit Origin. MCP POST requests need `Content-Type: application/json`.
 
 ## Keep file access inside the folder
 

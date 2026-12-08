@@ -1,0 +1,5 @@
+# Caddy gets a certificate for the public URL's host and forwards to OpenStudio.
+# It sends X-Forwarded-For and X-Forwarded-Proto, so set OPENSTUDIO_TRUST_PROXY=1.
+{$OPENSTUDIO_PUBLIC_URL} {
+	reverse_proxy openstudio:6170
+}

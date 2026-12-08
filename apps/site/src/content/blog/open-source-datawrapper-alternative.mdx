@@ -2,7 +2,7 @@
 title: Open-source Datawrapper alternative you can self-host
 description: An open-source chart editor and embeds you host yourself, compared with Datawrapper, Flourish, RAWGraphs and other no-code tools as of December 2026.
 published: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-08
 author: Riley Hilliard
 tags: [self-hosting, newsrooms]
 related: [choose-how-to-run/compare, self-hosting/static-build, share/embed-on-your-site, get-started/what-openstudio-is]
@@ -66,6 +66,6 @@ Start in the [hosted editor](/app/). It needs no account and saves charts in you
 
 When the desk wants the editor on its own domain, build it from a clone with Bun and Node.js and serve `apps/web/dist/` with the response headers the [static build guide](/docs/self-hosting/static-build/) lists for nginx, Caddy, Netlify, Cloudflare Pages and S3 with CloudFront. Give it a hostname of its own, because every page on a domain can read that domain's browser storage, including chart data and any assistant keys a reporter chose to remember. Moving to a new hostname starts with empty storage, so make a backup on the old one first.
 
-[Docker](/docs/self-hosting/docker/) is for trying the folder-based setup on one computer. No image is published yet, so you build it from the source, and it answers only on that computer's loopback address; it can't sit behind your domain. The [comparison of ways to run it](/docs/choose-how-to-run/compare/) shows that none of the four setups has accounts or a shared library.
+[Docker](/docs/self-hosting/docker/) runs the folder-based setup from a published image, on one computer or behind your domain with HTTPS. Behind a domain, everyone signs in with one shared token and can change every chart, so it suits a small trusted group. The [comparison of ways to run it](/docs/choose-how-to-run/compare/) shows that none of the four setups has accounts yet.
 
 Then upload that one embed folder to your CMS and open the story on your phone, checking the things [that usually break on a small screen](/blog/charts-that-work-on-phones/). If the chart reads at that width with your desk's fonts and colors, you have the answer to whether the rest of your charts can move.

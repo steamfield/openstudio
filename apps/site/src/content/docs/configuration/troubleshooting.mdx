@@ -15,7 +15,7 @@ Messages containing a path or process number below show `/data` and `123` as exa
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or use `127.0.0.1`. |
-| HTTP 421, empty body | Host isn't a loopback name | Use `http://127.0.0.1:6170/`; domain hosting isn't supported. |
+| HTTP 421, empty body | Host isn't a loopback name | Use `http://127.0.0.1:6170/`. To serve a domain, set a public URL as [Run it with Docker](/docs/self-hosting/docker/) shows. |
 | “Another OpenStudio is using this folder (process 123). Stop it first.” | Another server owns the folder lock | Stop that process before starting another. |
 | “Cannot write to /data. Choose a folder you can write to.” | Folder is read-only or belongs to another user | Choose a writable folder or fix its ownership. |
 | “This chart is open in another tab. Take over to edit here.” | Another tab holds the chart lock | Close that chart there or press **Take over** here. |
@@ -35,8 +35,8 @@ It lists the process using that port, or exits with no rows when the port is fre
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | “Cannot write to /data. Choose a folder you can write to.” | The container user can't write the bind mount | Create the host folder first and use the documented `--user` setting. |
-| HTTP 421 through a domain | `hostGuard` rejects that Host | Keep the container local; use `127.0.0.1`. |
-| HTTP 404 on `/mcp` | Container started without `--token` | Recreate it with the complete token command on the Docker page. |
+| HTTP 421 through a domain | The Host doesn't match `OPENSTUDIO_PUBLIC_URL`, or none is set | Set `OPENSTUDIO_PUBLIC_URL` to the address you open, and check that the proxy forwards its Host header. |
+| HTTP 404 on `/mcp` | Container started without a public URL, `OPENSTUDIO_TOKEN` or `--token` | Recreate it with one of them set. |
 | Container runs but health check fails after a port change | The image probes container port 6170 | Change only the host side of the port mapping; don't pass `--port`. |
 
 ## Static build

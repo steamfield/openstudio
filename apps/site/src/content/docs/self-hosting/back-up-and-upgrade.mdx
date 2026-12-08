@@ -12,7 +12,7 @@ Keep a copy of your charts before moving or upgrading OpenStudio. Browser setups
 | --- | --- | --- | --- |
 | Browser library, hosted or static | **Back up all**, a zip of project files | **Import projects** on the new origin | Hosted: reload for updates. Static: deploy a new build, then reload. |
 | Local mode | Stop the server and copy the whole folder | Copy the folder, then start local mode with its new path | Pull and rebuild the clone. |
-| Docker | Stop the container and copy the mounted host folder | Copy that folder and mount it at `/data` | Rebuild the image and recreate the container. |
+| Docker | Stop the container and copy the mounted host folder | Copy that folder and mount it at `/data` | Pull the new image and recreate the container. |
 
 ## Back up browser charts
 
@@ -26,7 +26,7 @@ Stop local mode or the container before copying, so charts and metadata come fro
 
 Themes and uploaded fonts stay in browser storage, so copying the chart folder does not back them up. Use **Back up all** in each browser before moving; it includes stored themes and their available font files. Check any backup warnings. A single **Download project** keeps the chart's theme snapshot but not its uploaded fonts; missing fonts fall back to a bundled font.
 
-Use the clone build steps in [local mode](/docs/local-mode/overview/) or the rebuild and recreate steps in [Docker](/docs/self-hosting/docker/). Keep the backup until you've opened the charts in the new build.
+Use the clone build steps in [local mode](/docs/local-mode/overview/) or the pull and recreate steps in [Docker](/docs/self-hosting/docker/). Keep the backup until you've opened the charts in the new build.
 
 ## Open an older or newer project
 
