@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1 to 3 of 11 tagged (`self-hosted-phase-1`, `-2`, `-3`, 2026-12-08); phases 6, 7 and 8 running (scaffolds merged, 6a merged); boards approved 2026-12-08.
+Progress: phases 1, 2, 3 and 6 of 11 tagged (`self-hosted-phase-1`, `-2`, `-3`, `-6`, 2026-12-08); phase 6 review fixes pending merge; phases 4, 7 and 8 running (7a, 7b, 8a merged); boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -722,6 +722,7 @@ Landing test cases (`apps/web/src/library/attribution.browser.test.tsx`, `accoun
 
 Demo: `bun test apps/api/tests/theme-store apps/api/tests/theme-routes apps/api/tests/http-theme-store` green. Then start an accounts-mode server as in phase 2's demo. With Ada's cookie and CSRF value, `curl -X POST --data-binary @font.woff2 .../_studio/v1/theme-assets`, then `PUT .../_studio/v1/themes/herald` with `If-None-Match: *` and `PUT .../_studio/v1/theme-default` `{"id":"herald"}`. Bea's `GET .../_studio/v1/themes` lists Herald, her `GET .../_studio/v1/theme-default` answers `{"id":"herald"}`, and both survive a restart (`themes/herald.theme.json`, `themes/assets/<sha>.woff2` and the `theme.default` setting row are on disk).
 Scaffold: 39b33433
+Tag: self-hosted-phase-6
 Depends on: phase 2
 
 Decisions 2026-12-08 (orchestrator, from the draft's open questions): every member may edit themes and the workspace default (RFC open decision 4); workspace rename goes to phase 9's System page; font assets up to 2 MB are stored as bytes without a server-side WOFF2 check. Phase 10 holds the editor side. Draft checked against the code (theme contract and errors live in `apps/web/src/store/`, `ThemeFormatError extends ProjectFormatError`, `bootstrap.ts` always opens IndexedDB themes).
