@@ -3,12 +3,12 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
+import { ThemeNotAllowedError } from '@openstudio/library/theme-errors';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { type JSX, useEffect, useState } from 'react';
 import { chartHash, themesHash } from '../../../app/routes';
 import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
-import { ThemeNotAllowedError } from '../../../store/theme-errors';
-import type { ThemeStore } from '../../../store/theme-types';
 import { ImportThemeDialog } from '../../../theme-editor/ImportThemeDialog';
 import { onThemeChange } from '../../../themes/theme-events';
 import {

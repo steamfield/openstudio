@@ -4,9 +4,10 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createMemoryThemeStore, openThemeStore, THEMES_DB } from '../store/open-theme-store';
-import type { ThemeStore } from '../store/theme-types';
+import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { chartsByTheme, saveTheme, themeAssets } from './theme-library';
 
 const bytes = new Uint8Array(

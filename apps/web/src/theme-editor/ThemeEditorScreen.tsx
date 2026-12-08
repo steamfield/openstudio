@@ -1,6 +1,8 @@
 import { themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { StaleThemeError, ThemeNotFoundError } from '@openstudio/library/theme-errors';
+import type { ThemeMeta } from '@openstudio/library/theme-types';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { requestLeave } from '../app/leave-guard';
 import { themesHash } from '../app/routes';
@@ -8,8 +10,6 @@ import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { onLibraryChange } from '../charts/library-events';
 import { Brand } from '../shared/Brand';
 import { downloadBlob } from '../shared/download';
-import { StaleThemeError, ThemeNotFoundError } from '../store/theme-errors';
-import type { ThemeMeta } from '../store/theme-types';
 import {
   type ApplyAllProgress,
   type ApplyAllResult,

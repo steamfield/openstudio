@@ -6,6 +6,7 @@
 import { z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { ChartMetaSchema } from './schemas/charts';
+import { ThemeMetaSchema } from './schemas/themes';
 
 /**
  * The one status table. Every error response comes from a row here, so a code always means the
@@ -18,6 +19,11 @@ export const errorTable = {
   signed_out: { status: 401, message: 'Signed out. Sign in again to save.' },
   forbidden: { status: 403, message: 'Your role does not allow this.' },
   csrf: { status: 403, message: 'This page is out of date. Reload it and try again.' },
+  theme_not_found: { status: 404, message: 'Theme not found.' },
+  theme_asset_missing: { status: 404, message: 'Theme font asset not found.' },
+  theme_not_allowed: { status: 409, message: 'This theme cannot be changed.' },
+  stale_theme: { status: 412, message: 'This theme has changed.' },
+  invalid_theme: { status: 422, message: 'This theme cannot be read.' },
   not_found: { status: 404, message: 'Resource not found.' },
   conflict: { status: 409, message: 'This chart has changed.' },
   last_admin: {
@@ -78,6 +84,7 @@ export class BadRequestError extends AppError {
 
 export const IssueSchema = z.object({ path: z.string(), message: z.string() });
 
+/** The safe refusal envelope, including chart or theme conflict metadata and missing assets. */
 export const ErrorEnvelope = z
   .object({
     error: z.object({
@@ -85,7 +92,8 @@ export const ErrorEnvelope = z
       message: z.string(),
       requestId: z.string(),
       issues: z.array(IssueSchema).optional(),
-      current: ChartMetaSchema.nullable().optional(),
+      current: z.union([ChartMetaSchema, ThemeMetaSchema]).nullable().optional(),
+      assetIds: z.array(z.string()).optional(),
       id: z.string().optional(),
     }),
   })

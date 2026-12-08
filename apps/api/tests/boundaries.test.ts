@@ -61,6 +61,7 @@ test.each([
   ['src/token.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/assets.ts', 'import { realpath } from "node:fs/promises";'],
   ['src/guards.ts', 'import { timingSafeEqual } from "node:crypto";'],
+  ['src/theme-store/file-theme-store.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/file-store/files.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/server.ts', 'import { serve } from "@hono/node-server";'],
   ['src/main.ts', 'export const env = process.env;'],

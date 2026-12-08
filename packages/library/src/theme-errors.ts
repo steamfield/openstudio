@@ -1,9 +1,9 @@
-import type { ThemeMeta } from './theme-types';
-
 /**
- * The typed failures of a theme store. Storage-full and unavailable failures reuse
+ * Defines the typed failures of a theme store. Storage-full and unavailable failures reuse
  * `StoreFullError` and `StoreUnavailableError` from `./errors`.
  */
+
+import type { ThemeMeta } from './theme-types';
 
 /** A put or delete expected a revision the store no longer holds; `current` is what it holds now. */
 export class StaleThemeError extends Error {
@@ -24,9 +24,9 @@ export class ThemeNotFoundError extends Error {
   /** The id that was not found. */
   readonly id: string;
 
-  /** "There is no theme <id> in this browser." */
+  /** Creates a theme-not-found refusal for the requested id. */
   constructor(id: string, options?: ErrorOptions) {
-    super(`There is no theme ${id} in this browser.`, options);
+    super(`There is no theme ${id}.`, options);
     this.id = id;
   }
 }
@@ -47,8 +47,10 @@ export class ThemeNotAllowedError extends Error {
 /** A theme references font uploads that are no longer stored. */
 export class ThemeAssetMissingError extends Error {
   override name = 'ThemeAssetMissingError';
+  /** The missing font asset ids in body order. */
   readonly assetIds: string[];
 
+  /** Creates the missing-font refusal for the referenced assets. */
   constructor(assetIds: string[], options?: ErrorOptions) {
     super('This theme uses a font file that is no longer stored. Upload the font again.', options);
     this.assetIds = assetIds;

@@ -4,8 +4,33 @@
  */
 
 import { describe, expect, it } from 'bun:test';
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+  ThemeNotFoundError,
+} from '@openstudio/library/theme-errors';
+import type { ThemeMeta } from '@openstudio/library/theme-types';
+import { statusFor, type WireError } from '@openstudio/library/wire';
 import { HTTPException } from 'hono/http-exception';
-import { AppError, BadRequestError, envelope, NotFoundError, toAppError } from './errors';
+import {
+  AppError,
+  BadRequestError,
+  ErrorEnvelope,
+  envelope,
+  errorTable,
+  NotFoundError,
+  toAppError,
+} from './errors';
+import {
+  ThemeAssetIdParam,
+  ThemeDefaultSchema,
+  ThemeIdParam,
+  ThemeMetaSchema,
+  ThemePutSchema,
+  ThemeRecordSchema,
+} from './schemas/themes';
 
 describe('toAppError', () => {
   it('keeps an AppError as it is', () => {
@@ -45,4 +70,98 @@ describe('envelope', () => {
     const issues = [{ path: 'json.title', message: 'Required' }];
     expect(envelope(new BadRequestError(issues), 'r2').error.issues).toEqual(issues);
   });
+});
+
+const theme: ThemeMeta = {
+  id: 'herald',
+  name: 'Herald',
+  revision: 1,
+  updatedAt: 100,
+  status: 'ok',
+  assetIds: ['font-a'],
+  editable: true,
+};
+
+it.each([
+  [new ThemeNotFoundError('missing'), { status: 404, code: 'theme_not_found', id: 'missing' }],
+  [
+    new ThemeAssetMissingError(['font-a', 'font-b']),
+    { status: 404, code: 'theme_asset_missing', assetIds: ['font-a', 'font-b'] },
+  ],
+  [new ThemeNotAllowedError(), { status: 409, code: 'theme_not_allowed' }],
+  [new StaleThemeError('Changed.', theme), { status: 412, code: 'stale_theme', current: theme }],
+  [new StaleThemeError('Removed.', null), { status: 412, code: 'stale_theme', current: null }],
+  [new ThemeFormatError('Invalid theme.'), { status: 422, code: 'invalid_theme' }],
+] satisfies [
+  Error,
+  Omit<WireError, 'message'>,
+][])('declares and preserves the theme refusal %s', (error, expected) => {
+  const wire = statusFor(error, { conditional: false });
+  expect(wire).toEqual({ ...expected, message: error.message });
+  if (!wire) throw new Error('Expected a theme wire refusal.');
+  expect(errorTable[wire.code].status).toBe(wire.status);
+  const { status, ...failure } = wire;
+  expect(new AppError(wire.code).status).toBe(status);
+  const body = { error: { ...failure, requestId: 'theme-request' } };
+  expect(ErrorEnvelope.parse(body)).toEqual(body);
+});
+
+it('preserves theme records and strict write and default inputs', () => {
+  expect(ThemeMetaSchema.parse(theme)).toEqual(theme);
+  expect(ThemeRecordSchema.parse({ meta: theme, body: '{}' })).toEqual({ meta: theme, body: '{}' });
+  expect(ThemePutSchema.parse({ body: '{}', updatedAt: 100 })).toEqual({
+    body: '{}',
+    updatedAt: 100,
+  });
+  for (const id of [null, 'broadsheet', 'a'.repeat(100)]) {
+    expect(ThemeDefaultSchema.parse({ id })).toEqual({ id });
+  }
+  expect(ThemeIdParam.parse({ id: 'herald' })).toEqual({ id: 'herald' });
+  expect(ThemeAssetIdParam.parse({ id: 'a'.repeat(64) })).toEqual({ id: 'a'.repeat(64) });
+});
+
+it.each([
+  undefined,
+  {},
+  { body: '{}' },
+  { body: 1, updatedAt: 1 },
+  { body: '{}', updatedAt: '1' },
+  { body: '{}', updatedAt: Number.NaN },
+  { body: '{}', updatedAt: Number.POSITIVE_INFINITY },
+  { body: '{}', updatedAt: 1, extra: true },
+])('refuses an invalid theme write %j', (input) => {
+  expect(ThemePutSchema.safeParse(input).success).toBe(false);
+});
+
+it.each([
+  '',
+  'CLARITY',
+  'a b',
+  '..',
+  'a'.repeat(101),
+  1,
+  null,
+])('refuses an invalid theme path and default id %j', (id) => {
+  expect(ThemeIdParam.safeParse({ id }).success).toBe(false);
+  if (id !== null) expect(ThemeDefaultSchema.safeParse({ id }).success).toBe(false);
+});
+
+it.each([
+  undefined,
+  {},
+  { id: 'herald', extra: true },
+])('refuses an invalid default body %j', (input) => {
+  expect(ThemeDefaultSchema.safeParse(input).success).toBe(false);
+});
+
+it.each([
+  'abc',
+  'g'.repeat(64),
+  'A'.repeat(64),
+  'a'.repeat(63),
+  'a'.repeat(65),
+  null,
+  1,
+])('refuses an invalid theme asset path id %j', (id) => {
+  expect(ThemeAssetIdParam.safeParse({ id }).success).toBe(false);
 });

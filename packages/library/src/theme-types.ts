@@ -1,7 +1,7 @@
 /**
- * The theme store contract (RFC 10 "Modules and boundaries"). A separate store from charts,
- * because the two change for different reasons. Memory and IndexedDB implement it in the
- * browser; RFC 12 adds a server one.
+ * Defines the theme store contract (RFC 10 "Modules and boundaries"). Themes live apart from charts,
+ * because the two change for different reasons. Browser and server adapters share the
+ * same storage rules.
  */
 
 /** A stored theme's metadata, readable without parsing its body. */
@@ -27,8 +27,8 @@ export interface ThemeRecord {
 
 /** Where themes live. Built-in ids are reserved: `put` refuses them. */
 export interface ThemeStore {
-  /** RFC 12 adds 'server'. */
-  readonly kind: 'indexeddb' | 'memory';
+  /** The storage adapter holding these themes. */
+  readonly kind: 'indexeddb' | 'memory' | 'file' | 'http';
   /** @throws StoreUnavailableError */
   list(): Promise<ThemeRecord[]>;
   /** @throws StoreUnavailableError */
@@ -37,7 +37,7 @@ export interface ThemeStore {
   put(record: ThemeRecord, options?: { expectedRevision?: number | null }): Promise<ThemeMeta>;
   /** @throws ThemeNotFoundError, StaleThemeError, ThemeNotAllowedError, StoreFullError, StoreUnavailableError */
   delete(id: string, options?: { expectedRevision?: number }): Promise<void>;
-  /** The default for new charts as this user sees it: in the browser, this browser's. @throws StoreUnavailableError */
+  /** The default for new charts as this user sees it: in the browser, this browser's; on a server, the workspace's. @throws StoreUnavailableError */
   getDefaultId(): Promise<string | null>;
   /** @throws StoreFullError, ThemeNotAllowedError, StoreUnavailableError */
   setDefaultId(id: string | null): Promise<void>;

@@ -9,8 +9,8 @@ import {
   ThemeAssetMissingError,
   ThemeNotAllowedError,
   ThemeNotFoundError,
-} from '../store/theme-errors';
-import type { ThemeStore } from '../store/theme-types';
+} from '@openstudio/library/theme-errors';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import {
   exportThemeFile,
   importTheme,

@@ -9,12 +9,12 @@ import type { OperationCall, OperationResult } from '@openstudio/core/operations
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartStore } from '@openstudio/library/types';
 import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import type { ThemeStore } from '../../store/theme-types';
 import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,

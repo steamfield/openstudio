@@ -1,8 +1,8 @@
 /** Covers startup maintenance at the served-store boundary. */
 import { createHttpStore } from '@openstudio/library/http-store';
+import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it } from 'vitest';
-import { createMemoryThemeStore } from '../store/open-theme-store';
 import { LEGACY_DRAFT_KEY, legacyStorage } from '../test/legacy-storage';
 import { bootstrapLibrary } from './bootstrap';
 

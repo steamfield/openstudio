@@ -1,7 +1,7 @@
 /** Opens the same folder document with absolute runtime and blob asset URLs. */
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import type { StudioProject } from '@openstudio/core/project';
-import type { ThemeStore } from '../../store/theme-types';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { embedAssetURL, makeEmbedFolder } from './embed-download';
 
 /** Owns downloads and local-preview assets for the lifetime of the open chart. */
