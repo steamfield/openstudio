@@ -45,6 +45,10 @@ export type FileStore = ChartStore & {
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
+  /** Runs work while writes are held.
+   * @throws {Error} Until write holding is implemented.
+   */
+  hold<T>(work: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 };
 
@@ -651,6 +655,13 @@ class DiskStore implements FileStore {
       if (hasCode(error, 'ENOENT')) return 0;
       throw error;
     }
+  }
+
+  /** Runs work while writes are held.
+   * @throws {Error} Until write holding is implemented.
+   */
+  async hold<T>(_work: () => Promise<T>): Promise<T> {
+    throw new Error('not implemented');
   }
 
   async close(): Promise<void> {

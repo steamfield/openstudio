@@ -2,6 +2,7 @@
  * Maps the accounts module's typed refusals to the API's error envelope, with the refusal's own
  * sentence. `installErrorHandlers` calls this after the library's `statusFor`.
  */
+import { BackupFailedError, BackupRunningError } from '../backup';
 import { AppError } from '../errors';
 import { AgentTokenNameError } from './agent-tokens';
 import { AccountInputError } from './input';
@@ -29,5 +30,9 @@ export function accountFailure(error: unknown): AppError | null {
   if (error instanceof SetupDoneError) return new AppError('setup_done', undefined, error.message);
   if (error instanceof LinkUnusableError)
     return new AppError('link_unusable', undefined, error.message);
+  if (error instanceof BackupRunningError)
+    return new AppError('backup_running', undefined, error.message);
+  if (error instanceof BackupFailedError)
+    return new AppError('backup_failed', undefined, error.message);
   return null;
 }

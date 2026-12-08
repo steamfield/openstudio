@@ -19,6 +19,8 @@ export const errorTable = {
   forbidden: { status: 403, message: 'Your role does not allow this.' },
   csrf: { status: 403, message: 'This page is out of date. Reload it and try again.' },
   not_found: { status: 404, message: 'Resource not found.' },
+  backup_running: { status: 409, message: 'A backup is already running. Wait for it to finish.' },
+  backup_failed: { status: 500, message: 'The backup could not be written.' },
   conflict: { status: 409, message: 'This chart has changed.' },
   last_admin: {
     status: 409,

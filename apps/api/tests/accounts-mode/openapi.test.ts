@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../src/app';
+import type { Backups } from '../../src/backup';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, setUp, signIn } from '../helpers/accounts';
 
@@ -15,6 +16,17 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
     mode: 'accounts',
     accounts: deps,
     site: deps.site,
+    operations: {
+      system: { startedAt: 1000, rssBytes: () => 0, diskSpace: async () => null },
+      backupDirectory: '/charts/backups',
+      docker: false,
+      backups: {
+        directory: '/charts/backups',
+        async take(): ReturnType<Backups['take']> {
+          throw new Error('not implemented');
+        },
+      },
+    },
     token: '',
     folder: '/charts',
     version: 'test',
@@ -41,6 +53,8 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
       ]),
     ),
   ).toEqual({
+    '/_studio/v1/admin/system': { get: ['200', '400', '401', '403', '500', '503'] },
+    '/_studio/v1/backups': { post: ['201', '401', '403', '409', '500', '503', '507'] },
     '/_studio/v1/health': { get: ['200'] },
     '/_studio/v1/presence': { put: ['204', '400', '403', '413', '415', '421'] },
     '/_studio/v1/charts': { get: ['200', '400', '500'] },
