@@ -30,6 +30,7 @@ export const projects = [
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],
+        setupFiles: ['src/test/browser-setup.ts'],
         // expect.poll and expect.element give up after 1 s by default. CI runs the suite in
         // six shards on small Linux runners, where an autosave or a render behind a wait
         // passes that while the rr hosts never do. A failing wait still fails at 5 s.

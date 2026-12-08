@@ -25,7 +25,9 @@ export function accountPages(deps: AccountsDeps) {
     c.header('Referrer-Policy', 'same-origin');
     if (c.req.method === 'POST') {
       if (!sameOrigin(c, deps)) return c.body(null, 403);
-      if (!deps.backoff.formPosted(clientAddress(c, deps.site))) return limitedPage(c, deps);
+      // Sign-out guesses nothing, so it never spends or meets the shared form budget.
+      if (c.req.path !== '/sign-out' && !deps.backoff.formPosted(clientAddress(c, deps.site)))
+        return limitedPage(c, deps);
     }
     return next();
   };

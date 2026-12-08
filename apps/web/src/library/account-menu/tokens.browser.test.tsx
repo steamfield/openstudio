@@ -1,6 +1,5 @@
 /** Exercises one-time token secrets, expiration, validation and revocation against accounts servers. */
-import { expect, onTestFinished, test } from 'vitest';
-import { cdp } from 'vitest/browser';
+import { expect, test } from 'vitest';
 import { accountsServer } from '../../test/local-server';
 import { renderStudio } from '../../test/studio';
 
@@ -18,18 +17,6 @@ test('Never creates a one-time token, copies it and forgets its secret after Don
   const server = await accountsServer();
   const { studio, dialog } = await openTokens();
   await expect.element(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveFocus();
-  const browser = cdp();
-  const {
-    targetInfo: { browserContextId },
-  } = await browser.send('Target.getTargetInfo');
-  await browser.send('Browser.grantPermissions', {
-    browserContextId,
-    origin: location.origin,
-    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
-  });
-  onTestFinished(async () => {
-    await browser.send('Browser.resetPermissions', { browserContextId });
-  });
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Claude on my laptop');
   await expect.element(dialog.getByRole('radio', { name: 'Never', exact: true })).toBeChecked();
   await dialog.getByRole('button', { name: 'Create token', exact: true }).click();
@@ -47,11 +34,11 @@ test('Never creates a one-time token, copies it and forgets its secret after Don
   await expect
     .element(dialog.getByText('This is the only time the token is shown.', { exact: true }))
     .toBeVisible();
-  await navigator.clipboard.writeText('');
   await dialog.getByRole('button', { name: 'Copy token', exact: true }).click();
   await expect
     .element(dialog.getByRole('button', { name: 'Copied token', exact: true }))
     .toBeVisible();
+  expect(await navigator.clipboard.readText()).toBe(token);
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect
     .element(dialog.getByRole('textbox', { name: 'Token', exact: true }))
@@ -70,11 +57,6 @@ test('Never creates a one-time token, copies it and forgets its secret after Don
       .elements()
       .map((input) => input.getAttribute('value')),
   ).not.toContain(token);
-  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
-  await name.click();
-  await studio.userEvent.keyboard('{ControlOrMeta>}v{/ControlOrMeta}');
-  await expect.element(name).toHaveValue(token);
-  await name.fill('');
   const response = await server.request('/me/tokens');
   expect([response.status, await response.json()]).toEqual([
     200,

@@ -91,10 +91,23 @@ test.each([
   ]);
 });
 
+test('sign-out answers its redirect after the form budget is spent and spends none of it', async () => {
+  const f = await pages();
+  const statuses = [];
+  for (let i = 0; i < 30; i++) statuses.push((await f.post('/setup')).status);
+  expect(statuses).toEqual(Array.from({ length: 30 }, () => 303));
+  const out = await f.post('/sign-out');
+  expect([out.status, out.headers.get('location'), await out.text()]).toEqual([
+    303,
+    '/sign-in',
+    '',
+  ]);
+  expect((await f.post('/setup')).status).toBe(429);
+});
+
 test.each([
   'setup',
   'sign-in',
-  'sign-out',
   'invite',
   'reset',
 ])('the 31st form POST from one address renders the %s page with the network refusal', async (target) => {
