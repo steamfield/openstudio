@@ -58,6 +58,13 @@ export function OverlaySpecimens() {
       <SpecimenSection title="Menu">
         <Menu
           label="Unemployment rate"
+          header={
+            <div>
+              <p className="type-body-strong">Ada</p>
+              <p className="type-caption text-muted">ada@example.org</p>
+              <p className="type-caption text-muted">Admin of Metro Desk</p>
+            </div>
+          }
           trigger={
             <Button variant="ghost" aria-label="Unemployment rate, document menu">
               Unemployment rate

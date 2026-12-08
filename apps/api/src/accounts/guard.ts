@@ -24,7 +24,7 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
       return beforeSetup(c, next);
     }
     if (path === '/setup') return c.redirect('/sign-in', 303);
-    if (publicPage(path)) return next();
+    if (publicPage(path, c.req.method)) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
@@ -74,14 +74,20 @@ function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promis
 }
 
 /** Identifies account pages that do not require a browser session. */
-function publicPage(path: string): boolean {
-  return path === '/sign-in' || path.startsWith('/invite/') || path.startsWith('/reset/');
+function publicPage(path: string, method: string): boolean {
+  return (
+    path === '/sign-in' ||
+    path.startsWith('/invite/') ||
+    path.startsWith('/reset/') ||
+    (method === 'GET' && path.startsWith('/_pages/fonts/'))
+  );
 }
 
 /** Restricts an unconfigured server to setup and the health probe.
  * @throws {AppError} When an API is requested before setup.
  */
 function beforeSetup(c: Context<AppEnv>, next: () => Promise<void>) {
+  if (c.req.method === 'GET' && c.req.path.startsWith('/_pages/fonts/')) return next();
   if (studioPath(c.req.path) || mcpPath(c.req.path)) throw new AppError('setup_required');
   return c.req.path === '/setup' ? next() : c.redirect('/setup', 303);
 }

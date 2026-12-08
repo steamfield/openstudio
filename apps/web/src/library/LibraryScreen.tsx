@@ -8,6 +8,7 @@ import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadBlob } from '../shared/download';
 import { Button, Notice, TextField } from '../ui';
 import { AboutLink } from './AboutLink';
+import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
@@ -35,6 +36,7 @@ export function LibraryScreen() {
           <Button variant="primary" href="#/new">
             New chart
           </Button>
+          {storeLocation.kind === 'server' && <AccountMenu />}
         </div>
       </LibraryTopBar>
       <main className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-4 py-8 wrap-anywhere sm:px-8">

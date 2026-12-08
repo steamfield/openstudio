@@ -1,3 +1,4 @@
+/** Parses and formats app destinations and editor steps. */
 import { isChartId } from '@openstudio/library/chart-id';
 import { chartPath } from '@openstudio/library/chart-link';
 
@@ -6,6 +7,19 @@ export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as 
 
 /** A tab of the Visualize step. */
 export type VisualizeTab = (typeof VISUALIZE_TABS)[number];
+
+/** The admin destinations in display order. */
+export const ADMIN_TABS = ['members', 'assistant', 'system'] as const;
+
+/** A destination in the admin area. */
+export type AdminTab = (typeof ADMIN_TABS)[number];
+
+/** The visible name of each admin destination. */
+export const ADMIN_TAB_LABELS = {
+  members: 'Members',
+  assistant: 'Assistant',
+  system: 'System',
+} as const satisfies Record<AdminTab, string>;
 
 /** The step and optional tab within a chart. */
 export type EditorRoute =
@@ -18,6 +32,7 @@ export type AppRoute =
   | { name: 'library' }
   | { name: 'new'; view?: 'find'; q?: string }
   | { name: 'specimen' }
+  | { name: 'admin'; tab: AdminTab }
   | { name: 'themes'; id?: string; back?: string }
   | { name: 'chart'; id: string; route: EditorRoute }
   | { name: 'legacy'; route: EditorRoute };
@@ -87,6 +102,11 @@ export function parseAppRoute(hash: string): AppRoute {
     return { name: 'library' };
   }
   const [name, id, ...step] = segments;
+  if (name === 'admin') {
+    if (segments.length === 1) return { name, tab: 'members' };
+    const tab = ADMIN_TABS.find((tab) => tab === id);
+    return segments.length === 2 && tab ? { name, tab } : { name: 'library' };
+  }
   if (segments.length === 1 && (name === 'new' || name === 'specimen')) return { name };
   if (name === 'chart' && isChartId(id)) {
     const route = editorRoute(step);
@@ -116,6 +136,8 @@ export function formatAppRoute(route: AppRoute): string {
   switch (route.name) {
     case 'library':
       return '#/';
+    case 'admin':
+      return `#/admin/${route.tab}`;
     case 'legacy':
       return formatRoute(route.route);
     case 'chart':

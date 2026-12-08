@@ -179,7 +179,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
 | Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
-| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule. An account menu may open with a read-only header (name, email, role) above its items |
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |

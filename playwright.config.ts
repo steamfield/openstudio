@@ -72,6 +72,8 @@ export default {
         '**/local-mode.spec.ts',
         '**/mcp.spec.ts',
         '**/accounts.spec.ts',
+        '**/account-pages.spec.ts',
+        '**/account-menu.spec.ts',
         ...(process.env.DOCS_CAPTURES ? [] : ['**/docs-captures.spec.ts']),
       ],
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
@@ -84,7 +86,7 @@ export default {
     {
       name: 'local-desktop',
       testMatch:
-        '**/{accounts,local-mode,mcp,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
+        '**/{accounts,account-pages,account-menu,local-mode,mcp,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
       // Library covers IndexedDB migration/storage; embed covers the static embed files,
       // served identically in local mode.
       testIgnore: ['**/library.spec.ts', '**/embed.spec.ts'],

@@ -1,6 +1,7 @@
 import { served } from '@openstudio/library/location';
 /** Coordinates the application routes and chart presence. */
 import { useEffect, useRef, useState } from 'react';
+import { AdminScreen } from '../admin/AdminScreen';
 import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
@@ -130,6 +131,8 @@ function LibraryRoute({
   switch (route.name) {
     case 'library':
       return <LibraryScreen />;
+    case 'admin':
+      return <AdminScreen tab={route.tab} />;
     case 'themes':
       return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':

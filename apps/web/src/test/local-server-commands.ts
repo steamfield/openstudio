@@ -5,7 +5,15 @@ import type { ServerTag } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
-import { type AccountSession, type LocalServer, startLocalServer } from './local-server-process';
+import {
+  type AccountSession,
+  type AddedMember,
+  addAccountMember,
+  type LinkFields,
+  type LocalServer,
+  startLocalServer,
+  useAccountLink,
+} from './local-server-process';
 import { setLocalWritesBlocked } from './local-write-permissions';
 
 const servers = new Map<string, LocalServer>();
@@ -114,6 +122,12 @@ export const localServerCommands = {
     return { key: server.token, accounts: server.accounts };
   }) satisfies BrowserCommand,
   accountsSignIn: accountsSignIn satisfies BrowserCommand<[string, string]>,
+  accountsAddMember: (async (_, key: string, member: AddedMember) =>
+    addAccountMember(serverFor(key), member)) satisfies BrowserCommand<[string, AddedMember]>,
+  accountsUseLink: (async (_, key: string, url: string, fields: LinkFields) =>
+    useAccountLink(serverFor(key), url, fields)) satisfies BrowserCommand<
+    [string, string, LinkFields]
+  >,
   accountsSignOut: (async (_, key: string, email: string) =>
     accountsSignOut(key, email)) satisfies BrowserCommand<[string, string]>,
   accountsCharts: (async (_, key: string) => {
