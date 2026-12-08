@@ -405,7 +405,8 @@ def region_picker(place, value='Choose a region', open_=None):
         pop = f'''
                 <div class="os-popover" style="position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px">
                   <div role="listbox" aria-label="Regions" style="display: flex; flex-direction: column; padding: 4px 0">''' + ''.join(
-            f'<div role="option" aria-selected="false" style="display: flex; justify-content: space-between; gap: var(--space-2); padding: 5px 10px{ON if i == 0 else ""}"><span>{o}</span><span style="{META}">{m}</span></div>' for i, (o, m) in enumerate(opts)) + '''</div>
+            f'<div role="option" aria-selected="false" style="display: flex; justify-content: space-between; gap: var(--space-2); padding: 5px 10px{ON if i == 0 else ""}"><span>{o}</span><span style="{META}">{m}</span></div>' for i, (o, m) in enumerate(opts)) + f'''</div>
+                  <p role="status" style="margin: 0; padding: 6px 10px; border-top: 1px solid var(--line); {META}">{len(opts)} regions match “{q}”</p>
                 </div>'''
     return f'<div style="position: relative; display: flex; gap: var(--space-2)">{trig}<button class="os-btn os-btn-ghost" type="button" aria-label="Ignore {place}">Ignore</button>{pop}</div>'
 def unmatched(place, rows='1 row', open_=None):
@@ -426,14 +427,16 @@ closed_readers = closed('Readers', 'Tooltips and legend')
 LOWER48 = {s: v for s, v in ALL24.items() if s not in ('AK', 'HI', 'DC')}
 partly_paper = state_map(fill=lambda s: SEQ.color(LOWER48[s]) if s in LOWER48 else NO_DATA,
                          label='Choropleth map of the lower 48 states by 2024 unemployment rate; Alaska, Hawaii and DC have no value and are gray.')
+# The open region picker is on the report's last row, so it drops over the closed sections below and
+# never over another place's heading (it used to cover "2 rows for Texas").
 partly = [geo_sec(), sec('Match', '\n'.join([
     notice('warns', '48 of 50 places matched.', 'Choose a region for each place left, or ignore it.'),
-    group_head('Not matched', '2'),
-    unmatched('United States'),
-    unmatched('Washington DC', open_=('Washington', [('District of Columbia', 'US state'), ('Washington', 'US state')])),
+    MATCH_HELP,
     group_head('Several rows', '1'),
     duplicate('Texas', 2),
-    MATCH_HELP]), meta='48 of 50'), closed_color, closed_readers]
+    group_head('Not matched', '2'),
+    unmatched('United States'),
+    unmatched('Washington DC', open_=('Washington', [('District of Columbia', 'US state'), ('Washington', 'US state')]))]), meta='48 of 50'), closed_color, closed_readers]
 
 all_matched = [geo_sec(), sec('Match', summary('All 51 places matched.'), meta='51 of 51'), closed_color, closed_readers]
 
@@ -576,4 +579,484 @@ color_items = [
 map_screens('MapColor', 'Refine, the map’s Color section',
             'RFC 08 maps, Refine’s Color section for a choropleth: value, palette, Continuous or Stepped, classes and break method with editable custom breaks, a diverging palette with a midpoint, the histogram of values with the breaks marked, and its checks: breaks out of order, a midpoint outside the data, and a text value column with category colors. The map beside each shows the effect.',
             color_items, cols=4)
+
+# ================================================================ MapSymbols
+import math, csv
+DEG = math.pi / 180
+def _conic(y0, y1):
+    sy0 = math.sin(y0 * DEG)
+    n = (sy0 + math.sin(y1 * DEG)) / 2
+    c = 1 + sy0 * (2 * n - sy0)
+    r0 = math.sqrt(c) / n
+    def raw(lam, phi):
+        r = math.sqrt(c - 2 * n * math.sin(phi)) / n
+        return r * math.sin(lam * n), r0 - r * math.cos(lam * n)
+    return raw
+def _albers(rot, center, par, k, tx, ty):
+    raw = _conic(*par)
+    cx, cy = raw(center[0] * DEG, center[1] * DEG)
+    def p(lon, lat):
+        x, y = raw((((lon + rot) + 180) % 360 - 180) * DEG, lat * DEG)
+        return tx + k * (x - cx), ty - k * (y - cy)
+    return p
+# d3.geoAlbersUsa().scale(1300).translate([487.5, 305]): the projection us-atlas used for the shapes in data/.
+_K, _TX, _TY = 1300, 487.5, 305
+_L48 = _albers(96, (-0.6, 38.7), (29.5, 45.5), _K, _TX, _TY)
+_AK = _albers(154, (-2, 58.5), (55, 65), 0.35 * _K, _TX - 0.307 * _K, _TY + 0.201 * _K)
+_HI = _albers(157, (-3, 19.9), (8, 18), _K, _TX - 0.205 * _K, _TY + 0.212 * _K)
+def project(lon, lat):
+    if lat > 50 and lon < -129:
+        return _AK(lon, lat)
+    if lat < 23 and lon < -150:
+        return _HI(lon, lat)
+    return _L48(lon, lat)
+
+def rings(d):
+    return [[tuple(map(float, xy.split(','))) for xy in re.findall(r'-?[\d.]+,-?[\d.]+', part)] for part in re.findall(r'M[^M]*', d)]
+def centroid(d):
+    """The area centroid of a path's largest ring: where a symbol at a region's center sits."""
+    best = None
+    for ring in rings(d):
+        a = cx = cy = 0
+        for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+            f = x1 * y2 - x2 * y1
+            a += f; cx += (x1 + x2) * f; cy += (y1 + y2) * f
+        if a and (best is None or abs(a) > abs(best[0])):
+            best = (a, cx / (3 * a), cy / (3 * a))
+    if best is None:  # a county simplified to a sliver: the mean of its points
+        pts = [p for r in rings(d) for p in r]
+        return sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
+    return best[1], best[2]
+
+U = 975 / VAL_W  # map units per screen pixel on the 620 px paper
+def px(v):
+    return v * U
+
+# The 30 most populous US cities, Census Bureau Vintage 2023 estimates (July 1, 2023), with city-hall coordinates. Check before reuse.
+CITIES = [('New York', 'NY', 40.71, -74.01, 8258035), ('Los Angeles', 'CA', 34.05, -118.24, 3820914), ('Chicago', 'IL', 41.88, -87.63, 2664452),
+          ('Houston', 'TX', 29.76, -95.37, 2314157), ('Phoenix', 'AZ', 33.45, -112.07, 1650070), ('Philadelphia', 'PA', 39.95, -75.17, 1550542),
+          ('San Antonio', 'TX', 29.42, -98.49, 1495295), ('San Diego', 'CA', 32.72, -117.16, 1388320), ('Dallas', 'TX', 32.78, -96.80, 1302868),
+          ('Jacksonville', 'FL', 30.33, -81.66, 985843), ('Austin', 'TX', 30.27, -97.74, 979882), ('Fort Worth', 'TX', 32.76, -97.33, 978468),
+          ('San Jose', 'CA', 37.34, -121.89, 969655), ('Columbus', 'OH', 39.96, -83.00, 913175), ('Charlotte', 'NC', 35.23, -80.84, 911311),
+          ('Indianapolis', 'IN', 39.77, -86.16, 879293), ('San Francisco', 'CA', 37.77, -122.42, 808988), ('Seattle', 'WA', 47.61, -122.33, 755078),
+          ('Denver', 'CO', 39.74, -104.99, 716577), ('Oklahoma City', 'OK', 35.47, -97.52, 702767), ('Nashville', 'TN', 36.16, -86.78, 687788),
+          ('Washington', 'DC', 38.91, -77.04, 678972), ('El Paso', 'TX', 31.76, -106.49, 678958), ('Las Vegas', 'NV', 36.17, -115.14, 660929),
+          ('Boston', 'MA', 42.36, -71.06, 653833), ('Detroit', 'MI', 42.33, -83.05, 633218), ('Portland', 'OR', 45.52, -122.68, 630498),
+          ('Louisville', 'KY', 38.25, -85.76, 622981), ('Memphis', 'TN', 35.15, -90.05, 613817), ('Baltimore', 'MD', 39.29, -76.61, 565239)]
+POP_LO, POP_HI = min(c[4] for c in CITIES), max(c[4] for c in CITIES)
+R_MIN, R_MAX = 3, 20  # OpenChart's map point size range (SIZE_SCALE_DEFAULTS.mapPoint), sqrt, over the data's extent
+R_ONE = 5             # one size, OpenChart's DEFAULT_POINT_RADIUS
+OPACITY = 0.85        # OpenChart's default point opacity (compile-geo-map.ts)
+def radius(v, lo=POP_LO, hi=POP_HI, rmin=R_MIN, rmax=R_MAX):
+    return rmin + (rmax - rmin) * (math.sqrt(v) - math.sqrt(lo)) / (math.sqrt(hi) - math.sqrt(lo))
+SYM = 'var(--sample-1)'
+CHART_FS = lambda s: f'font-size="{px(s):.1f}"'
+
+def shape_path(shape, x, y, r):
+    if shape == 'square':
+        s = r * math.sqrt(math.pi) / 2
+        return f'<rect x="{x - s:.1f}" y="{y - s:.1f}" width="{2 * s:.1f}" height="{2 * s:.1f}"'
+    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"'
+
+def symbols_svg(points, label, shape='circle', size_key=None, hover=None, base=NO_DATA, focus_fill=None, size_fn=None):
+    """Symbols over the base states, drawn as OpenChart draws a points layer: larger symbols first, so they sit under
+    the small ones; 85% fill opacity; a 1 px knockout stroke in the paper color. points: (x, y, r_px, color)."""
+    states = ''.join(f'<path d="{d}" fill="{(focus_fill or (lambda s: base))(FIPS[f])}"></path>' for n, (f, d) in sorted(SHAPES.items()))
+    marks = []
+    for i, (x, y, r, col) in sorted(enumerate(points), key=lambda t: (t[0] == hover, -t[1][2])):  # the hovered symbol is raised to the front
+        stroke = 'stroke="var(--chart-ink)" stroke-width="1.5"' if i == hover else 'stroke="#ffffff" stroke-width="1"'
+        marks.append(f'{shape_path(shape, x, y, px(r))} fill="{col}" fill-opacity="{OPACITY if i != hover else 1}" {stroke} vector-effect="non-scaling-stroke"></{"rect" if shape == "square" else "circle"}>')
+    key = ''
+    if size_key:
+        title, vals = size_key
+        rr = [(v, px((size_fn or radius)(v)), t) for v, t in vals]
+        big = max(r for _, r, _ in rr)
+        cx, base_y = 975 - big - px(26), 610 - px(4)
+        key = f'<g style="{CF}"><text x="{cx - big:.1f}" y="{base_y - 2 * big - px(8):.1f}" {CHART_FS(11)} font-weight="600" style="fill: var(--chart-ink)">{title}</text>'
+        last = -1e9
+        for v, r, t in sorted(rr, key=lambda e: -e[1]):
+            if shape == 'square':
+                h = r * math.sqrt(math.pi) / 2
+                top_ = base_y - 2 * h
+                key += f'<rect x="{cx - h:.1f}" y="{top_:.1f}" width="{2 * h:.1f}" height="{2 * h:.1f}" fill="none" stroke-width="1" vector-effect="non-scaling-stroke" style="stroke: var(--chart-muted)"></rect>'
+                edge = cx + h
+            else:
+                top_ = base_y - 2 * r
+                key += f'<circle cx="{cx:.1f}" cy="{base_y - r:.1f}" r="{r:.1f}" fill="none" stroke-width="1" vector-effect="non-scaling-stroke" style="stroke: var(--chart-muted)"></circle>'
+                edge = cx
+            ty = max(top_ + px(4), last + px(16))
+            last = ty
+            key += f'<polyline points="{edge:.1f},{top_:.1f} {cx + big + px(4):.1f},{top_:.1f} {cx + big + px(6):.1f},{ty - px(4):.1f}" fill="none" stroke-width="1" vector-effect="non-scaling-stroke" style="stroke: var(--chart-muted)"></polyline>'
+            key += f'<text x="{cx + big + px(9):.1f}" y="{ty:.1f}" {CHART_FS(11)} style="fill: var(--chart-muted)">{t}</text>'
+        key += '</g>'
+    return (f'<svg viewBox="0 0 975 610" role="img" aria-label="{label}" style="width: 100%; height: auto; display: block">'
+            f'<g stroke="#ffffff" stroke-width="1" stroke-linejoin="round">{states}</g><g>{"".join(marks)}</g>{key}</svg>')
+
+def tooltip(x, y, title, sub, rows, side='right'):
+    """The chart's own tooltip (OpenChart draws it, in the chart's font), placed beside the symbol so it never covers it."""
+    left = f'left: calc({x / 975 * 100:.2f}% + 14px)' if side == 'right' else f'right: calc({100 - x / 975 * 100:.2f}% + 14px)'
+    body = ''.join(f'<div style="display: flex; justify-content: space-between; gap: 16px"><span style="color: var(--chart-muted)">{k}</span><span style="font-variant-numeric: tabular-nums">{v}</span></div>' for k, v in rows)
+    return (f'<div role="tooltip" style="position: absolute; {left}; top: calc({y / 610 * 100:.2f}% - 22px); z-index: 2; min-width: 150px; padding: 8px 10px; background: var(--chart-paper); '
+            f'border: 1px solid var(--chart-grid); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); font: 400 12px/16px var(--font-chart); color: var(--chart-ink)">'
+            f'<div style="font-weight: 600">{title}</div><div style="margin-bottom: 4px; color: var(--chart-muted)">{sub}</div>{body}</div>')
+
+def with_overlay(svg, overlay):
+    return f'<div style="position: relative">{svg}{overlay}</div>' if overlay else svg
+
+CITY_STATE = {'NY': 'New York', 'CA': 'California', 'IL': 'Illinois', 'TX': 'Texas', 'AZ': 'Arizona', 'PA': 'Pennsylvania', 'FL': 'Florida',
+              'OH': 'Ohio', 'NC': 'North Carolina', 'IN': 'Indiana', 'WA': 'Washington', 'CO': 'Colorado', 'OK': 'Oklahoma', 'TN': 'Tennessee',
+              'DC': 'District of Columbia', 'NV': 'Nevada', 'MA': 'Massachusetts', 'MI': 'Michigan', 'OR': 'Oregon', 'KY': 'Kentucky', 'MD': 'Maryland'}
+CITY_XY = [project(lon, lat) for _, _, lat, lon, _ in CITIES]
+POP_KEY = ('Population', [(1_000_000, '1M'), (4_000_000, '4M'), (8_000_000, '8M')])
+CITY_TITLE = 'New York has more people than the next three cities combined'
+CITY_SUB = 'Population of the 30 largest US cities, 2023'
+CITY_SRC = 'Source: US Census Bureau, Vintage 2023 population estimates'
+fmt_int = lambda v: f'{v:,}'
+
+def city_points(size=True, color=lambda c: SYM, skip=()):
+    return [(x, y, radius(c[4]) if size else R_ONE, color(c)) for i, ((x, y), c) in enumerate(zip(CITY_XY, CITIES)) if i not in skip]
+
+def city_map(points=None, shape='circle', size_key=POP_KEY, legend='', hover=None, overlay='', label=None, title=CITY_TITLE, sub=CITY_SUB):
+    pts = city_points() if points is None else points
+    label = label or f'Symbol map of the {len(pts)} largest US cities, circles sized by 2023 population, New York largest at 8.3 million.'
+    return article(title, sub, legend + with_overlay(symbols_svg(pts, label, shape=shape, size_key=size_key, hover=hover), overlay), CITY_SRC)
+
+city_paper = city_map()
+city_bars = article('The ten largest US cities, 2023', 'Population, millions',
+                    hbars_svg([(c[0], round(c[4] / 1e6, 2)) for c in CITIES[:10]], 'Bar chart of the ten largest US cities by 2023 population, New York first at 8.26 million.', colors={c[0]: SYM for c in CITIES}, vmax=8, fmt=lambda v: f'{v:.1f}M'), CITY_SRC)
+
+# The geography dialog for Symbol map: the same list, with what the coordinates fit.
+def sym_dialog(lead_html, keys=None, focused='US states', body_extra='', chosen=None):
+    keys = keys or {}
+    rows = '\n'.join(set_row(n, s, keys.get(n, k), focused=(n == focused), chosen=(n == chosen)) for n, s, k in SETS)
+    lst = f'''            <label class="os-input-wrap">{SEARCH}<input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
+            <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+{rows}
+            </div>'''
+    return dialog('Choose a map for the symbols', lead_html + '\n' + (body_extra + '\n' if body_extra else '') + lst, BTN('Cancel'), width=480)
+FITS = {'US states': 'Every row is inside', 'US counties': 'Every row is inside', 'World countries': 'Every row is inside', 'Europe countries': 'No row is inside'}
+SYM_LEAD = '            <p>Your <b style="font-weight: 600; color: var(--ink)">Lat</b> and <b style="font-weight: 600; color: var(--ink)">Lon</b> columns place each row. Choose the map to draw them on.</p>'
+
+def sym_roles(lat='Lat', lon='Lon', size='Population', summary='30 of 30 rows placed on US states.'):
+    s = f'''
+            <p style="margin: 0; display: flex; align-items: center; gap: var(--space-1); color: var(--ink-2); font: 500 11px/14px var(--font-sans)">{ic("check", "width: 12px; height: 12px")}{summary}</p>''' if summary else ''
+    return cols_block(f'''{field("Latitude", selbtn("Latitude", lat))}
+{field("Longitude", selbtn("Longitude", lon))}
+{field("Size", selbtn("Size", size))}{s}''')
+
+NO_COORDS = notice('blocks', 'A symbol map needs latitude and longitude columns, or a column of places.',
+                   'No column is named Lat or Lon, and City matches none of these maps. If Y and X hold the coordinates, choose them.',
+                   f'''<div style="display: grid; grid-template-columns: auto 160px; align-items: center; gap: var(--space-2) var(--space-2)"><span class="os-field-label">Latitude</span>{selbtn("Latitude", "Choose a column")}<span class="os-field-label">Longitude</span>{selbtn("Longitude", "Choose a column")}</div>''')
+xy_cols = cols_block(f'''{field("Latitude", selbtn("Latitude", "None"))}
+{field("Longitude", selbtn("Longitude", "None"))}
+{field("Size", selbtn("Size", "Population"))}''')
+
+# ---------------------------------------------------------------- Refine: Symbols
+def opacity_f(v=85):
+    return field('Opacity', f'<div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="{v}" aria-label="Opacity" style="--os-fill: {v}%">{number(str(v), "Opacity value", unit="%", width=64)}</div>')
+def radius_f(lo=R_MIN, hi=R_MAX):
+    n1, n2 = number(str(lo), 'Smallest radius', unit='px', width=72), number(str(hi), 'Largest radius', unit='px', width=72)
+    return field('Radius', f'<div style="display: flex; align-items: center; gap: var(--space-2)">{n1}<span style="{META}">to</span>{n2}</div>',
+                 help_='Area grows with the value.')
+def sym_sec(place='Coordinates', lat='Lat', lon='Lon', size='Population', color='One color', color_by='Region', shape='Circle', notices=(), meta='', open_=True, foot_help=None):
+    rows = [field('Place symbols at', segctl('Place symbols at', ['Coordinates', 'Region centers'], place), stack=True)]
+    if place == 'Coordinates':
+        rows += [field('Latitude', selbtn('Latitude', lat)), field('Longitude', selbtn('Longitude', lon))]
+    else:
+        rows += ['            <p class="os-field-help">Each symbol sits at the center of the region its row matches. The place column and the match are in Geography and Match.</p>']
+    rows += list(notices)
+    rows += [field('Size by', selbtn('Size by', size))]
+    if size != 'One size':
+        rows += [radius_f()]
+    rows += [field('Color', segctl('Symbol color', ['One color', 'By column'], color))]
+    if color == 'One color':
+        rows += [field('Fill', f'<div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>')]
+    else:
+        rows += [field('Color by', selbtn('Color by', color_by)), strip('Palette', list(CATS.values()))]
+    rows += [field('Shape', selbtn('Shape', shape)), opacity_f()]
+    rows += [foot_help or '            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>']
+    return sec('Symbols', '\n'.join(rows), meta=meta or ('By coordinates' if place == 'Coordinates' else 'At region centers'), open_=open_)
+
+sym_geo = lambda: sec('Geography', field('Set', f'<div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US states</span>{BTN("Change")}</div>', help_='Source: US Census Bureau'), meta='US states')
+sym_geo_closed = closed('Geography', 'US states')
+closed_sym_readers = closed('Readers', 'Tooltips and keys')
+def sym_refine(paper, sections, title='Largest US cities'):
+    return refine(paper, sections, title=title)
+
+# Coordinates off the map: four rows lost their decimal point (Chicago, Houston, Philadelphia, San Antonio: rows 3, 4, 6, 7).
+OFF = (2, 3, 5, 6)
+off_paper = city_map(city_points(skip=OFF), label='Symbol map of 26 of the 30 largest US cities; 4 rows with coordinates off the map are not drawn.')
+OUT_RANGE = notice('warns', '4 rows have coordinates off the map: rows 3, 4, 6, 7.', 'Their longitudes run past 180, like −876.3 for Chicago. The other 26 rows are drawn.', BTN('Show the rows in Data'))
+# Swapped: Latitude holds longitudes in every row, so nothing can be placed.
+swap_paper = city_map([], size_key=None, label='Map of the US states with no symbols: latitude and longitude look swapped.')
+_past = sum(abs(c[3]) > 90 for c in CITIES)  # rows whose longitude, read as a latitude, is past 90
+SWAPPED = notice('blocks', 'Latitude and longitude look swapped.', f'Lat is past 90 in {_past} of 30 rows, and Lon would fit as a latitude in all 30. Swapping puts every row on the map.', BTN('Swap Latitude and Longitude'))
+# value-is-text on the size column: the symbols keep one size until it reads as a number.
+text_paper = city_map(city_points(size=False), size_key=None, label='Symbol map of the 30 largest US cities, all at one size: Population is read as text.')
+POP_TEXT = notice('blocks', 'Population is read as text. Read it as a number to size by it.', '30 cells end in “(e)”, an estimate mark. The symbols keep one size until then.', BTN('Open Population in Data'))
+
+# Category colors and squares.
+cat_legend = '<div style="display: flex; justify-content: flex-end; gap: 4px 14px; font-size: 12px; line-height: 16px; color: var(--chart-ink-2)">' + ''.join(
+    f'<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: {c}"></span>{n}</span>' for n, c in CATS.items()) + '</div>'
+cat_paper = city_map(city_points(color=lambda c: CATS[CENSUS_REGION[c[1]]]), shape='square', legend=cat_legend,
+                     label='Symbol map of the 30 largest US cities as squares sized by population and colored by census region.')
+
+# Symbols at region centers: counties with unemployment of 4.5% or more, counted by state (County Health Rankings 2025, BLS LAUS 2023).
+_c = counties()
+HIGH = 4.5
+by_state = {}
+for r in _c['rows']:
+    if float(r['rate']) >= HIGH:
+        by_state[r['state']] = by_state.get(r['state'], 0) + 1
+STATE_XY = {FIPS[f]: centroid(d) for n, (f, d) in SHAPES.items()}
+CNT_LO, CNT_HI = min(by_state.values()), max(by_state.values())
+def center_points(skip=()):
+    return [(STATE_XY[s][0], STATE_XY[s][1], radius(n, CNT_LO, CNT_HI), SYM) for s, n in sorted(by_state.items()) if s not in skip]
+_top = max(by_state, key=by_state.get)
+CNT_TITLE = f'{STATE_NAME[_top]} had the most counties with high unemployment in 2023'
+CNT_SUB = f'Counties with an unemployment rate of {HIGH}% or more, by state'
+CNT_SRC = 'Source: County Health Rankings 2025, from BLS Local Area Unemployment Statistics'
+def center_paper(skip=()):
+    pts = center_points(skip)
+    key = ('Counties', [(v, str(v)) for v in (CNT_LO, round(CNT_HI / 2), CNT_HI)])
+    svg = symbols_svg(pts, f'Symbol map with a circle at the center of each of {len(pts)} states, sized by its count of counties with unemployment of {HIGH}% or more.',
+                      size_key=key, size_fn=lambda v: radius(v, CNT_LO, CNT_HI))
+    return article(CNT_TITLE, CNT_SUB, svg, CNT_SRC)
+N_STATES = len(by_state)
+center_ok = [geo_sec(meta='US states, by State', open_=False), sec('Match', summary(f'All {N_STATES} places matched.'), meta=f'{N_STATES} of {N_STATES}'),
+             sym_sec(place='Region centers', size='Counties'), closed_sym_readers]
+# Partly matched: the table also has a "Washington DC" row and a "United States" total, which match no state.
+PART_SKIP = ('DC',) if 'DC' in by_state else ()
+n_part_rows = N_STATES - len(PART_SKIP) + 2
+n_part_ok = N_STATES - len(PART_SKIP)
+PARTLY_SYM = notice('warns', f'{n_part_ok} of {n_part_rows} places matched.', 'The places left have no symbol. The match report lists them with a fix for each.', BTN('Open the match report'))
+center_part = [geo_sec(meta='US states, by State', open_=False), closed('Match', f'{n_part_ok} of {n_part_rows}'),
+               sym_sec(place='Region centers', size='Counties', notices=[PARTLY_SYM]), closed_sym_readers]
+
+# The dense case: every county at 4.5% or more, one circle each at its center, one size.
+_shapes_c = _c['shapes']
+dense = [(f, r) for f, r in ((r['fips'], r) for r in _c['rows']) if float(r['rate']) >= HIGH and f in _shapes_c]
+# Three places simplify away to nothing at this scale; they take their town's coordinates instead.
+_TINY = {'02230': (-135.31, 59.46), '51595': (-77.54, 36.69), '51690': (-79.87, 36.69)}
+DENSE_XY = [project(*_TINY[f]) if f in _TINY else centroid(_shapes_c[f][1]) for f, _ in dense]
+_hov = next(i for i, (f, r) in enumerate(dense) if r['county'].startswith('Harlan') and r['state'] == 'KY')
+dense_pts = [(x, y, R_ONE, SYM) for x, y in DENSE_XY]
+hx, hy = DENSE_XY[_hov]
+hr = dense[_hov][1]
+dense_tip = tooltip(hx, hy, hr['county'], STATE_NAME[hr['state']], [('Unemployment', f'{float(hr["rate"]):.1f}%')], side='left')
+dense_paper = article(f'Where county unemployment reached {HIGH}% or more in 2023', 'One circle at the center of each county',
+                      with_overlay(symbols_svg(dense_pts, f'Symbol map of {len(dense)} US counties with unemployment of {HIGH}% or more, one circle each; they crowd together in Appalachia, the Southwest and California.', hover=_hov), dense_tip), CNT_SRC)
+DENSE_HELP = f'            <p class="os-field-help">{len(dense)} symbols at one size. Where they crowd, lower the opacity or the size, or color a choropleth instead.</p>'
+
+# The tooltip on the cities map: Chicago hovered, the tooltip beside it.
+_chi = 2
+cx_, cy_ = CITY_XY[_chi]
+chi_tip = tooltip(cx_, cy_, 'Chicago', 'Illinois', [('Population', fmt_int(CITIES[_chi][4]))], side='left')
+readers_sym = sec('Readers', '\n'.join([
+    field('Tooltip', selbtn('Tooltip', 'City and 2 more')),
+    check('Size key', True, True), check('Color key', False, True), check('Reader zoom', False, True),
+    '            <p class="os-field-help">The size key shows three values from the data’s range.</p>']), meta='Tooltips and keys')
+
+sym_items = [
+    ('Symbol map picked on City, State, Lat, Lon, Population: the coordinates are found',
+     ct(city_bars, [sym_roles(summary=''), map_gallery('Distribution', pending='Symbol map')], title='Largest US cities'),
+     {'overlay': sym_dialog(SYM_LEAD, keys=FITS)}),
+    ('US states picked: 30 circles sized by Population',
+     ct(city_paper, [sym_roles(), map_gallery('Distribution', pressed='Symbol map')], title='Largest US cities')),
+    ('no-coordinates: the columns are named Y and X; the dialog asks for them',
+     ct(city_bars, [xy_cols, map_gallery('Distribution', pending='Symbol map')], title='Largest US cities'),
+     {'overlay': sym_dialog('', body_extra=NO_COORDS, focused=None)}),
+    ('Refine, Symbols: size by Population, one color, circles at 85%',
+     sym_refine(city_paper, [sym_geo_closed, sym_sec(), closed_sym_readers])),
+    ('Color by a column (Region), square symbols',
+     sym_refine(cat_paper, [sym_geo_closed, sym_sec(color='By column', shape='Square'), closed_sym_readers])),
+    ('Place symbols at region centers: State, Counties; Geography and Match are shared',
+     sym_refine(center_paper(), center_ok, title='High unemployment by state')),
+    ('Region centers, partly matched: the fix opens the match report',
+     sym_refine(center_paper(PART_SKIP), center_part, title='High unemployment by state')),
+    ('coordinates-out-of-range: 4 rows off the map, 26 drawn',
+     sym_refine(off_paper, [sym_geo_closed, sym_sec(notices=[OUT_RANGE]), closed_sym_readers])),
+    ('coordinates-swapped: nothing can be placed until the columns swap',
+     sym_refine(swap_paper, [sym_geo_closed, sym_sec(notices=[SWAPPED], meta='Not placed'), closed_sym_readers])),
+    ('value-is-text on Size by: one size until Population reads as a number',
+     sym_refine(text_paper, [sym_geo_closed, sym_sec(notices=[POP_TEXT], size='Population'), closed_sym_readers])),
+    (f'Dense: {len(dense)} counties at the default 85%, and the tooltip on one',
+     sym_refine(dense_paper, [sym_geo_closed, sym_sec(size='One size', lat='Latitude', lon='Longitude', foot_help=DENSE_HELP), closed_sym_readers], title='High-unemployment counties')),
+    ('Readers: the tooltip on Chicago and the size key',
+     sym_refine(city_map(hover=_chi, overlay=chi_tip), [sym_geo_closed, closed('Symbols', 'By coordinates'), readers_sym])),
+]
+map_screens('MapSymbols', 'Chart type and Refine for a symbol map',
+            'RFC 08 maps, the symbol map: picking Symbol map on a table with latitude and longitude, where the coordinates are found and the dialog says which maps they fit; the drawn map with Latitude, Longitude and Size; Refine’s Symbols section (place at coordinates or region centers, size with a radius range and a size key, one color or by column, shape, opacity); symbols at region centers sharing Geography and Match; and the data checks a symbol map can raise: no coordinates, coordinates off the map, swapped coordinates, a text size column and a partial match. A dense case shows overlap at the default opacity and the tooltip.',
+            sym_items, cols=4)
+
+# ================================================================ MapUpload
+DIVISIONS = {'New England': 'CT ME MA NH RI VT', 'Middle Atlantic': 'NJ NY PA', 'East North Central': 'IL IN MI OH WI',
+             'West North Central': 'IA KS MN MO NE ND SD', 'South Atlantic': 'DE DC FL GA MD NC SC VA WV', 'East South Central': 'AL KY MS TN',
+             'West South Central': 'AR LA OK TX', 'Mountain': 'AZ CO ID MT NV NM UT WY', 'Pacific': 'AK CA HI OR WA'}
+DIV_OF = {s: d for d, ss in DIVISIONS.items() for s in ss.split()}
+DIV_ID = {d: str(i + 1) for i, d in enumerate(DIVISIONS)}
+assert sorted(DIV_OF) == sorted(ALL24), 'every state and DC is in one division'
+def _median(v):
+    v = sorted(v)
+    return round((v[len(v) // 2] + v[(len(v) - 1) // 2]) / 2, 1)
+DIV_RATE = {d: _median([float(r['rate']) for r in _c['rows'] if DIV_OF.get(r['state']) == d]) for d in DIVISIONS}
+
+def outline(states):
+    """The outer edge of a group of states: the segments that only one of them has (shared borders cancel)."""
+    seen = {}
+    for s in states:
+        name = STATE_NAME[s]
+        for ring in rings(SHAPES[name][1]):
+            for a, b in zip(ring, ring[1:] + ring[:1]):
+                k = (min(a, b), max(a, b))
+                seen[k] = seen.get(k, 0) + 1
+    return ''.join(f'M{a[0]},{a[1]}L{b[0]},{b[1]}' for (a, b), n in seen.items() if n == 1)
+DIV_EDGE = {d: outline(ss.split()) for d, ss in DIVISIONS.items()}
+
+def divisions_svg(fill, label, edge='#ffffff', width=1.5, chrome=False, parts=None):
+    """The nine census divisions, dissolved from the state shapes; parts=True leaves Alaska and Hawaii as their own outlines."""
+    body = ''.join(f'<path d="{d}" fill="{fill(DIV_OF[FIPS[f]])}" stroke="{fill(DIV_OF[FIPS[f]])}" stroke-width="1.2"></path>' for n, (f, d) in sorted(SHAPES.items()))
+    edges = ''.join(f'<path d="{e}"></path>' for e in DIV_EDGE.values())
+    st = f'style="stroke: {edge}"' if chrome else f'stroke="{edge}"'
+    return (f'<svg viewBox="0 0 975 610" role="img" aria-label="{label}" style="width: 100%; height: auto; display: block">{body}'
+            f'<g fill="none" {st} stroke-width="{width}" stroke-linejoin="round" vector-effect="non-scaling-stroke">{edges}</g></svg>')
+
+# The outline preview in the dialog is chrome: gray fill, ink-2 edges; no chart colors before the map is drawn.
+PREVIEW = divisions_svg(lambda d: 'var(--line)', 'Preview of the uploaded file: nine regions covering the United States.', edge='var(--ink-2)', width=1, chrome=True)
+
+DIV_SCALE = Scale(lo=min(DIV_RATE.values()), hi=max(DIV_RATE.values()))
+_t0, _t1 = math.ceil(DIV_SCALE.lo * 2) / 2, math.floor(DIV_SCALE.hi * 2) / 2
+DIV_TICKS = tuple(round(_t0 + k * 0.5, 1) for k in range(int((_t1 - _t0) / 0.5) + 1))
+_hi_div = max(DIV_RATE, key=DIV_RATE.get)
+div_paper = article(f'County unemployment ran highest in the {_hi_div} division', 'Median county unemployment rate by census division, 2023, percent',
+                    legend_svg(DIV_SCALE, ticks=DIV_TICKS) + divisions_svg(lambda d: DIV_SCALE.color(DIV_RATE[d]), 'Choropleth map of the nine census divisions by median county unemployment rate in 2023.'), CNT_SRC)
+div_bars = article('Unemployment by census division, 2023', 'Median county unemployment rate, percent',
+                   hbars_svg(sorted(((('Mid-Atlantic' if d == 'Middle Atlantic' else d), DIV_RATE[d]) for d in DIVISIONS), key=lambda kv: -kv[1]),
+                             'Bar chart of median county unemployment in nine census divisions.', colors={}, vmax=6), CNT_SRC)
+
+MONO12 = 'font: 400 12px/16px var(--font-mono)'
+UP_LEAD = '            <p>Each feature in the file becomes a region your rows can match.</p>'
+UP_LIMIT = 'GeoJSON or TopoJSON, up to 10 MB, in longitude and latitude.'
+def dropzone(state='', name=''):
+    cls = {'': 'os-dropzone', 'over': 'os-dropzone is-over', 'error': 'os-dropzone is-error'}[state]
+    head = 'Drop the file to upload it' if state == 'over' else 'Drop a boundary file'
+    sub = f'<p style="color: var(--ink); {MONO12}">{name}</p>' if state == 'over' else f'<p style="font-size: 13px; line-height: 18px">{UP_LIMIT}</p>'
+    btn = '' if state == 'over' else BTN('Choose another file' if state == 'error' else 'Choose a file')
+    return f'''            <div class="{cls}">
+              <h3 class="os-dropzone-title">{head}</h3>
+              {sub}{btn}
+            </div>'''
+def file_row(name, meta, action='Replace'):
+    return f'''            <div style="display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line)">
+              <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); {MONO12}">{name}</span><span style="{META}; flex: none">{meta}</span>{f'<button class="os-btn-text" type="button" style="height: auto">{action}</button>' if action else ''}
+            </div>'''
+def prop_row(name, samples, meta, checked=False, disabled=False, group='prop'):
+    return f'''              <label class="os-choice" style="display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: center; min-height: 36px; padding: 2px 0; border-bottom: 1px solid var(--line)">
+                <input class="os-radio" type="radio" name="{group}"{" checked" if checked else ""}{" disabled" if disabled else ""}>
+                <span style="display: grid; min-width: 0"><span style="{MONO12}; color: {"var(--muted)" if disabled else "var(--ink)"}">{name}</span><span style="{META}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{samples}</span></span>
+                <span style="{META}">{meta}</span>
+              </label>'''
+def prop_group(legend, rows, more=''):
+    m = f'\n              <button class="os-btn-text" type="button" style="justify-self: start">{more}</button>' if more else ''
+    return f'''            <fieldset class="os-radio-group" style="gap: 0">
+              <legend class="os-field-label" style="margin-bottom: var(--space-1)">{legend}</legend>
+{chr(10).join(rows)}{m}
+            </fieldset>'''
+NAME_ROWS = [prop_row('NAME', 'New England, Middle Atlantic, East North Central', '8 of 10 match', checked=True, group='good-prop'),
+             prop_row('GEOID', '1, 2, 3, 4, 5, 6, 7, 8, 9', 'None match', group='good-prop'),
+             prop_row('AFFGEOID', '0300000US1, 0300000US2, 0300000US3', 'None match', group='good-prop'),
+             prop_row('LSAD', '68 in every feature', 'Same in every feature', disabled=True, group='good-prop')]
+DIV_FILE = 'cb_2023_us_division_5m.geojson'
+STATE_FILE = 'cb_2023_us_state_5m.geojson'
+
+def up_dialog(body, ready=False):
+    foot = f'<button class="os-btn os-btn-ghost" type="button" style="margin-right: auto">Back</button>{BTN("Cancel")}<button class="os-btn os-btn-primary" type="button"{"" if ready else " disabled"}>Use these boundaries</button>'
+    return dialog('Upload boundaries', body, foot, width=520)
+def preview_box(svg=PREVIEW):
+    return f'            <div style="padding: var(--space-2) var(--space-6)">{svg}</div>'
+
+up_empty = up_dialog('\n'.join([UP_LEAD, dropzone()]))
+up_over = up_dialog('\n'.join([UP_LEAD, dropzone('over', DIV_FILE)]))
+up_good = up_dialog('\n'.join([file_row(DIV_FILE, '9 features, 1.2 MB'), preview_box(), prop_group('Region names are in', NAME_ROWS, 'Show 3 more properties'),
+                               '            <p class="os-field-help" style="margin: 0">Rows in Division match on the property you choose. The 2 places left are listed in Refine.</p>']), ready=True)
+TOPO_FILE = 'cb_2023_us_regions.topojson'
+OBJ_ROWS = [prop_row('divisions', '9 features: New England, Middle Atlantic and 7 more', '8 of 10 match', checked=True, group='obj'),
+            prop_row('regions', '4 features: Northeast, Midwest, South, West', 'None match', group='obj'),
+            prop_row('nation', '1 feature: United States', '1 of 10 match', group='obj')]
+up_topo = up_dialog('\n'.join([file_row(TOPO_FILE, '3 objects, 14 features, 860 KB'), prop_group('Object', OBJ_ROWS), preview_box(),
+                               field('Region names are in', selbtn('Region names are in', 'NAME'), help_='8 of 10 places in Division match.')]), ready=True)
+# Duplicate ids: the file keeps Alaska and Hawaii as their own Pacific features. It warns and does not block.
+DUP_ROWS = [prop_row('NAME', 'New England, Middle Atlantic, East North Central', '11 features, 9 names', checked=True, group='dup-prop'),
+            prop_row('GEOID', '1, 2, 3, 4, 5, 6, 7, 8, 9', 'None match', group='dup-prop'),
+            prop_row('PART', '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11', 'None match', group='dup-prop')]
+DUP = notice('warns', '3 features share the name Pacific.', 'A row for Pacific colors all 3. If they are different places, choose a property that is different in each.')
+up_dup = up_dialog('\n'.join([file_row('census_divisions_parts.geojson', '11 features, 1.2 MB'), preview_box(), prop_group('Region names are in', DUP_ROWS), DUP]), ready=True)
+
+def refused(name, meta, title, body):
+    return up_dialog('\n'.join([UP_LEAD, notice('failed', title, body), dropzone('error')]))
+REFUSALS = [
+    ('Refused: not JSON (a zipped shapefile)', refused('wards.zip', '2.4 MB', 'wards.zip is not a JSON file.', 'Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.')),
+    ('Refused: JSON, but neither GeoJSON nor TopoJSON', refused('boundaries.json', '318 KB', 'boundaries.json is not GeoJSON or TopoJSON.', 'It is JSON, but its top level is a list, not a FeatureCollection or a Topology. Export the boundaries as GeoJSON and upload them again.')),
+    ('Refused: no polygons, only points', refused('stations.geojson', '212 features, 41 KB', 'stations.geojson has no areas, only points.', 'A map’s boundaries need polygons. To draw these 212 points, make a Symbol map from a table with their latitude and longitude.')),
+    ('Refused: over the 10 MB limit', refused('tracts_2023.geojson', '46.2 MB', 'tracts_2023.geojson is 46.2 MB. The limit is 10 MB.', 'Simplify the shapes or keep fewer features, then upload it again.')),
+    ('Refused: no property or id can name the regions', refused('regions.geojson', '9 features, 1.1 MB', 'Nothing in this file names its regions.', 'Its 9 features have no ids and no properties, so no row can match them. Add a name or code to each feature and upload it again.')),
+    ('Refused: projected coordinates, not longitude and latitude', refused('wards_stateplane.geojson', '50 features, 3.8 MB', 'The coordinates are not longitude and latitude.', 'Values like 1,163,402 look like a projected system in meters or feet. Save the file in WGS 84 (EPSG:4326) and upload it again.')),
+]
+
+# The picker with Upload boundaries focused (MapGeography's list, entered from the Choropleth tile).
+pick_upload = geo_dialog(col='Division', focused=None).replace(f'<button type="button" style="{ROW}">', f'<button type="button" style="{ROW}{ON}">', 1)
+div_cols = roles(labels='Division', values='Rate')
+
+# The map drawn from the upload: Geography names the file and says its boundaries are saved in the chart.
+def up_geo_sec(name='cb_2023_us_division_5m', match='Division', prop='NAME'):
+    return sec('Geography', '\n'.join([
+        field('Set', f'<div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; min-width: 0; color: var(--ink); {MONO12}">{name}</span>{BTN("Change")}</div>',
+              help_='Uploaded. Its boundaries are saved inside the chart; a bundled set’s are not.', stack=True),
+        field('Match by', selbtn('Match by', match)),
+        field('Region names', selbtn('Region names', prop), help_='The property in the file that each row matches.')]), meta='Uploaded')
+up_match = sec('Match', '\n'.join([
+    summary('All 9 places matched.'),
+    group_head('Matched by hand', '1'),
+    f'            <div style="{ITEM}">{place_head("Mid-Atlantic", "Middle Atlantic")}</div>',
+    group_head('Left off the map', '1'),
+    f'            <div style="{ITEM}">{place_head("United States", "1 row")}</div>']), meta='9 of 9, 1 left off')
+up_drawn = refine(div_paper, [up_geo_sec(), up_match, closed_color, closed_readers], title='Unemployment by division')
+
+# Replacing an upload with a bundled set: the plan's rule (Log, lane 2/b) is that map.setGeography picks the match columns
+# again and drops assign and ignore. Shown on a State, Rate chart whose boundaries were the Census states file, uploaded.
+REPLACE = notice('warns', 'Choosing a bundled set removes the uploaded boundaries.', 'The match column is picked again, and the 1 place you matched by hand is dropped. Undo brings both back.')
+_up_row = set_row('cb_2023_us_state_5m', 'your file, saved in this chart', 'Uploaded', chosen=True)
+replace_dialog = geo_dialog(body_extra=REPLACE + '\n            <div role="listbox" aria-label="In this chart" style="border-top: 1px solid var(--line)">\n' + _up_row + '\n            </div>', col='State')
+up_state_geo = up_geo_sec('cb_2023_us_state_5m', 'State', 'NAME')
+up_state_match = sec('Match', '\n'.join([summary('All 51 places matched.'), group_head('Matched by hand', '1'),
+                                         f'            <div style="{ITEM}">{place_head("Washington DC", "District of Columbia")}</div>']), meta='51 of 51')
+after_replace = [geo_sec(), sec('Match', '\n'.join([
+    notice('warns', '50 of 51 places matched.', 'Washington DC was matched by hand to the uploaded boundaries. Choose its region again, or ignore it.'),
+    group_head('Not matched', '1'),
+    unmatched('Washington DC'),
+    '            <p class="os-field-help" style="margin-top: var(--space-1)">Places that are not matched stay uncolored.</p>']), meta='50 of 51'), closed_color, closed_readers]
+dc_gray = state_map(fill=lambda s: NO_DATA if s == 'DC' else SEQ.color(ALL24[s]), label='Choropleth map of the states by 2024 unemployment rate; DC has no value until it is matched again.')
+
+up_items = [
+    ('The picker: Upload boundaries, after the four bundled sets',
+     ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': pick_upload}),
+    ('Upload boundaries: the drop target', ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': up_empty}),
+    ('A file over the drop target', ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': up_over}),
+    ('A good GeoJSON: features, outline, and the property that names each region',
+     ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': up_good}),
+    ('A TopoJSON with three objects: choose which one',
+     ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': up_topo}),
+    ('Duplicate names warn and do not block',
+     ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': up_dup}),
+    ('The map drawn from the upload; its boundaries are saved in the chart', up_drawn),
+    ('Replacing the upload with a bundled set: what happens to the match',
+     refine(map_paper, [up_state_geo, up_state_match, closed_color, closed_readers]), {'overlay': replace_dialog}),
+    ('After the replace: State picked again, the hand match dropped',
+     refine(dc_gray, after_replace)),
+] + [(label, ct(div_bars, [div_cols, pick()], title='Unemployment by division'), {'overlay': d}) for label, d in REFUSALS]
+# Board order: the flow first, then the six refusals, then replacing.
+up_items = up_items[:7] + up_items[9:] + up_items[7:9]
+map_screens('MapUpload', 'Uploading map boundaries',
+            'RFC 08 maps, an author’s own boundaries: Upload boundaries in the geography picker; the drop target; a good GeoJSON with its feature count, an outline preview and the property that names each region; a TopoJSON with several objects; duplicate names, which warn; the map drawn from the upload, whose boundaries are saved in the chart; the six refusals, each with what to do; and replacing an upload with a bundled set, which picks the match column again and drops hand matches.',
+            up_items, cols=4)
 print('ok')
