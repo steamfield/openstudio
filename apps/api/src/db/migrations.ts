@@ -83,4 +83,10 @@ export const MIGRATIONS: readonly Migration[] = [
       db.run(ATTRIBUTION_SCHEMA);
     },
   },
+  {
+    name: 'attribution-created-at',
+    up(db) {
+      db.run('ALTER TABLE chart_author ADD COLUMN "createdAt" integer');
+    },
+  },
 ];

@@ -4,10 +4,14 @@ import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors'
 import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
 import { findMember } from '../accounts/users';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
-import { createLogger, type Logger, logUnhandledError } from '../logging';
+import type { FileStore } from '../file-store/file-store';
+import { createLogger, type Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { readAssistant, writeAssistant } from './assistant';
 import { decorate, recordAuthor } from './authors';
+
+/** A route store that can report the ids its purge removed. */
+type AttributionStore = RouteStore & Partial<Pick<FileStore, 'purgeRemoved'>>;
 
 /** Member-bound chart stores and collection of rows for purged charts. */
 export interface Attribution {
@@ -15,10 +19,22 @@ export interface Attribution {
    * @throws Store and database errors from the bound store's methods.
    */
   storeFor(inner: RouteStore, memberId: string): RouteStore;
+  /** Reads a recorded creation time for rebuilding the file index.
+   * @throws Database errors when the author row cannot be read.
+   */
+  createdAtFor(id: string): number | undefined;
   /** Deletes authorship and assistant rows whose chart no longer exists.
    * @throws Database errors when collection cannot complete.
    */
   prune(liveIds: ReadonlySet<string>): void;
+  /** Purges trash and collects attribution only for removed charts.
+   * @throws Store and database errors when purge or collection fails.
+   */
+  purge(
+    inner: AttributionStore,
+    before: number,
+    options?: { keep?: readonly string[] },
+  ): Promise<number>;
 }
 
 /** Creates accounts attribution over the server database.
@@ -28,23 +44,47 @@ export function createAttribution(
   db: SqlDatabase,
   { logger = createLogger('warn') }: { logger?: Logger } = {},
 ): Attribution {
-  const prune = (liveIds: ReadonlySet<string>) =>
+  const forget = (ids: Iterable<string>) =>
     inTransaction(db, () => {
+      for (const id of ids) {
+        db.prepare('DELETE FROM chart_author WHERE chartId = ?').run(id);
+        db.prepare('DELETE FROM chart_assistant WHERE chartId = ?').run(id);
+      }
+    });
+  const attribution: Attribution = {
+    createdAtFor: (id) =>
+      db
+        .prepare<{ createdAt: number | null }>(
+          'SELECT createdAt FROM chart_author WHERE chartId = ?',
+        )
+        .get(id)?.createdAt ?? undefined,
+    storeFor: (inner, memberId) => memberStore({ db, logger }, inner, memberId, attribution.purge),
+    prune(liveIds) {
       const rows = db
         .prepare<{ chartId: string }>(
           'SELECT chartId FROM chart_author UNION SELECT chartId FROM chart_assistant',
         )
         .all();
-      for (const { chartId } of rows) {
-        if (liveIds.has(chartId)) continue;
-        db.prepare('DELETE FROM chart_author WHERE chartId = ?').run(chartId);
-        db.prepare('DELETE FROM chart_assistant WHERE chartId = ?').run(chartId);
+      forget(rows.filter(({ chartId }) => !liveIds.has(chartId)).map(({ chartId }) => chartId));
+    },
+    async purge(inner, before, options) {
+      if (inner.purgeRemoved) {
+        const { purged, removed } = await inner.purgeRemoved(before, options);
+        forget(removed);
+        return purged;
       }
-    });
-  return {
-    storeFor: (inner, memberId) => memberStore({ db, logger }, inner, memberId, prune),
-    prune,
+      const candidates = (await inner.list({ includeDeleted: true })).filter(
+        (meta) =>
+          meta.deletedAt !== undefined &&
+          meta.deletedAt < before &&
+          !options?.keep?.includes(meta.id),
+      );
+      const purged = await inner.purge(before, options);
+      for (const { id } of candidates) if (!(await inner.getMeta(id))) forget([id]);
+      return purged;
+    },
   };
+  return attribution;
 }
 
 /** Wraps reads and mutations while retaining the underlying metadata capability.
@@ -54,7 +94,7 @@ function memberStore(
   deps: { db: SqlDatabase; logger: Logger },
   inner: RouteStore,
   memberId: string,
-  prune: Attribution['prune'],
+  purge: Attribution['purge'],
 ): RouteStore {
   const { db, logger } = deps;
   const meta = (value: ChartMeta | null) => (value ? decorate(db, [value])[0] : null);
@@ -64,7 +104,9 @@ function memberStore(
     throw error;
   };
   const requireChart = async (id: string) => {
-    if (!(await inner.getMeta(id))) throw new ChartNotFoundError(id);
+    const meta = await inner.getMeta(id);
+    if (!meta) throw new ChartNotFoundError(id);
+    decorate(db, [meta]);
   };
   return {
     kind: inner.kind,
@@ -74,9 +116,10 @@ function memberStore(
     async get(id) {
       const record = await inner.get(id, { assistant: false });
       if (!record) return null;
+      const meta = decorate(db, [record.meta])[0];
       const assistant = readAssistant(db, logger, id, memberId);
       return {
-        meta: decorate(db, [record.meta])[0],
+        meta,
         body: record.body,
         ...(assistant === null ? {} : { assistant }),
       };
@@ -93,11 +136,7 @@ function memberStore(
     delete: (id, at) => inner.delete(id, at).catch(recover),
     restore: (id) => inner.restore(id).catch(recover),
     misnamed: () => (inner.misnamed?.() ?? Promise.resolve([])).catch(recover),
-    async purge(before, options) {
-      const purged = await inner.purge(before, options);
-      prune(new Set((await inner.list({ includeDeleted: true })).map(({ id }) => id)));
-      return purged;
-    },
+    purge: (before, options) => purge(inner, before, options),
   };
 }
 
@@ -117,16 +156,25 @@ async function put(
   } = record;
   const parsed = assistant == null ? assistant : parseAssistantRecord(assistant);
   const previous = await inner.getMeta(meta.id);
+  if (previous) decorate(db, [previous]);
   const editor = { id: memberId, name: findMember(db, memberId)?.name ?? null };
-  const saved = await inner.put({ meta, body }, { ...options, editor });
+  const fileOptions: PutOptions & { assistant: false } = { ...options, editor, assistant: false };
+  const saved = await inner.put({ meta, body }, fileOptions);
   try {
     inTransaction(db, () => {
       recordAuthor(db, saved, memberId, previous === null);
       if (parsed !== undefined) writeAssistant(db, saved.id, memberId, parsed);
     });
   } catch (error) {
-    logUnhandledError(logger, error, 'chart-attribution');
-    logger.error({ chartId: saved.id }, 'chart saved but attribution could not be recorded');
+    logger.error(
+      {
+        chartId: saved.id,
+        errorClass: error instanceof Error ? error.constructor.name : typeof error,
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      },
+      'chart saved but attribution could not be recorded',
+    );
     return saved;
   }
   return decorate(db, [saved])[0];

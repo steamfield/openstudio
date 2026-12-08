@@ -41,7 +41,13 @@ test('names follow rename and removal while the author row stores only ids and t
   const createdBy = { id: f.ada.id, name: 'Ada' };
   await reads(f, { ...base, createdBy, updatedBy: { id: f.bea.id, name: 'Bea Lind' } });
   expect(f.deps.db.query('SELECT * FROM chart_author').all()).toEqual([
-    { chartId: 'chart-1', createdBy: f.ada.id, updatedBy: f.bea.id, updatedAt: 2000 },
+    {
+      chartId: 'chart-1',
+      createdBy: f.ada.id,
+      updatedBy: f.bea.id,
+      updatedAt: 2000,
+      createdAt: 1000,
+    },
   ]);
   removeMember(f.deps.db, f.bea.id, f.deps.sessions.accessChanged);
   await reads(f, { ...base, createdBy, updatedBy: { id: f.bea.id, name: null } });
@@ -174,4 +180,19 @@ test('caller metadata cannot spoof attribution or store a shared assistant recor
     body: record.body,
   });
   expect(await store.get('chart-1')).toEqual({ meta: saved, body: record.body, assistant });
+});
+
+test('an index rebuild uses the recorded creation time and keeps the creator', async () => {
+  const f = await fixture();
+  await f.attribution.storeFor(f.store, f.ada.id).put(chartFixture());
+  const saved = await f.rawMeta();
+  expect(f.attribution.createdAtFor(saved.id)).toBe(saved.createdAt);
+  expect(f.attribution.createdAtFor('missing')).toBeUndefined();
+  await f.store.close();
+  await rm(join(f.folder, '.openstudio/library.json'));
+  f.clock.time = 4000;
+  await f.reopen();
+  const raw = await f.rawMeta();
+  expect(raw).toEqual({ ...saved, updatedAt: 4000 });
+  await reads(f, { ...raw, createdBy: { id: f.ada.id, name: 'Ada' } });
 });

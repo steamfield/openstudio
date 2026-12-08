@@ -1,9 +1,10 @@
 /** Reads current member names and records chart authorship using member ids. */
 import type { ChartMeta } from '@openstudio/library/types';
-import type { SqlDatabase } from '../db/sqlite';
+import { inTransaction, type SqlDatabase } from '../db/sqlite';
 
 interface Author {
   chartId: string;
+  createdAt: number | null;
   createdBy: string | null;
   createdName: string | null;
   updatedBy: string;
@@ -26,7 +27,14 @@ export function decorate(db: SqlDatabase, metas: ChartMeta[]): ChartMeta[] {
     .all();
   const authors = new Map(rows.map((row) => [row.chartId, row]));
   return metas.map(({ createdBy: _created, updatedBy: _updated, ...meta }) => {
-    const author = authors.get(meta.id);
+    let author = authors.get(meta.id);
+    if (author?.createdAt != null && author.createdAt !== meta.createdAt) {
+      inTransaction(db, () => {
+        db.prepare('DELETE FROM chart_author WHERE chartId = ?').run(meta.id);
+        db.prepare('DELETE FROM chart_assistant WHERE chartId = ?').run(meta.id);
+      });
+      author = undefined;
+    }
     return {
       ...meta,
       ...(author?.createdBy == null
@@ -53,11 +61,11 @@ export function recordAuthor(
   isNew: boolean,
 ): void {
   db.prepare(`
-    INSERT INTO chart_author (chartId, createdBy, updatedBy, updatedAt)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO chart_author (chartId, createdBy, updatedBy, updatedAt, createdAt)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(chartId) DO UPDATE SET
       createdBy = CASE WHEN ? THEN excluded.createdBy ELSE chart_author.createdBy END,
-      updatedBy = excluded.updatedBy, updatedAt = excluded.updatedAt
-  `).run(saved.id, isNew ? memberId : null, memberId, saved.updatedAt, isNew);
+      updatedBy = excluded.updatedBy, updatedAt = excluded.updatedAt, createdAt = excluded.createdAt
+  `).run(saved.id, isNew ? memberId : null, memberId, saved.updatedAt, saved.createdAt, isNew);
   if (isNew) db.prepare('DELETE FROM chart_assistant WHERE chartId = ?').run(saved.id);
 }

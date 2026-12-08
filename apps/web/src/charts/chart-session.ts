@@ -208,13 +208,18 @@ export function createChartSession(
         chart.status === 'ready' &&
         chart.revision > revision
       ) {
-        // Every revision since our snapshot must carry one client's agent batch. A file edit,
-        // a missed event or a second client breaks attribution. The store serves only the
-        // latest revision, so batches the reload skipped past become one labelled step.
+        // Every revision since our snapshot must carry one client's and member's agent batch.
+        // A file edit, missed event or different client or member breaks attribution.
+        // The store serves only the latest revision, so skipped batches become one labelled step.
         let change: AgentChange | undefined;
+        const firstEditorId = outsideEditors.get(revision + 1)?.id;
         for (let next = revision + 1; next <= chart.revision; next++) {
           const batch = outsideChanges.get(next);
-          if (!batch?.changes.length || (change && change.by !== batch.by)) {
+          if (
+            !batch?.changes.length ||
+            (change && change.by !== batch.by) ||
+            outsideEditors.get(next)?.id !== firstEditorId
+          ) {
             change = undefined;
             break;
           }
