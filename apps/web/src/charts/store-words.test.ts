@@ -103,6 +103,11 @@ it('supplies every server sentence with the public host', () => {
       'Download the saved chart from the server, or start a separate chart from an example.',
     recoveryMissing: 'No saved chart is available on the server.',
     dataPrivacy: 'Your data stays on studio.example.org.',
+    signedOut: {
+      title: 'Signed out',
+      body: 'Your edits are kept in this tab. Sign in again in a new tab, and they save here.',
+      action: 'Sign in',
+    },
     ...notices,
     stopped: {
       title: 'studio.example.org is not answering',

@@ -85,9 +85,10 @@ export const overlayReducers = {
     saveFailureKind: null,
     notice: { tone: 'danger', message: storeWords(location).conflict, source: 'conflict' },
   }),
-  saveStopped: (state) => ({
+  saveStopped: (state, { signedOut }) => ({
     ...state,
     storeStopped: true,
+    signedOut,
     saveStatus: 'failed',
     saveFailureKind: 'failed',
     notice: state.notice?.source === 'save' ? null : state.notice,

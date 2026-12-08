@@ -128,6 +128,7 @@ it('POST /me/password replaces the password, ends other sessions and returns a l
   expect(current).toEqual({
     member: f.admin,
     sessionId: expect.any(String),
+    expiresAt: expect.any(Number),
     csrf: expect.any(String),
     responseHeaders: expect.any(Headers),
   });

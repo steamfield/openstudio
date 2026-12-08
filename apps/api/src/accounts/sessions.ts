@@ -15,6 +15,8 @@ import type { Member } from './types';
 export interface SignedIn {
   member: Member;
   sessionId: string;
+  /** The session expiry as wall-clock milliseconds. */
+  expiresAt: number;
   /** The value the page tag carries and `/_studio` writes echo in `X-OpenStudio-Token`. */
   csrf: string;
   /** Set-Cookie headers to add to the response when the session slid forward; often empty. */
@@ -157,6 +159,7 @@ async function resolve(
   return {
     member: sessionMember(user),
     sessionId: session.id,
+    expiresAt: session.expiresAt.getTime(),
     csrf: createHmac('sha256', deps.secret).update(`csrf:${session.id}`).digest('base64url'),
     responseHeaders: result.headers,
   };

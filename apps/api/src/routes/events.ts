@@ -70,10 +70,13 @@ export function eventRoutes(source: ChartEventSource, options: EventOptions) {
       if (session)
         unregister =
           options.streams?.register(
-            session.member.id,
-            session.sessionId,
+            {
+              userId: session.member.id,
+              sessionId: session.sessionId,
+              startedAt: c.get('sessionStartedAt'),
+              expiresAt: session.expiresAt,
+            },
             finish,
-            c.get('sessionStartedAt'),
           ) ?? unregister;
       if (ended) return;
       stream.onAbort(finish);

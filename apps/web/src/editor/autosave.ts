@@ -27,12 +27,14 @@ import type { ChartAccess, EditorAction, EditorState } from './state/state';
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
 
+/** Reports a save outcome without discarding the reason a store stopped. */
 function reportSave(
   dispatch: Dispatch<EditorAction>,
   saved: SaveResult,
   session: ChartSession,
 ): void {
-  if (saved.status === 'stopped') dispatch({ type: 'saveStopped' });
+  if (saved.status === 'stopped')
+    dispatch({ type: 'saveStopped', signedOut: saved.signedOut === true });
   else if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
   else if (saved.status === 'conflict')
     dispatch({ type: 'saveConflicted', current: saved.current, location: session.location });
@@ -148,11 +150,12 @@ function useChartSave(
   const write = useCallback(
     async (overwrite = false) => {
       if (!session || latestState.current.access !== 'owner') return false;
+      const replacesConflict = overwrite || stoppedOverwrite.current;
       const project = latestState.current.history.present;
       const assistant = latestState.current.assistant;
       const previous = writing.current;
       if (
-        !overwrite &&
+        !replacesConflict &&
         previous?.session === session &&
         previous.project === project &&
         previous.assistant === assistant
@@ -160,29 +163,29 @@ function useChartSave(
         return previous.completion;
 
       if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
-      const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
-        (saved) => {
-          const latest = writing.current?.completion === completion;
-          if (latest) {
-            writing.current = null;
-            stoppedOverwrite.current = saved.status === 'stopped' && overwrite;
+      const completion = (
+        replacesConflict ? session.overwrite(project) : session.save(project)
+      ).then((saved) => {
+        const latest = writing.current?.completion === completion;
+        if (latest) {
+          writing.current = null;
+          stoppedOverwrite.current = saved.status === 'stopped' && replacesConflict;
+        }
+        if (currentSession.current === session) {
+          if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
+          if (saved.status !== 'saved') reportSave(dispatch, saved, session);
+          else if (latest) {
+            savedProject.current = project;
+            savedAssistant.current = assistant;
+            if (
+              latestState.current.history.present === project &&
+              latestState.current.assistant === assistant
+            )
+              reportSave(dispatch, saved, session);
           }
-          if (currentSession.current === session) {
-            if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
-            if (saved.status !== 'saved') reportSave(dispatch, saved, session);
-            else if (latest) {
-              savedProject.current = project;
-              savedAssistant.current = assistant;
-              if (
-                latestState.current.history.present === project &&
-                latestState.current.assistant === assistant
-              )
-                reportSave(dispatch, saved, session);
-            }
-          }
-          return saved.status === 'saved';
-        },
-      );
+        }
+        return saved.status === 'saved';
+      });
       writing.current = { session, project, assistant, completion };
       return completion;
     },

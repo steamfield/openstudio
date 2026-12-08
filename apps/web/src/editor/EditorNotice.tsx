@@ -156,7 +156,9 @@ export function EditorNotice(): JSX.Element {
   const { state } = useEditor();
   const { notice } = state;
   const { location } = useChartStore();
-  const stopped = storeWords(location).stopped;
+  const words = storeWords(location);
+  const signedOut = state.signedOut && 'signedOut' in words ? words.signedOut : undefined;
+  const stopped = signedOut ?? words.stopped;
   const serial = useNoticeSerial(notice);
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
@@ -172,7 +174,22 @@ export function EditorNotice(): JSX.Element {
       {(state.storeStopped || showsStorageFull || showsConflict || otherNotice) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
-            <Notice tone="warning" title={stopped.title}>
+            <Notice
+              tone="warning"
+              title={stopped.title}
+              actions={
+                signedOut && (
+                  <a
+                    href="/sign-in"
+                    target="_blank"
+                    rel="noopener"
+                    className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring"
+                  >
+                    {signedOut.action}
+                  </a>
+                )
+              }
+            >
               {stopped.body}
             </Notice>
           )}

@@ -6,11 +6,19 @@ import { join } from 'node:path';
 import { type ChartEvent, readChartEvents } from '@openstudio/library/events';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createAgentToken } from '../../src/accounts/agent-tokens';
+import { createReset } from '../../src/accounts/links';
 import { type AppOptions, createApp } from '../../src/app';
 import { ErrorEnvelope } from '../../src/errors';
 import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
-import { accountsDeps, addMember, type Browser, setUp, signIn } from '../helpers/accounts';
+import {
+  accountsDeps,
+  addMember,
+  type Browser,
+  PASSWORD,
+  setUp,
+  signIn,
+} from '../helpers/accounts';
 import { until } from '../helpers/until';
 
 const cleanup: (() => void | Promise<void>)[] = [];
@@ -289,4 +297,153 @@ test('revocation between session resolution and stream registration ends the str
     () => stream.ended() || stream.events.length > 0,
   );
   expect([stream.ended(), stream.events]).toEqual([true, []]);
+});
+
+test('sign-out ends only that session streams and keeps another session of the member open', async () => {
+  const f = await fixture();
+  const closed = await f.connect(f.bea);
+  const alsoClosed = await f.connect(f.bea);
+  const other = await f.connect(await signIn(f.deps, f.bea.member.email));
+  cleanup.push(() => f.shutdown.abort());
+  const response = await f.request('/sign-out', f.bea, { method: 'POST' });
+  expect([response.status, response.headers.get('location'), await response.text()]).toEqual([
+    303,
+    '/sign-in',
+    '',
+  ]);
+  await f.store.put(chartFixture('after-sign-out'));
+  await until(
+    'signed-out streams to end and the other session to receive a marker',
+    () =>
+      (closed.ended() || closed.events.length > 0) &&
+      (alsoClosed.ended() || alsoClosed.events.length > 0) &&
+      (other.ended() || other.events.length > 0),
+  );
+  expect([
+    closed.ended(),
+    closed.events,
+    alsoClosed.ended(),
+    alsoClosed.events,
+    other.ended(),
+    other.events,
+  ]).toEqual([true, [], true, [], false, [{ id: 'after-sign-out', revision: 1 }]]);
+});
+
+test('sign-out between the session check and registration refuses the old stream', async () => {
+  const ready = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const f = await fixture({ ready: () => ready.resolve(), wait: release.promise });
+  cleanup.push(() => {
+    release.resolve();
+    f.shutdown.abort();
+  });
+  const connecting = f.connect(f.bea);
+  await ready.promise;
+  const response = await f.request('/sign-out', f.bea, { method: 'POST' });
+  expect(response.status).toBe(303);
+  release.resolve();
+  const stream = await connecting;
+  cleanup.push(() => f.shutdown.abort());
+  await f.store.put(chartFixture('after-raced-sign-out'));
+  await until(
+    'signed-out request to end or receive a marker',
+    () => stream.ended() || stream.events.length > 0,
+  );
+  expect([stream.ended(), stream.events]).toEqual([true, []]);
+});
+
+test('session expiry ends its events stream without a sign-out request', async () => {
+  const f = await fixture();
+  // A non-remembered session does not slide forward when the events route resolves it.
+  const signed = await f.deps.auth.api.signInEmail({
+    body: { email: f.bea.member.email, password: PASSWORD, rememberMe: false },
+    returnHeaders: true,
+  });
+  const cookie = signed.headers
+    .getSetCookie()
+    .filter((value) => !value.includes('_data='))
+    .map((value) => value.split(';')[0])
+    .join('; ');
+  const session = await f.deps.sessions.resolve(new Headers({ cookie }));
+  if (!session) throw new Error('Expected a non-remembered session.');
+  const expiresAt = Date.now() + 1_000;
+  f.deps.db
+    .prepare('UPDATE session SET expiresAt = ? WHERE id = ?')
+    .run(new Date(expiresAt).toISOString(), session.sessionId);
+  const stream = await f.connect({ ...f.bea, cookie, sessionId: session.sessionId });
+  cleanup.push(() => f.shutdown.abort());
+  expect([stream.ended(), stream.events]).toEqual([false, []]);
+  await until('session expiry to end the stream', stream.ended);
+  expect([stream.ended(), stream.events]).toEqual([true, []]);
+});
+
+test.each([
+  'reset link',
+  'reset password',
+  'change password',
+  'role change',
+] as const)('%s ends all member streams and keeps another member stream open', async (path) => {
+  const f = await fixture();
+  const reset =
+    path === 'reset password'
+      ? createReset(
+          f.deps.db,
+          { userId: f.bea.member.id, createdBy: f.ada.member.id },
+          f.deps.clock,
+        )
+      : null;
+  const first = await signIn(f.deps, f.bea.member.email);
+  const second = await signIn(f.deps, f.bea.member.email);
+  const closed = await f.connect(first);
+  const alsoClosed = await f.connect(second);
+  const other = await f.connect(f.ada);
+  cleanup.push(() => f.shutdown.abort());
+  const member = `/_studio/v1/admin/members/${f.bea.member.id}`;
+  let response: Response;
+  if (reset)
+    response = await f.request(`/reset/${reset.code}`, first, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ password: 'a replacement password' }),
+    });
+  else if (path === 'reset link')
+    response = await f.request(`${member}/reset`, f.ada, { method: 'POST' });
+  else
+    response = await f.request(
+      path === 'role change' ? `${member}/role` : '/_studio/v1/me/password',
+      path === 'role change' ? f.ada : first,
+      {
+        method: path === 'role change' ? 'PUT' : 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          path === 'role change'
+            ? { role: 'admin' }
+            : { current: PASSWORD, next: 'a replacement password' },
+        ),
+      },
+    );
+  expect(response.status).toBe(
+    {
+      'reset password': 303,
+      'reset link': 201,
+      'role change': 200,
+      'change password': 204,
+    }[path],
+  );
+  await f.store.put(chartFixture('after-revocation'));
+  await until(
+    'revoked member streams to end and survivor to receive a marker',
+    () =>
+      (closed.ended() || closed.events.length > 0) &&
+      (alsoClosed.ended() || alsoClosed.events.length > 0) &&
+      other.events.length > 0,
+  );
+  expect([
+    closed.ended(),
+    closed.events,
+    alsoClosed.ended(),
+    alsoClosed.events,
+    other.ended(),
+    other.events,
+  ]).toEqual([true, [], true, [], false, [{ id: 'after-revocation', revision: 1 }]]);
 });

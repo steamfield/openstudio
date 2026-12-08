@@ -697,6 +697,7 @@ it('a signed-out server save keeps the edit in the stopped path', async () => {
   expect(await session.save(opened.project)).toEqual({
     status: 'stopped',
     message: 'Signed out. Sign in again to save.',
+    signedOut: true,
   });
 });
 

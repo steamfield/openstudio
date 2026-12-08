@@ -110,8 +110,10 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
-  /** Whether the local server has stopped answering store requests. */
+  /** Whether the served store has stopped accepting requests. */
   storeStopped: boolean;
+  /** Whether the stopped save needs a new accounts session. */
+  signedOut: boolean;
   /** The active save failure, retained while a retry is pending. */
   saveFailureKind: SaveFailureKind | null;
   /** The time of the first edit not yet saved, or null when everything is saved. */
@@ -207,6 +209,7 @@ export function initialEditorState(): EditorState {
     autosaveArmed: false,
     saveStatus: 'idle',
     storeStopped: false,
+    signedOut: false,
     saveFailureKind: null,
     unsavedSince: null,
     access: 'owner',
@@ -313,7 +316,7 @@ export type EditorAction =
   | { type: 'storeResumed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveStopped' }
+  | { type: 'saveStopped'; signedOut: boolean }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
   | { type: 'saveConflicted'; current: ChartMeta; location: StoreLocation }
   | { type: 'chartLockLost' }
@@ -365,6 +368,7 @@ function openedProject(
     assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
+    signedOut: false,
     saveStatus: 'saved',
     saveFailureKind: null,
     unsavedSince: null,
@@ -500,7 +504,10 @@ const inspectorReducers = {
 
 const reducers: ActionReducers = {
   storeStopped: (state) => (state.storeStopped ? state : { ...state, storeStopped: true }),
-  storeResumed: (state) => (state.storeStopped ? { ...state, storeStopped: false } : state),
+  storeResumed: (state) =>
+    state.storeStopped || state.signedOut
+      ? { ...state, storeStopped: false, signedOut: false }
+      : state,
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,
