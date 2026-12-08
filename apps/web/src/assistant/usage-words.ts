@@ -1,4 +1,5 @@
-/** Formats the member's weekly assistant spend and token detail. */
+/** Validates and formats the member's weekly assistant usage. */
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 
 /** The member report shared by account and provider menus. */
 export interface MemberUsage {
@@ -9,6 +10,24 @@ export interface MemberUsage {
   inputTokens: number;
   outputTokens: number;
   turns: number;
+}
+
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Checks the member usage fields required by the account and provider menus. */
+export function isUsage(value: unknown): value is MemberUsage {
+  return (
+    isPlainObject(value) &&
+    finite(value.weekStart) &&
+    finite(value.resetsAt) &&
+    finite(value.spentUsd) &&
+    (value.limitUsd === null || finite(value.limitUsd)) &&
+    finite(value.inputTokens) &&
+    finite(value.outputTokens) &&
+    finite(value.turns)
+  );
 }
 
 /** Formats tokens with compact thousands and millions. */

@@ -9,7 +9,7 @@ import {
 } from '@openstudio/assistant/proxy-wire';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import type { StoreToken } from '@openstudio/library/served-request';
-import type { MemberUsage } from './usage-words';
+import { isUsage, type MemberUsage } from './usage-words';
 
 /** The member's weekly usage report. */
 export type { MemberUsage } from './usage-words';
@@ -107,23 +107,6 @@ export async function readOrganization(
     if (error instanceof Error && error.name === 'AbortError') throw error;
     return { kind: 'failed', message: NETWORK };
   }
-}
-
-function finite(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-function isUsage(value: unknown): value is MemberUsage {
-  return (
-    isPlainObject(value) &&
-    finite(value.weekStart) &&
-    finite(value.resetsAt) &&
-    finite(value.spentUsd) &&
-    (value.limitUsd === null || finite(value.limitUsd)) &&
-    finite(value.inputTokens) &&
-    finite(value.outputTokens) &&
-    finite(value.turns)
-  );
 }
 
 /** Reads valid usage, logging one failure and leaving the caller's last report intact.

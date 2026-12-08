@@ -779,6 +779,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
   }
 
+  /** Restores workspace policy without replacing a live workspace connection on a failed read.
+   * @throws {DOMException} When the connection attempt is aborted.
+   */
   async function restoreOrganization(
     epoch: number,
     signal: AbortSignal,
@@ -792,6 +795,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       if (force) {
         connectError = result.message;
         notify();
+        return true;
+      }
+      if (connection.state === 'connected' && connection.organization) {
+        deps.commands.dispatch({ type: 'noticeShown', message: result.message, tone: 'danger' });
         return true;
       }
       organization = {
@@ -1041,6 +1048,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
+  /** Chooses a model while keeping workspace and own-key preferences separate. */
   function chooseModel(id: string): void {
     if (disposed || connection.state !== 'connected') return;
     const trimmed = id.trim();
@@ -1055,7 +1063,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ? connection.models
       : [...connection.models, { id: trimmed, label: trimmed, tested: false }];
     connection = { ...connection, models, model: trimmed };
-    lastChoice = { provider: connection.key.provider, model: trimmed };
     conversationModel = { provider: connection.key.provider, model: trimmed };
     if (connection.organization && deps.organization && organizationConfig) {
       const provider = modelProvider(organizationConfig, trimmed);
@@ -1065,7 +1072,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       activeClient = createProxyClient(provider, deps.organization.transport);
       connection = { ...connection, key: { provider, label: '', remembered: false } };
       conversationModel = { provider, model: trimmed };
-    } else writeModelChoice(connection.key.provider, trimmed);
+    } else {
+      lastChoice = { provider: connection.key.provider, model: trimmed };
+      writeModelChoice(connection.key.provider, trimmed);
+    }
     resetConversationForSwitch(connection.key.provider, trimmed, transcript.entries.length > 0);
     notify();
   }

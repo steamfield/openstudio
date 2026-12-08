@@ -8,6 +8,7 @@ import type {
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
+import { isUsage, type MemberUsage } from '../assistant/usage-words';
 
 /** A member's workspace permissions. */
 export type Role = 'admin' | 'member';
@@ -114,22 +115,12 @@ export interface ModelUsage {
   outputTokens: number;
   turns: number;
 }
-/** A member's current calendar-week report. */
-export interface AssistantUsage {
-  weekStart: number;
-  resetsAt: number;
-  spentUsd: number;
-  inputTokens: number;
-  outputTokens: number;
-  turns: number;
-  limitUsd: number | null;
-  models: ModelUsage[];
-}
 /** Workspace usage ordered by spend, then member name and id. */
 export interface WorkspaceAssistantUsage {
   weekStart: number;
   resetsAt: number;
-  members: (Omit<AssistantUsage, 'weekStart' | 'resetsAt'> & {
+  members: (Omit<MemberUsage, 'weekStart' | 'resetsAt'> & {
+    models: ModelUsage[];
     memberId: string;
     name: string;
     current: boolean;
@@ -230,12 +221,21 @@ export function createAccountsApi(options: {
     await send(path, method, body);
   }
 
+  /** Reads a checked member usage report.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function myAssistantUsage(): Promise<MemberUsage> {
+    const body = await request<unknown>('/me/assistant-usage');
+    if (!isUsage(body)) throw new StoreUnavailableError(UNAVAILABLE);
+    return body;
+  }
+
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
     systemStatus: () => request<SystemStatus>('/admin/system'),
     takeBackup: () => request<Backup>('/backups', 'POST'),
     assistantConfig: () => request<OrganizationAssistant>('/assistant'),
-    myAssistantUsage: () => request<AssistantUsage>('/me/assistant-usage'),
+    myAssistantUsage,
     assistantSettings: () => request<AssistantSettings>('/admin/assistant'),
     setAssistantPolicy: (input: AssistantPolicyInput) =>
       request<AssistantSettings>('/admin/assistant', 'PUT', input),
