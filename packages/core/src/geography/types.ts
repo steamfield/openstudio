@@ -56,7 +56,10 @@ export interface RegionProperties {
   name: string;
   codes: string[];
   aliases: string[];
+  /** The id of the feature this one sits inside, such as a county's state. */
   parent?: string;
+  /** Every name, code and alias the parent answers to, so a row's second place cell can name it. */
+  parentTerms?: string[];
 }
 
 /** A geography ready to draw: OpenChart's geo settings with enriched features. */
@@ -76,7 +79,8 @@ export interface FeatureIndex {
   readonly features: readonly { id: string; name: string }[];
   /**
    * The ids of the features whose name, code or alias equals `place` after normalizing, in
-   * topology order. With `parent`, only features whose `parent` matches it the same way. Empty
+   * topology order. With `parent`, only features whose `parent` or one of whose `parentTerms`
+   * matches it the same way. Empty
    * when nothing matches.
    */
   lookup(place: string, parent?: string): readonly string[];

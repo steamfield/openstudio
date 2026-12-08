@@ -6,7 +6,9 @@ import { prepareSpec } from '../prepare-spec';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
-import { type GeographyMatch, REGION_KEY_FIELD } from './types';
+import { featureIndex } from './feature-index';
+import { matchRegions } from './match';
+import { type GeographyMatch, REGION_KEY_FIELD, type RegionProperties } from './types';
 
 /** A hand-written topology whose features carry the enriched properties the matcher reads. */
 const statesGeo: GeoMapSpec['geo'] = {
@@ -151,4 +153,85 @@ it('refuses a derive step that writes Region id on a matched map', () => {
   expect(() => prepareSpec(project, [writesRegionId])).toThrow(
     new ProjectFormatError('Rename the Region id column before matching places.'),
   );
+});
+
+/** Two counties named alike, each enriched with its state's id and the terms its state answers to. */
+const countyGeo = (counties: (RegionProperties & { id: string })[]): GeoMapSpec['geo'] => ({
+  features: {
+    type: 'Topology',
+    objects: {
+      counties: {
+        type: 'GeometryCollection',
+        geometries: counties.map(({ id, ...properties }) => ({
+          type: 'Polygon',
+          id,
+          properties,
+          arcs: [[0]],
+        })),
+      },
+    },
+    arcs: [
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  },
+  objectKey: 'counties',
+  idField: 'id',
+});
+
+const washingtonCounties = countyGeo([
+  {
+    id: '41067',
+    name: 'Washington County',
+    codes: ['41067'],
+    aliases: [],
+    parent: '41',
+    parentTerms: ['Oregon', 'OR'],
+  },
+  {
+    id: '49053',
+    name: 'Washington County',
+    codes: ['49053'],
+    aliases: [],
+    parent: '49',
+    parentTerms: ['Utah', 'UT'],
+  },
+]);
+
+it('resolves a county through its state name, postal code or id, and only the right state', () => {
+  const index = featureIndex(washingtonCounties);
+  const lookups = ['Oregon', 'OR', '41', 'oregon ', 'Texas', 'TX', '48'].map((parent) => [
+    parent,
+    index.lookup('Washington County', parent),
+  ]);
+  expect(lookups).toEqual([
+    ['Oregon', ['41067']],
+    ['OR', ['41067']],
+    ['41', ['41067']],
+    ['oregon ', ['41067']],
+    ['Texas', []],
+    ['TX', []],
+    ['48', []],
+  ]);
+});
+
+it('reports a county named in two states as ambiguous when no state is given', () => {
+  const { keys, report } = matchRegions(
+    [{ County: 'Washington County' }],
+    { columns: ['County'] },
+    featureIndex(washingtonCounties),
+  );
+  expect(keys).toEqual([null]);
+  expect(report).toEqual({
+    regions: 2,
+    matched: [],
+    unmatched: [],
+    ambiguous: [{ place: 'Washington County', candidates: ['41067', '49053'] }],
+    duplicates: [],
+    ignored: [],
+  });
 });

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
@@ -237,10 +238,13 @@ describe('loadGeography caching and refusals', () => {
   it.each<BundledGeographyId>([
     'us-counties',
     'europe-countries',
-  ])('rejects %s as not available yet', async (id) => {
-    await expect((async () => loadGeography(id))()).rejects.toThrow(
-      new Error('That geography is not available yet.'),
+  ])('rejects %s as not available yet with a ProjectFormatError', async (id) => {
+    const refusal = await loadGeography(id).then(
+      () => undefined,
+      (error: unknown) => error,
     );
+    expect(refusal).toBeInstanceOf(ProjectFormatError);
+    expect(refusal).toEqual(new ProjectFormatError('That geography is not available yet.'));
   });
 
   it('rejects an id that is not a bundled geography with a TypeError', async () => {

@@ -101,6 +101,40 @@ describe('enrich', () => {
     expect(atlas.objects.states).toEqual(before.objects.states);
   });
 
+  it('copies a county parent and its terms into arrays the names table does not share', () => {
+    const atlas: Topology = {
+      type: 'Topology',
+      objects: {
+        counties: {
+          type: 'GeometryCollection',
+          geometries: [{ type: 'Polygon', id: '41067', arcs: [[0]] }],
+        },
+      },
+      arcs: [
+        [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+          [0, 0],
+        ],
+      ],
+    };
+    const row = {
+      name: 'Washington County',
+      codes: ['41067'],
+      aliases: ['Washington'],
+      parent: '41',
+      parentTerms: ['Oregon', 'OR'],
+    };
+
+    const [county] = featuresIn(enrich(atlas, 'counties', { '41067': row }), 'counties');
+
+    expect(county?.properties).toEqual(row);
+    expect(county?.properties.parentTerms).not.toBe(row.parentTerms);
+    expect(county?.properties.codes).not.toBe(row.codes);
+    expect(county?.properties.aliases).not.toBe(row.aliases);
+  });
+
   it('leaves a feature with no id as the atlas has it', () => {
     const atlas = readAtlas('world-atlas/countries-50m.json');
     const unidentified = (topology: Topology) =>

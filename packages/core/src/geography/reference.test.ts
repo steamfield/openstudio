@@ -82,18 +82,31 @@ const LOADED: LoadedGeography = {
   },
 };
 
-const BUNDLED: GeographyRef = { source: { kind: 'bundled', id: 'us-states' } };
-const EMBEDDED: GeographyRef = { source: { kind: 'embedded', name: 'My regions' } };
+const STATE_MATCH = { columns: ['State'] };
+const BUNDLED: GeographyRef = { source: { kind: 'bundled', id: 'us-states' }, match: STATE_MATCH };
+const EMBEDDED: GeographyRef = {
+  source: { kind: 'embedded', name: 'My regions' },
+  match: STATE_MATCH,
+};
 
-/** The choropleth a user would have built: rows already carry their `Region id`. */
-function mapSpec(geo: GeoMapSpec['geo']): GeoMapSpec {
+/** The table the author brought: places and values, no region ids. */
+const SOURCE_ROWS = STATES.map(({ name, rate }) => ({ State: name, Rate: rate }));
+
+/** The same rows with each state's id in `Region id`. */
+const KEYED_ROWS = STATES.map(({ id, name, rate }) => ({
+  State: name,
+  Rate: rate,
+  [REGION_KEY_FIELD]: id,
+}));
+
+/** The same rows as prepared while the boundaries are not attached, so nothing matches. */
+const UNMATCHED_ROWS = SOURCE_ROWS.map((row) => ({ ...row, [REGION_KEY_FIELD]: null }));
+
+/** A choropleth keyed on `Region id` over `data`. */
+function mapSpec(geo: GeoMapSpec['geo'], data: GeoMapSpec['data']): GeoMapSpec {
   return {
     type: 'map',
-    data: STATES.map(({ id, name, rate }) => ({
-      State: name,
-      Rate: rate,
-      [REGION_KEY_FIELD]: id,
-    })),
+    data,
     geo,
     encoding: {
       key: { field: REGION_KEY_FIELD, type: 'nominal' },
@@ -103,10 +116,18 @@ function mapSpec(geo: GeoMapSpec['geo']): GeoMapSpec {
   };
 }
 
-/** A map project with the boundaries attached; the reader's own zoom and focus differ from the set's. */
+/**
+ * A map project with the boundaries attached; the reader's own zoom and focus differ from the
+ * set's. With a geography, its places are matched on State and only the prepared rows carry
+ * `Region id`, as the matcher writes it. With none, the map is joined on exact ids and its own
+ * table holds a `Region id` column. `newProject` copies the key into `sourceKey`, which a matched
+ * map's source does not have, so it is cleared.
+ */
 function attachedProject(geography: GeographyRef | 'none' = BUNDLED): StudioProject {
-  const project = newProject(mapSpec({ ...LOADED.geo, zoom: { maxZoom: 6 }, focus: '06' }));
-  return geography === 'none' ? project : { ...project, geography };
+  const geo = { ...LOADED.geo, zoom: { maxZoom: 6 }, focus: '06' };
+  if (geography === 'none') return newProject(mapSpec(geo, KEYED_ROWS));
+  const project = { ...newProject(mapSpec(geo, SOURCE_ROWS)), sourceKey: undefined, geography };
+  return prepareProject(project, project.recipe);
 }
 
 /** The project as a reader gets it after opening a saved file: valid, with its boundaries missing. */
@@ -139,28 +160,49 @@ function strippedGeo(geo: GeoMapSpec['geo']): GeoMapSpec['geo'] {
 }
 
 describe('saving a map without its bundled boundaries', () => {
-  it('writes a bundled map with placeholder boundaries and every other field unchanged', () => {
+  it('writes a bundled map with placeholder boundaries, its rows without Region id, and every other field unchanged', () => {
     const project = attachedProject();
+    expect(project.spec.data).toEqual(KEYED_ROWS);
     const saved = JSON.parse(serializeProject(project));
 
     expect(saved).toEqual({
       ...project,
       writtenBy: APP_VERSION,
-      spec: { ...project.spec, geo: strippedGeo((project.spec as GeoMapSpec).geo) },
+      spec: {
+        ...project.spec,
+        data: SOURCE_ROWS,
+        geo: strippedGeo((project.spec as GeoMapSpec).geo),
+      },
     });
-    expect(saved.spec.data).toEqual(
-      STATES.map(({ id, name, rate }) => ({ State: name, Rate: rate, [REGION_KEY_FIELD]: id })),
-    );
+    expect(saved.spec.data).toEqual(SOURCE_ROWS);
     expect(saved.spec.geo).not.toHaveProperty('detailLayers');
   });
 
-  it('keeps the geometry of an embedded map and of a map that names no geography', () => {
-    for (const geography of [EMBEDDED, 'none'] as const) {
-      const project = attachedProject(geography);
-      const text = serializeProject(project);
-      expect(JSON.parse(text)).toEqual({ ...project, writtenBy: APP_VERSION });
-      expect(needsGeography(parseProject(text))).toBeUndefined();
-    }
+  it('keeps the geometry of a matched embedded map but not its derived Region id values', () => {
+    const project = attachedProject(EMBEDDED);
+    expect(project.spec.data).toEqual(KEYED_ROWS);
+
+    const text = serializeProject(project);
+
+    expect(JSON.parse(text)).toEqual({
+      ...project,
+      writtenBy: APP_VERSION,
+      spec: { ...project.spec, data: SOURCE_ROWS },
+    });
+    const reopened = parseProject(text);
+    expect(needsGeography(reopened)).toBeUndefined();
+    expect(reopened.spec.data).toEqual(KEYED_ROWS);
+    expect(serializeProject(reopened)).toBe(text);
+  });
+
+  it('keeps the geometry and its own Region id column for a map that names no geography', () => {
+    const project = attachedProject('none');
+
+    const text = serializeProject(project);
+
+    expect(JSON.parse(text)).toEqual({ ...project, writtenBy: APP_VERSION });
+    expect(JSON.parse(text).spec.data).toEqual(KEYED_ROWS);
+    expect(needsGeography(parseProject(text))).toBeUndefined();
   });
 
   it('leaves the project it was given attached', () => {
@@ -216,10 +258,11 @@ describe('saving a map without its bundled boundaries', () => {
     expect(JSON.parse(text)).toEqual({
       ...project,
       writtenBy: APP_VERSION,
-      spec: { ...project.spec, geo: strippedGeo(heavySpec.geo) },
+      spec: { ...project.spec, data: SOURCE_ROWS, geo: strippedGeo(heavySpec.geo) },
     });
     expect(parseProject(text).spec).toEqual({
       ...project.spec,
+      data: UNMATCHED_ROWS,
       geo: strippedGeo(heavySpec.geo),
     });
   });
@@ -232,7 +275,11 @@ describe('saving a map without its bundled boundaries', () => {
     expect(reopened).toEqual({
       ...project,
       writtenBy: APP_VERSION,
-      spec: { ...project.spec, geo: strippedGeo((project.spec as GeoMapSpec).geo) },
+      spec: {
+        ...project.spec,
+        data: UNMATCHED_ROWS,
+        geo: strippedGeo((project.spec as GeoMapSpec).geo),
+      },
     });
     expect(needsGeography(reopened)).toBe('us-states');
   });
@@ -244,6 +291,7 @@ describe('opening a saved map and getting its boundaries back', () => {
 
     const reopened = parseProject(serializeProject(attached));
     expect(needsGeography(reopened)).toBe('us-states');
+    expect(reopened.spec.data).toEqual(UNMATCHED_ROWS);
 
     const restored = attachGeography(reopened, LOADED);
     expect(needsGeography(restored)).toBeUndefined();
@@ -314,9 +362,10 @@ describe('attachGeography', () => {
 
 describe('checkGeography', () => {
   it.each([
-    ['a bundled source with no match', BUNDLED],
+    ['a bundled source with no match', { source: { kind: 'bundled', id: 'us-states' } }],
+    ['a bundled source with a match', BUNDLED],
     ['an embedded source with no name', { source: { kind: 'embedded' } }],
-    ['an embedded source with a name', EMBEDDED],
+    ['an embedded source with a name', { source: { kind: 'embedded', name: 'My regions' } }],
     [
       'a match with one column, assignments and ignored places',
       {

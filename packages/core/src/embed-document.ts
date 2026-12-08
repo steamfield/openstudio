@@ -11,12 +11,14 @@ import {
   type GeoMapSpec,
   generateAltText,
 } from '@opendata-ai/openchart-core';
+import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
+import { isUnattached } from './geography/reference';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
-import { chartOf, type SupportedSpec } from './spec-kind';
+import { chartOf, mapOf, type SupportedSpec } from './spec-kind';
 import { darkModeOf } from './theme/dark-mode';
 
 /** What an embed page reads. */
@@ -134,8 +136,13 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
 /**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
+ * @throws {ProjectFormatError} "Load the map's boundaries before exporting." for a map whose
+ * boundaries are not attached.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
+  const map = mapOf(project.spec);
+  if (map && isUnattached(map.geo.features))
+    throw new ProjectFormatError("Load the map's boundaries before exporting.");
   const shipped = shippedData(project);
   const columns = embedColumns(shipped);
   if (Array.isArray(project.published?.columns)) {
