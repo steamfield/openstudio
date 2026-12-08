@@ -81,7 +81,7 @@ Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. P
 | --- | --- |
 | `--port <number>` | Choose a port instead of `6170` outside Docker. |
 | `--no-open` | Print the editor URL without opening the browser. |
-| `--public-url <url>` | Set the public origin; required in accounts mode. |
+| `--public-url <url>` | Set the public origin; enables token mode outside accounts mode, which requires it. |
 | `--trust-proxy` | Trust forwarded headers; requires a public URL. |
 | `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. |
 | `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |
