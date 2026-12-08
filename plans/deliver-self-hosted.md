@@ -1291,8 +1291,8 @@ Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `b
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/routes/assistant-settings.ts, apps/api/tests/assistant-proxy/settings/ | contracts, apps/api/src/routes/admin.ts | | gpt-6.1-sol | merged | foreman/rfc12-8a | settings route tests pass |
-| b | M | apps/api/src/assistant-proxy/turn.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/assistant-proxy/turn/ | contracts, apps/api/src/routes/events.ts | | gpt-6.1-sol | running | foreman/rfc12-8b | turn and usage tests pass |
-| c | S | packages/assistant/src/proxy-client.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts | contracts, packages/library/src/http-store.ts | | gpt-6.1-sol | pending | | proxy client tests pass |
+| b | M | apps/api/src/assistant-proxy/turn.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/assistant-proxy/turn/ | contracts, apps/api/src/routes/events.ts | | gpt-6.1-sol | merged | foreman/rfc12-8b | turn and usage tests pass |
+| c | S | packages/assistant/src/proxy-client.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts | contracts, packages/library/src/http-store.ts | | gpt-6.1-sol | running | foreman/rfc12-8c | proxy client tests pass |
 
 #### Lane a brief
 
@@ -1695,3 +1695,5 @@ Its browser tests run on `accountsServer()`, with the org key pointed at a fake 
 - A colleague's theme change reaches open theme screens only on reload; theme events are `BroadcastChannel` only (`apps/web/src/themes/theme-events.ts`).
 - A turn the member stops records no usage, because the adapters report usage only at the end of a stream; spend can be undercounted by the stopped turns' partial cost.
 - Anthropic, OpenAI and Gemini prices are a table in code; it needs updating when providers change prices.
+- 2026-12-08: lane 8b review decisions (orchestrator, reversible): a member runs at most two turns at once, and a third is refused with `too_many_turns` (429) before any provider call; a stopped turn records usage that already arrived, else an estimate (input ceil(request JSON length / 4), output ceil(streamed characters / 4)) priced from the allowlist, while upstream is still aborted. A provider that sends nothing for 120 s ends the turn with an `overloaded` error frame. Provider error text reaching members has the key replaced and is capped at 300 characters.
+- 2026-12-08: phase 6 tagged at c1f2aea0 (gate green; `rr vitest-ci` green on 42f63289, later changes server-only). Phase review: 11 findings, all fixed in `phase 6: review fixes` (unindexed bodies, filename ids, no-follow assets, index-before-body write order, close refusals, 100-character ids, backups hold the theme store, daily upload sweep, HTTP-over-file contract test).
