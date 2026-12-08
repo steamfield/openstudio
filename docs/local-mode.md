@@ -65,7 +65,7 @@ the names keep two running servers from overwriting each other's session.
 
 ## Agents
 
-Local mode serves an MCP endpoint at `/mcp`. In accounts mode, each member creates an agent token (`POST /_studio/v1/me/tokens` until the account menu lands) and passes it as `Authorization: Bearer <token>`. In local and shared-token modes, connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available in accounts mode, or when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
+Local mode serves an MCP endpoint at `/mcp`. In accounts mode, each member creates an agent token from the account menu (Agent tokens) and passes it as `Authorization: Bearer <token>`. In local and shared-token modes, connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available in accounts mode, or when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
 
 ## Public URL mode
 
@@ -128,11 +128,7 @@ snapshot uses an uploaded font missing there, it draws with a fallback font.
 
 ## Back up and update
 
-Stop the server with Ctrl+C, then copy the whole folder, including `.openstudio/`.
-That preserves deleted charts and assistant records as well as active charts.
-Keep the backup private because it includes the token. Use **Back up all**
-in each browser to preserve its themes and available uploaded font files. To
-move, copy the folder and pass its new path to the local command.
+Run `openstudio backup [folder]` to take a snapshot. A running accounts server backs up live; stop other servers first. Restore with `openstudio restore <backup folder> <new folder>`. Keep the backup private and keep `OPENSTUDIO_SECRET` with it. Outside accounts mode, use **Back up all** in each browser to preserve its themes and available uploaded font files.
 
 To update, pull the clone and rebuild before starting the server again:
 

@@ -17,13 +17,12 @@ The hosted editor and the static build save charts in each person's browser. Wit
 | Charts, with their data and design | On the server, as `.studio.json` files in `charts/` inside the mounted folder |
 | Deleted charts, kept for 30 days | On the server, in `.openstudio/trash/` inside the folder |
 | An agent's changes over MCP | Written to the same chart files, and shown in open editor tabs |
+| Members, sessions, invites, agent tokens and settings | On the server, in `.openstudio/server.db` in accounts mode |
 | The shared token | On the server: `OPENSTUDIO_TOKEN`, or the generated `.openstudio/token` |
-| Your theme collection and uploaded fonts | In each browser. A chart file carries a snapshot of its own theme, so the chart looks the same for everyone |
+| Themes and uploaded fonts | Shared on the server in accounts mode; in each browser in other modes. A chart file carries a snapshot of its own theme |
 | A remembered assistant key | In each browser, and sent only to the provider |
 
-Two people can open the same chart from different browsers. Each sees the other's saved changes arrive, and a save over a change the editor hasn't shown yet is refused with a conflict notice, never merged silently. There are no accounts or roles yet, so the token is the only thing between the internet and your charts.
-
-Planned for this same image, and not in it yet: accounts with sign-in in place of the shared token, themes and settings saved on the server so a desk shares one set, and assistant keys an administrator holds for everyone. An install you start now keeps its folder of charts when those arrive.
+Two people can open the same chart from different browsers. Each sees the other's saved changes arrive, and a save over a change the editor hasn't shown yet is refused with a conflict notice. Accounts mode gives each member a sign-in; shared-token mode is available for one person.
 
 ## Try it on this computer
 
@@ -36,7 +35,7 @@ docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id 
 
 Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder and remain there after the container stops. Press Ctrl+C to stop it. Keep the `127.0.0.1` port binding so the server stays on this computer.
 
-## Run it on a server
+## Run it on a server with a shared token
 
 Point DNS for your domain at the server, and allow inbound ports 80 and 443 for Caddy to obtain a certificate and serve HTTPS. In a directory on the server, save the following as `compose.yaml` and save the repository's [Caddyfile](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) beside it. The [compose file](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) is:
 
@@ -60,6 +59,7 @@ services:
       OPENSTUDIO_SECRET: ${OPENSTUDIO_SECRET:-}
       OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
       OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
+      OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}
       OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
 
   caddy:
@@ -107,9 +107,24 @@ Open your public URL and sign in with `OPENSTUDIO_TOKEN`. If you omitted it, get
 
 To rotate the shared token, set a new `OPENSTUDIO_TOKEN` in `.env` and run `docker compose up -d`. Give the new token to trusted users and update agent connections. Each browser is asked to sign in again; on a busy shared network, wait a minute if sign-in reports too many wrong tokens. Keep `.env`, the data folder and logs private: a generated token appears in the start-up log and token file.
 
+## Run it for a team (accounts mode)
+
+Use the same Compose and proxy setup above, but put these settings in `.env`. Generate the secret with `openssl rand -hex 32` and keep it private and stable across restarts. Unset `OPENSTUDIO_TOKEN`.
+
+```dotenv
+OPENSTUDIO_PUBLIC_URL=https://charts.example.org
+OPENSTUDIO_ACCOUNTS=1
+OPENSTUDIO_SECRET=replace-with-a-private-secret-at-least-32-characters-long
+OPENSTUDIO_TRUST_PROXY=1
+```
+
+Start with `docker compose --profile proxy up -d`. Read the setup code from `docker compose logs openstudio` or `./data/.openstudio/setup-code`, then open `/setup` at the public URL and create the first admin. Members sign in at `/sign-in`.
+
+To invite a colleague, open **Members** from the account menu and press **Create invite link**. Enter their email and role, press **Create link**, then copy and send the link yourself. Each member can open **Agent tokens** from the account menu, create a token and copy it for their MCP client. Tokens start with `os_` and are shown once.
+
 ## Connect an agent
 
-Replace the host and token with yours:
+Replace the host and token with yours. In accounts mode use a member’s agent token:
 
 ```sh
 claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
@@ -130,15 +145,26 @@ docker compose pull
 docker compose up -d
 ```
 
-Back up by copying `./data`, which contains the charts and the generated token if one is used.
+A running accounts server can take a live backup:
+
+```sh
+docker compose exec openstudio bun /app/main.js backup /data
+```
+
+For other modes, stop the container first and run `openstudio backup [folder]` against the host folder. Snapshots default to `/data/backups`. To store them on another disk, add a second volume such as `./backups:/backups` under the OpenStudio service's `volumes`, set `OPENSTUDIO_BACKUP_DIR=/backups` in `.env`, and recreate the service. The container user must be able to write there. The path must be absolute and outside `charts/` and `.openstudio/`.
+
+Restore a snapshot into a new or empty folder with `openstudio restore <backup folder> <new folder>`. Keep `OPENSTUDIO_SECRET` with the backups, separately and privately. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes the snapshot contents.
 
 ## Variables
 
-Flags take precedence over the corresponding server variables. An empty variable counts as unset. The compose file passes the first four variables to the server; the others configure Compose or can be passed to the image as noted.
+Flags take precedence over the corresponding server variables. An empty variable counts as unset. Compose passes the server variables shown in its environment block; the others configure Compose or can be passed to the image as noted.
 
 | Variable | Effect |
 | --- | --- |
-| `OPENSTUDIO_PUBLIC_URL` | Public HTTP or HTTPS origin, with no path, credentials, query or fragment. Enables token mode. |
+| `OPENSTUDIO_PUBLIC_URL` | Public HTTP or HTTPS origin, with no path, credentials, query or fragment. Enables token mode outside accounts mode. |
+| `OPENSTUDIO_ACCOUNTS` | Set to `1` for accounts mode; defaults to `0`. Requires a public URL and secret. |
+| `OPENSTUDIO_SECRET` | Accounts secret, at least 32 characters without whitespace. Generate one with `openssl rand -hex 32` and keep it stable. |
+| `OPENSTUDIO_BACKUP_DIR` | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups`. |
 | `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
 | `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
