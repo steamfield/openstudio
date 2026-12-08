@@ -9,6 +9,8 @@ import { statusFor } from '@openstudio/library/wire';
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
+import type { AccountsDeps } from './accounts/deps';
+import { accountFailure } from './accounts/http-errors';
 import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
@@ -27,7 +29,9 @@ import { clientAddress, createTokenLimit, type TokenLimit } from './token-limit'
 
 /** Dependencies and deployment settings for one server. */
 export interface AppOptions {
-  mode: 'local';
+  /** `accounts` needs `accounts` and `site`; phase 2 lane a wires it. */
+  mode: 'local' | 'accounts';
+  accounts?: AccountsDeps;
   folder: string;
   folderLabel?: string;
   token: string;
@@ -207,7 +211,7 @@ function installErrorHandlers(app: App, logger: Logger): void {
       const { status, ...failure } = wire;
       return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
     }
-    const appError = toAppError(error);
+    const appError = accountFailure(error) ?? toAppError(error);
     if (appError.code === 'internal') logUnhandledError(logger, error, c.get('requestId'));
     return c.json(envelope(appError, c.get('requestId')), appError.status);
   });

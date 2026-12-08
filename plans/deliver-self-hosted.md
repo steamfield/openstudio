@@ -205,15 +205,15 @@ Depends on: phase 1
 Phase 2 scaffold (committed when phase 1 tags; lanes start from it):
 
     apps/api/src/app.ts             AppOptions.mode gains 'accounts' and an `accounts?: AccountsDeps` field; createApp's accounts branch is wired by lane a
-    apps/api/src/accounts/deps.ts   AccountsDeps: { db, auth, sessions, backoff, setupFile, clock: LinkClock, site: Site, workspace: () => string | null }; implemented
+    apps/api/src/accounts/deps.ts   AccountsDeps: { db, auth, sessions, backoff, setupFile, clock: LinkClock, site: Site }; the workspace name is `workspaceName(db)`; implemented
     apps/api/src/accounts/http-errors.ts  accountFailure(error): maps AccountInputError (400 invalid_input, with field), MemberNotFoundError (404 not_found), LastAdminError (409 last_admin), EmailTakenError (409 email_taken), AgentTokenNameError (400 invalid_input, field name), SetupCodeError (400 invalid_input, field code), SetupDoneError (409 setup_done), LinkUnusableError (410 link_unusable) to the error envelope with the error's own message; implemented and called by installErrorHandlers after statusFor
     apps/api/src/errors.ts          rows: signed_out 401, csrf 403, setup_required 503, too_many_requests 429, invalid_input 400, last_admin 409, email_taken 409, setup_done 409, link_unusable 410; `codeForStatus` maps only the statuses Hono itself raises, by an explicit list, so a new row with a shared status can't change what an `HTTPException` answers (pinned by an `errors.test.ts` row for 403 and 409)
-    apps/api/src/accounts/guard.ts  stub: accountsGuard(deps, streams) middleware
-    apps/api/src/accounts/streams.ts  stub: createStreamRegistry(): register(userId, sessionId, abort), closeMember(userId)
+    apps/api/src/accounts/guard.ts  stub: accountsGuard(deps) middleware; lane a may add parameters (it owns the file and its one caller)
+    apps/api/src/accounts/streams.ts  stub: createStreamRegistry(): register(userId, sessionId, abort) returning an unregister function, closeMember(userId)
     apps/api/src/pages/index.ts     stub: accountPages(deps): Hono router for /setup, /sign-in, /sign-out, /invite/:code, /reset/:code
     apps/api/src/routes/accounts.ts stub: accountRoutes(deps): OpenAPIHono for /me, /me/password, /me/tokens
     apps/api/src/routes/admin.ts    stub: adminRoutes(deps): OpenAPIHono for /admin/members, /admin/invites
-    apps/api/tests/helpers/accounts.ts  implemented: accountsDeps({ secure, now }) builds a migrated in-memory database, a real auth instance with Bun.password Argon2id, sessions and backoff; plus helpers that create the first admin and sign a member in, returning the cookie header and CSRF value
+    apps/api/tests/helpers/accounts.ts  implemented: accountsDeps({ secure, now }) builds a migrated in-memory database, a real auth instance with Bun.password Argon2id, sessions, backoff and an in-memory setup file (`memorySetupFile`) holding SETUP_CODE; `setUp(deps)` makes Ada (ada@example.org) the admin of "Metro Desk"; `addMember`; `signIn(deps, email)` returns `{ member, cookie, csrf, sessionId }`; every member's password is `PASSWORD`. Also `apps/api/src/errors.ts` gains `AppError(code, issues?, message?)` and `codeForStatus` maps Hono's own statuses by an explicit list
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

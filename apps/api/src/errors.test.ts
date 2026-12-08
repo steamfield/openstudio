@@ -18,7 +18,10 @@ describe('toAppError', () => {
     [400, 'bad_request'],
     [413, 'payload_too_large'],
     [415, 'unsupported_media_type'],
+    [404, 'not_found'],
     [401, 'internal'],
+    [403, 'internal'],
+    [409, 'internal'],
   ] as const)("maps Hono's HTTPException %i to %s", (status, code) => {
     expect(toAppError(new HTTPException(status)).code).toBe(code);
   });

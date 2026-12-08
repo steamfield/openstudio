@@ -14,15 +14,30 @@ import { ChartMetaSchema } from './schemas/charts';
 export const errorTable = {
   bad_request: { status: 400, message: 'Invalid request.' },
   invalid_assistant: { status: 400, message: 'Invalid assistant record.' },
+  invalid_input: { status: 400, message: 'Check the highlighted field.' },
+  signed_out: { status: 401, message: 'Signed out. Sign in again to save.' },
   forbidden: { status: 403, message: 'Your role does not allow this.' },
+  csrf: { status: 403, message: 'This page is out of date. Reload it and try again.' },
   not_found: { status: 404, message: 'Resource not found.' },
   conflict: { status: 409, message: 'This chart has changed.' },
+  last_admin: {
+    status: 409,
+    message: 'Make another member an admin first. A server needs at least one admin.',
+  },
+  email_taken: { status: 409, message: 'Someone on this server already uses that email.' },
+  setup_done: { status: 409, message: 'This server is already set up.' },
+  link_unusable: { status: 410, message: "This link can't be used." },
   precondition_failed: { status: 412, message: 'This chart has changed.' },
   payload_too_large: { status: 413, message: 'Request body is too large.' },
   unsupported_media_type: { status: 415, message: 'Expected a JSON body.' },
   unprocessable: { status: 422, message: 'This project cannot be read.' },
+  too_many_requests: {
+    status: 429,
+    message: 'Too many attempts. Wait a few minutes and try again.',
+  },
   insufficient_storage: { status: 507, message: 'There is not enough space to save this chart.' },
   internal: { status: 500, message: 'Internal server error.' },
+  setup_required: { status: 503, message: 'This server needs setting up. Open it in a browser.' },
 } as const;
 
 export type ErrorCode = keyof typeof errorTable;
@@ -36,8 +51,9 @@ export class AppError extends Error {
   readonly code: ErrorCode;
   readonly issues: Issue[] | undefined;
 
-  constructor(code: ErrorCode, issues?: Issue[]) {
-    super(errorTable[code].message);
+  /** `message` replaces the row's fallback with a typed refusal's own sentence. */
+  constructor(code: ErrorCode, issues?: Issue[], message?: string) {
+    super(message ?? errorTable[code].message);
     this.name = new.target.name;
     this.code = code;
     this.issues = issues;
@@ -85,9 +101,16 @@ export function errorResponse(description: string) {
   };
 }
 
+/** The statuses Hono itself raises, by explicit code, so a new row that shares a status can't change them. */
+const honoStatusCodes: Partial<Record<number, ErrorCode>> = {
+  400: 'bad_request',
+  404: 'not_found',
+  413: 'payload_too_large',
+  415: 'unsupported_media_type',
+};
+
 function codeForStatus(status: number): ErrorCode {
-  const row = Object.entries(errorTable).find(([, value]) => value.status === status);
-  return (row?.[0] as ErrorCode | undefined) ?? 'internal';
+  return honoStatusCodes[status] ?? 'internal';
 }
 
 /**
