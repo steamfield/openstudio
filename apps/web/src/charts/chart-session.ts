@@ -7,6 +7,7 @@ import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
   ForbiddenError,
+  SignedOutError,
   StaleWriteError,
   StoreFolderChangedError,
   StoreFullError,
@@ -47,7 +48,8 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
 export type SaveResult =
   | { status: 'saved'; meta: ChartMeta }
   | { status: 'conflict'; current: ChartMeta }
-  | { status: 'full' | 'failed' | 'stopped'; message: string };
+  | { status: 'full' | 'failed'; message: string }
+  | { status: 'stopped'; message: string; signedOut?: true };
 
 /** The one revision-aware writer for an open chart. */
 export interface ChartSession {
@@ -74,6 +76,7 @@ function saveFailureMessage(error: unknown, location: StoreLocation): string {
     : storeWords(location).saveFailed;
 }
 
+/** Classifies a refused save while retaining the reason a served store stopped. */
 function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StaleWriteError) {
     if (!error.current || error.current.deletedAt !== undefined)
@@ -83,7 +86,11 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StoreFullError)
     return { status: 'full', message: storeWords(location).full };
   if (error instanceof StoreStoppedError && served(location))
-    return { status: 'stopped', message: error.message };
+    return {
+      status: 'stopped',
+      message: error.message,
+      ...(error instanceof SignedOutError ? { signedOut: true } : {}),
+    };
   if (
     !(
       error instanceof ForbiddenError ||

@@ -93,6 +93,7 @@ for (const secure of [true, false]) {
     expect(resolved).toEqual({
       member: deps.member,
       sessionId: resolved.sessionId,
+      expiresAt: expect.any(Number),
       csrf: createHmac('sha256', secret).update(`csrf:${resolved.sessionId}`).digest('base64url'),
       responseHeaders: expect.any(Headers),
     });
@@ -237,6 +238,7 @@ test('a cached check reads no SQL across twenty resolves and accessChanged expir
     expect(next).toEqual({
       member: deps.member,
       sessionId: next.sessionId,
+      expiresAt: expect.any(Number),
       csrf: createHmac('sha256', secret).update(`csrf:${next.sessionId}`).digest('base64url'),
       responseHeaders: expect.any(Headers),
     });
