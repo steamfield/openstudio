@@ -343,10 +343,56 @@ Depends on: phase 2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/geography.ts, apps/api/src/mcp/render.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/file-store/file-store.ts, apps/api/tests/mcp/map-regressions.test.ts | contracts | apps/api/tests/mcp/map.test.ts | opus | pending | | |
-| b | M | packages/core/src/chart-types/symbol-map.ts, packages/core/src/chart-types/metadata.ts, packages/core/src/chart-types/registry.ts, packages/core/src/chart-types/derive.ts, packages/core/src/geography/prepare.ts, packages/core/src/operations/map.ts, packages/core/src/chart-types/registry.test.ts, packages/core/src/chart-types/symbol-map-regressions.test.ts | contracts | packages/core/src/chart-types/symbol-map.test.ts | opus | pending | | |
+| a | M | apps/api/src/geography.ts, apps/api/src/mcp/, apps/api/src/routes/, apps/api/src/file-store/file-store.ts, apps/api/docs/mcp.md, apps/api/tests/mcp/map-regressions.test.ts | contracts | apps/api/tests/mcp/map.test.ts | opus | pending | | |
+| b | M | packages/core/src/chart-types/symbol-map.ts, packages/core/src/chart-types/types.ts, packages/core/src/chart-types/metadata.ts, packages/core/src/chart-types/registry.ts, packages/core/src/chart-types/derive.ts, packages/core/src/chart-type.ts, packages/core/src/chart-type.test.ts, packages/core/src/operations/chart-type.ts, packages/core/src/operations/chart-type.test.ts, packages/core/src/geography/predicates.ts, packages/core/src/geography/prepare.ts, packages/core/src/operations/map.ts, packages/core/src/operations/map-input.ts, packages/core/src/operations/source-reading.ts, packages/core/src/assistant/tool-specs/, packages/core/src/assistant/call-ref.test.ts, packages/core/test/fixtures/refine-projects.ts, packages/core/src/refine/round-trip.test.ts, apps/site/src/lib/studio-chart-types.ts, apps/site/src/demo/editor-look/TypeGrid.tsx, apps/web/src/shared/ChartThumbnail.tsx, apps/web/src/library/ChartThumb.tsx, apps/web/src/library/ChartThumb.browser.test.tsx, apps/web/src/steps/visualize/change-section.test.ts, packages/core/src/chart-types/registry.test.ts, packages/core/src/chart-types/symbol-map-regressions.test.ts | contracts | packages/core/src/chart-types/symbol-map.test.ts | opus | pending | | |
 
 (Lane a is `review: lane`: it changes what the MCP tools do with a map.)
+
+The phase's scaffold adds: `apps/api/src/geography.ts` with `serverGeography: GeographyLookup` (a lookup over sets loaded so far), `ensureServerGeography(id): Promise<LoadedGeography>` and `attachedCopy(project): Promise<StudioProject>` (the project attached for a picture, or the same project when it has no bundled geography), stubs; `@openstudio/geography` in `apps/api/package.json` and whatever `apps/api/biome-plugins/boundaries.grit` and `docs/architecture.md` need to allow it; `symbolMapBehavior` in `chart-types/symbol-map.ts` (not registered); `map.setSymbols` not yet in `mapOperations`; and each lane's tests from the list below.
+
+Test cases:
+- [a] MCP `create_chart` accepts an optional `geography` for `type: 'choropleth'` and, over a `State, Rate` table, returns a chart whose saved file has the placeholder topology, `geography` naming `us-states` with `match.columns: ['State']`, no `Region id` in saved rows, and a picture result (SVG) in which the regions are drawn (assert region count and that Texas's fill differs from a no-data region's).
+- [a] `change_chart` with `chartType.choose {type:'choropleth', geography:'us-counties'}` on a FIPS table loads the set on the server first and succeeds; with no `geography` it returns the typed refusal "Choose a geography for the map."; with an unknown id the input error listing the four ids.
+- [a] `change_chart` with `map.setGeography`, `map.assignRegion` (which need the set) load it first; `map.setColorScale` works without loading anything.
+- [a] `render_chart` and the `write` result picture of a saved bundled map attach a copy and draw it; the stored file is unchanged byte for byte afterwards (read back and compared).
+- [a] The inspect tools' report for a map (`inspect-tools.ts`) is built from the attached copy: it reports the match (matched, unmatched and ambiguous counts) and no "unmatched data keys" for rows the matcher keyed.
+- [a] `list_chart_types` lists Choropleth map with a note that it needs `geography`, and the tool description names the four ids; `create_chart`'s schema, `list_chart_types` and the registry agree (one test over all three).
+- [a] `saveChart` (`chart-target.ts`) and the file store's write (`file-store.ts:500`) never write bundled geometry or `Region id` values: a project handed to either while attached is written in saved form (the whole written text equals `serializeProject` of it).
+- [a] The HTTP chart routes accept the stripped text a client sends for a bundled map and return it unchanged; a body carrying bundled geometry for a bundled `geography` is written stripped.
+- [a] A geography load that fails on the server is the tool error "The map's boundaries could not be loaded." (typed, in `thrownFailure`'s list), and the chart file is not written by a failed change.
+- [a] `deriveMeta` over an unattached bundled map gives the type label "Choropleth map" and a title, with no load.
+- [b] `chartTypeDef('symbolMap')` exists ("Symbol map", group "Tables and maps", no roles, in no `GALLERY_GROUPS` entry yet); the registry pins 21 ids.
+- [b] `chartType.choose {type:'symbolMap', geography:'us-states'}` on `City, Lat, Lon, Visits` builds: the loaded `geo` as the base with no `encoding.color`, a points layer with `longitude` on Lon, `latitude` on Lat, size on Visits (the first numeric column that is not a coordinate), and the exact undo label "Change chart type to Symbol map". Whole spec apart from `geo.features` asserted.
+- [b] Coordinate columns are found by name (lat/latitude, lon/lng/long/longitude, any case); with none and a place column, symbols are placed on regions: `points.feature` on `Region id`, `project.geography.match` set, rows keyed by prepare.
+- [b] `map.setSymbols {place:'regions'}` moves a coordinate symbol map to region centers (label "Place symbols on regions") and `{place:'coordinates'}` back (label "Place symbols by coordinates"), refusing with a sentence when the table lacks what the target needs; `shape` sets `points.shape`; not a symbol map refuses "This setting applies to symbol maps."
+- [b] `deriveChartType`: `symbolMap` for a map with a points layer placed by coordinates or keyed on `Region id` and no region color; `choropleth` and `map` unchanged.
+- [b] `keyedOnRegions` (or a sibling predicate) covers `points.feature` on `Region id`, so region-placed symbol maps get the column written, hidden from columns and CSV, shipped as `regionKeys` and stripped from saved rows exactly as a choropleth's (one case per rule, through the public functions).
+- [b] Switching symbol map to choropleth and back keeps `project.geography` and its match; switching to bars drops both and leaves no `Region id`.
+- [b] A real imported table (`newChartFromText`) keeps `sourceFields`, `sourceKey`, chrome, theme and watermark through a choose to symbol map and on to bars.
+
+#### Lane a brief
+
+- Goal: the server can make, change, draw and store a map without ever holding or writing bundled boundaries.
+- Interface: `serverGeography`, `ensureServerGeography`, `attachedCopy` in `apps/api/src/geography.ts`; the MCP operation context's `geography`; `create_chart`'s `geography` field.
+- Behavior: every [a] case.
+- Entry points: every place the server builds an `OperationContext`; `saveChart` and the HTTP chart routes' writes; `render.ts`'s SVG and PNG paths and `results.ts`'s `write` picture; `inspect-tools.ts`; `deriveMeta`'s callers; the events stream if it serializes a project. Find them by grep and cover or name each.
+- Invalid inputs: an unknown id; a geography on a non-map type (ignored); a load that rejects; a body with a bundled `geography` and embedded geometry for a different set.
+- Mutations: the attached copy stored; `Region id` values written; the picture drawn from the unattached project; the load awaited after the operation runs; the failure reported as the fixed sentence.
+- Decisions already made: the server never keeps an attached project. An unloaded set is the typed refusal "Load the map's boundaries first." in core, so the server loads before applying and a caller never sees it unless the load failed.
+- Out of scope: symbol maps (lane b), uploads through MCP.
+- Done when: `(cd apps/api && bun test tests/mcp/map.test.ts tests/mcp/map-regressions.test.ts)` and `bun run test:server` and `bun run typecheck` pass.
+- Review: `lane`.
+
+#### Lane b brief
+
+- Goal: Symbol map is a chart type built from coordinates or from places, with the operation that moves between the two.
+- Interface: `symbolMapBehavior`; `'symbolMap'` in the type lists (not in `GALLERY_GROUPS`); `map.setSymbols` in `mapOperations` with its assistant tool spec; `deriveType`.
+- Behavior: every [b] case. Follow `chart-types/maps.ts` and `operations/chart-type.ts` as lane 2/a left them (fields and chrome carried, `assignment` ignored for map types, repeat choose unchanged).
+- Entry points: the same list as phase 2 lane a's brief, plus `operations/source-reading.ts`'s `chartReads` (coordinate columns and the size column are columns the map reads), `rename-column.ts` and `source-columns.ts` (renaming, deleting or hiding a coordinate or size column), every `Record<GalleryTypeId, …>` the typecheck flags (report any outside your Owns), `refine-projects.ts`-style fixtures that build every type.
+- Invalid inputs: latitude and longitude as text; one coordinate column without the other; no numeric column for size (symbols draw at one size).
+- Mutations: longitude and latitude swapped; region color left on a symbol map; `Region id` not stripped from saved rows for a region-placed symbol map; the label reading "Change chart type to Map".
+- Out of scope: any interface; data checks (they exist and already take `kind: 'symbolMap'`).
+- Done when: `bun run test -- packages/core` and `bun run typecheck` pass.
 
 ### Phase 4: choropleth interface
 
