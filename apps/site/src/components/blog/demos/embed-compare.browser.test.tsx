@@ -33,9 +33,11 @@ function side(name: string) {
     fit: () => region.getByRole('status').query()?.textContent ?? null,
     frame: () => frame.element().getBoundingClientRect(),
     drawing: region.getByRole('img', { name: new RegExp(EMBED_TITLE) }),
+    // The note's last word: it is on the drawing's bottom line however the note wraps, which
+    // varies with the host's fonts, so a longer phrase can split across two lines.
     footer: () =>
       region
-        .getByText(/not adjusted for inflation/)
+        .getByText(/inflation\.$/)
         .element()
         .getBoundingClientRect(),
   };
