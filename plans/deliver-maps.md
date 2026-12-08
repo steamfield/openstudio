@@ -18,6 +18,7 @@ In scope:
 - OpenChart 9.14.0.
 - `packages/geography`: four bundled sets (world countries, US states, US counties, Europe countries) loaded on demand, and uploaded GeoJSON or TopoJSON.
 - `project.geography` in format version 2: a source and a match. Bundled geometry is left out of the saved project and attached on open.
+- Data checks: one pure list of what in the table stops or weakens a map (wrong shape, places in headers, several rows per place, text values, no match, the wrong geography, bad or swapped coordinates), each with a sentence and a fix, read by the tile, the picker, the Chart type tab and Refine (user, 2026-12-08).
 - A matcher by name, code and alias, with two-column keys for counties, per-place assign and ignore, and a report of matched, unmatched, ambiguous and duplicate places.
 - Gallery types `choropleth` and `symbolMap`, with tiles once the picker exists.
 - Color: palette, continuous or stepped, class count, equal, quantile and custom breaks, a midpoint for diverging palettes, a histogram.
@@ -193,6 +194,7 @@ Depends on: phase 1
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/chart-types/maps.ts, packages/core/src/chart-types/types.ts, packages/core/src/chart-types/metadata.ts, packages/core/src/chart-types/registry.ts, packages/core/src/chart-types/derive.ts, packages/core/src/chart-type.ts, packages/core/src/operations/chart-type.ts, packages/core/src/chart-types/registry.test.ts, apps/site/src/lib/studio-chart-types.ts, apps/web/src/library/ChartThumb.browser.test.tsx, packages/core/src/chart-types/maps-regressions.test.ts | contracts, packages/core/src/chart-types/table.ts, packages/core/src/chart-types/carry-over.ts | packages/core/src/chart-types/maps.test.ts | opus | pending | | |
 | b | M | packages/core/src/operations/map.ts, packages/core/src/operations/registry.ts, packages/core/src/geography/color-scale.ts, packages/core/src/assistant/tool-specs/, packages/core/src/operations/map-regressions.test.ts | contracts, packages/core/src/operations/refine-table-map.ts | packages/core/src/operations/map.test.ts, packages/core/src/geography/color-scale.test.ts | opus | pending | | |
+| e | M | packages/core/src/geography/data-checks.ts, packages/geography/src/names-index.ts, packages/core/src/geography/data-checks-regressions.test.ts | contracts, packages/core/src/geography/match.ts | packages/core/src/geography/data-checks.test.ts, packages/geography/src/names-index.test.ts | opus | pending | | |
 | c | M | packages/geography/src/europe.ts, packages/geography/src/counties.ts, packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/names/, packages/geography/src/sets-regressions.test.ts | contracts | packages/geography/src/europe.test.ts, packages/geography/src/counties.test.ts, packages/geography/test/match-rate.test.ts | opus | pending | | |
 | d | M | apps/web/src/charts/geography.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/import-projects.ts, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/commands/run-operation.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/charts/geography-regressions.browser.test.tsx | contracts | apps/web/src/charts/geography.browser.test.tsx | opus | pending | | |
 
@@ -249,6 +251,7 @@ Depends on: phase 5
 
 ## Log
 
+- 2026-12-08, user: the boards and the build get validation states that guide the author when the data cannot make a map. Added the RFC's "Data checks" section and phase 2 lane e; the phase 4 and 5 interface lanes render its issues.
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
 ## Follow-ups

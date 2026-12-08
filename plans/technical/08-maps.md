@@ -44,6 +44,7 @@ A map stops being a hand-written spec with its boundary file inside. The project
       match.ts            matchRegions(rows, match, index): matched, unmatched, ambiguous and duplicate lists
       prepare.ts          writes the region key column onto prepared rows from the match
       color-scale.ts      the Refine scale model (continuous or stepped, classes, method, breaks, midpoint) to and from `scale`
+      data-checks.ts      mapDataChecks(rows, fields, index, kind): what in the data stops or weakens a map, each with its fix
     packages/core/src/chart-types/maps.ts     the choropleth and symbol map behaviors
     packages/core/src/operations/map.ts       the new map operations
 
@@ -93,6 +94,27 @@ Rows match at prepare time, so a data edit can never leave a stale join. `withPr
 
 Choropleth map (`choropleth`) and Symbol map (`symbolMap`) join `GalleryTypeId`, `CHART_TYPE_METADATA`, `BEHAVIORS` and `CHART_TYPE_LABELS` in phase 2, and `GALLERY_GROUPS` only when the picker exists, so no tile appears that can only refuse. Like the table, they declare no Columns roles: `readAssignment` returns nothing for a map (`chart-types/assign.ts:135`) and the match columns live outside the spec, so the place and value columns are set in Refine through `map.setMatchColumns` and `map.setMeasure`. `ChartTypeBehavior.build` takes a third argument, `{ geography?: LoadedGeography }`, and the choose operation sets `project.geography`, picks the match columns with `suggestMatchColumns` and the first other numeric column as the value, then prepares the rows. `deriveChartType` reads only the spec (`chart-type.ts:40`, about forty callers), so the rule is in the spec: a map whose `encoding.key.field` is `Region id` is `choropleth`, a map with a points layer whose `points.key` or `points.feature` field is `Region id` is `symbolMap`, and any other map is `map`. `chartType.choose` returns early when the type is unchanged (`operations/chart-type.ts:41`); a choose that names a different geography goes to `map.setGeography` instead.
 
+### Data checks
+
+An author whose table is the wrong shape for a map is told what to change, before and after they pick a geography. `mapDataChecks` is pure and returns a list of issues, each with a `code`, a `severity` (`blocks` when no map can be drawn, `warns` when one can), a sentence, the columns it concerns and one `fix` the interface turns into a button. The tile's dimmed reason, the picker, the Chart type tab and Refine's Match section all read this one list, so they never disagree.
+
+| Code | When | Sentence | Fix |
+| --- | --- | --- | --- |
+| `too-few-columns` | Fewer than two columns | "A map needs a column of places and a column of values." | Go to Data |
+| `no-place-column` | No column matches more than half its rows in the chosen set | "No column matches US states. The closest is Name, with 3 of 51 places." | Choose the column, or choose another geography |
+| `other-geography` | A column matches another bundled set better than the chosen one | "State looks like US states, not World countries." | Change geography |
+| `places-in-headers` | Three or more column names match places | "Your places are in the column headers. A map needs one row for each place." | Go to Data, with the stack step named |
+| `several-rows-per-place` | More than half the matched places have more than one row | "Each place has several rows, one for each Year. Keep one year or combine them." | Filter to one value, Sum or Average |
+| `county-needs-state` | County names with no state column and no FIPS codes | "County names repeat across states. Add a state column or use FIPS codes." | Choose a state column |
+| `value-is-text` | The value column is text and most cells parse as numbers | "Rate is read as text. Read it as a number to color by it." | Go to Data, on that column |
+| `no-value-column` | No numeric or category column besides the place column | "Add a column of values to color the map by." | Go to Data |
+| `no-coordinates` | Symbol map with neither two coordinate columns nor a place column | "A symbol map needs latitude and longitude columns, or a column of places." | Choose columns |
+| `coordinates-out-of-range` | Latitude beyond 90 or longitude beyond 180 in some rows | "4 rows have coordinates off the map." with the rows | Go to Data |
+| `coordinates-swapped` | Latitude out of range while longitude would fit as latitude, in most rows | "Latitude and longitude look swapped." | Swap them |
+| `partly-matched` | Some places unmatched or ambiguous | "48 of 50 places matched." | Open the match report |
+
+The other-geography check needs every set's names without its boundaries, so `packages/geography` exports `loadNamesIndex(id)`, which loads a set's name table alone (a few kilobytes) and returns a `FeatureIndex`.
+
 ### Engine work
 
 None. OpenChart 9.14.0 has what the Must list needs: `GeoMapProjectionSpec` with `conicEqualArea` and the object form; `scale.type` of `linear`, `quantize`, `quantile` and `threshold` with `domainMid`; GeoJSON in `geo.features` and `toMapTopology`; `points.feature` and `points.shape`; `geo.insets` for Puerto Rico; `fitObjectKey`. The bump breaks one line: `points.longitude` is optional now (`packages/core/src/assistant/context-regressions.test.ts:142`). Authored `linear`, `sqrt` and `pow` map color scales used to be classed and now draw a ramp; the sample map sets no scale type, so it is unchanged.
@@ -101,7 +123,7 @@ Each catalog entry fixes its own `geo` settings. US states and counties use `alb
 
 ### Interface
 
-Follows DESIGN.md and the three boards. The Chart type tab gains two tiles under Tables and maps; choosing one with no geography opens the picker (a searchable list of the four sets with their sources, and Upload boundaries). `MapRefine` becomes sections: Geography (the set, a Change button, the match columns), Match (the report and its fixes), Color (the scale and histogram), Symbols (symbol maps only) and Readers (tooltips, legend, zoom). The free-text feature identifier becomes a property picker.
+Follows DESIGN.md and the three boards. Every board draws the data checks that can occur on its surface, with the sentence and the fix button, beside its happy path. The Chart type tab gains two tiles under Tables and maps; choosing one with no geography opens the picker (a searchable list of the four sets with their sources, and Upload boundaries). `MapRefine` becomes sections: Geography (the set, a Change button, the match columns), Match (the report and its fixes), Color (the scale and histogram), Symbols (symbol maps only) and Readers (tooltips, legend, zoom). The free-text feature identifier becomes a property picker.
 
 ### Errors
 
