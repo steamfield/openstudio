@@ -6,6 +6,8 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
+import { keyedOnRegions, withRegionKeys } from './geography/prepare';
+import { type GeographyMatch, REGION_KEY_FIELD } from './geography/types';
 import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
 import { brokenSteps, stepColumns } from './recipe/broken';
@@ -15,7 +17,7 @@ import { runRecipe } from './recipe/run';
 import { proposedRecipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
-import type { SupportedSpec } from './spec-kind';
+import { mapOf, type SupportedSpec } from './spec-kind';
 
 interface PreparedSummary {
   step: SummarizeStep;
@@ -59,6 +61,35 @@ function preparedIdentity(
   return spec.type === 'table' ? spec.rowKey : undefined;
 }
 
+/**
+ * The match settings when the project's map is keyed on `Region id` and matches its places, the
+ * one case its rows get the column; undefined for anything else.
+ */
+function regionKeyMatch(project: StudioProjectV2): GeographyMatch | undefined {
+  return keyedOnRegions(project.spec) ? project.geography?.match : undefined;
+}
+
+/**
+ * Refuses a matched map whose source or recipe already has a `Region id` column, which the
+ * matched keys would overwrite.
+ * @throws ProjectFormatError when the source or a step writes `Region id`.
+ */
+function checkRegionKeyIsFree(project: StudioProjectV2, recipe: readonly RecipeStep[]): void {
+  const columns = new Set([
+    ...project.source.flatMap(Object.keys),
+    ...writtenColumns(project.source, recipe),
+  ]);
+  if (columns.has(REGION_KEY_FIELD))
+    throw new ProjectFormatError('Rename the Region id column before matching places.');
+}
+
+/** `rows` with each row's matched feature id when `regionKeyMatch` holds, else `rows`. */
+function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
+  const map = mapOf(project.spec);
+  const match = regionKeyMatch(project);
+  return map && match ? withRegionKeys(rows, match, map.geo) : rows;
+}
+
 function withPreparedRows(
   project: StudioProjectV2,
   data: DataRow[],
@@ -74,7 +105,7 @@ function withPreparedRows(
     else delete spec.encoding.key;
     return spec;
   }
-  if (spec.type !== 'table') return spec;
+  if (spec.type !== 'table') return { ...spec, data: regionKeyedRows(project, data) };
   const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
   for (const key of written)
     if (available.has(key) && !columns.some((column) => column.key === key))
@@ -150,9 +181,11 @@ function checkHiddenDeriveReads(project: StudioProjectV2, recipe: readonly Recip
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   checkHiddenDeriveReads(project, recipe);
   checkStepOrder(recipe);
+  // A matched map refuses the column even while keyed elsewhere, since it may be keyed on it next.
+  if (mapOf(project.spec) && project.geography?.match) checkRegionKeyIsFree(project, recipe);
   const { final } = proposedRecipeShape(project, recipe);
   if (brokenSteps(project.source, recipe).length)
-    return { ...project.spec, data: lastGoodRows(project, recipe) };
+    return { ...project.spec, data: regionKeyedRows(project, lastGoodRows(project, recipe)) };
 
   const step = summaryOf(recipe);
   const summary = step && {
@@ -168,7 +201,11 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     fields: preparedFields(project, recipe, summary, final),
     identity: preparedIdentity(project, summary, final),
   };
-  const available = new Set([...final.columns].filter((column) => !hidden.has(column)));
+  // A matched map's key column is written after the recipe, so the visualization may read it.
+  const available = new Set([
+    ...[...final.columns].filter((column) => !hidden.has(column)),
+    ...(regionKeyMatch(project) ? [REGION_KEY_FIELD] : []),
+  ]);
   const spec = withPreparedRows(
     project,
     data,

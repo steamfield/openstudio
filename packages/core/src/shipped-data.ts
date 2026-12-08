@@ -9,6 +9,8 @@ import {
   resolveMarkType,
   type TableSpec,
 } from '@opendata-ai/openchart-core';
+import { keyedOnRegions } from './geography/prepare';
+import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
 import { transformReads, transformWrites } from './recipe/transforms';
@@ -170,6 +172,18 @@ function keyColumn(spec: SupportedSpec): string | undefined {
   return spec.type === 'table' ? spec.rowKey : undefined;
 }
 
+/**
+ * Each prepared row's `Region id`, in row order, for a map keyed on it; undefined for anything
+ * else. The keys come from `spec.data`, the same filtered rows that ship.
+ */
+function regionKeysOf(spec: SupportedSpec): (string | null)[] | undefined {
+  if (!keyedOnRegions(spec)) return undefined;
+  return spec.data.map((row) => {
+    const key = row[REGION_KEY_FIELD];
+    return typeof key === 'string' ? key : null;
+  });
+}
+
 function projectRows(rows: DataRow[], columns: string[]): DataRow[] {
   // The CSV writer reads its headers from the first row, including empty cells.
   return rows.map((row) =>
@@ -185,7 +199,10 @@ export function shippedData(project: StudioProject): ShippedData {
   const chart = new Set(chartColumns(spec));
   const specKey = keyColumn(spec);
   const drawn = specKey || sourceKey ? new Set(specColumns(spec, true)) : undefined;
+  const regionKeys = regionKeysOf(spec);
+  // A matched map's keys travel only in `regionKeys`; `keyColumn` does not cover a map's key.
   const visibleColumn = (field: string) =>
+    !(regionKeys && field === REGION_KEY_FIELD) &&
     spec.fields?.[field]?.role !== 'identity' &&
     sourceFields?.[field]?.role !== 'identity' &&
     ((field !== specKey && field !== sourceKey) || drawn?.has(field));
@@ -208,6 +225,7 @@ export function shippedData(project: StudioProject): ShippedData {
     getTheData: getTheData.length
       ? { columns: getTheData, rows: projectRows(spec.data, getTheData) }
       : null,
+    ...(regionKeys ? { regionKeys } : {}),
   };
 }
 

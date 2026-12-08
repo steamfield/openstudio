@@ -6,11 +6,13 @@
 import {
   type ChromeText,
   type DarkMode,
+  type DataRow,
   type GeoMapPointsLayer,
   type GeoMapSpec,
   generateAltText,
 } from '@opendata-ai/openchart-core';
 import { imageTitle } from './export-options';
+import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
@@ -93,10 +95,27 @@ function shippedPoints(
   return next;
 }
 
+/**
+ * The columns the embed's rows carry: the shipped columns, plus `Region id` for a matched map so
+ * the embed can join its rows to regions, though the key is never published.
+ */
+function embedColumns({ columns, regionKeys }: ShippedData): Set<string> {
+  return new Set(regionKeys ? [...columns, REGION_KEY_FIELD] : columns);
+}
+
+/** The shipped rows, each with its `Region id` when the map is keyed on matched regions. */
+function embeddedRows({ rows, regionKeys }: ShippedData): DataRow[] {
+  if (!regionKeys) return rows;
+  return rows.map((row, position) => ({
+    ...row,
+    [REGION_KEY_FIELD]: regionKeys[position] ?? null,
+  }));
+}
+
 function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpec {
-  const columns = new Set(shipped.columns);
+  const columns = embedColumns(shipped);
   const spec = structuredClone(project.spec);
-  spec.data = shipped.rows;
+  spec.data = embeddedRows(shipped);
   if (spec.fields)
     spec.fields = Object.fromEntries(
       Object.entries(spec.fields).filter(([field]) => columns.has(field)),
@@ -118,7 +137,7 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
   const shipped = shippedData(project);
-  const columns = new Set(shipped.columns);
+  const columns = embedColumns(shipped);
   if (Array.isArray(project.published?.columns)) {
     const missing = chartColumns(project.spec).find((field) => !columns.has(field));
     if (missing) throw new EmbedRefusedError(missing);
