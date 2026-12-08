@@ -26,9 +26,19 @@ const { figure } = Astro.props;
 assertFigure(figure);
 const live = figure.kind === 'still' ? null : figure;
 const Live = live ? (await import('./LiveFigure.astro')).default : null;
+/**
+ * A still is one `role="img"` picture, so its source line is drawn as text: a link inside an
+ * image is a focusable control screen readers never reach (axe's nested-interactive).
+ */
+function unlinked<T extends { chrome?: unknown }>(spec: T): T {
+  const chrome = spec.chrome as { source?: unknown } | undefined;
+  if (!chrome || typeof chrome.source !== 'object' || chrome.source === null) return spec;
+  const { href: _href, ...source } = chrome.source as { href?: string };
+  return { ...spec, chrome: { ...chrome, source } };
+}
 const stillIn = (darkMode: 'off' | 'force', idPrefix: string) =>
   figure.kind === 'still'
-    ? staticSvg(figureProject(figure.spec), {
+    ? staticSvg(figureProject(unlinked(figure.spec)), {
         width: figure.width,
         height: figure.height,
         darkMode,
