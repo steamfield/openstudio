@@ -4,6 +4,7 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
   ForbiddenError,
@@ -58,7 +59,11 @@ export interface ChartSession {
   /** Follows saved outside revisions until the returned unsubscribe is called. */
   followChanges(observer: {
     hasUnsavedEdits(): boolean;
-    reload(project: StudioProject, change?: AgentChange): boolean | Promise<boolean>;
+    reload(
+      project: StudioProject,
+      change?: AgentChange,
+      editor?: ChartPerson,
+    ): boolean | Promise<boolean>;
   }): () => void;
   /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
   save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
@@ -173,6 +178,7 @@ export function createChartSession(
   let pending: PendingSave | undefined;
   let outsideRevision: number | null | undefined;
   const outsideChanges = new Map<number, AgentChange>();
+  const outsideEditors = new Map<number, ChartPerson>();
   let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
   let refreshing = false;
   // Whether this editor last saw an assistant record in the store. A null record clears one,
@@ -187,6 +193,7 @@ export function createChartSession(
     if (eventRevision !== null && eventRevision <= revision) return;
     if (currentObserver.hasUnsavedEdits()) {
       outsideChanges.clear();
+      outsideEditors.clear();
       return;
     }
     const previousRevision = revision;
@@ -213,10 +220,22 @@ export function createChartSession(
           }
           change = { by: batch.by, changes: [...(change?.changes ?? []), ...batch.changes] };
         }
-        if (await currentObserver.reload(chart.project, change)) {
+        let editor: ChartPerson | undefined;
+        for (let next = revision + 1; next <= chart.revision; next++) {
+          const person = outsideEditors.get(next);
+          if (!person || (editor && editor.id !== person.id)) {
+            editor = undefined;
+            break;
+          }
+          editor = person;
+        }
+        if (await currentObserver.reload(chart.project, change, editor)) {
           revision = chart.revision;
           for (const seen of outsideChanges.keys()) {
             if (seen <= revision) outsideChanges.delete(seen);
+          }
+          for (const seen of outsideEditors.keys()) {
+            if (seen <= revision) outsideEditors.delete(seen);
           }
         }
       }
@@ -333,9 +352,10 @@ export function createChartSession(
     followChanges(nextObserver) {
       if (!served(location)) return () => {};
       observer = nextObserver;
-      const unsubscribe = onLibraryChange((changedId, changedRevision, change) => {
+      const unsubscribe = onLibraryChange((changedId, changedRevision, change, editor) => {
         if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;
         if (changedRevision !== null && change) outsideChanges.set(changedRevision, change);
+        if (changedRevision !== null && editor) outsideEditors.set(changedRevision, editor);
         // Announcements and the stream can arrive in different orders. Retain the newest
         // held revision; null means a reconnect or a write whose revision is unknown.
         outsideRevision =
@@ -346,6 +366,7 @@ export function createChartSession(
       });
       const stopReconnect = onStoreReconnect(() => {
         outsideChanges.clear();
+        outsideEditors.clear();
         outsideRevision = null;
         void refreshOutside();
       });

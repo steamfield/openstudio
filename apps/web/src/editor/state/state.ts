@@ -24,6 +24,7 @@ import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
@@ -257,6 +258,7 @@ export type EditorAction =
       project: StudioProject;
       base: StudioProject;
       change?: AgentChange;
+      editor?: ChartPerson;
     }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'findDataRequested'; request: FindDataRequest }
@@ -398,7 +400,7 @@ function openedProject(
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null, assistant = null }) =>
     openedProject(state, project, unavailableReason, assistant),
-  outsideChartChanged: (state, { project, base, change }) => {
+  outsideChartChanged: (state, { project, base, change, editor }) => {
     if (state.history.present !== base || state.unsavedSince !== null) return state;
     // An outside change replaces only the chart file; the chart's assistant record stays intact.
     return {
@@ -407,7 +409,7 @@ const documentReducers = {
         state.access === 'viewer'
           ? { past: [], present: project, future: [] }
           : {
-              ...recordOperation(state.history, project, outsideEditLabel(change)),
+              ...recordOperation(state.history, project, outsideEditLabel(change, editor)),
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },

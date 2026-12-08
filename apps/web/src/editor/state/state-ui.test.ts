@@ -519,3 +519,47 @@ describe('assistant setup primary action', () => {
     expect(run(undone, { type: 'redone' }).assistantSetupVisible).toBe(true);
   });
 });
+
+it('records the outside member in the complete Undo step', () => {
+  const state = initialEditorState();
+  const base = state.history.present;
+  const project = titled('Saved by Bea');
+  const next = run(state, {
+    type: 'outsideChartChanged',
+    base,
+    project,
+    editor: { id: 'bea', name: 'Bea' },
+  });
+  expect(next.history).toEqual({
+    past: [{ project: base, label: 'Change by Bea' }],
+    present: project,
+    future: [],
+  });
+});
+
+it('names the member from conflict metadata and clears the notice when another chart opens', () => {
+  const state = initialEditorState();
+  const updatedAt = new Date(2026, 4, 20, 12, 34).getTime();
+  const current = chartFixture('conflict', {
+    updatedAt,
+    updatedBy: { id: 'bea', name: 'Bea' },
+  }).meta;
+  const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(
+    updatedAt,
+  );
+  const conflicted = run(state, {
+    type: 'saveConflicted',
+    current,
+    location: { kind: 'server', host: 'studio.example.org' },
+  });
+  expect(conflicted).toEqual({
+    ...state,
+    saveStatus: 'conflict',
+    saveFailureKind: null,
+    notice: { tone: 'danger', source: 'conflict', message: `Bea changed this chart at ${time}.` },
+  });
+  const project = titled('Another chart');
+  expect(run(conflicted, { type: 'chartOpened', project, revision: 1 })).toEqual(
+    run(state, { type: 'chartOpened', project, revision: 1 }),
+  );
+});

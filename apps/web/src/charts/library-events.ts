@@ -2,6 +2,7 @@
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { type ChartPerson, isChartPerson } from '@openstudio/library/chart-person';
 import { type StoreLocation, served } from '@openstudio/library/location';
 
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
@@ -13,6 +14,7 @@ type LibraryMessage =
       id: string;
       revision: number | null;
       change?: { by: string; changes: ReplyChange[] };
+      editor?: ChartPerson;
     }
   | { type: 'open'; id: string; tab: string }
   | { type: 'reconnected' }
@@ -48,8 +50,15 @@ export function announceLibraryChange(
   id: string,
   revision: number | null = null,
   change?: AgentChange,
+  editor?: ChartPerson,
 ): void {
-  announce({ type: 'changed', id, revision, ...(change ? { change } : {}) });
+  announce({
+    type: 'changed',
+    id,
+    revision,
+    ...(change ? { change } : {}),
+    ...(isChartPerson(editor) ? { editor } : {}),
+  });
 }
 
 /** Relays a server open request to its intended tab, including the stream's tab. */
@@ -124,6 +133,7 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
         id: data.id,
         revision,
         ...('change' in data && isAgentChange(data.change) ? { change: data.change } : {}),
+        ...('editor' in data && isChartPerson(data.editor) ? { editor: data.editor } : {}),
       });
     }
   };
@@ -137,10 +147,16 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
 
 /** Subscribes to changes, ignoring the chart-lock flush messages on this channel. */
 export function onLibraryChange(
-  listener: (id: string, revision: number | null, change?: AgentChange) => void,
+  listener: (
+    id: string,
+    revision: number | null,
+    change?: AgentChange,
+    editor?: ChartPerson,
+  ) => void,
 ): () => void {
   return subscribe((message) => {
-    if (message.type === 'changed') listener(message.id, message.revision, message.change);
+    if (message.type === 'changed')
+      listener(message.id, message.revision, message.change, message.editor);
   });
 }
 

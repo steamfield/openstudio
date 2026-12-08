@@ -323,3 +323,32 @@ it('a signed-out server stream cancels its body and reconnects after the wait wi
     expect(await navigator.locks.query()).toEqual({ held: [], pending: [] }),
   );
 });
+
+it('delivers a server frame with its editor to library listeners', async () => {
+  const editor = { id: 'bea', name: 'Bea' };
+  const received: unknown[] = [];
+  onTestFinished(
+    onLibraryChange((id, revision, change, editor) =>
+      received.push({ id, revision, change, editor }),
+    ),
+  );
+  const stop = startEventsStream({
+    location: { kind: 'server', host: 'studio.example.org' },
+    token: { currentToken: () => 'csrf', refreshToken: async () => 'csrf' },
+    fetch: async (_input, init) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 2, editor })),
+            );
+            init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
+          },
+        }),
+      ),
+  });
+  onTestFinished(stop);
+  await vi.waitFor(() =>
+    expect(received).toEqual([{ id: 'chart-1', revision: 2, change: undefined, editor }]),
+  );
+});

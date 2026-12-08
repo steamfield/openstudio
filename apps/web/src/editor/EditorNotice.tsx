@@ -75,11 +75,13 @@ function StorageFullNotice(): JSX.Element {
 
 function ConflictNotice(): JSX.Element {
   const { location } = useChartStore();
-  const { resolveConflict } = useEditor();
+  const { resolveConflict, state } = useEditor();
   return (
     <Notice
       tone="danger"
-      title={storeWords(location).conflict}
+      title={
+        state.notice?.source === 'conflict' ? state.notice.message : storeWords(location).conflict
+      }
       actions={
         <>
           <Button onPress={() => resolveConflict('reload')}>Load the newer version</Button>
