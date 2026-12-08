@@ -1,5 +1,78 @@
-/** US state names, FIPS and postal codes, and abbreviations for us-atlas's states. Data only. */
+/**
+ * US state names, FIPS and postal codes, and abbreviations for us-atlas's states. Data only.
+ * Names are the US Census Bureau's; aliases hold the AP-style abbreviation where AP has one, and
+ * the shorter names people type for DC and the territories.
+ */
 import type { RegionNames } from '../enrich';
 
-/** Each state, DC and territory keyed by its two-digit FIPS code. Empty until the loading lane fills it. */
-export const US_STATE_NAMES: RegionNames = {};
+/** Each state, DC and territory keyed by its two-digit FIPS code. */
+export const US_STATE_NAMES: RegionNames = {
+  '01': { name: 'Alabama', codes: ['01', 'AL'], aliases: ['Ala.'] },
+  '02': { name: 'Alaska', codes: ['02', 'AK'], aliases: [] },
+  '04': { name: 'Arizona', codes: ['04', 'AZ'], aliases: ['Ariz.'] },
+  '05': { name: 'Arkansas', codes: ['05', 'AR'], aliases: ['Ark.'] },
+  '06': { name: 'California', codes: ['06', 'CA'], aliases: ['Calif.'] },
+  '08': { name: 'Colorado', codes: ['08', 'CO'], aliases: ['Colo.'] },
+  '09': { name: 'Connecticut', codes: ['09', 'CT'], aliases: ['Conn.'] },
+  '10': { name: 'Delaware', codes: ['10', 'DE'], aliases: ['Del.'] },
+  '11': {
+    name: 'District of Columbia',
+    codes: ['11', 'DC'],
+    aliases: ['D.C.', 'Washington DC', 'Washington, D.C.'],
+  },
+  '12': { name: 'Florida', codes: ['12', 'FL'], aliases: ['Fla.'] },
+  '13': { name: 'Georgia', codes: ['13', 'GA'], aliases: ['Ga.'] },
+  '15': { name: 'Hawaii', codes: ['15', 'HI'], aliases: [] },
+  '16': { name: 'Idaho', codes: ['16', 'ID'], aliases: [] },
+  '17': { name: 'Illinois', codes: ['17', 'IL'], aliases: ['Ill.'] },
+  '18': { name: 'Indiana', codes: ['18', 'IN'], aliases: ['Ind.'] },
+  '19': { name: 'Iowa', codes: ['19', 'IA'], aliases: [] },
+  '20': { name: 'Kansas', codes: ['20', 'KS'], aliases: ['Kan.'] },
+  '21': { name: 'Kentucky', codes: ['21', 'KY'], aliases: ['Ky.'] },
+  '22': { name: 'Louisiana', codes: ['22', 'LA'], aliases: ['La.'] },
+  '23': { name: 'Maine', codes: ['23', 'ME'], aliases: [] },
+  '24': { name: 'Maryland', codes: ['24', 'MD'], aliases: ['Md.'] },
+  '25': { name: 'Massachusetts', codes: ['25', 'MA'], aliases: ['Mass.'] },
+  '26': { name: 'Michigan', codes: ['26', 'MI'], aliases: ['Mich.'] },
+  '27': { name: 'Minnesota', codes: ['27', 'MN'], aliases: ['Minn.'] },
+  '28': { name: 'Mississippi', codes: ['28', 'MS'], aliases: ['Miss.'] },
+  '29': { name: 'Missouri', codes: ['29', 'MO'], aliases: ['Mo.'] },
+  '30': { name: 'Montana', codes: ['30', 'MT'], aliases: ['Mont.'] },
+  '31': { name: 'Nebraska', codes: ['31', 'NE'], aliases: ['Neb.'] },
+  '32': { name: 'Nevada', codes: ['32', 'NV'], aliases: ['Nev.'] },
+  '33': { name: 'New Hampshire', codes: ['33', 'NH'], aliases: ['N.H.'] },
+  '34': { name: 'New Jersey', codes: ['34', 'NJ'], aliases: ['N.J.'] },
+  '35': { name: 'New Mexico', codes: ['35', 'NM'], aliases: ['N.M.'] },
+  '36': { name: 'New York', codes: ['36', 'NY'], aliases: ['N.Y.'] },
+  '37': { name: 'North Carolina', codes: ['37', 'NC'], aliases: ['N.C.'] },
+  '38': { name: 'North Dakota', codes: ['38', 'ND'], aliases: ['N.D.'] },
+  '39': { name: 'Ohio', codes: ['39', 'OH'], aliases: [] },
+  '40': { name: 'Oklahoma', codes: ['40', 'OK'], aliases: ['Okla.'] },
+  '41': { name: 'Oregon', codes: ['41', 'OR'], aliases: ['Ore.'] },
+  '42': { name: 'Pennsylvania', codes: ['42', 'PA'], aliases: ['Pa.'] },
+  '44': { name: 'Rhode Island', codes: ['44', 'RI'], aliases: ['R.I.'] },
+  '45': { name: 'South Carolina', codes: ['45', 'SC'], aliases: ['S.C.'] },
+  '46': { name: 'South Dakota', codes: ['46', 'SD'], aliases: ['S.D.'] },
+  '47': { name: 'Tennessee', codes: ['47', 'TN'], aliases: ['Tenn.'] },
+  '48': { name: 'Texas', codes: ['48', 'TX'], aliases: ['Tex.'] },
+  '49': { name: 'Utah', codes: ['49', 'UT'], aliases: [] },
+  '50': { name: 'Vermont', codes: ['50', 'VT'], aliases: ['Vt.'] },
+  '51': { name: 'Virginia', codes: ['51', 'VA'], aliases: ['Va.'] },
+  '53': { name: 'Washington', codes: ['53', 'WA'], aliases: ['Wash.', 'Washington State'] },
+  '54': { name: 'West Virginia', codes: ['54', 'WV'], aliases: ['W.Va.'] },
+  '55': { name: 'Wisconsin', codes: ['55', 'WI'], aliases: ['Wis.'] },
+  '56': { name: 'Wyoming', codes: ['56', 'WY'], aliases: ['Wyo.'] },
+  '60': { name: 'American Samoa', codes: ['60', 'AS'], aliases: [] },
+  '66': { name: 'Guam', codes: ['66', 'GU'], aliases: [] },
+  '69': {
+    name: 'Commonwealth of the Northern Mariana Islands',
+    codes: ['69', 'MP'],
+    aliases: ['Northern Mariana Islands', 'Northern Marianas', 'CNMI'],
+  },
+  '72': { name: 'Puerto Rico', codes: ['72', 'PR'], aliases: [] },
+  '78': {
+    name: 'United States Virgin Islands',
+    codes: ['78', 'VI'],
+    aliases: ['U.S. Virgin Islands', 'Virgin Islands', 'USVI'],
+  },
+};
