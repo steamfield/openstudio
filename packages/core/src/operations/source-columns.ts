@@ -109,6 +109,18 @@ function refuseIfChartReads(project: StudioProject, column: string): void {
 }
 
 /**
+ * Refuses when the map matches its places on `column`, since removing it would leave every
+ * place unmatched.
+ * @throws {OperationRefusedError} "The map matches places on State. Choose another place column first."
+ */
+function refuseIfMapMatches(project: StudioProject, column: string): void {
+  if (project.geography?.match?.columns.includes(column))
+    throw new OperationRefusedError(
+      `The map matches places on ${column}. Choose another place column first.`,
+    );
+}
+
+/**
  * Refuses when one of `steps` reads `column`, naming the first such step.
  * @throws {OperationRefusedError} The Columns sentence for a step RFC 05's Columns owns, else
  * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first."
@@ -224,7 +236,8 @@ function policyWithout(policy: PublishedDataPolicy, column: string): PublishedDa
  * @throws {OperationRefusedError} "Rate is used by the chart. Choose another field first.";
  * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first." (named with
  * `stepLabel`, found with `stepColumns`); "Rate is a value in Columns. Remove it there first."
- * for a Columns-owned step; "Keep at least one column." for the last column.
+ * for a Columns-owned step; "The map matches places on State. Choose another place column
+ * first." for a map's place column; "Keep at least one column." for the last column.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
  */
 export function deleteSourceColumn(
@@ -233,6 +246,7 @@ export function deleteSourceColumn(
 ): StudioProject {
   checkedColumn(project, column);
   refuseIfChartReads(project, column);
+  refuseIfMapMatches(project, column);
   refuseIfStepReads(project.recipe, column);
   if (dataColumns(project).length === 1)
     throw new OperationRefusedError('Keep at least one column.');
@@ -254,7 +268,7 @@ export function deleteSourceColumn(
  * hidden column, since hidden columns leave after the recipe runs.
  * @throws {OperationRefusedError} When hiding a column the chart, a Columns-owned step, a derive or a stack
  * step reads (the stack moves its values into the value column, past where hidden columns are
- * dropped), with the sentences of `data.deleteColumn`.
+ * dropped), or a map's place column, with the sentences of `data.deleteColumn`.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
  */
 export function setColumnHidden(
@@ -264,6 +278,7 @@ export function setColumnHidden(
   checkedColumn(project, column);
   if (hidden) {
     refuseIfChartReads(project, column);
+    refuseIfMapMatches(project, column);
     refuseIfStepReads(project.recipe.filter(dropsHiddenColumnLate), column);
   }
   const { hidden: _previous, ...meta }: ColumnMeta = project.columns?.[column] ?? {};

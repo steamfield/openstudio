@@ -232,3 +232,29 @@ describe('structure schema regressions', () => {
     });
   }
 });
+
+describe('chartType.choose geography', () => {
+  const spec = STRUCTURE_GROUP['chartType.choose'];
+
+  it('offers every bundled geography, optional, described for choropleth maps only', () => {
+    expect(spec?.input.properties?.geography).toEqual({
+      type: 'string',
+      enum: ['world-countries', 'us-states', 'us-counties', 'europe-countries'],
+      description:
+        'The boundary set a choropleth map matches its places to. Required for a choropleth map unless the chart already names one; ignored for every other type.',
+    });
+    expect(spec?.input.required).toEqual(['type']);
+  });
+
+  it('accepts a bundled id and refuses any other value in the schema', () => {
+    const validate = new Ajv2020({ strict: true, allErrors: true }).compile(spec?.input ?? {});
+    expect(
+      [
+        { type: 'bar', geography: 'us-states' },
+        { type: 'bar' },
+        { type: 'bar', geography: 'atlantis' },
+        { type: 'bar', geography: 1 },
+      ].map((input) => validate(input)),
+    ).toEqual([true, true, false, false]);
+  });
+});
