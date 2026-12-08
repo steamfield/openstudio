@@ -412,7 +412,7 @@ Depends on: phase 2
 
 ### Phase 8: organization assistant keys
 
-Keys, allowlist, policy, cap, the proxy route, the per-provider proxy clients, usage (RFC phase 5). Limits (user, board comment 2026-12-08): workspace daily and weekly spend caps, a default weekly limit per member with per-member overrides, weeks reset Monday 00:00 server time; at a limit the proxy refuses that member (or everyone) with a typed refusal until the reset; `GET /_studio/v1/me/assistant-usage` returns this week's spend, the member's limit and the reset time for the account menu.
+Keys, allowlist, policy, cap, the proxy route, the per-provider proxy clients, usage (RFC phase 5). Limits (user, board comment 2026-12-08): weekly spend limits in dollars only, no daily cap (user, board comment 2026-12-08: bursty days must not be blocked): a workspace weekly limit, a default weekly limit per member with per-member overrides, weeks reset at a fixed Monday 00:00 UTC, not a rolling window; usage is reported as cost first with tokens as detail, priced per model; at a limit the proxy refuses that member (or everyone) with a typed refusal until the reset; `GET /_studio/v1/me/assistant-usage` returns this week's spend, the member's limit and the reset time for the account menu.
 Depends on: phase 2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -421,6 +421,8 @@ Depends on: phase 2
 | b | M | packages/assistant/src/proxy-client/ | contracts | | gpt-6.1-sol | pending | | proxy client tests pass |
 
 ### Phase 9: admin System and Assistant pages
+
+Board comments 2026-12-08: the Assistant page's usage chart leads with cost per member, tokens as detail; the allowed-models picker searches and filters the provider's full list (OpenRouter returns hundreds) and shows price per million tokens and context length per model; the Members page (phase 4) gets a name/email filter, a role filter and a live count.
 
 Held until the user approves the boards.
 Depends on: phase 4, phase 7, phase 8
