@@ -3,10 +3,10 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { constants, existsSync } from 'node:fs';
+import { constants, existsSync, statSync } from 'node:fs';
 import { access, readFile, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
@@ -20,8 +20,11 @@ import type { AccountsDeps } from './accounts/deps';
 import { createSessions } from './accounts/sessions';
 import { ensureSetupCode, setupCodeFile } from './accounts/setup';
 import { listMembers } from './accounts/users';
-import { type AppOptions, createApp } from './app';
+import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
+import { type Backups, createBackups } from './backup';
+import { runBackupCommand } from './backup-command';
+import { backupDirectory } from './backup-format';
 import { migrate, NewerDatabaseError } from './db/migrate';
 import { MIGRATIONS } from './db/migrations';
 import { createFileStore, type FileStore } from './file-store/file-store';
@@ -33,11 +36,13 @@ import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging'
 import { createRenderDeps } from './mcp/render';
 import { type PublicSite, PublicUrlError, parsePublicUrl, type Site } from './public-url';
 import { startServer } from './server';
+import { readDiskSpace, storageWarning } from './system';
 import { readOrCreateToken } from './token';
 
 /** The validated settings for one local command. */
 export interface LocalArgs {
   accounts?: { secret: string };
+  backupDir?: string;
   folder: string;
   port: number;
   open: boolean;
@@ -83,8 +88,12 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
   const devProxy = values['dev-proxy'];
   if (devProxy !== undefined) validateProxy(devProxy);
   const publicSettings = publicOptions(values, env);
+  const folder = resolve(positionals[0] ?? join(env.HOME || homedir(), 'OpenStudio'));
+  const backupDir = env.OPENSTUDIO_BACKUP_DIR || undefined;
+  validateBackupDirectory(folder, backupDir);
   return {
-    folder: resolve(positionals[0] ?? join(env.HOME || homedir(), 'OpenStudio')),
+    folder,
+    backupDir,
     port,
     open: !values['no-open'],
     token:
@@ -95,6 +104,22 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
     ...logOptions(values, env.OPENSTUDIO_LOG_LEVEL),
     ...(devProxy === undefined ? {} : { devProxy }),
   };
+}
+
+/** Validates an optional backup destination before opening the folder.
+ * @throws {UsageError} When the destination is relative or under chart or private state roots.
+ */
+function validateBackupDirectory(folder: string, directory: string | undefined): void {
+  if (directory === undefined) return;
+  if (!isAbsolute(directory))
+    throw new UsageError('Set OPENSTUDIO_BACKUP_DIR to an absolute path.');
+  for (const root of ['charts', '.openstudio']) {
+    const child = relative(join(folder, root), directory);
+    if (child === '' || (child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child)))
+      throw new UsageError(
+        'Choose an OPENSTUDIO_BACKUP_DIR outside the charts and .openstudio folders.',
+      );
+  }
 }
 
 /**
@@ -599,6 +624,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
+    await warnDiskSpace(folder, logger);
     const token = await localToken(args, folder);
     if (token) secrets.push(token);
     const site = args.publicUrl
@@ -617,6 +643,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const app = createApp({
       mode: accounts ? 'accounts' : 'local',
       accounts,
+      operations: operationsDependencies(args, { folder, db, store, logger }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -663,6 +690,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       activeStore
         .purge(Date.now() - RETENTION_MS)
         .catch((error: unknown) => logFailure(error, 'purge failed'));
+      void warnDiskSpace(folder, logger);
     }, DAY_MS);
     dailyPurge.unref();
     let stopping = false;
@@ -711,6 +739,77 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       db?.close();
       await lock.release();
     }
+    throw error;
+  }
+}
+
+/** Builds accounts operations from the server's open resources.
+ * The backup factory is invoked when a snapshot is requested.
+ */
+function operationsDependencies(
+  args: LocalArgs,
+  {
+    folder,
+    db,
+    store,
+    logger,
+  }: { folder: string; db: Database | undefined; store: FileStore; logger: Logger },
+): OperationsDeps | undefined {
+  if (!args.accounts) return undefined;
+  const directory = backupDirectory(folder, args.backupDir);
+  let backups: Backups | undefined;
+  return {
+    system: {
+      startedAt: Date.now(),
+      rssBytes: () => process.memoryUsage().rss,
+      diskSpace: readDiskSpace,
+    },
+    backups: {
+      directory,
+      take() {
+        backups ??= createBackups({
+          folder,
+          directory,
+          db: db ?? null,
+          store,
+          now: Date.now,
+          version: APP_VERSION,
+          logger,
+        });
+        return backups.take();
+      },
+    },
+    backupDirectory: directory,
+    docker: process.env.OPENSTUDIO_DOCKER === '1',
+  };
+}
+
+/** Logs a capacity warning when the folder's disk is at least ninety percent used. */
+async function warnDiskSpace(folder: string, logger: Logger): Promise<void> {
+  const space = await readDiskSpace(folder);
+  if (space && storageWarning(space) === 'low')
+    logger.warn(
+      { usedFraction: (space.totalBytes - space.freeBytes) / space.totalBytes },
+      'disk almost full',
+    );
+}
+
+/** Opens an existing database for an offline backup.
+ * @throws Database errors when opening or configuring the connection fails.
+ */
+function openBackupDatabase(path: string): Database | null {
+  try {
+    statSync(path);
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) return null;
+    throw error;
+  }
+  const db = new Database(path, { strict: true });
+  try {
+    db.run('PRAGMA busy_timeout = 5000');
+    return db;
+  } catch (error) {
+    db.close();
     throw error;
   }
 }
@@ -770,6 +869,31 @@ function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): A
   };
 }
 
+/** Dispatches process arguments to the selected command.
+ * @throws Command or startup errors for run to report.
+ */
+function runCommand(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+  const argv = process.argv.slice(2);
+  return argv[0] === 'backup' || argv[0] === 'restore'
+    ? runBackupCommand(argv, process.env, {
+        stdout: (line) => {
+          process.stdout.write(`${line}\n`);
+        },
+        stderr: (line) => {
+          process.stderr.write(`${line}\n`);
+        },
+        openDatabase: openBackupDatabase,
+        hostname: hostname(),
+        pid: process.pid,
+        isRunning,
+        fetch,
+        now: Date.now,
+      }).then((code) => {
+        process.exitCode = code;
+      })
+    : main(embedded);
+}
+
 /**
  * Runs the command and reports startup refusals on stderr with exit status 1.
  * @throws Errors from writing process output.
@@ -779,7 +903,7 @@ export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>
     process.stdout.write(`${APP_VERSION}\n`);
     return;
   }
-  await main(embedded)
+  await runCommand(embedded)
     .catch((error: unknown) => {
       if (
         error instanceof UsageError ||

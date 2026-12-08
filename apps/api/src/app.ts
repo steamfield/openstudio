@@ -15,6 +15,7 @@ import { accountsGuard } from './accounts/guard';
 import { accountFailure } from './accounts/http-errors';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
+import type { Backups } from './backup';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
@@ -25,19 +26,31 @@ import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
 import { accountRoutes } from './routes/accounts';
 import { adminRoutes } from './routes/admin';
+import { backupRoutes } from './routes/backups';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
+import { systemRoutes } from './routes/system';
 import { signInGuard, signInRoutes } from './sign-in';
+import type { SystemDeps } from './system';
 import { matchesToken } from './token';
 import { clientAddress, createTokenLimit, type TokenLimit } from './token-limit';
+
+/** Shared operational services for an accounts server. */
+export type OperationsDeps = {
+  system: SystemDeps;
+  backups?: Backups;
+  backupDirectory: string;
+  docker: boolean;
+};
 
 /** Dependencies and deployment settings for one server. */
 export interface AppOptions {
   /** Accounts mode requires both `accounts` and `site`. */
   mode: 'local' | 'accounts';
   accounts?: AccountsDeps;
+  operations?: OperationsDeps;
   folder: string;
   folderLabel?: string;
   token: string;
@@ -138,6 +151,7 @@ function installAuthentication(
     app.use(async (c, next) => {
       c.set('member', null);
       c.set('session', null);
+      c.set('backupKey', false);
       c.set('sessionStartedAt', 0);
       await next();
     });
@@ -208,6 +222,20 @@ function mountResourceRoutes(
   if (options.mode === 'accounts' && options.accounts) {
     app.route('/_studio/v1', accountRoutes(options.accounts));
     app.route('/_studio/v1', adminRoutes(options.accounts));
+    if (options.operations) {
+      app.route(
+        '/_studio/v1',
+        systemRoutes({
+          accounts: options.accounts,
+          operations: options.operations,
+          folder: options.folder,
+          folderLabel: options.folderLabel,
+          version: options.version,
+        }),
+      );
+      if (options.operations.backups)
+        app.route('/_studio/v1', backupRoutes(options.operations.backups));
+    }
   }
   if (options.mcp)
     app.route(

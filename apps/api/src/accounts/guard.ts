@@ -14,6 +14,7 @@ import { needsSetup } from './setup';
  */
 export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    c.set('backupKey', false);
     c.set('member', null);
     c.set('session', null);
     c.set('sessionStartedAt', performance.now());

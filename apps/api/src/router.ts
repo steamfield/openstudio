@@ -15,6 +15,7 @@ import { BadRequestError, type Issue } from './errors';
  */
 export type AppEnv = {
   Variables: RequestIdVariables & {
+    backupKey: boolean;
     member: Member | null;
     session: SignedIn | null;
     sessionStartedAt: number;

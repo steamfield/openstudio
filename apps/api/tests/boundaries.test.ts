@@ -57,6 +57,10 @@ test.each([
 });
 
 test.each([
+  ['src/backup.ts', 'import { copyFile } from "node:fs/promises";'],
+  ['src/backup-format.ts', 'import { readFile } from "node:fs/promises";'],
+  ['src/backup-command.ts', 'import { readFile } from "node:fs/promises";'],
+  ['src/system.ts', 'import { statfs } from "node:fs/promises";'],
   ['src/log-files.ts', 'import { openSync } from "node:fs";'],
   ['src/token.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/assets.ts', 'import { realpath } from "node:fs/promises";'],

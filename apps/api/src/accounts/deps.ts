@@ -9,6 +9,7 @@ import type { SetupCodeFile } from './setup';
 
 /** The accounts-mode services one server shares. */
 export interface AccountsDeps {
+  backupKey?: string;
   db: SqlDatabase;
   auth: Auth;
   sessions: Sessions;
