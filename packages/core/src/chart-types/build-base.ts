@@ -2,7 +2,8 @@
 
 import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { CompositionError, encodingFields, fieldChannel } from '../composition';
-import { chartOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from './types';
 
 /** The data and document settings kept by every chart build, with compose's responsive defaults. */
@@ -73,11 +74,20 @@ export function groupChannel(spec: SupportedSpec, field: string): EncodingChanne
   return channel.type === 'ordinal' ? channel : { ...channel, type: 'nominal' };
 }
 
-/** The chart's key field, table row key, or first identity field, in that order. */
+/** `Region id` when `spec` is a map keyed on it, the column the matcher writes. */
+function regionKeyOf(spec: SupportedSpec): string | undefined {
+  return mapOf(spec)?.encoding.key?.field === REGION_KEY_FIELD ? REGION_KEY_FIELD : undefined;
+}
+
+/**
+ * The chart's key field, table row key, a map's `Region id` key, or first identity field, in that
+ * order.
+ */
 export function rowKeyOf(spec: SupportedSpec): string | undefined {
   return (
     chartOf(spec)?.encoding.key?.field ??
     tableOf(spec)?.rowKey ??
+    regionKeyOf(spec) ??
     Object.keys(spec.fields ?? {}).find((field) => spec.fields?.[field]?.role === 'identity')
   );
 }
