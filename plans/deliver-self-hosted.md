@@ -219,10 +219,10 @@ Phase 2 scaffold (lanes start from it):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/guard.ts, apps/api/src/accounts/streams.ts, apps/api/src/app.ts, apps/api/src/assets.ts, apps/api/src/routes/events.ts, apps/api/tests/accounts-mode/ | contracts, apps/api/src/guards.ts | | gpt-6.1-sol | pending | | the accounts-mode guard matrix passes |
-| b | M | apps/api/src/pages/, apps/api/tests/pages/ | contracts, apps/api/src/sign-in.ts | | gpt-6.1-sol | pending | | page tests pass |
-| c | M | apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/tests/routes/accounts/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | pending | | route tests pass |
-| d | M | apps/api/src/main.ts, apps/api/tests/accounts-config/, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts, docs/local-mode.md | contracts | | gpt-6.1-sol | pending | | config and start-up tests pass |
+| a | M | apps/api/src/accounts/guard.ts, apps/api/src/accounts/streams.ts, apps/api/src/app.ts, apps/api/src/assets.ts, apps/api/src/routes/events.ts, apps/api/tests/accounts-mode/ | contracts, apps/api/src/guards.ts | | gpt-6.1-sol | running | foreman/self-hosted-2a | the accounts-mode guard matrix passes |
+| b | M | apps/api/src/pages/, apps/api/tests/pages/ | contracts, apps/api/src/sign-in.ts | | gpt-6.1-sol | running | foreman/self-hosted-2b | page tests pass |
+| c | M | apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/tests/routes/accounts/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | running | foreman/self-hosted-2c | route tests pass |
+| d | M | apps/api/src/main.ts, apps/api/tests/accounts-config/, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts, docs/local-mode.md | contracts | | gpt-6.1-sol | running | foreman/self-hosted-2d | config and start-up tests pass |
 
 #### Lane a brief
 
