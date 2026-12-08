@@ -1,18 +1,15 @@
 /** Verifies member stream revocation and private agent open events through createApp. */
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ChartEvent, readChartEvents } from '@openstudio/library/events';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createAgentToken } from '../../src/accounts/agent-tokens';
-import type { AccountsDeps } from '../../src/accounts/deps';
-import { removeMember } from '../../src/accounts/users';
 import { type AppOptions, createApp } from '../../src/app';
 import { ErrorEnvelope } from '../../src/errors';
 import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
-import * as adminModule from '../../src/routes/admin';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../helpers/accounts';
 import { until } from '../helpers/until';
 
@@ -37,10 +34,14 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
   const bea = await signIn(deps, 'bea@example.org');
   if (hold) {
     const resolve = deps.sessions.resolve.bind(deps.sessions);
+    let held = false;
     deps.sessions = {
       ...deps.sessions,
+      // Only the first check waits: the events request under test, not the admin's removal.
       async resolve(headers) {
         const session = await resolve(headers);
+        if (held) return session;
+        held = true;
         hold.ready();
         await hold.wait;
         return session;
@@ -66,25 +67,25 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
   };
   const build = () => {
     const shutdown = new AbortController();
-    let accounts: AccountsDeps | undefined;
-    const original = adminModule.adminRoutes;
-    // The route is a scaffold; capture its real dependencies without adding a production hook.
-    const mounted = spyOn(adminModule, 'adminRoutes').mockImplementation((derived) => {
-      accounts = derived;
-      return original(derived);
-    });
-    let app: ReturnType<typeof createApp>;
-    try {
-      app = createApp({ ...options, events: { signal: shutdown.signal } });
-    } finally {
-      mounted.mockRestore();
-    }
-    if (!accounts) throw new Error('The admin route scaffold was not mounted');
+    const app = createApp({ ...options, events: { signal: shutdown.signal } });
     cleanup.push(() => shutdown.abort());
-    return { app, accounts, shutdown };
+    /** Ada, the admin, removes a member through this app's admin route. */
+    const remove = async (id: string) => {
+      const response = await app.request(`${deps.site.origin}/_studio/v1/admin/members/${id}`, {
+        method: 'DELETE',
+        headers: {
+          host: deps.site.host,
+          origin: deps.site.origin,
+          cookie: ada.cookie,
+          'x-openstudio-token': ada.csrf,
+        },
+      });
+      expect(response.status).toBe(204);
+    };
+    return { app, remove, shutdown };
   };
   const first = build();
-  const { app, accounts, shutdown } = first;
+  const { app, remove, shutdown } = first;
   const request = (path: string, browser: Browser, init: RequestInit = {}) => {
     const headers = new Headers({
       host: deps.site.host,
@@ -116,7 +117,7 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
     return { events, done, ended: () => ended };
   };
   // Abort before waiting for readers during cleanup, including when an assertion fails.
-  return { deps, accounts, ada, bea, store, shutdown, request, connect, build };
+  return { deps, remove, ada, bea, store, shutdown, request, connect, build };
 }
 
 test('removing a member ends all their streams and keeps another member stream open', async () => {
@@ -125,7 +126,7 @@ test('removing a member ends all their streams and keeps another member stream o
   const second = await f.connect(await signIn(f.deps, f.bea.member.email));
   const survivor = await f.connect(f.ada);
   cleanup.push(() => f.shutdown.abort());
-  removeMember(f.deps.db, f.bea.member.id, f.accounts.sessions.accessChanged);
+  await f.remove(f.bea.member.id);
   await f.store.put(chartFixture('marker'));
   await until(
     'stream closure or marker delivery',
@@ -251,7 +252,7 @@ test('two apps keep caller sessions and their stream revocations independent', a
     false,
     [{ id: 'before-removal', revision: 1 }],
   ]);
-  removeMember(f.deps.db, f.bea.member.id, f.accounts.sessions.accessChanged);
+  await f.remove(f.bea.member.id);
   await f.store.put(chartFixture('after-removal'));
   await until(
     'isolated revocation or marker',
@@ -278,7 +279,7 @@ test('revocation between session resolution and stream registration ends the str
   });
   const connecting = f.connect(f.bea);
   await ready.promise;
-  removeMember(f.deps.db, f.bea.member.id, f.accounts.sessions.accessChanged);
+  await f.remove(f.bea.member.id);
   release.resolve();
   const stream = await connecting;
   cleanup.push(() => f.shutdown.abort());
