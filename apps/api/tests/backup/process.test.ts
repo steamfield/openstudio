@@ -2,9 +2,11 @@
 import { afterEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { readManifest } from '../../src/backup-format';
+import { takeFolderLock } from '../../src/file-store/folder-lock';
 import { PASSWORD } from '../helpers/accounts';
 import { processHarness } from '../helpers/process';
 
@@ -130,6 +132,11 @@ test('running accounts CLI writes a private redacted key, backs up through HTTP,
 
 test('running local mode has no backup key and backup prints the unsupported-server refusal', async () => {
   const { folder, env } = await fixture(false);
+  await mkdir(join(folder, '.openstudio'));
+  await writeFile(
+    join(folder, '.openstudio/backup-key'),
+    '{"url":"http://127.0.0.1:1","origin":"http://127.0.0.1:1","key":"stale"}',
+  );
   const server = await harness.startLocal(
     (port) => [
       process.execPath,
@@ -151,8 +158,10 @@ test('running local mode has no backup key and backup prints the unsupported-ser
     stdout: '',
     stderr: `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.\n`,
   });
+  await writeFile(join(folder, '.openstudio/backup-key'), 'stale after startup');
   server.child.kill('SIGTERM');
   expect(await server.exited).toBe(0);
+  expect(existsSync(join(folder, '.openstudio/backup-key'))).toBe(false);
 });
 
 test('accounts startup failure removes stale backup credentials before releasing the lock', async () => {
@@ -184,3 +193,108 @@ test('accounts startup failure removes stale backup credentials before releasing
     lock: existsSync(join(folder, '.openstudio/lock')),
   }).toEqual({ key: false, lock: false });
 });
+
+test('an HTML backup response exits with the fixed log message and no parser message', async () => {
+  const { folder, env } = await fixture(false);
+  const lock = await takeFolderLock(folder, {
+    pid: process.pid,
+    hostname: hostname(),
+    isRunning: () => true,
+  });
+  const listener = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => new Response('<html>private upstream error</html>'),
+  });
+  try {
+    await writeFile(
+      join(folder, '.openstudio/backup-key'),
+      JSON.stringify({ url: listener.url.origin, origin: listener.url.origin, key: 'private' }),
+    );
+    const result = await harness.command(
+      [process.execPath, 'src/main.ts', 'backup', folder],
+      API,
+      env,
+    );
+    expect({
+      status: result.status,
+      stdout: result.stdout,
+      records: result.stderr
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line)),
+    }).toEqual({
+      status: 1,
+      stdout: '',
+      records: [
+        {
+          time: expect.any(String),
+          level: 'error',
+          errorClass: 'SyntaxError',
+          stack: expect.any(String),
+          msg: 'local server failed',
+        },
+      ],
+    });
+  } finally {
+    await listener.stop(true);
+    await lock.release();
+  }
+});
+
+test('forced shutdown removes backup credentials after the five second drain deadline', async () => {
+  const { folder, env } = await fixture(false);
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const upstream = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch() {
+      entered.resolve();
+      await finish.promise;
+      return new Response('finished');
+    },
+  });
+  const abort = new AbortController();
+  let request: Promise<unknown> | undefined;
+  try {
+    const server = await harness.startLocal(
+      (port) => [
+        process.execPath,
+        'src/main.ts',
+        'local',
+        folder,
+        '--port',
+        String(port),
+        '--no-open',
+        '--dev-proxy',
+        upstream.url.origin,
+      ],
+      API,
+      env,
+    );
+    const key = join(folder, '.openstudio/backup-key');
+    await writeFile(key, 'stale credentials');
+    request = fetch(`http://127.0.0.1:${server.port}/held`, { signal: abort.signal }).then(
+      async (response) => ({ kind: 'response', body: await response.text() }),
+      (error: unknown) => ({ kind: 'closed', error }),
+    );
+    await entered.promise;
+    server.child.kill('SIGTERM');
+    expect(await server.exited).toBe(1);
+    expect(existsSync(key)).toBe(false);
+    expect(JSON.parse(server.output().stderr)).toEqual({
+      time: expect.any(String),
+      level: 'error',
+      errorClass: 'Error',
+      stack: expect.any(String),
+      msg: 'close timed out',
+    });
+    expect(await request).toEqual({ kind: 'closed', error: expect.any(Error) });
+  } finally {
+    finish.resolve();
+    abort.abort();
+    await request;
+    await upstream.stop(true);
+  }
+}, 15_000);

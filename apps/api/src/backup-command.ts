@@ -1,13 +1,26 @@
 /** Runs offline snapshots or requests one from the folder's running accounts server. */
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { createBackups, restoreSnapshot } from './backup';
+import { StoreFullError } from '@openstudio/library/errors';
+import {
+  BackupFailedError,
+  BackupRunningError,
+  createBackups,
+  RestoreRefusedError,
+  restoreSnapshot,
+} from './backup';
 import { type BackupKeyFile, backupDirectory, backupKeyPath } from './backup-format';
+import { NewerDatabaseError } from './db/migrate';
 import { MIGRATIONS } from './db/migrations';
 import type { SqlDatabase } from './db/sqlite';
-import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
+import {
+  checkFolderLockHost,
+  FolderLockedError,
+  ForeignFolderLockError,
+  takeFolderLock,
+} from './file-store/folder-lock';
 import { hasCode } from './file-store/io';
 import { parseLocalArgs, UsageError } from './main';
 import { Backup } from './schemas/system';
@@ -28,7 +41,7 @@ export type CommandIo = {
 };
 
 /** Runs a backup or restore command and returns its exit status.
- * @throws Output errors when reporting the command result fails.
+ * @throws Unexpected command and output errors for the process entry to log safely.
  */
 export async function runBackupCommand(
   argv: string[],
@@ -37,13 +50,24 @@ export async function runBackupCommand(
 ): Promise<number> {
   try {
     if (argv[0] === 'restore') {
-      if (argv.length !== 3 || !argv[1] || !argv[2])
+      if (
+        argv.length !== 3 ||
+        !argv[1] ||
+        !argv[2] ||
+        argv.slice(1).some((arg) => arg.startsWith('-'))
+      )
         throw new UsageError('Use openstudio restore <backup folder> <new folder>.');
+      await checkFolderLockHost(argv[2], io.hostname);
       const manifest = await restoreSnapshot(argv[1], argv[2], { knownSchema: MIGRATIONS.length });
       io.stdout(`Restored ${manifest.charts} ${plural(manifest.charts)} to ${argv[2]}`);
       io.stdout(`Start it with: openstudio local ${argv[2]}`);
     } else {
-      if (argv[0] !== 'backup' || argv.length > 2 || argv[1] === '')
+      if (
+        argv[0] !== 'backup' ||
+        argv.length > 2 ||
+        argv[1] === '' ||
+        argv.slice(1).some((arg) => arg.startsWith('-'))
+      )
         throw new UsageError('Use openstudio backup [folder].');
       const { folder } = parseLocalArgs(['local', ...argv.slice(1)], { HOME: env.HOME });
       const backup = await backUpFolder(folder, env, io);
@@ -52,7 +76,8 @@ export async function runBackupCommand(
     }
     return 0;
   } catch (error) {
-    io.stderr(error instanceof Error ? error.message.replace(/[\r\n]+/g, ' ') : 'Backup failed.');
+    if (!commandRefusal(error)) throw error;
+    io.stderr(error.message.replace(/[\r\n]+/g, ' '));
     return 1;
   }
 }
@@ -65,9 +90,10 @@ async function backUpFolder(
   env: Record<string, string | undefined>,
   io: CommandIo,
 ) {
+  await requireFolder(folder);
   let lock: Awaited<ReturnType<typeof takeFolderLock>>;
   try {
-    lock = await takeFolderLock(folder, io);
+    lock = await takeFolderLock(folder, { ...io, refuseForeignHost: true });
   } catch (error) {
     if (!(error instanceof FolderLockedError)) throw error;
     return requestBackup(folder, io);
@@ -93,6 +119,38 @@ async function backUpFolder(
       await lock.release();
     }
   }
+}
+
+/** Requires an existing data folder before the lock protocol can create private state.
+ * @throws {UsageError} When the folder is missing or is not a directory.
+ * @throws Other filesystem errors when the folder cannot be inspected.
+ */
+async function requireFolder(folder: string): Promise<void> {
+  let info: Awaited<ReturnType<typeof stat>>;
+  try {
+    info = await stat(folder);
+  } catch (error) {
+    if (!hasCode(error, 'ENOENT') && !hasCode(error, 'ENOTDIR')) throw error;
+    throw new UsageError(`The chart folder ${folder} does not exist. Choose an existing folder.`, {
+      cause: error,
+    });
+  }
+  if (!info.isDirectory())
+    throw new UsageError(`Choose a chart folder. ${folder} is not a folder.`);
+}
+
+/** Identifies refusals whose messages are safe to print directly. */
+function commandRefusal(error: unknown): error is Error {
+  return (
+    error instanceof UsageError ||
+    error instanceof RestoreRefusedError ||
+    error instanceof BackupRunningError ||
+    error instanceof BackupFailedError ||
+    error instanceof StoreFullError ||
+    error instanceof FolderLockedError ||
+    error instanceof ForeignFolderLockError ||
+    error instanceof NewerDatabaseError
+  );
 }
 
 /** Reads the private credentials, treating missing and malformed files as unsupported servers.

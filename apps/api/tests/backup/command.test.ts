@@ -167,6 +167,7 @@ test.each([
 
 test('backup defaults to the local HOME folder and respects an absolute backup destination', async () => {
   const home = await temp();
+  await fs.mkdir(join(home, 'OpenStudio'));
   const directory = join(home, 'archive');
   const output = io();
   expect(
@@ -277,4 +278,97 @@ test.each([
     await listener.stop(true);
     await lock.release();
   }
+});
+
+test('backup refuses a missing chart folder without creating it', async () => {
+  const parent = await temp();
+  const folder = join(parent, 'typo');
+  const output = io();
+  expect(await runBackupCommand(['backup', folder], {}, output)).toBe(1);
+  expect(output.output()).toEqual({
+    stdout: [],
+    stderr: [`The chart folder ${folder} does not exist. Choose an existing folder.`],
+  });
+  expect(await fs.readdir(parent)).toEqual([]);
+});
+
+test.each([
+  'backup',
+  'restore',
+])('%s refuses flags with its own usage sentence', async (command) => {
+  const output = io();
+  const args =
+    command === 'backup' ? ['backup', '--no-open'] : ['restore', 'snapshot', '--no-open'];
+  expect(await runBackupCommand(args, { HOME: await temp() }, output)).toBe(1);
+  expect(output.output()).toEqual({
+    stdout: [],
+    stderr: [
+      command === 'backup'
+        ? 'Use openstudio backup [folder].'
+        : 'Use openstudio restore <backup folder> <new folder>.',
+    ],
+  });
+});
+
+test.each([
+  'backup',
+  'restore',
+])('%s refuses a lock from another host without replacing it', async (command) => {
+  const { backups } = await fixture();
+  const snapshot = await backups.take();
+  const folder = await temp();
+  const lock = await takeFolderLock(folder, {
+    pid: 101,
+    hostname: 'container-host',
+    isRunning: () => false,
+  });
+  const lockPath = join(folder, '.openstudio/lock');
+  const previous = await fs.readFile(lockPath, 'utf8');
+  try {
+    const output = io();
+    const args = command === 'backup' ? ['backup', folder] : ['restore', snapshot.path, folder];
+    expect(await runBackupCommand(args, {}, output)).toBe(1);
+    expect(output.output()).toEqual({
+      stdout: [],
+      stderr: [
+        `The server using ${folder} runs on another host (container-host). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data`,
+      ],
+    });
+    expect(await fs.readFile(lockPath, 'utf8')).toBe(previous);
+    expect(await files(folder)).toEqual(['.openstudio/lock']);
+  } finally {
+    await lock.release();
+  }
+});
+
+test('server lock policy still reclaims another hostname when no command policy is requested', async () => {
+  const folder = await temp();
+  await fs.mkdir(join(folder, '.openstudio'));
+  await fs.writeFile(
+    join(folder, '.openstudio/lock'),
+    JSON.stringify({ pid: 101, hostname: 'container-host' }),
+  );
+  const output = io();
+  const lock = await takeFolderLock(folder, output);
+  try {
+    expect(JSON.parse(await fs.readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
+      pid: output.pid,
+      hostname: output.hostname,
+    });
+  } finally {
+    await lock.release();
+  }
+  expect(await fs.readdir(join(folder, '.openstudio'))).toEqual([]);
+});
+
+test('backup refuses a file as the chart folder without changing it', async () => {
+  const folder = join(await temp(), 'file');
+  await fs.writeFile(folder, 'keep');
+  const output = io();
+  expect(await runBackupCommand(['backup', folder], {}, output)).toBe(1);
+  expect(output.output()).toEqual({
+    stdout: [],
+    stderr: [`Choose a chart folder. ${folder} is not a folder.`],
+  });
+  expect(await fs.readFile(folder, 'utf8')).toBe('keep');
 });

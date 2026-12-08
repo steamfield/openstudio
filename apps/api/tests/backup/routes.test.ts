@@ -204,7 +204,7 @@ test('backup key cannot authenticate other paths or methods and still requires O
 });
 
 test('parallel backup requests return one 201 and one complete 409 envelope', async () => {
-  const { request, deps } = await server();
+  const { request, deps, directory } = await server();
   const responses = await Promise.all(
     [1, 2].map(() =>
       request(undefined, {
@@ -222,7 +222,24 @@ test('parallel backup requests return one 201 and one complete 409 envelope', as
         'backup_running',
         'A backup is already running. Wait for it to finish.',
       );
-    else expect(Backup.safeParse(await response.json()).success).toBe(true);
+    else {
+      const body = Backup.parse(await response.json());
+      expect([response.status, body]).toEqual([
+        201,
+        {
+          format: 1,
+          app: 'test',
+          schema: expect.any(Number),
+          createdAt: NOW,
+          charts: 0,
+          deleted: 0,
+          files: 3,
+          bytes: expect.any(Number),
+          name: '2026-12-08T14-03-22Z',
+          path: `${directory}/2026-12-08T14-03-22Z`,
+        },
+      ]);
+    }
   }
 });
 

@@ -280,8 +280,32 @@ test('restore refuses a destination inside its snapshot without modifying the so
   const folder = join(backup.path, 'nested');
   await expect(
     restoreSnapshot(backup.path, folder, { knownSchema: MIGRATIONS.length }),
-  ).rejects.toEqual(
-    new BackupFailedError(folder, { cause: new Error('Restore target is inside snapshot.') }),
-  );
+  ).rejects.toEqual(new RestoreRefusedError('Choose a restore folder outside the snapshot.'));
   expect(await files(backup.path)).toEqual(original);
+});
+
+test('restore keeps an existing empty destination after ENOSPC mid-copy', async () => {
+  const { backups } = await fixture();
+  const backup = await backups.take();
+  await fs.writeFile(join(backup.path, 'payload'), 'data');
+  const folder = await temp();
+  let copies = 0;
+  const cause = Object.assign(new Error('copy failed'), { code: 'ENOSPC' });
+  const operation = restoreSnapshot(backup.path, folder, {
+    knownSchema: MIGRATIONS.length,
+    fs: {
+      ...fs,
+      copyFile: async (...args) => {
+        if (++copies === 3) throw cause;
+        await fs.copyFile(...args);
+      },
+    },
+  });
+  await expect(operation).rejects.toEqual(
+    new StoreFullError(
+      `There is not enough space for the backup in ${folder}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+      { cause },
+    ),
+  );
+  expect(await fs.readdir(folder)).toEqual([]);
 });

@@ -3,7 +3,7 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { constants, existsSync, statSync } from 'node:fs';
+import { constants, existsSync, rmSync, statSync } from 'node:fs';
 import { access, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -614,6 +614,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   const events = new AbortController();
   try {
+    await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
     const secrets: string[] = args.accounts ? [args.accounts.secret] : [];
@@ -707,14 +708,14 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         events.abort();
         const deadline = setTimeout(() => {
           logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
-          process.exit(1);
+          forceExit(args.folder);
         }, 5_000);
         deadline.unref();
         activeServer
           .close()
           .finally(() => db?.close())
           .then(() => activeStore.close())
-          .finally(() => releaseFolder(lock, args))
+          .finally(() => releaseFolder(lock, args.folder))
           .then(() => closeLogFiles(activeLogs))
           .then(
             () => process.exit(0),
@@ -742,7 +743,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       await store?.close();
     } finally {
       db?.close();
-      await releaseFolder(lock, args);
+      await releaseFolder(lock, args.folder);
     }
     throw error;
   }
@@ -769,12 +770,22 @@ async function writeBackupKey(accounts: AccountsDeps | undefined, folder: string
 /** Removes lifetime credentials before releasing the folder lock.
  * @throws Filesystem errors when credentials or the lock cannot be removed.
  */
-async function releaseFolder(lock: FolderLock, args: LocalArgs): Promise<void> {
+async function releaseFolder(lock: FolderLock, folder: string): Promise<void> {
   try {
-    if (args.accounts) await rm(backupKeyPath(args.folder), { force: true });
+    await rm(backupKeyPath(folder), { force: true });
   } finally {
     await lock.release();
   }
+}
+
+/** Removes lifetime credentials before a forced shutdown exits. */
+function forceExit(folder: string): never {
+  try {
+    rmSync(backupKeyPath(folder), { force: true });
+  } catch (error) {
+    logFailure(error, 'backup key cleanup failed');
+  }
+  process.exit(1);
 }
 
 /** Builds accounts operations from the server's open resources.

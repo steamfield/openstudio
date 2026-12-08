@@ -14,6 +14,7 @@ import { createSessions } from '../../src/accounts/sessions';
 import { BackupFailedError, BackupRunningError, createBackups } from '../../src/backup';
 import { type BackupManifest, readManifest } from '../../src/backup-format';
 import { schemaVersion } from '../../src/db/migrate';
+import type { SqlDatabase } from '../../src/db/sqlite';
 import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, addMember, setUp } from '../helpers/accounts';
@@ -280,4 +281,40 @@ test('a backup directory that is a file gives the destination refusal', async ()
   await fs.writeFile(directory, 'file');
   await expect(backups.take()).rejects.toThrow(new BackupFailedError(directory, { cause: null }));
   expect(await fs.readFile(directory, 'utf8')).toBe('file');
+});
+
+test.each([
+  'SQLITE_FULL',
+  'SQLITE_IOERR_WRITE',
+])('VACUUM %s preserves the correct typed storage refusal', async (code) => {
+  const { folder, directory, store } = await fixture();
+  const cause = Object.assign(new Error('vacuum failed'), { code });
+  const db: SqlDatabase = {
+    prepare() {
+      return {
+        get() {
+          throw new Error('Unexpected read after failed VACUUM.');
+        },
+        all() {
+          throw new Error('Unexpected read after failed VACUUM.');
+        },
+        run() {
+          throw cause;
+        },
+      };
+    },
+    run() {
+      throw new Error('Unexpected unprepared statement.');
+    },
+  };
+  const backups = createBackups({ folder, directory, db, store, now: () => NOW, version: 'test' });
+  await expect(backups.take()).rejects.toEqual(
+    code === 'SQLITE_FULL'
+      ? new StoreFullError(
+          `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+          { cause },
+        )
+      : new BackupFailedError(directory, { cause }),
+  );
+  expect(await fs.readdir(directory)).toEqual([]);
 });

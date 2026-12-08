@@ -159,3 +159,45 @@ test('multiple holds serialize without deadlocking intervening writes', async ()
   await Promise.all([first, put, second]);
   expect(order).toEqual(['first', 'put', 'second']);
 });
+
+test('reads during a pre-hold put drain return the matching body and revision', async () => {
+  const folder = await temp();
+  const renamed = Promise.withResolvers<void>();
+  const finishWrite = Promise.withResolvers<void>();
+  const finishHold = Promise.withResolvers<void>();
+  let pause = false;
+  const store = await createFileStore(folder, {
+    now: () => NOW,
+    fs: {
+      ...fs,
+      rename: async (source, target) => {
+        await fs.rename(source, target);
+        if (pause && String(target) === join(folder, 'charts/one.studio.json')) {
+          renamed.resolve();
+          await finishWrite.promise;
+        }
+      },
+    },
+  });
+  cleanups.push(() => store.close());
+  await store.put({ meta: { id: 'one' }, body: chart() });
+  pause = true;
+  const put = store.put({ meta: { id: 'one' }, body: chart('Updated') });
+  await renamed.promise;
+  const held = store.hold(() => finishHold.promise);
+  const record = store.get('one');
+  const meta = store.getMeta('one');
+  const assistant = store.getAssistant('one');
+  const listed = store.list();
+  finishWrite.resolve();
+  try {
+    const expected = await put;
+    expect(await record).toEqual({ meta: expected, body: chart('Updated') });
+    expect(await meta).toEqual(expected);
+    expect(await assistant).toBeNull();
+    expect(await listed).toEqual([expected]);
+  } finally {
+    finishHold.resolve();
+    await held;
+  }
+});

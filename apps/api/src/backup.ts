@@ -133,7 +133,7 @@ async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
     logger?.info({ name, charts: manifest.charts, bytes: manifest.bytes }, 'backup taken');
     return { ...manifest, name, path };
   } catch (error) {
-    await cleanup(partial, fs, directory, error);
+    await cleanup(partial ? [partial] : [], fs, directory, error);
     throw backupFailure(directory, error);
   }
 }
@@ -150,17 +150,12 @@ export async function restoreSnapshot(
 ): Promise<BackupManifest> {
   const fs = options.fs ?? nodeFs;
   let copying = false;
+  let existing = false;
+  const copied: string[] = [];
   try {
-    const manifest = await readManifest(snapshot);
-    if (!manifest || basename(snapshot).endsWith('.partial'))
-      throw new RestoreRefusedError(
-        `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`,
-      );
-    if (manifest.schema !== null && manifest.schema > options.knownSchema)
-      throw new RestoreRefusedError(
-        'This backup was made by a newer OpenStudio. Update this install, then restore it.',
-      );
-    if ((await exists(folder, fs)) && (await fs.readdir(folder)).length !== 0)
+    const manifest = await restoreManifest(snapshot, options.knownSchema);
+    existing = await exists(folder, fs);
+    if (existing && (await fs.readdir(folder)).length !== 0)
       throw new RestoreRefusedError(
         `Restore into a new or empty folder. ${folder} already has files.`,
       );
@@ -168,24 +163,43 @@ export async function restoreSnapshot(
     copying = true;
     await fs.mkdir(folder, { recursive: true });
     for (const name of await fs.readdir(snapshot)) {
-      if (name !== MANIFEST_FILE)
-        await copyTree(join(snapshot, name), join(folder, name), fs, () => false);
+      if (name === MANIFEST_FILE) continue;
+      const target = join(folder, name);
+      copied.push(target);
+      await copyTree(join(snapshot, name), target, fs, () => false);
     }
     return manifest;
   } catch (error) {
-    if (copying) await cleanup(folder, fs, folder, error);
+    if (copying) await cleanup(existing ? copied : [folder], fs, folder, error);
     if (error instanceof RestoreRefusedError) throw error;
     throw backupFailure(folder, error);
   }
 }
 
+/** Reads a completed snapshot and refuses schemas this install cannot restore.
+ * @throws {RestoreRefusedError} When the manifest or schema is unsuitable.
+ * @throws Filesystem errors when the manifest cannot be read.
+ */
+async function restoreManifest(snapshot: string, knownSchema: number): Promise<BackupManifest> {
+  const manifest = await readManifest(snapshot);
+  if (!manifest || basename(snapshot).endsWith('.partial'))
+    throw new RestoreRefusedError(
+      `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`,
+    );
+  if (manifest.schema !== null && manifest.schema > knownSchema)
+    throw new RestoreRefusedError(
+      'This backup was made by a newer OpenStudio. Update this install, then restore it.',
+    );
+  return manifest;
+}
+
 /** Refuses a destination that would recursively copy the snapshot into itself.
- * @throws {Error} When the target lies inside the snapshot.
+ * @throws {RestoreRefusedError} When the target lies inside the snapshot.
  */
 function refuseNestedRestore(snapshot: string, folder: string): void {
   const child = relative(resolve(snapshot), resolve(folder));
   if (child === '' || (!isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`)))
-    throw new Error('Restore target is inside snapshot.');
+    throw new RestoreRefusedError('Choose a restore folder outside the snapshot.');
 }
 
 /** Finds a free completed and staging name without replacing existing snapshots.
@@ -263,10 +277,9 @@ async function inventory(folder: string, fs: BackupFs, directory = '') {
 /** Removes incomplete output while retaining both errors if cleanup also fails.
  * @throws {BackupFailedError} When cleanup fails.
  */
-async function cleanup(path: string | undefined, fs: BackupFs, directory: string, cause: unknown) {
-  if (!path) return;
+async function cleanup(paths: readonly string[], fs: BackupFs, directory: string, cause: unknown) {
   try {
-    await fs.rm(path, { recursive: true, force: true });
+    for (const path of paths) await fs.rm(path, { recursive: true, force: true });
   } catch (error) {
     throw new BackupFailedError(directory, {
       cause: new AggregateError([cause, error], 'Backup and cleanup failed.'),
@@ -276,7 +289,12 @@ async function cleanup(path: string | undefined, fs: BackupFs, directory: string
 
 /** Maps storage failures to the shared refusal and preserves all other causes. */
 function backupFailure(directory: string, cause: unknown): Error {
-  if (cause instanceof StoreFullError || hasCode(cause, 'ENOSPC') || hasCode(cause, 'EDQUOT'))
+  if (
+    cause instanceof StoreFullError ||
+    hasCode(cause, 'ENOSPC') ||
+    hasCode(cause, 'EDQUOT') ||
+    hasCode(cause, 'SQLITE_FULL')
+  )
     return new StoreFullError(
       `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
       { cause },
