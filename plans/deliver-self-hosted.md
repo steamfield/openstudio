@@ -405,13 +405,262 @@ Depends on: phase 2
 
 ### Phase 7: running it
 
-Backup and restore, the System route, disk warnings, the upgrade job, idle memory and image size in CI, the docs (RFC phase 4).
+
+Demo: with `OPENSTUDIO_ACCOUNTS=1` on `/tmp/os`, Ada (admin) calls `GET /_studio/v1/admin/system` and sees the version, the configured and current URLs, storage used and free, and no last backup. `POST /_studio/v1/backups` writes `/tmp/os/backups/<stamp>/` while a chart save is in flight. `bun apps/api/src/main.ts backup /tmp/os` from a second shell makes a second snapshot through the running server. `openstudio restore /tmp/os/backups/<stamp> /tmp/os2`, then starting on `/tmp/os2`, signs Ada in with the same password and lists the same charts. The Docker suite starts the built image in accounts mode, upgrades a 0.1.0 folder, and reports the image size and idle memory.
 Depends on: phase 2
+
+Decisions 2026-12-08 (orchestrator, from the draft's open questions): lane c starts after phase 4 merges so the docs describe the real invite and token screens; live backup only in accounts mode; idle memory is printed and reported, not asserted, until a first measured number sets the budget (Follow-ups); image budget 320,000,000 bytes; backup before setup answers 503. Draft checked against the code: Dockerfile at the repo root, per-chart queues only in the file store, `statfs` under Bun, stale accounts wording in docker.mdx and compare.mdx, `ghcr.io/steamfield/openstudio:0.1.0` pullable anonymously.
+
+
+Phase 7 scaffold (lanes start from it):
+
+    apps/api/src/backup-format.ts   implemented. BACKUP_FORMAT = 1; MANIFEST_FILE = 'backup.json';
+                                    COPIED_ROOTS = ['charts', 'themes', '.openstudio'] (themes/ only when present);
+                                    EXCLUDED_STATE = ['server.db', 'server.db-wal', 'server.db-shm', 'token', 'setup-code',
+                                      'backup-key', 'lock', 'logs', 'tmp'] (names directly under .openstudio/);
+                                    snapshotName(now: number): string   UTC 'YYYY-MM-DDTHH-MM-SSZ', e.g. '2026-12-08T14-03-22Z';
+                                    SNAPSHOT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d+)?$/;
+                                    BackupManifest = { format: 1, app: string, schema: number | null, createdAt: number,
+                                      charts: number, deleted: number, files: number, bytes: number } (zod, strict);
+                                    readManifest(snapshot: string): Promise<BackupManifest | null>   null for missing or invalid;
+                                    lastBackup(directory: string): Promise<(BackupManifest & { name: string; path: string }) | null>
+                                      newest SNAPSHOT_NAME entry whose manifest reads; ignores '.<name>.partial' and anything else;
+                                    backupDirectory(folder: string, setting: string | undefined): string   setting or <folder>/backups;
+                                    BackupKeyFile = { url: string; origin: string; key: string }; backupKeyPath(folder) = <folder>/.openstudio/backup-key
+    apps/api/src/backup.ts          stub. interface Holdable { hold<T>(work: () => Promise<T>): Promise<T> }
+                                    interface Backups { readonly directory: string; take(): Promise<BackupManifest & { name: string; path: string }> }
+                                    createBackups(options: { folder: string; directory: string; db: SqlDatabase | null;
+                                      store: Holdable | null; now: () => number; version: string; fs?: BackupFs; logger?: Logger }): Backups
+                                    restoreSnapshot(snapshot: string, folder: string, options: { knownSchema: number; fs?: BackupFs }):
+                                      Promise<BackupManifest>
+                                    class BackupRunningError (message 'A backup is already running. Wait for it to finish.')
+                                    class BackupFailedError(directory, { cause }) (message `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.`)
+                                    class RestoreRefusedError(message)
+                                    full disk: StoreFullError(`There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`)
+    apps/api/src/backup-command.ts  stub. runBackupCommand(argv: string[], env: Record<string, string | undefined>, io: CommandIo): Promise<number>
+                                    CommandIo = { stdout(line: string): void; stderr(line: string): void;
+                                      openDatabase(path: string): (SqlDatabase & { close(): void }) | null   null when the file is missing;
+                                      hostname: string; pid: number; isRunning(pid: number): boolean; fetch: typeof fetch; now(): number }
+    apps/api/src/file-store/file-store.ts  FileStore gains hold<T>(work: () => Promise<T>): Promise<T> (throws 'not implemented')
+    apps/api/src/system.ts          SystemDeps = { startedAt: number; rssBytes(): number; diskSpace(path: string): Promise<DiskSpace | null> };
+                                    DiskSpace = { totalBytes: number; freeBytes: number };
+                                    readDiskSpace(path): Promise<DiskSpace | null>   implemented with node:fs/promises statfs
+                                      (bavail * bsize free, blocks * bsize total), null on any error;
+                                    storageWarning(space: DiskSpace | null): 'low' | null   implemented: 'low' when
+                                      (total - free) / total >= 0.9, else null (null for null or total 0);
+                                    folderBytes(folder: string, exclude: string[]): Promise<number>   stub
+    apps/api/src/schemas/system.ts  implemented zod schemas: Backup (BackupManifest & { name, path }), SystemStatus = {
+                                      version: string,
+                                      url: { configured: string, current: string },
+                                      storage: { folder: string, usedBytes: number, disk: DiskSpace | null, warning: 'low' | null },
+                                      backups: { directory: string, command: string, last: Backup | null },
+                                      database: { schema: number, bytes: number },
+                                      process: { startedAt: number, rssBytes: number } }
+    apps/api/src/routes/system.ts   createRoute declared: GET /admin/system (operationId systemStatus; 200 SystemStatus, 400, 401, 403, 500, 503);
+                                    systemRoutes(deps: { accounts: AccountsDeps; operations: OperationsDeps; folder: string;
+                                      folderLabel?: string; version: string }) handler stub
+    apps/api/src/routes/backups.ts  createRoute declared: POST /backups (operationId takeBackup; 201 Backup, 401, 403, 409, 500, 503, 507);
+                                    backupRoutes(backups: Backups) handler stub
+    apps/api/src/app.ts             AppOptions gains operations?: OperationsDeps = { system: SystemDeps; backups?: Backups;
+                                      backupDirectory: string; docker: boolean }; accounts mode mounts systemRoutes when operations
+                                      is set and backupRoutes when operations.backups is set, both under /_studio/v1; the
+                                      non-accounts member middleware also sets backupKey false
+    apps/api/src/router.ts          AppEnv Variables gain backupKey: boolean
+    apps/api/src/accounts/deps.ts   AccountsDeps gains backupKey?: string
+    apps/api/src/accounts/guard.ts  sets backupKey false beside member and session (lane a adds the key branch)
+    apps/api/src/errors.ts          rows: backup_running 409 'A backup is already running. Wait for it to finish.',
+                                    backup_failed 500 'The backup could not be written.'
+    apps/api/src/accounts/http-errors.ts  accountFailure maps BackupRunningError -> backup_running and
+                                    BackupFailedError -> backup_failed, each with its own message
+    apps/api/src/main.ts            LocalArgs gains backupDir?: string from OPENSTUDIO_BACKUP_DIR; refusals (UsageError):
+                                      not absolute 'Set OPENSTUDIO_BACKUP_DIR to an absolute path.';
+                                      inside <folder>/charts or <folder>/.openstudio 'Choose an OPENSTUDIO_BACKUP_DIR outside the charts and .openstudio folders.';
+                                    run(): argv[0] 'backup' or 'restore' -> process.exitCode = await runBackupCommand(argv, env, io)
+                                      (io built from process, bun:sqlite Database opened { strict: true } with busy_timeout 5000, fetch);
+                                    accounts mode passes operations = { system: { startedAt: Date.now(), rssBytes: () =>
+                                      process.memoryUsage().rss, diskSpace: readDiskSpace }, backups: createBackups({ folder, directory,
+                                      db, store, now: Date.now, version: APP_VERSION, logger }), backupDirectory, docker };
+                                    logs warn 'disk almost full' { usedFraction } at start and on each daily purge tick when
+                                      storageWarning(await readDiskSpace(folder)) is 'low'
+    apps/api/biome-plugins/boundaries.grit  node: list gains backup.ts, backup-format.ts, backup-command.ts, system.ts
+    apps/api/tests/boundaries.test.ts       permitted node: probes for those four files
+    apps/api/tests/accounts-mode/openapi.test.ts  expected paths gain '/_studio/v1/admin/system': { get: [...] } and
+                                    '/_studio/v1/backups': { post: [...] } with the status lists above
+    AGENTS.md                       Commands row for test:docker: "Builds and runs the image, and pulls the 0.1.0 image for the
+                                    upgrade case; needs Docker (`ensure-docker`) and network; outside the gate"
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/backup.ts | contracts | | gpt-6.1-sol | pending | | backup tests pass |
-| b | M | docs/accounts.md | contracts | | gpt-6.1-terra | pending | | docs checks pass |
+| a | M | apps/api/src/backup.ts, apps/api/src/backup-command.ts, apps/api/src/file-store/file-store.ts, apps/api/src/routes/backups.ts, apps/api/src/accounts/guard.ts, apps/api/src/main.ts, apps/api/tests/backup/, apps/api/tests/docker/backup.test.ts, apps/api/tests/release/backup.test.ts | contracts, apps/api/src/file-store/io.ts, apps/api/tests/file-store/fs-seam.ts | | gpt-6.1-sol | pending | foreman/self-hosted-7a | backup tests pass |
+| b | M | apps/api/src/system.ts, apps/api/src/routes/system.ts, apps/api/tests/system/, apps/api/tests/docker/accounts.test.ts, .github/workflows/docker.yml | contracts, apps/api/src/routes/admin.ts, apps/api/tests/docker/public.test.ts | | gpt-6.1-sol | pending | foreman/self-hosted-7b | system tests pass |
+| c | M | apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/docs/configuration/troubleshooting.mdx, docs/agents.md, docs/local-mode.md, docs/testing.md, deploy/compose.yaml, apps/api/tests/docs-flags.test.ts | contracts, apps/api/tests/publish-config.test.ts | | gpt-6.1-terra | pending | foreman/self-hosted-7c | docs checks pass |
+
+#### Lane a brief
+
+- Goal: a consistent snapshot of a running server, by a request or by the `openstudio backup` command, and `openstudio restore` into an empty folder. Every signature, sentence and file name comes from the scaffold (`backup-format.ts`, `backup.ts`, `backup-command.ts`, `routes/backups.ts`). Implement them without changing a signature, an error class or a message.
+- Interface: the scaffold stubs. `FileStore.hold` (stub in `file-store.ts`). `SqlDatabase` and `schemaVersion` from `db/`. `MIGRATIONS.length` is the known schema. `takeFolderLock` and `FolderLockedError` come from `file-store/folder-lock.ts`. `StoreFullError` comes from `@openstudio/library/errors` and reaches 507 `insufficient_storage` through `statusFor`. `BackupFs` follows `FileStoreFs` (`mkdir`, `readdir`, `lstat`, `copyFile`, `rename`, `rm`, `writeFile`, `readFile`, `chmod`), so tests can inject ENOSPC the way `tests/file-store/fs-seam.ts` does.
+- Behavior:
+  - `FileStore.hold(work)`: waits for every chart queue in flight and the pending index write. Any `queued` call made during the hold, including the watcher's `changed`, runs after `work` settles. Reads are not held. A failed `work` still releases the hold and rethrows. A hold after `close` runs `work` at once.
+  - `Backups.take()`: while a take is in flight, a second call throws `BackupRunningError`. The name is `snapshotName(now())`; if that folder exists, add `-2`, `-3` and so on. The steps, in order:
+    1. Create `<directory>/.<name>.partial/`.
+    2. Inside `store.hold` (or directly when `store` is null): when `db` is set, `db.prepare('VACUUM INTO ?').run('<partial>/.openstudio/server.db')`.
+    3. Copy the `COPIED_ROOTS` that exist, recursively, skipping `EXCLUDED_STATE` names under `.openstudio/`, symlinks (never followed), and the backup directory itself when it sits inside the folder.
+    4. Write `backup.json` with the manifest: `schema` is `schemaVersion(db)` or null; `charts` counts `charts/*.studio.json`; `deleted` counts `.openstudio/trash/*.studio.json`; `files` and `bytes` cover everything written, the manifest excepted.
+    5. Rename the partial folder to `<name>` and log info `backup taken` with `{ name, charts, bytes }`.
+  - On any failure, `take` removes the partial folder. ENOSPC or EDQUOT throws the scaffold's `StoreFullError` sentence; any other filesystem error throws `BackupFailedError(directory, { cause })`. The directory is created when missing.
+  - `restoreSnapshot(snapshot, folder, { knownSchema })`, refusals in this order (each a `RestoreRefusedError`):
+    - `readManifest` is null: `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`
+    - `manifest.schema > knownSchema`: `This backup was made by a newer OpenStudio. Update this install, then restore it.`
+    - `folder` exists and isn't empty: `Restore into a new or empty folder. ${folder} already has files.`
+    - Otherwise: create the folder, copy everything except `backup.json` with no symlinks, and return the manifest. On failure, remove what was copied and rethrow, mapped as in take.
+  - The key branch in `accountsGuard`: it runs after the setup check (so 503 before setup) and before the session lookup. It applies to `POST /_studio/v1/backups` with `Authorization: Bearer <value>`. When `deps.backupKey` is set and SHA-256 digests match under `timingSafeEqual`, it sets `backupKey` true and `member` null, then calls `next()`. Anything else on that path with a bearer is 401 `signed_out`. The key never authenticates any other path or method.
+  - `backupRoutes`: the handler refuses with `ForbiddenError('Only admins can take backups.')` unless `c.get('backupKey')` is true or the member's role is `admin`. It answers 201 with `take()`'s result.
+  - `main.ts`, accounts mode: after `startServer`, write `.openstudio/backup-key` (mode 0600) as JSON `{ url: 'http://127.0.0.1:<bound port>', origin: site.origin, key }` with `key` = 32 random bytes as hex. Put the key into the redaction `secrets` and into `AccountsDeps.backupKey`. Remove the file on shutdown before releasing the lock, and on start-up failure. No key file outside accounts mode.
+  - `runBackupCommand`:
+    - `backup [folder]` (folder as `local` resolves it):
+      - Try `takeFolderLock`. When it succeeds, take the backup directly with `io.openDatabase(<folder>/.openstudio/server.db)` and no store, then release the lock and close the database.
+      - On `FolderLockedError`, read the key file. When it's missing: `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.` Otherwise `POST <url>/_studio/v1/backups` with the bearer and `Origin`. A network failure gives `Could not reach the server using ${folder} at ${url}. Check that it is running, or stop it and run openstudio backup again.`; an envelope gives its message.
+      - Success prints `Backed up <n> chart(s) to <path>`, then `Restore it with: openstudio restore <path> <empty folder>`, and returns 0.
+      - The direct path uses `backupDirectory(folder, env.OPENSTUDIO_BACKUP_DIR)` with main's two refusals. Through the server, the server's setting wins.
+    - `restore <snapshot> <folder>`: prints `Restored <n> chart(s) to <folder>` and `Start it with: openstudio local <folder>`.
+    - Wrong arguments: `Use openstudio backup [folder].` and `Use openstudio restore <backup folder> <new folder>.`
+    - Every refusal is one stderr line and returns 1.
+- Test cases (`apps/api/tests/backup/`, one file per area; real file store on temp folders, real `bun:sqlite`, `tests/helpers/accounts.ts` for members):
+  1. Layout. The folder holds two charts, one deleted chart, an assistant sidecar, `token`, `setup-code`, `backup-key`, `lock`, `logs/server.log`, a `tmp/` file, `themes/t.theme.json`, a stray `notes.txt` at the root, a symlink in `charts/`, and an earlier `backups/<old>/`. The snapshot's sorted file list equals the expected list exactly.
+  2. The snapshot's `.openstudio/server.db` opens. `user_version` and the whole `user`, `account`, `setting` and `agent_token` tables equal the live ones. There are no `-wal` or `-shm` files.
+  3. The whole manifest object is asserted (fixed `now`, known file sizes).
+  4. Consistency under writes. Start ten puts and one delete, then `take()`, then ten more puts. Every put started before `take()` is in the snapshot at its new revision. No later put is in it, and each later put resolves only after `take()` does (recorded order). Every id is in exactly one of `charts/` and `.openstudio/trash/`.
+  5. `hold`: work queued before the hold finishes first; a put during the hold waits; a failing hold releases (the next put succeeds) and rethrows.
+  6. Two concurrent takes: the second throws `BackupRunningError`. Afterwards a take works, and two takes in one second are named `<stamp>` and `<stamp>-2`.
+  7. ENOSPC injected on the third copy gives `StoreFullError` with the sentence, and no `.partial` folder remains. EACCES gives `BackupFailedError` with its sentence and no partial.
+  8. Round trip (the RFC's case): save, delete and restore charts while backups run. `restoreSnapshot` into a new folder; `createFileStore` there lists the same metas. `createApp` in accounts mode over the restored database signs Ada in with `PASSWORD` and lists the same members.
+  9. Restore refusals, each with its sentence: a folder without `backup.json`, a manifest with `format: 2`, a `.partial` folder, `schema` one past `MIGRATIONS.length`, a non-empty target. `backup.json` is not copied, and no symlink is created.
+  10. Route through `createApp`:
+      - an admin session with CSRF gets 201, whole body parsed with the scaffold's `Backup` schema
+      - a member gets 403 `forbidden` 'Only admins can take backups.'
+      - an admin without CSRF gets 403 `csrf`
+      - the right key with Origin gets 201; a wrong key gets 401 `signed_out`
+      - the right key on `GET /_studio/v1/charts` and on `PUT /_studio/v1/charts/x` gets 401 (the key is not a session)
+      - two parallel posts give one 201 and one 409 `backup_running`
+      - before setup, 503 `setup_required`
+  11. CLI direct path on a stopped accounts folder: exit 0, exact stdout lines, the snapshot holds `server.db`. A folder without `server.db` gives `schema: null`.
+  12. CLI against a running accounts server (`bun src/main.ts local <tmp> --public-url http://127.0.0.1:<port> --no-open`, following `tests/accounts-config/process.test.ts`):
+      - `backup-key` exists with mode 0600 and the expected `url` and `origin`
+      - `bun src/main.ts backup <tmp>` exits 0, and the server log has `backup taken`
+      - the key never appears in `server.log`
+      - after SIGTERM the key file is gone
+  13. CLI against a running local-mode server: the "doesn't take backups" sentence, exit 1. `OPENSTUDIO_BACKUP_DIR=relative` and a path inside `charts/` give their UsageErrors.
+  14. Docker, outside the gate (`tests/docker/backup.test.ts`, boundary: the container's exec and bind mount):
+      - an accounts container gets set up and a chart is put
+      - `docker exec <c> bun /app/main.js backup /data` exits 0, and the host gets `backups/<name>/` owned by the caller's uid
+      - `docker run --rm … restore /data/backups/<name> /restored` onto a second mount, then a new container on it: Ada signs in and the chart is listed at its revision
+  15. Release, outside the gate (`tests/release/backup.test.ts`, boundary: the compiled binary's bundled SQLite; build as `distribution.test.ts` does): the binary's `backup <folder>` on a stopped accounts folder writes a snapshot whose `server.db` opens.
+- Entry points: `createBackups`, `restoreSnapshot`, `FileStore.queued`, `changed`, `close`, `hold`, `accountsGuard`, `backupRoutes`, `run()`, `main()`'s start, shutdown and start-failure paths, `runBackupCommand`.
+- Invalid inputs: a backup directory that is a file; a destination inside the folder; a snapshot path that is a file; a manifest with extra keys (strict: invalid); `restore` with one argument; `backup` with two folders; a key file with malformed JSON (treated as missing); a bearer of the wrong length.
+- Mutations to catch:
+  - copy charts outside `hold`
+  - copy the live `server.db` instead of `VACUUM INTO`
+  - follow symlinks
+  - leave the partial folder after a failure
+  - accept the key on any `/_studio` path
+  - write the key file in local mode
+  - restore into a non-empty folder
+- Decisions already made:
+  - Snapshots are plain folders that mirror the data folder; no archive.
+  - Live backups only in accounts mode.
+  - The key lives only in a 0600 file, for the server's lifetime.
+  - The token, setup code, logs and lock are never in a snapshot.
+  - `OPENSTUDIO_SECRET` is not in the snapshot; keep it with the backup.
+  - The 30-day trash is included.
+- Out of scope: the System route (lane b), docs (lane c), scheduled backups, retention or rotation of old snapshots, the browser's "Back up all" zip.
+- Done when: `bun test apps/api/tests/backup apps/api/tests/file-store apps/api/tests/accounts-mode apps/api/tests/accounts-config apps/api/tests/cli.test.ts apps/api/tests/boundaries.test.ts` passes, plus `bun run typecheck` and `bun run lint`. Outside the gate: `bun test apps/api/tests/docker/backup.test.ts` after `ensure-docker`, and `bun test apps/api/tests/release/backup.test.ts`.
+- Review: `lane`, because the guard is the authentication boundary.
+
+#### Lane b brief
+
+- Goal: `GET /_studio/v1/admin/system` answers an admin with the facts the System board will show. The Docker suite proves accounts mode in the real image, the upgrade from the 0.1.0 image, the image-size budget and the idle-memory budget.
+- Interface: `systemRoutes` (scaffold-declared route; implement the handler), the `SystemStatus` schema, `SystemDeps`, `readDiskSpace`, `storageWarning`, `folderBytes` (stub, implement), `lastBackup`, `schemaVersion`. `OperationsDeps.docker` and `backupDirectory`.
+- Behavior:
+  - The handler first refuses a non-admin with `ForbiddenError('Your role does not allow this.')`; it does its own check as well as the admin middleware. The fields:
+    - `version`: from the deps.
+    - `url.configured`: `site.origin`. `url.current`: `<proto>://<Host header>`, where proto is `x-forwarded-proto` when `site.trustProxy` and the header is `http` or `https`, otherwise the request URL's scheme.
+    - `storage.folder`: `folderLabel ?? folder`. `storage.usedBytes`: `folderBytes(folder, [backupDirectory])`. `storage.disk`: `diskSpace(folder)`. `storage.warning`: `storageWarning(disk)`.
+    - `backups.directory`: `backupDirectory`. `backups.command`: `docker compose exec openstudio bun /app/main.js backup /data` when `docker`, else `openstudio backup <folder>`. `backups.last`: `lastBackup(backupDirectory)`.
+    - `database.schema`: `schemaVersion(db)`. `database.bytes`: `PRAGMA page_count` times `PRAGMA page_size`.
+    - `process.startedAt` and `process.rssBytes`: from the deps.
+  - `folderBytes`: the sum of regular-file sizes under the folder through `lstat`, without following symlinks, skipping any excluded path and its children.
+  - Strict empty query: an unknown key is 400.
+  - Docker (`tests/docker/accounts.test.ts`): builds the image once per file (`dockerHarness`). It prints `image size <platform> <bytes>` and `idle memory <platform> <MiB>`, and appends both to `$GITHUB_STEP_SUMMARY` when that variable is set. `docker.yml` changes only if the pull of `ghcr.io/steamfield/openstudio:0.1.0` needs `packages: read` and a login.
+- Test cases (`apps/api/tests/system/`, over `createApp` in accounts mode with `tests/helpers/accounts.ts`, a temp folder with known file sizes, and `system` deps of fixed values: `startedAt` 1000, `rssBytes` 52428800, `diskSpace` returning fixed numbers):
+  1. As Ada, the whole body for a fixed folder, no backups, schema 1, `warning: null`.
+  2. Disk `{ totalBytes: 1000, freeBytes: 100 }` gives `'low'`; `freeBytes: 101` gives null; `diskSpace` returning null gives `disk: null, warning: null`. Plus `storageWarning` unit cases for total 0 and null.
+  3. A member gets 403 `forbidden` 'Your role does not allow this.'; no cookie gets 401 `signed_out`; before setup gets 503 `setup_required`; `?x=1` gets 400.
+  4. `url.current` over the site host with `trustProxy` and `x-forwarded-proto: https` is `https://studio.example.org`; over `Host: 127.0.0.1:6170` without a proxy it is `http://127.0.0.1:6170`. Assert the configured value beside each.
+  5. `backups.last` with two snapshot folders (manifests written per the format), a `.partial`, a folder with a bad manifest and a stray file: the newest valid snapshot, whole object. With none: null.
+  6. `folderBytes` excludes `backups/` and a symlinked file, and counts `.openstudio/logs`: exact byte total.
+  7. `backups.command` for `docker: true` and `false` (whole string).
+  8. `/openapi.json` lists `systemStatus` (the scaffold's pin test passes).
+  9. Docker, outside the gate (boundary: the real image):
+     - first run in accounts mode: the setup code is in `docker logs` and in host `.openstudio/setup-code` with mode 0600
+     - `POST /setup` over the published port, then Ada's `GET /_studio/v1/admin/system` shows `version: APP_VERSION`, `storage.folder: '/data'` and a non-null disk
+  10. Upgrade, outside the gate (boundary: deployment wiring across images):
+      - `ghcr.io/steamfield/openstudio:0.1.0` in token mode stores a chart through the API
+      - the built image in accounts mode on the same folder: setup works, and the chart is listed at the same revision with no author
+      - a restart of the built image prints `Members  1 (1 admins)`
+  11. Newer database, outside the gate: host `bun:sqlite` sets `PRAGMA user_version = 99` on `server.db`. The container exits 1, and its logs hold 'This data folder was written by a newer OpenStudio. Update this install.'
+  12. Image size, outside the gate: `docker image inspect --format '{{.Size}}'` is at most 320,000,000.
+  13. Idle memory, outside the gate: after setup, one sign-in and one `GET /`, poll `docker stats --no-stream` once a second until two readings in a row differ by under 2% (at most 60 s). Print the number and append it to the step summary; no assertion until a measured number sets the budget.
+- Entry points: `systemRoutes`, `folderBytes`, `storageWarning`, `readDiskSpace`, `lastBackup`; the `main.ts` wiring (scaffold, read-only here).
+- Invalid inputs: an `x-forwarded-proto` of `ftp` (ignored); a missing Host; a backup directory that doesn't exist (`last: null`); a folder that vanished mid-walk (the error propagates as 500, logged).
+- Mutations to catch:
+  - warn at more than 90% instead of at least 90%
+  - count the backups folder in `usedBytes`
+  - follow symlinks
+  - trust `x-forwarded-proto` without `trustProxy`
+  - let a member read the route
+- Decisions already made:
+  - The 90% threshold.
+  - Image budget 320 MB (Open decision 6); idle memory reported only, no budget yet.
+  - The upgrade source is the 0.1.0 tag.
+  - The admin banner and the System page UI are phase 9.
+- Out of scope: backups themselves (lane a), docs (lane c), the System page.
+- Done when: `bun test apps/api/tests/system apps/api/tests/accounts-mode/openapi.test.ts apps/api/tests/boundaries.test.ts` passes, plus `bun run typecheck` and `bun run lint`. Outside the gate: `bun test apps/api/tests/docker/accounts.test.ts` after `ensure-docker`, with network for the 0.1.0 pull.
+
+#### Lane c brief
+
+- Goal: the docs match accounts mode and the new operations. This covers the Docker page's accounts section, the compare table, the configuration reference, the back-up page, troubleshooting, `docs/agents.md` and `docs/local-mode.md`. Every command, variable and sentence is quoted from this phase's scaffold and from phase 2's code, never invented.
+- Interface (facts to quote):
+  - Variables: `OPENSTUDIO_ACCOUNTS`, `OPENSTUDIO_SECRET` (at least 32 characters; `openssl rand -hex 32`), `OPENSTUDIO_BACKUP_DIR` (absolute, outside `charts/` and `.openstudio/`; default `<folder>/backups`).
+  - Setup: the setup code is in the start lines and `.openstudio/setup-code`; open `/setup`.
+  - Commands: `openstudio backup [folder]`; in Docker, `docker compose exec openstudio bun /app/main.js backup /data`; `openstudio restore <backup folder> <new folder>`.
+  - Snapshot layout and its exclusions (from `backup-format.ts`).
+  - Agent tokens start with `os_`. MCP in accounts mode uses `Authorization: Bearer <agent token>`.
+  - The refusal sentences in the scaffold and in `main.ts`'s `accountsOptions`.
+- Behavior:
+  - `docker.mdx`:
+    - Replace the "planned … no accounts" text.
+    - "What the server keeps" gains `.openstudio/server.db` (members, sessions, invites, agent tokens, settings).
+    - A new section, "Run it for a team (accounts mode)": `.env` with `OPENSTUDIO_PUBLIC_URL`, `OPENSTUDIO_ACCOUNTS=1`, `OPENSTUDIO_SECRET`, `OPENSTUDIO_TRUST_PROXY=1`; the setup code from `docker compose logs openstudio`; setup; signing in. Invites and agent tokens: if phase 4 has merged, the Members page and account menu steps; otherwise one sentence each.
+    - "Update and back up" uses the exec backup command, `OPENSTUDIO_BACKUP_DIR` with a second volume, and restore. It says to keep `OPENSTUDIO_SECRET` with backups.
+    - The variables table gains the three variables.
+    - The compose block stays byte-identical to `deploy/compose.yaml`, which gains `OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}`.
+  - `back-up-and-upgrade.mdx`: the Docker and local rows say a running accounts server backs up live; other modes still stop first. A restore section. Upgrading keeps the database, and a newer database refuses with its sentence.
+  - `compare.mdx`: the Docker column's Accounts row and its shared-library and agent rows say accounts mode exists.
+  - `reference.mdx`: the env table gains `OPENSTUDIO_BACKUP_DIR`. A new `## Commands` section after the environment variables lists `backup` and `restore`. The Options section is unchanged.
+  - `troubleshooting.mdx`: the accounts start-up refusals and the backup and restore refusals, each quoted, with its fix.
+  - `docs/agents.md`: connecting in accounts mode with a member's agent token (the `claude mcp add` line with `--header "Authorization: Bearer os_…"`).
+  - `docs/local-mode.md`: the backup section points at the command.
+  - `docs/testing.md`: the Docker row names the accounts, upgrade, budget and backup cases and the network need.
+- Test cases: extend `apps/api/tests/docs-flags.test.ts` with these:
+  1. The reference's environment table lists exactly the `OPENSTUDIO_*` names `apps/api/src/main.ts` reads (collect `env.OPENSTUDIO_[A-Z_]+` and `process.env.OPENSTUDIO_[A-Z_]+` from the source), plus `OPENSTUDIO_DOCKER`.
+  2. The reference's `## Commands` section names `openstudio backup` and `openstudio restore`.
+  3. Every backup or restore refusal quoted in `troubleshooting.mdx` appears verbatim in `apps/api/src/backup.ts`, `backup-command.ts` or `main.ts`. Each new test is seen failing once (drop a row).
+- Entry points: every page above. `apps/site/tests/docs-guides.test.ts` and `build.test.ts` list pages by id; add no new page.
+- Invalid inputs: not applicable. Prose rules: `ce:writer`, no unverified claims, no new pages.
+- Mutations to catch: a compose block that differs from `deploy/compose.yaml`; a variable in the docs that `main.ts` doesn't read; a sentence paraphrased instead of quoted.
+- Decisions already made: shared-token mode stays documented for one person (Open decision 2). Docs say the image target is tracked in CI, with no number promised.
+- Out of scope: product UI copy, new docs pages, the System page.
+- Done when: `bun test apps/api/tests/docs-flags.test.ts apps/api/tests/publish-config.test.ts apps/api/tests/public-config-regressions.test.ts` passes, and `(cd apps/site && bun run check && bun run build)` passes, plus `bun run lint`.
 
 ### Phase 8: organization assistant keys
 
@@ -464,3 +713,4 @@ Depends on: phase 4, phase 7, phase 8
 - OIDC sign-in and SMTP (RFC 12 phase 6) are out of this run by decision 2026-12-08 and tracked as their own Phase 2 row in plans/README.md. Accounts mode keeps Better Auth so its OIDC support can be added there without replacing sessions.
 - Flaky on main, not this branch: `apps/site/src/components/landing/publish/publish.browser.test.tsx` "after widening a measured narrow column, Replay uses the edge script ending on Desktop" failed once in `rr vitest-ci` (phase 2, Replay button not found) and passed 6 of 6 alone on prod. Needs the flaky-test procedure in `.claude/rules/testing.md`.
 - The editor has no Deleted view or purge UI; the server's purge route (admins only) has no caller in the interface. Decide whether phase 4's library work adds one.
+- Set the idle-memory budget for the accounts image from the first numbers `tests/docker/accounts.test.ts` reports, then assert it.
