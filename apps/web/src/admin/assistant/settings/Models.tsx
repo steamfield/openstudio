@@ -95,68 +95,71 @@ export function Models({
           ? `${allowed.length} allowed`
           : `${allowed.length} of ${rows.length} allowed`}
       </output>
-      <table aria-label="Models" className="type-body w-full table-fixed text-left">
-        <thead className="type-body-strong border-b border-line-strong">
-          <tr>
-            <th scope="col" className="w-16 py-2 pr-2">
-              Allowed
-            </th>
-            <th scope="col" className="w-1/3 py-2 pr-4">
-              Model
-            </th>
-            <th scope="col" className="py-2 pr-4">
-              Provider
-            </th>
-            <th scope="col" className="py-2 pr-4">
-              Input per 1M
-            </th>
-            <th scope="col" className="py-2 pr-4">
-              Output per 1M
-            </th>
-            <th scope="col" className="w-20 py-2">
-              Context
-            </th>
-          </tr>
-        </thead>
-        {KEY_ORDER.filter((p) => provider === 'all' || p === provider).map((p) => {
-          const catalog = catalogs[p];
-          return (
-            <tbody key={p}>
-              {catalog?.status === 'loading' && (
-                <tr>
-                  <td colSpan={6} className="py-3">
-                    <Working label={`Loading models from ${PROVIDERS[p].label}`} />
-                  </td>
-                </tr>
-              )}
-              {catalog?.status === 'failed' && (
-                <tr>
-                  <td colSpan={6} className="py-3">
-                    <Notice
-                      tone="warning"
-                      title={`${PROVIDERS[p].label}'s model list can't be fetched`}
-                      actions={<Button onPress={() => onRetry(p)}>Try again</Button>}
-                    >
-                      {`${catalog.message} Models you already allowed keep working. To allow others, try again.`}
-                    </Notice>
-                  </td>
-                </tr>
-              )}
-              {shown
-                .filter((row) => row.provider === p)
-                .map((row, index) => (
-                  <ModelTableRow
-                    key={`${rowKey(row)}:${index}`}
-                    row={row}
-                    checked={selected.has(rowKey(row))}
-                    disabled={disabled}
-                    onChange={(value) => toggle([row], value)}
-                  />
-                ))}
-            </tbody>
-          );
-        })}
-      </table>
+      {/* The catalog can hold hundreds of rows; it scrolls on its own so the policy and Save stay near. */}
+      <div className="max-h-120 overflow-y-auto">
+        <table aria-label="Models" className="type-body w-full table-fixed text-left">
+          <thead className="type-body-strong sticky top-0 z-10 border-b border-line-strong bg-canvas">
+            <tr>
+              <th scope="col" className="w-16 py-2 pr-2">
+                Allowed
+              </th>
+              <th scope="col" className="w-1/3 py-2 pr-4">
+                Model
+              </th>
+              <th scope="col" className="py-2 pr-4">
+                Provider
+              </th>
+              <th scope="col" className="py-2 pr-4">
+                Input per 1M
+              </th>
+              <th scope="col" className="py-2 pr-4">
+                Output per 1M
+              </th>
+              <th scope="col" className="w-20 py-2">
+                Context
+              </th>
+            </tr>
+          </thead>
+          {KEY_ORDER.filter((p) => provider === 'all' || p === provider).map((p) => {
+            const catalog = catalogs[p];
+            return (
+              <tbody key={p}>
+                {catalog?.status === 'loading' && (
+                  <tr>
+                    <td colSpan={6} className="py-3">
+                      <Working label={`Loading models from ${PROVIDERS[p].label}`} />
+                    </td>
+                  </tr>
+                )}
+                {catalog?.status === 'failed' && (
+                  <tr>
+                    <td colSpan={6} className="py-3">
+                      <Notice
+                        tone="warning"
+                        title={`${PROVIDERS[p].label}'s model list can't be fetched`}
+                        actions={<Button onPress={() => onRetry(p)}>Try again</Button>}
+                      >
+                        {`${catalog.message} Models you already allowed keep working. To allow others, try again.`}
+                      </Notice>
+                    </td>
+                  </tr>
+                )}
+                {shown
+                  .filter((row) => row.provider === p)
+                  .map((row, index) => (
+                    <ModelTableRow
+                      key={`${rowKey(row)}:${index}`}
+                      row={row}
+                      checked={selected.has(rowKey(row))}
+                      disabled={disabled}
+                      onChange={(value) => toggle([row], value)}
+                    />
+                  ))}
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
       {!shown.length && query.trim() && (
         <div className="grid justify-items-start gap-2">
           <p className="type-body">{`No models match "${query}". The search looks at names and model ids across all ${rows.length} models.`}</p>
