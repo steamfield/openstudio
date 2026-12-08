@@ -11,6 +11,18 @@ type LocalTag = ServerTag & { port: number };
 declare module 'vitest/browser' {
   interface BrowserCommands {
     accountsStart(): Promise<{ key: string; accounts?: Accounts }>;
+    accountsRequest(
+      key: string,
+      email: string,
+      path: string,
+      init: RequestInit,
+    ): Promise<{ status: number; body: unknown }>;
+    accountsMcp(
+      key: string,
+      email: string,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<unknown>;
     accountsSignIn(key: string, email: string): Promise<ServerTag>;
     accountsSignOut(key: string, email: string): Promise<void>;
     accountsCharts(key: string): Promise<{ charts: ChartMeta[]; misnamed: string[] }>;
@@ -98,6 +110,12 @@ export async function accountsServer(options: { as?: 'admin' | 'member' } = {}) 
     key,
     accounts,
     ...tag,
+    as: (email: string) => ({
+      request: (path: string, init: RequestInit = {}) =>
+        commands.accountsRequest(key, email, path, init),
+      mcp: (tool: string, args: Record<string, unknown>) =>
+        commands.accountsMcp(key, email, tool, args),
+    }),
     addMember: (member: AddedMember) => commands.accountsAddMember(key, member),
     useLink: (url: string, fields: LinkFields) => commands.accountsUseLink(key, url, fields),
     signIn: (email: string) => commands.accountsSignIn(key, email),

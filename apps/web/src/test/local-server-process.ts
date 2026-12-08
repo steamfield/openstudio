@@ -51,6 +51,8 @@ export interface LinkFields {
 /** A temporary server owned by its caller's finalizer. */
 export interface LocalServer extends ServerTag {
   accounts?: Accounts;
+  /** Credentials of members created through setup or this fixture's invite helper. */
+  accountMembers: Map<string, { email: string; password: string }>;
   /** Signs in a fixture member over HTTP and reads the real page's CSRF value.
    * @throws HTTP, parse or network errors, or an error for an unknown fixture member.
    */
@@ -85,6 +87,9 @@ export async function startLocalServer(
         member: { email: 'bea@example.org', password: 'twelve words are enough' },
       }
     : undefined;
+  const accountMembers = new Map(
+    Object.values(accounts ?? {}).map((member) => [member.email, member]),
+  );
   const secret = randomBytes(32).toString('hex');
   let activeFolder = folder;
   let child: ChildProcess | undefined;
@@ -198,9 +203,9 @@ export async function startLocalServer(
       : (await readFile(join(folder, '.openstudio/token'), 'utf8')).trim();
     return {
       accounts,
+      accountMembers,
       async signIn(email) {
-        const credentials =
-          accounts && Object.values(accounts).find((member) => member.email === email);
+        const credentials = accountMembers.get(email);
         if (!credentials) throw new Error(`No fixture member has email ${email}.`);
         const response = await accountForm(origin, '/sign-in', credentials);
         return sessionFromCookies(origin, response.headers.getSetCookie());
@@ -367,7 +372,9 @@ export async function addAccountMember(server: LocalServer, member: AddedMember)
     const password = server.accounts.member.password;
     const result = await useAccountLink(server, url, { name: member.name, password });
     if (result.status !== 303) throw new Error(`Invite acceptance returned ${result.status}.`);
-    return { email: member.email, password };
+    const credentials = { email: member.email, password };
+    server.accountMembers.set(member.email, credentials);
+    return credentials;
   } finally {
     await endAccountSession(server.origin, admin.cookie);
   }

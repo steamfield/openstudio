@@ -4,6 +4,7 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { AssistantRecordError } from './assistant-record';
+import { isChartPerson } from './chart-person';
 import {
   ChartNotFoundError,
   ForbiddenError,
@@ -104,7 +105,9 @@ function isChartMeta(value: unknown): value is ChartMeta {
     ['statusReason', 'thumbnail', 'themeId'].every(
       (key) => value[key] === undefined || typeof value[key] === 'string',
     ) &&
-    (value.deletedAt === undefined || typeof value.deletedAt === 'number')
+    (value.deletedAt === undefined || typeof value.deletedAt === 'number') &&
+    (value.createdBy === undefined || isChartPerson(value.createdBy)) &&
+    (value.updatedBy === undefined || isChartPerson(value.updatedBy))
   );
 }
 

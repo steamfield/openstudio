@@ -6,6 +6,7 @@
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { AssistantRecord } from './assistant-record';
+import type { ChartPerson } from './chart-person';
 
 /** What the library lists about a chart; never the project body. */
 export interface ChartMeta {
@@ -13,6 +14,10 @@ export interface ChartMeta {
   title: string;
   /** From CHART_TYPE_LABELS: "Line chart", "Table", "Map", "Custom chart". */
   typeLabel: string;
+  /** Accounts mode: who created the chart; absent for charts that predate attribution. */
+  createdBy?: ChartPerson;
+  /** Accounts mode: who wrote the stored version; absent when the file changed outside a member's save. */
+  updatedBy?: ChartPerson;
   createdAt: number;
   updatedAt: number;
   /** 1 on first put, +1 on each put, delete and restore. */
@@ -50,6 +55,8 @@ export interface ListOptions {
 export interface PutOptions {
   /** The revision last read; null means "must not exist yet"; omitted means unconditional. */
   expectedRevision?: number | null;
+  /** The member writing; stores that emit events put it on the changed event; others ignore it. */
+  editor?: ChartPerson;
   /** Agent changes accompanying a write; stores may ignore this metadata. */
   origin?: { by: string; changes: ReplyChange[] };
 }

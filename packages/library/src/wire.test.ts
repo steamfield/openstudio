@@ -278,3 +278,38 @@ it('rebuilds a theme 404 from its id instead of the server sentence', () => {
   expect(error).toBeInstanceOf(ThemeNotFoundError);
   expect(error).toMatchObject({ id: 'missing', message: 'There is no theme missing.' });
 });
+
+it('rebuilds a 412 with the creator and last editor on its current chart', () => {
+  const current = {
+    ...chartFixture().meta,
+    createdBy: { id: 'ada', name: 'Ada' },
+    updatedBy: { id: 'bea', name: null },
+  };
+  const body = { error: { code: 'precondition_failed', message: 'Changed.', current } };
+  const error = errorFor(412, body);
+  expect(error).toBeInstanceOf(StaleWriteError);
+  if (!(error instanceof StaleWriteError)) throw new Error('Expected a stale chart refusal.');
+  expect({ message: error.message, current: error.current, cause: error.cause }).toEqual({
+    message: 'Changed.',
+    current,
+    cause: { status: 412, body },
+  });
+});
+
+it.each(
+  ['createdBy', 'updatedBy'].flatMap((field) =>
+    [null, [], {}, { id: 1 }, { id: 'ada' }, { id: 'ada', name: 1 }].map((person) => ({
+      field,
+      person,
+    })),
+  ),
+)('refuses malformed chart attribution $field=$person', ({ field, person }) => {
+  const current = { ...chartFixture().meta, [field]: person };
+  const body = { error: { code: 'precondition_failed', message: 'Changed.', current } };
+  const error = errorFor(412, body);
+  expect(error).toBeInstanceOf(StoreUnavailableError);
+  expect({ message: error.message, cause: error.cause }).toEqual({
+    message: 'OpenStudio could not complete the request. Try again, or reload the page.',
+    cause: { status: 412, body },
+  });
+});

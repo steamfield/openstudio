@@ -156,3 +156,95 @@ it('a stale write refreshes the page tag once after Ada signs out and signs in a
   expect(await server.listCharts()).toEqual({ charts: [stored, ...before.charts], misnamed: [] });
   expect(opened.token?.currentToken()).toBe(fresh.token);
 });
+
+it("member commands use independent sessions and reuse each member's agent token", async () => {
+  const server = await accountsServer();
+  const admin = server.as(server.accounts.admin.email);
+  expect(await admin.request('/me')).toEqual({
+    status: 200,
+    body: {
+      id: expect.any(String),
+      name: 'Ada',
+      email: server.accounts.admin.email,
+      role: 'admin',
+      workspace: 'Metro Desk',
+    },
+  });
+  await expect(server.as('unknown@example.org').request('/me')).rejects.toThrow(
+    'No fixture member has email unknown@example.org.',
+  );
+  const added = await server.addMember({ name: 'Lin', email: 'lin@example.org', role: 'member' });
+  const lin = server.as(added.email);
+  expect(await lin.request('/me')).toEqual({
+    status: 200,
+    body: {
+      id: expect.any(String),
+      name: 'Lin',
+      email: added.email,
+      role: 'member',
+      workspace: 'Metro Desk',
+    },
+  });
+  const record = chartFixture('lin-chart', { title: 'Rainfall' });
+  const saved = await lin.request('/charts/lin-chart', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
+    body: record.body,
+  });
+  expect(saved).toEqual({
+    status: 200,
+    body: {
+      ...record.meta,
+      revision: 1,
+      createdAt: expect.any(Number),
+      updatedAt: expect.any(Number),
+      bytes: expect.any(Number),
+      thumbnail: expect.any(String),
+    },
+  });
+  const { charts } = await server.listCharts();
+  const listing = {
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      resultType: 'complete',
+      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION } },
+      content: [
+        {
+          type: 'text',
+          text: [
+            `${charts.length} charts`,
+            ...charts.map(
+              (meta) => `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}`,
+            ),
+          ].join('\n'),
+        },
+      ],
+    },
+  };
+  expect(await admin.mcp('list_charts', {})).toEqual(listing);
+  expect(await Promise.all([lin.mcp('list_charts', {}), lin.mcp('list_charts', {})])).toEqual([
+    listing,
+    listing,
+  ]);
+  const token = {
+    id: expect.any(String),
+    name: 'Browser test agent',
+    createdAt: expect.any(Number),
+    lastUsedAt: expect.any(Number),
+    expiresAt: null,
+  };
+  expect(await admin.request('/me/tokens')).toEqual({ status: 200, body: [token] });
+  expect(await lin.request('/me/tokens')).toEqual({ status: 200, body: [token] });
+  const profile = await server.request('/me');
+  expect([profile.status, await profile.json()]).toEqual([
+    200,
+    {
+      id: expect.any(String),
+      name: 'Ada',
+      email: server.accounts.admin.email,
+      role: 'admin',
+      workspace: 'Metro Desk',
+    },
+  ]);
+});
