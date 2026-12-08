@@ -50,7 +50,7 @@ test('Docker token guidance matches the allowed characters and printed sign-in l
     docs.match(/The server refuses[^`]+`[^`]+`/)?.[0],
   ]).toEqual([
     'Use a private token of at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`.',
-    '| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, replacing `<OPENSTUDIO_TOKEN>` with your token. If unset, the folder token is used or generated. |',
+    '| `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |',
     'The server refuses an invalid token with `OPENSTUDIO_TOKEN needs at least 32 letters, digits or . _ ~ + / = - characters.`',
   ]);
 });
