@@ -1,6 +1,6 @@
 # Blog: ten search-led articles
 
-Status: all ten posts drafted with figures on branch blog-seo-articles, edited by a lead editor pass on 2026-12-07; not merged or published. See "Log" at the end.
+Status: eight posts published 2026-12-07 with backdated weekly dates (2026-09-28 to 2026-11-30); posts 2 and 4 held as `draft: true`. See "Log" at the end.
 
 Ten posts for `apps/site/src/content/blog/`, each aimed at a query people already type, each useful to someone who never opens the editor. The test for every post: a graphics reporter who will never use OpenStudio should still leave with something they can apply to their next chart. The product shows up where it is the honest answer, and its limits are stated in the section where they bite.
 
@@ -211,4 +211,5 @@ One devil's advocate pass on 2026-12-07. Its factual claims about the code were 
 - 2026-12-07: blog figure components built (`apps/site/src/components/blog/demos/`: toggle, vision, width, still, embed-compare, AnnotateTry), with a `blog` kind in the demo registry and build-test checks.
 - 2026-12-07: all ten posts drafted with real data, then edited by a separate lead editor agent that checked every figure in Chromium.
 - 2026-12-07: OpenChart bugs found while drafting, filed upstream: tryopendata/openchart#180 (dot plot draws a scatter trend line), #181 (dot plot labels only every few categories), #182 (end-of-line labels overlap when wrapped names stack taller than the plot), #183 (`preserveEnd` end label drawn over the last tick at about 300 px; post 1 dropped `preserveEnd`). Post 5's Dots view works around #180 and #181 with `trendline: false` and explicit axis values.
+- 2026-12-07: posts 2 and 4 held as drafts (links to post 2 removed from posts 1, 5 and 6); dates set one week apart in outline order, post 1 newest at 2026-11-30 (updated 2026-12-07 for its dated price checks), post 10 oldest at 2026-09-28, with the held posts keeping their slots. Post 7's sparklines switched to `domain: 'row'` because the shared 2.0 to 6.7 scale flattened every line.
 - Open: post 2 can't show the side-by-side free-plan build without Datawrapper and Flourish accounts; post 4's transcript comes from the real MCP server driven by a script, not a Claude Code session with an editor tab open.
