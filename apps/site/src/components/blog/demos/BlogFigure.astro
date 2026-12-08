@@ -8,7 +8,8 @@
  * `figure` is a `BlogFigure` (figure-types.ts). The figure sits in the blog's
  * wide column with its caption as a figcaption. Every kind has a build-time
  * drawing that reserves its room and is its view without JavaScript; a `still`
- * is only that drawing, with the figure's `alt`. The live kinds are drawn by
+ * is only that drawing, with the figure's `alt`, drawn in both themes at build
+ * time and switched by the page's theme in CSS. The live kinds are drawn by
  * LiveFigure.astro, which is imported only for them so a post with only stills
  * never loads OpenChart's stylesheet.
  */
@@ -25,14 +26,17 @@ const { figure } = Astro.props;
 assertFigure(figure);
 const live = figure.kind === 'still' ? null : figure;
 const Live = live ? (await import('./LiveFigure.astro')).default : null;
-const still =
+const stillIn = (darkMode: 'off' | 'force', idPrefix: string) =>
   figure.kind === 'still'
     ? staticSvg(figureProject(figure.spec), {
         width: figure.width,
         height: figure.height,
-        idPrefix: idPrefixFor(figure),
+        darkMode,
+        idPrefix,
       })
     : null;
+const still = stillIn('off', idPrefixFor(figure));
+const stillDark = stillIn('force', `${idPrefixFor(figure)}-dark`);
 ---
 
 <figure class="blog-figure not-prose" data-blog-figure={figure.kind}>
@@ -40,7 +44,8 @@ const still =
     {
       still !== null && figure.kind === 'still' ? (
         <div role="img" aria-label={figure.alt} class="blog-figure-still" style={`max-width: ${figure.width}px`}>
-          <Fragment set:html={still} />
+          <div data-theme-still="light" set:html={still} />
+          <div data-theme-still="dark" set:html={stillDark} />
         </div>
       ) : (
         live && Live && <Live figure={live} />

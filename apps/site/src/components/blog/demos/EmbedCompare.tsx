@@ -1,42 +1,55 @@
 /**
- * The embed-compare figure's island: the same chart in two frames side by
- * side, at a page width the reader sets with a slider. The left frame is a
- * fixed-height iframe, its height measured once from the chart's first draw at
- * 480 px wide; at any other width the chart inside takes the height it needs
- * and the frame crops it or leaves a gap. The right frame is an iframe the
- * host page resizes to the chart's height at each width. Both are containers
- * standing in for real iframes (the chart draws straight into them), and the
- * figure says so. Before hydration, and without JavaScript, both frames are
- * build-time stills at 480 px.
+ * The embed-compare figure's island: the same chart in two frames, one above
+ * the other, at a page width the reader sets by dragging the frames' right edge
+ * (a slider, so the keyboard moves it too). The first frame is a fixed-height
+ * iframe, its height measured once from the chart's first draw at 720 px wide,
+ * the middle of the range; at any other width the chart inside takes the height
+ * it needs, so a narrower page crops the bottom of the chart and a wider one
+ * leaves empty space under it. The second frame is an iframe the host page
+ * resizes to the chart's height at each width. Both are containers standing in
+ * for real iframes (the chart draws straight into them), and the figure says
+ * so. Before hydration, and without JavaScript, both frames are build-time
+ * stills at 720 px.
  */
 import {
   type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { StillNote, useHydrated, useLiveChart } from '../../../demo';
-import { type StudioProject, specFor } from '../../../lib/studio-demo';
 import {
+  COARSE_POINTER_QUERY,
+  StillNote,
+  useHydrated,
+  useLiveChart,
+  useMediaQuery,
+} from '../../../demo';
+import { type StudioProject, specFor } from '../../../lib/studio-demo';
+import { useStageWidth } from '../../landing/publish/stage-width';
+import {
+  clamp,
+  EDGE_PX,
   fitSentence,
   frameFit,
-  MAX_WIDTH_PX,
   MEASURED_WIDTH_PX,
   MIN_WIDTH_PX,
-  STEP_PX,
+  widestPage,
+  widthAfterKey,
 } from './embed-compare';
 import './blog-figure.css';
 
 export type EmbedCompareProps = {
   project: StudioProject;
-  /** The two frames as they look at 480 px, drawn at build time: one block that holds both, shown until the live charts draw. */
+  /** The two frames as they look at 720 px, drawn at build time: one block that holds both, shown until the live charts draw. */
   children?: ReactNode;
 };
 
 /** A no-break space: holds the sentence's line, so the frames do not move when a sentence arrives. */
-const NO_SENTENCE = ' ';
+const NO_SENTENCE = ' ';
 
 /** The drawn height of the SVG in `host`, rounded; 0 before a draw. */
 function drawnHeight(host: HTMLElement | null): number {
@@ -46,86 +59,124 @@ function drawnHeight(host: HTMLElement | null): number {
 /** The island. */
 export function EmbedCompare({ project, children }: EmbedCompareProps) {
   const hydrated = useHydrated();
-  const [width, setWidth] = useState(MEASURED_WIDTH_PX);
-  const [fixedHeight, setFixedHeight] = useState<number | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const available = useStageWidth(stage);
+  const edgePx = useMediaQuery(COARSE_POINTER_QUERY, false) ? EDGE_PX.coarse : EDGE_PX.fine;
+  const widest = widestPage(available, edgePx);
+  const [chosen, setChosen] = useState(MEASURED_WIDTH_PX);
+  // A column narrower than the range holds the page at the widest that fits.
+  const width = Math.min(chosen, widest);
+  const [fixed, setFixed] = useState<{ height: number; measuredAt: number } | null>(null);
   const [naturalHeight, setNaturalHeight] = useState(0);
   const [resizedHeight, setResizedHeight] = useState(0);
   const fixedHost = useRef<HTMLDivElement>(null);
   const resizedHost = useRef<HTMLDivElement>(null);
+  const dragStart = useRef<{ width: number; x: number } | null>(null);
+  const drawnAt = useRef(width);
+  drawnAt.current = width;
   // Kept by identity until the width changes: a new spec on every render would redraw on every render.
   const spec = useMemo(
     () => (hydrated ? specFor(project, { width }) : null),
     [hydrated, project, width],
   );
   const options = { label: 'embed compare', waitForEntrance: false };
-  const fixed = useLiveChart(fixedHost, spec, options);
-  const resized = useLiveChart(resizedHost, spec, options);
+  const fixedChart = useLiveChart(fixedHost, spec, options);
+  const resizedChart = useLiveChart(resizedHost, spec, options);
 
-  // The fixed frame's height is set once, from the chart's first draw at the measured width.
+  // The fixed frame's height is set once, from the chart's first draw.
   useLayoutEffect(() => {
-    if (fixed.draws === 0) return;
+    if (fixedChart.draws === 0) return;
     const height = drawnHeight(fixedHost.current);
     setNaturalHeight(height);
-    setFixedHeight((before) => before ?? height);
-  }, [fixed.draws]);
+    setFixed((before) => before ?? { height, measuredAt: drawnAt.current });
+  }, [fixedChart.draws]);
   useLayoutEffect(() => {
-    if (resized.draws > 0) setResizedHeight(drawnHeight(resizedHost.current));
-  }, [resized.draws]);
+    if (resizedChart.draws > 0) setResizedHeight(drawnHeight(resizedHost.current));
+  }, [resizedChart.draws]);
 
-  const showStills = !hydrated || fixed.state !== 'drawn' || resized.state !== 'drawn';
-  const failed = fixed.state === 'failed' || resized.state === 'failed';
+  const showStills = !hydrated || fixedChart.state !== 'drawn' || resizedChart.state !== 'drawn';
+  const failed = fixedChart.state === 'failed' || resizedChart.state === 'failed';
   const frameWidth = { '--blog-compare-width': `${width}px` } as CSSProperties;
-  const fit = fixedHeight === null ? null : frameFit(naturalHeight, fixedHeight);
+  const fit = fixed === null ? null : frameFit(naturalHeight, fixed.height);
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragStart.current = { width, x: event.clientX };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current;
+    if (start)
+      setChosen(clamp(Math.round(start.width + event.clientX - start.x), MIN_WIDTH_PX, widest));
+  };
+  const onPointerUp = () => {
+    dragStart.current = null;
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next = widthAfterKey(event.key, event.shiftKey, width, widest);
+    if (next === null) return;
+    event.preventDefault();
+    setChosen(next);
+  };
+
   return (
     <div className="blog-compare" style={frameWidth}>
       {hydrated && !failed ? (
-        <label className="blog-compare-slider">
-          <span>Page width</span>
-          <input
-            type="range"
-            min={MIN_WIDTH_PX}
-            max={MAX_WIDTH_PX}
-            step={STEP_PX}
-            value={width}
-            onChange={(event) => setWidth(Number(event.target.value))}
-          />
-          <output className="blog-compare-readout">{`${width} px`}</output>
-        </label>
+        <output className="blog-compare-readout">{`Page width, ${width} px`}</output>
       ) : null}
       {showStills ? <div className="blog-compare-stills">{children}</div> : null}
-      <div className="blog-compare-frames" data-pending={showStills ? '' : undefined}>
-        <section className="blog-compare-side" aria-label="Fixed-height iframe">
-          <h4 className="blog-compare-label">Fixed-height iframe</h4>
-          <p className="blog-compare-note">
-            {fixedHeight === null
-              ? `Height set once, at ${MEASURED_WIDTH_PX} px wide.`
-              : `Height set once, at ${MEASURED_WIDTH_PX} px wide: ${fixedHeight} px.`}
-          </p>
-          <fieldset
-            className="blog-compare-frame"
-            aria-label={`Frame, ${width} px wide`}
-            style={fixedHeight === null || showStills ? undefined : { height: `${fixedHeight}px` }}
-          >
-            <div ref={fixedHost} className="blog-compare-host" />
-          </fieldset>
-          <output className="blog-compare-note">
-            {fit && !showStills ? fitSentence(fit) : NO_SENTENCE}
-          </output>
-        </section>
-        <section className="blog-compare-side" aria-label="Iframe resized by the host page">
-          <h4 className="blog-compare-label">Iframe resized by the host page</h4>
-          <p className="blog-compare-note">
-            {resizedHeight > 0 && !showStills
-              ? `Height follows the chart: ${resizedHeight} px.`
-              : 'Height follows the chart.'}
-          </p>
-          <fieldset className="blog-compare-frame" aria-label={`Frame, ${width} px wide`}>
-            <div ref={resizedHost} className="blog-compare-host" />
-          </fieldset>
-          <p className="blog-compare-note" aria-hidden="true">
-            {NO_SENTENCE}
-          </p>
-        </section>
+      <div ref={stage} className="blog-compare-stage" data-pending={showStills ? '' : undefined}>
+        <div className="blog-compare-sizer">
+          <div className="blog-compare-frames">
+            <section className="blog-compare-side" aria-label="Fixed-height iframe">
+              <h4 className="blog-compare-label">Fixed-height iframe</h4>
+              <p className="blog-compare-note">
+                {fixed === null
+                  ? `Height set once, at ${MEASURED_WIDTH_PX} px wide.`
+                  : `Height set once, at ${fixed.measuredAt} px wide: ${fixed.height} px.`}
+              </p>
+              <fieldset
+                className="blog-compare-frame"
+                aria-label={`Frame, ${width} px wide`}
+                style={fixed === null || showStills ? undefined : { height: `${fixed.height}px` }}
+              >
+                <div ref={fixedHost} className="blog-compare-host" />
+              </fieldset>
+              <output className="blog-compare-note">
+                {fit && !showStills ? fitSentence(fit) : NO_SENTENCE}
+              </output>
+            </section>
+            <section className="blog-compare-side" aria-label="Iframe resized by the host page">
+              <h4 className="blog-compare-label">Iframe resized by the host page</h4>
+              <p className="blog-compare-note">
+                {resizedHeight > 0 && !showStills
+                  ? `Height follows the chart: ${resizedHeight} px.`
+                  : 'Height follows the chart.'}
+              </p>
+              <fieldset className="blog-compare-frame" aria-label={`Frame, ${width} px wide`}>
+                <div ref={resizedHost} className="blog-compare-host" />
+              </fieldset>
+            </section>
+          </div>
+          {hydrated && !failed ? (
+            <div
+              role="slider"
+              tabIndex={0}
+              className="blog-compare-edge"
+              aria-label="Page width"
+              aria-orientation="horizontal"
+              aria-valuemin={MIN_WIDTH_PX}
+              aria-valuemax={widest}
+              aria-valuenow={width}
+              aria-valuetext={`${width} px`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onKeyDown={onKeyDown}
+            />
+          ) : null}
+        </div>
       </div>
       <StillNote failed={failed} />
     </div>

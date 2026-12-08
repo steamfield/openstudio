@@ -72,6 +72,23 @@ export const columnSpec = {
 export const TALL_HEIGHT = 1000;
 export const tallBarSpec = { ...barSpec, height: TALL_HEIGHT } as VizSpec;
 
+export const EMBED_FOOTER =
+  'Revenue is as reported, in nominal dollars, for each company’s own fiscal year, and is not adjusted for inflation.';
+export const EMBED_TITLE = 'Six companies kept growing, and each of them did it in its own way';
+
+/** The 2024 bars with a long title, subtitle, source and footer that wrap onto more lines as the chart narrows, and chrome that grows the chart. */
+export const embedSpec = {
+  ...barSpec,
+  chromeLayout: 'grow',
+  watermark: false,
+  chrome: {
+    title: EMBED_TITLE,
+    subtitle: 'Annual revenue in 2024, $ billions, for the six companies in the sample',
+    source: 'Made up',
+    footer: EMBED_FOOTER,
+  },
+} as VizSpec;
+
 export const RANGE_COLORS = ['#d62728', '#ff7f0e', '#1f77b4', '#2ca02c', '#9467bd', '#8c564b'];
 
 /** The column chart with its series colors named in the spec, as a post that picks its own colors does. */

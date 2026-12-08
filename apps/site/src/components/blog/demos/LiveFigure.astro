@@ -9,7 +9,8 @@
  * Props: `figure`, any `BlogFigure` except `still`.
  */
 import '@opendata-ai/openchart-vanilla/styles.css';
-import { staticSvg } from '../../../lib/studio-demo';
+import type { StaticSvgOptions } from '../../../lib/studio-demo';
+import { measuredSvg } from '../../../lib/studio-export';
 import { EmbedCompare } from './EmbedCompare';
 import { MEASURED_WIDTH_PX } from './embed-compare';
 import type { BlogFigure } from './figure-types';
@@ -59,21 +60,29 @@ const prefix = idPrefixFor(figure);
 {figure.kind === 'width' && <WidthFigure project={figureProject(figure.spec)} idPrefix={prefix} />}
 {
   figure.kind === 'embed-compare' &&
-    (() => {
+    (async () => {
       const project = figureProject(figure.spec);
-      const still = (suffix: string) =>
-        staticSvg(project, { width: MEASURED_WIDTH_PX, idPrefix: `${prefix}-${suffix}` });
+      // 'grow' lays the chrome out as the live chart does; a static drawing with no height is a fixed 420 px.
+      const still = async (suffix: string) => {
+        const options: StaticSvgOptions = {
+          width: MEASURED_WIDTH_PX,
+          chromeLayout: 'grow',
+          idPrefix: `${prefix}-${suffix}`,
+        };
+        return measuredSvg(project, options);
+      };
+      const [fixedSvg, resizedSvg] = [await still('fixed'), await still('resized')];
       return (
         <EmbedCompare client:visible project={project}>
           <div data-still="fixed">
             <h4 class="blog-compare-label">Fixed-height iframe</h4>
             <p class="blog-compare-note">{`Height set once, at ${MEASURED_WIDTH_PX} px wide.`}</p>
-            <div class="blog-compare-frame" set:html={still('fixed')} />
+            <div class="blog-compare-frame" set:html={fixedSvg} />
           </div>
           <div data-still="resized">
             <h4 class="blog-compare-label">Iframe resized by the host page</h4>
             <p class="blog-compare-note">Height follows the chart.</p>
-            <div class="blog-compare-frame" set:html={still('resized')} />
+            <div class="blog-compare-frame" set:html={resizedSvg} />
           </div>
         </EmbedCompare>
       );
