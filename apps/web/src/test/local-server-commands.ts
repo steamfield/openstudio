@@ -1,7 +1,9 @@
 /** Node commands and per-server HTTP routing for real local and accounts browser fixtures. */
 import { lstat, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ServerTag } from '@openstudio/library/location';
+import type { ThemeMeta, ThemeRecord } from '@openstudio/library/theme-types';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
@@ -15,6 +17,13 @@ import {
   useAccountLink,
 } from './local-server-process';
 import { setLocalWritesBlocked } from './local-write-permissions';
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    accountsThemes(key: string): Promise<{ themes: ThemeRecord[]; defaultId: string | null }>;
+    accountsPutTheme(key: string, theme: StudioTheme): Promise<ThemeMeta>;
+  }
+}
 
 const servers = new Map<string, LocalServer>();
 const routes = new Map<string, LocalServer>();
@@ -91,6 +100,17 @@ function serverFor(token: string): LocalServer {
   return server;
 }
 
+/** Finds Ada's active helper session for direct server requests.
+ * @throws Error when Ada has not signed in.
+ */
+function adminSession(key: string): AccountSession {
+  const server = serverFor(key);
+  const email = server.accounts?.admin.email;
+  const session = email && sessions.get(key)?.get(email)?.at(-1);
+  if (!session) throw new Error('Sign Ada in before accessing accounts themes.');
+  return session;
+}
+
 async function filePath(server: LocalServer, path: string) {
   const file = resolve(server.folder, path);
   const inside = relative(server.folder, file);
@@ -143,6 +163,45 @@ export const localServerCommands = {
     const page: { charts: ChartMeta[]; misnamed: string[] } = await response.json();
     return page;
   }) satisfies BrowserCommand<[string]>,
+  accountsThemes: (async (_, key: string) => {
+    const server = serverFor(key);
+    const session = adminSession(key);
+    const responses = await Promise.all(
+      ['/themes', '/theme-default'].map((path) =>
+        fetch(`${server.origin}/_studio/v1${path}`, { headers: { cookie: session.cookie } }),
+      ),
+    );
+    for (const response of responses)
+      if (!response.ok)
+        throw new Error(`Themes returned ${response.status}: ${await response.text()}`);
+    const page: { themes: ThemeRecord[] } = await responses[0].json();
+    const defaults: { id: string | null } = await responses[1].json();
+    return { themes: page.themes, defaultId: defaults.id };
+  }) satisfies BrowserCommand<[string]>,
+  accountsPutTheme: (async (_, key: string, theme: StudioTheme) => {
+    const server = serverFor(key);
+    const session = adminSession(key);
+    const headers = { cookie: session.cookie, 'X-OpenStudio-Token': session.csrf };
+    const url = `${server.origin}/_studio/v1/themes/${encodeURIComponent(theme.id)}`;
+    const previous = await fetch(url, { headers });
+    if (!previous.ok && previous.status !== 404)
+      throw new Error(`Theme returned ${previous.status}: ${await previous.text()}`);
+    const record: ThemeRecord | null = previous.ok ? await previous.json() : null;
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        ...headers,
+        origin: server.origin,
+        'Content-Type': 'application/json',
+        ...(record ? { 'If-Match': `"${record.meta.revision}"` } : { 'If-None-Match': '*' }),
+      },
+      body: JSON.stringify({ body: JSON.stringify(theme), updatedAt: Date.now() }),
+    });
+    if (!response.ok)
+      throw new Error(`Theme write returned ${response.status}: ${await response.text()}`);
+    const meta: ThemeMeta = await response.json();
+    return meta;
+  }) satisfies BrowserCommand<[string, StudioTheme]>,
   localMcp: (async (_, token: string, name: string, args: Record<string, unknown>) => {
     const server = serverFor(token);
     const response = await fetch(`${server.origin}/mcp`, {
