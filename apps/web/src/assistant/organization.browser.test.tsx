@@ -1,5 +1,5 @@
 /** Exercises the member's workspace assistant through the real accounts server and provider adapters. */
-import type { OrganizationAssistant } from '@openstudio/assistant/proxy-wire';
+import type { OrganizationAssistant, OrganizationModel } from '@openstudio/assistant/proxy-wire';
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { newProject } from '@openstudio/core/project';
@@ -18,6 +18,7 @@ import { accountsServer } from '../test/local-server';
 import { enableAssistant, json, OPENROUTER_KEY, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey, keepKey, keyLines } from './keys/vault';
+import { writeModelChoice } from './model-choice';
 import {
   createOrganizationTransport,
   readOrganization,
@@ -34,6 +35,7 @@ const LIMIT = "You've used this week's assistant budget. It resets Monday 00:00 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
   await forgetKey('custom');
+  await forgetKey('anthropic');
   vi.restoreAllMocks();
 });
 
@@ -490,6 +492,122 @@ it('switches the proxy client when the chosen model belongs to Anthropic', async
     .toBeVisible();
 });
 
+it('keeps the remembered own-key model after choosing another workspace provider', async () => {
+  const models: OrganizationModel[] = [
+    {
+      provider: 'anthropic',
+      id: 'claude-sonnet-5-5',
+      label: 'Workspace Claude',
+      pricing: { input: 3, output: 15 },
+      contextLength: 200000,
+    },
+    {
+      provider: 'openai',
+      id: 'gpt-6.1-sol',
+      label: 'Workspace GPT',
+      pricing: { input: 1, output: 2 },
+      contextLength: 200000,
+    },
+  ];
+  const { studio, server, ada } = await setup({ models });
+  await server.provider.queue('/api.anthropic.com/v1/models', {
+    status: 200,
+    json: { data: [], has_more: false, first_id: null, last_id: null },
+  });
+  expect(
+    (
+      await ada.request(
+        '/admin/assistant/keys/anthropic',
+        json('PUT', { key: `sk-ant-${'b'.repeat(64)}` }),
+      )
+    ).status,
+  ).toBe(200);
+  await server.provider.queue('/api.openai.com/v1/models', { status: 200, json: { data: [] } });
+  expect(
+    (
+      await ada.request(
+        '/admin/assistant/keys/openai',
+        json('PUT', { key: `sk-${'b'.repeat(48)}` }),
+      )
+    ).status,
+  ).toBe(200);
+  writeModelChoice('anthropic', 'claude-opus-5-5');
+  const real = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    String(input).startsWith('https://api.anthropic.com/')
+      ? Promise.resolve(
+          Response.json({
+            data: [{ id: 'claude-opus-5-5', display_name: 'Own Claude', created_at: '2026-01-01' }],
+            has_more: false,
+            first_id: null,
+            last_id: null,
+          }),
+        )
+      : real(input, init),
+  );
+  await open(studio);
+  await studio.getByRole('button', { name: 'Model: Workspace Claude', exact: true }).click();
+  await studio.getByRole('option', { name: /Workspace GPT/ }).click();
+  await changeProvider(studio);
+  await studio.getByRole('button', { name: 'Paste a key', exact: true }).click();
+  await studio.getByRole('button', { name: 'OpenRouter Provider', exact: true }).click();
+  await studio.getByRole('option', { name: 'Anthropic', exact: true }).click();
+  await studio
+    .getByRole('textbox', { name: 'Anthropic key', exact: true })
+    .fill(`sk-ant-${'c'.repeat(64)}`);
+  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Model: Own Claude', exact: true }))
+    .toBeVisible();
+  const menu = await openProviderMenu(studio);
+  await expect
+    .element(menu)
+    .toHaveTextContent('AnthropicAnthropic key ••••cccc, this tab onlyChange providerForget key');
+});
+
+it('keeps the workspace connection when reopening signed out with a remembered own key', async () => {
+  const server = await accountsServer({ as: 'member', provider: true });
+  await enableAssistant(server);
+  await keepKey('custom', '', {
+    remember: true,
+    baseUrl: 'http://localhost:11434/v1',
+    hostname: location.hostname,
+  });
+  const statuses: number[] = [];
+  const real = globalThis.fetch;
+  const endpoint: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (!String(input).startsWith('http://localhost:11434/')) {
+      const response = await real(input, init);
+      if (String(input).endsWith('/_studio/v1/assistant')) statuses.push(response.status);
+      return response;
+    }
+    endpoint.push(String(input));
+    return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
+  });
+  const studio = await renderStudio();
+  await open(studio);
+  let menu = await openProviderMenu(studio);
+  await expect
+    .element(menu.getByText(`Through ${server.folder}, on this workspace's key.`, { exact: true }))
+    .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await close(studio);
+  await server.signOut(server.accounts.member.email);
+  await open(studio);
+  await expect
+    .element(studio.getByText('Signed out. Sign in again to use the assistant.', { exact: true }))
+    .toBeVisible();
+  menu = await openProviderMenu(studio);
+  await expect
+    .element(menu)
+    .toHaveTextContent(
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
+    );
+  expect(statuses).toEqual([200, 401]);
+  expect(endpoint).toEqual([]);
+});
+
 it('ignores a remembered own key when restoring the workspace connection', async () => {
   const server = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(server);
@@ -635,66 +753,43 @@ it.each([
     await expect.element(panel.getByRole('button', { name, exact: true })).toBeVisible();
 });
 
-it.each([
-  [
-    'missing field',
-    { weekStart: 0, resetsAt: 1, spentUsd: 0, limitUsd: null, inputTokens: 1, outputTokens: 2 },
-  ],
-  [
-    'string number',
-    {
-      weekStart: 0,
-      resetsAt: 1,
-      spentUsd: '0',
-      limitUsd: null,
-      inputTokens: 1,
-      outputTokens: 2,
-      turns: 1,
-    },
-  ],
-])('ignores usage with a %s and logs exactly one warning', async (_kind, body) => {
-  const { studio, server } = await setup();
-  const real = globalThis.fetch;
-  const warnings: unknown[][] = [];
-  vi.spyOn(console, 'warn').mockImplementation((...args) => {
-    warnings.push(args);
-  });
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).endsWith('/me/assistant-usage')
-      ? Promise.resolve(Response.json(body))
-      : real(input, init),
-  );
-  await open(studio);
-  const menu = await openProviderMenu(studio);
-  await expect
-    .element(menu)
-    .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.Change provider`,
-    );
-  expect(warnings).toEqual([['Could not read assistant usage.', { status: 200 }]]);
-});
-
-it('keeps the last usage after a failed refresh and reports no-model policy', async () => {
+it('keeps the last token usage after a signed-out refresh and reports no-model policy', async () => {
   const { server, studio, ada } = await setup();
   await open(studio);
   let menu = await openProviderMenu(studio);
-  await expect.element(menu.getByText('This week: $0.00', { exact: true })).toBeVisible();
+  await expect
+    .element(menu)
+    .toHaveTextContent(
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
+    );
   await studio.userEvent.keyboard('{Escape}');
   const real = globalThis.fetch;
   const warnings: unknown[][] = [];
   vi.spyOn(console, 'warn').mockImplementation((...args) => {
-    warnings.push(args);
+    if (args[0] === 'Could not read assistant usage.') warnings.push(args);
   });
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).endsWith('/me/assistant-usage')
-      ? Promise.resolve(new Response(null, { status: 500 }))
-      : real(input, init),
-  );
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/me/assistant-usage'))
+      await server.signOut(server.accounts.member.email);
+    return real(input, init);
+  });
   await server.provider.queue(CHAT, { frames: textFrames('Hello.', 1, 1) });
   await send(studio);
   menu = await openProviderMenu(studio);
-  await expect.element(menu.getByText('This week: $0.00', { exact: true })).toBeVisible();
-  expect(warnings).toEqual([['Could not read assistant usage.', { status: 500 }]]);
+  await expect
+    .element(menu)
+    .toHaveTextContent(
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.This conversation: $0.000Change provider`,
+    );
+  await expect.poll(() => warnings).toEqual([['Could not read assistant usage.', { status: 401 }]]);
+  expect((await ada.request('/admin/assistant/usage')).body).toEqual(
+    expect.objectContaining({
+      members: expect.arrayContaining([
+        expect.objectContaining({ inputTokens: 1, outputTokens: 1 }),
+      ]),
+    }),
+  );
+  await server.signIn(server.accounts.member.email);
   await studio.userEvent.keyboard('{Escape}');
   await close(studio);
   expect((await ada.request('/admin/assistant/models', json('PUT', { models: [] }))).status).toBe(

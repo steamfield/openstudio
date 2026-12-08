@@ -1,6 +1,6 @@
 /** Pins the shared weekly-budget sentences and compact token boundaries. */
 import { expect, test } from 'vitest';
-import { type MemberUsage, tokenCount, usageLines } from './usage-words';
+import { isUsage, type MemberUsage, tokenCount, usageLines } from './usage-words';
 
 const usage: MemberUsage = {
   weekStart: 0,
@@ -51,4 +51,19 @@ test.each([
   [2000000, '2M'],
 ])('formats %s tokens as %s', (tokens, expected) => {
   expect(tokenCount(tokens)).toBe(expected);
+});
+
+const { limitUsd: _limit, ...missingLimit } = usage;
+const { turns: _turns, ...missingTurns } = usage;
+
+test.each([
+  ['missing limit', missingLimit, false],
+  ['missing turns', missingTurns, false],
+  ['string spend', { ...usage, spentUsd: '0.1' }, false],
+  ['non-finite tokens', { ...usage, inputTokens: Number.POSITIVE_INFINITY }, false],
+  ['null body', null, false],
+  ['valid report', usage, true],
+  ['no weekly limit', { ...usage, limitUsd: null }, true],
+])('checks a member usage body with %s', (_name, body, valid) => {
+  expect(isUsage(body)).toBe(valid);
 });

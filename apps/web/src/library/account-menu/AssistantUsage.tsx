@@ -1,13 +1,13 @@
 /** Reads and displays the signed-in member's weekly workspace assistant usage. */
 import { ForbiddenError, SignedOutError } from '@openstudio/library/errors';
 import { useEffect, useState } from 'react';
-import type { AccountsApi, AssistantUsage as Usage } from '../../accounts/api';
-import { usageLines } from '../../assistant/usage-words';
+import type { AccountsApi } from '../../accounts/api';
+import { type MemberUsage, usageLines } from '../../assistant/usage-words';
 import { Meter } from '../../ui';
 
 /** Omits optional usage while loading, disabled or unavailable, logging unexpected failures once. */
 export function AssistantUsage({ api }: { api: AccountsApi }) {
-  const [usage, setUsage] = useState<Usage>();
+  const [usage, setUsage] = useState<MemberUsage>();
   useEffect(() => {
     let active = true;
     async function read() {
