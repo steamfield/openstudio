@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1 and 2 of 9 tagged (`self-hosted-phase-1`, `self-hosted-phase-2`, 2026-12-08); phase 3 running; boards approved 2026-12-08.
+Progress: phases 1 to 3 of 11 tagged (`self-hosted-phase-1`, `-2`, `-3`, 2026-12-08); phases 6, 7 and 8 running (scaffolds merged, 6a merged); boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -327,6 +327,7 @@ Depends on: phase 2
 Phase 3 scaffold (the accounts test harness; both lanes need it, so it is not a lane):
 
 Scaffold: ab985563
+Tag: self-hosted-phase-3
 
     apps/web/src/test/local-server-process.ts   startLocalServer(devProxy?, { assets?, entry?, accounts?: true }): accounts mode sets OPENSTUDIO_ACCOUNTS=1, a fresh OPENSTUDIO_SECRET and --public-url http://127.0.0.1:<port>, completes setup over HTTP (Ada, admin of "Metro Desk") and adds Bea (member) through an invite; returns `accounts: { admin, member }` credentials (email, password) and `signIn(email)` returning a cookie header
     apps/web/src/test/local-server-commands.ts  browser commands `accountsStart()`, `accountsSignIn(token, email)` (sets the session cookie for the Vite origin through the proxy), `accountsSignOut(token, email)` (ends that member's sessions server-side, as removal or expiry would), `accountsCharts(token)`; the Vite proxy for `/_studio` (and `/sign-in`) rewrites Host and Origin to the server's public origin for accounts servers
@@ -336,7 +337,7 @@ Scaffold: ab985563
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | running | foreman/rfc12-3a | signed-out browser tests pass |
+| a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | merged | foreman/rfc12-3a | signed-out browser tests pass |
 | b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | merged | foreman/rfc12-3b | the accounts Playwright spec passes |
 
 #### Lane a brief
