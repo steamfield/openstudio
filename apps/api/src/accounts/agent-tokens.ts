@@ -2,6 +2,7 @@
  * Named agent tokens for `/mcp`. A token is shown once at creation, stored only as its SHA-256,
  * may expire, and records when it was last used.
  */
+import { createHash } from 'node:crypto';
 import type { SqlDatabase } from '../db/sqlite';
 import type { LinkClock } from './links';
 import type { Member } from './types';
@@ -26,29 +27,75 @@ export class AgentTokenNameError extends Error {
 /**
  * Creates a token, returned once as `os_` and 43 base64url characters (256 random bits).
  * @throws {AgentTokenNameError} When the name is empty or over 60 characters after trimming.
+ * @throws Storage errors or errors from the injected clock.
  */
 export function createAgentToken(
-  _db: SqlDatabase,
-  _token: { userId: string; name: string; expiresAt: number | null },
-  _clock: LinkClock,
+  db: SqlDatabase,
+  token: { userId: string; name: string; expiresAt: number | null },
+  clock: LinkClock,
 ): { token: string; info: AgentTokenInfo } {
-  throw new Error('not implemented');
+  const name = token.name.trim();
+  if (name.length === 0 || name.length > 60) throw new AgentTokenNameError();
+  const bearer = `os_${Buffer.from(clock.randomBytes(32)).toString('base64url')}`;
+  const info: AgentTokenInfo = {
+    id: Buffer.from(clock.randomBytes(16)).toString('hex'),
+    name,
+    createdAt: clock.now(),
+    lastUsedAt: null,
+    expiresAt: token.expiresAt,
+  };
+  db.prepare(
+    'INSERT INTO "agent_token" ("id", "userId", "name", "tokenHash", "createdAt", "expiresAt") VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(
+    info.id,
+    token.userId,
+    name,
+    createHash('sha256').update(bearer).digest('hex'),
+    info.createdAt,
+    info.expiresAt,
+  );
+  return { token: bearer, info };
 }
 
-/** A member's tokens, newest first. */
-export function listAgentTokens(_db: SqlDatabase, _userId: string): AgentTokenInfo[] {
-  throw new Error('not implemented');
+/**
+ * Lists a member's tokens without hashes, newest first.
+ * @throws Storage errors.
+ */
+export function listAgentTokens(db: SqlDatabase, userId: string): AgentTokenInfo[] {
+  return db
+    .prepare<AgentTokenInfo>(
+      'SELECT "id", "name", "createdAt", "lastUsedAt", "expiresAt" FROM "agent_token" WHERE "userId" = ? ORDER BY "createdAt" DESC',
+    )
+    .all(userId);
 }
 
-/** Deletes one of the member's tokens. Returns false when they have none with this id. */
-export function revokeAgentToken(_db: SqlDatabase, _userId: string, _id: string): boolean {
-  throw new Error('not implemented');
+/**
+ * Deletes one of the member's tokens, returning false when they have none with this id.
+ * @throws Storage errors.
+ */
+export function revokeAgentToken(db: SqlDatabase, userId: string, id: string): boolean {
+  return (
+    db.prepare('DELETE FROM "agent_token" WHERE "userId" = ? AND "id" = ?').run(userId, id)
+      .changes > 0
+  );
 }
 
 /**
  * The member a bearer token belongs to, or null when it is unknown, expired or malformed.
  * Records the use, at most once a minute per token.
+ * @throws Storage errors.
  */
-export function resolveAgentToken(_db: SqlDatabase, _token: string, _now: number): Member | null {
-  throw new Error('not implemented');
+export function resolveAgentToken(db: SqlDatabase, token: string, now: number): Member | null {
+  if (token.length !== 46 || !/^os_[A-Za-z0-9_-]+$/.test(token)) return null;
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const member = db
+    .prepare<Member>(
+      'SELECT "user"."id", "user"."name", "user"."email", "user"."role" FROM "agent_token" JOIN "user" ON "user"."id" = "agent_token"."userId" WHERE "tokenHash" = ? AND ("expiresAt" IS NULL OR "expiresAt" > ?)',
+    )
+    .get(tokenHash, now);
+  if (!member) return null;
+  db.prepare(
+    'UPDATE "agent_token" SET "lastUsedAt" = ? WHERE "tokenHash" = ? AND ("lastUsedAt" IS NULL OR "lastUsedAt" <= ?)',
+  ).run(now, tokenHash, now - 60_000);
+  return member;
 }
