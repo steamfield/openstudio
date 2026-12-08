@@ -16,9 +16,8 @@ export function accountPages(deps: AccountsDeps) {
     c.header('Cache-Control', 'no-store');
     c.header('Referrer-Policy', 'same-origin');
     if (c.req.method === 'POST') {
-      const allowed = deps.backoff.formPosted(clientAddress(c, deps.site));
       if (!sameOrigin(c, deps)) return c.body(null, 403);
-      if (!allowed) return limitedPage(c, deps);
+      if (!deps.backoff.formPosted(clientAddress(c, deps.site))) return limitedPage(c, deps);
     }
     return next();
   };

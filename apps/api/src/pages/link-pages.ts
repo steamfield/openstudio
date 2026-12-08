@@ -9,6 +9,7 @@ import {
   readLink,
   releaseLink,
 } from '../accounts/links';
+import { revokeAccess } from '../accounts/revoke';
 import { workspaceName } from '../accounts/setup';
 import type { Role } from '../accounts/types';
 import {
@@ -18,6 +19,7 @@ import {
   MemberNotFoundError,
   setPassword,
 } from '../accounts/users';
+import { inTransaction } from '../db/sqlite';
 import { type Fields, passwordSignIn } from './credentials';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 
@@ -116,7 +118,7 @@ function livePage(
 }
 
 /** Validates before consuming, then creates the invited member or changes the reset password.
- * @throws Authentication, hashing and database errors after releasing a consumed link on failure.
+ * @throws Authentication, hashing and database errors; failed account writes release the link.
  */
 export async function postLink(
   c: Context,
@@ -145,7 +147,7 @@ export async function postLink(
 }
 
 /** Recovers a consumed link on a failed account write and propagates unexpected failures.
- * @throws Authentication, hashing and database errors that prevent the account write or sign-in.
+ * @throws Authentication, hashing and database errors that prevent the write, revocation or sign-in.
  */
 async function finishLink(
   c: Context,
@@ -168,10 +170,6 @@ async function finishLink(
         current.userId,
         values.password ?? '',
       );
-      return await passwordSignIn(c, deps, {
-        email: current.email,
-        password: values.password ?? '',
-      });
     }
   } catch (error) {
     releaseLink(deps.db, consumed.id);
@@ -183,6 +181,10 @@ async function finishLink(
       return livePage(c, deps, { kind, code, current }, { values, issue: error, status: 400 });
     }
     throw error;
+  }
+  if (kind === 'reset') {
+    inTransaction(deps.db, () => revokeAccess(deps.db, current.userId));
+    deps.sessions.accessChanged(current.userId);
   }
   return passwordSignIn(c, deps, { email: current.email, password: values.password ?? '' });
 }

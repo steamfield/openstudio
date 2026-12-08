@@ -1,5 +1,6 @@
 /** Password sign-in pages, delays, redirect validation and session termination. */
 import { expect, test } from 'bun:test';
+import { runInNewContext } from 'node:vm';
 import { PASSWORD } from '../helpers/accounts';
 import { expectPage, expectSignedIn, pages, signInHtml } from './fixtures';
 
@@ -101,5 +102,34 @@ test('control characters in next redirect to the library without a header error'
   const f = await pages();
   for (const next of ['#/a\r\nLocation: https://evil.example', '#/a\u0000b']) {
     await expectSignedIn(f, await f.post('/sign-in', { ...values, next }), '/', member);
+  }
+});
+
+test('a failed sign-in preserves the chart hash when the POST response has no hash', async () => {
+  const f = await pages();
+  const next = '#/charts/abc';
+  const response = await f.post('/sign-in', { ...values, password: 'wrong', next });
+  const html = await response.clone().text();
+  await expectPage(
+    response,
+    401,
+    signInHtml({
+      values: { ...values, next },
+      message: 'Wrong email or password. Check both and try again.',
+    }),
+  );
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((match) => match[1])
+    .join('\n');
+  for (const hash of ['', '#/charts/another']) {
+    const field = { value: next };
+    runInNewContext(script, { document: { getElementById: () => field }, location: { hash } });
+    expect(field).toEqual({ value: hash || next });
+    await expectSignedIn(
+      f,
+      await f.post('/sign-in', { ...values, next: field.value }),
+      `/${hash || next}`,
+      member,
+    );
   }
 });

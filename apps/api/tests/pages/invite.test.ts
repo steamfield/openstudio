@@ -1,7 +1,7 @@
 /** Invite pages preserve links on reads and failed writes, and grant only the invited identity. */
 import { expect, test } from 'bun:test';
 import { createInvite, INVITE_MS, readLink } from '../../src/accounts/links';
-import { renameMember } from '../../src/accounts/users';
+import { listMembers, renameMember } from '../../src/accounts/users';
 import { PASSWORD } from '../helpers/accounts';
 import { expectPage, expectSignedIn, inviteHtml, pages, unusableHtml } from './fixtures';
 
@@ -153,4 +153,35 @@ test('an unexpected invite write failure releases the link and reaches the error
     email: 'dana@example.org',
     role: 'member',
   });
+});
+
+test('concurrent posts of one invite accept exactly one member and consume the code', async () => {
+  const f = await invitation();
+  const responses = await Promise.all([
+    f.post(f.path, { name: 'Dana', password: PASSWORD }),
+    f.post(f.path, { name: 'Dana', password: PASSWORD }),
+  ]);
+  expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([303, 410]);
+  for (const response of responses) {
+    if (response.status === 303) {
+      await expectSignedIn(f, response, '/', {
+        name: 'Dana',
+        email: 'dana@example.org',
+        role: 'member',
+      });
+    } else {
+      await expectPage(response, 410, unusableHtml('invite'));
+    }
+  }
+  expect(listMembers(f.deps.db).filter((member) => member.email === 'dana@example.org')).toEqual([
+    {
+      id: expect.any(String),
+      name: 'Dana',
+      email: 'dana@example.org',
+      role: 'member',
+      createdAt: expect.any(Number),
+      lastActiveAt: expect.any(Number),
+    },
+  ]);
+  expect(readLink(f.deps.db, 'invite', f.code, f.deps.clock.now())).toBeNull();
 });

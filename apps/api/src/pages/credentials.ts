@@ -27,7 +27,7 @@ export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}
   const { values = {}, issue, status = 200 } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
   return document(c, deps, `Sign in to ${workspace}`, {
-    content: `${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>document.getElementById('next').value = location.hash;</script>`,
+    content: `${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>if (location.hash) document.getElementById('next').value = location.hash;</script>`,
     status,
   });
 }

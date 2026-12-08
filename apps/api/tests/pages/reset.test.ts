@@ -1,7 +1,8 @@
 /** Reset pages validate before consumption and recover failed password writes. */
 import { expect, test } from 'bun:test';
+import { createAgentToken, resolveAgentToken } from '../../src/accounts/agent-tokens';
 import { createReset, RESET_MS, readLink } from '../../src/accounts/links';
-import { PASSWORD } from '../helpers/accounts';
+import { PASSWORD, signIn } from '../helpers/accounts';
 import { expectPage, expectSignedIn, pages, resetHtml, unusableHtml } from './fixtures';
 
 const NEW_PASSWORD = 'a replacement password';
@@ -83,4 +84,51 @@ test('a failed reset write releases the consumed link and propagates the storage
     email: 'ada@example.org',
     role: 'admin',
   });
+});
+
+test('a reset stays consumed when signing in fails after the password changed', async () => {
+  const f = await reset();
+  f.deps.db.run(
+    `CREATE TRIGGER refuse_session BEFORE INSERT ON "session" BEGIN SELECT RAISE(ABORT, 'private session storage failure'); END`,
+  );
+  f.app.onError((_error, c) => c.text('Could not complete the request.', 500));
+  const response = await f.post(f.path, { password: NEW_PASSWORD });
+  expect([response.status, response.headers.get('set-cookie'), await response.text()]).toEqual([
+    500,
+    null,
+    'Could not complete the request.',
+  ]);
+  expect(readLink(f.deps.db, 'reset', f.code, f.deps.clock.now())).toBeNull();
+  await expectPage(await f.get(f.path), 410, unusableHtml('reset'));
+  f.deps.db.run('DROP TRIGGER refuse_session');
+  await expectSignedIn(
+    f,
+    await f.post('/sign-in', { email: 'ada@example.org', password: NEW_PASSWORD }),
+    '/',
+    { name: 'Ada', email: 'ada@example.org', role: 'admin' },
+  );
+});
+
+test('a reset revokes sessions and agent tokens created after the reset link', async () => {
+  const f = await reset();
+  const intruder = await signIn(f.deps, 'ada@example.org');
+  const issued = createAgentToken(
+    f.deps.db,
+    { userId: intruder.member.id, name: 'Old-password access', expiresAt: null },
+    f.deps.clock,
+  );
+  expect(resolveAgentToken(f.deps.db, issued.token, f.deps.clock.now())).toEqual(intruder.member);
+  expect((await f.deps.sessions.resolve(new Headers({ cookie: intruder.cookie })))?.member).toEqual(
+    intruder.member,
+  );
+  const cookie = await expectSignedIn(f, await f.post(f.path, { password: NEW_PASSWORD }), '/', {
+    name: 'Ada',
+    email: 'ada@example.org',
+    role: 'admin',
+  });
+  expect({
+    session: await f.deps.sessions.resolve(new Headers({ cookie: intruder.cookie })),
+    agent: resolveAgentToken(f.deps.db, issued.token, f.deps.clock.now()),
+  }).toEqual({ session: null, agent: null });
+  expect((await f.deps.sessions.resolve(new Headers({ cookie })))?.member).toEqual(intruder.member);
 });

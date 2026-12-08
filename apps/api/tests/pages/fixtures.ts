@@ -131,7 +131,7 @@ export function signInHtml(state: ExpectedState = {}) {
   const values = state.values ?? {};
   return html(
     `Sign in to ${state.workspace ?? 'Metro Desk'}`,
-    `${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>document.getElementById('next').value = location.hash;</script>`,
+    `${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><button type="submit">Sign in</button></form><p>Forgot your password? Ask an admin for a reset link.</p><script>if (location.hash) document.getElementById('next').value = location.hash;</script>`,
     state.host,
   );
 }

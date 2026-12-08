@@ -172,13 +172,18 @@ test('file-valued form fields are treated as empty text', async () => {
   );
 });
 
-test('foreign form posts count toward the address budget before the origin refusal', async () => {
+test('foreign form posts do not spend the same-origin address budget', async () => {
   const f = await pages();
   const statuses = [];
   for (let i = 0; i < 30; i++)
     statuses.push((await f.post('/setup', {}, { origin: 'https://evil.example' })).status);
   expect(statuses).toEqual(Array.from({ length: 30 }, () => 403));
-  await expectPage(await f.post('/sign-in'), 429, signInHtml({ message: NETWORK }));
+  const response = await f.post('/setup');
+  expect([response.status, response.headers.get('location'), await response.text()]).toEqual([
+    303,
+    '/sign-in',
+    '',
+  ]);
 });
 
 test('account page middleware leaves sibling routes outside the form budget', async () => {
