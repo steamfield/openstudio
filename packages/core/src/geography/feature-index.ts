@@ -9,9 +9,13 @@ import type { FeatureIndex } from './types';
 type Geo = GeoMapSpec['geo'];
 type Properties = Record<string, unknown>;
 
-/** One feature as the index reads it: its id and the properties enrich wrote, if any. */
+/**
+ * One feature as the index reads it: the id rows are keyed to, the feature's own id when it has
+ * one, and the properties enrich wrote, if any.
+ */
 interface FeatureRecord {
   id: string;
+  featureId: string | undefined;
   properties: Properties;
 }
 
@@ -72,30 +76,45 @@ function geoJsonFeatures(features: Properties): unknown[] {
   return features.type === 'Feature' ? [features] : [];
 }
 
+/**
+ * The id OpenChart joins a row's key to: `properties[idField]` (else the feature id) for a custom
+ * id field, the feature id for `'id'`. GeoJSON alone may carry its id as `properties.id`.
+ */
+function joinIdOf(
+  item: Properties,
+  properties: Properties,
+  idField: string,
+  geoJson: boolean,
+): string | undefined {
+  if (idField !== DEFAULT_ID_FIELD) return textOf(properties[idField]) ?? textOf(item.id);
+  return textOf(item.id) ?? (geoJson ? textOf(properties.id) : undefined);
+}
+
 /** Every feature with an id, in topology order, keeping the first of any repeated id. */
 function featureRecords(geo: Geo): FeatureRecord[] {
   const { features } = geo;
   if (!isPlainObject(features)) return [];
   const idField = geo.idField ?? DEFAULT_ID_FIELD;
-  const items =
-    features.type === 'Topology'
-      ? topologyGeometries(features, geo.objectKey)
-      : geoJsonFeatures(features);
+  const geoJson = features.type !== 'Topology';
+  const items = geoJson ? geoJsonFeatures(features) : topologyGeometries(features, geo.objectKey);
   const seen = new Set<string>();
   return items.flatMap((item) => {
     if (!isPlainObject(item)) return [];
     const properties = isPlainObject(item.properties) ? item.properties : {};
-    const id = textOf(item.id) ?? textOf(properties[idField]);
+    const id = joinIdOf(item, properties, idField, geoJson);
     if (id === undefined || seen.has(id)) return [];
     seen.add(id);
-    return [{ id, properties }];
+    return [{ id, featureId: textOf(item.id), properties }];
   });
 }
 
-/** The codes a feature answers to: enriched codes, plus its id and id field for bare boundaries. */
-function codesOf({ id, properties }: FeatureRecord, idField: string): string[] {
-  const fallback = textOf(properties[idField]);
-  return [...textsOf(properties.codes), id, ...(fallback === undefined ? [] : [fallback])];
+/**
+ * The codes a feature answers to: enriched codes, plus its join id, its own id and its id field,
+ * so boundaries that were never enriched still match by id.
+ */
+function codesOf({ id, featureId, properties }: FeatureRecord, idField: string): string[] {
+  const fallbacks = [featureId, textOf(properties[idField])];
+  return [...textsOf(properties.codes), id, ...fallbacks.filter((code) => code !== undefined)];
 }
 
 function addTerm(terms: Map<string, number[]>, term: string, position: number): void {

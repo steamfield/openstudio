@@ -1,9 +1,12 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { profileColumns } from '../chart-types/assign';
+import { ProjectFormatError } from '../errors';
 import { prepareSpec } from '../prepare-spec';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
-import type { GeographyMatch } from './types';
+import { shippedData } from '../shipped-data';
+import { type GeographyMatch, REGION_KEY_FIELD } from './types';
 
 /** A hand-written topology whose features carry the enriched properties the matcher reads. */
 const statesGeo: GeoMapSpec['geo'] = {
@@ -50,14 +53,21 @@ const keepNoted: RecipeStep = {
   conditions: [{ column: 'Note', op: 'equals', value: 'keep' }],
 };
 
-/** A map matched on `State`, prepared with `recipe`. `Region id` is prepared, so no `sourceKey`. */
-function preparedMap(match: GeographyMatch, recipe: RecipeStep[]): StudioProject {
+/**
+ * A map matched on `State`, prepared with `recipe` and keyed on `key`. `newProject` copies the
+ * key into `sourceKey`, which the fixture clears as the scaffold's map fixtures do.
+ */
+function preparedMap(
+  match: GeographyMatch,
+  recipe: RecipeStep[],
+  key = REGION_KEY_FIELD,
+): StudioProject {
   const project = newProject({
     type: 'map',
     geo: statesGeo,
     data: sourceRows,
     encoding: {
-      key: { field: 'Region id', type: 'nominal' },
+      key: { field: key, type: 'nominal' },
       color: { field: 'Rate', type: 'quantitative' },
     },
   });
@@ -106,4 +116,39 @@ it('matches the last good rows again from the current settings while a step is b
     { State: 'California', Rate: 9, 'Region id': '06' },
     { State: 'Texsa', Rate: 5, 'Region id': '48' },
   ]);
+});
+
+it('writes no Region id for a matched map keyed on another column, so nothing offers it', () => {
+  const project = preparedMap({ columns: ['State'] }, [], 'State');
+  expect(project.spec.data).toEqual(sourceRows);
+  const shipped = shippedData({
+    ...project,
+    published: { columns: 'chart', getTheData: ['State', 'Rate', REGION_KEY_FIELD] },
+  });
+  expect(shipped.offerableColumns).toEqual(['State', 'Rate', 'Note']);
+  expect(shipped.getTheData?.columns).toEqual(['State', 'Rate']);
+  expect(shipped.regionKeys).toBeUndefined();
+  expect(profileColumns(project.spec)).toEqual({
+    columns: [
+      { field: 'State', type: 'text' },
+      { field: 'Rate', type: 'number' },
+      { field: 'Note', type: 'text' },
+    ],
+    numbers: 1,
+    texts: 2,
+    dates: 0,
+  });
+});
+
+it('refuses a derive step that writes Region id on a matched map', () => {
+  const project = preparedMap({ columns: ['State'] }, []);
+  const writesRegionId: RecipeStep = {
+    id: 'writes-region-id',
+    owner: 'data',
+    kind: 'derive',
+    transform: { calculate: { op: '+', field: 'Rate', field2: 'Rate' }, as: REGION_KEY_FIELD },
+  };
+  expect(() => prepareSpec(project, [writesRegionId])).toThrow(
+    new ProjectFormatError('Rename the Region id column before matching places.'),
+  );
 });

@@ -9,11 +9,12 @@ import {
   resolveMarkType,
   type TableSpec,
 } from '@opendata-ai/openchart-core';
+import { keyedOnRegions } from './geography/prepare';
 import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
 import { transformReads, transformWrites } from './recipe/transforms';
-import { mapOf, type SupportedSpec } from './spec-kind';
+import type { SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
 export interface ShippedData {
@@ -176,8 +177,7 @@ function keyColumn(spec: SupportedSpec): string | undefined {
  * else. The keys come from `spec.data`, the same filtered rows that ship.
  */
 function regionKeysOf(spec: SupportedSpec): (string | null)[] | undefined {
-  const map = mapOf(spec);
-  if (map?.encoding.key?.field !== REGION_KEY_FIELD) return undefined;
+  if (!keyedOnRegions(spec)) return undefined;
   return spec.data.map((row) => {
     const key = row[REGION_KEY_FIELD];
     return typeof key === 'string' ? key : null;

@@ -2,8 +2,9 @@
 
 import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { CompositionError, encodingFields, fieldChannel } from '../composition';
+import { keyedOnRegions } from '../geography/prepare';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { chartOf, type SupportedSpec, tableOf } from '../spec-kind';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from './types';
 
 /** The data and document settings kept by every chart build, with compose's responsive defaults. */
@@ -76,7 +77,7 @@ export function groupChannel(spec: SupportedSpec, field: string): EncodingChanne
 
 /** `Region id` when `spec` is a map keyed on it, the column the matcher writes. */
 function regionKeyOf(spec: SupportedSpec): string | undefined {
-  return mapOf(spec)?.encoding.key?.field === REGION_KEY_FIELD ? REGION_KEY_FIELD : undefined;
+  return keyedOnRegions(spec) ? REGION_KEY_FIELD : undefined;
 }
 
 /**

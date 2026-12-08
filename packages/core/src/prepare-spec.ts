@@ -6,7 +6,7 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
-import { withRegionKeys } from './geography/prepare';
+import { keyedOnRegions, withRegionKeys } from './geography/prepare';
 import { type GeographyMatch, REGION_KEY_FIELD } from './geography/types';
 import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
@@ -61,9 +61,12 @@ function preparedIdentity(
   return spec.type === 'table' ? spec.rowKey : undefined;
 }
 
-/** The match settings of a map that matches its places, or undefined for anything else. */
-function regionMatch(project: StudioProjectV2): GeographyMatch | undefined {
-  return mapOf(project.spec) ? project.geography?.match : undefined;
+/**
+ * The match settings when the project's map is keyed on `Region id` and matches its places, the
+ * one case its rows get the column; undefined for anything else.
+ */
+function regionKeyMatch(project: StudioProjectV2): GeographyMatch | undefined {
+  return keyedOnRegions(project.spec) ? project.geography?.match : undefined;
 }
 
 /**
@@ -80,10 +83,10 @@ function checkRegionKeyIsFree(project: StudioProjectV2, recipe: readonly RecipeS
     throw new ProjectFormatError('Rename the Region id column before matching places.');
 }
 
-/** `rows` with each row's matched feature id when the project is a matched map, else `rows`. */
+/** `rows` with each row's matched feature id when `regionKeyMatch` holds, else `rows`. */
 function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
   const map = mapOf(project.spec);
-  const match = map && project.geography?.match;
+  const match = regionKeyMatch(project);
   return map && match ? withRegionKeys(rows, match, map.geo) : rows;
 }
 
@@ -178,7 +181,8 @@ function checkHiddenDeriveReads(project: StudioProjectV2, recipe: readonly Recip
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   checkHiddenDeriveReads(project, recipe);
   checkStepOrder(recipe);
-  if (regionMatch(project)) checkRegionKeyIsFree(project, recipe);
+  // A matched map refuses the column even while keyed elsewhere, since it may be keyed on it next.
+  if (mapOf(project.spec) && project.geography?.match) checkRegionKeyIsFree(project, recipe);
   const { final } = proposedRecipeShape(project, recipe);
   if (brokenSteps(project.source, recipe).length)
     return { ...project.spec, data: regionKeyedRows(project, lastGoodRows(project, recipe)) };
@@ -200,7 +204,7 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
   // A matched map's key column is written after the recipe, so the visualization may read it.
   const available = new Set([
     ...[...final.columns].filter((column) => !hidden.has(column)),
-    ...(regionMatch(project) ? [REGION_KEY_FIELD] : []),
+    ...(regionKeyMatch(project) ? [REGION_KEY_FIELD] : []),
   ]);
   const spec = withPreparedRows(
     project,

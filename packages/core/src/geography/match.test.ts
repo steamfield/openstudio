@@ -413,7 +413,7 @@ describe('featureIndex', () => {
     expect(index.lookup('texas')).toEqual(['48']);
   });
 
-  it('falls back to the feature id and the idField property when features were never enriched', () => {
+  it('keys unenriched features by their idField property, as OpenChart joins them, and finds them by either id', () => {
     const bare = featureIndex({
       features: {
         type: 'Topology',
@@ -438,8 +438,28 @@ describe('featureIndex', () => {
       objectKey: 'places',
       idField: 'code',
     });
-    expect(bare.lookup('06')).toEqual(['06']);
-    expect(bare.lookup('6')).toEqual(['06']);
-    expect(bare.lookup('tex')).toEqual(['48']);
+    expect(bare.lookup('06')).toEqual(['CAL']);
+    expect(bare.lookup('6')).toEqual(['CAL']);
+    expect(bare.lookup('tex')).toEqual(['TEX']);
+  });
+
+  it('keys an enriched set with a custom idField by that property', () => {
+    const byName = featureIndex({
+      ...geoOf([
+        { id: '06', name: 'California', codes: ['06', 'CA'] },
+        { id: '48', name: 'Texas', codes: ['48', 'TX'] },
+      ]),
+      idField: 'name',
+    });
+    expect(keysOf(['TX', 'california', '6', 'Atlantis'], byName)).toEqual([
+      'Texas',
+      'California',
+      'California',
+      null,
+    ]);
+    expect(byName.features).toEqual([
+      { id: 'California', name: 'California' },
+      { id: 'Texas', name: 'Texas' },
+    ]);
   });
 });
