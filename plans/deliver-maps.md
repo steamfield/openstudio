@@ -142,7 +142,7 @@ Test cases (written by test lanes from this list; `[x]` names the implementation
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | running | deliver/maps-1a | reference tests pass |
+| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | merged | deliver/maps-1a | reference tests pass |
 | b | M | packages/core/src/geography/feature-index.ts, packages/core/src/geography/match.ts, packages/core/src/geography/prepare.ts, packages/core/src/prepare-spec.ts, packages/core/src/shipped-data.ts, packages/core/src/embed-document.ts, packages/core/src/chart-types/build-base.ts, packages/core/src/geography/match-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts | packages/core/src/geography/match.test.ts, packages/core/src/geography/prepare.test.ts, packages/core/src/geography/shipped-keys.test.ts | opus | running | deliver/maps-1b | match, prepare and shipped-keys tests pass |
 | c | M | packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/enrich.ts, packages/geography/src/names/, packages/geography/test/render-sample.ts, packages/geography/src/load-regressions.test.ts | contracts, /Users/riley/Projects/openchart/docs/maps.md | packages/geography/src/load.test.ts, packages/geography/src/enrich.test.ts | opus | running | deliver/maps-1c | load and enrich tests pass |
 
@@ -382,11 +382,16 @@ Depends on: phase 5
 
 ## Log
 
+- Lane 1/a merged after its lane review (opus): no blocking findings, all five mutations caught. Accepted choices: unknown keys are refused inside `source` and `match` too; `attachGeography` refuses an embedded map, a map naming no geography and a loaded set with no id; an unset `zoom` or `focus` stays unset after attach. One scaffold test fixture was wrong (a default parameter made "no geography" bundled) and was fixed on the landing branch.
+
 - 2026-12-08: boards `MapGeography`, `MapMatch` and `MapColor` drawn with validation states and sent to Riley; phase 4 still waits for the yes. The designer's gaps are in the RFC now: plural fixes, `midpoint-outside-data`, a list input on `map.ignorePlace`, candidate labels, FIPS columns read as numbers, the histogram as a DESIGN.md component.
 - 2026-12-08, user: the boards and the build get validation states that guide the author when the data cannot make a map. Added the RFC's "Data checks" section and phase 2 lane e; the phase 4 and 5 interface lanes render its issues.
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
 ## Follow-ups
+
+- packages/core/src/geography/reference-regressions.test.ts:64-114 repeats two save cases and one attach refusal that reference.test.ts now covers; trim to one case per rule.
+- packages/core/src/geography/attach.ts:31 repeats `bundledId` from reference.ts:94; export it and call it.
 
 - `newProject` over a map spec keyed on `Region id` sets `sourceKey` to `Region id`, a column the source lacks. Phase 2 lane a's choose path must not leave that `sourceKey`, with a test.
 - The broken-step path (`lastGoodRows`) writing keys has no scaffold test; lane 1/b covers it in its regressions file.
