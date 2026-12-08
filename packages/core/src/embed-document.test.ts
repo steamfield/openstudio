@@ -86,10 +86,28 @@ it('refuses an explicit policy that omits a drawn column and names that column',
   ).toEqual(projected);
 });
 
+const countriesTopology = {
+  type: 'Topology',
+  objects: {
+    countries: {
+      type: 'GeometryCollection',
+      geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+    },
+  },
+  arcs: [
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 0],
+    ],
+  ],
+} as const;
+
 const pointMap: GeoMapSpec = {
   type: 'map',
   geo: {
-    features: { type: 'Topology', objects: {}, arcs: [] },
+    features: structuredClone(countriesTopology),
     objectKey: 'countries',
     idField: 'id',
   },

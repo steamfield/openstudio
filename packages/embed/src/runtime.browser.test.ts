@@ -254,7 +254,26 @@ test('posts the fallback height again after its image loads even when the docume
 test('keeps the fallback and posts its height when a valid map document cannot draw', async () => {
   const { host, script, fallback } = inline({
     ...places,
-    geo: { features: { type: 'Topology', objects: {}, arcs: [] }, objectKey: 'missing' },
+    geo: {
+      features: {
+        type: 'Topology',
+        objects: {
+          countries: {
+            type: 'GeometryCollection',
+            geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+          },
+        },
+        arcs: [
+          [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [0, 0],
+          ],
+        ],
+      },
+      objectKey: 'missing',
+    },
   });
   const parsed = readEmbedDocument(script.textContent ?? '');
   expect(parsed.spec).toEqual(JSON.parse(script.textContent ?? '').spec);

@@ -122,9 +122,31 @@ describe('map join report', () => {
   it('reports why a map did not compile', () => {
     const broken = {
       ...map,
-      geo: { ...map.geo, features: { type: 'Topology', objects: {}, arcs: [] } },
+      geo: {
+        ...map.geo,
+        features: {
+          type: 'Topology',
+          objects: {
+            countries: {
+              type: 'GeometryCollection',
+              geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+            },
+          },
+          arcs: [
+            [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [0, 0],
+            ],
+          ],
+        },
+        objectKey: 'missing',
+      },
     };
     const report = joinReport(broken as GeoMapSpec);
-    expect('error' in report && report.error).toMatch(/geo\.features\.objects is empty/);
+    expect('error' in report && report.error).toBe(
+      'Geographic object "missing" is missing from the topology.',
+    );
   });
 });
