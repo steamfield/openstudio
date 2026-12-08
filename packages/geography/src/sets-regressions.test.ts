@@ -5,7 +5,7 @@ import { matchRegions } from '@openstudio/core/geography/match';
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
-import { GEOGRAPHIES } from './catalog';
+import { subsetArcs } from './arc-subset';
 import { loadGeography } from './load';
 import { US_STATES_ATLAS_ORDER, WORLD_ATLAS_ORDER } from './names/atlas-order';
 import { US_COUNTY_ROWS } from './names/us-counties';
@@ -13,8 +13,9 @@ import { loadNamesIndex } from './names-index';
 
 /**
  * Cases the counties, Europe and names-index tests leave open: the generated tables against the
- * atlas files they were written from, every catalog set loading, the county kinds those tests do
- * not name, the ids given to the world's idless countries, and the counties' state-line layer.
+ * atlas files they were written from, the county kinds those tests do
+ * not name, the ids given to the world's idless countries, and the topologies cut down to the arcs
+ * their objects use.
  */
 
 const require = createRequire(import.meta.url);
@@ -53,17 +54,6 @@ describe('generated names tables', () => {
 
     expect(WORLD_ATLAS_ORDER).toEqual(world.map(({ id, name }) => id ?? given[name]));
     expect(US_STATES_ATLAS_ORDER).toEqual(states.map(({ id }) => id));
-  });
-});
-
-describe('the catalog', () => {
-  it('marks every set available, and each loads under its own id', async () => {
-    const loaded = await Promise.all(GEOGRAPHIES.map((entry) => loadGeography(entry.id)));
-
-    expect(GEOGRAPHIES.filter((entry) => !entry.available).map((entry) => entry.id)).toEqual([]);
-    expect(loaded.map(({ id, name, keyParts }) => ({ id, name, keyParts }))).toEqual(
-      GEOGRAPHIES.map(({ id, name, keyParts }) => ({ id, name, keyParts })),
-    );
   });
 });
 
@@ -170,5 +160,62 @@ describe("the counties' state lines", () => {
     expect(Object.keys(lines.objects)).toEqual(['states']);
     expect(lines.arcs.length).toBeLessThan(atlas.arcs.length);
     expect(layer?.minZoom).toBe(1);
+  });
+});
+
+/** The serialized Europe topology is about 174 KB; with the whole world's arcs it was about 725 KB. */
+const EUROPE_TOPOLOGY_BYTES = 200_000;
+
+/** Sample world countries: Italy and Norway are multi-polygons, the rest share borders. */
+const SAMPLE_COUNTRY_IDS = ['380', '578', '756', '040', '276', '250'];
+
+/** Every arc index a geometry object references, a reversed one read as its arc. */
+function referencedArcs(object: unknown, into = new Set<number>()): Set<number> {
+  if (typeof object === 'number') into.add(object < 0 ? ~object : object);
+  else if (Array.isArray(object)) for (const inner of object) referencedArcs(inner, into);
+  else if (object && typeof object === 'object') {
+    const { arcs, geometries } = object as { arcs?: unknown; geometries?: unknown };
+    referencedArcs(arcs, into);
+    referencedArcs(geometries, into);
+  }
+  return into;
+}
+
+describe('subsetArcs', () => {
+  it('decodes every kept country exactly as the full atlas does', () => {
+    const world = readAtlas('world-atlas/countries-50m.json');
+    const countries = world.objects.countries as GeometryCollection;
+    const sample = countries.geometries.filter((geometry) =>
+      SAMPLE_COUNTRY_IDS.includes(String(geometry.id)),
+    );
+    const cut: Topology = {
+      ...world,
+      objects: { sample: { type: 'GeometryCollection', geometries: sample } },
+    };
+
+    const subset = subsetArcs(cut, ['sample']);
+
+    // Guards the sample: it must hold reversed arcs and multi-polygons.
+    expect(sample.map((geometry) => geometry.type)).toContain('MultiPolygon');
+    expect(
+      JSON.stringify(sample.map((geometry) => ('arcs' in geometry ? geometry.arcs : []))),
+    ).toMatch(/-\d/);
+    expect(feature(subset, subset.objects.sample as never)).toEqual(
+      feature(world, cut.objects.sample as never),
+    );
+    expect(subset.arcs.length).toBe(referencedArcs(sample).size);
+    expect(subset.transform).toEqual(world.transform);
+  });
+});
+
+describe('the Europe topology', () => {
+  it('holds exactly the arcs its countries and fit object use, under 200 KB serialized', async () => {
+    const topology = (await loadGeography('europe-countries')).geo.features as Topology;
+
+    expect(Object.keys(topology.objects).sort()).toEqual(['countries', 'countriesWithoutRussia']);
+    expect(referencedArcs(Object.values(topology.objects))).toEqual(
+      new Set(topology.arcs.map((_, index) => index)),
+    );
+    expect(JSON.stringify(topology).length).toBeLessThan(EUROPE_TOPOLOGY_BYTES);
   });
 });

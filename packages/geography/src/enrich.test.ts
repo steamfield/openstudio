@@ -166,10 +166,14 @@ describe('names tables', () => {
     });
   });
 
-  it('world names and the world-atlas countries differ in no id', () => {
-    expect(
-      idDifferences(readAtlas('world-atlas/countries-50m.json'), 'countries', WORLD_NAMES),
-    ).toEqual({ atlasWithoutRow: [], rowWithoutAtlas: [] });
+  it('world names and the loaded world countries, assigned ids included, differ in no id', async () => {
+    const loaded = (await loadGeography('world-countries')).geo.features as Topology;
+
+    expect(featuresIn(loaded, 'countries').filter((item) => item.id === undefined)).toEqual([]);
+    expect(idDifferences(loaded, 'countries', WORLD_NAMES)).toEqual({
+      atlasWithoutRow: [],
+      rowWithoutAtlas: [],
+    });
   });
 
   it.each<BundledGeographyId>([

@@ -11,8 +11,6 @@ export interface GeographyEntry {
   license: string;
   /** How many place columns a row needs to name one region: 2 for a county and its state. */
   keyParts: 1 | 2;
-  /** Whether `loadGeography` can load it in this version. */
-  available: boolean;
 }
 
 const NATURAL_EARTH = 'Natural Earth 1:50m, via world-atlas';
@@ -26,7 +24,6 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: NATURAL_EARTH,
     license: 'Public domain',
     keyParts: 1,
-    available: true,
   },
   {
     id: 'us-states',
@@ -34,7 +31,6 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: US_CENSUS,
     license: 'Public domain',
     keyParts: 1,
-    available: true,
   },
   {
     id: 'us-counties',
@@ -42,7 +38,6 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: US_CENSUS,
     license: 'Public domain',
     keyParts: 2,
-    available: true,
   },
   {
     id: 'europe-countries',
@@ -50,6 +45,5 @@ export const GEOGRAPHIES: readonly GeographyEntry[] = [
     source: NATURAL_EARTH,
     license: 'Public domain',
     keyParts: 1,
-    available: true,
   },
 ];

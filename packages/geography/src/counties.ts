@@ -11,12 +11,10 @@ import type {
   Properties,
   Topology,
 } from 'topojson-specification';
+import { subsetArcs } from './arc-subset';
 import { enrich, type RegionNames } from './enrich';
 
 type Collection = GeometryCollection<Properties>;
-
-/** An arc reference list at any depth: a LineString's, a Polygon's rings or a MultiPolygon's. */
-type ArcReferences = number | ArcReferences[];
 
 const COUNTIES = 'counties';
 const STATES = 'states';
@@ -102,10 +100,10 @@ export function countyRegion(fips: string, name: string, states: RegionNames): R
  * The counties' geo settings, ready to draw: `albersUsa` with no inset, `objectKey` on the counties
  * enriched with `countyNames(atlas, states)`, and the atlas's states as a detail layer.
  * Never mutates `atlas`.
- * @throws {TypeError} When `atlas` has no `counties` or `states` GeometryCollection.
+ * @throws {TypeError} When `atlas` has no `counties` GeometryCollection or no `states` object.
  */
 export function countiesGeo(atlas: Topology, states: RegionNames): GeoMapSpec['geo'] {
-  const stateLines = topologyOf(atlas, STATES);
+  const stateLines = subsetArcs(atlas, [STATES]);
   return {
     objectKey: COUNTIES,
     projection: 'albersUsa',
@@ -127,43 +125,6 @@ function countySuffix(fips: string): string | undefined {
   if (state === ALASKA) return ALASKA_SUFFIXES[fips] ?? 'Borough';
   if (INDEPENDENT_CITY_STATES.has(state) && Number(fips.slice(2)) >= FIRST_CITY_CODE) return 'city';
   return SUFFIX_BY_STATE[state] ?? 'County';
-}
-
-/**
- * A topology holding only `atlas`'s object `key` and the arcs it uses, so a detail layer does not
- * carry every county's arcs a second time.
- * @throws {TypeError} When `atlas` has no such GeometryCollection.
- */
-function topologyOf(atlas: Topology, key: string): Topology {
-  const object = collectionAt(atlas, key);
-  const arcs: Topology['arcs'] = [];
-  const renumbered = new Map<number, number>();
-  const renumber = (reference: number): number => {
-    const original = reference < 0 ? ~reference : reference;
-    let next = renumbered.get(original);
-    if (next === undefined) {
-      next = arcs.length;
-      renumbered.set(original, next);
-      arcs.push(atlas.arcs[original] ?? []);
-    }
-    return reference < 0 ? ~next : next;
-  };
-  const geometries = object.geometries.map((geometry) =>
-    'arcs' in geometry
-      ? ({ ...geometry, arcs: renumberedArcs(geometry.arcs, renumber) } as GeometryObject)
-      : geometry,
-  );
-  const transform = atlas.transform === undefined ? {} : { transform: atlas.transform };
-  return { type: 'Topology', ...transform, arcs, objects: { [key]: { ...object, geometries } } };
-}
-
-/** `references` with every arc index passed through `renumber`, a negative one as reversed. */
-function renumberedArcs(
-  references: ArcReferences,
-  renumber: (reference: number) => number,
-): ArcReferences {
-  if (typeof references === 'number') return renumber(references);
-  return references.map((inner) => renumberedArcs(inner, renumber));
 }
 
 /**

@@ -11,6 +11,7 @@ import type {
   Properties,
   Topology,
 } from 'topojson-specification';
+import { subsetArcs } from './arc-subset';
 import { enrich, type RegionNames } from './enrich';
 import { EUROPE_COUNTRY_IDS, RUSSIA_ID } from './names/europe';
 
@@ -29,7 +30,8 @@ const FIT_OBJECT = 'countriesWithoutRussia';
 
 /**
  * Europe's geo settings, ready to draw: `conicEqualArea`, `objectKey` on the European countries
- * enriched from `names`, and `fitObjectKey` on an object of the same countries without Russia.
+ * enriched from `names`, and `fitObjectKey` on an object of the same countries without Russia,
+ * in a topology holding only the arcs those countries use.
  * Russia is drawn whole and runs off the frame's east edge. A country's polygons that lie wholly
  * outside the Europe bounds are dropped, never the country. Expects the world's idless countries
  * to carry their assigned ids already, as `load.ts` gives them. Never mutates `world`.
@@ -44,10 +46,11 @@ export function europeGeo(world: Topology, names: RegionNames): GeoMapSpec['geo'
     type: 'GeometryCollection',
     geometries: european.filter((geometry) => String(geometry.id) !== RUSSIA_ID),
   };
-  const europe: Topology = {
+  const cut: Topology = {
     ...world,
     objects: { [COUNTRIES]: { ...countries, geometries: european }, [FIT_OBJECT]: fit },
   };
+  const europe = subsetArcs(cut, [COUNTRIES, FIT_OBJECT]);
   return {
     objectKey: COUNTRIES,
     fitObjectKey: FIT_OBJECT,
