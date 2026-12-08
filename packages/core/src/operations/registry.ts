@@ -6,6 +6,7 @@ import { columnOperations } from './columns';
 import { dataOperations } from './data';
 import { documentOperations } from './document';
 import { layoutOperations } from './layout';
+import { mapOperations } from './map';
 import { publishOperations } from './publish';
 import { recipeDeriveOperations } from './recipe-derive';
 import { recipeFilterOperations } from './recipe-filter';
@@ -54,6 +55,7 @@ const AREA_OPERATIONS = [
   refineMarkOperations,
   refineAxisScaleOperations,
   refineTableMapOperations,
+  mapOperations,
   tableColumnLayoutOperations,
   tableSettingsOperations,
   tableColumnOrderOperations,

@@ -9,7 +9,7 @@ import {
   resolveMarkType,
   type TableSpec,
 } from '@opendata-ai/openchart-core';
-import { keyedOnRegions } from './geography/prepare';
+import { keyedOnRegions } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';

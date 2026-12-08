@@ -2,7 +2,7 @@
 
 import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { CompositionError, encodingFields, fieldChannel } from '../composition';
-import { keyedOnRegions } from '../geography/prepare';
+import { keyedOnRegions } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { chartOf, type SupportedSpec, tableOf } from '../spec-kind';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from './types';

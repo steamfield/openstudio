@@ -1,6 +1,7 @@
 /** Contracts for gallery metadata, column assignments and chart shapes. */
 
 import type { FieldType } from '../document';
+import type { LoadedGeography } from '../geography/types';
 import type { OperationName } from '../operations/types';
 import type { SupportedSpec } from '../spec-kind';
 
@@ -92,15 +93,28 @@ export type RefineSection =
   | 'sorting'
   | 'legend';
 
+/**
+ * What a build may need beyond the spec and the assigned columns. Only map types read it; every
+ * other type ignores it, and callers that build no map leave it out.
+ */
+export interface BuildContext {
+  /**
+   * The boundaries a map type is built on, already loaded. Its `id` is the chosen bundled set,
+   * and undefined for an uploaded one.
+   */
+  geography?: LoadedGeography;
+}
+
 /** The behavior each chart family's module implements. */
 export interface ChartTypeBehavior {
   /** The reason a profile cannot make this type, or undefined when it fits. */
   fits(profile: ColumnProfile): string | undefined;
   /**
-   * Builds this type using the spec's data and settings and the assigned columns.
+   * Builds this type using the spec's data and settings, the assigned columns and, for a map
+   * type, the loaded geography in `context`.
    * @throws {CompositionError} When the assignment cannot build this type.
    */
-  build(spec: SupportedSpec, assignment: ColumnAssignment): SupportedSpec;
+  build(spec: SupportedSpec, assignment: ColumnAssignment, context?: BuildContext): SupportedSpec;
 }
 
 /** A gallery type's static metadata, readable by family modules; none of this is saved. */

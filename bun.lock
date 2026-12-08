@@ -121,6 +121,7 @@
         "@openstudio/assistant": "workspace:*",
         "@openstudio/core": "workspace:*",
         "@openstudio/fonts": "workspace:*",
+        "@openstudio/geography": "workspace:*",
         "@openstudio/library": "workspace:*",
         "@openstudio/mount": "workspace:*",
         "d3-dsv": "catalog:",
