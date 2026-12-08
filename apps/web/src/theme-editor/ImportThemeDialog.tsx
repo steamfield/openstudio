@@ -1,6 +1,8 @@
+/** Coordinates the theme import choices and storage refusals. */
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import { served } from '@openstudio/library/location';
 import { useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { useChartStore } from '../app/StoreProvider';
@@ -19,6 +21,7 @@ import {
 } from '../themes/theme-library';
 import { Button, Dialog, Dropzone, Notice } from '../ui';
 
+/** Controls the theme import dialog and reports imported themes. */
 export interface ImportThemeDialogProps {
   isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
@@ -26,6 +29,7 @@ export interface ImportThemeDialogProps {
   onImported(theme: StudioTheme): void;
 }
 
+/** Imports a theme after resolving any existing theme with the same id. */
 export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportThemeDialogProps) {
   const { themes, store, location } = useChartStore();
   const [fileName, setFileName] = useState('');
@@ -93,10 +97,9 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
   function storeFailure() {
     return {
       title: 'Could not import the theme',
-      message:
-        location.kind === 'folder'
-          ? 'OpenStudio could not complete the request. Try again, or reload the page.'
-          : 'Chart storage is not working. Reload the page and try again.',
+      message: served(location)
+        ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+        : 'Chart storage is not working. Reload the page and try again.',
     };
   }
   async function save(choice: 'add' | 'replace' | 'copy') {

@@ -4,6 +4,7 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { newChartMeta } from '@openstudio/library/chart-record';
 import { StaleWriteError } from '@openstudio/library/errors';
+import { served } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
@@ -101,7 +102,7 @@ export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
     (deps.openStore ?? openStore)(undefined, options),
     (deps.openThemeStore ?? openThemeStore)(undefined, options),
   ]);
-  if (opened.location.kind === 'folder') return { ...opened, ...themes, migrationProblem: null };
+  if (served(opened.location)) return { ...opened, ...themes, migrationProblem: null };
   const now = deps.now?.() ?? Date.now();
   const storage = startupStorage(deps.storage);
   const temporary = opened.unavailableReason !== null;

@@ -1,5 +1,6 @@
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import {
   type AssistantRecord,
   AssistantRecordError,
@@ -7,6 +8,7 @@ import {
 } from './assistant-record';
 import {
   ChartNotFoundError,
+  SignedOutError,
   StoreFolderChangedError,
   StoreStoppedError,
   StoreUnavailableError,
@@ -20,7 +22,40 @@ export interface StoreToken {
   refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
 }
 
-/** Creates a token-authenticated store over the local server's chart resources. */
+/**
+ * Classifies access refusals before the request decides whether to refresh its credential.
+ * @throws SignedOutError when the session ended.
+ * @throws ForbiddenError when the member cannot perform the action.
+ * @throws StoreUnavailableError when a refusal cannot be read or has a malformed message.
+ */
+async function checkAccess(response: Response): Promise<void> {
+  if (response.status === 401) throw new SignedOutError('Signed out. Sign in again to save.');
+  if (response.status !== 403) return;
+  let body: unknown;
+  try {
+    const text = await response.text();
+    try {
+      body = JSON.parse(text);
+    } catch (cause) {
+      // Empty and non-JSON refusals retain the shared-token CSRF meaning.
+      if (cause instanceof SyntaxError) return;
+      throw cause;
+    }
+  } catch (cause) {
+    throw new StoreUnavailableError(
+      'OpenStudio could not read the response. Try again, or reload the page.',
+      { cause },
+    );
+  }
+  if (isPlainObject(body) && isPlainObject(body.error) && body.error.code === 'forbidden')
+    throw errorFor(403, body);
+}
+
+/**
+ * Creates a token-authenticated store over the served chart resources.
+ * @throws TypeError when the base URL is invalid.
+ * Store methods reject with typed access, storage and format refusals from the server.
+ */
 export function createHttpStore(
   base: string,
   options: {
@@ -49,6 +84,7 @@ export function createHttpStore(
       }
     };
     let attempt = await run();
+    await checkAccess(attempt.response);
     if (attempt.response.status === 403) {
       let refreshed: string | null;
       try {
@@ -65,6 +101,7 @@ export function createHttpStore(
           'OpenStudio could not reconnect. Reload the page and try again.',
         );
       attempt = await run();
+      await checkAccess(attempt.response);
     }
     const { response } = attempt;
     if (!response.ok) {

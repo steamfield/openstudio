@@ -1,4 +1,6 @@
+/** Coordinates the chart and theme stores for the application. */
 import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
+import { served } from '@openstudio/library/location';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { startEventsStream } from '../charts/events-stream';
@@ -55,7 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (library?.location.kind !== 'folder' || !library.token) return;
+    if (!library || !served(library.location) || !library.token) return;
     return startEventsStream({
       location: library.location,
       token: library.token,
@@ -89,7 +91,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The active library store, its location, and any reason for falling back to memory. */
+/**
+ * Returns the active library, its location and any reason for falling back to memory.
+ * @throws Error when called outside the store provider.
+ */
 export function useChartStore(): LibraryStore {
   const library = useContext(StoreContext);
   if (!library) throw new Error('The library needs a StoreProvider.');

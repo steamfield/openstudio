@@ -1,8 +1,24 @@
+/** Supplies library and editor messages for each chart storage location. */
 import type { StoreLocation } from '@openstudio/library/location';
 import type { AgentChange } from './library-events';
 
+function folderProblems(names: string[]) {
+  return {
+    title:
+      names.length === 1
+        ? '1 file in charts was not opened'
+        : `${names.length} files in charts were not opened`,
+    body:
+      names.length === 1
+        ? 'Rename it to letters, digits and dashes.'
+        : 'Rename them to letters, digits and dashes.',
+    names: [...names],
+  };
+}
+
 /** Copy shared by the library and editor, keyed on where charts live. */
 export function storeWords(location: StoreLocation) {
+  if (location.kind === 'server') return serverWords(location.host);
   const folder = location.kind === 'folder';
   return {
     stored: folder
@@ -46,23 +62,40 @@ export function storeWords(location: StoreLocation) {
       title: 'OpenStudio on this computer stopped',
       body: 'Start it again; your edits are kept in this tab.',
     },
-    folderProblems: (names: string[]) => ({
-      title:
-        names.length === 1
-          ? '1 file in charts was not opened'
-          : `${names.length} files in charts were not opened`,
-      body:
-        names.length === 1
-          ? 'Rename it to letters, digits and dashes.'
-          : 'Rename them to letters, digits and dashes.',
-      names: [...names],
-    }),
+    folderProblems,
+  };
+}
+
+function serverWords(host: string) {
+  return {
+    stored: `Stored on ${host}.`,
+    notSaved: `Your changes are not saved to ${host}`,
+    full: `${host} is out of disk space`,
+    conflict: 'This chart was changed by someone else.',
+    deleted: `This chart was deleted or moved on ${host}.`,
+    saveFailed: `OpenStudio could not save the chart to ${host}. Try again, or download the project.`,
+    libraryFailed: 'OpenStudio could not complete the request. Try again, or reload the page.',
+    libraryStopped: `${host} is not answering. Try again in a moment.`,
+    libraryFull: `${host} is out of disk space; download a project or delete charts.`,
+    libraryConflict: 'This chart changed on the server. Refresh the list and try again.',
+    libraryMissing: 'This chart is no longer on the server. Refresh the list.',
+    missing: 'That chart is not on the server.',
+    recovery:
+      'Download the saved chart from the server, or start a separate chart from an example.',
+    recoveryMissing: 'No saved chart is available on the server.',
+    dataPrivacy: `Your data stays on ${host}.`,
+    stopped: {
+      title: `${host} is not answering`,
+      body: 'Your edits are kept in this tab and save when it answers.',
+    },
+    folderProblems,
   };
 }
 
 /** The history label shared by outside chart reloads. */
 export const OUTSIDE_EDIT_UNDO = 'change made outside the editor';
 
+/** Names the outside change recorded in editor history. */
 export function outsideEditLabel(change?: AgentChange): string {
   if (!change?.changes.length) return OUTSIDE_EDIT_UNDO;
   const label =
