@@ -6,7 +6,7 @@ import { parseProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
-import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import { ChartNotFoundError, ForbiddenError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartStore, PutOptions } from '@openstudio/library/types';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
@@ -59,7 +59,7 @@ const put = createRoute({
   path: '/charts/{id}',
   operationId: 'putChart',
   description:
-    'If-Match: "<revision>" checks a revision; If-None-Match: * requires a new chart. Internally, If-Match: * means an unconditional write, including missing or deleted charts (unlike RFC 9110). Without a precondition, only a missing chart can be created.',
+    'If-Match: "<revision>" checks a revision; If-None-Match: * requires a new chart. Internally, If-Match: * means an unconditional write, including missing or deleted charts (unlike RFC 9110). When revisions are required, an existing chart requires a quoted revision. Without a precondition, only a missing chart can be created.',
   request: {
     params,
     headers: z.object({
@@ -162,6 +162,7 @@ const purge = createRoute({
       content: json(z.object({ purged: z.number() })),
     },
     400: errorResponse('Invalid purge options'),
+    403: errorResponse('Only admins can purge deleted charts'),
     413: errorResponse('Request too large'),
     415: errorResponse('Expected JSON'),
     500: failure[500],
@@ -207,7 +208,7 @@ export type RouteStore = ChartStore &
 /** Builds chart routes with shared parsing, revision checks and error envelopes. */
 export function chartRoutes(
   store: RouteStore,
-  options: { now: () => number },
+  options: { now: () => number; requireRevision?: boolean },
 ): OpenAPIHono<AppEnv> {
   return createRouter()
     .openapi(list, async (c) =>
@@ -255,9 +256,10 @@ export function chartRoutes(
       const none = headers['if-none-match'];
       let expectedRevision = precondition(match, none);
       const previous = await store.getMeta(id);
-      if (match === undefined && none === undefined && previous)
+      const missingPrecondition = match === undefined && none === undefined;
+      if (previous && (missingPrecondition || (options.requireRevision && match === '*')))
         throw new StaleWriteError('Read the chart revision before saving it.', previous);
-      if (match === undefined && none === undefined) expectedRevision = null;
+      if (missingPrecondition) expectedRevision = null;
       if (store.derivesMeta)
         return c.json(await store.put({ meta: { id }, body }, { expectedRevision }), 200);
       const meta = deriveMeta(id, body, previous, options.now());
@@ -277,6 +279,9 @@ export function chartRoutes(
       return c.body(null, 204);
     })
     .openapi(purge, async (c) => {
+      const member = c.get('member');
+      if (member && member.role !== 'admin')
+        throw new ForbiddenError('Only admins can purge deleted charts.');
       const { before, keep } = c.req.valid('json');
       return c.json({ purged: await store.purge(before, { keep }) }, 200);
     });

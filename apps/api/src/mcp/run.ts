@@ -1,3 +1,5 @@
+/** Defines tool dependencies and the shared execution and logging boundary. */
+
 import type { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { MeasureText } from '@openstudio/core/render-report/report';
@@ -6,8 +8,10 @@ import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { thrownFailure } from './results';
 
+/** Event name for a completed or rejected MCP tool call. */
 export const MCP_TOOL_EVENT = 'mcp.tool';
 
+/** Rendering services used by image and report tools. */
 export interface RenderDeps {
   measure: MeasureText;
   fallbackFonts(spec: SupportedSpec): { wanted: string; drawn: string }[];
@@ -19,7 +23,9 @@ export interface RenderDeps {
   svg(spec: SupportedSpec, size: { width: number; height: number }, dark: boolean): string;
 }
 
+/** Dependencies and request state for one member-bound tool call. */
 export interface ToolContext {
+  member: string | null;
   store: RouteStore;
   clientName: string;
   origin: string;
@@ -37,6 +43,7 @@ export interface ToolContext {
   logArgs?: boolean;
 }
 
+/** A registered tool and its public input schema. */
 export interface McpTool {
   name: string;
   description: string;

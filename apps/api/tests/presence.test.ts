@@ -64,21 +64,21 @@ test('an open request targets the visible tab and emits exactly one event', () =
   const presence = createPresence(() => now);
   const events: unknown[] = [];
   const off = presence.events((event) => events.push(event));
-  expect(presence.requestOpen('chart-2')).toBe(false);
+  expect(presence.requestOpen(null, 'chart-2')).toBe(false);
   expect(events).toEqual([]);
-  presence.report('tab-1', 'chart-1', true);
+  presence.report(null, 'tab-1', 'chart-1', true);
   now++;
-  presence.report('tab-2', 'chart-2', true);
-  expect(presence.requestOpen('chart-2')).toBe(true);
+  presence.report(null, 'tab-2', 'chart-2', true);
+  expect(presence.requestOpen(null, 'chart-2')).toBe(true);
   expect(events).toEqual([{ type: 'open', id: 'chart-2', tab: 'tab-2' }]);
-  presence.report('tab-2', 'chart-2', false);
-  expect(presence.requestOpen('chart-3')).toBe(true);
+  presence.report(null, 'tab-2', 'chart-2', false);
+  expect(presence.requestOpen(null, 'chart-3')).toBe(true);
   expect(events).toEqual([
     { type: 'open', id: 'chart-2', tab: 'tab-2' },
     { type: 'open', id: 'chart-3', tab: 'tab-1' },
   ]);
   now += 60_000;
-  expect(presence.requestOpen('chart-4')).toBe(false);
+  expect(presence.requestOpen(null, 'chart-4')).toBe(false);
   expect(events).toEqual([
     { type: 'open', id: 'chart-2', tab: 'tab-2' },
     { type: 'open', id: 'chart-3', tab: 'tab-1' },
