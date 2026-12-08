@@ -29,6 +29,10 @@ export const VISION_OPTIONS: readonly { label: string; type: ColorBlindnessType 
  * sees them, as light and dark pairs so a dark page shows the simulation of its
  * own dark palette. Colors the palette does not own (a highlight set on one
  * mark) are left as authored; `type` null returns `spec` itself.
+ *
+ * A chart that names its series colors itself, in `encoding.color.scale.range`, has no use for the
+ * palette, so that range is simulated too (as one color per series: the page's dark mode adapts
+ * it afterwards, as it does the authored one).
  */
 export function simulatedSpec(spec: SupportedSpec, type: ColorBlindnessType | null): SupportedSpec {
   if (type === null) return spec;
@@ -43,7 +47,7 @@ export function simulatedSpec(spec: SupportedSpec, type: ColorBlindnessType | nu
     typeof spec.theme?.colors === 'object' && !Array.isArray(spec.theme.colors)
       ? spec.theme.colors
       : {};
-  return {
+  const simulated = {
     ...spec,
     theme: {
       ...spec.theme,
@@ -51,6 +55,30 @@ export function simulatedSpec(spec: SupportedSpec, type: ColorBlindnessType | nu
         ...colors,
         categorical: pair('categorical'),
         categoricalFill: pair('categoricalFill'),
+      },
+    },
+  } as SupportedSpec;
+  return withSimulatedRange(simulated, type);
+}
+
+/** `spec` with the colors of its `encoding.color.scale.range`, when it has one, as `type` sees them. */
+function withSimulatedRange(spec: SupportedSpec, type: ColorBlindnessType): SupportedSpec {
+  if ('type' in spec) return spec;
+  const color = spec.encoding?.color;
+  const range = color && 'scale' in color ? color.scale?.range : undefined;
+  if (!color || !('scale' in color) || !color.scale || !Array.isArray(range)) return spec;
+  return {
+    ...spec,
+    encoding: {
+      ...spec.encoding,
+      color: {
+        ...color,
+        scale: {
+          ...color.scale,
+          range: range.map((entry) =>
+            typeof entry === 'string' ? simulateColorBlindness(entry, type) : entry,
+          ),
+        },
       },
     },
   } as SupportedSpec;

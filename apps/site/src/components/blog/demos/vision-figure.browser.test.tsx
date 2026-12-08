@@ -11,7 +11,12 @@ import { render } from 'vitest-browser-react';
 import { sampleProject } from '../../../lib/studio-demo';
 import '../../../styles/global.css';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
-import { COLUMN_TITLE, columnSpec } from '../../../test/blog-figure-specs';
+import {
+  COLUMN_TITLE,
+  columnSpec,
+  RANGE_COLORS,
+  rangeColumnSpec,
+} from '../../../test/blog-figure-specs';
 import { chartSvg } from '../../../test/chart-svg';
 import { VisionFigure } from './VisionFigure';
 
@@ -101,6 +106,28 @@ describe('the vision figure', () => {
 
     await pick('Typical').click();
     await expect.poll(() => columnColors()).toEqual(typical);
+  });
+
+  it('redraws the colors a chart names in its own color scale as each kind of color vision sees them', async () => {
+    preferReducedMotion();
+    await render(
+      <VisionFigure project={sampleProject(rangeColumnSpec)} heights={HEIGHTS}>
+        <div data-still="wide" />
+      </VisionFigure>,
+    );
+    const { pick, radio, drawing } = figure();
+    await expect.element(drawing).toBeVisible();
+    await expect.poll(() => columnColors()).toEqual(RANGE_COLORS.map(asRgb));
+    for (const [label, type] of [
+      ['Protanopia', 'protanopia'],
+      ['Tritanopia', 'tritanopia'],
+    ] as const) {
+      await pick(label).click();
+      await expect.element(radio(label)).toBeChecked();
+      await expect
+        .poll(() => columnColors())
+        .toEqual(RANGE_COLORS.map((color) => asRgb(simulateColorBlindness(color, type))));
+    }
   });
 
   it('plays through every kind once with the pointer, then rests on Typical with Replay offered', async () => {

@@ -34,7 +34,7 @@ const prefix = idPrefixFor(figure);
       return (
         first && (
           <ToggleFigure client:visible groupLabel={figure.groupLabel} views={views} heights={heights}>
-            {stills(first.project, prefix, heights).map(({ id, svg }) => (
+            {stills(first.project, prefix, stageHeights([first.project])).map(({ id, svg }) => (
               <div data-still={id} set:html={svg} />
             ))}
           </ToggleFigure>
@@ -49,7 +49,7 @@ const prefix = idPrefixFor(figure);
       const heights = stageHeights([project]);
       return (
         <VisionFigure client:visible project={project} heights={heights}>
-          {stills(project, prefix, heights).map(({ id, svg }) => (
+          {stills(project, prefix, stageHeights([project])).map(({ id, svg }) => (
             <div data-still={id} set:html={svg} />
           ))}
         </VisionFigure>

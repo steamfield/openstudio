@@ -8,6 +8,7 @@
  */
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { DemoStill, type LiveChartState, StillNote } from '../../../demo';
+import { CHART_HEIGHT } from './figure-heights';
 import './blog-figure.css';
 
 /** The stage's height in CSS pixels on a phone (`narrow`) and from 40rem up (`wide`). */
@@ -19,7 +20,10 @@ export type FigureStageProps = {
   hydrated: boolean;
   /** The live chart's state, from `useLiveChart`. */
   state: LiveChartState;
+  /** The room the stage keeps: the tallest view's. */
   heights: FigureHeights;
+  /** The live chart's own `height` in px, when its spec sets one; otherwise the default chart height. */
+  hostHeight?: number;
   /** True while the drawing is a table, which sizes its own height. */
   selfSized: boolean;
   /** The build-time stills, `data-still="narrow"` and `"wide"`. */
@@ -32,6 +36,7 @@ export function FigureStage({
   hydrated,
   state,
   heights,
+  hostHeight,
   selfSized,
   children,
 }: FigureStageProps) {
@@ -39,6 +44,9 @@ export function FigureStage({
   const style = {
     '--blog-figure-narrow': `${heights.narrow}px`,
     '--blog-figure-wide': `${heights.wide}px`,
+    '--blog-chart-narrow': `${CHART_HEIGHT.narrow}px`,
+    '--blog-chart-wide': `${CHART_HEIGHT.wide}px`,
+    ...(hostHeight !== undefined && { '--blog-figure-host': `${hostHeight}px` }),
   } as CSSProperties;
   return (
     <>

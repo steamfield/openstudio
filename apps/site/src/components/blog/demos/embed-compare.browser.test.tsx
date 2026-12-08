@@ -1,10 +1,9 @@
 /**
  * The embed-compare figure in Chromium, with the real chart drawn into both
  * frames: the slider sets both frames' width, the fixed-height frame keeps the
- * height it was measured at (460 px wide) while the chart inside takes the
+ * height it was measured at (480 px wide) while the chart inside takes the
  * height it needs, and says what that crops, and the resized frame follows the
- * chart. The sentence for a chart shorter than its frame is pinned in
- * embed-compare.test.ts: this engine's charts do not get shorter as they widen.
+ * chart.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -46,7 +45,7 @@ async function setWidth(key: '{Home}' | '{End}'): Promise<void> {
 const FIXED = 'Fixed-height iframe';
 const RESIZED = 'Iframe resized by the host page';
 
-/** The pixel count in a sentence such as "Height set once, at 460 px wide: 516 px.". */
+/** The pixel count in a sentence such as "Height set once, at 480 px wide: 516 px.". */
 function lastPx(text: string | undefined): number {
   return Number(/(\d+) px\.$/.exec(text ?? '')?.[1]);
 }
@@ -60,22 +59,22 @@ afterEach(() => {
 });
 
 describe('the embed-compare figure', () => {
-  it('starts both frames at 460 px with the fixed one measured from its first draw', async () => {
+  it('starts both frames at 480 px with the fixed one measured from its first draw', async () => {
     await render(<Figure />);
     const fixed = side(FIXED);
     const resized = side(RESIZED);
     await expect.element(fixed.drawing).toBeVisible();
     await expect.element(resized.drawing).toBeVisible();
-    await expect.element(page.getByRole('slider', { name: 'Page width' })).toHaveValue('460');
+    await expect.element(page.getByRole('slider', { name: 'Page width' })).toHaveValue('480');
     await expect.poll(() => lastPx(fixed.height())).toBeGreaterThan(0);
     const measured = lastPx(fixed.height());
-    expect(fixed.height()).toBe(`Height set once, at 460 px wide: ${measured} px.`);
+    expect(fixed.height()).toBe(`Height set once, at 480 px wide: ${measured} px.`);
     expect(fixed.fit()).toBe('The chart fits.');
     expect(resized.height()).toBe(`Height follows the chart: ${measured} px.`);
     // Each frame is its width and the drawn height, inside a 1 px rule on each side.
-    expect(Math.round(fixed.frame().width)).toBe(462);
+    expect(Math.round(fixed.frame().width)).toBe(482);
     expect(Math.round(fixed.frame().height)).toBe(measured + 2);
-    expect(Math.round(resized.frame().width)).toBe(462);
+    expect(Math.round(resized.frame().width)).toBe(482);
     expect(Math.round(resized.frame().height)).toBe(measured + 2);
   });
 
@@ -95,7 +94,25 @@ describe('the embed-compare figure', () => {
     const needed = lastPx(resized.height());
     expect(Math.round(resized.frame().height)).toBe(needed + 2);
     expect(Math.round(fixed.frame().height)).toBe(measured + 2);
-    expect(fixed.height()).toBe(`Height set once, at 460 px wide: ${measured} px.`);
+    expect(fixed.height()).toBe(`Height set once, at 480 px wide: ${measured} px.`);
     expect(fixed.fit()).toBe(`The bottom ${needed - measured} px of the chart is cut off.`);
+  });
+
+  it('says how much empty space the fixed frame leaves where the chart needs less height', async () => {
+    await render(<Figure />);
+    const fixed = side(FIXED);
+    const resized = side(RESIZED);
+    await expect.element(fixed.drawing).toBeVisible();
+    await expect.poll(() => lastPx(fixed.height())).toBeGreaterThan(0);
+    const measured = lastPx(fixed.height());
+
+    // A step or two narrower than the measured width the chart is shorter, not yet wrapping more.
+    (page.getByRole('slider', { name: 'Page width' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    await expect.poll(() => Math.round(fixed.frame().width)).toBe(462);
+    await expect.poll(() => lastPx(resized.height())).toBeLessThan(measured);
+    const needed = lastPx(resized.height());
+    expect(fixed.height()).toBe(`Height set once, at 480 px wide: ${measured} px.`);
+    expect(fixed.fit()).toBe(`${measured - needed} px of empty space under the chart.`);
   });
 });

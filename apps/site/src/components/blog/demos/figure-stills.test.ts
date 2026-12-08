@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { barSpec, columnSpec, lineSpec, tableSpec } from '../../../test/blog-figure-specs';
+import {
+  barSpec,
+  columnSpec,
+  lineSpec,
+  TALL_HEIGHT,
+  tableSpec,
+  tallBarSpec,
+} from '../../../test/blog-figure-specs';
 import {
   assertFigure,
   BlogFigureError,
   figureProject,
   idPrefixFor,
+  ownHeight,
   stageHeights,
+  stills,
   svgHeight,
 } from './figure-stills';
 import type { BlogFigure } from './figure-types';
@@ -77,6 +86,22 @@ describe('stageHeights', () => {
     const withTable = stageHeights([figureProject(barSpec), figureProject(tableSpec)]);
     expect(withTable.wide).toBeGreaterThanOrEqual(440);
     expect(withTable.narrow).toBeGreaterThanOrEqual(360);
+  });
+});
+
+describe('a chart spec’s own height', () => {
+  it('is honored: it sets the stage and the still, and a table or a spec without one has none', () => {
+    const tall = figureProject(tallBarSpec);
+    expect(ownHeight(tall)).toBe(TALL_HEIGHT);
+    expect(ownHeight(figureProject(barSpec))).toBeUndefined();
+    expect(ownHeight(figureProject(tableSpec))).toBeUndefined();
+    expect(stageHeights([tall])).toEqual({ narrow: TALL_HEIGHT, wide: TALL_HEIGHT });
+    // The stage holds the tallest view, so switching to a shorter one never moves the page.
+    expect(stageHeights([figureProject(lineSpec), tall]).wide).toBe(TALL_HEIGHT);
+    expect(stills(tall, 'x', stageHeights([tall])).map(({ svg }) => svgHeight(svg))).toEqual([
+      TALL_HEIGHT,
+      TALL_HEIGHT,
+    ]);
   });
 });
 

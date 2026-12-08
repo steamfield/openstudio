@@ -67,3 +67,22 @@ export const columnSpec = {
   },
   chrome: { title: COLUMN_TITLE, source: 'Made up' },
 } as VizSpec;
+
+/** The bar chart with a `height` of its own, as a post sets for a chart with many rows. */
+export const TALL_HEIGHT = 1000;
+export const tallBarSpec = { ...barSpec, height: TALL_HEIGHT } as VizSpec;
+
+export const RANGE_COLORS = ['#d62728', '#ff7f0e', '#1f77b4', '#2ca02c', '#9467bd', '#8c564b'];
+
+/** The column chart with its series colors named in the spec, as a post that picks its own colors does. */
+export const rangeColumnSpec = {
+  ...columnSpec,
+  encoding: {
+    ...(columnSpec as { encoding: object }).encoding,
+    color: {
+      field: 'company',
+      type: 'nominal',
+      scale: { domain: companies, range: RANGE_COLORS },
+    },
+  },
+} as VizSpec;

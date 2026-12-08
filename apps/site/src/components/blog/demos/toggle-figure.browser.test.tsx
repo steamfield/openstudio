@@ -22,8 +22,11 @@ import {
   LINE_TITLE,
   lineSpec,
   TABLE_TITLE,
+  TALL_HEIGHT,
   tableSpec,
+  tallBarSpec,
 } from '../../../test/blog-figure-specs';
+import { chartSvg } from '../../../test/chart-svg';
 import { ToggleFigure } from './ToggleFigure';
 
 const GROUP = 'Chart form';
@@ -153,5 +156,47 @@ describe('the toggle figure', () => {
     await expect.element(drawing(LINE_TITLE)).toBeVisible();
     await expect.element(radio('Lines')).toBeChecked();
     expect(page.getByRole('button').query()).toBeNull();
+  });
+
+  it('draws a chart at the height its spec sets and switches between views of different heights without moving the page', async () => {
+    preferReducedMotion();
+    const views = [
+      { label: 'Tall', project: sampleProject(tallBarSpec) },
+      { label: 'Short', project: sampleProject(lineSpec) },
+    ];
+    await render(
+      <ToggleFigure
+        groupLabel={GROUP}
+        views={views}
+        heights={{ narrow: TALL_HEIGHT, wide: TALL_HEIGHT }}
+      >
+        <div data-still="wide" />
+      </ToggleFigure>,
+    );
+    const { pick, drawing } = figure();
+    const drawnHeight = (title: string) =>
+      Number(chartSvg(drawing(title).element()).getAttribute('viewBox')?.split(' ')[3]);
+    await expect.element(drawing(BAR_TITLE)).toBeVisible();
+    await expect.poll(() => drawnHeight(BAR_TITLE)).toBe(TALL_HEIGHT);
+    // The chart's host is as tall as the chart, so nothing hangs out of it over the page below.
+    const hostGap = (title: string) => {
+      const svg = chartSvg(drawing(title).element());
+      return Math.round(
+        (svg.parentElement?.getBoundingClientRect().height ?? 0) -
+          svg.getBoundingClientRect().height,
+      );
+    };
+    await expect.poll(() => hostGap(BAR_TITLE)).toBe(0);
+    const pageHeight = document.documentElement.scrollHeight;
+
+    await pick('Short').click();
+    await expect.element(drawing(LINE_TITLE)).toBeVisible();
+    await expect.poll(() => drawnHeight(LINE_TITLE)).toBeLessThan(TALL_HEIGHT);
+    await expect.poll(() => hostGap(LINE_TITLE)).toBe(0);
+    expect(document.documentElement.scrollHeight).toBe(pageHeight);
+
+    await pick('Tall').click();
+    await expect.poll(() => drawnHeight(BAR_TITLE)).toBe(TALL_HEIGHT);
+    expect(document.documentElement.scrollHeight).toBe(pageHeight);
   });
 });

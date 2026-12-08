@@ -45,9 +45,10 @@
     min-height: var(--blog-figure-narrow);
   }
 
+  /* A chart's own `height` (--blog-figure-host) sets the host, else the default chart height; the stage keeps the tallest view's room. */
   .blog-figure-host {
     @apply w-full;
-    height: var(--blog-figure-narrow);
+    height: var(--blog-figure-host, var(--blog-chart-narrow));
   }
 
   .blog-figure-host[data-self-sized] {
@@ -60,7 +61,7 @@
     }
 
     .blog-figure-host {
-      height: var(--blog-figure-wide);
+      height: var(--blog-figure-host, var(--blog-chart-wide));
     }
 
     .blog-figure-host[data-self-sized] {
@@ -119,7 +120,7 @@
   /* The iframe stand-in: ruled, as wide as the slider says inside its rule (less where the column is narrower). */
   .blog-compare-frame {
     @apply border-line-strong relative mt-3 box-content min-w-0 overflow-hidden border;
-    width: min(var(--blog-compare-width, 460px), 100% - 2px);
+    width: min(var(--blog-compare-width, 480px), 100% - 2px);
   }
 
   .blog-compare-host {

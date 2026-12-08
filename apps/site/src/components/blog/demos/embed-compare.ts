@@ -4,11 +4,11 @@
  * than that height. Pure, so the sentences can be tested without a browser.
  */
 
-/** The width the fixed-height frame's height is measured at, once. A typical article column. */
-export const MEASURED_WIDTH_PX = 460;
-/** The narrowest and widest page the slider offers; two frames fit the blog's wide column at the widest. */
+/** The width the fixed-height frame's height is measured at, once: the widest page the slider offers, as a desktop embed is measured. */
+export const MEASURED_WIDTH_PX = 480;
+/** The narrowest and widest page the slider offers; two frames of the widest fit the blog's wide column. */
 export const MIN_WIDTH_PX = 280;
-export const MAX_WIDTH_PX = 500;
+export const MAX_WIDTH_PX = 480;
 /** One slider step. */
 export const STEP_PX = 10;
 

@@ -40,6 +40,12 @@ function isTable(spec: SupportedSpec): boolean {
   return 'type' in spec && spec.type === 'table';
 }
 
+/** The height a chart spec sets for itself, if it does; a table sizes its own. */
+function specHeight(spec: SupportedSpec): number | undefined {
+  const { height } = spec as { height?: unknown };
+  return !isTable(spec) && typeof height === 'number' && height > 0 ? height : undefined;
+}
+
 /** The control, the chart and the pointer's beat. */
 export function SwitchFigure({
   groupLabel,
@@ -86,6 +92,7 @@ export function SwitchFigure({
         hydrated={hydrated}
         state={live.state}
         heights={heights}
+        hostHeight={specHeight(current.spec)}
         selfSized={isTable(current.spec)}
       >
         {children}

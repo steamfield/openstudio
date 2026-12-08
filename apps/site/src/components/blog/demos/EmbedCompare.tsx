@@ -2,12 +2,12 @@
  * The embed-compare figure's island: the same chart in two frames side by
  * side, at a page width the reader sets with a slider. The left frame is a
  * fixed-height iframe, its height measured once from the chart's first draw at
- * 460 px wide; at any other width the chart inside takes the height it needs
+ * 480 px wide; at any other width the chart inside takes the height it needs
  * and the frame crops it or leaves a gap. The right frame is an iframe the
  * host page resizes to the chart's height at each width. Both are containers
  * standing in for real iframes (the chart draws straight into them), and the
  * figure says so. Before hydration, and without JavaScript, both frames are
- * build-time stills at 460 px.
+ * build-time stills at 480 px.
  */
 import {
   type CSSProperties,
@@ -31,7 +31,7 @@ import './blog-figure.css';
 
 export type EmbedCompareProps = {
   project: StudioProject;
-  /** The two frames as they look at 460 px, drawn at build time: one block that holds both, shown until the live charts draw. */
+  /** The two frames as they look at 480 px, drawn at build time: one block that holds both, shown until the live charts draw. */
   children?: ReactNode;
 };
 

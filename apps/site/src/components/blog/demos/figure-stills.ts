@@ -6,6 +6,7 @@
  */
 import { type StudioProject, sampleProject, staticSvg } from '../../../lib/studio-demo';
 import type { FigureHeights } from './FigureStage';
+import { CHART_HEIGHT } from './figure-heights';
 import type { BlogFigure } from './figure-types';
 
 /** Thrown at build time when a post's figure data cannot make a figure; the message names what to fix. */
@@ -15,9 +16,6 @@ export class BlogFigureError extends Error {
 
 /** The width of the still shown on a phone, and from 40rem up (the blog's wide column at most). */
 export const STILL_WIDTH = { narrow: 390, wide: 1024 } as const;
-
-/** The height a chart's stage has on a phone and from 40rem up. */
-const CHART_HEIGHT: FigureHeights = { narrow: 360, wide: 440 };
 
 /**
  * An XML id prefix that is stable between builds and differs between figures on a page: the
@@ -47,6 +45,15 @@ function isTable(project: StudioProject): boolean {
   return 'type' in project.spec && project.spec.type === 'table';
 }
 
+/**
+ * The height a chart's spec sets for itself (`height`), which a figure honors in its still and its
+ * live drawing; undefined for a spec with none and for a table, which sizes its own height.
+ */
+export function ownHeight(project: StudioProject): number | undefined {
+  const { height } = project.spec as { height?: unknown };
+  return !isTable(project) && typeof height === 'number' && height > 0 ? height : undefined;
+}
+
 /** The height OpenChart draws `svg` at, from its viewBox. */
 export function svgHeight(svg: string): number {
   const match = /viewBox="[\d.-]+ [\d.-]+ [\d.]+ ([\d.]+)"/.exec(svg);
@@ -54,14 +61,19 @@ export function svgHeight(svg: string): number {
   return Math.ceil(Number(match[1]));
 }
 
-/** The stage heights that hold every one of `projects`. */
+/**
+ * The stage heights that hold every one of `projects`: the tallest of each chart's own `height`
+ * (or the default chart height) and each table's natural height.
+ */
 export function stageHeights(projects: readonly StudioProject[]): FigureHeights {
   const tallest = (id: 'narrow' | 'wide') =>
     Math.max(
+      ...projects.map((project) =>
+        isTable(project)
+          ? svgHeight(staticSvg(project, { width: STILL_WIDTH[id] }))
+          : (ownHeight(project) ?? CHART_HEIGHT[id]),
+      ),
       CHART_HEIGHT[id],
-      ...projects
-        .filter(isTable)
-        .map((project) => svgHeight(staticSvg(project, { width: STILL_WIDTH[id] }))),
     );
   return { narrow: tallest('narrow'), wide: tallest('wide') };
 }
