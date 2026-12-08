@@ -320,14 +320,54 @@ Phase 2 scaffold (lanes start from it):
 
 ### Phase 3: accounts in the editor
 
-Demo: in the web suite, a spawned accounts-mode server behind Vite; a session ending mid-edit shows the signed-out notice and the edit saves after signing in again; two Playwright contexts as two members see each other's saves.
+Demo: in the web suite, a spawned accounts-mode server behind Vite; a session ending mid-edit shows the signed-out notice and the edit saves after signing in again in another tab; two Playwright contexts as two members see each other's saves, and a member's purge is refused.
 Depends on: phase 2
+
+Phase 3 scaffold (the accounts test harness; both lanes need it, so it is not a lane):
+
+    apps/web/src/test/local-server-process.ts   startLocalServer(devProxy?, { assets?, entry?, accounts?: true }): accounts mode sets OPENSTUDIO_ACCOUNTS=1, a fresh OPENSTUDIO_SECRET and --public-url http://127.0.0.1:<port>, completes setup over HTTP (Ada, admin of "Metro Desk") and adds Bea (member) through an invite; returns `accounts: { admin, member }` credentials (email, password) and `signIn(email)` returning a cookie header
+    apps/web/src/test/local-server-commands.ts  browser commands `accountsStart()`, `accountsSignIn(token, email)` (sets the session cookie for the Vite origin through the proxy), `accountsSignOut(token, email)` (ends that member's sessions server-side, as removal or expiry would), `accountsCharts(token)`; the Vite proxy for `/_studio` (and `/sign-in`) rewrites Host and Origin to the server's public origin for accounts servers
+    apps/web/src/test/local-server.ts            `accountsServer()`: starts it, signs Ada in, puts the page tag in the document the way the served page would, disposes it in `onTestFinished`
+    e2e/support/accounts.ts                      Playwright fixture `accounts` over the built editor: one accounts server per test and `signIn(context, email)` through the real sign-in page
+    apps/web/src/test/accounts-server.browser.test.tsx  smoke: Ada lists charts through the proxy; a request without the session is 401 `signed_out`
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/test/accounts-server.ts, apps/web/src/test/local-server-process.ts, apps/web/src/test/local-server-commands.ts, apps/web/vitest.config.ts, apps/web/src/charts/accounts-mode.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | accounts harness and its browser tests pass |
-| b | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | signed-out browser tests pass |
-| c | S | e2e/accounts.spec.ts, e2e/support/accounts.ts | contracts | | gpt-6.1-sol | pending | | the accounts Playwright spec passes |
+| a | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state-ui.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/charts/store-words.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | signed-out browser tests pass |
+| b | S | e2e/accounts.spec.ts, playwright.config.ts | contracts, e2e/support/accounts.ts | | gpt-6.1-sol | pending | | the accounts Playwright spec passes |
+
+#### Lane a brief
+
+- Goal: when a save fails because the session ended, the editor says the author is signed out, keeps the edits in the tab, offers a sign-in link that opens in a new tab, and saves the pending edit once the author has signed in again.
+- Interface: `SaveResult` `stopped` already carries the store's message; `SignedOutError extends StoreStoppedError` (phase 1) reaches `saveFailure` in `charts/chart-session.ts` as `{ status: 'stopped', message }`. The reducer's `saveStopped` action gains `signedOut: boolean` (true when the message came from a `SignedOutError`; carry it on `SaveResult` as `stopped` with `signedOut?: true` if `chart-session.ts` needs a field, and add that file to this lane in the hand-off if so). `storeWords(location).signedOut` (server kind only): `{ title: 'Signed out', body: 'Your edits are kept in this tab. Sign in again in a new tab, and they save here.', action: 'Sign in' }`.
+- Behavior:
+  - On a signed-out stop, the notice shows the signed-out title and body and a link "Sign in" to `/sign-in` with `target="_blank"` and `rel="noopener"`; the "not answering" notice does not show. Local and folder kinds never show it.
+  - When the events stream reconnects (`onStoreReconnect`, which fires after the new sign-in because the stream's next attempt carries the shared cookie), the pending edit is written; the first write's stale CSRF value gets the client's one refresh and retry (phase 1); the notice clears on success.
+  - A member whose role changed meanwhile gets the forbidden sentence through the existing failed-save notice, not the signed-out one.
+  - Per-chart state: `storeStopped` and the new flag reset in `chartOpened` and `imported` like the other per-chart state (AGENTS.md invariant).
+- Test cases (browser tests with `accountsServer()`; reducer cases in `state-ui.test.ts`):
+  1. Edit a title, end Ada's sessions (`accountsSignOut`), edit again: the signed-out notice appears with the link's exact href, target and rel; the chart on the server still has the earlier title.
+  2. Sign Ada in again (`accountsSignIn`): the pending title reaches the server (read through `accountsCharts` or the API), the notice is gone, and Undo still has the edit.
+  3. Same as 1 for a stopped local server (`localServer().stop()`): the "not answering" notice, not the signed-out one.
+  4. Reducer: `saveStopped` with `signedOut` true then `storeResumed` clears both; `chartOpened` and `imported` reset the flag.
+- Entry points: autosave's save path, the leave-chart save, the overwrite path after a conflict (a signed-out overwrite shows the same notice and retries as an overwrite).
+- Mutations: show the signed-out notice for any stopped store; drop the retry on reconnect; leave the flag set after `chartOpened`.
+- Decisions already made: sign-in happens in a new tab, so the editor tab keeps its unsaved state; no in-editor sign-in form; copy above is proposed and phase 4's boards may restyle it.
+- Out of scope: the account menu (phase 4), the library screen's own notices (they already show `SignedOutError`'s message).
+- Done when: `bun run test -- --project web-browser src/editor/signed-out.browser.test.tsx src/test/accounts-server.browser.test.tsx --maxWorkers=4` and `bun run test -- --project web-node src/editor/state/state-ui.test.ts` pass, plus `bun run typecheck` and `bun run lint`.
+
+#### Lane b brief
+
+- Goal: one Playwright spec over the built editor and a real accounts-mode server, for what needs two browser contexts and the real sign-in page.
+- Interface: the `accounts` fixture in `e2e/support/accounts.ts` (scaffold); register the spec in `playwright.config.ts`'s local project list.
+- Behavior and test cases (`e2e/accounts.spec.ts`), each naming its boundary in a comment:
+  1. Real pages: opening `/charts/<id>` signed out lands on `/sign-in` with the hash kept; signing in through the form returns to that chart (boundary: real redirects and cookies).
+  2. Two members in two contexts: Ada edits a chart's title and Bea's library shows the new title without reloading (boundary: two contexts, server events).
+  3. Bea purges deleted charts from the library's Deleted view: the refusal shows "Only admins can purge deleted charts." and the deleted chart is still listed (boundary: a member's session against the real server).
+  4. Sign-out: Ada posts the sign-out form (navigate to a page with the form is not available until phase 4; use `page.request.post('/sign-out')` with the page's cookies and Origin), then the editor's next save shows the signed-out notice (lane a's copy; if lane a hasn't landed, assert the 401 from `page.request` instead and say so in the hand-off).
+- Mutations: a test that would pass with the purge allowed for members; with the hash dropped on redirect.
+- Out of scope: phase 4's styled pages and admin screens.
+- Done when: `bunx playwright test e2e/accounts.spec.ts --project local-desktop` passes after `bun run build`, plus `bun run typecheck` and `bun run lint`.
 
 ### Phase 4: board-gated interface for accounts
 
