@@ -15,7 +15,7 @@ import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
-import { countLine, visibleCharts } from './library-list';
+import { countLine, namesPeople, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
@@ -120,6 +120,7 @@ function noticeActions(actions: LibraryActions) {
 function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryActions }) {
   const [search, setSearch] = useState('');
   const visible = visibleCharts(charts, search);
+  const attributed = namesPeople(charts);
   return (
     <>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -141,6 +142,7 @@ function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryA
             <ChartRow
               key={meta.id}
               meta={meta}
+              attributed={attributed}
               onOpen={() => openLibraryChart(meta.id)}
               onDuplicate={() => void actions.duplicate(meta.id)}
               onRename={() => actions.showRename(meta)}
@@ -148,7 +150,12 @@ function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryA
               onDelete={() => void actions.remove(meta)}
             />
           ) : (
-            <DamagedRow key={meta.id} meta={meta} onDownload={() => void actions.download(meta)} />
+            <DamagedRow
+              key={meta.id}
+              meta={meta}
+              attributed={attributed}
+              onDownload={() => void actions.download(meta)}
+            />
           ),
         )}
       </ul>

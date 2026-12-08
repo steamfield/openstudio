@@ -6,6 +6,7 @@ import {
   createdLabel,
   editedLabel,
   matchesSearch,
+  namesPeople,
   rowEditedLabel,
   visibleCharts,
 } from './library-list';
@@ -84,4 +85,14 @@ it.each([
 ])('captions a library row %j', (people, expected) => {
   const meta = { ...charts[0], updatedAt: now - 8 * 86_400_000, ...people };
   expect(rowEditedLabel(meta, now)).toBe(expected);
+});
+
+it('shares the attribution columns when any chart names a member', () => {
+  const ada = { id: 'ada', name: 'Ada' };
+  expect([
+    namesPeople([]),
+    namesPeople(charts),
+    namesPeople([...charts, { ...charts[0], id: 'by-ada', updatedBy: ada }]),
+    namesPeople([{ ...charts[0], createdBy: ada }, ...charts]),
+  ]).toEqual([false, false, true, true]);
 });

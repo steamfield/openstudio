@@ -42,6 +42,13 @@ export function rowEditedLabel(meta: ChartMeta, now: number): string {
   return editedLabel(meta.updatedAt, now, meta.updatedBy);
 }
 
+/** Whether any chart names a member, so every row shares the attribution columns. */
+export function namesPeople(charts: ChartMeta[]): boolean {
+  return charts.some(
+    ({ createdBy, updatedBy }) => createdBy !== undefined || updatedBy !== undefined,
+  );
+}
+
 /** Names the chart's creator only when the server supplies attribution. */
 export function createdLabel(createdBy?: ChartPerson): string | null {
   return createdBy ? `Created by ${personName(createdBy)}` : null;

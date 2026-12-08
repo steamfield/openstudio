@@ -9,6 +9,8 @@ import { createdLabel, rowEditedLabel } from './library-list';
 /** The metadata and actions of one readable chart. */
 export interface ChartRowProps {
   meta: ChartMeta;
+  /** Whether any chart in the library names a person; every row then uses the attribution columns. */
+  attributed: boolean;
   onOpen(): void;
   onDuplicate(): void;
   onRename(): void;
@@ -19,6 +21,7 @@ export interface ChartRowProps {
 /** Shows one readable chart and its actions. */
 export function ChartRow({
   meta,
+  attributed,
   onOpen,
   onDuplicate,
   onRename,
@@ -26,7 +29,6 @@ export function ChartRow({
   onDelete,
 }: ChartRowProps) {
   const created = createdLabel(meta.createdBy);
-  const attributed = created !== null || meta.updatedBy !== undefined;
   const label = `Actions for ${meta.title}`;
   return (
     <li
