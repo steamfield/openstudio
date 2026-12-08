@@ -399,7 +399,68 @@ Test cases:
 Demo: in the editor, paste `State, Rate`, choose Choropleth map, pick US states, fix an unmatched row, switch to 5 quantile steps.
 Depends on: phase 2
 
-Held until Riley approves boards `MapGeography`, `MapMatch` and `MapColor`. Its scaffold makes `MapRefine.tsx` a shell that renders one stub per section, so lanes b and c share no file. Lane a adds the tiles to `GALLERY_GROUPS`.
+Built to boards `MapGeography`, `MapMatch` and `MapColor` as drawn (user, 2026-12-08: ship when production ready; no changes requested). The boards are the spec for layout, wording and states: each screen on a board is at least one browser test, and a sentence on a board that differs from one pinned in `operations/map-regressions.test.ts` or the data checks loses to the pinned one (report the difference).
+
+The phase's scaffold: `apps/web/src/steps/visualize/refine/MapRefine.tsx` becomes a shell that, for a choropleth, renders one stub per section (`map/GeographySection.tsx`, `map/MatchSection.tsx`, `map/ColorSection.tsx`, each a stub returning its heading) and keeps today's controls for a legacy map; `choropleth` declares its refine sections in core metadata so `refineOf` returns them (`packages/core/src/chart-types/metadata.ts`, `registry.test.ts`, `refine/round-trip.test.ts`'s map case); `apps/web/src/steps/visualize/chart-type/GeographyPicker.tsx` (stub dialog); a hook `useMapData(project)` in `apps/web/src/steps/visualize/refine/map/use-map-data.ts` that returns `{ report: MatchReport | undefined, issues: MapDataIssue[], geography: LoadedGeography | undefined }` from the real `matchRegions`, `mapDataChecks` and `loadedGeography` (implemented in the scaffold, with its own browser-free test, because lanes a, b and c all read it); and each lane's tests.
+
+Test cases:
+- [a] The Chart type tab shows Choropleth map under Tables and maps (`GALLERY_GROUPS`), with the dimming rule of the other tiles: dimmed with its reason when the table has fewer than two columns.
+- [a] Choosing the tile with no geography opens the picker: the four sets by name with their source line, a search field that filters by name, US states preselected for a table whose place column matches it best (the set with the most matched rows), and the place column it found named in the dialog.
+- [a] Confirming the picker runs one `chartType.choose` with the geography: the map draws, the undo label is "Change chart type to Choropleth map", one Undo returns the table.
+- [a] Each data check the `MapGeography` board draws appears in the picker with its exact sentence and fix button, and the button does what it says: `no-place-column` (choose columns), `other-geography` (switches the chosen set), `places-in-headers` (go to Data), `too-few-columns` on the tile.
+- [a] A set that fails to load shows the notice with Try again in the picker, and Cancel leaves the chart as it was.
+- [a] Escape and Cancel close the picker with no change and return focus to the tile; the dialog is a React Aria modal with its accessible name.
+- [a] `e2e/specimen.spec.ts` and `ChartTypeTab.browser.test.tsx` pin the gallery with the new tile.
+- [b] Refine on a choropleth shows a Geography section: the set's name, Change (opens the picker and runs `map.setGeography`, label "Change the map to World countries"), and the place column select (runs `map.setMatchColumns`, label "Match map places by State"); a two-part set shows two selects, county then state.
+- [b] The Match section shows the report as the board draws it: the matched count sentence, then unmatched, ambiguous and duplicate places as lists with each row's count.
+- [b] An unmatched place has a region select (searchable by name) that runs `map.assignRegion` with the label "Match “Washington DC” to District of Columbia", and a Leave off the map action that runs `map.ignorePlace`; "Leave all N off the map" ignores every unmatched place in one undo step with the label "Leave 46 places off the map".
+- [b] An ignored place is listed under a collapsed "Left off the map" group with Put back (label "Put “Texas” back on the map").
+- [b] An ambiguous place lists its candidates by name and assigns the chosen one.
+- [b] Duplicate places show the Sum and Average buttons, which add the existing summary step (one undo step, the existing recipe operation's label), after which the duplicates list is gone.
+- [b] `county-needs-state`, `partly-matched` and `several-rows-per-place` show their exact sentences and fixes where the `MapMatch` board draws them; a fully matched map shows the one-line matched sentence and no lists.
+- [b] The Match section on an unattached map shows "The map's boundaries could not be loaded." with Try again and no report.
+- [b] A popover or select opened from a list row never covers that row's own heading (the `MapMatch` board's corrected layout), asserted by element geometry in one test.
+- [c] The Color section shows the measure select (runs `map.setMeasure`), the palette select, and the scale control: Continuous or Steps; for Steps the method (Equal, Quantile, Custom) and the number of steps (2 to 9); each choice runs `map.setColorScale` with the labels pinned in `map-regressions.test.ts`.
+- [c] The scale histogram draws the measure's distribution with the class breaks as markers, and for Custom the breaks are editable number fields that commit on blur or Enter; breaks out of order show "Put the breaks in ascending order." under the fields and commit nothing.
+- [c] A diverging palette shows the midpoint field; setting it runs `map.setColorScale` with the midpoint; `midpoint-outside-data` shows its sentence with the Use the median fix; a sequential palette hides the midpoint field.
+- [c] A text measure shows the categorical legend as the board draws it and hides the scale control; `value-is-text` shows its sentence with the Go to Data fix.
+- [c] Changing the palette keeps the step count; changing Steps to Continuous and back restores the default step count, not a stale one.
+- [c] The histogram is listed in `DESIGN.md` as a component with its tokens and on the specimen page, and the design-rules check passes.
+- [c] The legend on the canvas matches the scale: a gradient for Continuous, one swatch per class for Steps.
+
+#### Lane a brief
+
+- Goal: an author can pick Choropleth map and a geography from the Chart type tab and get a drawn map or a sentence saying what to fix.
+- Interface: the tile in `GALLERY_GROUPS`; `GeographyPicker` (dialog); the tile's wiring in `TypeGallery.tsx`.
+- Behavior: every [a] case; layout and wording from `MapGeography.dc.html`.
+- Entry points: the tile press, the keyboard path through the gallery, Suggestions (never offers a map), the assistant's suggestion chips if they list types, `e2e/docs-demo-labels.spec.ts` (an editor change that fails it updates the demo in the same lane; say if it did).
+- Invalid inputs: a table with no rows; a table whose only columns are numeric; a load that fails; pressing Confirm twice.
+- Mutations: the picker confirming without the geography in the operation input; the tile undimmed for a one-column table; the notice shown but Try again not reloading; focus lost on close.
+- Decisions already made: the picker ranks sets with `loadNamesIndex`, never by loading atlases; the set loads on Confirm.
+- Out of scope: upload (phase 5 adds the entry), the Symbol map tile (phase 5).
+- Done when: the browser tests beside the owned files and `bun run typecheck` pass.
+
+#### Lane b brief
+
+- Goal: an author can see which places matched and fix the ones that did not, from Refine.
+- Interface: `GeographySection`, `MatchSection`.
+- Behavior: every [b] case; layout and wording from `MapMatch.dc.html`.
+- Entry points: every control runs its operation through `runOperation`; the sections re-read `useMapData` after undo, redo, a data edit and an outside change.
+- Invalid inputs: 3,000 unmatched places (the list virtualizes or caps with "and N more" as the board draws; say which); a place that is the empty string; a set with one feature.
+- Mutations: Leave all off as N undo steps; the assign select listing ignored regions as unavailable; the duplicates list still shown after Sum; a stale report after undo.
+- Out of scope: Color, Symbols, upload.
+- Done when: the browser tests beside the owned files and `bun run typecheck` pass.
+
+#### Lane c brief
+
+- Goal: an author can choose how values become colors and see the distribution the choice cuts.
+- Interface: `ColorSection`, `ScaleHistogram` (a new DESIGN.md component).
+- Behavior: every [c] case; layout and wording from `MapColor.dc.html`.
+- Entry points: `readColorScale` for the control's state on every render (never local state that can go stale after undo); the existing palette control if one is reused; the legend.
+- Invalid inputs: a measure with one distinct value; all values null; a custom break typed as text; nine steps on a seven-stop palette.
+- Mutations: the control showing Steps after undo to Continuous; a break committed on every keystroke; the histogram drawn from unfiltered rows; the midpoint field shown on a sequential palette.
+- Out of scope: Match, Symbols.
+- Done when: the browser tests beside the owned files, the design-rules check and `bun run typecheck` pass.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
