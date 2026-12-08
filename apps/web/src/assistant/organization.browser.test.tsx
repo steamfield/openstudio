@@ -768,7 +768,7 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
   vi.spyOn(console, 'warn').mockImplementation((...args) => {
     if (args[0] === 'Could not read assistant usage.') warnings.push(args);
   });
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  const signOutOnUsage = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     if (String(input).endsWith('/me/assistant-usage'))
       await server.signOut(server.accounts.member.email);
     return real(input, init);
@@ -789,13 +789,18 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
       ]),
     }),
   );
+  signOutOnUsage.mockRestore();
   await server.signIn(server.accounts.member.email);
   await studio.userEvent.keyboard('{Escape}');
+  await expect.element(menu).not.toBeInTheDocument();
+  const toggle = studio.getByRole('button', { name: 'Assistant', exact: true });
   await close(studio);
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
   expect((await ada.request('/admin/assistant/models', json('PUT', { models: [] }))).status).toBe(
     200,
   );
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await toggle.click();
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect
     .element(
       studio.getByText("This workspace's assistant has no models yet. Ask an admin to add one.", {
