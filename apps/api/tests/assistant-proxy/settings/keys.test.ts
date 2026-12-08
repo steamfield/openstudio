@@ -109,6 +109,8 @@ test.each([
   '',
   '   ',
   'k'.repeat(513),
+  `${KEY}\u200B`,
+  'key-with\nembedded-newline',
 ])('invalid key length or whitespace (%s) is refused before contacting the provider', async (key) => {
   await invalid(
     await f.request('/admin/assistant/keys/openrouter', 'PUT', { key }),
@@ -149,6 +151,15 @@ test('unreadable keys are reported in settings, refused by catalog, and do not b
     sendRows: true,
     ownKeys: true,
   });
+  const info = await putKey(f);
+  await success(await f.request('/admin/assistant'), {
+    ...DEFAULTS,
+    enabled: true,
+    models: MODELS,
+    keys: [info],
+  });
+  f.fake.enqueue('/api/v1/models', { status: 200, json: { data: [] } });
+  await success(await f.request('/admin/assistant/catalog/openrouter'), []);
 });
 
 test('deleting keys reports absence, removes the row and retains allowed models', async () => {
@@ -170,4 +181,30 @@ test('deleting keys reports absence, removes the row and retains allowed models'
   await success(await f.request('/admin/assistant/keys/openai', 'DELETE'), '', 204);
   expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
   await success(await f.request('/admin/assistant'), { ...DEFAULTS, models });
+});
+
+test.each([
+  401, 503,
+])('key refusal %s replaces every echoed credential with the provider label', async (status) => {
+  f.fake.enqueue('/api/v1/key', {
+    status,
+    json: { error: { message: `Rejected "${KEY}"; retry "${KEY}".` } },
+  });
+  const response = await f.request('/admin/assistant/keys/openrouter', 'PUT', { key: KEY });
+  expect(await response.clone().text()).not.toContain(KEY);
+  if (status === 401)
+    await invalid(
+      response,
+      'key',
+      'OpenRouter refused this key: “Rejected "OpenRouter"; retry "OpenRouter".” Check that you copied all of it.',
+    );
+  else
+    await refusal(
+      response,
+      502,
+      'provider_unavailable',
+      'Rejected "OpenRouter"; retry "OpenRouter".',
+    );
+  expect(JSON.stringify(f.records)).not.toContain(KEY);
+  expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
 });

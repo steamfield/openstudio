@@ -7,7 +7,8 @@ import { AppError } from '../errors';
 import { ProviderUnavailableError } from './errors';
 import { readProviderKey } from './store';
 
-// Checked 2026-12-08. Long-context tiers and scheduled changes are not modeled.
+// List prices in USD per 1M tokens, checked 2026-12-08 against https://openai.com/api/pricing/, https://www.anthropic.com/pricing#api and https://ai.google.dev/gemini-api/docs/pricing
+// Long-context tiers and scheduled changes are not modeled.
 // Administrators can edit any allowed model's price.
 const PRICES: Partial<
   Record<OrganizationProvider, Record<string, { input: number; output: number }>>
@@ -32,7 +33,7 @@ const PRICES: Partial<
 /** Lists models using the stored key, preserving OpenRouter's catalog metadata.
  * @throws {AppError} When no key has been stored.
  * @throws {KeyUnreadableError} When the stored key cannot be decrypted.
- * @throws {ProviderUnavailableError} When the provider refuses or fails the catalog request.
+ * @throws {ProviderUnavailableError} When the provider refuses, fails or ends the catalog request.
  * @throws {Error} Propagates unexpected keyring, connection and database failures.
  */
 export async function providerCatalog(
@@ -56,9 +57,44 @@ export async function providerCatalog(
       return pricing ? { ...model, pricing } : model;
     });
   } catch (cause) {
-    if (!(cause instanceof ProviderError)) throw cause;
-    const error = new ProviderUnavailableError(provider, cause.message);
-    error.cause = cause;
-    throw error;
+    catalogFailure(provider, key, signal, cause);
   }
+}
+
+/** Maps expected provider failures and preserves unexpected failures and their causes.
+ * @throws {ProviderUnavailableError} When a provider fails or the request ends.
+ * @throws {Error} Propagates unexpected failures.
+ */
+function catalogFailure(
+  provider: OrganizationProvider,
+  key: string,
+  signal: AbortSignal,
+  cause: unknown,
+): never {
+  throwIfRequestEnded(provider, signal, cause);
+  if (!(cause instanceof ProviderError)) throw cause;
+  const label = PROVIDERS[provider].label;
+  const error = new ProviderUnavailableError(provider, cause.message.replaceAll(key, label));
+  error.cause = cause;
+  throw error;
+}
+
+/** Turns a provider call ended by its deadline or by the client into a provider refusal.
+ * @throws {ProviderUnavailableError} When the signal has ended the request.
+ */
+export function throwIfRequestEnded(
+  provider: OrganizationProvider,
+  signal: AbortSignal,
+  cause: unknown,
+): void {
+  const reason = signal.aborted ? signal.reason : cause;
+  const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
+  if (!timedOut && !signal.aborted) return;
+  const label = PROVIDERS[provider].label;
+  const error = new ProviderUnavailableError(
+    provider,
+    timedOut ? `${label} did not answer in 15 seconds.` : `${label} request was canceled.`,
+  );
+  error.cause = cause;
+  throw error;
 }

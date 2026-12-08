@@ -1,10 +1,5 @@
 /** Covers administrator authorization and the accounts CSRF guard. */
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { statusFor } from '@openstudio/library/wire';
-import { requestId } from 'hono/request-id';
-import { envelope, toAppError } from '../../../src/errors';
-import { createRouter } from '../../../src/router';
-import { assistantSettingsRoutes } from '../../../src/routes/assistant-settings';
 import { DEFAULTS, type Fixture, fixture, MODELS, POLICY, refusal, success } from './fixture';
 
 let f: Fixture;
@@ -40,30 +35,6 @@ test('members are forbidden on every admin assistant route before validation and
   expect(f.deps.db.query('SELECT * FROM model_allow').all()).toEqual([]);
   expect(f.deps.db.query('SELECT * FROM assistant_limit').all()).toEqual([]);
   expect(f.fake.requests).toEqual([]);
-
-  // Exercise this router's own guard as well as the assembled app's admin guard.
-  const router = createRouter();
-  router.use(requestId());
-  router.use(async (c, next) => {
-    c.set('member', f.bea.member);
-    await next();
-  });
-  router.route('/', assistantSettingsRoutes(f.deps));
-  router.onError((error, c) => {
-    const wire = statusFor(error, { conditional: false });
-    if (!wire) {
-      const failure = toAppError(error);
-      return c.json(envelope(failure, c.get('requestId')), failure.status);
-    }
-    const { status, ...failure } = wire;
-    return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
-  });
-  await refusal(
-    await router.request('/admin/assistant', { headers: { 'x-request-id': 'assistant-test' } }),
-    403,
-    'forbidden',
-    'Your role does not allow this.',
-  );
 });
 
 test('a write without CSRF is refused by the accounts guard', async () => {

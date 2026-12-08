@@ -1,5 +1,6 @@
 /** Covers live provider model filtering, metadata and the server price table. */
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { OrganizationProvider } from '@openstudio/assistant/proxy-wire';
 import { type Fixture, fixture, KEY, NOW, putKey, refusal, success } from './fixture';
 
@@ -76,7 +77,6 @@ test('catalog provider errors preserve their message as a 502 even for auth erro
 const catalogs: {
   provider: OrganizationProvider;
   path: string;
-  json: unknown;
   models: {
     id: string;
     label: string;
@@ -87,9 +87,6 @@ const catalogs: {
   {
     provider: 'openai',
     path: '/api/v1/models',
-    json: {
-      data: [{ id: 'gpt-6.1-sol' }, { id: 'gpt-6-astra' }, { id: 'gpt-6-luna' }, { id: 'unknown' }],
-    },
     models: [
       { id: 'gpt-6.1-sol', label: 'gpt-6.1-sol', tested: true, pricing: { input: 2, output: 10 } },
       { id: 'gpt-6-astra', label: 'gpt-6-astra', tested: true, pricing: { input: 10, output: 50 } },
@@ -99,14 +96,6 @@ const catalogs: {
   {
     provider: 'anthropic',
     path: '/v1/models',
-    json: {
-      data: [
-        { id: 'claude-sonnet-5-5', display_name: 'Sonnet' },
-        { id: 'claude-opus-5-5', display_name: 'Opus' },
-        { id: 'claude-haiku-5-5', display_name: 'Haiku' },
-      ],
-      has_more: false,
-    },
     models: [
       { id: 'claude-sonnet-5-5', label: 'Sonnet', tested: true, pricing: { input: 2, output: 10 } },
       { id: 'claude-opus-5-5', label: 'Opus', tested: true, pricing: { input: 4, output: 20 } },
@@ -121,25 +110,6 @@ const catalogs: {
   {
     provider: 'gemini',
     path: '/v1beta/models',
-    json: {
-      models: [
-        {
-          name: 'models/gemini-3.8-flash',
-          displayName: 'Flash',
-          supportedGenerationMethods: ['generateContent'],
-        },
-        {
-          name: 'models/gemini-4-neon',
-          displayName: 'Neon',
-          supportedGenerationMethods: ['generateContent'],
-        },
-        {
-          name: 'models/gemini-2.5-flash',
-          displayName: 'Flash 2.5',
-          supportedGenerationMethods: ['generateContent'],
-        },
-      ],
-    },
     models: [
       {
         id: 'gemini-3.8-flash',
@@ -161,9 +131,25 @@ const catalogs: {
 test.each(catalogs)('$provider catalog adds list prices beside each tested model', async ({
   provider,
   path,
-  json,
   models,
 }) => {
+  const tested = PROVIDERS[provider].testedModels;
+  const json =
+    provider === 'gemini'
+      ? {
+          models: tested.map((id) => ({
+            name: `models/${id}`,
+            displayName: models.find((model) => model.id === id)?.label ?? id,
+            supportedGenerationMethods: ['generateContent'],
+          })),
+        }
+      : {
+          data: tested.map((id) => ({
+            id,
+            display_name: models.find((model) => model.id === id)?.label ?? id,
+          })),
+          has_more: false,
+        };
   f.fake.enqueue(path, { status: 200, json });
   await success(await f.request(`/admin/assistant/keys/${provider}`, 'PUT', { key: KEY }), {
     provider,
@@ -172,5 +158,34 @@ test.each(catalogs)('$provider catalog adds list prices beside each tested model
     readable: true,
   });
   f.fake.enqueue(path, { status: 200, json });
-  await success(await f.request(`/admin/assistant/catalog/${provider}`), models);
+  const response = await f.request(`/admin/assistant/catalog/${provider}`);
+  const body = await response.clone().json();
+  expect(body).toEqual(
+    tested.map((id) => ({
+      id,
+      label: expect.any(String),
+      tested: true,
+      pricing: { input: expect.any(Number), output: expect.any(Number) },
+    })),
+  );
+  await success(response, models);
+});
+
+test.each([
+  401, 503,
+])('catalog refusal %s replaces every echoed credential with the provider label', async (status) => {
+  await putKey(f);
+  f.fake.enqueue('/api/v1/models', {
+    status,
+    json: { error: { message: `Rejected "${KEY}"; retry "${KEY}".` } },
+  });
+  const response = await f.request('/admin/assistant/catalog/openrouter');
+  expect(await response.clone().text()).not.toContain(KEY);
+  await refusal(
+    response,
+    502,
+    'provider_unavailable',
+    'Rejected "OpenRouter"; retry "OpenRouter".',
+  );
+  expect(JSON.stringify(f.records)).not.toContain(KEY);
 });

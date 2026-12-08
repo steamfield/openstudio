@@ -11,6 +11,7 @@ import type {
   AssistantSettings,
   ProviderKeyInfo,
 } from '../schemas/assistant';
+import { throwIfRequestEnded } from './catalog';
 import { AssistantInputError, KeyUnreadableError, ProviderUnavailableError } from './errors';
 import type { Keyring } from './keyring';
 import {
@@ -152,31 +153,22 @@ export function setPolicy(db: SqlDatabase, input: AssistantPolicyInput): void {
 
 /** Checks a credential with its provider before encrypting and storing it.
  * @throws {AssistantInputError} When the key is blank, too long or refused by the provider.
- * @throws {ProviderUnavailableError} When the provider cannot check the key.
+ * @throws {ProviderUnavailableError} When the provider cannot check the key or the request ends.
  * @throws {Error} Propagates unexpected connection, encryption and database failures.
  */
 export async function putProviderKey(
   deps: AccountsDeps,
   provider: OrganizationProvider,
   key: string,
-  by: string,
+  { by, signal }: { by: string; signal: AbortSignal },
 ): Promise<ProviderKeyInfo> {
-  const signal = new AbortController().signal;
   key = key.trim();
-  if (!key || key.length > 512) throw new AssistantInputError('key', 'Paste the whole API key.');
+  if (!/^[\x21-\x7E]+$/.test(key) || key.length > 512)
+    throw new AssistantInputError('key', 'Paste the whole API key.');
   try {
     await (await deps.assistant.connect(provider, key)).checkKey(signal);
   } catch (cause) {
-    if (!(cause instanceof ProviderError)) throw cause;
-    const error =
-      cause.kind === 'auth'
-        ? new AssistantInputError(
-            'key',
-            `${PROVIDERS[provider].label} refused this key: “${cause.message}” Check that you copied all of it.`,
-          )
-        : new ProviderUnavailableError(provider, cause.message);
-    error.cause = cause;
-    throw error;
+    keyCheckFailure(provider, key, signal, cause);
   }
   const sealed = await deps.assistant.keyring.seal(provider, key);
   const label = key.length < 12 ? '••••' : `••••${key.slice(-4)}`;
@@ -249,4 +241,30 @@ export function setMemberLimit(db: SqlDatabase, memberId: string, weeklyUsd: num
 export function clearMemberLimit(db: SqlDatabase, memberId: string): boolean {
   if (!findMember(db, memberId)) return false;
   return db.prepare('DELETE FROM assistant_limit WHERE userId = ?').run(memberId).changes > 0;
+}
+
+/** Maps expected provider failures and preserves unexpected failures and their causes.
+ * @throws {AssistantInputError} When a provider refuses a submitted key.
+ * @throws {ProviderUnavailableError} When a provider fails or the request ends.
+ * @throws {Error} Propagates unexpected failures.
+ */
+function keyCheckFailure(
+  provider: OrganizationProvider,
+  key: string,
+  signal: AbortSignal,
+  cause: unknown,
+): never {
+  throwIfRequestEnded(provider, signal, cause);
+  if (!(cause instanceof ProviderError)) throw cause;
+  const label = PROVIDERS[provider].label;
+  const message = cause.message.replaceAll(key, label);
+  const error =
+    cause.kind === 'auth'
+      ? new AssistantInputError(
+          'key',
+          `${label} refused this key: “${message}” Check that you copied all of it.`,
+        )
+      : new ProviderUnavailableError(provider, message);
+  error.cause = cause;
+  throw error;
 }

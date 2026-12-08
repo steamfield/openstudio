@@ -186,7 +186,10 @@ export function assistantSettingsRoutes(deps: AccountsDeps) {
     const member = c.get('member');
     if (!member) throw new ForbiddenError('Your role does not allow this.');
     return c.json(
-      await putProviderKey(deps, c.req.valid('param').provider, c.req.valid('json').key, member.id),
+      await putProviderKey(deps, c.req.valid('param').provider, c.req.valid('json').key, {
+        by: member.id,
+        signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(15_000)]),
+      }),
       200,
     );
   });
@@ -195,7 +198,14 @@ export function assistantSettingsRoutes(deps: AccountsDeps) {
     return c.body(null, 204);
   });
   router.openapi(getCatalog, async (c) =>
-    c.json(await providerCatalog(deps, c.req.valid('param').provider, c.req.raw.signal), 200),
+    c.json(
+      await providerCatalog(
+        deps,
+        c.req.valid('param').provider,
+        AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(15_000)]),
+      ),
+      200,
+    ),
   );
   router.openapi(putModels, (c) =>
     c.json(replaceAllowedModels(deps.db, c.req.valid('json').models), 200),
