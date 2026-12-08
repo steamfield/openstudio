@@ -81,6 +81,35 @@ sentence. Full stores return 507; project limits return 413 with the core senten
 Unexpected failures return the fixed 500 sentence and log their class and stack once.
 
 
+## Theme operations
+
+These accounts-mode paths start with `/_studio/v1` and require a signed-in browser.
+Every member may edit themes and the workspace default. Mutations require the
+session's `X-OpenStudio-Token` CSRF value and matching Origin.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /themes` | 200 | `{ themes: [{ meta, body }] }` |
+| `GET /themes/:id` | 200 | `{ meta, body }` |
+| `PUT /themes/:id` | 200 | Stored theme metadata; accepts `{ body, updatedAt }` |
+| `DELETE /themes/:id` | 204 | Empty |
+| `GET /theme-default` | 200 | `{ id }`, with null when unset |
+| `PUT /theme-default` | 204 | Empty; accepts `{ id }`, including null |
+| `POST /theme-assets` | 200 | `{ id }`, the bytes' SHA-256 hash |
+| `GET /theme-assets/:id` | 200 | `application/octet-stream` bytes |
+
+Theme PUT accepts `If-None-Match: *` for creation or `If-Match: "<revision>"`
+for an existing revision. Omitting both permits an unconditional overwrite.
+DELETE accepts an optional quoted `If-Match` revision. Malformed or conflicting
+preconditions return 400. Stale themes always return 412 with `current` metadata
+or null. Built-in themes cannot be changed (409); invalid theme bodies return 422.
+Invalid theme ids return 404 before store access.
+
+Asset uploads accept any nonempty bytes up to 2 MB; the editor checks font format.
+Missing assets and invalid hashes return 404 with `assetIds`. Downloads use
+`Cache-Control: private, max-age=31536000, immutable`. All refusals use the shared
+error envelope and typed library mappings.
+
 ## Chart events and watching
 
 `GET /_studio/v1/events` streams `text/event-stream` when the store implements
