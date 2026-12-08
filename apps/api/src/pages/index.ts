@@ -29,7 +29,7 @@ export function accountPages(deps: AccountsDeps) {
   app.get('/sign-in', (c) => signInPage(c, deps));
   app.post('/sign-in', async (c) => passwordSignIn(c, deps, await formFields(c)));
   app.post('/sign-out', async (c) => {
-    const headers = await deps.sessions.signOut(c.req.raw.headers);
+    const { headers } = await deps.sessions.signOut(c.req.raw.headers);
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
     return c.redirect('/sign-in', 303);
   });

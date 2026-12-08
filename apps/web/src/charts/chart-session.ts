@@ -62,7 +62,9 @@ export interface ChartSession {
   }): () => void;
   /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
   save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
-  /** Saves against the latest live revision; null clears the assistant record, undefined keeps it. */
+  /** Saves against the reported conflict revision, or the live revision before any conflict.
+   * A stopped attempt retains that revision; null clears the assistant record, undefined keeps it.
+   */
   overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
 }
 
@@ -130,9 +132,11 @@ async function readLiveMeta(
     : { failure: readable.reason };
 }
 
+/** One queued project and the conflict revision its author chose to replace. */
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
+  overwriteRevision?: number;
   assistant?: AssistantRecord | null;
   completion: PromiseWithResolvers<SaveResult>;
 }
@@ -164,6 +168,7 @@ export function createChartSession(
   const { id } = opened;
   const renderThumbnail = deps.thumbnail ?? thumbnailFor;
   let revision = opened.revision;
+  let conflictRevision: number | undefined;
   let inFlight = false;
   let pending: PendingSave | undefined;
   let outsideRevision: number | null | undefined;
@@ -256,6 +261,7 @@ export function createChartSession(
     project: StudioProject,
     overwrite: boolean,
     requested?: AssistantRecord | null,
+    overwriteRevision?: number,
   ): Promise<SaveResult> {
     let assistant = requested;
     let meta: ChartMeta;
@@ -275,7 +281,7 @@ export function createChartSession(
           : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
       meta = await store.put(
         { meta: nextMeta, body, ...(assistant === undefined ? {} : { assistant }) },
-        { expectedRevision: overwrite ? current.revision : revision },
+        { expectedRevision: overwrite ? (overwriteRevision ?? current.revision) : revision },
       );
     } catch (error) {
       const failed = saveFailure(error, location);
@@ -291,9 +297,12 @@ export function createChartSession(
   async function drain() {
     inFlight = true;
     while (pending) {
-      const { project, overwrite, assistant, completion } = pending;
+      const { project, overwrite, overwriteRevision, assistant, completion } = pending;
       pending = undefined;
-      completion.resolve(await write(project, overwrite, assistant));
+      const result = await write(project, overwrite, assistant, overwriteRevision);
+      if (result.status === 'conflict') conflictRevision = result.current.revision;
+      else if (result.status === 'saved') conflictRevision = undefined;
+      completion.resolve(result);
     }
     inFlight = false;
     // Let the save's completion mark its project saved before examining held events.
@@ -311,6 +320,7 @@ export function createChartSession(
       project,
       assistant: assistant === undefined ? undefined : structuredClone(assistant),
       overwrite: overwrite || (pending?.overwrite ?? false),
+      overwriteRevision: overwrite ? conflictRevision : pending?.overwriteRevision,
       completion,
     };
     if (!inFlight) void drain();

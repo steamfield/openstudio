@@ -160,7 +160,7 @@ test('wrong and unknown credentials mismatch, pace per email, allow success afte
 test('sign-out clears cookies and a previously valid signed cookie no longer resolves', async () => {
   const deps = await signed();
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual(deps.member);
-  const headers = await deps.sessions.signOut(deps.request);
+  const { headers } = await deps.sessions.signOut(deps.request);
   expect(headers.getSetCookie().map((value) => value.split('; ')[0])).toEqual([
     'openstudio_session=',
     'openstudio_session_data=',

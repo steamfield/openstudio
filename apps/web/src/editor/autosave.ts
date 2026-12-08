@@ -87,6 +87,7 @@ interface SaveAttempt {
   project: StudioProject;
   assistant: AssistantRecord | null;
   completion: Promise<boolean>;
+  overwrite: boolean;
 }
 
 interface OutsideReload {
@@ -155,7 +156,7 @@ function useChartSave(
       const assistant = latestState.current.assistant;
       const previous = writing.current;
       if (
-        !replacesConflict &&
+        previous?.overwrite === replacesConflict &&
         previous?.session === session &&
         previous.project === project &&
         previous.assistant === assistant
@@ -186,7 +187,7 @@ function useChartSave(
         }
         return saved.status === 'saved';
       });
-      writing.current = { session, project, assistant, completion };
+      writing.current = { session, project, assistant, completion, overwrite: replacesConflict };
       return completion;
     },
     [session, latestState, dispatch],

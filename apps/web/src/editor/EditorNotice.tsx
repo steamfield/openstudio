@@ -10,6 +10,10 @@ import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
 import type { EditorNotice as EditorNoticeState } from './state/state';
 
+/** Shared appearance for notice actions that open another page. */
+const NOTICE_LINK_CLASS =
+  'type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring';
+
 function DownloadProject(): JSX.Element {
   const { downloadProject, primaryAction } = useEditor();
   return (
@@ -50,12 +54,7 @@ function StorageFullNotice(): JSX.Element {
         <>
           <DownloadProject />
           <Button onPress={retrySave}>Try saving again</Button>
-          <a
-            href="#/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring"
-          >
+          <a href="#/" target="_blank" rel="noopener noreferrer" className={NOTICE_LINK_CLASS}>
             Open library
           </a>
         </>
@@ -179,12 +178,7 @@ export function EditorNotice(): JSX.Element {
               title={stopped.title}
               actions={
                 signedOut && (
-                  <a
-                    href="/sign-in"
-                    target="_blank"
-                    rel="noopener"
-                    className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring"
-                  >
+                  <a href="/sign-in" target="_blank" rel="noopener" className={NOTICE_LINK_CLASS}>
                     {signedOut.action}
                   </a>
                 )
