@@ -5,6 +5,7 @@ import type { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Popover } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { AssistantSession, AssistantView, Connection } from './assistant-session';
+import { usageLines } from './usage-words';
 
 /** Keeps provider actions available without a separate model footer. */
 export function ProviderMenu({
@@ -52,33 +53,54 @@ export function ProviderMenu({
             </Button>
           </div>
         )}
-        <p className="type-body-strong">{PROVIDERS[connected.key.provider].label}</p>
-        <p className="type-caption text-muted">
-          {PROVIDERS[connected.key.provider].label}
-          {connected.key.label ? ` key ${connected.key.label}` : ''},{' '}
-          {connected.key.remembered ? 'remembered on this device' : 'this tab only'}
-        </p>
+        {connected.organization ? (
+          <>
+            <p className="type-body-strong">Assistant</p>
+            <p className="type-caption text-muted">
+              Through {view.organization?.host}, on this workspace's key.
+            </p>
+            {view.organization?.usage &&
+              usageLines(view.organization.usage).map((line) => (
+                <p key={line} className="type-caption text-muted">
+                  {line}
+                </p>
+              ))}
+          </>
+        ) : (
+          <>
+            <p className="type-body-strong">{PROVIDERS[connected.key.provider].label}</p>
+            <p className="type-caption text-muted">
+              {PROVIDERS[connected.key.provider].label}
+              {connected.key.label ? ` key ${connected.key.label}` : ''},{' '}
+              {connected.key.remembered ? 'remembered on this device' : 'this tab only'}
+            </p>
+          </>
+        )}
         {view.costUsd !== undefined && (
           <p className="type-caption text-muted">This conversation: ${view.costUsd.toFixed(3)}</p>
         )}
-        <Button
-          isDisabled={view.readOnly || view.running}
-          onPress={() => {
-            setOpen(false);
-            onChange();
-          }}
-        >
-          Change provider
-        </Button>
-        <Button
-          isDisabled={view.readOnly}
-          onPress={() => {
-            setOpen(false);
-            void session.forget();
-          }}
-        >
-          Forget key
-        </Button>
+        {view.organization?.ownKeys !== false && (
+          <Button
+            isDisabled={view.readOnly || view.running}
+            onPress={() => {
+              setOpen(false);
+              onChange();
+            }}
+          >
+            Change provider
+          </Button>
+        )}
+        {!connected.organization && (
+          <Button
+            isDisabled={view.readOnly}
+            onPress={() => {
+              setOpen(false);
+              void session.forget();
+            }}
+          >
+            Forget key
+          </Button>
+        )}
       </div>
     </Popover>
   );

@@ -151,7 +151,7 @@ const failures: { status: number; code: string; kind: ProviderErrorKind; message
     status: 409,
     code: 'assistant_off',
     kind: 'organization',
-    message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+    message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
   },
   {
     status: 400,
@@ -163,7 +163,7 @@ const failures: { status: number; code: string; kind: ProviderErrorKind; message
     status: 429,
     code: 'over_limit',
     kind: 'organization',
-    message: "You've reached your weekly assistant limit of $5.00. It resets Monday at 00:00 UTC.",
+    message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
   },
   {
     status: 429,

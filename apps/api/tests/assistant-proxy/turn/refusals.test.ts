@@ -88,7 +88,7 @@ test('policy off wins over an unlisted model and missing key', async () => {
   deps.db.run('DELETE FROM setting; DELETE FROM model_allow; DELETE FROM provider_key');
   await refused(await post(body()), 409, {
     code: 'assistant_off',
-    message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+    message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
   });
 });
 test('unlisted model wins over mismatched messages and a missing key', async () => {
@@ -150,8 +150,7 @@ test('spend exactly at the limit wins over an unreadable key', async () => {
     error: {
       code: 'over_limit',
       requestId: 'refusal',
-      message:
-        "You've reached your weekly assistant limit of $1.00. It resets Monday at 00:00 UTC.",
+      message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
     },
   });
   expect(fake.requests).toEqual([]);
@@ -290,7 +289,7 @@ test('exhausted allowance with a readable key never calls the provider', async (
   deps.db.run("INSERT INTO setting VALUES ('assistant.defaultWeeklyMicros', '0')");
   await refused(await post(body()), 429, {
     code: 'over_limit',
-    message: "You've reached your weekly assistant limit of $0.00. It resets Monday at 00:00 UTC.",
+    message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
   });
 });
 
