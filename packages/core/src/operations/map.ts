@@ -5,7 +5,6 @@
  * Every match change prepares the rows again, so the `Region id` keys always follow the settings.
  */
 import { DIVERGING_PALETTES, type GeoMapSpec } from '@opendata-ai/openchart-core';
-import { visibleFields } from '../composition';
 import { attachGeography } from '../geography/attach';
 import { type ColorScaleModel, writeColorScale } from '../geography/color-scale';
 import { featureIndex } from '../geography/feature-index';
@@ -14,135 +13,27 @@ import { keyedOnRegions } from '../geography/predicates';
 import { needsGeography } from '../geography/reference';
 import {
   BUNDLED_GEOGRAPHY_IDS,
+  BUNDLED_GEOGRAPHY_NAMES,
   type BundledGeographyId,
   type GeographyMatch,
   type GeographyRef,
   type LoadedGeography,
-  REGION_KEY_FIELD,
 } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
-import { isPlainObject } from '../project-format/fields';
 import { mapOf } from '../spec-kind';
+import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
 import {
-  callInput,
-  defineOperation,
-  readBoolean,
-  readNumber,
-  readOneOf,
-  readOptional,
-  readString,
-  readStringList,
-} from './define';
-import {
-  type AnyOperationDef,
-  type OperationContext,
-  OperationInputError,
-  OperationRefusedError,
-} from './types';
-
-/** The names the catalog gives each bundled set, for labels, which cannot see loaded sets. */
-const GEOGRAPHY_NAMES: Record<BundledGeographyId, string> = {
-  'world-countries': 'World countries',
-  'us-states': 'US states',
-  'us-counties': 'US counties',
-  'europe-countries': 'Europe countries',
-};
+  type ColorScaleCall,
+  placeColumns,
+  readColorScaleInput,
+  readMatchColumns,
+  readPlaces,
+} from './map-input';
+import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const NOT_A_MAP = 'This setting applies to maps.';
 const NO_GEOGRAPHY = 'Choose a geography for the map.';
 const NOT_LOADED = "Load the map's boundaries first.";
-
-/** A match reads one place column, or two for a place and its parent (county and state). */
-const MAX_MATCH_COLUMNS = 2;
-const MIN_CLASSES = 2;
-const MAX_CLASSES = 9;
-
-/** What a control sends to `map.setColorScale`. */
-export interface ColorScaleCall {
-  mode: 'continuous' | 'stepped';
-  method?: 'equal' | 'quantile' | 'custom';
-  classes?: number;
-  breaks?: number[];
-  midpoint?: number;
-}
-
-/**
- * One or two distinct column names.
- * @throws {OperationInputError} Naming “columns” otherwise.
- */
-function readMatchColumns(input: unknown): string[] {
-  const columns = readStringList(input, 'columns');
-  const distinct = new Set(columns).size === columns.length;
-  if (columns.length === 0 || columns.length > MAX_MATCH_COLUMNS || !distinct)
-    throw new OperationInputError('“columns” must list one or two different column names.');
-  return columns;
-}
-
-/**
- * At least one place, each listed once.
- * @throws {OperationInputError} Naming “places” when it is not a list of text or is empty.
- */
-function readPlaces(input: unknown): string[] {
-  const places = [...new Set(readStringList(input, 'places'))];
-  if (places.length === 0) throw new OperationInputError('“places” must list at least one place.');
-  return places;
-}
-
-/** @throws {OperationInputError} Saying `field` does not belong with the other settings. */
-function refusePresent(input: unknown, field: string, applies: string): void {
-  if (isPlainObject(input) && input[field] !== undefined)
-    throw new OperationInputError(`“${field}” applies only to ${applies}.`);
-}
-
-/** @throws {OperationInputError} Naming “breaks” unless it lists two or more finite numbers. */
-function readBreaks(input: unknown): number[] {
-  const breaks = isPlainObject(input) ? input.breaks : undefined;
-  if (
-    Array.isArray(breaks) &&
-    breaks.length >= 2 &&
-    breaks.every((value) => typeof value === 'number' && Number.isFinite(value))
-  )
-    return [...breaks];
-  throw new OperationInputError('“breaks” must list at least two numbers.');
-}
-
-/** @throws {OperationInputError} Naming “classes” unless it is a whole number from 2 to 9. */
-function readClasses(input: unknown): number {
-  const classes = readNumber(input, 'classes');
-  if (Number.isInteger(classes) && classes >= MIN_CLASSES && classes <= MAX_CLASSES) return classes;
-  throw new OperationInputError(
-    `“classes” must be a whole number from ${MIN_CLASSES} to ${MAX_CLASSES}.`,
-  );
-}
-
-/**
- * The color scale model a `map.setColorScale` input describes.
- * @throws {OperationInputError} Naming the field that is missing, mistyped or out of range, or a
- * field that does not apply to the chosen mode and method.
- */
-function readColorScaleInput(input: unknown): ColorScaleModel {
-  const mode = readOneOf(input, 'mode', ['continuous', 'stepped']);
-  const midpoint = readOptional(input, 'midpoint', readNumber);
-  const centered = midpoint === undefined ? {} : { midpoint };
-  if (mode === 'continuous') {
-    for (const field of ['method', 'classes', 'breaks'])
-      refusePresent(input, field, 'stepped scales');
-    return { mode, ...centered };
-  }
-  const method = readOneOf(input, 'method', ['equal', 'quantile', 'custom']);
-  if (method === 'custom') {
-    refusePresent(input, 'classes', 'equal and quantile steps');
-    refusePresent(input, 'midpoint', 'continuous scales and equal and quantile steps');
-    return { mode, method, breaks: readBreaks(input) };
-  }
-  refusePresent(input, 'breaks', 'custom steps');
-  return { mode, method, classes: readClasses(input), ...centered };
-}
-
-/** The columns a map's places can be matched on: every visible column but `Region id`. */
-function placeColumns(map: GeoMapSpec): string[] {
-  return visibleFields(map).filter((field) => field !== REGION_KEY_FIELD);
-}
 
 function requireMap(project: StudioProject): GeoMapSpec {
   const map = mapOf(project.spec);
@@ -172,7 +63,7 @@ function loadedSet(geography: GeographyRef, context: OperationContext) {
 function setName(geography: GeographyRef, context: OperationContext): string {
   const { source } = geography;
   if (source.kind === 'embedded') return source.name ?? 'This geography';
-  return loadedSet(geography, context)?.name ?? GEOGRAPHY_NAMES[source.id];
+  return loadedSet(geography, context)?.name ?? BUNDLED_GEOGRAPHY_NAMES[source.id];
 }
 
 /** The project with `match` in place of its match settings and its rows keyed again. */
@@ -326,7 +217,7 @@ export const mapOperations = [
     name: 'map.setGeography',
     callInput: callInput<{ id: BundledGeographyId }>(),
     parse: (input) => readOneOf(input, 'id', BUNDLED_GEOGRAPHY_IDS),
-    label: (id) => `Change the map to ${GEOGRAPHY_NAMES[id]}`,
+    label: (id) => `Change the map to ${BUNDLED_GEOGRAPHY_NAMES[id]}`,
     run: setGeography,
   }),
   defineOperation({

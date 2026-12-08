@@ -16,6 +16,14 @@ export const BUNDLED_GEOGRAPHY_IDS = [
 /** One bundled boundary set's id. */
 export type BundledGeographyId = (typeof BUNDLED_GEOGRAPHY_IDS)[number];
 
+/** Each bundled set's display name, as the picker, labels and refusals write it. */
+export const BUNDLED_GEOGRAPHY_NAMES: Record<BundledGeographyId, string> = {
+  'world-countries': 'World countries',
+  'us-states': 'US states',
+  'us-counties': 'US counties',
+  'europe-countries': 'Europe countries',
+};
+
 /** The prepared column that holds each row's matched feature id, or null when it matched nothing. */
 export const REGION_KEY_FIELD = 'Region id';
 

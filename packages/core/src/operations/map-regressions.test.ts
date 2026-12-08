@@ -5,11 +5,13 @@
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { attachGeography } from '../geography/attach';
 import { readColorScale } from '../geography/color-scale';
 import {
   choroplethProject,
   LOADED_SETS,
   US_COUNTIES,
+  US_STATES,
   WORLD_COUNTRIES,
 } from '../geography/fixtures/map-geographies';
 import type { GeographyLookup } from '../geography/types';
@@ -102,7 +104,10 @@ describe('map operation refusals', () => {
 
   it('refuses to give a geography to a map joined on its own feature ids', () => {
     const map = mapOf(choroplethProject().spec) as GeoMapSpec;
-    const legacy = newProject({ ...map, encoding: { ...map.encoding, key: { field: 'State', type: 'nominal' } } });
+    const legacy = newProject({
+      ...map,
+      encoding: { ...map.encoding, key: { field: 'State', type: 'nominal' } },
+    });
     expect(run(legacy, 'map.setGeography', { id: 'us-states' })).toEqual(
       refused('Choose Choropleth map first to give this map a geography.'),
     );
@@ -253,5 +258,42 @@ describe('map operations found while building', () => {
       NO_SETS,
     );
     expect(result).toMatchObject({ ok: true, label: 'Match map places by County and State' });
+  });
+});
+
+describe('the source identity after map edits', () => {
+  const fields: NonNullable<StudioProject['sourceFields']> = {
+    State: { type: 'text' },
+    Rate: { type: 'number' },
+  };
+  /** A choropleth whose source columns carry field types, as an imported table's do. */
+  const typed = (() => {
+    const project = choroplethProject({ scale: { scheme: 'blue' } });
+    const map = mapOf(project.spec) as GeoMapSpec;
+    return attachGeography(
+      { ...project, sourceFields: fields, spec: { ...map, fields } },
+      US_STATES,
+    );
+  })();
+
+  it.each<[OperationName, unknown]>([
+    ['map.setMeasure', { field: 'Rate' }],
+    ['map.setPalette', { scheme: 'green' }],
+    ['map.setColorScale', { mode: 'stepped', method: 'quantile', classes: 5 }],
+    ['map.setMatchColumns', { columns: ['Rate'] }],
+  ])('%s leaves no Region id in the source key or source fields', (name, input) => {
+    const { project } = applied(typed, name, input);
+    expect([project.sourceKey, project.sourceFields]).toEqual([undefined, fields]);
+  });
+
+  it('a map joined on its own column keeps the source key it has', () => {
+    const map = mapOf(choroplethProject({ scale: { scheme: 'blue' } }).spec) as GeoMapSpec;
+    const { geography: _geography, ...plain } = newProject({
+      ...map,
+      encoding: { ...map.encoding, key: { field: 'State', type: 'nominal' } },
+    });
+    const legacy: StudioProject = { ...plain, sourceKey: 'State' };
+
+    expect(applied(legacy, 'map.setPalette', { scheme: 'green' }).project.sourceKey).toBe('State');
   });
 });
