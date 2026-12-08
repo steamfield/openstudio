@@ -100,6 +100,7 @@ The scaffold also holds: the bump to 9.14.0 with the one type fix; `us-atlas` an
 
 Demo: `bun run test -- packages/geography/test/choropleth-end-to-end.test.ts`, which builds a choropleth project by hand over a `State, Rate` table with `geography` naming `us-states`, loads and attaches the set, prepares the rows, compiles the spec with no unmatched keys, serializes it with no geometry and reads it back to the same map. Then `bun packages/geography/test/render-sample.ts <path>` writes its SVG for a look.
 
+Scaffold: 6bdc0884
 Test cases (written by test lanes from this list; `[x]` names the implementation lane):
 - [a] A bundled project serializes with `spec.geo.features` equal to `UNATTACHED_TOPOLOGY`, no `geo.detailLayers`, and every other field unchanged, including the `Region id` values in `spec.data`; an embedded project and a map with no `geography` serialize with their geometry.
 - [a] Serializing does not change the project passed in (its features are still attached afterwards).
@@ -141,9 +142,9 @@ Test cases (written by test lanes from this list; `[x]` names the implementation
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | pending | | reference tests pass |
-| b | M | packages/core/src/geography/feature-index.ts, packages/core/src/geography/match.ts, packages/core/src/geography/prepare.ts, packages/core/src/prepare-spec.ts, packages/core/src/shipped-data.ts, packages/core/src/embed-document.ts, packages/core/src/chart-types/build-base.ts, packages/core/src/geography/match-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts | packages/core/src/geography/match.test.ts, packages/core/src/geography/prepare.test.ts, packages/core/src/geography/shipped-keys.test.ts | opus | pending | | match, prepare and shipped-keys tests pass |
-| c | M | packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/enrich.ts, packages/geography/src/names/, packages/geography/test/render-sample.ts, packages/geography/src/load-regressions.test.ts | contracts, /Users/riley/Projects/openchart/docs/maps.md | packages/geography/src/load.test.ts, packages/geography/src/enrich.test.ts | opus | pending | | load and enrich tests pass |
+| a | M | packages/core/src/geography/reference.ts, packages/core/src/geography/attach.ts, packages/core/src/project-format/fields.ts, packages/core/src/project.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/geography/reference-regressions.test.ts | contracts, packages/core/src/project-format/parse.ts, packages/core/src/project-format/data-origin.ts | packages/core/src/geography/reference.test.ts | opus | running | deliver/maps-1a | reference tests pass |
+| b | M | packages/core/src/geography/feature-index.ts, packages/core/src/geography/match.ts, packages/core/src/geography/prepare.ts, packages/core/src/prepare-spec.ts, packages/core/src/shipped-data.ts, packages/core/src/embed-document.ts, packages/core/src/chart-types/build-base.ts, packages/core/src/geography/match-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts | packages/core/src/geography/match.test.ts, packages/core/src/geography/prepare.test.ts, packages/core/src/geography/shipped-keys.test.ts | opus | running | deliver/maps-1b | match, prepare and shipped-keys tests pass |
+| c | M | packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/enrich.ts, packages/geography/src/names/, packages/geography/test/render-sample.ts, packages/geography/src/load-regressions.test.ts | contracts, /Users/riley/Projects/openchart/docs/maps.md | packages/geography/src/load.test.ts, packages/geography/src/enrich.test.ts | opus | running | deliver/maps-1c | load and enrich tests pass |
 
 Test-writing lanes run first, on sonnet, one per implementation lane, each owning that lane's Tests files and writing one test per case above; they land and their SHA becomes the phase scaffold.
 
@@ -197,9 +198,138 @@ Depends on: phase 1
 | b | M | packages/core/src/operations/map.ts, packages/core/src/operations/registry.ts, packages/core/src/geography/color-scale.ts, packages/core/src/assistant/tool-specs/, packages/core/src/operations/map-regressions.test.ts | contracts, packages/core/src/operations/refine-table-map.ts | packages/core/src/operations/map.test.ts, packages/core/src/geography/color-scale.test.ts | opus | pending | | |
 | e | M | packages/core/src/geography/data-checks.ts, packages/geography/src/names-index.ts, packages/core/src/geography/data-checks-regressions.test.ts | contracts, packages/core/src/geography/match.ts | packages/core/src/geography/data-checks.test.ts, packages/geography/src/names-index.test.ts | opus | pending | | |
 | c | M | packages/geography/src/europe.ts, packages/geography/src/counties.ts, packages/geography/src/catalog.ts, packages/geography/src/load.ts, packages/geography/src/names/, packages/geography/src/sets-regressions.test.ts | contracts | packages/geography/src/europe.test.ts, packages/geography/src/counties.test.ts, packages/geography/test/match-rate.test.ts | opus | pending | | |
-| d | M | apps/web/src/charts/geography.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/import-projects.ts, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/commands/run-operation.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/charts/geography-regressions.browser.test.tsx | contracts | apps/web/src/charts/geography.browser.test.tsx | opus | pending | | |
+| d | M | apps/web/src/charts/geography.ts, apps/web/src/charts/chart-session.ts, apps/web/src/editor/open-chart.ts, apps/web/src/charts/import-projects.ts, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/commands/run-operation.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/charts/geography-regressions.browser.test.tsx | contracts | apps/web/src/charts/geography.browser.test.tsx | opus | pending | | |
 
-(Test cases and briefs written during phase 1. Lane a is `review: lane`: it adds an input to `chartType.choose`, which the assistant and MCP expose.)
+The phase's scaffold adds: the optional third `build` parameter; stubs `choroplethBehavior` (`chart-types/maps.ts`), `mapOperations` (`operations/map.ts`, an empty list registered in `operations/registry.ts`), `readColorScale` and `writeColorScale` (`geography/color-scale.ts`), `mapDataChecks` (`geography/data-checks.ts`) with its `MapDataIssue` type, `loadNamesIndex` (`packages/geography/src/names-index.ts`), and in the editor `loadedGeography`, `ensureGeography` and `attachOpened` (`apps/web/src/charts/geography.ts`); `@openstudio/geography` in `apps/web/package.json`; and each lane's tests, written by sonnet test lanes from the list below.
+
+```ts
+// geography/color-scale.ts
+export type ColorScaleModel =
+  | { mode: 'continuous'; midpoint?: number }
+  | { mode: 'stepped'; method: 'equal' | 'quantile'; classes: number; midpoint?: number }
+  | { mode: 'stepped'; method: 'custom'; breaks: number[] };
+export function readColorScale(map: GeoMapSpec): ColorScaleModel | undefined; // undefined for a text measure
+export function writeColorScale(map: GeoMapSpec, model: ColorScaleModel): GeoMapSpec;
+// geography/data-checks.ts
+export interface MapDataIssue {
+  code: MapDataIssueCode; severity: 'blocks' | 'warns'; message: string; columns: string[];
+  fixes: { kind: 'go-to-data' | 'choose-columns' | 'change-geography' | 'combine-rows' | 'swap-coordinates' | 'open-match-report'; geography?: BundledGeographyId; column?: string }[]; // recommended first
+}
+export function mapDataChecks(input: { rows: readonly DataRow[]; fields: FieldTypes; kind: 'choropleth' | 'symbolMap'; geography?: { name: string; index: FeatureIndex; keyParts: 1 | 2 }; match?: GeographyMatch; others?: { id: BundledGeographyId; name: string; index: FeatureIndex }[] }): MapDataIssue[];
+// apps/web/src/charts/geography.ts
+export function loadedGeography(id: BundledGeographyId): LoadedGeography | undefined;        // the lookup OPERATION_CONTEXT hands to operations
+export function ensureGeography(id: BundledGeographyId): Promise<LoadedGeography>;           // loads once, remembers it for loadedGeography
+export function attachOpened(project: StudioProject): Promise<StudioProject>;                 // attached, or the same unattached project when the load fails
+```
+
+Test cases:
+- [a] `chartTypeDef('choropleth')` exists with group "Tables and maps", no roles, and is in no `GALLERY_GROUPS` entry yet; `registry.test.ts` pins 20 ids and the map's refine sections.
+- [a] `fits` refuses a profile with fewer than two columns: "A map needs a column of places and a column of values."
+- [a] `chartType.choose` with `{ type: 'choropleth', geography: 'us-states' }` on a `State, Rate` table, with the set in the context, gives: the loaded `geo`, `encoding.key` on `Region id`, `encoding.color` on `Rate` typed quantitative, `project.geography` with the bundled source and `match.columns: ['State']`, every prepared row keyed, no `sourceKey` of `Region id`, and the undo label "Change chart type to Choropleth map". The whole spec apart from `geo.features` is asserted.
+- [a] With no column matching the set, it still builds, with `match.columns` set to the first text column and every key null.
+- [a] The value is the first numeric column that is not a match column; with none, the first other column as a categorical color.
+- [a] It keeps chrome, theme, tooltip and `a11y` from the chart it replaces.
+- [a] It refuses with "Choose a geography for the map." when neither the input nor the project names one, and fails as unexpected (the fixed sentence) when the context has not loaded the named set.
+- [a] An unknown geography id is an `OperationInputError` naming `geography`; a geography on a non-map type is ignored.
+- [a] Choosing a bar chart from a choropleth drops `project.geography` and leaves no `Region id` in the rows, fields or encoding.
+- [a] Choosing choropleth again with a different geography on a choropleth changes the geography (it does not return the project unchanged).
+- [a] `deriveChartType`: `choropleth` for a map keyed on `Region id` with no points; `map` for a map keyed on anything else; unchanged for charts and tables.
+- [a] `chartType.applyFirstSuggestion` never picks a map.
+- [b] Each operation in the RFC's table except `chartType.choose` and `map.setSymbols`: its effect on the whole `geography` or `scale`, its refusals with the exact sentence, and its exact undo label.
+- [b] `map.setGeography` to another loaded set keeps the value column and color scale, picks match columns again with `suggestMatchColumns`, drops `assign` and `ignore`, and re-keys the rows.
+- [b] `map.setMatchColumns` re-keys the rows (a row keyed "48" under State is null under a column of numbers); two columns on a `keyParts: 1` set is refused.
+- [b] `map.ignorePlace` takes a list of places; one place labels "Leave “Puerto Rico” off the map" and several "Leave 46 places off the map".
+- [b] `map.assignRegion` and `map.ignorePlace` show in the next prepare's keys; un-ignoring restores the key; assigning to an id the set lacks is refused: "That region is not in US states."
+- [b] `map.setMeasure` to the match column or to `Region id` is refused.
+- [b] `writeColorScale` then `readColorScale` round-trips each model; the spec written is: continuous `scale.type: 'linear'`; stepped equal `quantize` with `classes` colors; stepped quantile `quantile` with `classes` colors; custom `threshold` with `domain` the breaks; a midpoint sets `domainMid`.
+- [b] `map.setColorScale` refuses: a text measure ("Choose a numeric map measure to set its color scale."), classes outside 2 to 9, breaks not strictly ascending ("Put the breaks in ascending order."), a midpoint on a sequential palette, a midpoint with custom breaks.
+- [b] Every result of `writeColorScale` passes `validateSpec` and compiles with the legend kind it implies (gradient for continuous, swatches for stepped).
+- [b] The assistant's refine tool group lists the new operations with their input schemas (`refine-group.test.ts` updated: the whole list).
+- [b] Every new operation works on an unattached project except `map.setGeography`, `map.assignRegion` (they need the set) which refuse with "Load the map's boundaries first."
+- [c] `loadGeography('us-counties')`: 3,200-odd features from `counties-10m.json` (the whole sorted id list is compared with the atlas), `keyParts: 2`, each with its name, five-digit FIPS in `codes` and `parent` the state FIPS; a states detail layer; `albersUsa` with the Puerto Rico inset.
+- [c] The counties index resolves `("Washington County", "Oregon")`, `("Washington", "OR")` and `("Washington County", "41")` to `41067`, and `("Washington County")` alone to nothing. "County", "Parish", "Borough", "Census Area", "Municipio" and "city" suffixes match with or without the suffix.
+- [c] `loadGeography('europe-countries')`: the listed European countries and no others (the whole sorted id list), Kosovo present with a stable id and names row, `conicEqualArea`, a `fitObjectKey` object that leaves out Russia, and no polygon part outside 25°W to 45°E and 34°N to 72°N except Russia's (French Guiana, Réunion, Svalbard's exclusion stated either way).
+- [c] The Europe topology compiles at 640 by 360 with every feature's centroid inside the frame except Russia's, and no `NULL_PROJECTION` warning.
+- [c] The five world features with no atlas id get ids and names rows; the names and atlas difference lists stay empty.
+- [c] `match-rate.test.ts`: ten fixture tables (world by name, world by ISO3, world mixed with typos, states by name, states by postal code, states by AP abbreviation, counties by FIPS, counties by FIPS as numbers, counties by name and state, Europe by name with diacritics) each match at least 95% of rows, and every matched row's feature is the expected one (the whole expected key list per fixture).
+- [d] Opening a saved bundled map from the library draws it; the canvas shows the map's regions and no notice.
+- [d] With the set's load failing, the chart opens, the canvas shows "The map's boundaries could not be loaded." with Try again, a title edit still saves, and Try again after the load recovers draws the map.
+- [d] Importing a `.studio.json` with a bundled geography attaches it; importing one with an unknown geography id shows "This map uses a geography this version does not have."
+- [d] Autosave of an attached bundled map writes text whose `spec.geo.features` is the placeholder (read back from the store).
+- [d] In local mode, an outside change to a bundled map's file attaches before `outsideChartChanged` is dispatched, and stays one undo step.
+- [d] Image export and embed download of an unattached map refuse with "Load the map's boundaries before exporting." and write no file.
+- [d] `runOperation` of `chartType.choose` with a geography loads the set first, then applies as one undo step; undo returns the table.
+- [d] Opening a chart that is not a map requests no geography module (asserted in the browser test by the loader never being called; the chunk check is phase 5's Playwright case).
+- [e] One case per row of the RFC's "Data checks" table: the issue's whole object (code, severity, message, columns, fixes in order), on a table that triggers it. `several-rows-per-place` offers keep-one-value, Sum and Average; `no-place-column` offers choose-columns then change-geography.
+- [e] A column of five-digit numbers that match county FIPS codes is found as the place column; no check uses a column's field type to rule it out.
+- [e] A table that triggers nothing returns `[]`; several issues come back in the table's order.
+- [e] `places-in-headers` needs three matching headers, not two; `several-rows-per-place` names the column that varies within a place (Year) and offers `combine-rows`.
+- [e] `other-geography` names the better set only when it matches at least twice as many rows as the chosen one.
+- [e] `value-is-text` fires for "4.2%" and "1,204" cells and not for genuine categories.
+- [e] `coordinates-swapped` fires for latitude values over 90 with longitudes under 90, and `coordinates-out-of-range` lists the row numbers.
+- [e] Without a `geography` (before the pick) only the shape checks run: `too-few-columns`, `no-value-column`, `no-coordinates`.
+- [e] `loadNamesIndex(id)` returns an index whose lookups equal the loaded set's `featureIndex` for every name, code and alias in the table, and imports no atlas file (asserted by the module's own imports in a source-level check).
+
+#### Lane a brief
+
+- Goal: make Choropleth map a chart type that `chartType.choose` builds from a table and a loaded geography.
+- Interface: `choroplethBehavior` in `chart-types/maps.ts`; `'choropleth'` in `GalleryTypeId`, `CHART_TYPE_METADATA` (no roles), `BEHAVIORS`, `CHART_TYPE_LABELS`, and not in `GALLERY_GROUPS`; `chartType.choose` reads an optional `geography` input, takes the set from `context.geography`, and for a map type builds, sets `project.geography` and runs `prepareProject`; `deriveType` per the cases.
+- Behavior: every [a] case.
+- Entry points: `chartType.choose`, `chartType.applyFirstSuggestion`, `suggestChartTypes`, `carryOver`, `deriveChartType` on open and in `updateSpec`, the early return at `operations/chart-type.ts:41`, and every `Record<GalleryTypeId, …>` or `Record<ChartTypeId, …>` the typecheck flags (`apps/site/src/lib/studio-chart-types.ts`, `apps/web/src/library/ChartThumb.browser.test.tsx` are known and owned; report any other).
+- Invalid inputs: the [a] refusals; a map type chosen on a project with no rows.
+- Mutations: `project.geography` left behind after switching to bars; `encoding.key` on the place column; `deriveType` returning `choropleth` for a legacy map; the label reading "Change chart type to Map"; `sourceKey` left as `Region id`.
+- Decisions already made: maps have no Columns roles. The tile is not listed until phase 4. `symbolMap` arrives in phase 3.
+- Out of scope: any operation in `operations/map.ts`, anything in `apps/web` beyond the two flagged files.
+- Done when: `bun run test -- packages/core/src/chart-types packages/core/src/operations/chart-type.test.ts` and `bun run typecheck` pass.
+- Review: `lane`, because it adds an input to an operation the assistant and MCP expose.
+
+#### Lane b brief
+
+- Goal: the operations that change a map's geography, match and color scale, and the scale model Refine edits.
+- Interface: `mapOperations` in `operations/map.ts` (`map.setGeography`, `map.setMatchColumns`, `map.assignRegion`, `map.ignorePlace`, `map.setColorScale`), registered in `operations/registry.ts`; `readColorScale` and `writeColorScale`; the assistant tool specs under `assistant/tool-specs/`.
+- Behavior: every [b] case, and the RFC's operations table for inputs, refusals and labels.
+- Entry points: every operation through `applyOperation` (it validates and prepares); `map.setMeasure` and `map.setPalette` in `refine-table-map.ts`, which you read but do not own (a palette change must keep the scale model: check it does, and report if it does not); `one-path.test.ts`'s rule that every registered operation name appears in an `operations/*.test.ts`.
+- Invalid inputs: the [b] refusals; `breaks` with one value; `classes` not an integer; `assign` for a place not in the rows (allowed, it applies when the place appears).
+- Mutations: `setGeography` keeps `assign` from the old set; `setMatchColumns` does not re-key; custom breaks written as `quantize`; `domainMid` left behind when the midpoint is cleared; a label without the place's quotes.
+- Decisions already made: equal steps use OpenChart's `quantize` (round breaks), not breaks computed here. Sum and Average for duplicate places are the existing summary step, not a new operation.
+- Out of scope: `map.setSymbols` (phase 3), any interface.
+- Done when: `bun run test -- packages/core/src/operations/map.test.ts packages/core/src/geography/color-scale.test.ts packages/core/src/assistant apps/web/src/editor/commands/one-path.test.ts` and `bun run typecheck` pass.
+
+#### Lane c brief
+
+- Goal: US counties and Europe countries, and ids for the world features the atlas leaves without one.
+- Interface: `loadGeography` for the two sets, with `europe.ts` (filter, part trimming, fit object) and `counties.ts` (names from the atlas, parent states, the detail layer) as pure modules `load.ts` calls.
+- Behavior: every [c] case. Counties take their names from `counties-10m.json`'s own `properties.name` and their parent from the first two FIPS digits; state names, codes and aliases for the parent come from `US_STATE_NAMES`. Europe is `countries-50m.json` filtered to the UN geoscheme's Europe plus Cyprus, Turkey, Georgia, Armenia and Azerbaijan, and Kosovo.
+- Entry points: `loadGeography`, `catalog.ts`'s `available` flags, `enrich` if idless features need it (say what changed).
+- Invalid inputs: a county FIPS given as a number loses its leading zero ("1001" for Autauga) and still matches; a county row whose state is a postal code, a name or a FIPS.
+- Mutations: Russia included in the fit object; French Guiana drawn; a county matched by name alone; Kosovo missing; a suffix stripped from "Charles City County" down to "Charles".
+- Decisions already made: Russia is drawn and runs off the frame; if `fitObjectKey` does not clip it at the viewport, cut its geometry at 60°E and say so.
+- Out of scope: more sets, uploads.
+- Done when: `bun run test -- packages/geography` and `bun run typecheck` pass.
+
+#### Lane d brief
+
+- Goal: the editor attaches a bundled map's boundaries wherever a project enters it, hands loaded sets to operations, and says so when a set will not load.
+- Interface: `loadedGeography`, `ensureGeography`, `attachOpened` in `apps/web/src/charts/geography.ts`; `OPERATION_CONTEXT.geography` in `run-operation.ts`; an awaited `ensureGeography` before an operation whose input names a geography.
+- Behavior: every [d] case.
+- Entry points, found by grep and each one covered or named out of scope: `readChart` at `charts/chart-session.ts:39`, `:116` and `:224`; `chartOpened` in `editor/open-chart.ts:58`; `parseProject` in `charts/import-projects.ts:67` and `library/new-chart-import.ts:51`; `outsideChartChanged`'s caller in `editor/autosave.ts`; `imported` in the reducer's callers; `withImage` in `editor/commands/image-export.ts`; `embedDocument`'s callers in `editor/commands/downloads.ts` and `embed-download.ts`; `Preview.tsx`'s mount and update; `applyAssistantCall` and `runOperations` in `run-operation.ts`; legacy migration and bootstrap (which never hold a bundled map: confirm and say so).
+- Invalid inputs: a load that rejects; a load that resolves after the author has opened a different chart (the result is dropped, not applied to the wrong chart); a project whose geography id the catalog has but marks unavailable.
+- Mutations: attach skipped on import; the notice shown for a non-map chart; export proceeding on an unattached map; a late load attaching to the chart opened after it; the operation applied before the set finishes loading.
+- Decisions already made: unattached is a valid state the author can keep editing in. Per-chart editor state added here is reset in `chartOpened` and `imported` and decided for `outsideChartChanged`, per AGENTS.md.
+- Out of scope: the picker, Refine, the server.
+- Done when: `bun run test -- apps/web/src/charts/geography.browser.test.tsx` and the browser tests beside each owned file, and `bun run typecheck`, pass.
+
+#### Lane e brief
+
+- Goal: one pure list of what in a table stops or weakens a map, each with its sentence and fix.
+- Interface: `mapDataChecks` and `MapDataIssue` in `geography/data-checks.ts`; `loadNamesIndex` in `packages/geography/src/names-index.ts`.
+- Behavior: every [e] case; sentences from the RFC's "Data checks" table, with the set, column and counts filled in.
+- Entry points: none in the editor yet; phases 4 and 5 call it.
+- Invalid inputs: no rows (only `too-few-columns` or nothing); a match naming a missing column; rows with every place empty.
+- Mutations: `places-in-headers` firing on two headers; `other-geography` firing on a tie; `value-is-text` firing on categories; severity `blocks` on `partly-matched`.
+- Decisions already made: thresholds are the ones in the cases. Checks never throw.
+- Out of scope: any interface, any operation.
+- Done when: `bun run test -- packages/core/src/geography/data-checks.test.ts packages/geography/src/names-index.test.ts` and `bun run typecheck` pass.
 
 ### Phase 3: the server and symbol maps in the domain
 
@@ -224,7 +354,7 @@ Held until Riley approves boards `MapGeography`, `MapMatch` and `MapColor`. Its 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/steps/visualize/chart-type/TypeGallery.tsx, apps/web/src/steps/visualize/chart-type/GeographyPicker.tsx, apps/web/src/shared/ChartThumbnail.tsx, apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, e2e/specimen.spec.ts, apps/web/src/steps/visualize/chart-type/geography-picker-regressions.browser.test.tsx | contracts, plans/design/mocks/MapGeography.dc.html | apps/web/src/steps/visualize/chart-type/GeographyPicker.browser.test.tsx | opus | pending | | |
 | b | M | apps/web/src/steps/visualize/refine/map/GeographySection.tsx, apps/web/src/steps/visualize/refine/map/MatchSection.tsx, apps/web/src/steps/visualize/refine/map/match-regressions.browser.test.tsx | contracts, plans/design/mocks/MapMatch.dc.html | apps/web/src/steps/visualize/refine/map/MatchSection.browser.test.tsx | opus | pending | | |
-| c | M | apps/web/src/steps/visualize/refine/map/ColorSection.tsx, apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx, apps/web/src/steps/visualize/refine/map/color-regressions.browser.test.tsx | contracts, plans/design/mocks/MapColor.dc.html | apps/web/src/steps/visualize/refine/map/ColorSection.browser.test.tsx | opus | pending | | |
+| c | M | apps/web/src/steps/visualize/refine/map/ColorSection.tsx, apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx, DESIGN.md, apps/web/src/steps/visualize/refine/map/color-regressions.browser.test.tsx | contracts, plans/design/mocks/MapColor.dc.html | apps/web/src/steps/visualize/refine/map/ColorSection.browser.test.tsx | opus | pending | | |
 
 ### Phase 5: symbol map interface, boundary upload and the boundary cases
 
@@ -252,6 +382,7 @@ Depends on: phase 5
 
 ## Log
 
+- 2026-12-08: boards `MapGeography`, `MapMatch` and `MapColor` drawn with validation states and sent to Riley; phase 4 still waits for the yes. The designer's gaps are in the RFC now: plural fixes, `midpoint-outside-data`, a list input on `map.ignorePlace`, candidate labels, FIPS columns read as numbers, the histogram as a DESIGN.md component.
 - 2026-12-08, user: the boards and the build get validation states that guide the author when the data cannot make a map. Added the RFC's "Data checks" section and phase 2 lane e; the phase 4 and 5 interface lanes render its issues.
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
