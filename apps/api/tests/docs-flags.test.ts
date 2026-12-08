@@ -52,7 +52,7 @@ test('the backup and restore refusals are quoted from the server', async () => {
       resolve(import.meta.dirname, '../../site/src/content/docs/configuration/troubleshooting.mdx'),
       'utf8',
     ),
-    ...['backup.ts', 'backup-command.ts', 'main.ts'].map((file) =>
+    ...['backup.ts', 'backup-command.ts', 'main.ts', 'file-store/folder-lock.ts'].map((file) =>
       readFile(resolve(import.meta.dirname, '../src', file), 'utf8'),
     ),
   ]);
@@ -70,6 +70,7 @@ test('the backup and restore refusals are quoted from the server', async () => {
     `Choose a chart folder. \${folder} is not a folder.`,
     `The server using \${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.`,
     `Could not reach the server using \${folder} at \${key.url}. Check that it is running, or stop it and run openstudio backup again.`,
+    `The server using \${folder} runs on another host (\${host}). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data`,
     'A backup is already running. Wait for it to finish.',
     `Cannot write the backup to \${directory}. Check that the folder exists and OpenStudio can write to it.`,
     `There is not enough space for the backup in \${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
@@ -79,4 +80,20 @@ test('the backup and restore refusals are quoted from the server', async () => {
     'Choose a restore folder outside the snapshot.',
   ]);
   expect(quotes.filter((quote) => !sources.some((source) => source.includes(quote)))).toEqual([]);
+});
+
+test('Docker restore instructions use the image entrypoint and a second bind mount', async () => {
+  for (const file of ['docker', 'back-up-and-upgrade']) {
+    const docs = await readFile(
+      resolve(import.meta.dirname, `../../site/src/content/docs/self-hosting/${file}.mdx`),
+      'utf8',
+    );
+    expect(
+      [...docs.matchAll(/^docker compose run --rm -v .*$/gm)].map((match) => match[0]),
+    ).toEqual([
+      'docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored',
+    ]);
+    expect(docs).toContain('user:');
+    expect(docs).toContain('./restored:/data');
+  }
 });

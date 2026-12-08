@@ -41,7 +41,7 @@ export type CommandIo = {
 };
 
 /** Runs a backup or restore command and returns its exit status.
- * @throws Unexpected command and output errors for the process entry to log safely.
+ * @throws Output errors when writing command results fails.
  */
 export async function runBackupCommand(
   argv: string[],
@@ -76,8 +76,10 @@ export async function runBackupCommand(
     }
     return 0;
   } catch (error) {
-    if (!commandRefusal(error)) throw error;
-    io.stderr(error.message.replace(/[\r\n]+/g, ' '));
+    const message = commandRefusal(error)
+      ? error.message
+      : `Backup or restore failed (${error instanceof Error ? error.constructor.name : typeof error}).`;
+    io.stderr(message.replace(/[\r\n]+/g, ' '));
     return 1;
   }
 }

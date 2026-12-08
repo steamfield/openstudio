@@ -2,6 +2,7 @@
 
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
+import { createWriteStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -256,9 +257,10 @@ test.each(['ENOSPC', 'EACCES'])('restore cleans copied output on %s', async (cod
     knownSchema: MIGRATIONS.length,
     fs: {
       ...fs,
-      copyFile: async (...args) => {
-        if (++copies === 2) throw cause;
-        await fs.copyFile(...args);
+      createWriteStream: (...args) => {
+        const stream = createWriteStream(...args);
+        if (++copies === 2) stream.destroy(cause);
+        return stream;
       },
     },
   });
@@ -295,9 +297,10 @@ test('restore keeps an existing empty destination after ENOSPC mid-copy', async 
     knownSchema: MIGRATIONS.length,
     fs: {
       ...fs,
-      copyFile: async (...args) => {
-        if (++copies === 3) throw cause;
-        await fs.copyFile(...args);
+      createWriteStream: (...args) => {
+        const stream = createWriteStream(...args);
+        if (++copies === 3) stream.destroy(cause);
+        return stream;
       },
     },
   });

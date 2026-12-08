@@ -93,10 +93,15 @@ async function readStatus(deps: SystemRouteDeps, current: string): Promise<Syste
       directory: backupDirectory,
       command: docker
         ? 'docker compose exec openstudio bun /app/main.js backup /data'
-        : `openstudio backup ${folder}`,
+        : `openstudio backup ${shellArgument(folder)}`,
       last: await lastBackup(backupDirectory),
     },
     database: databaseStatus(accounts.db),
     process: { startedAt: system.startedAt, rssBytes: system.rssBytes() },
   };
+}
+
+/** Quotes a folder as one POSIX shell argument when it contains shell syntax. */
+function shellArgument(folder: string): string {
+  return /^[A-Za-z0-9_./-]+$/.test(folder) ? folder : `'${folder.replaceAll("'", "'\\''")}'`;
 }

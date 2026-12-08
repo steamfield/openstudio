@@ -1,6 +1,8 @@
 /** Creates portable folder snapshots while chart and theme writes are held. */
+import { createReadStream, createWriteStream } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { StoreFullError } from '@openstudio/library/errors';
 import {
   type BackupManifest,
@@ -18,8 +20,12 @@ import type { Logger } from './logging';
 /** Filesystem operations used to copy and publish snapshots. */
 export type BackupFs = Pick<
   typeof nodeFs,
-  'mkdir' | 'readdir' | 'lstat' | 'copyFile' | 'rename' | 'rm' | 'writeFile' | 'readFile' | 'chmod'
->;
+  'mkdir' | 'readdir' | 'lstat' | 'rename' | 'rm' | 'writeFile' | 'readFile' | 'chmod'
+> &
+  Partial<{
+    createReadStream: typeof createReadStream;
+    createWriteStream: typeof createWriteStream;
+  }>;
 /** A store that can pause writes during a snapshot. */
 export interface Holdable {
   /** Runs work while store writes are held.
@@ -31,6 +37,7 @@ export interface Holdable {
 export interface Backups {
   readonly directory: string;
   /** Writes a completed snapshot.
+   * @throws Unexpected source, database, hold and programming errors.
    * @throws {BackupRunningError} When another backup is running.
    * @throws {BackupFailedError} When the destination cannot be written.
    * @throws {StoreFullError} With "There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk." when full.
@@ -78,12 +85,12 @@ export function createBackups(options: {
       if (running) throw new BackupRunningError();
       running = true;
       try {
-        const snapshot = () => takeSnapshot(options);
+        const snapshot = async () => {
+          await removePartials(options);
+          return takeSnapshot(options);
+        };
         const work = () => (options.themes ? options.themes.hold(snapshot) : snapshot());
         return await (options.store ? options.store.hold(work) : work());
-      } catch (error) {
-        if (error instanceof BackupFailedError || error instanceof StoreFullError) throw error;
-        throw backupFailure(options.directory, error);
       } finally {
         running = false;
       }
@@ -91,36 +98,54 @@ export function createBackups(options: {
   };
 }
 
+/** Removes abandoned staging entries before starting a new snapshot.
+ * @throws {BackupFailedError} When the destination cannot be created or cleaned.
+ * @throws {StoreFullError} When the destination is full.
+ * @throws Filesystem errors when the destination cannot be listed.
+ */
+async function removePartials(options: Parameters<typeof createBackups>[0]): Promise<void> {
+  const { directory, logger } = options;
+  const fs: BackupFs = options.fs ?? nodeFs;
+  await destinationWrite(directory, () => fs.mkdir(directory, { recursive: true }));
+  for (const name of await fs.readdir(directory)) {
+    if (!/^\..*\.partial$/.test(name)) continue;
+    await destinationWrite(directory, () =>
+      fs.rm(join(directory, name), { recursive: true, force: true }),
+    );
+    logger?.info({ name }, 'removed partial backup');
+  }
+}
+
 /** Copies a held folder and publishes its manifest atomically.
- * @throws {BackupFailedError} When snapshot creation or cleanup fails.
+ * @throws {BackupFailedError} When the destination cannot be written.
+ * @throws Unexpected source, database, inventory or cleanup errors.
  * @throws {StoreFullError} When the destination is full.
  */
 async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
   const { folder, directory, db, version, logger } = options;
-  const fs = options.fs ?? nodeFs;
+  const fs: BackupFs = options.fs ?? nodeFs;
   let partial: string | undefined;
   try {
     const createdAt = options.now();
-    await fs.mkdir(directory, { recursive: true });
     const name = await availableName(directory, snapshotName(createdAt), fs);
-    partial = join(directory, `.${name}.partial`);
-    await fs.mkdir(partial);
+    const staging = join(directory, `.${name}.partial`);
+    partial = staging;
+    await destinationWrite(directory, () => fs.mkdir(staging));
     if (db) {
-      await fs.mkdir(join(partial, '.openstudio'));
-      db.prepare('VACUUM INTO ?').run(join(partial, '.openstudio/server.db'));
+      await destinationWrite(directory, () => fs.mkdir(join(staging, '.openstudio')));
+      vacuumInto(db, join(partial, '.openstudio/server.db'), directory);
     }
     for (const root of COPIED_ROOTS) {
       const source = join(folder, root);
       if (await exists(source, fs))
-        await copyTree(
-          source,
-          join(partial, root),
+        await copyTree(source, join(partial, root), {
           fs,
-          (path) =>
+          directory,
+          excluded: (path) =>
             resolve(path) === resolve(directory) ||
             (resolve(join(path, '..')) === resolve(folder, '.openstudio') &&
               EXCLUDED_STATE.some((name) => name === basename(path))),
-        );
+        });
     }
     const manifest: BackupManifest = {
       format: 1,
@@ -129,20 +154,23 @@ async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
       createdAt,
       ...(await inventory(partial, fs)),
     };
-    await fs.writeFile(join(partial, MANIFEST_FILE), JSON.stringify(manifest));
+    await destinationWrite(directory, () =>
+      fs.writeFile(join(staging, MANIFEST_FILE), JSON.stringify(manifest)),
+    );
     const path = join(directory, name);
-    await fs.rename(partial, path);
+    await destinationWrite(directory, () => fs.rename(staging, path));
     logger?.info({ name, charts: manifest.charts, bytes: manifest.bytes }, 'backup taken');
     return { ...manifest, name, path };
   } catch (error) {
     await cleanup(partial ? [partial] : [], fs, directory, error);
-    throw backupFailure(directory, error);
+    throw error;
   }
 }
 
 /** Restores a snapshot into an empty folder.
  * @throws {RestoreRefusedError} When the snapshot, schema or target is unsuitable.
- * @throws {BackupFailedError} When copying or cleanup fails.
+ * @throws {BackupFailedError} When the destination cannot be written.
+ * @throws Unexpected source, inventory or cleanup errors.
  * @throws {StoreFullError} When the destination is full.
  */
 export async function restoreSnapshot(
@@ -150,7 +178,7 @@ export async function restoreSnapshot(
   folder: string,
   options: { knownSchema: number; fs?: BackupFs },
 ): Promise<BackupManifest> {
-  const fs = options.fs ?? nodeFs;
+  const fs: BackupFs = options.fs ?? nodeFs;
   let copying = false;
   let existing = false;
   const copied: string[] = [];
@@ -163,18 +191,21 @@ export async function restoreSnapshot(
       );
     refuseNestedRestore(snapshot, folder);
     copying = true;
-    await fs.mkdir(folder, { recursive: true });
+    await destinationWrite(folder, () => fs.mkdir(folder, { recursive: true }));
     for (const name of await fs.readdir(snapshot)) {
       if (name === MANIFEST_FILE) continue;
       const target = join(folder, name);
       copied.push(target);
-      await copyTree(join(snapshot, name), target, fs, () => false);
+      await copyTree(join(snapshot, name), target, {
+        fs,
+        directory: folder,
+        excluded: () => false,
+      });
     }
     return manifest;
   } catch (error) {
     if (copying) await cleanup(existing ? copied : [folder], fs, folder, error);
-    if (error instanceof RestoreRefusedError) throw error;
-    throw backupFailure(folder, error);
+    throw error;
   }
 }
 
@@ -238,17 +269,85 @@ async function exists(path: string, fs: BackupFs): Promise<boolean> {
 async function copyTree(
   source: string,
   target: string,
-  fs: BackupFs,
-  excluded: (path: string) => boolean,
+  options: { fs: BackupFs; excluded: (path: string) => boolean; directory: string },
 ): Promise<void> {
+  const { fs, excluded, directory } = options;
   if (excluded(source)) return;
   const stat = await fs.lstat(source);
   if (stat.isSymbolicLink()) return;
   if (stat.isDirectory()) {
-    await fs.mkdir(target, { recursive: true });
+    await destinationWrite(directory, () => fs.mkdir(target, { recursive: true }));
     for (const name of await fs.readdir(source))
-      await copyTree(join(source, name), join(target, name), fs, excluded);
-  } else if (stat.isFile()) await fs.copyFile(source, target);
+      await copyTree(join(source, name), join(target, name), options);
+  } else if (stat.isFile()) {
+    await copyFile(source, target, { fs, directory, mode: stat.mode });
+  }
+}
+
+/** Streams a file while attributing the first stream error to its originating side.
+ * @throws {BackupFailedError} When the destination cannot be written.
+ * @throws {StoreFullError} When the destination is full.
+ * @throws Unexpected source and programming errors.
+ */
+async function copyFile(
+  source: string,
+  target: string,
+  { fs, directory, mode }: { fs: BackupFs; directory: string; mode: number },
+): Promise<void> {
+  const input = (fs.createReadStream ?? createReadStream)(source);
+  try {
+    let output: ReturnType<typeof createWriteStream>;
+    try {
+      output = (fs.createWriteStream ?? createWriteStream)(target, { mode });
+    } catch (cause) {
+      throw backupFailure(directory, cause);
+    }
+    await copyStream(input, output, directory);
+    await destinationWrite(directory, () => fs.chmod(target, mode));
+  } finally {
+    input.destroy();
+  }
+}
+
+/** Pipes bytes while preserving the originating stream's failure.
+ * @throws {BackupFailedError} When the write stream fails.
+ * @throws {StoreFullError} When the destination is full.
+ * @throws Unexpected read-stream and pipeline errors.
+ */
+async function copyStream(
+  input: ReturnType<typeof createReadStream>,
+  output: ReturnType<typeof createWriteStream>,
+  directory: string,
+): Promise<void> {
+  let failure: { side: 'source' | 'destination'; cause: Error } | undefined = input.errored
+    ? { side: 'source', cause: input.errored }
+    : undefined;
+  input.once('error', (cause) => {
+    failure ??= { side: 'source', cause };
+  });
+  if (output.errored) failure ??= { side: 'destination', cause: output.errored };
+  output.once('error', (cause) => {
+    failure ??= { side: 'destination', cause };
+  });
+  try {
+    await pipeline(input, output);
+  } catch (cause) {
+    if (failure?.side === 'destination') throw backupFailure(directory, failure.cause);
+    throw failure ? failure.cause : cause;
+  }
+}
+
+/** Copies SQLite into the destination while retaining unexpected database errors.
+ * @throws {StoreFullError} When SQLite reports a full destination disk.
+ * @throws Unexpected SQLite errors for every other database failure.
+ */
+function vacuumInto(db: SqlDatabase, path: string, directory: string): void {
+  try {
+    db.prepare('VACUUM INTO ?').run(path);
+  } catch (cause) {
+    if (hasCode(cause, 'SQLITE_FULL')) throw backupFailure(directory, cause);
+    throw cause;
+  }
 }
 
 /** Counts the completed payload, including the vacuumed database.
@@ -277,20 +376,32 @@ async function inventory(folder: string, fs: BackupFs, directory = '') {
 }
 
 /** Removes incomplete output while retaining both errors if cleanup also fails.
- * @throws {BackupFailedError} When cleanup fails.
+ * @throws {AggregateError} When cleanup also fails.
  */
 async function cleanup(paths: readonly string[], fs: BackupFs, directory: string, cause: unknown) {
   try {
-    for (const path of paths) await fs.rm(path, { recursive: true, force: true });
+    for (const path of paths)
+      await destinationWrite(directory, () => fs.rm(path, { recursive: true, force: true }));
   } catch (error) {
-    throw new BackupFailedError(directory, {
-      cause: new AggregateError([cause, error], 'Backup and cleanup failed.'),
-    });
+    throw new AggregateError([cause, error], 'Backup and cleanup failed.', { cause });
   }
 }
 
-/** Maps storage failures to the shared refusal and preserves all other causes. */
-function backupFailure(directory: string, cause: unknown): Error {
+/** Wraps destination filesystem writes while leaving programming failures unexpected.
+ * @throws {BackupFailedError} When the destination filesystem refuses a write.
+ * @throws {StoreFullError} When the destination is full.
+ * @throws Unexpected errors from the write.
+ */
+async function destinationWrite<T>(directory: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (cause) {
+    throw backupFailure(directory, cause);
+  }
+}
+
+/** Maps destination filesystem errors and preserves unexpected failures. */
+function backupFailure(directory: string, cause: unknown): unknown {
   if (
     cause instanceof StoreFullError ||
     hasCode(cause, 'ENOSPC') ||
@@ -301,5 +412,12 @@ function backupFailure(directory: string, cause: unknown): Error {
       `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
       { cause },
     );
-  return new BackupFailedError(directory, { cause });
+  if (
+    cause instanceof Error &&
+    'code' in cause &&
+    typeof cause.code === 'string' &&
+    /^E[A-Z]+$/.test(cause.code)
+  )
+    return new BackupFailedError(directory, { cause });
+  return cause;
 }

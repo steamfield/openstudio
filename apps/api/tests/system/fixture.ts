@@ -11,8 +11,8 @@ import type { DiskSpace } from '../../src/system';
 /** Creates a fixed three-byte data folder and a configurable System app.
  * @throws Filesystem errors when temporary data cannot be created or removed.
  */
-export async function systemFixture(accounts: AccountsDeps) {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-system-'));
+export async function systemFixture(accounts: AccountsDeps, suffix = '') {
+  const folder = await mkdtemp(join(tmpdir(), `openstudio-system-${suffix}`));
   await writeFile(join(folder, 'data'), 'abc');
   const backupDirectory = join(folder, 'backups');
   const records: Record<string, unknown>[] = [];

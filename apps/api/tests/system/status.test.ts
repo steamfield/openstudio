@@ -238,3 +238,23 @@ test('a folder removed before accounting returns a logged internal failure', asy
     },
   ]);
 });
+
+test.each([
+  'with spaces',
+  "with'quote",
+  'with;$HOME',
+])('backup command shell-quotes a folder %s', async (suffix) => {
+  fixture = await systemFixture(accounts, suffix);
+  const response = await fixture.app().request('/_studio/v1/admin/system', { headers: headers() });
+  const body = await response.json();
+  const shell = Bun.spawn(['sh', '-c', `set -- ${body.backups.command}; printf '%s\\0' "$@"`], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  expect([
+    response.status,
+    await shell.exited,
+    await new Response(shell.stdout).text(),
+    await new Response(shell.stderr).text(),
+  ]).toEqual([200, 0, ['openstudio', 'backup', fixture.folder, ''].join('\0'), '']);
+});

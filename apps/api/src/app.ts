@@ -365,7 +365,8 @@ function installErrorHandlers(app: App, logger: Logger): void {
       return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
     }
     const appError = assistantFailure(error) ?? accountFailure(error) ?? toAppError(error);
-    if (appError.code === 'internal') logUnhandledError(logger, error, c.get('requestId'));
+    if (appError.code === 'internal' || appError.code === 'backup_failed')
+      logUnhandledError(logger, error, c.get('requestId'));
     return c.json(envelope(appError, c.get('requestId')), appError.status);
   });
 }
