@@ -18,22 +18,37 @@ export class AccountInputError extends Error {
  * Trims a display name.
  * @throws {AccountInputError} When it is empty or longer than 100 characters.
  */
-export function checkName(_name: string): string {
-  throw new Error('not implemented');
+export function checkName(name: string): string {
+  const value = typeof name === 'string' ? name.trim() : '';
+  if (!value) throw new AccountInputError('name', 'Enter a name.');
+  if (value.length > 100) {
+    throw new AccountInputError('name', 'Use a name of 100 characters or fewer.');
+  }
+  return value;
 }
 
 /**
  * Trims and lowercases an email address.
  * @throws {AccountInputError} When it is not shaped like an address.
  */
-export function checkEmail(_email: string): string {
-  throw new Error('not implemented');
+export function checkEmail(email: string): string {
+  const value = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (value.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    throw new AccountInputError('email', 'Enter an email address like dana@example.org.');
+  }
+  return value;
 }
 
 /**
  * Returns the password unchanged.
  * @throws {AccountInputError} When it is shorter than MIN_PASSWORD_LENGTH or over 256 characters.
  */
-export function checkPassword(_password: string): string {
-  throw new Error('not implemented');
+export function checkPassword(password: string): string {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    throw new AccountInputError('password', 'Use a password of at least 12 characters.');
+  }
+  if (password.length > 256) {
+    throw new AccountInputError('password', 'Use a password of 256 characters or fewer.');
+  }
+  return password;
 }
