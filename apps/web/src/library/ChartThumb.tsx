@@ -28,6 +28,7 @@ function sketchFor(typeLabel: string): ThumbnailKind {
     case 'histogram':
     case 'table':
     case 'map':
+    case 'choropleth':
       return kind;
     default:
       return 'arc';
