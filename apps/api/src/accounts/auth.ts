@@ -7,6 +7,7 @@
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { admin } from 'better-auth/plugins/admin';
 import { SqliteDialect } from 'kysely';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './input';
 
 /** Sessions last 30 days and slide forward at most once a day. */
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -81,6 +82,8 @@ export function createAuth(options: AuthOptions) {
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       password: {
         hash: (password) => options.passwords.hash(password),
         verify: ({ password, hash }) => options.passwords.verify(password, hash),

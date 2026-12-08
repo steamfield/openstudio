@@ -123,7 +123,13 @@ async function checkCredentials(
   } catch (error) {
     if (
       error instanceof APIError &&
-      (error.body?.code === 'INVALID_EMAIL_OR_PASSWORD' || error.body?.code === 'INVALID_EMAIL')
+      [
+        'INVALID_EMAIL_OR_PASSWORD',
+        'INVALID_EMAIL',
+        'INVALID_PASSWORD',
+        'PASSWORD_TOO_SHORT',
+        'PASSWORD_TOO_LONG',
+      ].includes(error.body?.code ?? '')
     ) {
       return { kind: 'mismatch' };
     }

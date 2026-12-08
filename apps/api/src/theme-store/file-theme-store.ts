@@ -79,6 +79,8 @@ class DiskThemes implements FileThemeStore {
   readonly kind = 'file';
   private closed = false;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Entries matching published bodies while a newer revision is staged or has failed. */
+  private readonly publishing = new Map<string, ThemeIndex['themes'][string] | undefined>();
   constructor(
     private readonly folder: string,
     private readonly fs: FileStoreFs,
@@ -88,6 +90,10 @@ class DiskThemes implements FileThemeStore {
 
   private entry(id: string) {
     return Object.hasOwn(this.index.themes, id) ? this.index.themes[id] : undefined;
+  }
+  /** Returns the metadata for the published body, independently of the revision floor. */
+  private publishedEntry(id: string) {
+    return this.publishing.has(id) ? this.publishing.get(id) : this.entry(id);
   }
   private path(id: string): string {
     return join(this.folder, 'themes', `${id}${THEME_SUFFIX}`);
@@ -110,7 +116,7 @@ class DiskThemes implements FileThemeStore {
   private async bodies(): Promise<{ body: string; storedAt: number }[]> {
     return (await this.list()).map(({ meta, body }) => ({
       body,
-      storedAt: this.entry(meta.id)?.storedAt ?? 0,
+      storedAt: this.publishedEntry(meta.id)?.storedAt ?? 0,
     }));
   }
   sweep(): Promise<void> {
@@ -137,10 +143,11 @@ class DiskThemes implements FileThemeStore {
   }
   async get(id: string): Promise<ThemeRecord | null> {
     if (!isThemeId(id)) return null;
-    const entry = this.entry(id);
+    const entry = this.publishedEntry(id);
     if (entry?.deletedAt !== undefined) return null;
     try {
       const body = await readProjectText(this.path(id), this.fs);
+      if (entry !== this.publishedEntry(id)) return this.get(id);
       if (body === null) return null;
       const updatedAt = entry?.updatedAt ?? (await this.fs.lstat(this.path(id))).mtimeMs;
       return { meta: this.meta(id, body, { revision: entry?.revision ?? 1, updatedAt }), body };
@@ -192,8 +199,9 @@ class DiskThemes implements FileThemeStore {
         meta.assetIds.map((id) => this.index.assets[id]),
         this.options.now(),
       );
+      const previousStoredAt = this.publishedEntry(incoming.id)?.storedAt ?? 0;
       await this.writeBody(meta, input.body, storedAt);
-      await this.collectPrevious(previous, entry?.storedAt ?? 0);
+      await this.collectPrevious(previous, previousStoredAt);
       return meta;
     });
   }
@@ -207,9 +215,11 @@ class DiskThemes implements FileThemeStore {
     );
     try {
       await this.fs.writeFile(temporary, body, { flag: 'wx' });
+      this.publishing.set(meta.id, this.publishedEntry(meta.id));
       this.index.themes[meta.id] = { revision: meta.revision, updatedAt: meta.updatedAt, storedAt };
       await this.persist();
       await this.fs.rename(temporary, this.path(meta.id));
+      this.publishing.delete(meta.id);
     } finally {
       await remove(temporary, this.fs);
     }
@@ -234,16 +244,18 @@ class DiskThemes implements FileThemeStore {
       const previous = await this.get(id);
       if (!previous || entry?.deletedAt !== undefined) throw new ThemeNotFoundError(id);
       checkRevision(previous.meta, expectedRevision);
+      const previousStoredAt = this.publishedEntry(id)?.storedAt ?? 0;
       await remove(this.path(id), this.fs);
       this.index.themes[id] = {
-        revision: previous.meta.revision,
+        revision: entry?.revision ?? previous.meta.revision,
         updatedAt: previous.meta.updatedAt,
-        storedAt: entry?.storedAt ?? 0,
+        storedAt: previousStoredAt,
         deletedAt: this.options.now(),
       };
+      this.publishing.delete(id);
       await this.persist();
       if (this.options.defaults.get() === id) this.options.defaults.set(null);
-      await this.collectPrevious(previous, entry?.storedAt ?? 0);
+      await this.collectPrevious(previous, previousStoredAt);
     });
   }
   async getDefaultId(): Promise<string | null> {
