@@ -48,10 +48,14 @@ afterEach(async () => {
 });
 
 function page(root: string, path: string): Document {
-  return new window.DOMParser().parseFromString(
-    read(root, path),
-    'text/html',
-  ) as unknown as Document;
+  // happy-dom names every element with an id on the window that parsed it (window[id]),
+  // even in a DOMParser document. A closed window stays reachable until V8 runs a
+  // memory-reducing collection, so through those names each test's pages outlived it and
+  // the worker's heap climbed toward the 2 GB limit across tests. Drop the names the parse added.
+  const named = new Set(Object.keys(window));
+  const doc = new window.DOMParser().parseFromString(read(root, path), 'text/html');
+  for (const key of Object.keys(window)) if (!named.has(key)) Reflect.deleteProperty(window, key);
+  return doc as unknown as Document;
 }
 
 /**
