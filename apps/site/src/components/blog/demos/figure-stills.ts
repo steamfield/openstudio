@@ -1,0 +1,101 @@
+/**
+ * Build-time drawings for blog figures, for `.astro` frontmatter only: the
+ * validation of a figure's data and the static SVGs that reserve a figure's
+ * room and are its view without JavaScript. A switching figure's stage is as
+ * tall as its tallest view at each viewport, so switching never moves the page.
+ */
+import { type StudioProject, sampleProject, staticSvg } from '../../../lib/studio-demo';
+import type { FigureHeights } from './FigureStage';
+import type { BlogFigure } from './figure-types';
+
+/** Thrown at build time when a post's figure data cannot make a figure; the message names what to fix. */
+export class BlogFigureError extends Error {
+  override name = 'BlogFigureError';
+}
+
+/** The width of the still shown on a phone, and from 40rem up (the blog's wide column at most). */
+export const STILL_WIDTH = { narrow: 390, wide: 1024 } as const;
+
+/** The height a chart's stage has on a phone and from 40rem up. */
+const CHART_HEIGHT: FigureHeights = { narrow: 360, wide: 440 };
+
+/**
+ * An XML id prefix that is stable between builds and differs between figures on a page: the
+ * kind and a hash of the caption.
+ */
+export function idPrefixFor(figure: BlogFigure): string {
+  let hash = 0;
+  for (const char of figure.caption) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return `blog-${figure.kind}-${hash.toString(36)}`;
+}
+
+/** One build-time drawing and which viewport shows it. */
+export type Still = { id: 'narrow' | 'wide'; svg: string };
+
+/**
+ * A project around a figure's spec.
+ * @throws {ProjectFormatError} When the spec is not a chart, table or map.
+ */
+export function figureProject(spec: BlogFigureSpec): StudioProject {
+  return sampleProject(spec);
+}
+
+type BlogFigureSpec = Extract<BlogFigure, { kind: 'vision' }>['spec'];
+
+/** True when the project draws as a table, which sizes its own height. */
+function isTable(project: StudioProject): boolean {
+  return 'type' in project.spec && project.spec.type === 'table';
+}
+
+/** The height OpenChart draws `svg` at, from its viewBox. */
+export function svgHeight(svg: string): number {
+  const match = /viewBox="[\d.-]+ [\d.-]+ [\d.]+ ([\d.]+)"/.exec(svg);
+  if (!match) throw new BlogFigureError('A figure drawing has no viewBox to read its height from.');
+  return Math.ceil(Number(match[1]));
+}
+
+/** The stage heights that hold every one of `projects`. */
+export function stageHeights(projects: readonly StudioProject[]): FigureHeights {
+  const tallest = (id: 'narrow' | 'wide') =>
+    Math.max(
+      CHART_HEIGHT[id],
+      ...projects
+        .filter(isTable)
+        .map((project) => svgHeight(staticSvg(project, { width: STILL_WIDTH[id] }))),
+    );
+  return { narrow: tallest('narrow'), wide: tallest('wide') };
+}
+
+/** `project` drawn for the phone and for wide viewports, its ids prefixed by `idPrefix`. */
+export function stills(project: StudioProject, idPrefix: string, heights: FigureHeights): Still[] {
+  return (['narrow', 'wide'] as const).map((id) => ({
+    id,
+    svg: staticSvg(project, {
+      width: STILL_WIDTH[id],
+      height: isTable(project) ? undefined : heights[id],
+      idPrefix: `${idPrefix}-${id}`,
+    }),
+  }));
+}
+
+/**
+ * Checks what the contract's types cannot: a toggle needs two or more views with distinct,
+ * non-empty labels, and a still needs a positive size and its alt text.
+ * @throws {BlogFigureError} Naming the figure's caption and the rule it breaks.
+ */
+export function assertFigure(figure: BlogFigure): void {
+  const name = `The ${figure.kind} figure "${figure.caption}"`;
+  if (!figure.caption.trim()) throw new BlogFigureError(`A ${figure.kind} figure has no caption.`);
+  if (figure.kind === 'toggle') {
+    const labels = figure.views.map(({ label }) => label);
+    if (!figure.groupLabel.trim()) throw new BlogFigureError(`${name} has no groupLabel.`);
+    if (labels.length < 2) throw new BlogFigureError(`${name} needs at least two views.`);
+    if (labels.some((label) => !label.trim()) || new Set(labels).size !== labels.length)
+      throw new BlogFigureError(`${name} needs a distinct label on every view.`);
+  }
+  if (figure.kind === 'still') {
+    if (!figure.alt.trim()) throw new BlogFigureError(`${name} needs alt text.`);
+    if (!(figure.width > 0) || (figure.height !== undefined && !(figure.height > 0)))
+      throw new BlogFigureError(`${name} needs a positive width and height.`);
+  }
+}

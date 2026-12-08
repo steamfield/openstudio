@@ -1,0 +1,51 @@
+---
+/**
+ * One figure in a blog post, from the post's own data:
+ *
+ *   import BlogFigure from '../../components/blog/demos/BlogFigure.astro';
+ *   <BlogFigure figure={figures.someId} />
+ *
+ * `figure` is a `BlogFigure` (figure-types.ts). The figure sits in the blog's
+ * wide column with its caption as a figcaption. Every kind has a build-time
+ * drawing that reserves its room and is its view without JavaScript; a `still`
+ * is only that drawing, with the figure's `alt`. The live kinds are drawn by
+ * LiveFigure.astro, which is imported only for them so a post with only stills
+ * never loads OpenChart's stylesheet.
+ */
+import { staticSvg } from '../../../lib/studio-demo';
+import type { BlogFigure } from './figure-types';
+import { assertFigure, figureProject, idPrefixFor } from './figure-stills';
+import '../../shared/chart-fonts';
+import './blog-figure.css';
+
+interface Props {
+  figure: BlogFigure;
+}
+const { figure } = Astro.props;
+assertFigure(figure);
+const live = figure.kind === 'still' ? null : figure;
+const Live = live ? (await import('./LiveFigure.astro')).default : null;
+const still =
+  figure.kind === 'still'
+    ? staticSvg(figureProject(figure.spec), {
+        width: figure.width,
+        height: figure.height,
+        idPrefix: idPrefixFor(figure),
+      })
+    : null;
+---
+
+<figure class="blog-figure not-prose" data-blog-figure={figure.kind}>
+  <div class="blog-figure-body">
+    {
+      still !== null && figure.kind === 'still' ? (
+        <div role="img" aria-label={figure.alt} class="blog-figure-still" style={`max-width: ${figure.width}px`}>
+          <Fragment set:html={still} />
+        </div>
+      ) : (
+        live && Live && <Live figure={live} />
+      )
+    }
+  </div>
+  <figcaption class="figure-caption">{figure.caption}</figcaption>
+</figure>
