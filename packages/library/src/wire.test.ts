@@ -4,6 +4,7 @@ import { chartFixture } from '../test/chart-fixtures';
 import { AssistantRecordError } from './assistant-record';
 import {
   ChartNotFoundError,
+  ForbiddenError,
   StaleWriteError,
   StoreFullError,
   StoreStoppedError,
@@ -30,6 +31,11 @@ describe('store failures on the wire', () => {
       new AssistantRecordError('The assistant "sendRows" field must be true or false.'),
       false,
       { status: 400, code: 'invalid_assistant' },
+    ],
+    [
+      new ForbiddenError('Only admins can purge deleted charts.'),
+      false,
+      { status: 403, code: 'forbidden' },
     ],
     [
       new ChartNotFoundError('missing'),
@@ -106,6 +112,8 @@ it.each([
   [400, { error: { code: 'bad_request', message: 'Invalid request.' } }],
   [500, null],
   [500, 'failure'],
+  [403, { error: { code: 'forbidden' } }],
+  [403, { error: { code: 'csrf', message: 'Stale page.' } }],
   [404, {}],
   [404, { error: null }],
   [404, { error: { code: 'not_found', message: 'No id' } }],

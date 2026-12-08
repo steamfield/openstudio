@@ -5,6 +5,7 @@ import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { AssistantRecordError } from './assistant-record';
 import {
   ChartNotFoundError,
+  ForbiddenError,
   StaleWriteError,
   StoreFullError,
   StoreUnavailableError,
@@ -15,6 +16,7 @@ import type { ChartMeta } from './types';
 export type WireCode =
   | 'invalid_assistant'
   | 'not_found'
+  | 'forbidden'
   | 'conflict'
   | 'precondition_failed'
   | 'payload_too_large'
@@ -23,7 +25,7 @@ export type WireCode =
 
 /** A safe expected refusal and its HTTP status. */
 export type WireError = {
-  status: 400 | 404 | 409 | 412 | 413 | 422 | 507;
+  status: 400 | 403 | 404 | 409 | 412 | 413 | 422 | 507;
   code: WireCode;
   message: string;
   current?: ChartMeta | null;
@@ -34,6 +36,8 @@ export type WireError = {
 export function statusFor(error: unknown, request: { conditional: boolean }): WireError | null {
   if (error instanceof AssistantRecordError)
     return { status: 400, code: 'invalid_assistant', message: error.message };
+  if (error instanceof ForbiddenError)
+    return { status: 403, code: 'forbidden', message: error.message };
   if (error instanceof ChartNotFoundError)
     return {
       status: 404,
@@ -88,6 +92,8 @@ export function errorFor(status: number, body: unknown): Error {
   if (typeof error.message !== 'string') return unavailable();
   if (status === 400 && error.code === 'invalid_assistant')
     return new AssistantRecordError(error.message, options);
+  if (status === 403 && error.code === 'forbidden')
+    return new ForbiddenError(error.message, options);
   if (status === 404 && error.code === 'not_found' && typeof error.id === 'string')
     return new ChartNotFoundError(error.id, options);
   if (

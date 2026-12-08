@@ -5,9 +5,17 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { RequestIdVariables } from 'hono/request-id';
+import type { Member } from './accounts/types';
 import { BadRequestError, type Issue } from './errors';
 
-export type AppEnv = { Variables: RequestIdVariables; Bindings: { remoteAddress?: string } };
+/**
+ * Request variables: the request id, and the signed-in member in accounts mode (null in local and
+ * shared-token modes, and before the accounts guard has run).
+ */
+export type AppEnv = {
+  Variables: RequestIdVariables & { member: Member | null };
+  Bindings: { remoteAddress?: string };
+};
 
 /**
  * Every router comes from here. The validation hook lives on each OpenAPIHono instance, not on the

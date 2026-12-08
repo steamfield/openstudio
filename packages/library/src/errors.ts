@@ -34,6 +34,16 @@ export class StoreStoppedError extends StoreUnavailableError {
   override name = 'StoreStoppedError';
 }
 
+/** An accounts-mode server answered 401: the session is missing or ended. Edits are kept. */
+export class SignedOutError extends StoreStoppedError {
+  override name = 'SignedOutError';
+}
+
+/** An accounts-mode server refused a signed-in member an action their role does not allow. */
+export class ForbiddenError extends Error {
+  override name = 'ForbiddenError';
+}
+
 export const FOLDER_CHANGED_MESSAGE = 'OpenStudio is now serving another folder. Reload the page.';
 
 /** The server now serves another folder; this tab must keep its original chart. */

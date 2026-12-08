@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readServerTag } from './location';
+import { readServerTag, served } from './location';
 
 it('reads an escaped server tag containing quotes, angle brackets, ampersands and Unicode', () => {
   expect(
@@ -28,4 +28,12 @@ it.each([
   '{"token":"t","folder":"/","version":1}',
 ])('no usable tag in %j returns null', (content) => {
   expect(readServerTag(content)).toBeNull();
+});
+
+it('treats folder and server locations as served, and the browser as not', () => {
+  expect([
+    served({ kind: 'folder', path: '/Charts' }),
+    served({ kind: 'server', host: 'studio.example.org' }),
+    served({ kind: 'browser' }),
+  ]).toEqual([true, true, false]);
 });

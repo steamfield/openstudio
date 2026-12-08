@@ -1,0 +1,244 @@
+# Plan: 12 Self-hosted server, accounts mode
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.0/shared/scripts/plan_graph.py
+Started: 2026-12-08. Timebox: none. Landing branch: deliver/self-hosted.
+Gate: the AGENTS.md full gate (measured once before phase 1 lands). Filtered tests: `bun test apps/api/tests/<path>` for the server, `bun run test -- --project <library|web-node|web-browser> <files> --maxWorkers=4` for Vitest. Typecheck: `bun run typecheck`. Lint: `bun run lint`.
+Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards on the Linux host).
+Worktree setup: `bun install --frozen-lockfile`.
+Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
+
+Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
+
+## Spec
+
+Accounts mode replaces public URL mode's shared token with people: an admin sets up a fresh install with a setup code, invites colleagues, everyone signs in with email and password, sees one shared library of `.studio.json` files with who made and last changed each chart, shares one theme collection, and connects their own agents to `/mcp` with personal agent tokens. The admin also manages members, backups and organization assistant keys. Local mode and shared-token installs don't change.
+
+In scope (the RFC's decisions, and its recommendations for the ten open decisions, user 2026-12-08):
+- RFC phases 1 to 5. RFC phase 6 (OIDC, SMTP) is out.
+- `OPENSTUDIO_ACCOUNTS=1` turns accounts mode on; it needs a public URL and `OPENSTUDIO_SECRET` (32+ characters) and refuses `OPENSTUDIO_TOKEN`. Same binary and image, off by default.
+- One SQLite file `.openstudio/server.db` (WAL, `bun:sqlite`) for users, sessions, invites, agent tokens, chart attribution, settings, provider keys and usage. Charts and themes stay files.
+- Auth library: Better Auth only if the spike passes all seven checklist items, otherwise hand-written sessions (Open decision 1). Result recorded in the Log.
+- Session cookie `__Host-openstudio_session`, `HttpOnly`, `Secure`, `SameSite=Strict`, 30 days sliding; loopback `http://` public URLs drop the prefix and `Secure` (Open decisions 7, 8).
+- Three refusals: 401 signed out (`SignedOutError extends StoreStoppedError`), 403 `{ error: { code: 'csrf' } }` (refresh the tag and retry; an empty-body 403 keeps this meaning in local and shared-token modes), 403 `{ error: { code: 'forbidden' } }` (`ForbiddenError`, no retry).
+- Shared-token mode stays (Open decision 2). Charts stay files (3). Every member edits themes (4). Per-member preferences stay in the browser (5). Image target restated as 320 MB, tracked in CI (6). "No own keys" advisory (9). No default daily cap (10).
+- Design boards: five boards (`ServerSetup`, `ServerSignIn`, `AdminMembers`, `AdminAssistant`, `AdminSystem`) drawn in a new design artifact and approved by the user before any board-gated lane starts (user, 2026-12-08). Server-rendered pages ship in phase 2 with plain semantic markup like today's `sign-in.ts`; phase 4 styles them from the boards.
+
+Out of scope: OIDC and the Sign-in admin page, SMTP, RFC 15 roles, ownership, locks and folders, per-member preferences on the server, enforcing "no own keys" with `connect-src`.
+
+Assumptions (defaulted without asking; the user can override):
+- The 403 body uses the existing error envelope shape: `{ "error": { "code": "csrf" | "forbidden", "message": string, "requestId": string } }`.
+- The RFC's phase 1 is split into plan phases 1 to 4 so each phase has two to four lanes; plan phases 5 to 9 are RFC phases 2 to 5, with the admin System and Assistant pages in their own board-gated phase.
+- Accounts mode's sign-in page lives at `/sign-in`, setup at `/setup`, invite at `/invite/<code>`, reset at `/reset/<code>`, sign-out is `POST /sign-out`.
+
+Error model:
+- Start-up refusals (accounts without a public URL, secret or HTTPS, with a shared token, an unwritable folder, a newer database) are `UsageError` or a fixed sentence on stderr and exit 1, in `main.ts` style.
+- Request refusals: the guard answers 401 (no or ended session), 403 csrf, 403 forbidden, 503 `{ error: { code: 'setup_required' } }` before setup, 429 on the sign-in budget; routes throw typed errors that `statusFor` maps. Store errors keep today's wire mapping.
+- Client: `createHttpStore` turns 401 into `SignedOutError`, 403 forbidden into `ForbiddenError`, refreshes the tag once on a csrf or empty 403, and keeps every other mapping. The editor treats `SignedOutError` like a stopped store: the edit stays and saves after sign-in.
+- The refusal lists that must agree: `packages/library/src/wire.ts` (`statusFor`, `errorFor`), `apps/web/src/charts/chart-session.ts`, `charts/library-failure.ts`, `thrownFailure` in `apps/api/src/mcp/results.ts`.
+
+## Contracts (scaffold commit)
+
+Phase 1's scaffold (written after the spike, since the schema depends on its verdict):
+
+    apps/api/src/
+      db/sqlite.ts          the minimal SQL handle interface the app uses (prepare, run, transaction); bun:sqlite's Database satisfies it; no runtime import
+      db/migrations.ts      the ordered migration list (migration 1: accounts tables)
+      db/migrate.ts         runs pending migrations in one transaction, tracks PRAGMA user_version, refuses a newer database (NewerDatabaseError)
+      accounts/types.ts     Member, Role, Session, AgentToken, Link types shared by every accounts module
+      accounts/revoke.ts    revokeAccess(db, userId): deletes a member's sessions and agent tokens; called inside the caller's transaction
+      accounts/passwords.ts hash and verify through an injected Argon2id pair (Bun.password from main.ts)
+      accounts/users.ts     create the first admin, create from an invite, list, rename, change role, remove
+      accounts/sessions.ts  create, resolve (cached), slide, end, end all for a member; derives the CSRF value
+      accounts/setup.ts     setup state and the setup-code file (.openstudio/setup-code)
+      accounts/backoff.ts   per-account delay and per-address form budget; pure, clock injected
+      accounts/links.ts     invite and reset codes: create, read without consuming, consume
+      accounts/agent-tokens.ts  named agent tokens: create (shown once), list, revoke, resolve a bearer
+    apps/api/src/router.ts  AppEnv Variables gain `member: Member | null` (null outside accounts mode)
+    packages/library/src/location.ts  ServerTag gains optional `mode: 'accounts'`; `served(location)` implemented
+    packages/library/src/errors.ts    SignedOutError (extends StoreStoppedError) and ForbiddenError declared
+    packages/library/src/wire.ts      ForbiddenError <-> 403 { code: 'forbidden' } in statusFor and errorFor, with tests
+
+The scaffold lands in two commits: the client and request contracts above (lanes c and d start from it, recorded as `Scaffold:`), then the database and accounts stubs after the spike (lanes a and b start from that commit, named in their contracts and in the Log).
+
+The boundary plugin's `node:` list gains `accounts/setup.ts` in the scaffold. `bun:sqlite` is imported only in `main.ts` and in tests.
+
+## Phases
+
+### Phase 1: accounts kernel and the served client (MVP foundation)
+
+Demo: `bun test apps/api/tests/db apps/api/tests/accounts` green; `bun run test -- --project library packages/library/src/http-store.test.ts` shows 401, csrf and forbidden handling; in the web suite, a page tagged `mode: 'accounts'` opens the HTTP store with location `server` and never runs the browser migration or seeding.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/accounts/passwords.ts, apps/api/src/accounts/users.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/setup.ts, apps/api/src/accounts/backoff.ts, apps/api/tests/accounts/identity/ | contracts, apps/api/src/token.ts | | gpt-6.1-sol | pending | | identity tests pass |
+| b | M | apps/api/src/accounts/links.ts, apps/api/src/accounts/agent-tokens.ts, apps/api/tests/accounts/links/ | contracts, apps/api/src/token.ts | | gpt-6.1-sol | pending | | links and agent-token tests pass |
+| c | M | packages/library/src/location.ts, packages/library/src/location.test.ts, packages/library/src/http-store.ts, packages/library/src/http-store.test.ts, packages/library/src/served-regressions.test.ts, apps/web/src/store/open-store.ts, apps/web/src/store/open-store.test.ts, apps/web/src/store/server-tag.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/events-stream.test.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/chart-session.test.ts, apps/web/src/charts/bootstrap.ts, apps/web/src/charts/library-failure.ts, apps/web/src/charts/library-failure.test.ts, apps/web/src/charts/library-events.ts, apps/web/src/charts/library-events.test.ts, apps/web/src/charts/store-words.ts, apps/web/src/charts/store-words.test.ts, apps/web/src/app/App.tsx, apps/web/src/app/StoreProvider.tsx, apps/web/src/theme-editor/ImportThemeDialog.tsx | contracts, apps/web/src/store/open-store.ts | | gpt-6.1-sol | pending | | library and web-node tests for the owned files pass |
+| d | M | apps/api/src/presence.ts, apps/api/src/routes/presence.ts, apps/api/src/routes/charts.ts, apps/api/src/mcp/run.ts, apps/api/src/mcp/server.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/app.ts, apps/api/tests/member-scope/ | contracts, apps/api/src/mcp/chart-target.ts | | gpt-6.1-sol | pending | | member-scope tests and the existing presence, chart-route and MCP tests pass |
+
+Test cases (each lane's brief carries its own list).
+
+#### Lane a brief
+
+Written after the spike reports (the session store's internals depend on its verdict). Placeholder scope: users, passwords, sessions, setup state and code file, backoff.
+
+- Review: `lane`, because it is authentication.
+
+#### Lane b brief
+
+Written after the spike reports. Placeholder scope: invite and reset links, agent tokens.
+
+- Review: `lane`, because it is authentication.
+
+#### Lane c brief
+
+- Goal: the browser and the library treat an accounts-mode server as a served store: the page's tag carries `mode: 'accounts'`, `openStore` returns location `{ kind: 'server', host }`, every behavior branch that tests `kind === 'folder'` today uses `served(location)`, copy branches gain server wording, and the HTTP store tells signed out, stale CSRF and forbidden apart.
+- Interface: `ServerTag` in `packages/library/src/location.ts` gains `mode?: 'accounts'` (scaffold); `readServerTag` accepts an absent `mode` or exactly `'accounts'` and returns null for any other value. `served(location: StoreLocation): boolean` (scaffold, true for `folder` and `server`). `SignedOutError` and `ForbiddenError` (scaffold, `packages/library/src/errors.ts`). `StoreLocation`'s `server` variant is `{ kind: 'server'; host: string }`, where `host` is the tag's `folder` field (the server puts its public host there).
+- Behavior:
+  - `openStore` (`apps/web/src/store/open-store.ts:61-108`): a tag with `mode: 'accounts'` returns the HTTP store with `location: { kind: 'server', host: tag.folder }`; without `mode` it returns `folder` as today. Token refresh is unchanged (`refreshServerTag` compares `tag.folder`, which is the host in accounts mode).
+  - `createHttpStore.request` (`packages/library/src/http-store.ts:36-79`): a 401 throws `SignedOutError('Signed out. Sign in again to save.')` without refreshing the tag. A 403 whose JSON body is `{ error: { code: 'forbidden' } }` throws `ForbiddenError` with the body's message, without refreshing. A 403 with an empty body or `{ error: { code: 'csrf' } }` refreshes the tag and retries once, as today; a second 403 of that kind throws `StoreStoppedError` as today. The body of a 403 is read once.
+  - `wire.ts` (done in the scaffold, read-only here): `statusFor` maps `ForbiddenError` to `{ status: 403, code: 'forbidden', message }` and `errorFor(403, { error: { code: 'forbidden', message } })` returns `ForbiddenError`. `SignedOutError` has no `statusFor` entry (the guard answers 401 itself). The HTTP store should build `ForbiddenError` through `errorFor`.
+  - Behavior branches switch to `served(location)`: `charts/events-stream.ts:21`, `charts/chart-session.ts:83`, `:118` and `:314`, `charts/bootstrap.ts:104` (a served store skips legacy migration, sample seeding and the client purge), `charts/library-failure.ts:30`, `charts/library-events.ts:87`, `app/App.tsx:76`, `app/StoreProvider.tsx:58`.
+  - Copy branches: `charts/store-words.ts` gains `server` wording for every key, naming the host where the folder wording names the folder: `stored: 'Stored on <host>.'`, `notSaved: 'Your changes are not saved to <host>'`, `full: '<host> is out of disk space'`, `conflict: 'This chart was changed by someone else.'`, `deleted: 'This chart was deleted or moved on <host>.'`, `saveFailed: 'OpenStudio could not save the chart to <host>. Try again, or download the project.'`, `libraryFailed` as the folder wording, `libraryStopped: '<host> is not answering. Try again in a moment.'`, `libraryFull: '<host> is out of disk space; download a project or delete charts.'`, `libraryConflict: 'This chart changed on the server. Refresh the list and try again.'`, `libraryMissing: 'This chart is no longer on the server. Refresh the list.'`, `missing: 'That chart is not on the server.'`, `recovery: 'Download the saved chart from the server, or start a separate chart from an example.'`, `recoveryMissing: 'No saved chart is available on the server.'`, `dataPrivacy: 'Your data stays on <host>.'`, `stopped: { title: '<host> is not answering', body: 'Your edits are kept in this tab and save when it answers.' }`. `theme-editor/ImportThemeDialog.tsx:97` uses the served branch's message for `server` too.
+  - The events stream (`charts/events-stream.ts`): a 401 response cancels the body and goes to the retry wait without refreshing the tag; its later successful connect calls `announceStoreReconnect()` as today, which is what saves a kept edit after sign-in.
+  - `library-failure.ts`: `SignedOutError` returns its own message (`'Signed out. Sign in again to save.'`) for a served location; `ForbiddenError` returns its message.
+- Test cases (one test each; library cases in the owned `*.test.ts` next to the code, web cases in the owned web-node tests):
+  1. `readServerTag` reads `mode: 'accounts'`, reads a tag without `mode` as before, and returns null for `mode: 'other'` and `mode: 1`.
+  2. `served` is true for `folder` and `server`, false for `browser`.
+  3. A 401 from any store call throws `SignedOutError` and makes no tag refresh (assert the refresh function was not called by checking the requests the fake fetch received, in order).
+  4. A 403 `{ error: { code: 'forbidden', message: 'Only admins can do this.' } }` throws `ForbiddenError` with that message and makes no second request.
+  5. A 403 `{ error: { code: 'csrf' } }` refreshes and retries once, and the retry's success returns the data; an empty-body 403 does the same.
+  6. A 403 csrf answered again by 403 csrf throws `StoreStoppedError` with today's message.
+  8. `openStore` with an accounts tag returns location `{ kind: 'server', host }` and an HTTP store; without `mode`, `folder` (existing test keeps passing).
+  9. `bootstrapLibrary` with a `server` location returns without calling migration, seeding or purge (use its injected deps; assert the whole returned object).
+  10. `storeWords` for `server` returns every key's server sentence (assert the whole object for host `studio.example.org`).
+  11. `libraryFailureDetail` with `SignedOutError` and `server` returns the signed-out sentence; with `StoreStoppedError` and `server` returns the `libraryStopped` server sentence.
+  12. `announceChartWrite` with a `server` location does not broadcast to other tabs (same as `folder`).
+  13. The events stream on a 401 does not refresh the tag and reconnects after the wait; a successful reconnect announces `reconnected`.
+  14. `saveFailure` maps `SignedOutError` on a `server` location to `{ status: 'stopped', message: 'Signed out. Sign in again to save.' }`.
+- Entry points: every `kind === 'folder'` / `kind !== 'folder'` test in `apps/web/src` and `packages/library/src` outside tests (the eleven above; `grep -rn "'folder'"` to confirm none is missed), `openStore`, `createHttpStore.request`, `startEventsStream.connect`. `apps/web/src/store/open-theme-store.ts` is out of scope (phase 6 gives the server a theme store); report whether it tests the tag.
+- Invalid inputs: a tag with an unknown `mode` (unreadable page, as today's null tag); a 403 whose body is not JSON (treated as empty, csrf meaning); a 403 JSON with an unknown code (csrf meaning); a 401 with any body.
+- Mutations: switch `bootstrap.ts` to `served` but leave `events-stream.ts` on `kind === 'folder'`; treat a forbidden 403 as csrf (refresh and retry); refresh the tag on 401; give `stored` the folder sentence for `server`.
+- Decisions already made: no editor UI changes in this lane; the signed-out notice and state come in phase 3. `SignedOutError` extends `StoreStoppedError` so autosave's stopped path (`editor/autosave.ts:216-227`) keeps the edit.
+- Out of scope: the server side of any of this, the theme store, the account menu, the signed-out notice component, `mcp/results.ts` (no new server-thrown error reaches MCP in this phase).
+- Done when: `bun run test -- --project library packages/library/src` and `bun run test -- --project web-node <owned web test files> --maxWorkers=4` pass, `bun run typecheck` and `bun run lint` pass.
+
+#### Lane d brief
+
+- Goal: one member's agent never reaches another member's tab, accounts mode refuses unconditional chart writes, and only admins purge. The request's member comes from `c.get('member')` (scaffold: `AppEnv` Variables `member: Member | null`, null outside accounts mode); the session guard that sets it arrives in phase 2, so tests set it with a middleware.
+- Interface:
+  - `Presence` (`apps/api/src/presence.ts`): `report(member: string | null, tab: string, chart: string | null, visible: boolean)`, `openChart(member: string | null)`, `requestOpen(member: string | null, id: string)`, `events(listener)` unchanged. A `null` member means local or shared-token mode and keeps today's global behavior. With a member id, `openChart` and `requestOpen` consider only that member's tabs, and the `open` event carries only a tab of that member.
+  - `ToolContext` (`apps/api/src/mcp/run.ts`) gains `member: string | null`; `openChart()` and `requestOpen(id)` on the context are bound to it by `mcpRoutes` (`apps/api/src/mcp/server.ts`). `McpDeps.openChart`/`requestOpen` take the member first. The member for an MCP request is `c.get('member')?.id ?? null`.
+  - `chartRoutes(store, options)` gains `options.requireRevision: boolean` (default false). When true, a `PUT /charts/{id}` with `If-Match: *` on an existing chart throws `StaleWriteError('Read the chart revision before saving it.', previous)` (the same refusal a missing header gets today, `routes/charts.ts:258-259`); `If-Match: *` on a missing chart still creates it. `POST /purge` throws `ForbiddenError('Only admins can purge deleted charts.')` when `c.get('member')` is a non-admin member; null member or admin purge as today.
+  - `presenceRoutes` reads `c.get('member')?.id ?? null` and passes it to `report`.
+  - `createApp` (`apps/api/src/app.ts`) passes the new signatures through and sets `requireRevision: false` (phase 2 sets it in accounts mode). Add one middleware at the top that sets `member` to null so every route can read it.
+- Test cases (in `apps/api/tests/member-scope/`, over `createApp` or the route factories with a middleware that sets `member`):
+  1. Two members each report a visible tab on different charts; `openChart('m1')` returns m1's chart even when m2 reported later.
+  2. `requestOpen('m1', id)` emits an `open` event naming m1's tab, never m2's, even when m2's tab is the most recent visible one; returns false when m1 has no visible tab even though m2 has one.
+  3. With a null member, `openChart` and `requestOpen` behave as today (latest visible tab of anyone): the existing `tests/presence*.test.ts` pass unchanged except for the new parameter.
+  4. An MCP tool call with no chart id, made with member m1, edits m1's open chart and not m2's (through `mcpRoutes` with a member-setting middleware; follow `tests/mcp/open-chart.test.ts`).
+  5. `requireRevision: true`: `If-Match: *` on an existing chart answers 409 with the current meta; on a missing chart, 200 and created; `If-Match: "<rev>"` works as today.
+  6. `requireRevision: false`: `If-Match: *` overwrites as today.
+  7. `POST /purge` as a member answers 403 `{ error: { code: 'forbidden', ... } }` (through `statusFor`, mapped in the scaffold); as an admin and as null it purges.
+  8. `PUT /presence` with a member set records that member's tab (then `openChart(member)` sees it).
+- Entry points: `createPresence` and every caller of `report`, `openChart`, `requestOpen` (`routes/presence.ts`, `mcp/server.ts`, `mcp/chart-target.ts` `resolveChartId`, `mcp/chart-tools.ts` for `open_chart`, `app.ts`); `chartRoutes` put and purge; `saveChart` in `mcp/chart-target.ts` (MCP writes pass `expectedRevision` explicitly today; confirm they never send a wildcard and report).
+- Invalid inputs: a member id with no reports (null / false); a report from a member for a tab id another member used (keyed by member and tab, so they stay separate).
+- Mutations: filter by member in `openChart` but not `requestOpen`; key tabs by tab id only, so a second member's report with the same tab id overwrites the first; refuse `If-Match: *` on a missing chart too; let a member purge.
+- Decisions already made: the session guard and accounts-mode wiring are phase 2; this lane only reads `member`. `ForbiddenError` comes from the scaffold.
+- Out of scope: agent-token authentication, the session guard, `/me`, attribution.
+- Done when: `bun test apps/api/tests/member-scope apps/api/tests/presence.test.ts apps/api/tests/presence-route.test.ts apps/api/tests/presence-regressions.test.ts apps/api/tests/routes apps/api/tests/mcp/open-chart.test.ts apps/api/tests/mcp/open-chart-regressions.test.ts apps/api/tests/mcp/chart-target.test.ts` passes, plus `bun run typecheck` and `bun run lint`.
+
+### Phase 2: sign in to a server
+
+Demo: `OPENSTUDIO_ACCOUNTS=1 OPENSTUDIO_SECRET=<32+> bun run --cwd apps/api start /tmp/os --public-url http://127.0.0.1:6170`; open `/`, set up with the printed code, sign in, the editor shows "Stored on 127.0.0.1:6170"; create an invite with `curl`, accept it in a private window, both members see one library; each creates an agent token and `claude mcp add` connects.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/accounts/guard.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/assets.ts, apps/api/src/mcp/server.ts, apps/api/tests/accounts-mode/, deploy/compose.yaml | contracts | | gpt-6.1-sol | pending | | accounts-mode guard matrix and config tests pass |
+| b | M | apps/api/src/pages/ | contracts, apps/api/src/sign-in.ts | | gpt-6.1-sol | pending | | page tests pass |
+| c | M | apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/tests/routes/accounts/ | contracts, apps/api/src/routes/charts.ts | | gpt-6.1-sol | pending | | route tests pass |
+
+(Briefs written while phase 1 runs. Lane a carries `review: lane`: it is the authentication boundary.)
+
+### Phase 3: accounts in the editor
+
+Demo: in the web suite, a spawned accounts-mode server behind Vite; a session ending mid-edit shows the signed-out notice and the edit saves after signing in again; two Playwright contexts as two members see each other's saves.
+Depends on: phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/test/accounts-server.ts, apps/web/src/test/local-server-process.ts, apps/web/src/test/local-server-commands.ts, apps/web/vitest.config.ts, apps/web/src/charts/accounts-mode.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | accounts harness and its browser tests pass |
+| b | M | apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/signed-out.browser.test.tsx | contracts | | gpt-6.1-sol | pending | | signed-out browser tests pass |
+| c | S | e2e/accounts.spec.ts, e2e/support/accounts.ts | contracts | | gpt-6.1-sol | pending | | the accounts Playwright spec passes |
+
+### Phase 4: board-gated interface for accounts
+
+Held until the user approves the boards. Styled setup, sign-in, invite and reset pages; the admin area shell and the Members page; the account menu (agent tokens, change password, sign out).
+Depends on: phase 3
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/pages/styles.ts, apps/api/tests/pages-style/ | contracts | | gpt-6.1-sol | pending | | page style tests pass |
+| b | M | apps/web/src/admin/ | contracts | | gpt-6.1-sol | pending | | Members page browser tests pass |
+| c | M | apps/web/src/library/account-menu/ | contracts | | gpt-6.1-sol | pending | | account menu browser tests pass |
+
+### Phase 5: people on charts
+
+`chart_author`, author and last editor in the library, the named conflict notice and Undo label, the per-member assistant record (RFC phase 2).
+Depends on: phase 3
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/attribution/ | contracts | | gpt-6.1-sol | pending | | attribution tests pass |
+| b | M | apps/web/src/library/attribution/ | contracts | | gpt-6.1-sol | pending | | library attribution browser tests pass |
+
+### Phase 6: themes and workspace settings on the server
+
+`ThemeStore` in `packages/library`, the file and HTTP theme stores, the default theme, the one-time copy from a browser (RFC phase 3).
+Depends on: phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/theme-store/ | contracts | | gpt-6.1-sol | pending | | theme store contract tests pass |
+| b | M | packages/library/src/http-theme-store.ts | contracts | | gpt-6.1-sol | pending | | HTTP theme store tests pass |
+
+### Phase 7: running it
+
+Backup and restore, the System route, disk warnings, the upgrade job, idle memory and image size in CI, the docs (RFC phase 4).
+Depends on: phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/backup.ts | contracts | | gpt-6.1-sol | pending | | backup tests pass |
+| b | M | docs/accounts.md | contracts | | gpt-6.1-terra | pending | | docs checks pass |
+
+### Phase 8: organization assistant keys
+
+Keys, allowlist, policy, cap, the proxy route, the per-provider proxy clients, usage (RFC phase 5).
+Depends on: phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/assistant-proxy/ | contracts | | gpt-6.1-sol | pending | | proxy tests pass |
+| b | M | packages/assistant/src/proxy-client/ | contracts | | gpt-6.1-sol | pending | | proxy client tests pass |
+
+### Phase 9: admin System and Assistant pages
+
+Held until the user approves the boards.
+Depends on: phase 4, phase 7, phase 8
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/admin/system/ | contracts | | gpt-6.1-sol | pending | | System page browser tests pass |
+| b | M | apps/web/src/admin/assistant/ | contracts | | gpt-6.1-sol | pending | | Assistant page browser tests pass |
+
+(Owned files for phases 2 to 9 are first cuts; each phase's rows are settled with its briefs.)
+
+## Log
+
+- 2026-12-08: plan critique skipped; the RFC was reviewed by `ce:devils-advocate` today (user confirmed).
+- 2026-12-08: design boards delegated to a background design agent (new artifact, `ce:design`); the user reviews and approves them before phases 4 and 9.
+- 2026-12-08: auth spike started on Codex (`rfc12-spike`, gpt-6.1-sol).
+
+## Follow-ups
