@@ -14,7 +14,9 @@ import { themeFailure } from './theme-failure';
 
 type CopyResult = Awaited<ReturnType<typeof copyBrowserThemes>>;
 
-/** Shows the offer, waits for all restore results, then keeps the host's choice. */
+/** Shows the offer, waits for all restore results, then keeps the host's choice.
+ * @throws Error when rendered without a store provider.
+ */
 export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) {
   const { location } = useChartStore();
   const { themes } = useThemeStore();
@@ -31,10 +33,11 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
       return;
     }
     setChecking(true);
-    void browserThemesToCopy().then(
+    void browserThemesToCopy(themes).then(
       (next) => {
         if (active) {
-          setSource(next);
+          if (next?.count === 0) settleThemeCopy(host);
+          setSource(next?.count ? next : null);
           setChecking(false);
         }
       },
@@ -46,14 +49,18 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
     return () => {
       active = false;
     };
-  }, [host]);
+  }, [host, themes]);
 
   async function copy() {
     if (!source || !host || busy) return;
     setBusy(true);
     try {
       const next = await copyBrowserThemes(source.store, themes);
-      settleThemeCopy(host);
+      if (
+        next.imported.length + next.copied.length + next.identical.length > 0 ||
+        !next.failed.length
+      )
+        settleThemeCopy(host);
       setSource(null);
       setResult(next);
       await onCopied();
@@ -86,8 +93,8 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
             </>
           }
         >
-          This browser has {source.count} {source.count === 1 ? 'theme' : 'themes'} that are not on
-          the server. Copying shares them with everyone who signs in to {host}.
+          This browser has {source.count} {source.count === 1 ? 'theme that is' : 'themes that are'}{' '}
+          not on the server. Copying shares them with everyone who signs in to {host}.
         </Notice>
       )}
       {result && (

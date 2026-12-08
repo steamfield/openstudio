@@ -1,9 +1,11 @@
+/** Prepares uploaded font faces and edits the theme's font families. */
 import type { ThemeConfig } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { MAX_THEME_FONTS, themeFamilies } from '@openstudio/core/theme/files';
 import type { StudioTheme, ThemeFont } from '@openstudio/core/theme/types';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useChartStore } from '../../app/StoreProvider';
 import { CHART_FONT_CHOICES, RESERVED_UPLOAD_FAMILIES } from '../../themes/fonts';
 import { prepareFont } from '../../themes/theme-library';
 import { Button, Checkbox, Dropzone, Field, Select, type SelectOption, TextField } from '../../ui';
@@ -36,6 +38,7 @@ function fileFace(name: string) {
   const style: 'normal' | 'italic' = /\bItalic\b/i.test(words) ? 'italic' : 'normal';
   return { family, weight, style };
 }
+/** Explains an invalid or reserved uploaded family name. */
 export function fontFamilyError(family: string): string | undefined {
   if (RESERVED_UPLOAD_FAMILIES.some((bundled) => bundled.toLowerCase() === family.toLowerCase()))
     return `“${family}” is a font OpenStudio already includes. Name the uploaded font differently.`;
@@ -52,6 +55,7 @@ export function bundledFontOptions(theme: StudioTheme): SelectOption<string>[] {
   );
 }
 
+/** Builds a font stack with the uploaded family and bundled fallbacks. */
 export function uploadedStack(family: string): string {
   return `"${family}", "Inter Variable", Inter, sans-serif`;
 }
@@ -83,6 +87,9 @@ function retargetFamily(config: ThemeConfig, previousFamily: string, nextFamily?
   }
   return next;
 }
+/** Edits uploaded faces and reports file or storage refusals for the active library.
+ * @throws Error when rendered without a store provider.
+ */
 export function FontUpload({
   theme,
   disabled,
@@ -103,6 +110,7 @@ export function FontUpload({
   uploadEpoch: RefObject<number>;
   onUploadingChange(value: boolean): void;
 }) {
+  const { location } = useChartStore();
   const [errors, setErrors] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   // Keep the selected stack linked through an invalid in-progress family edit.
@@ -131,13 +139,13 @@ export function FontUpload({
         if (active) setSizes(new Map(sizeCache.current));
       },
       (cause) => {
-        if (active) setErrors([themeFailure(cause)]);
+        if (active) setErrors([themeFailure(cause, location)]);
       },
     );
     return () => {
       active = false;
     };
-  }, [assetKey, pendingFonts, store]);
+  }, [assetKey, pendingFonts, store, location]);
   const latest = useRef(theme);
   latest.current = theme;
   const queue = useRef(Promise.resolve());
@@ -189,7 +197,7 @@ export function FontUpload({
             latest.current = next;
             onChange(next);
           } catch (cause) {
-            const message = themeFailure(cause);
+            const message = themeFailure(cause, location);
             if (active()) setErrors((previous) => [...previous, `${file.name}: ${message}`]);
           }
         }
