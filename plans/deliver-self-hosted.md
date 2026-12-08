@@ -1566,17 +1566,424 @@ Phase 8 scaffold (lanes start from it). It changes existing contracts, so run `b
 
 ### Phase 9: admin System and Assistant pages
 
-Board comments 2026-12-08: the Assistant page's usage chart leads with cost per member, tokens as detail; the allowed-models picker searches and filters the provider's full list (OpenRouter returns hundreds) and shows price per million tokens and context length per model; the Members page (phase 4) gets a name/email filter, a role filter and a live count.
+Boards approved 2026-12-08 (https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ; copy checked against `project/AdminSystem.dc.html`, `project/AdminAssistant.dc.html` and `project/LibraryAccount.dc.html` at version 1796752625-e2ad). The System page, the 90% disk banner (moved here by phase 7), the account menu's Assistant usage section (moved here by phase 4), and the Assistant page. The user's decisions win over the boards where they differ: weekly dollar limits only (default and per member, reset Monday 00:00 UTC), usage leads with cost per member with tokens as detail, and the allowed-models picker searches and filters the provider's full list with price per 1M tokens and context length per row.
 
-Held until the user approves the boards.
-Depends on: phase 4, phase 7, phase 8
+Demo: in the web suite, a spawned accounts server with the fake provider. Ada opens `#/admin/system`: version, the configured URL beside the one in use ("Same as configured."), disk used and free with a meter, "Back up now" writes a snapshot and the line reads "Last backup today at <HH:MM>, <size>", and the command block shows `openstudio backup <folder>`. On `#/admin/assistant` she adds an OpenRouter key (checked against the fake), searches the 300-model catalog for "deepseek", allows two models, picks a default, turns the assistant on, sets a $0.50 default weekly limit and saves. Bea spends $0.45 through the proxy; Ada's Usage table leads with "$0.45" for Bea, "90% of weekly limit", and Ada gives Bea her own $5.00 limit. Bea's account menu reads "This week: $0.45 of $5.00".
+
+Depends on: phase 4, phase 7, phase 8, phase 10
+
+The scaffold builds on phase 5's scaffold (b1b04ac0: `accountsRequest`, `accountsMcp`, `accountMembers`, and `accountsServer().as(email)`) and on 10a's changes to `local-server-commands.ts` and `local-server-process.ts`. Phase 11 starts from this scaffold's commit. Phase 5's scaffold is merged (c3c61ccc), so phase 9 needs it but not phase 5's lanes.
+Scaffold: (to be written; spec below)
+
+Decisions 2026-12-08 (orchestrator, on this draft):
+- Three lanes: a System page, the disk banner and the account menu's usage section; b Assistant settings; c Assistant usage and limits. As one lane the Assistant page would be L.
+- Phase 11's provider test plumbing lands in this scaffold: the redirect entry under `apps/api/tests/helpers/`, the Node fake, the `provider` and `env` options, `providerQueue` and `providerRequests`. Phase 11 starts from this scaffold's commit and no longer owns those files. Admin and member requests use phase 5's `server.as(email).request(path, init)`; there is no `accountsAdmin`.
+- No test rewrites a real server answer (`.claude/rules/testing.md`: fake only what the app doesn't own). The states the harness couldn't reach come from real configuration or from the OS:
+  - URL mismatch: the server starts with a public URL that differs from the address the proxy reaches it on.
+  - Low disk: the test entry wraps `statfs` from an env value, so the server itself reports 95% used.
+  - Lane c's last week: rows seeded in the server's database by the server's own `recordUsage`, as a seeded case with its reason.
+- `restart({ env })` in the harness, for the changed-secret case.
+- The disk banner shows in the admin area only. The menu's usage section shows only while the server's assistant is on.
+- `usageLines` and `tokenCount` (phase 11's spec, word for word) live in the scaffold's `apps/web/src/assistant/usage-words.ts`, shared by the account menu and phase 11's provider menu.
+- A `Meter` primitive joins `src/ui/` and DESIGN.md in the scaffold. Three places draw one: disk used, a member's share of their weekly limit, the account menu.
+- Where the boards show something the server doesn't report, the page leaves it out and Gaps lists it. No endpoint is added in this phase.
+- Sentences marked (unconfirmed) stay marked; the orchestrator takes them to the user at the end and lanes don't wait on them.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/admin/system/ | contracts | | gpt-6.1-sol | pending | | System page browser tests pass |
-| b | M | apps/web/src/admin/assistant/ | contracts | | gpt-6.1-sol | pending | | Assistant page browser tests pass |
+| a | M | apps/web/src/admin/system/, apps/web/src/library/account-menu/AssistantUsage.tsx, apps/web/src/library/account-menu/assistant-usage.browser.test.tsx | contracts, apps/web/src/admin/member-times.ts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/system.ts, apps/api/src/routes/backups.ts, apps/api/src/schemas/system.ts, apps/api/src/backup.ts | | gpt-6.1-sol | pending | foreman/rfc12-9a | System page, banner and menu usage browser tests pass |
+| b | M (upper end) | apps/web/src/admin/assistant/settings/ | contracts, apps/web/src/assistant/model-groups.ts, apps/web/src/admin/member-times.ts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/assistant-settings.ts, apps/api/src/assistant-proxy/settings.ts, apps/api/src/assistant-proxy/catalog.ts, apps/api/src/schemas/assistant.ts, packages/assistant/src/adapters/openai-chat.ts | | gpt-6.1-sol | pending | foreman/rfc12-9b | Assistant settings browser tests pass |
+| c | M | apps/web/src/admin/assistant/usage/ | contracts, apps/web/src/admin/admin-failure.ts, apps/api/src/routes/assistant-usage.ts, apps/api/src/assistant-proxy/usage.ts, apps/api/src/assistant-proxy/settings.ts, apps/api/src/schemas/assistant.ts | | gpt-6.1-sol | pending | foreman/rfc12-9c | Assistant usage browser tests pass |
 
-(Owned files for phases 2 to 9 are first cuts; each phase's rows are settled with its briefs.)
+Why the files beyond the plan's first cut:
+- Both pages plug into files phase 4 owns. `AdminScreen.tsx` renders the Assistant and System tabs disabled with empty panels, and `members.browser.test.tsx` lines 46-47 assert that they are disabled. `AccountMenu.tsx`'s Admin section lists only "Members", and `account-menu.browser.test.tsx` lines 19 and 26 pin that list. Both lanes would edit the same four files, so the scaffold makes those edits once (below) and the lanes own only new folders.
+- The account menu's usage section isn't in the first cut. Phase 4 deferred it to phase 9 ("lands in phase 9 through the menu's `header` slot"). It goes to lane a, the smallest lane, as one new component that the scaffold mounts.
+- The disk banner isn't in the first cut either. Phase 7 lane b says "The admin banner and the System page UI are phase 9", and the `AdminSystem` board draws it above the "Admin" headline. It belongs to lane a, mounted by the scaffold in `AdminScreen`.
+- `apps/web/src/admin/assistant/` splits into `settings/` (lane b) and `usage/` (lane c), with the page component that composes them written by the scaffold.
+- The request functions go into `apps/web/src/accounts/api.ts` (scaffold). That file holds the envelope reader (`refuse`, not exported) and `AccountError`, which give field refusals their `field` from `issues[0].path`. A second client in each lane folder would copy it. `apps/web` can't import `apps/api`'s zod types (`workspace-boundary.test.ts`), so the response types are restated there, as phase 4 did for `MemberSummary`.
+- The test plumbing and shared seed helper live in `apps/web/src/test/` and `apps/api/tests/helpers/`, which no lane may own while two lanes use them.
+
+#### Scaffold
+
+Phase 9 scaffold (written by me; lanes start from it; run `bun run typecheck`, `bun run test -- design-rules`, and the admin and account-menu browser tests on it before dispatch):
+
+    apps/web/src/accounts/api.ts       types restated from apps/api/src/schemas/system.ts and assistant.ts: Backup, SystemStatus, ProviderKeyInfo,
+                                         AllowedModel (= OrganizationModel from @openstudio/assistant/proxy-wire), AssistantSettings, AssistantPolicyInput,
+                                         ModelUsage, AssistantUsage, WorkspaceAssistantUsage; CatalogModel = ModelInfo (@openstudio/assistant/model-client).
+                                       createAccountsApi gains:
+                                         systemStatus(): GET /admin/system -> SystemStatus
+                                         takeBackup(): POST /backups -> Backup (201)
+                                         assistantConfig(): GET /assistant -> OrganizationAssistant
+                                         myAssistantUsage(): GET /me/assistant-usage -> AssistantUsage
+                                         assistantSettings(): GET /admin/assistant -> AssistantSettings
+                                         setAssistantPolicy(input): PUT /admin/assistant -> AssistantSettings
+                                         putProviderKey(provider, key): PUT /admin/assistant/keys/{provider} { key } -> ProviderKeyInfo
+                                         deleteProviderKey(provider): DELETE /admin/assistant/keys/{provider} (204)
+                                         assistantCatalog(provider, signal?): GET /admin/assistant/catalog/{provider} -> ModelInfo[]
+                                         replaceAllowedModels(models): PUT /admin/assistant/models { models } -> AllowedModel[]
+                                         setMemberLimit(memberId, weeklyUsd: number | null): PUT /admin/assistant/limits/{memberId} -> { memberId, weeklyUsd }
+                                         clearMemberLimit(memberId): DELETE /admin/assistant/limits/{memberId} (204)
+                                         workspaceUsage(week?: number): GET /admin/assistant/usage[?week=<ms>] -> WorkspaceAssistantUsage
+                                       api.browser.test.tsx gains one round trip per new method against accountsServer() (status and whole body).
+    apps/web/src/ui/Meter.tsx          Meter({ label, value, max = 100, valueText? }) on react-aria-components' Meter (1.22.1 ships it): an 8px bar with a
+                                         line-control edge on canvas and an ink fill (accounts.css `.mk-meter`); role meter with aria-valuenow,
+                                         aria-label = label. The fill width is a style prop: design-rules.test.ts gains the exception "the meter's fill",
+                                         and DESIGN.md's style-prop "Do not" row names it. The specimen shows 0, 37 and 100.
+    DESIGN.md                          Components row "Meter: an 8px bar with a `line-control` edge on `canvas` and an `ink` fill for a share of a known
+                                         whole (disk used, a weekly limit). Always beside the numbers it shows; never the only place they appear."
+    apps/web/src/assistant/usage-words.ts  usageLines(usage: MemberUsage): string[], tokenCount(tokens: number): string and the MemberUsage type,
+                                         exactly as phase 11's brief specifies them; usage-words.test.ts (web-node) holds phase 11's unit cases
+                                         for both (all four branches, S = 0.8 L, S = L; 999, 1,000, 999,499, 999,500, 1,840,000, 2,000,000).
+    apps/web/src/admin/AdminScreen.tsx tabs: none disabled; TabPanel 'assistant' renders <AssistantPage api={api} />, 'system' renders <SystemPage api={api} />;
+                                         <DiskBanner api={api} /> between the top bar and the h1, on every tab.
+    apps/web/src/admin/system/SystemPage.tsx, DiskBanner.tsx   stubs rendering null (lane a)
+    apps/web/src/admin/assistant/AssistantPage.tsx   implemented: holds `const [saved, setSaved] = useState(0)` and renders
+                                         <AssistantSettings api={api} onSaved={() => setSaved((n) => n + 1)} /> then <AssistantUsage api={api} saved={saved} />
+    apps/web/src/admin/assistant/settings/AssistantSettings.tsx   stub rendering null (lane b)
+    apps/web/src/admin/assistant/usage/AssistantUsage.tsx         stub rendering null (lane c)
+    apps/web/src/library/account-menu/AccountMenu.tsx   the Admin section lists "Members", "Assistant", "System" (each sets #/admin/<tab>);
+                                         the header renders <AssistantUsage api={api} /> under the role line
+    apps/web/src/library/account-menu/AssistantUsage.tsx   stub rendering null (lane a)
+    apps/web/src/admin/members.browser.test.tsx   the shell case asserts Assistant and System are enabled tabs
+    apps/web/src/library/account-menu/account-menu.browser.test.tsx   Ada's items ['Agent tokens', 'Change password', 'Members', 'Assistant',
+                                         'System', 'Sign out'] and the Admin group ['Members', 'Assistant', 'System']; "System" sets #/admin/system
+    apps/api/tests/helpers/redirected-provider-main.ts   phase 11's spec (provider-host fetch redirect from OPENSTUDIO_TEST_PROVIDER_URL, then
+                                         `await run()`), plus the disk value: when OPENSTUDIO_TEST_DISK_USED is set (a fraction, 0 to 1), the entry
+                                         registers a Bun runtime plugin before importing main.ts whose onLoad, for `apps/api/src/system.ts` only,
+                                         changes that file's one `from 'node:fs/promises'` to the sibling shim below and throws
+                                         "system.ts no longer imports node:fs/promises; update the test entry." when the specifier isn't there exactly
+                                         once. Nothing else in system.ts changes: readDiskSpace, storageWarning and the route run as shipped.
+                                         Probe 2026-12-08 on Bun 1.4.2: assigning `statfs` on the `node:fs/promises` namespace throws
+                                         "Attempted to assign to readonly property"; patching `require('node:fs/promises').statfs` or `fs.promises.statfs`
+                                         doesn't reach an `import * as nodeFs` binding; `syncBuiltinESMExports()` doesn't either; a plugin's
+                                         `build.module('node:fs/promises', …)` is refused ("cannot be used to override builtin module"), and onResolve
+                                         isn't called for a builtin. The onLoad specifier swap did return the faked value.
+    apps/api/tests/helpers/disk-shim.ts  `export * from 'node:fs/promises'` and its own `statfs(path, options)`: calls the real statfs and returns it with
+                                         `bavail = bfree = Math.floor(blocks × (1 − used))`, keeping `bsize` and `blocks`, so the server's own arithmetic
+                                         reports `used` (OPENSTUDIO_TEST_DISK_USED; it throws "OPENSTUDIO_TEST_DISK_USED must be a number from 0 to 1."
+                                         for anything else)
+    apps/api/tests/helpers/seed-usage.ts  a Bun script: `bun apps/api/tests/helpers/seed-usage.ts <server.db> <json>` where json is
+                                         `{ userId, provider, model, weeksAgo, inputTokens, outputTokens }[]`. It opens the database as main.ts does
+                                         (bun:sqlite, busy_timeout 5000), computes `at = weekStart(Date.now()) − weeksAgo × WEEK_MS + DAY_MS` (the Tuesday
+                                         of that week) with week.ts, reads the price with store.ts's `readAllowedModel`, and writes each entry through
+                                         usage.ts's `recordUsage(db, { userId, provider, model, at, inputTokens, outputTokens,
+                                         costMicros: turnCostMicros(...) })`: the same writer and the same week rule real turns use. It refuses a model
+                                         that isn't allowed ("<provider>/<model> is not an allowed model.").
+    apps/web/src/test/fake-provider.ts   phase 11's spec, unchanged (Node, node:http)
+    apps/web/src/test/local-server-process.ts   startLocalServer options gain `env` (phase 11's spec) and `publicUrl?: 'localhost'`.
+                                         - With `publicUrl: 'localhost'` the server is spawned with `--public-url http://localhost:<port>`, and
+                                           LocalServer gains `publicOrigin` (`http://localhost:<port>`; equal to `origin` otherwise). `origin` stays
+                                           `http://127.0.0.1:<port>` for every fetch target, the health poll and the proxy's target and Host header.
+                                           Every Origin header the harness sends (accountForm, accountsRequest, the proxy) uses `publicOrigin`, because
+                                           the server's originGuard compares Origin to the public URL. The server accepts Host 127.0.0.1 because
+                                           publicHostGuard lets any loopback host through. So `url.configured` is `http://localhost:<port>` and
+                                           `url.current` is `http://127.0.0.1:<port>`, from real configuration. Links the server builds
+                                           (invites) name localhost, so `useLink` isn't supported with this option (it throws
+                                           "useLink needs the default public URL.").
+                                         - `restart(options?: { folder?; env? })`: `env` is merged over the spawn env for that start and later ones,
+                                           so OPENSTUDIO_SECRET can change.
+    apps/web/src/test/local-server-commands.ts
+                                         - accountsStart(options?: { provider?: true; publicUrl?: 'localhost'; env?: Record<string, string> }); with provider,
+                                           phase 11's spec (the fake first, then the redirect entry with OPENSTUDIO_TEST_PROVIDER_URL); with env alone
+                                           (OPENSTUDIO_TEST_DISK_USED) the redirect entry with that env and no fake.
+                                         - providerQueue(key, path, response), providerRequests(key) (phase 11's spec).
+                                         - accountsRequest (phase 5): body is parsed JSON when the response's content-type is application/json, else
+                                           the text, else null for an empty body (a turn's SSE answer is text; phase 5's callers all get JSON and are
+                                           unchanged).
+                                         - accountsSeedUsage(key, entries: { email; provider; model; weeksAgo; inputTokens; outputTokens }[]):
+                                           resolves each email to its member id through `GET /admin/members` as the admin, then runs seed-usage.ts on
+                                           `<folder>/.openstudio/server.db`, and throws with its stderr on a non-zero exit.
+                                         - localRestart(token, env?) passes env through; a restart drops that server's cached member sessions and
+                                           agent tokens (phase 5's maps), since a new secret ends them.
+    apps/web/src/test/local-server.ts  accountsServer(options?: { as?; provider?: true; publicUrl?: 'localhost'; env? }) keeps phase 5's as(email) and
+                                         returns, with provider, provider: { queue, requests }; seedUsage(entries); and restart({ env }), which
+                                         restarts, signs the page's member in again and replaces the page's openstudio-server meta with the new tag
+    apps/web/src/test/organization-assistant.ts   seed helpers both assistant lanes, lane a and phase 11 use (`admin` is
+                                         `server.as(server.accounts.admin.email)`; `json(method, body)` returns
+                                         `{ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }`):
+                                         OPENROUTER_KEY = 'sk-or-v1-' + 'a'.repeat(64); json(method, body);
+                                         enableAssistant(server, { models?, defaultModel?, defaultWeeklyLimitUsd?, sendRows?, ownKeys? }) runs phase 11's
+                                           four seed steps through admin.request and asserts each status;
+                                         textFrames(text, promptTokens, completionTokens): OpenAI chat chunks as phase 11 describes;
+                                         spend(server, email, model, promptTokens, completionTokens): queues textFrames on
+                                           /openrouter.ai/api/v1/chat/completions and posts one turn through server.as(email).request('/assistant/turn',
+                                           json('POST', body)), asserting 200 and that the text holds a `done` frame.
+    apps/web/src/test/local-server.browser.test.tsx   one case per new option, each seen failing once:
+                                         - provider: a queued /openrouter.ai/api/v1/key answer makes admin.request('/admin/assistant/keys/openrouter',
+                                           json('PUT', { key })) answer 200, and provider.requests() holds exactly that request with
+                                           `authorization: Bearer <key>`;
+                                         - the entry without OPENSTUDIO_TEST_PROVIDER_URL refuses to start with "OPENSTUDIO_TEST_PROVIDER_URL is not set."
+                                           (only when provider is asked for; env-only starts don't need it);
+                                         - env { OPENSTUDIO_TEST_DISK_USED: '0.95' }: admin.request('/admin/system') has `warning: 'low'` and
+                                           `Math.round((total − free) / total × 100)` 95;
+                                         - publicUrl 'localhost': `url` is `{ configured: 'http://localhost:<port>', current: 'http://127.0.0.1:<port>' }`,
+                                           and a write (`POST /me/tokens`) as Ada still answers 201;
+                                         - seedUsage one entry a week ago: admin.request('/admin/assistant/usage?week=<last week>') lists it with the
+                                           allowlist price, `turns: 1`, and this week's report doesn't;
+                                         - restart({ env: { OPENSTUDIO_SECRET: <new> } }): the page's member is signed in again and
+                                           `GET /admin/assistant` shows the stored key `readable: false`.
+
+Phase 11's row then drops `apps/web/src/test/fake-provider.ts`, `local-server.ts`, `local-server-commands.ts`, `local-server-process.ts` and `apps/api/tests/helpers/redirected-provider-main.ts` from Owns, moves them to Reads, and imports `usageLines`/`tokenCount` from `usage-words.ts`. The revised phase 11 section is in phase11-brief-v2.md.
+
+Why the redirect entry and not another fake, for phase 9 and 11 alike: the `apps/api` tests fake providers by injecting `connect` into `AccountsDeps` (`connectTo(fake)` in `tests/helpers/fake-provider.ts`), which a spawned server can't take. `main.ts` builds `connect: (provider, key) => createModelClient(provider, { key })` per call (line 538) and has no base-URL setting, and adding one would be a product change for tests. The entry replaces `globalThis.fetch` before calling `run()` (exported at line 991; `if (import.meta.main)` at 1020 stays false when imported), so the real server, guard, keyring and usage code all run. Only the provider host is fake. The Bun fake can't be reused because the browser suite's Node side runs on Node. The disk shim uses the same entry: `statfs` is the OS's, and the shim changes only what it returns.
+
+Every lane's brief: copy marked **(unconfirmed)** is not on the approved boards; the orchestrator gets the user's sign-off or replaces it before merge. Every other quoted string is the board's, used exactly. Formats: dates "7 December" (en-GB, `memberDate`), times 24-hour `HH:MM` (`memberTime`), in the browser's time zone except the usage week's start, which is a UTC date.
+
+#### Lane a brief
+
+- **Goal:** an admin sees the server's state on `#/admin/system` and takes a backup there; every admin tab shows the disk banner while the data folder's disk is at least 90% full; a member's account menu shows this week's assistant spend when the workspace assistant is on.
+- **Interface:**
+  - Scaffold, read-only: `AccountsApi.systemStatus`, `takeBackup`, `assistantConfig`, `myAssistantUsage`; `SystemStatus`, `Backup`, `AssistantUsage`; `Meter`; `usageLines`, `tokenCount`; `adminFailure`; `memberDate`, `memberTime`; `Notice`, `Button`, `CodeBlock`, `Badge`, `Working`.
+  - Implement the stubs `SystemPage({ api })`, `DiskBanner({ api })` and `AssistantUsage({ api })` (the menu's, in `library/account-menu/`).
+  - New in `admin/system/`: `sizes.ts` with `bytesLabel(bytes: number): string` and `uptimeLabel(startedAt: number, now: number): string`, and `pastLabel(timestamp, now)` ("today at HH:MM", "yesterday at HH:MM", "on <d Month> at HH:MM"); `use-system-status.ts` shared by the page and the banner.
+- **Behavior:**
+  - **Loading.** `SystemPage` and `DiskBanner` each call `systemStatus()` on mount (two requests on the System tab; accepted). The page shows the `Working` indicator "Reading the server's status" **(unconfirmed)** until it answers.
+  - **Refusals.** The page shows `adminFailure(cause)` as a danger notice and no sections: `ForbiddenError` "Your role does not allow this.", `SignedOutError` "Signed out. Sign in again to save.", anything else the fixed sentence (logged). The banner renders nothing on any failure and logs only unexpected ones (not `ForbiddenError` or `SignedOutError`).
+  - **Sections** (each an `h2` with its help under it, as the board's two-column section):
+    - Version: `status.version` in `type-data`.
+    - Address: help "The configured public URL comes from OPENSTUDIO_PUBLIC_URL." Rows "Configured" `url.configured` and "In use by this page" `url.current`, both mono. Equal: "Same as configured." Different: the "In use" value in `warning`, and a warning `Notice` titled "This page is open at a different address" with body "Invite and reset links, and sign-in, use <configured>. Open the server there, or set OPENSTUDIO_PUBLIC_URL to the address people use and restart it."
+    - Storage: help "The data folder holds charts, themes, the database and, unless OPENSTUDIO_BACKUP_DIR is set, backups." With `disk`: "<total − free> used of <total> on the disk holding <storage.folder>" in `ink` 600, then "<free> free" in `muted`, then `Meter` labelled "Disk used" at `Math.round((total − free) / total × 100)`. Then "The data folder holds <usedBytes>, not counting backups." **(unconfirmed; the board's breakdown table is a gap)**. With `disk: null`: "Disk space can't be read on this system." **(unconfirmed)** and no meter.
+    - Backups: help "A snapshot of the database, charts, themes and settings. Restore one by unpacking it into an empty data folder." (board; see Gaps: snapshots are plain folders and restore is `openstudio restore`, so the user should confirm a corrected sentence). Then the primary "Back up now" with, beside it, "Last backup <pastLabel(last.createdAt)>, <bytesLabel(last.bytes)>", or "No backups yet." **(unconfirmed)** when `last` is null. Then "Snapshots go to <backups.directory>. Set OPENSTUDIO_BACKUP_DIR to keep them on a second volume." with the directory in mono. Then a `CodeBlock` titled "From the command line on the host" holding `backups.command` exactly (the board's sample `openstudio backup /mnt/backups/openstudio` is wrong: the argument is the data folder, and the server already sends the right command, Docker or not).
+    - Health: a table `aria-label` "Health" **(name unconfirmed)** with rows `[name, badge, detail]`:
+      - "Database", `Badge` done "OK", "server.db, <bytesLabel(database.bytes)>, schema version <database.schema>"
+      - "Disk", `Badge` done "OK" (or warning "<p>% used" when `warning === 'low'`, or neutral "Unknown" **(unconfirmed)** when `disk` is null), "<free> free" (or empty)
+      - "Running since", no badge, "<memberDate(startedAt)> at <memberTime(startedAt)>, <uptimeLabel>"
+  - **Back up now.** Pressing it disables the button and shows `Working` "Backing up. Saves wait until the copy is done, about a minute." (board; "about a minute" is the board's guess, not something the server reports). On 201 it reloads the status, so the last-backup line moves to the new snapshot. A refusal shows `adminFailure`'s message as a danger notice under the button row and re-enables it: `backup_running` "A backup is already running. Wait for it to finish.", `backup_failed` "Cannot write the backup to <directory>. Check that the folder exists and OpenStudio can write to it.", `insufficient_storage` "There is not enough space for the backup in <directory>. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk." (all three are typed refusals whose message reaches the envelope: `accountFailure` and `statusFor`).
+  - **Disk banner** (`DiskBanner`): only when `storage.warning === 'low'` and `disk` is set. The page itself never computes the threshold; the server's 90% rule is the only rule. A warning `Notice` titled "The data folder's disk is <p>% full" with body "<free> free on the disk holding <storage.folder>. Saves stop when it is full. Delete old snapshots in <backups.directory>, or move backups to a second volume with OPENSTUDIO_BACKUP_DIR. Only admins see this." `p` is computed as for the meter. It shows on every admin tab.
+  - **`bytesLabel`** (decimal units): under 1,000 "<n> bytes"; under 1,000,000 `Math.round(n / 1e3)` "KB"; under 1e9 `Math.round(n / 1e6)` "MB"; under 1e12 one decimal of `n / 1e9` with a trailing ".0" dropped, "GB" ("18.4 GB", "50 GB"); else the same for "TB". Rounding up across a unit boundary moves to the next unit (999,600 is "1 MB", not "1000 KB").
+  - **`uptimeLabel`**: under an hour "<n> minutes" ("1 minute"), under a day "<n> hours" ("1 hour"), else "<n> days" ("1 day"); floors. Only "2 days" is on the board; the other bands are **(unconfirmed)**.
+  - **Account menu usage** (`library/account-menu/AssistantUsage`, rendered by the scaffold inside the menu's header):
+    - On mount, `assistantConfig()` then, when `enabled`, `myAssistantUsage()`. It renders nothing while loading, when the assistant is off, or on any failure (logged once with `console.warn('Could not read assistant usage.', cause)` for unexpected failures only).
+    - It renders a `type-label-strong` "Assistant", then `usageLines(usage)[0]`, then, when `limitUsd` is not null, `Meter` labelled "<p>% of this week's limit" (`p = limitUsd === 0 ? 100 : Math.min(100, Math.round(spentUsd / limitUsd × 100))`), then the remaining lines in `type-caption text-muted`.
+- **Every user-visible sentence:**
+  - Board: "Admin", "System", "Version", "Address", "The configured public URL comes from OPENSTUDIO_PUBLIC_URL.", "Configured", "In use by this page", "Same as configured.", "This page is open at a different address", "Invite and reset links, and sign-in, use <configured>. Open the server there, or set OPENSTUDIO_PUBLIC_URL to the address people use and restart it.", "Storage", "The data folder holds charts, themes, the database and, unless OPENSTUDIO_BACKUP_DIR is set, backups.", "<used> used of <total> on the disk holding <folder>", "<free> free", "Disk used" (meter label), "Backups", "A snapshot of the database, charts, themes and settings. Restore one by unpacking it into an empty data folder.", "Back up now", "Last backup <today at HH:MM>, <size>", "Backing up. Saves wait until the copy is done, about a minute.", "Snapshots go to <dir>. Set OPENSTUDIO_BACKUP_DIR to keep them on a second volume.", "From the command line on the host", "Copy", "Health", "Database", "OK", "server.db, <size>, schema version <n>", "Disk", "<p>% used", "Running since", "<d Month> at <HH:MM>, <n> days", "The data folder's disk is <p>% full", "<free> free on the disk holding <folder>. Saves stop when it is full. Delete old snapshots in <dir>, or move backups to a second volume with OPENSTUDIO_BACKUP_DIR. Only admins see this.", and in the account menu "Assistant", "<p>% of this week's limit" and the `usageLines` sentences (board, as phase 11 lists them).
+  - Unconfirmed: "Reading the server's status", "The data folder holds <size>, not counting backups.", "Disk space can't be read on this system.", "No backups yet.", "Unknown", "Health" as the table's accessible name, "yesterday at" and "on <d Month> at" in the last-backup line, uptime in minutes and hours.
+  - Server sentences shown as is: the three backup refusals above, "Your role does not allow this.", "Signed out. Sign in again to save.", "OpenStudio could not complete the request. Try again, or reload the page."
+- **Test cases** (`admin/system/system.browser.test.tsx` with `accountsServer()` and `renderStudio({ hash: '#/admin/system' })`; menu cases in `library/account-menu/assistant-usage.browser.test.tsx`; units in `admin/system/sizes.test.ts`, web-node, as `member-times.test.ts` is):
+  1. **The whole page from the real server.** Read `server.request('/admin/system')` first for the values that drift (disk, sizes). Assert:
+     - the tab System selected;
+     - the version equals the tag's `version`;
+     - Configured and In use both `http://127.0.0.1:<port>` with "Same as configured." (by default the proxy's Host is the public URL's host);
+     - the storage line matches `^\d+(\.\d)? (bytes|KB|MB|GB|TB) used of \d+(\.\d)? (KB|MB|GB|TB) on the disk holding <folder>$`;
+     - "No backups yet.";
+     - the directory line with `<folder>/backups`;
+     - the code block's text exactly `openstudio backup <folder>`;
+     - the Health table's three rows (sizes by pattern, schema exactly the body's `database.schema`).
+     - No banner, asserted after the page has rendered.
+  2. **Back up now, held then released.** Wrap `fetch` so `POST /_studio/v1/backups` waits on a promise the test resolves; the real request then goes through. This holds the request, not a fake answer. Press "Back up now": the button is disabled and the working sentence shows. Release. The line reads `Last backup today at HH:MM, <size>` (pattern), the button is enabled, and `commands.localRead(server.key, 'backups/<name>/backup.json')` parses with the `name` from a fresh `server.request('/admin/system')`.
+  3. **A failed backup shows the server's sentence.** `commands.localWrite(server.key, 'backups', 'not a folder')` turns the backup directory into a file. Press: the danger notice reads exactly "Cannot write the backup to <folder>/backups. Check that the folder exists and OpenStudio can write to it.", "No backups yet." still shows, and the button is enabled.
+  4. **A member is refused.** `accountsServer({ as: 'member' })`, `#/admin/system`: "Your role does not allow this." and no "Version" heading; no banner.
+  5. **Signed out.** `server.signOut(ada)`, then press "Back up now" on a page that rendered first: "Signed out. Sign in again to save."
+  6. **Address mismatch, from configuration.** `accountsServer({ publicUrl: 'localhost' })`: the server's public URL is `http://localhost:<port>` and the proxy reaches it at `127.0.0.1:<port>`.
+     - Configured `http://localhost:<port>`, In use `http://127.0.0.1:<port>` in `warning`.
+     - The notice's exact title "This page is open at a different address" and body "Invite and reset links, and sign-in, use http://localhost:<port>. Open the server there, or set OPENSTUDIO_PUBLIC_URL to the address people use and restart it."
+     - No "Same as configured.", asserted after the notice shows.
+  7. **The low disk, from the server.** `accountsServer({ env: { OPENSTUDIO_TEST_DISK_USED: '0.95' } })`. The disk total is the host's, so read `admin.request('/admin/system')` once for `total` and `free`, which the shim fixes at 95% used.
+     - The banner's exact title "The data folder's disk is 95% full" and body "<free> free on the disk holding <folder>. Saves stop when it is full. Delete old snapshots in <folder>/backups, or move backups to a second volume with OPENSTUDIO_BACKUP_DIR. Only admins see this.", with `<free>` matching the size pattern.
+     - It shows on `#/admin/system`, and after clicking the Members tab, on Members too.
+     - The Health Disk badge reads "95% used"; the meter is named "Disk used" at 95.
+     - **Near miss:** `OPENSTUDIO_TEST_DISK_USED: '0.89'`: the server sends `warning: null`. No banner, asserted after the Storage line has rendered, and the badge reads "OK".
+  8. **Menu usage, near the limit.** `accountsServer({ provider: true })`, `enableAssistant(server, { defaultWeeklyLimitUsd: 0.5, models: [Kimi at $3 / $15], defaultModel: Kimi })`, `spend(server, ada, kimi, 100000, 10000)` ($0.45; Ada's turn through `server.as(ada).request`, a real turn). Open the account menu. The header's text after the role line is exactly "Assistant", "This week: $0.45 of $0.50", then a meter named "90% of this week's limit", then "$0.05 left, 110k tokens. Resets Monday 00:00 UTC."
+  9. **Menu usage at the limit, then no limit.** After case 8's turn, `spend(server, ada, kimi, 20000, 0)` ($0.06; total $0.51 exactly, since the server sums integer microdollars). Reopen the menu: "This week: $0.51 of $0.50", a meter named "100% of this week's limit", "130k tokens this week." and "You've used this week's assistant budget. It resets Monday 00:00 UTC.", in that order; this is the transition from case 8's near state. Then `admin.request('/admin/assistant', json('PUT', { …the seeded policy, defaultWeeklyLimitUsd: null }))`; reopen: "This week: $0.51", no meter, "No weekly limit. 130k tokens. The week starts again Monday 00:00 UTC."
+  10. **Assistant off means no section.** A fresh server (never turned on): the header is exactly name, email, role, asserted after the menu opens. A member (`as: 'member'`) on an enabled server sees the section and no Admin group.
+  11. **Units** (web-node): `bytesLabel` at 0, 999, 1,000, 999,499, 999,600, 1,000,000, 18,400,000,000, 50,000,000,000 and 1.2e12; `uptimeLabel` at 59 s, 60 s, 59 min, 1 h, 23 h 59 min, 24 h and 2 days; `pastLabel` today, yesterday across midnight and a date earlier this year, with a pinned `now`.
+- **Entry points:** `SystemPage`, `DiskBanner` on each admin tab, "Back up now", the account menu's header, `bytesLabel`, `uptimeLabel`, `pastLabel`.
+- **Invalid inputs:** a status with `disk: null`; `last: null`; `total` 0 (treated as null: no meter, no banner); a backup refused while another is running (409 sentence shown); a `systemStatus` answer that isn't JSON (`StoreUnavailableError`, the fixed sentence); `/me/assistant-usage` failing while `/assistant` is on (no section, one warn).
+- **Mutations the tests must catch:**
+  - the banner computes its own threshold instead of reading `warning` (case 7's near miss passes a computed 89%, so also check by inverting the condition);
+  - the banner shows only on the System tab (case 7);
+  - the command block shows a made-up command instead of `backups.command` (case 1);
+  - the last backup line isn't refreshed after a backup (case 2);
+  - the button stays disabled after a refusal (case 3);
+  - "Same as configured." shown when the URLs differ (case 6);
+  - the menu section shows while the assistant is off (case 10), or the meter is drawn without a limit (case 9);
+  - `bytesLabel` prints "1000 KB" (case 11).
+- **Decisions already made:**
+  - The banner is in the admin area only (orchestrator, 2026-12-08).
+  - The menu's usage section shows only while the server's assistant is on (orchestrator, 2026-12-08).
+  - The page shows only what `SystemStatus` holds; image tag and platform, the per-kind storage table, "Data folder: Writable" and "Live connections" are gaps, not drawn.
+  - `process.rssBytes` isn't shown (the board draws no memory line).
+- **Out of scope:** new server fields; restore from the browser; listing or deleting snapshots; scheduled backups; the editor's out-of-space notice.
+- **Done when:** `bun run test -- --project web-browser src/admin/system src/admin/members.browser.test.tsx src/library/account-menu --maxWorkers=4`, `bun run test -- --project web-node src/admin/system/sizes.test.ts` and `bun run test -- design-rules` pass, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900: the sections sit in the board's two columns; the meter spans the right column; the banner sits above "Admin" and reserves no space when absent; a long folder path or command wraps or scrolls inside the code block without widening the page; the working sentence sits beside the disabled button without moving it; the menu's usage block lines up under the role line.
+- **Review:** phase.
+
+#### Lane b brief
+
+- **Goal:** on `#/admin/assistant`, an admin manages the organization's provider keys, chooses which models members may use from each keyed provider's full catalog (searchable, filterable, with prices per 1M tokens and context length), picks the default model, sets the three policy switches and the default weekly limit, and saves them.
+- **Interface:**
+  - Scaffold, read-only: `AccountsApi.assistantSettings`, `setAssistantPolicy`, `putProviderKey`, `deleteProviderKey`, `assistantCatalog`, `replaceAllowedModels`; the restated types; `AccountError` (field from `issues[0].path`); `adminFailure`; `Meter` is not used here.
+  - Existing, read-only: `modelRow`, `matchesQuery`, `contextLabel` (`apps/web/src/assistant/model-groups.ts`); `PROVIDERS` labels; `ORGANIZATION_PROVIDERS`; `memberDate`; `ui` `TextField` (password type), `Button`, `Checkbox`, `Switch`, `Select`, `NumberField`, `Notice`, `Badge`, `Working`.
+  - Implement the stub `AssistantSettings({ api, onSaved })`. New files only in `admin/assistant/settings/`.
+- **Behavior:**
+  - **Load.** `assistantSettings()`, then `assistantCatalog(p)` for each provider whose key is `readable`, in parallel, each with its own state (loading, loaded, failed with message). A provider key saved in this session starts its catalog load at once.
+  - **Provider keys** (help "Members' assistant requests go through this server with these keys. A saved key is encrypted and never shown again."). One row per provider in the board's order: Anthropic, OpenAI, OpenRouter, Google Gemini (`PROVIDERS[p].label`).
+    - No key: "No key", button "Add key".
+    - Saved and readable: "Saved <memberDate(updatedAt)>", buttons "Replace key" and "Remove".
+    - Unreadable: status "Can't be decrypted" then the date, same buttons. Plus a warning `Notice` above Provider keys, per unreadable key: title "The <Label> key can't be decrypted", body "OPENSTUDIO_SECRET changed after the key was saved, so this server can't read it. Members can't use <Label> models until you enter the key again with Replace key."
+    - Add or Replace opens an inline form in the row: a password `TextField` labelled "<Label> key", "Save key", "Cancel", and the help "The key is encrypted on this server when you save it. Nobody can see it again, you included; to change it, replace it." Save calls `putProviderKey`. A refusal with `field === 'key'` shows under the field and the form stays open (the provider's own refusal, "<Label> refused this key: “…” Check that you copied all of it.", or "Paste the whole API key."). Any other refusal (502 `provider_unavailable` with the provider's message, "<Label> did not answer in 15 seconds.") shows as a danger notice in the row. On success the form closes, the settings reload and that provider's catalog loads. The typed key is cleared from state on close.
+    - Remove calls `deleteProviderKey` at once (no confirm; the board draws none), then reloads. Allowed models of that provider stay listed (the server keeps them) and keep their stored prices.
+  - **Models** (help "Members can choose only allowed models. The server refuses a request for any other. Prices are per million tokens, from each provider's list; they are what the weekly limit counts.").
+    - The list is every loaded catalog model plus every allowed model not in a loaded catalog (with its stored label and prices), grouped by provider in the key order above, in catalog order within a provider.
+    - Row columns: an "Allowed" checkbox labelled "Allow <name>", "Model" (`modelRow(model).name`, with the id under it in mono), "Provider" (the organization provider's label, see Decisions), "Input per 1M" and "Output per 1M" as "$" + `toFixed(2)`, "Context" as `contextLabel` or empty. A catalog model without `pricing` can't be allowed: its checkbox is disabled and its price cells read "No price" **(unconfirmed)**.
+    - Allowing a model stores `{ provider, id, label: modelRow(model).name, pricing, contextLength: model.contextLength ?? null }`.
+    - Controls above the table: a search field labelled "Search models" (`matchesQuery`, all tokens across name and id); a `Select` labelled "Provider" with "All providers" and each provider in the list; a `Checkbox` "Allowed only"; and the count "<a> of <n> allowed", or "<a> allowed" while any catalog is loading or failed.
+    - Under the table: "Allow all <k> shown" (allows every shown row that can be allowed; "Allow all shown" and disabled when none), "Clear shown" (un-allows every shown row), and "Showing <k> of <n>".
+    - No match while searching: `No models match "<query>". The search looks at names and model ids across all <n> models.` with "Clear search", which empties the field and focuses it.
+    - A loading catalog: `Working` "Loading models from <Label>" in the table's place for that provider's rows.
+    - A failed catalog: a warning `Notice` titled "<Label>'s model list can't be fetched" with body "<server message> Models you already allowed keep working. To allow others, try again." **(the body is unconfirmed; the board's "in 20 seconds" and "at prices from the list fetched <date>" don't match the server, see Gaps)** and "Try again", which reloads that catalog. While any catalog failed, the footer reads "Showing <k> of <k> allowed. The rest of the list shows once it loads" (board text, no full stop as drawn).
+    - The list can hold hundreds of rows (OpenRouter); render it as a plain table like `MembersTable`. Virtualization is out of scope unless the by-eye check finds the page slow.
+  - **Default model:** a `Select` labelled "Default model" listing the currently allowed models (form state) by name, placeholder "No default model" **(unconfirmed)**. Un-allowing the default clears it.
+  - **Policy** (help "Applies to every member. Two of these are followed by the editor but can't be enforced by the server yet."): `Switch` "Assistant on" with "Members see the assistant and use it with the keys above. Off, the panel says the assistant is turned off for this workspace."; `Switch` "Send sample rows", `Badge` "Advisory in this version", "The editor won't send rows from a member's data to the model. The server can't check this: requests reach it already built for the provider, so it can't tell rows apart from the rest."; `Switch` "Members may not use their own key", same badge, "The editor hides the option to add a personal key. It can't stop a browser from calling a provider directly." This switch is the inverse of `ownKeys`: on means `ownKeys: false`.
+  - **Weekly limit** (help "Optional. Spend counts input and output tokens at each model's price, across models. The week resets Monday 00:00 UTC, a fixed time rather than a rolling window, so members know when their budget comes back."): "Per member", a `NumberField` labelled "Weekly limit per member, US dollars" (`minValue` 0, `step` 0.01, optional: empty is null), followed by "USD a week, the default for every member. Resets Monday 00:00 UTC", and the help "Clear it for no limit. A member can spend it in one day or spread it over the week. At the limit, the assistant tells them the weekly limit is used up and that it resets Monday 00:00 UTC. A turn that is already running finishes, so spend can go a little past it. Give one member a different limit under Usage."
+  - **Save changes** (the screen's primary): models, default model, switches and default limit are one form. "Unsaved changes" shows beside the button while the form differs from the last loaded settings, and the button is disabled when it doesn't.
+    - On press: when the allowed list changed, `replaceAllowedModels` with the allowed rows in list order (that order becomes members' picker order). Then `setAssistantPolicy` with all five fields (the route takes all five every time). Then reload the settings and call `onSaved()`.
+    - Refusals: `field` `defaultWeeklyLimitUsd` ("Enter a weekly limit in dollars, such as 25.") under the limit field; `defaultModel` ("Choose a default model from the allowed models.") under the select; `models` ("Each model can be listed once.") and anything else as a danger notice above the button.
+    - When the models PUT succeeds and the policy PUT fails, the page reloads the settings so it shows what the server holds, and keeps the form's unsaved policy values with "Unsaved changes" **(the two writes aren't one transaction; see Decisions)**.
+- **Every user-visible sentence:**
+  - Board: "Provider keys", "Members' assistant requests go through this server with these keys. A saved key is encrypted and never shown again.", "Anthropic", "OpenAI", "OpenRouter", "Google Gemini", "Saved <d Month>", "No key", "Add key", "Replace key", "Remove", "<Label> key" (field name), "Save key", "Cancel", "The key is encrypted on this server when you save it. Nobody can see it again, you included; to change it, replace it.", "Can't be decrypted", "The <Label> key can't be decrypted", "OPENSTUDIO_SECRET changed after the key was saved, so this server can't read it. Members can't use <Label> models until you enter the key again with Replace key.", "Models", "Members can choose only allowed models. The server refuses a request for any other. Prices are per million tokens, from each provider's list; they are what the weekly limit counts.", "Search models", "Provider", "All providers", "Allowed only", "<a> of <n> allowed", "<a> allowed", "Allowed", "Model", "Input per 1M", "Output per 1M", "Context", "Allow <name>", "Allow all <k> shown", "Allow all shown", "Clear shown", "Showing <k> of <n>", "No models match "<q>". The search looks at names and model ids across all <n> models.", "Clear search", "Loading models from <Label>", "<Label>'s model list can't be fetched", "Try again", "Showing <k> of <k> allowed. The rest of the list shows once it loads", "Default model", "Policy", "Applies to every member. Two of these are followed by the editor but can't be enforced by the server yet.", "Assistant on", "Members see the assistant and use it with the keys above. Off, the panel says the assistant is turned off for this workspace.", "Send sample rows", "Advisory in this version", "The editor won't send rows from a member's data to the model. The server can't check this: requests reach it already built for the provider, so it can't tell rows apart from the rest.", "Members may not use their own key", "The editor hides the option to add a personal key. It can't stop a browser from calling a provider directly.", "Weekly limit", "Optional. Spend counts input and output tokens at each model's price, across models. The week resets Monday 00:00 UTC, a fixed time rather than a rolling window, so members know when their budget comes back.", "Per member", "Weekly limit per member, US dollars", "USD a week, the default for every member. Resets Monday 00:00 UTC", "Clear it for no limit. A member can spend it in one day or spread it over the week. At the limit, the assistant tells them the weekly limit is used up and that it resets Monday 00:00 UTC. A turn that is already running finishes, so spend can go a little past it. Give one member a different limit under Usage.", "Save changes", "Unsaved changes".
+  - Unconfirmed: "No price", "No default model", the failed-catalog body.
+  - Server sentences shown as is: the key refusals above, "<Label> did not answer in 15 seconds.", "Add an <Label> key first." (a catalog asked for after its key was removed in another tab), "The server can't read its <Label> key. Ask an admin to enter it again.", the three field sentences above, "Your role does not allow this.", "Signed out. Sign in again to save.", "Resource not found." (removing a key another tab removed).
+- **Test cases** (`admin/assistant/settings/*.browser.test.tsx`, each `accountsServer({ provider: true })` and `renderStudio({ hash: '#/admin/assistant' })`; catalog fixture: a local `openRouterModels(n)` that builds `n` tool-capable entries with `pricing` strings and `context_length`, plus one without tools and one `:batch`, as `apps/api/tests/assistant-proxy/settings/catalog.test.ts` shapes them):
+  1. **A fresh server.** Every key row reads "No key" with "Add key" (whole row list in order). The Models table holds no rows and the count reads "0 allowed". The three switches are off, off and off: assistant off, rows sent (so "Send sample rows" on), own keys allowed (so "Members may not use their own key" off). Assert the exact checked set. The limit field is empty and "Save changes" is disabled.
+  2. **Adding a key loads its catalog.** Queue `/openrouter.ai/api/v1/key` 200, then `/openrouter.ai/api/v1/models` with `openRouterModels(300)`. "Add key" on OpenRouter, type the key, "Save key".
+     - The row reads "Saved <today>" with "Replace key" and "Remove", and no element holds the key text.
+     - The count reads "0 of 300 allowed".
+     - `provider.requests()` is exactly the key check then the model list, each with `authorization: Bearer <key>`.
+  3. **A refused key keeps the form open.** Queue a 401 `{ error: { message: 'No auth credentials found' } }`. The field's error reads exactly "OpenRouter refused this key: “No auth credentials found” Check that you copied all of it." The row still reads "No key", and `admin.request('/admin/assistant')` lists no keys.
+  4. **Search, filter and allow.**
+     - Search "deepseek": exactly the fixture's DeepSeek rows show, "Showing <k> of 300".
+     - "Allow all <k> shown". Search "kimi" and allow one row by its checkbox. "Allowed only" with an empty search shows exactly those rows, in list order.
+     - Choose Default model "DeepSeek V4.1 Flash". Turn "Assistant on" on and "Members may not use their own key" on. Type 0.5 in the limit field. "Unsaved changes" shows; "Save changes".
+     - `admin.request('/admin/assistant')`'s whole body: the models in list order with names as labels, prices and context lengths; `defaultModel`; `enabled: true`, `sendRows: true`, `ownKeys: false`; `defaultWeeklyLimitUsd: 0.5`.
+     - Remount the page: the same state shows, and "Unsaved changes" is gone.
+  5. **No match.** Search "deepsek-v5": the exact no-match sentence with 300, "Allow all shown" disabled, "Showing 0 of 300". "Clear search" empties and focuses the field.
+  6. **Merged providers.** With OpenRouter keyed, also key Anthropic: queue `/api.anthropic.com/v1/models` for the check and again for the catalog with the tested ids. The Provider select lists "All providers", "Anthropic" and "OpenRouter". Choosing "Anthropic" shows only Anthropic rows, priced from the server's table (`claude-sonnet-5-5` at $2.00 / $10.00, with an empty Context cell).
+  7. **A model without a price can't be allowed.** An OpenRouter entry with no `pricing`: its checkbox is disabled and its cells read "No price".
+  8. **A failed catalog keeps the allowed models.** Seed with `enableAssistant` (two allowed OpenRouter models). Queue the catalog as 529. The warning title and body show, the two allowed rows still show with their stored prices, and the footer reads "Showing 2 of 2 allowed. The rest of the list shows once it loads". "Try again" with a queued good list shows the full count.
+  9. **An unreadable key.** Seed the OpenRouter key with `enableAssistant`, then `server.restart({ env: { OPENSTUDIO_SECRET: <another 64 hex characters> } })`: the real way a key becomes unreadable (phase 8's keyring derives from the secret). Then `renderStudio`.
+     - The notice "The OpenRouter key can't be decrypted" and its exact body show, and the row reads "Can't be decrypted".
+     - `provider.requests()` holds no catalog request, asserted after the notice shows.
+     - "Replace key" with a queued key check makes the row "Saved <today>" and loads the catalog.
+  10. **Save refusals.** The limit field can't send an invalid value through `NumberField` clamping, so send a policy `PUT` with 25.555 through `admin.request('/admin/assistant', json('PUT', …))` first as the positive control for the server's sentence. Then, in the page, allow a model, choose it as default, un-allow it in another tab via `admin.request('/admin/assistant/models', json('PUT', { models: [] }))`, and press Save: the stale default yields "Choose a default model from the allowed models." under Default model. (If the page's own models PUT runs first and re-allows it, this case instead asserts that the save succeeds with the page's list; decide at lane start and say which in the handback.)
+  11. **Removing a key keeps its allowed models.** "Remove" on OpenRouter: the row reads "No key"; Models still lists the allowed rows with stored prices; the server's settings list no key and the same models.
+  12. **A member is refused.** `as: 'member'`: "Your role does not allow this." and no "Provider keys" heading.
+- **Entry points:** `AssistantSettings`; every button, field, switch and select above; the catalog loads and retries.
+- **Invalid inputs:** a blank or 513-character key (the server's "Paste the whole API key."); a catalog with duplicate ids across providers (both rows show; allowing both is legal, since the key is `(provider, id)`); a catalog entry with `pricing` but no `contextLength`; a 404 "Add an OpenRouter key first." when another tab removed the key mid-load (shown in that provider's failure notice); a settings reload that fails after a save (the fixed sentence, the form kept).
+- **Mutations the tests must catch:**
+  - the own-key switch not inverted (case 4's `ownKeys: false`);
+  - the policy PUT sent before the models PUT, so a newly allowed default is refused (case 4);
+  - search on name only, not id (case 4 uses an id fragment);
+  - "Allow all shown" acting on every row instead of shown rows (case 4's whole list);
+  - the key kept in the DOM after save (case 2);
+  - a failed catalog hiding the allowed rows (case 8);
+  - catalogs loaded for unreadable keys (case 9);
+  - a removed key's models dropped from the list (case 11).
+- **Decisions already made:**
+  - Keys save on their own; everything else saves with "Save changes".
+  - The Provider column and filter use the organization provider (whose key pays), not the model's vendor. The board shows the vendor ("DeepSeek") for OpenRouter rows; the vendor stays visible in the id.
+  - Context reads `contextLabel`'s "200K", matching the editor's picker, not the board's "200k".
+  - The models then policy writes aren't atomic. A failure between them leaves the new list with the old policy; the page shows what the server holds.
+  - No price editing (the server allows it; no board draws it): Gaps.
+- **Out of scope:** usage and per-member limits (lane c); the editor (phase 11); organization custom endpoints.
+- **Done when:** `bun run test -- --project web-browser src/admin/assistant/settings src/admin/members.browser.test.tsx --maxWorkers=4` and `bun run test -- design-rules` pass, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900: the key rows line up as on the board; the inline key form doesn't shift other rows; a 300-row catalog scrolls with the page and the search stays usable; long model ids truncate with the full id on hover; "Unsaved changes" sits beside the button without moving it; one primary button on the page.
+- **Review:** phase.
+
+#### Lane c brief
+
+- **Goal:** the Usage part of `#/admin/assistant` shows this week's spend per member, cost first and tokens as detail, against each member's weekly limit, lets the admin give one member their own limit or put them back on the default, and breaks spend down by member and model for this week and last.
+- **Interface:**
+  - Scaffold, read-only: `AccountsApi.workspaceUsage`, `assistantSettings` (for model labels and the default limit), `setMemberLimit`, `clearMemberLimit`; `WorkspaceAssistantUsage`; `Meter`; `tokenCount`; `adminFailure`; `NumberField`, `Button`, `Segmented`, `Notice`.
+  - Implement the stub `AssistantUsage({ api, saved })`. It reloads when `saved` changes (lane b saved a new default limit or model list). New files only in `admin/assistant/usage/`.
+- **Behavior:**
+  - **Load.** In parallel: `workspaceUsage()` (this week), `workspaceUsage(thisWeek.weekStart − 7 days)` once this week's answer gives `weekStart`, and `assistantSettings()`. A failure shows `adminFailure`'s message as a danger notice and no tables.
+  - **Heading** "Usage", then "This week, from Monday <d Month of weekStart, UTC>: $<sum of members' spentUsd, toFixed(2)> spent across the workspace. Resets Monday 00:00 UTC."
+  - **Members table** (`aria-label` "Usage" **(unconfirmed)**), in the server's order (spend descending, then name). Columns:
+    - "Member": the name.
+    - "Mostly uses": the label of `models[0]` (from the settings' allowed models by provider and id, else the id), empty with no spend.
+    - "This week": "$" + `toFixed(2)`.
+    - "Tokens": `tokenCount(inputTokens + outputTokens)`.
+    - "Weekly limit":
+      - `limitSource` default with a number: "$<x> default";
+      - default with null: "No limit" **(unconfirmed)**;
+      - member override with a number: "$<x> for <first name>";
+      - member override null: "No limit for <first name>".
+    - "Used": a `Meter` labelled "<p>% of weekly limit" when the limit is a number (`p` as in lane a, capped at 100); empty otherwise.
+    - "Actions":
+      - default: "Set limit";
+      - override with a number: "Change" and "Use default";
+      - override null: "Use default" (as drawn).
+      - Former members (`current: false`) read "Former member" with no limit cell content and no actions.
+  - **Setting a limit.** "Set limit" or "Change" replaces that row's limit, used and action cells with an inline editor:
+    - a `NumberField` labelled "<name>'s weekly limit, US dollars" (`minValue` 0, `step` 0.01, empty is null), followed by "USD a week, for <first name> only";
+    - "Save limit" and "Cancel";
+    - the help "Clear the field for no limit. Use default puts <first name> back on the $<default> default." With no default limit: "…back on the default, no limit." **(unconfirmed)**.
+    - Save calls `setMemberLimit(id, value)` and reloads this week's usage. "Use default" calls `clearMemberLimit(id)` and reloads.
+    - A `field === 'weeklyUsd'` refusal ("Enter a weekly limit in dollars, such as 25.") shows under the field. A `not_found` ("That member is no longer on this server.") shows above the table, then reloads. Anything else shows `adminFailure`'s message above the table.
+  - **By model** (the board's "By day and model", without the day columns, which the server can't give; see Gaps):
+    - Heading "By model" **(unconfirmed)** and the caption "Cost in US dollars", or "Tokens, input and output" **(unconfirmed)** in Tokens view.
+    - A `Segmented` labelled "Show usage as": "Cost" (default) and "Tokens".
+    - A table `aria-label` "By model" **(unconfirmed)** with "Member", "Model", "Last week", "This week", "Tokens this week".
+    - One row per (member, provider, model) with any spend or tokens in either week, sorted by member name then model label.
+    - Cost view: values `toFixed(2)` without "$". Tokens view: `tokenCount`. "Tokens this week" is always `tokenCount`.
+- **Every user-visible sentence:**
+  - Board: "Usage", "This week, from Monday <d Month>: $<x> spent across the workspace. Resets Monday 00:00 UTC.", "Member", "Mostly uses", "This week", "Tokens", "Weekly limit", "Used", "Actions", "$<x> default", "$<x> for <first name>", "No limit for <first name>", "<p>% of weekly limit", "Set limit", "Change", "Use default", "<name>'s weekly limit, US dollars", "USD a week, for <first name> only", "Save limit", "Cancel", "Clear the field for no limit. Use default puts <first name> back on the $<x> default.", "Cost in US dollars", "Show usage as", "Cost", "Tokens", "Model", "Last week", "Tokens this week".
+  - Unconfirmed: "No limit", "…back on the default, no limit.", "By model", "Tokens, input and output", "Usage" and "By model" as table names. "Former member" is the server's name for removed members.
+  - Server sentences shown as is: "Enter a weekly limit in dollars, such as 25.", "That member is no longer on this server.", "Your role does not allow this.", "Signed out. Sign in again to save."
+- **Test cases** (`admin/assistant/usage/*.browser.test.tsx`, each `accountsServer({ provider: true })`, `enableAssistant(server, { models: [DeepSeek $0.20 / $0.80, Kimi $3 / $15], defaultModel: Kimi, defaultWeeklyLimitUsd: 0.5 })` before `renderStudio({ hash: '#/admin/assistant' })`; spend through `spend()`):
+  1. **Cost first, whole table.** Bea spends 100,000 / 10,000 on Kimi ($0.45). Ada spends 10,000 / 1,000 on DeepSeek ($0.0028, shown "$0.00"). Assert the heading sentence with the server's `weekStart` date and "$0.45 spent across the workspace". The whole Usage table:
+     - `["Bea", "Kimi K3.1 Pro", "$0.45", "110k", "$0.50 default", <meter>, "Set limit"]`
+     - then Ada's row: "DeepSeek V4.1 Flash", "$0.00", "11k", "$0.50 default", "Set limit";
+     - Bea's meter named "90% of weekly limit".
+  2. **Give Bea her own limit, then a no-limit override, then back to default.**
+     - "Set limit" on Bea, type 5, "Save limit": her limit cell reads "$5.00 for Bea", the meter "9% of weekly limit", and actions "Change" and "Use default". `admin.request('/admin/assistant')`'s `limits` is exactly `[{ memberId: bea, weeklyUsd: 5 }]`.
+     - "Change", clear the field, "Save limit": "No limit for Bea", no meter, only "Use default".
+     - "Use default": "$0.50 default" and "Set limit" again; `limits` is `[]`. Each step asserts the transition from the previous cell text.
+  3. **The edit help names the default.** "Set limit" on Bea shows "Clear the field for no limit. Use default puts Bea back on the $0.50 default." "Cancel" restores the row unchanged.
+  4. **The table follows a saved default.** Change the default to 1 through the page's lane-b form (or `admin.request` plus a `saved` bump, if lane b isn't merged; the orchestrator re-runs with the real form at landing): Bea's row reads "$1.00 default" and "45% of weekly limit" without a reload.
+  5. **By model, both views, two weeks (seeded).** Last week can't come from a turn: the clock is real and the server dates usage at the turn. This case seeds it with `server.seedUsage([{ email: bea, provider: 'openrouter', model: kimi, weeksAgo: 1, inputTokens: 200000, outputTokens: 20000 }, { email: ada, provider: 'openrouter', model: deepseek, weeksAgo: 1, inputTokens: 50000, outputTokens: 5000 }])` before `renderStudio`. That writes through the server's own `recordUsage` with its week rule and allowlist price, the same rows a real turn writes. This week's spend comes from case 1's real turns.
+     - Cost view, whole table: `[["Ada", "DeepSeek V4.1 Flash", "0.01", "0.00", "11k"], ["Bea", "Kimi K3.1 Pro", "0.90", "0.45", "110k"]]` (last week's Ada: 50,000 × $0.20 + 5,000 × $0.80 per 1M = $0.014).
+     - "Tokens": the same rows with "55k", "11k" and "220k", "110k" in the two week columns.
+     - The Usage table above still shows only this week's figures (the seeded week doesn't leak into it).
+  6. **A refused limit value.** NumberField clamps negatives, so send `admin.request('/admin/assistant/limits/<bea>', json('PUT', { weeklyUsd: 25.555 }))` as the server control (400 `weeklyUsd`). Then, in the page, remove Bea through `admin.request('/admin/members/<bea>', { method: 'DELETE' })` while her editor is open, and press "Save limit": "That member is no longer on this server." shows and, after the reload, Bea's row is "Former member" with her $0.45 and no actions.
+  7. **A member is refused.** `as: 'member'`: "Your role does not allow this." and no Usage table.
+- **Entry points:** `AssistantUsage`; "Set limit", "Change", "Use default", "Save limit", "Cancel"; the "Show usage as" control; the `saved` reload.
+- **Invalid inputs:** a member with zero spend (row shown, empty Mostly uses); a limit of 0 (meter 100%); a former member with spend; a usage model id no longer allowed (shown by id); last week's request failing while this week's succeeds (the By model table shows this week, "Last week" cells empty, one danger notice **(unconfirmed)**).
+- **Mutations the tests must catch:**
+  - rows sorted by name instead of spend (case 1);
+  - "Use default" sending `weeklyUsd: null` instead of DELETE (case 2's `limits: []`);
+  - a cleared field sent as 0 (case 2's "No limit for Bea");
+  - the table not reloading after `saved` (case 4);
+  - the meter uncapped past 100 or dividing by a zero limit (invalid inputs);
+  - the week heading in local time instead of UTC (case 1 under a non-UTC zone: the test project's zone is pinned, so assert the date against the UTC date of `weekStart`).
+- **Decisions already made:** server order (cost first) over the board's alphabetical order; no week picker; the day columns are a gap; one member's limit is edited inline, as drawn.
+- **Out of scope:** settings (lane b); member removal (Members page); a CSV export of usage.
+- **Done when:** `bun run test -- --project web-browser src/admin/assistant/usage --maxWorkers=4` and `bun run test -- design-rules` pass, plus `bun run typecheck` and `bun run lint`. By eye (orchestrator) at 1280x900: the Usage table's columns line up as on the board with numbers right-aligned in mono; the inline editor fits the row without wrapping the member name; the meters share one width; the Cost and Tokens toggle doesn't change the table's width.
+- **Review:** phase.
+
+#### Gaps: on the boards, not offered by the server
+
+None is built in this phase. Each needs a server field or route first, then a board check.
+
+- System, Version: "Image ghcr.io/steamfield/openstudio:0.2.0, linux/arm64". `SystemStatus` has `version` only; the image tag and platform aren't reported.
+- System, Storage: the "In the data folder" table (charts with file count and size, themes and fonts with theme count, database, backups with snapshot count and size). The server reports one `usedBytes` without backups, plus `database.bytes`.
+- System, Health: "Data folder: Writable" and "Live connections: 6 editor tabs, 2 agents". There is no writability probe in `SystemStatus`; the presence registry's counts aren't exposed.
+- System, Backups help: "Restore one by unpacking it into an empty data folder." Snapshots are plain folders (phase 7 decision), restored with `openstudio restore <backup folder> <new folder>`. Proposed **(unconfirmed)**: "A snapshot of the database, charts, themes and settings. Restore one with openstudio restore into a new, empty folder."
+- System, the board's command sample `openstudio backup /mnt/backups/openstudio` passes a backup folder where the command takes the data folder. The page shows the server's `backups.command`.
+- Assistant, key rows: "Saved 2 December, Maya Okafor". `ProviderKeyInfo` has `updatedAt` but not who saved it (`provider_key.updatedBy` is stored and not returned).
+- Assistant, usage: "At limit since Tue 14:52". The server keeps daily totals, not when a limit was reached.
+- Assistant, "By day and model": the Mon/Tue day columns. `GET /admin/assistant/usage` returns weekly totals per member and model; the daily rows exist (`assistant_usage.day`) but aren't returned.
+- Assistant, the failed catalog's "didn't answer in 20 seconds" and "prices from the list fetched 8 December at 09:12". The server's deadline is 15 s and its sentence is "<Label> did not answer in 15 seconds."; catalogs aren't cached, so there is no fetch time.
+- Assistant, context lengths for Anthropic, OpenAI and Gemini rows (the board shows "200k"). Only OpenRouter's catalog carries `contextLength`; the price table in `catalog.ts` has no context column.
+- Assistant, price editing for an allowed row (phase 8 says "an admin may still edit an allowed row's price"): no board draws it.
+- Disk banner outside the admin area: decided against (admin area only).
+
+#### Still open for the orchestrator
+
+1. The disk shim swaps one import specifier in `apps/api/src/system.ts` as Bun loads it, inside the test entry only. The product source doesn't change, and only the OS call is faked, but it is a load-time source edit. The probe found no other way to fake `statfs` for a namespace import under Bun 1.4.2 without a product seam. If that is too close to "mocking our module", the alternative is dropping the banner's browser case to a by-eye check (the 90% rule stays tested in phase 7's `apps/api/tests/system/`).
+2. `accountsRequest` changes in a phase 5 file (text for non-JSON answers). Phase 5's scaffold callers get JSON and are unaffected, but if a phase 5 lane is still open on those files, land this after it.
+3. Lane c case 4 depends on lane b's form. The lanes run in parallel, so lane c uses `admin.request` plus a `saved` bump, and the orchestrator reruns the case with the real form after both merge.
+4. Lane b case 10's path depends on how the page orders its two writes (the brief says models first); the lane reports which branch it took.
+5. The (unconfirmed) sentences and the board deviations (the Provider column shows the organization provider, "200K", server spend order, the Backups help sentence) go to the user at the end.
 
 ### Phase 10: themes in the editor
 
@@ -1651,24 +2058,20 @@ Decisions 2026-12-08: the copy offer shows on the theme screen only, once per br
 
 In accounts mode, the assistant panel connects through `createProxyClient` when the server's assistant is on. It shows the organization's models with prices and the member's weekly spend from `GET /me/assistant-usage`. Organization refusals show as is. The rows switch and the own-key option follow the advisory switches.
 
-Depends on: phase 3, phase 8, phase 10
+Depends on: phase 3, phase 8, phase 9, phase 10
 
-Lane 10a owns `apps/web/src/test/local-server-commands.ts` and `local-server-process.ts` first; this lane starts from 10a's merge.
+This lane starts from phase 9's scaffold commit, which lands the test plumbing below (the redirect entry, the Node fake, the `provider` and `env` options, the provider commands), the shared seed helpers in `apps/web/src/test/organization-assistant.ts`, and `usageLines`/`tokenCount` in `apps/web/src/assistant/usage-words.ts`. Phase 5's scaffold (b1b04ac0) already gives `accountsServer()` the `as(email).request(path, init)` helper used here for Ada's seeding. The lane owns no file in `apps/web/src/test/` or `apps/api/tests/helpers/`.
 
 Decisions 2026-12-08 (orchestrator): browser tests reach a fake provider through a test entry that redirects the provider hosts' `fetch` and then calls `run()`, with no product-code change; the organization key wins at restore when the server's assistant is on, and a member's own key is used only after they choose it through Change provider in that tab, and only when the policy allows own keys; panel copy follows the approved boards (`AdminAssistant`, `LibraryAccount`), with every sentence no board shows marked (unconfirmed) for the user's sign-off; `ProviderError` kind `organization` shows its message as is, `over_limit` and `too_many_turns` included; "send sample rows" off means the editor sends no rows; "members may not use their own key" hides the own-key option; the server's over-limit and off sentences change to the approved boards' wording (one wording, server and panel), so the lane owns those messages too.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M (upper end) | apps/api/src/errors.ts, apps/api/src/assistant-proxy/errors.ts, apps/api/src/errors.test.ts, apps/api/tests/assistant-proxy/turn/usage.test.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts, apps/web/src/assistant/organization.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/ProviderMenu.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/AssistantPanel.tsx, packages/assistant/src/proxy-wire.ts, packages/assistant/src/proxy-client.ts, apps/web/src/assistant/organization.browser.test.tsx, apps/web/src/assistant/organization.test.ts, apps/web/src/test/fake-provider.ts, apps/web/src/test/local-server.ts, apps/web/src/test/local-server-commands.ts, apps/web/src/test/local-server-process.ts, apps/api/tests/helpers/redirected-provider-main.ts | contracts, packages/library/src/served-request.ts, apps/web/src/store/open-store.ts, apps/api/src/routes/assistant-settings.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/helpers/fake-provider.ts, apps/web/src/test/assistant.ts | | gpt-6.1-sol | pending | foreman/rfc12-11a | organization browser tests and the existing assistant browser tests pass |
+| a | M (upper end) | apps/api/src/errors.ts, apps/api/src/assistant-proxy/errors.ts, apps/api/src/errors.test.ts, apps/api/tests/assistant-proxy/turn/usage.test.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, packages/assistant/src/proxy-client.test.ts, packages/assistant/src/proxy-client-regressions.test.ts, apps/web/src/assistant/organization.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/ProviderMenu.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/AssistantPanel.tsx, packages/assistant/src/proxy-wire.ts, packages/assistant/src/proxy-client.ts, apps/web/src/assistant/organization.browser.test.tsx, apps/web/src/assistant/organization.test.ts | contracts, packages/library/src/served-request.ts, apps/web/src/store/open-store.ts, apps/api/src/routes/assistant-settings.ts, apps/api/src/routes/assistant-turn.ts, apps/api/src/routes/assistant-usage.ts, apps/api/tests/helpers/fake-provider.ts, apps/web/src/test/assistant.ts, apps/web/src/test/local-server.ts, apps/web/src/test/fake-provider.ts, apps/web/src/test/organization-assistant.ts, apps/api/tests/helpers/redirected-provider-main.ts, apps/web/src/assistant/usage-words.ts | | gpt-6.1-sol | pending | foreman/rfc12-11a | organization browser tests and the existing assistant browser tests pass |
 
 Why the files beyond the plan's first cut:
 - `SentPopover.tsx`, `Composer.tsx` and one prop in `AssistantPanel.tsx`: the rows switch has to say why it is off. Without them the switch would show off and ignore presses.
 - `proxy-wire.ts` and `proxy-client.ts`: the config guard (`isConfig`) moves to `proxy-wire.ts` as the exported `isOrganizationAssistant`, so `organization.ts` reads `GET /assistant` with the same check instead of a copy. A move only; the proxy tests pass unchanged.
-- `apps/api/tests/helpers/redirected-provider-main.ts`: the test entry. It can't live in `apps/web/src/test/` because `apps/web/src/test/workspace-boundary.test.ts` refuses a relative import from another app, and the entry has to import `run` from `apps/api/src/main.ts`. The web helpers name it only as a path string passed to `bun`, which the boundary test doesn't read as an import.
-- `apps/web/src/test/fake-provider.ts`: the fake runs on the Vitest node side, which is Node, so the Bun-only `apps/api/tests/helpers/fake-provider.ts` (`Bun.serve`) can't be reused there. Same request record and response shapes, on `node:http`.
-- `local-server.ts`, `local-server-commands.ts`, `local-server-process.ts`: the `provider` option, the provider commands and the admin request command below.
-
-If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, the three helper files) can land first as a scaffold commit; the brief below works either way.
+- The test plumbing (`apps/api/tests/helpers/redirected-provider-main.ts`, `apps/web/src/test/fake-provider.ts` and the `local-server*.ts` options and commands) was this lane's in the first draft. It moved to phase 9's scaffold because phase 9's lanes need it first; the spec below is what that scaffold implements, kept here so this brief reads alone.
 
 #### Lane a brief
 
@@ -1682,7 +2085,7 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
     - `createOrganizationTransport(token: StoreToken, fetch: typeof globalThis.fetch): OrganizationTransport`.
     - `readOrganization(transport, signal): Promise<{ kind: 'ready'; config: OrganizationAssistant } | { kind: 'failed'; message: string }>`. Never throws except an abort.
     - `interface MemberUsage { weekStart: number; resetsAt: number; spentUsd: number; limitUsd: number | null; inputTokens: number; outputTokens: number; turns: number }` (the wire's `AssistantUsage`, `models` ignored) and `readUsage(transport, signal): Promise<MemberUsage | null>`.
-    - `usageLines(usage: MemberUsage): string[]` and `tokenCount(tokens: number): string`, exported so phase 9's account-menu section can reuse them.
+    - `usageLines` and `tokenCount` are imported from `apps/web/src/assistant/usage-words.ts` (phase 9 scaffold, same spec as below, with its unit cases); `organization.ts` doesn't redefine them. `MemberUsage` is that file's type, re-exported.
     - `organizationModels(config): ModelInfo[]` and `modelProvider(config, id): OrganizationProvider | undefined`.
     - `readOrganizationModel(host): string | undefined` and `writeOrganizationModel(host, id): void` over localStorage key `openstudio.assistant.organizationModel.<host>`, refused storage ignored as `model-choice.ts` does.
   - `assistant-session.ts`:
@@ -1704,7 +2107,7 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
 
     - `AssistantSession` gains `useOrganization(): Promise<void>` (back to the workspace key from an own key).
   - `useAssistant.ts` builds `deps.organization` when `useChartStore().location.kind === 'server'` and `token` is set: `host = location.host`, `transport = createOrganizationTransport(token, (input, init) => globalThis.fetch(input, init))` (a late-bound fetch, so tests' spies see the traffic). Anything else passes no `organization`.
-  - Test plumbing:
+  - Test plumbing (implemented in phase 9's scaffold; read-only here):
     - `apps/api/tests/helpers/redirected-provider-main.ts`: reads `OPENSTUDIO_TEST_PROVIDER_URL` (throws "OPENSTUDIO_TEST_PROVIDER_URL is not set." without it). It replaces `globalThis.fetch` with a function that sends any request whose host is the host of `PROVIDERS[p].baseUrl` for `p` in `ORGANIZATION_PROVIDERS` (`openrouter.ai`, `api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`) to `${OPENSTUDIO_TEST_PROVIDER_URL}/${host}${pathname}${search}` as `new Request(target, request)`, keeping method, headers, body and signal, and passes every other request to the real fetch. Then it does `await run()`. `main.ts`'s own `if (import.meta.main)` stays false when imported, so the server starts once.
     - Why this reaches every SDK: the server builds a new client per call (`connect: (provider, key) => createModelClient(provider, { key })`), after the entry replaced the global. OpenAI's SDK is given `fetch: globalThis.fetch` at construction, Gemini calls `globalThis.fetch` per request, and Anthropic's SDK takes the global fetch when constructed (no `fetch` option). Test case 9 confirms the Anthropic path.
     - `apps/web/src/test/fake-provider.ts` (Node): `startFakeProvider(): Promise<FakeProvider>` on `127.0.0.1:0`, with `url`, `queue(path, response)`, `requests(): ProviderRequest[]` and `close()`. `path` is `/<host><pathname>`, for example `/openrouter.ai/api/v1/chat/completions`. `ProviderRequest` is `{ method, path, headers (lower-case names), body (parsed JSON or null), hungUp }`. A response is `{ status: number; json: unknown }` or `{ frames: string[]; status?: number; hold?: boolean }`. Frames are written as `text/event-stream`; `hold` keeps the stream open until the client hangs up, which sets `hungUp`. An unqueued path answers 500 `{ error: { message: 'No queued response for <path>' } }`.
@@ -1712,8 +2115,8 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
     - `local-server-commands.ts`:
       - `accountsStart` takes `options?: { provider?: true }`. With it, it starts the fake first, then spawns with `entry: 'apps/api/tests/helpers/redirected-provider-main.ts'` and `env: { OPENSTUDIO_TEST_PROVIDER_URL: fake.url }`. `localDispose` closes that fake.
       - New `providerQueue(key, path, response)` and `providerRequests(key)`.
-      - New `accountsAdmin(key, method, path, body?) => { status: number; body: unknown }`. It sends to `${server.origin}/_studio/v1${path}` with a Node-side Ada session from `server.signIn(adminEmail)`, cached per server and dropped in `localDispose`, with `cookie`, `X-OpenStudio-Token: csrf`, `origin` and, with a body, `Content-Type: application/json`. It never touches the browser's cookie jar, so the browser can stay signed in as Bea.
-    - `local-server.ts`: `accountsServer(options?: { as?: 'admin' | 'member'; provider?: true })` declares the new commands and returns `admin(method, path, body?)` and, with `provider`, `provider: { queue(path, response), requests() }`.
+      - No admin command: seeding as Ada uses phase 5's `accountsRequest` through `server.as(adminEmail).request(path, init)`, a Node-side session that never touches the browser's cookie jar, so the browser can stay signed in as Bea. `init` crosses the command boundary as JSON, so headers are plain objects.
+    - `local-server.ts`: `accountsServer(options?: { as?: 'admin' | 'member'; provider?: true })` declares the new commands and keeps phase 5's `as(email)` and, with `provider`, returns `provider: { queue(path, response), requests() }`.
 
 - **Behavior:**
   - **Transport** (`createOrganizationTransport`):
@@ -1807,8 +2210,8 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
     - no credit: "<Label> declined the request: this server's account is out of credit. Ask an admin."
     - stale page: "This page is out of date. Reload it and try again."
 
-- **Test cases** (`organization.browser.test.tsx`, each on `accountsServer({ as: 'member', provider: true })` then `renderStudio()`, so Bea opens the revenue sample on the server; seeding through `server.admin` as Ada):
-  - **Shared seed** (a local helper `enableAssistant(server, options)`):
+- **Test cases** (`organization.browser.test.tsx`, each on `accountsServer({ as: 'member', provider: true })` then `renderStudio()`, so Bea opens the revenue sample on the server; seeding as Ada through `const ada = server.as(server.accounts.admin.email)` and `ada.request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })`):
+  - **Shared seed** (`enableAssistant(server, options)` from `apps/web/src/test/organization-assistant.ts`, phase 9 scaffold, which runs these steps):
     1. Queue `/openrouter.ai/api/v1/key` with `{ status: 200, json: { data: { label: 'test' } } }`.
     2. `PUT /admin/assistant/keys/openrouter { key: 'sk-or-v1-' + 'a'.repeat(64) }`. Expect 200 with label `••••aaaa`.
     3. `PUT /admin/assistant/models` with:
@@ -1816,7 +2219,7 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
        - `{ provider: 'openrouter', id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro', pricing: { input: 3, output: 15 }, contextLength: 256000 }`
     4. `PUT /admin/assistant { enabled: true, sendRows, ownKeys, defaultModel, defaultWeeklyLimitUsd }`. Defaults: rows on, own keys on, default DeepSeek, no limit.
     - Assert each seed answer's status. Bea's member id comes from Ada's `GET /admin/members`.
-  - **Frames:** a local `textFrames(text, promptTokens, completionTokens)` writes OpenAI chat chunks: a content delta, a `finish_reason: 'stop'` chunk, a usage chunk with `prompt_tokens` and `completion_tokens`, and `data: [DONE]`. Tool replies reuse `@openstudio/assistant/test/recordings/openai/session-set-title.json`'s two exchanges' frames unchanged: `text_set`, title "Assistant title", usage 125/18 and 155/5.
+  - **Frames:** `textFrames(text, promptTokens, completionTokens)`, from the same helper file, writes OpenAI chat chunks: a content delta, a `finish_reason: 'stop'` chunk, a usage chunk with `prompt_tokens` and `completion_tokens`, and `data: [DONE]`. Tool replies reuse `@openstudio/assistant/test/recordings/openai/session-set-title.json`'s two exchanges' frames unchanged: `text_set`, title "Assistant title", usage 125/18 and 155/5.
 
   1. **Bea connects on the workspace key with the allowed models and prices.**
      - Open the assistant.
@@ -1876,14 +2279,13 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
       - `transport.post('/assistant/turn', body)` answers 200, and a fetch spy shows exactly `[POST /_studio/v1/assistant/turn 403, ./ 200, POST /_studio/v1/assistant/turn 200]`.
       - `transport.get('/assistant')` carries `X-OpenStudio-Token` equal to the fresh value.
       - In the editor: signed out, a send ends "Signed out. Sign in again to use the assistant."
-  - **Unit cases** in `organization.ts`'s neighbor `organization.test.ts` (web-node, pure): `usageLines` for all four branches and the exact boundary values (S = 0.8 L, S = L); `tokenCount` at 999, 1,000, 999,499, 999,500, 1,840,000 and 2,000,000; `organizationModels` with a duplicate id across providers.
+  - **Unit cases** in `organization.ts`'s neighbor `organization.test.ts` (web-node, pure): `organizationModels` with a duplicate id across providers. `usageLines` and `tokenCount` boundaries are already in `usage-words.test.ts` (phase 9 scaffold).
   - **Watch each fail once:** for each case, name in the handback which mutation below made it fail.
 
 - **Entry points:**
   - `restore`, `connect`, `forget`, `useOrganization`, `chooseModel`, `send`, `retry`, `suggestCharts`, `preview` and find data's turn on an organization connection.
   - `createOrganizationTransport`'s `get`, `post` and `usage`.
   - The provider menu, the setup card, the Sent popover.
-  - `accountsServer({ provider: true })` and the new commands.
 
 - **Invalid inputs:**
   - `GET /assistant` that isn't JSON, a wrong shape (for example `models` not an array), a 500, or a 401: the matching notice. Own-key setup stays available, because the policy is unknown.
@@ -1917,7 +2319,7 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
     - The policy is read when the panel restores, not before every send; the server enforces off, models and limits on every turn anyway.
 
 - **Out of scope:**
-  - The account menu's usage section (phase 9; it can reuse `usageLines`) and the admin Assistant page.
+  - The account menu's usage section and the admin Assistant page (phase 9).
   - Contextual "ask the assistant" shortcuts (`key-present.ts`, publish checks): they still key off a browser key, so they stay hidden on the workspace key until the panel has been opened. This needs a follow-up.
   - Server copy beyond the over-limit and off sentences.
   - `assistant-copy.ts`'s network wording for a proxy failure ("<Provider> is not answering" when OpenStudio's server is the one not answering). This needs a follow-up.
@@ -1926,7 +2328,7 @@ If the orchestrator wants the lane squarely M, the test plumbing (entry, fake, t
 
 - **Done when:**
   - `bun run test -- --project web-browser src/assistant/organization.browser.test.tsx src/assistant/setup-card.browser.test.tsx src/assistant/assistant-panel.browser.test.tsx src/assistant/assistant-session.browser.test.tsx src/assistant/one-composer.browser.test.tsx src/assistant/no-auto-run.browser.test.tsx src/assistant/new-chart-suggest.browser.test.tsx src/assistant/find-data-setup.browser.test.tsx src/assistant/model-picker.browser.test.tsx src/assistant/keys src/steps/publish/fix-with-assistant.browser.test.tsx src/test/accounts-server.browser.test.tsx src/themes/server-themes.browser.test.tsx --maxWorkers=4` passes
-  - `bun run test -- --project web-node src/assistant/organization.test.ts src/test/workspace-boundary.test.ts --maxWorkers=4` passes
+  - `bun run test -- --project web-node src/assistant/organization.test.ts src/assistant/usage-words.test.ts src/test/workspace-boundary.test.ts --maxWorkers=4` passes
   - `bun run test -- --project assistant packages/assistant/src/proxy-client packages/assistant/src/proxy-wire --maxWorkers=4` passes
   - `bun test apps/api/src/errors.test.ts apps/api/tests/assistant-proxy` passes, asserting the two new sentences whole
   - `bun run typecheck` and `bun run lint` pass
