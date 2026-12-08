@@ -1,7 +1,8 @@
 /** Local-mode command, filesystem setup and process lifecycle. */
 
+import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
 import { access, readFile, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
@@ -13,8 +14,16 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type DestinationStream, multistream } from 'pino';
+import { createAuth } from './accounts/auth';
+import { createBackoff } from './accounts/backoff';
+import type { AccountsDeps } from './accounts/deps';
+import { createSessions } from './accounts/sessions';
+import { ensureSetupCode, setupCodeFile } from './accounts/setup';
+import { listMembers } from './accounts/users';
 import { type AppOptions, createApp } from './app';
 import type { AssetSource } from './assets';
+import { migrate, NewerDatabaseError } from './db/migrate';
+import { MIGRATIONS } from './db/migrations';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
@@ -26,7 +35,9 @@ import { type PublicSite, PublicUrlError, parsePublicUrl, type Site } from './pu
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
+/** The validated settings for one local command. */
 export interface LocalArgs {
+  accounts?: { secret: string };
   folder: string;
   port: number;
   open: boolean;
@@ -43,6 +54,7 @@ export interface LocalArgs {
   tokenValue?: string;
 }
 
+/** An invalid command or configuration with a corrective startup sentence. */
 export class UsageError extends Error {
   override name = 'UsageError';
 }
@@ -75,7 +87,9 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
     folder: resolve(positionals[0] ?? join(env.HOME || homedir(), 'OpenStudio')),
     port,
     open: !values['no-open'],
-    token: !!(values.token || publicSettings.publicUrl || publicSettings.tokenValue),
+    token:
+      !publicSettings.accounts &&
+      !!(values.token || publicSettings.publicUrl || publicSettings.tokenValue),
     host,
     ...publicSettings,
     ...logOptions(values, env.OPENSTUDIO_LOG_LEVEL),
@@ -88,10 +102,11 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
  * @throws {UsageError} When a public URL, token or proxy setting is invalid.
  */
 function publicOptions(
-  values: { 'public-url'?: string; 'trust-proxy'?: boolean },
+  values: { 'public-url'?: string; 'trust-proxy'?: boolean; token?: boolean },
   env: Record<string, string | undefined>,
-): Pick<LocalArgs, 'publicUrl' | 'trustProxy' | 'tokenValue'> {
+): Pick<LocalArgs, 'publicUrl' | 'trustProxy' | 'tokenValue' | 'accounts'> {
   const url = values['public-url'] ?? (env.OPENSTUDIO_PUBLIC_URL || undefined);
+  const accounts = accountsOptions(values, env, url);
   const tokenValue = env.OPENSTUDIO_TOKEN || undefined;
   if (tokenValue !== undefined && !/^[A-Za-z0-9._~+/=-]{32,}$/.test(tokenValue))
     throw new UsageError(
@@ -103,10 +118,38 @@ function publicOptions(
   if (proxy === '1' && url === undefined)
     throw new UsageError('--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).');
   return {
+    ...(accounts === undefined ? {} : { accounts }),
     ...(url === undefined ? {} : { publicUrl: publicUrlSetting(url) }),
     ...(proxy === '1' ? { trustProxy: true } : {}),
     ...(tokenValue === undefined ? {} : { tokenValue }),
   };
+}
+
+/**
+ * Validates accounts settings before any folder or token is opened.
+ * @throws {UsageError} When accounts mode cannot run with these settings.
+ */
+function accountsOptions(
+  values: { token?: boolean },
+  env: Record<string, string | undefined>,
+  url: string | undefined,
+): LocalArgs['accounts'] {
+  const mode = env.OPENSTUDIO_ACCOUNTS || '0';
+  if (mode !== '0' && mode !== '1') throw new UsageError('Set OPENSTUDIO_ACCOUNTS to 1 or 0.');
+  if (mode === '0') return undefined;
+  if (url === undefined)
+    throw new UsageError('Accounts mode needs --public-url (OPENSTUDIO_PUBLIC_URL).');
+  const secret = env.OPENSTUDIO_SECRET;
+  if (secret === undefined || secret.length < 32 || /\s/u.test(secret))
+    throw new UsageError('Accounts mode needs OPENSTUDIO_SECRET with at least 32 characters.');
+  if (env.OPENSTUDIO_TOKEN || values.token)
+    throw new UsageError("Accounts mode doesn't use OPENSTUDIO_TOKEN. Unset it.");
+  const site = publicUrlSetting(url);
+  if (!site.secure && !['127.0.0.1', 'localhost'].includes(new URL(site.origin).hostname))
+    throw new UsageError(
+      'Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine.',
+    );
+  return { secret };
 }
 
 /**
@@ -206,8 +249,15 @@ export function startLines(args: {
   docker?: boolean;
   site?: Site;
   tokenSource?: 'env' | 'file';
+  accounts?: { setupCode: string | null; members: number; admins: number };
 }): string[] {
+  if (args.accounts && args.site) return accountsStartLines(args, args.site, args.accounts);
   if (args.site) return publicStartLines(args, args.site);
+  return localStartLines(args);
+}
+
+/** Builds local startup lines for the selected token source and container settings. */
+function localStartLines(args: Parameters<typeof startLines>[0]): string[] {
   const editorToken = args.tokenSource === 'env' ? undefined : args.token;
   const bearer = args.tokenSource === 'env' ? '$OPENSTUDIO_TOKEN' : args.token;
   const containerNote = args.docker ? ' (container port; use the host port you mapped)' : '';
@@ -251,11 +301,45 @@ function publicStartLines(args: Parameters<typeof startLines>[0], site: Site): s
   ];
 }
 
+/** Builds accounts startup lines with setup instructions or the member summary. */
+function accountsStartLines(
+  args: Parameters<typeof startLines>[0],
+  site: Site,
+  accounts: NonNullable<Parameters<typeof startLines>[0]['accounts']>,
+): string[] {
+  const code = accounts.setupCode;
+  return [
+    `OpenStudio ${args.version}, accounts mode`,
+    `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
+    `Editor   ${site.origin}/`,
+    ...(code === null
+      ? [`Members  ${accounts.members} (${accounts.admins} admins)`]
+      : [
+          `Set up   ${site.origin}/setup with code ${code.match(/.{1,8}/g)?.join('-')}`,
+          'The code is also in .openstudio/setup-code.',
+        ]),
+    `MCP      ${site.origin}/mcp`,
+    'Each member creates an agent token from the account menu.',
+    `Logs     ${join(args.docker ? (args.folderLabel ?? args.folder) : args.folder, '.openstudio/logs')}`,
+    ...(site.secure && !site.trustProxy
+      ? [
+          "The sign-in cookie needs HTTPS. Put a TLS proxy in front, such as the compose file's proxy profile, and set OPENSTUDIO_TRUST_PROXY=1.",
+        ]
+      : []),
+    'Press Ctrl+C to stop.',
+  ];
+}
+
 /** Builds an editor address, optionally carrying the folder token for sign-in. */
 function editorUrl(port: number, token?: string, site?: Site): string {
   return `${site?.origin ?? `http://127.0.0.1:${port}`}/${token === undefined ? '' : `?token=${encodeURIComponent(token)}`}`;
 }
 
+/**
+ * Adds a corrective startup sentence for folder permission and capacity failures.
+ * @throws {UsageError} When the folder cannot be read or written.
+ * @throws The original error for other failures.
+ */
 export function folderFailure(path: string, error: unknown): never {
   if (error instanceof StoreFullError)
     throw new UsageError(`The chart folder ${path} is full. Free some space and start again.`, {
@@ -313,11 +397,11 @@ function openEditor(url: string): void {
 }
 
 /**
- * Returns OPENSTUDIO_TOKEN when set, leaving the token file untouched; otherwise reads or
- * creates the folder's token file.
+ * Returns no shared token in accounts mode, OPENSTUDIO_TOKEN when set, or the folder's token.
  * @throws {UsageError} When the folder token cannot be read or created.
  */
 async function localToken(args: LocalArgs, folder: string): Promise<string> {
+  if (args.accounts) return '';
   return (
     args.tokenValue ??
     (await readOrCreateToken(folder).catch((error: unknown) => {
@@ -332,7 +416,14 @@ async function localToken(args: LocalArgs, folder: string): Promise<string> {
 /** Prints the listening server's addresses and opens the editor only in local mode. */
 function announceStart(
   args: LocalArgs,
-  server: { folder: string; charts: number; port: number; token: string; site?: Site },
+  server: {
+    folder: string;
+    charts: number;
+    port: number;
+    token: string;
+    site?: Site;
+    accounts?: Parameters<typeof startLines>[0]['accounts'];
+  },
 ): void {
   const token = args.token ? server.token : undefined;
   process.stdout.write(
@@ -348,6 +439,136 @@ function announceStart(
   if (args.open && !server.site) openEditor(editorUrl(server.port, token));
 }
 
+/** Removes environment overrides that can re-enable Better Auth telemetry. */
+export function clearAuthTelemetry(env: Record<string, string | undefined>): void {
+  delete env.BETTER_AUTH_TELEMETRY;
+  delete env.BETTER_AUTH_TELEMETRY_ENDPOINT;
+}
+
+/**
+ * Opens and migrates the accounts database with the connection's safety settings.
+ * @throws {NewerDatabaseError} When a newer install wrote the database.
+ * @throws Database or filesystem errors when the database cannot be opened or migrated.
+ */
+export function openAccountsDatabase(folder: string): Database {
+  const db = new Database(join(folder, '.openstudio/server.db'), { create: true, strict: true });
+  try {
+    db.run('PRAGMA journal_mode = WAL');
+    db.run('PRAGMA foreign_keys = ON');
+    db.run('PRAGMA busy_timeout = 5000');
+    migrate(db, MIGRATIONS);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** Builds accounts services using the runtime password hasher and one shared database.
+ * @throws Authentication errors when Better Auth cannot initialize.
+ */
+function accountsDependencies(
+  db: Database,
+  site: Site,
+  secret: string,
+  folder: string,
+): AccountsDeps {
+  clearAuthTelemetry(process.env);
+  const auth = createAuth({
+    database: db,
+    secret,
+    origin: site.origin,
+    secure: site.secure,
+    passwords: {
+      hash: (password) => Bun.password.hash(password, { algorithm: 'argon2id' }),
+      verify: (password, hash) => Bun.password.verify(password, hash),
+    },
+  });
+  const backoff = createBackoff(Date.now);
+  return {
+    db,
+    auth,
+    backoff,
+    site,
+    sessions: createSessions({ auth, db, backoff, secret, now: Date.now }),
+    setupFile: setupCodeFile(folder),
+    clock: { now: Date.now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },
+  };
+}
+
+/** Redacts credentials from every process log sink, including structured string values. */
+function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: string[]): Logger {
+  const redact = (stream: DestinationStream): DestinationStream => ({
+    write(line) {
+      stream.write(
+        secrets.reduce(
+          (text, secret) =>
+            text
+              .replaceAll(JSON.stringify(secret).slice(1, -1), '[redacted]')
+              .replaceAll(secret, '[redacted]'),
+          line,
+        ),
+      );
+    },
+  });
+  const destination = multistream([
+    ...logs.streams.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
+    {
+      level: 'warn',
+      stream: redact({
+        write: (line: string) => {
+          process.stderr.write(line);
+        },
+      }),
+    },
+  ]);
+  // Keep every sink eligible: each multistream entry owns its own level threshold.
+  return createLogger('trace', destination);
+}
+
+/** Reads setup state and registers both displayed forms of the code for log redaction.
+ * @throws Database and filesystem errors when setup state cannot be read or saved.
+ */
+async function accountsStartState(accounts: AccountsDeps, secrets: string[]) {
+  const setupCode = await ensureSetupCode(accounts.db, accounts.setupFile, () =>
+    randomBytes(16).toString('hex'),
+  );
+  if (setupCode) secrets.push(setupCode, setupCode.match(/.{1,8}/g)?.join('-') ?? setupCode);
+  const members = listMembers(accounts.db);
+  return {
+    setupCode,
+    members: members.length,
+    admins: members.filter((member) => member.role === 'admin').length,
+  };
+}
+
+/** Loads MCP render dependencies when the selected server mode permits agent access.
+ * @throws Filesystem errors when the rendering fonts cannot be read.
+ */
+async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
+  if (process.env.OPENSTUDIO_DOCKER === '1' && !args.token && !args.accounts) return undefined;
+  return {
+    now: Date.now,
+    newId: randomUUID,
+    origin: `http://127.0.0.1:${args.port}`,
+    render: createRenderDeps(
+      await Promise.all(
+        FONT_FACES.map(async (face) => ({
+          ...face,
+          data: await readFile(resolve(import.meta.dirname, face.path)),
+        })),
+      ),
+    ),
+    logArgs: args.logMcpArgs,
+  };
+}
+
+/** Starts the selected server mode and closes its resources on startup failure or shutdown.
+ * @throws {UsageError} When configuration, assets, folder access or the listening port is invalid.
+ * @throws {FolderLockedError} When another process owns the folder.
+ * @throws {NewerDatabaseError} When a newer install wrote the accounts database.
+ * @throws Database, filesystem and server errors when startup cannot complete.
+ */
 async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
 
@@ -359,29 +580,13 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
   let logs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
   let store: FileStore | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
+  let db: Database | undefined;
   const events = new AbortController();
   try {
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
-    let secret: string | undefined;
-    const redact = (stream: DestinationStream): DestinationStream => ({
-      write(line) {
-        stream.write(secret ? line.replaceAll(secret, '[redacted]') : line);
-      },
-    });
-    const destination = multistream([
-      ...logs.streams.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
-      {
-        level: 'warn',
-        stream: redact({
-          write: (line: string) => {
-            process.stderr.write(line);
-          },
-        }),
-      },
-    ]);
-    // Keep every sink eligible: each multistream entry owns its own level threshold.
-    const logger = createLogger('trace', destination);
+    const secrets: string[] = args.accounts ? [args.accounts.secret] : [];
+    const logger = processLogger(logs, secrets);
     failureLogs = logs;
     failureLogger = logger;
 
@@ -390,15 +595,23 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     );
     await store.purge(Date.now() - RETENTION_MS);
     const token = await localToken(args, folder);
-    secret = token;
+    if (token) secrets.push(token);
     const site = args.publicUrl
       ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
       : undefined;
+    let accounts: AccountsDeps | undefined;
+    let accountStart: Parameters<typeof startLines>[0]['accounts'];
+    if (args.accounts && site) {
+      db = openAccountsDatabase(folder);
+      accounts = accountsDependencies(db, site, args.accounts.secret, folder);
+      accountStart = await accountsStartState(accounts, secrets);
+    }
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
     const app = createApp({
-      mode: 'local',
+      mode: accounts ? 'accounts' : 'local',
+      accounts,
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -409,24 +622,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       store,
       logger,
       events: { signal: events.signal },
-      ...(process.env.OPENSTUDIO_DOCKER === '1' && !args.token
-        ? {}
-        : {
-            mcp: {
-              now: Date.now,
-              newId: randomUUID,
-              origin: `http://127.0.0.1:${args.port}`,
-              render: createRenderDeps(
-                await Promise.all(
-                  FONT_FACES.map(async (face) => ({
-                    ...face,
-                    data: await readFile(resolve(import.meta.dirname, face.path)),
-                  })),
-                ),
-              ),
-              logArgs: args.logMcpArgs,
-            },
-          }),
+      mcp: await localMcp(args),
     });
     const activeStore = store;
     const activeLogs = logs;
@@ -479,6 +675,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         deadline.unref();
         server
           .close()
+          .finally(() => db?.close())
           .then(() => activeStore.close())
           .finally(() => lock.release())
           .then(() => closeLogFiles(activeLogs))
@@ -499,13 +696,14 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
           );
       });
     }
-    announceStart(args, { folder, charts, port: server.port, token, site });
+    announceStart(args, { folder, charts, port: server.port, token, site, accounts: accountStart });
   } catch (error) {
     watcher?.close();
     events.abort();
     try {
       await store?.close();
     } finally {
+      db?.close();
       await lock.release();
     }
     throw error;
@@ -567,6 +765,10 @@ function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): A
   };
 }
 
+/**
+ * Runs the command and reports startup refusals on stderr with exit status 1.
+ * @throws Errors from writing process output.
+ */
 export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   if (process.argv.length === 3 && ['--version', '-v'].includes(process.argv[2])) {
     process.stdout.write(`${APP_VERSION}\n`);
@@ -574,7 +776,11 @@ export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>
   }
   await main(embedded)
     .catch((error: unknown) => {
-      if (error instanceof UsageError || error instanceof FolderLockedError)
+      if (
+        error instanceof UsageError ||
+        error instanceof FolderLockedError ||
+        error instanceof NewerDatabaseError
+      )
         process.stderr.write(`${error.message}\n`);
       else logFailure(error, 'local server failed');
       process.exitCode = 1;
