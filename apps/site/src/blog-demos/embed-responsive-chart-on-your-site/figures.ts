@@ -38,6 +38,6 @@ export const figures = {
     kind: 'embed-compare',
     spec: internetUse,
     caption:
-      'Both frames hold the same chart, and the fixed frame’s height was measured at 480 px, the widest the slider goes. Drag the page narrower: the title wraps, the resized frame grows to fit, and the fixed frame crops the bottom of the chart.',
+      'Both frames hold the same chart, and the top frame’s height was measured once, at 720 px wide, the middle of the range. Drag the right edge narrower and the text wraps onto more lines: the bottom frame grows to fit, while the top frame keeps its height and cuts off the bottom of the chart, the footnote first. Drag it wider and the top frame keeps its height again, so it shows empty space under the chart.',
   },
 } satisfies Record<string, BlogFigure>;

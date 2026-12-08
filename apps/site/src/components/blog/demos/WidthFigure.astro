@@ -4,12 +4,21 @@
  * (PublishFrame) around the figure's project, with Phone, Tablet and Desktop
  * and the draggable edge, and the build-time stills Publish.astro makes: the
  * Desktop drawing, and the tightly fitted Phone one for stacked layouts.
+ *
+ * Heights are measured with the spec's `chromeLayout: 'grow'`, as the live chart
+ * lays out (a static drawing with no height is a fixed 420 px at any width, which
+ * is shorter than the live chart wherever the title wraps). The stage reserves
+ * the tallest of them from the first paint, so the text below the figure never
+ * moves as the frame changes width or hydrates.
  */
 import { PublishFrame } from '../../landing/publish/PublishFrame';
 import { publishCopy } from '../../../landing/publish';
 import type { StaticSvgOptions, StudioProject } from '../../../lib/studio-demo';
 import { measuredSvg, previewFrames } from '../../../lib/studio-export';
+import { FRAME_BORDER_PX } from '../../landing/publish/stage-width';
+import { svgHeight } from './figure-stills';
 import '../../landing/publish/publish.css';
+import './blog-figure.css';
 
 interface Props {
   project: StudioProject;
@@ -17,9 +26,20 @@ interface Props {
   idPrefix: string;
 }
 const { project, idPrefix } = Astro.props;
-const widths = await previewFrames(project);
+const presets = await previewFrames(project);
+const growOptions = (width: number): StaticSvgOptions => ({ width, chromeLayout: 'grow' });
+const widths = await Promise.all(
+  presets.map(async (preset) => ({
+    ...preset,
+    height: svgHeight(await measuredSvg(project, growOptions(preset.width))),
+  })),
+);
 const [phoneFrame, , desktop] = widths;
-const fallback = await measuredSvg(project, { width: desktop.width, idPrefix });
+const reserved = Math.max(...widths.map(({ height }) => height)) + FRAME_BORDER_PX;
+const fallback = await measuredSvg(project, {
+  ...growOptions(desktop.width),
+  idPrefix,
+});
 const phoneOptions: StaticSvgOptions = {
   width: phoneFrame.width,
   height: phoneFrame.height,
@@ -29,6 +49,7 @@ const phoneOptions: StaticSvgOptions = {
 const phone = await measuredSvg(project, phoneOptions);
 ---
 
+<div class="blog-width-figure" style={`--blog-width-reserve: ${reserved}px`}>
 <PublishFrame
   client:visible
   project={project}
@@ -41,3 +62,4 @@ const phone = await measuredSvg(project, phoneOptions);
   <Fragment set:html={fallback} />
   <Fragment slot="phone" set:html={phone} />
 </PublishFrame>
+</div>

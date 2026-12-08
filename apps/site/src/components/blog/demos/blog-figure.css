@@ -37,6 +37,18 @@
 
   .blog-figure-toolbar {
     @apply mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2;
+    min-height: 2rem;
+  }
+
+  /* Before the island runs, the toolbar's row is empty and as tall as the toolbar; without scripts there is none. */
+  .blog-figure-toolbar-reserve {
+    display: none;
+  }
+
+  @media (scripting: enabled) {
+    .blog-figure-toolbar-reserve {
+      display: flex;
+    }
   }
 
   /* The stage keeps the tallest view's room; the chart fills it, a table sits at its top. */
@@ -69,18 +81,32 @@
     }
   }
 
+  /* ---- Width figure ------------------------------------------------------- */
+
+  /* The stage keeps the tallest frame's height (Phone's) from the first paint; once hydrated, PublishFrame sets the same number inline. Stacked layouts size their own stage. */
+  @media (width >= 64rem) {
+    .blog-width-figure .publish-stage {
+      min-height: var(--blog-width-reserve);
+    }
+  }
+
+  /* The inert toolbar shell holds the real toolbar's row on wide layouts too, so it arrives without moving the text. With motion the real row is as tall as the Replay button, which the shell leaves out and the toolbar lacks until the player loads, so both keep that height. */
+  @media (width >= 64rem) and (scripting: enabled) {
+    .blog-width-figure .publish-frame .publish-toolbar-reserve {
+      display: flex;
+    }
+  }
+
+  @media (width >= 64rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .blog-width-figure .publish-frame .publish-toolbar {
+      min-height: 2rem;
+    }
+  }
+
   /* ---- Embed compare ------------------------------------------------------ */
 
   .blog-compare {
     @apply relative flex flex-col gap-5;
-  }
-
-  .blog-compare-slider {
-    @apply text-ink-2 text-ui flex items-center gap-4;
-  }
-
-  .blog-compare-slider input {
-    @apply accent-accent h-control min-w-0 flex-1 cursor-pointer sm:max-w-md;
   }
 
   .blog-compare-readout {
@@ -89,12 +115,61 @@
 
   .blog-compare-stills,
   .blog-compare-frames {
-    @apply grid items-start gap-x-6 gap-y-8 sm:grid-cols-2;
+    @apply grid items-start gap-y-8;
   }
 
   /* The live frames lay out out of sight until both charts have drawn. */
-  .blog-compare-frames[data-pending] {
+  .blog-compare-stage {
+    @apply relative min-w-0 overflow-x-clip;
+  }
+
+  .blog-compare-stage[data-pending] {
     @apply invisible absolute top-0 left-0 w-full;
+  }
+
+  /* The frames and their edge side by side, the edge's grip centred on their height. */
+  .blog-compare-sizer {
+    @apply flex w-max max-w-full items-center;
+  }
+
+  /*
+   * The frames' right edge, to drag: a grip of two short rules beside them, in
+   * line-strong, turning ink on hover and accent while held, as the landing's
+   * publish frame does.
+   */
+  .blog-compare-edge {
+    @apply h-control flex w-4 shrink-0 cursor-col-resize touch-none items-center justify-center gap-[3px] outline-none;
+  }
+
+  .blog-compare-edge::before,
+  .blog-compare-edge::after {
+    @apply bg-line-strong transition-chrome h-4 w-px;
+    content: "";
+  }
+
+  .blog-compare-edge:hover::before,
+  .blog-compare-edge:hover::after {
+    @apply bg-ink;
+  }
+
+  .blog-compare-edge:active::before,
+  .blog-compare-edge:active::after {
+    @apply bg-accent;
+  }
+
+  .blog-compare-edge:focus-visible {
+    @apply focus-ring;
+  }
+
+  @media (pointer: coarse) {
+    .blog-compare-edge {
+      @apply h-control-touch w-11;
+    }
+
+    .blog-compare-edge::before,
+    .blog-compare-edge::after {
+      @apply h-8;
+    }
   }
 
   .blog-compare-stills [data-still] {
@@ -117,10 +192,11 @@
     @apply text-muted text-caption m-0 mt-1 min-h-[1.5em] leading-snug;
   }
 
-  /* The iframe stand-in: ruled, as wide as the slider says inside its rule (less where the column is narrower). */
+  /* The iframe stand-in: ruled, as wide as the edge says inside its rule. */
   .blog-compare-frame {
     @apply border-line-strong relative mt-3 box-content min-w-0 overflow-hidden border;
-    width: min(var(--blog-compare-width, 480px), 100% - 2px);
+    width: var(--blog-compare-width, 720px);
+    max-width: calc(100% - 2px);
   }
 
   .blog-compare-host {
@@ -142,4 +218,28 @@
   display: block;
   height: auto;
   max-width: 100%;
+}
+
+/* A `still` is drawn in both themes; the page's theme shows one. The head script's `.dark` or `.light` decides,
+   and without either the system preference does, as in global.css. */
+.blog-figure-still [data-theme-still="dark"] {
+  display: none;
+}
+
+.dark .blog-figure-still [data-theme-still="light"] {
+  display: none;
+}
+
+.dark .blog-figure-still [data-theme-still="dark"] {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .blog-figure-still [data-theme-still="light"] {
+    display: none;
+  }
+
+  :root:not(.light) .blog-figure-still [data-theme-still="dark"] {
+    display: block;
+  }
 }

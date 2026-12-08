@@ -1,3 +1,4 @@
+import type { VizSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import {
   barSpec,
@@ -7,6 +8,7 @@ import {
   tableSpec,
   tallBarSpec,
 } from '../../../test/blog-figure-specs';
+import { TABLE_CONTROLS_HEIGHT } from './figure-heights';
 import {
   assertFigure,
   BlogFigureError,
@@ -87,6 +89,16 @@ describe('stageHeights', () => {
     expect(withTable.wide).toBeGreaterThanOrEqual(440);
     expect(withTable.narrow).toBeGreaterThanOrEqual(360);
   });
+});
+
+it('reserves a table’s search box and pager on top of its drawn rows, which the static drawing leaves out', () => {
+  const plain = stageHeights([figureProject(tableSpec)]).wide;
+  const withSearch = { ...tableSpec, search: true } as VizSpec;
+  const withBoth = { ...withSearch, pagination: { pageSize: 10 } } as VizSpec;
+  expect(stageHeights([figureProject(withSearch)]).wide - plain).toBe(TABLE_CONTROLS_HEIGHT.search);
+  expect(stageHeights([figureProject(withBoth)]).wide - plain).toBe(
+    TABLE_CONTROLS_HEIGHT.search + TABLE_CONTROLS_HEIGHT.pagination,
+  );
 });
 
 describe('a chart spec’s own height', () => {

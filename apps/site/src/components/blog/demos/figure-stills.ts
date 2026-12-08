@@ -6,7 +6,7 @@
  */
 import { type StudioProject, sampleProject, staticSvg } from '../../../lib/studio-demo';
 import type { FigureHeights } from './FigureStage';
-import { CHART_HEIGHT } from './figure-heights';
+import { CHART_HEIGHT, TABLE_CONTROLS_HEIGHT } from './figure-heights';
 import type { BlogFigure } from './figure-types';
 
 /** Thrown at build time when a post's figure data cannot make a figure; the message names what to fix. */
@@ -45,6 +45,15 @@ function isTable(project: StudioProject): boolean {
   return 'type' in project.spec && project.spec.type === 'table';
 }
 
+/** The height the live table adds with its search box and pager, which the static drawing leaves out. */
+function tableControlsHeight(project: StudioProject): number {
+  const { search, pagination } = project.spec as { search?: unknown; pagination?: unknown };
+  return (
+    (search ? TABLE_CONTROLS_HEIGHT.search : 0) +
+    (pagination ? TABLE_CONTROLS_HEIGHT.pagination : 0)
+  );
+}
+
 /**
  * The height a chart's spec sets for itself (`height`), which a figure honors in its still and its
  * live drawing; undefined for a spec with none and for a table, which sizes its own height.
@@ -70,7 +79,7 @@ export function stageHeights(projects: readonly StudioProject[]): FigureHeights 
     Math.max(
       ...projects.map((project) =>
         isTable(project)
-          ? svgHeight(staticSvg(project, { width: STILL_WIDTH[id] }))
+          ? svgHeight(staticSvg(project, { width: STILL_WIDTH[id] })) + tableControlsHeight(project)
           : (ownHeight(project) ?? CHART_HEIGHT[id]),
       ),
       CHART_HEIGHT[id],

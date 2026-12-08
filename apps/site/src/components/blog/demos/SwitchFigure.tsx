@@ -4,7 +4,8 @@
  * OpenChart's transition plays. With motion on, the demo pointer presses each
  * option once when the figure first scrolls into view and then rests on the
  * first; any reader input stops it at once, and Replay plays it again. Without
- * motion, or before hydration, the figure is the first option's still.
+ * motion, or before hydration, the figure is the first option's still, under an
+ * empty row that holds the control's room so it arrives without moving the page.
  */
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import {
@@ -86,6 +87,8 @@ export function SwitchFigure({
           />
           <DemoControl player={player} />
         </div>
+      ) : !hydrated ? (
+        <div className="blog-figure-toolbar blog-figure-toolbar-reserve" aria-hidden="true" />
       ) : null}
       <FigureStage
         hostRef={host}
