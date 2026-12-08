@@ -19,6 +19,7 @@ import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat
 import {
   openAIChatAssistantMessage,
   openAIChatRequestBody,
+  openAIChatToolResults,
   openAIChatUserMessage,
 } from './openai-chat-request';
 
@@ -340,9 +341,6 @@ export function createOpenAIChatClient(
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
     userMessage: (text) => openAIChatUserMessage(profile.id, text),
     assistantMessage: (text) => openAIChatAssistantMessage(profile.id, text),
-    toolResults: (results) => ({
-      provider: profile.id,
-      message: results.map(({ id, content }) => ({ role: 'tool', tool_call_id: id, content })),
-    }),
+    toolResults: (results) => openAIChatToolResults(profile.id, results),
   };
 }

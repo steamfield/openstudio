@@ -12,6 +12,8 @@ import { createSessions } from '../../src/accounts/sessions';
 import { completeSetup, type SetupCodeFile } from '../../src/accounts/setup';
 import type { Member, Role } from '../../src/accounts/types';
 import { createMember } from '../../src/accounts/users';
+import type { AssistantDeps } from '../../src/assistant-proxy/deps';
+import { createKeyring } from '../../src/assistant-proxy/keyring';
 import { migrate } from '../../src/db/migrate';
 import { MIGRATIONS } from '../../src/db/migrations';
 
@@ -43,7 +45,9 @@ export function memorySetupFile(contents: string | null = SETUP_CODE): SetupCode
  * `now` is wall-clock milliseconds the test may move (Better Auth itself reads Date.now).
  * Close `db` in the test's finalizer.
  */
-export function accountsDeps(options: { secure?: boolean; now?: () => number } = {}) {
+export function accountsDeps(
+  options: { secure?: boolean; now?: () => number; connect?: AssistantDeps['connect'] } = {},
+) {
   const secure = options.secure ?? true;
   const now = options.now ?? Date.now;
   const db = new Database(':memory:', { strict: true });
@@ -71,6 +75,14 @@ export function accountsDeps(options: { secure?: boolean; now?: () => number } =
     setupFile: memorySetupFile(),
     clock: { now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },
     site: { origin, host: url.host, secure, trustProxy: false },
+    assistant: {
+      keyring: createKeyring(SECRET),
+      connect:
+        options.connect ??
+        (async () => {
+          throw new Error('no provider in this test');
+        }),
+    },
   };
   return deps;
 }

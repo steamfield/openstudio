@@ -1,3 +1,4 @@
+/** Verifies the accounts schema and upgrades that preserve existing server data. */
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
 import { betterAuthSchema } from '../../scripts/better-auth-schema';
@@ -10,11 +11,11 @@ afterEach(() => {
   for (const db of handles.splice(0)) db.close();
 });
 
-function migrated() {
+function migrated(migrations = MIGRATIONS) {
   const db = new Database(':memory:', { strict: true });
   handles.push(db);
   db.run('PRAGMA foreign_keys = ON');
-  migrate(db, MIGRATIONS);
+  migrate(db, migrations);
   return db;
 }
 
@@ -23,7 +24,7 @@ test('migration 1 holds exactly the schema Better Auth generates for our options
 });
 
 test('migration 1 creates Better Auth tables and ours', () => {
-  const tables = migrated()
+  const tables = migrated(MIGRATIONS.slice(0, 1))
     .prepare<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
     )
@@ -59,4 +60,61 @@ test("revokeAccess removes one member's sessions and agent tokens and nobody els
     db.prepare('SELECT "id" FROM "session" ORDER BY "id"').all(),
     db.prepare('SELECT "id" FROM "agent_token" ORDER BY "id"').all(),
   ]).toEqual([[{ id: 's-luis' }], [{ id: 'a-luis' }]]);
+});
+
+test('an existing accounts database upgrades without losing rows or writing policy defaults', () => {
+  const db = migrated(MIGRATIONS.slice(0, 1));
+  db.run(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt, role)
+    VALUES ('ada', 'Ada', 'ada@example.org', 0, 1000, 1000, 'admin');
+    INSERT INTO setting VALUES ('workspace.name', 'Metro Desk');`);
+  migrate(db, MIGRATIONS);
+  expect(
+    db.prepare('SELECT id, name, email, emailVerified, createdAt, updatedAt, role FROM user').all(),
+  ).toEqual([
+    {
+      id: 'ada',
+      name: 'Ada',
+      email: 'ada@example.org',
+      emailVerified: 0,
+      createdAt: 1000,
+      updatedAt: 1000,
+      role: 'admin',
+    },
+  ]);
+  expect(db.prepare('SELECT * FROM setting ORDER BY key').all()).toEqual([
+    { key: 'workspace.name', value: 'Metro Desk' },
+  ]);
+  const columns = Object.fromEntries(
+    ['provider_key', 'model_allow', 'assistant_limit', 'assistant_usage'].map((table) => [
+      table,
+      db
+        .prepare<{ name: string }, []>(`PRAGMA table_info(${table})`)
+        .all()
+        .map((column) => column.name),
+    ]),
+  );
+  expect(columns).toEqual({
+    provider_key: ['provider', 'label', 'nonce', 'ciphertext', 'updatedAt', 'updatedBy'],
+    model_allow: [
+      'provider',
+      'model',
+      'label',
+      'inputPrice',
+      'outputPrice',
+      'contextLength',
+      'position',
+    ],
+    assistant_limit: ['userId', 'weeklyMicros'],
+    assistant_usage: [
+      'userId',
+      'day',
+      'provider',
+      'model',
+      'inputTokens',
+      'outputTokens',
+      'costMicros',
+      'turns',
+    ],
+  });
+  expect(migrate(db, MIGRATIONS)).toEqual([]);
 });

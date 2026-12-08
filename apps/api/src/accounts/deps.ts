@@ -1,4 +1,5 @@
 /** What accounts mode's guard, pages and routes share; built once by `main.ts`. */
+import type { AssistantDeps } from '../assistant-proxy/deps';
 import type { SqlDatabase } from '../db/sqlite';
 import type { Site } from '../public-url';
 import type { Auth } from './auth';
@@ -9,6 +10,7 @@ import type { SetupCodeFile } from './setup';
 
 /** The accounts-mode services one server shares. */
 export interface AccountsDeps {
+  assistant: AssistantDeps;
   backupKey?: string;
   db: SqlDatabase;
   auth: Auth;

@@ -41,6 +41,7 @@
         "@modelcontextprotocol/server": "catalog:",
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
+        "@openstudio/assistant": "workspace:*",
         "@openstudio/core": "workspace:*",
         "@openstudio/fonts": "workspace:*",
         "@openstudio/library": "workspace:*",

@@ -13,6 +13,17 @@ import { ThemeMetaSchema } from './schemas/themes';
  * same status. Messages here are fallbacks; store failures carry their own safe sentence.
  */
 export const errorTable = {
+  assistant_off: {
+    status: 409,
+    message: 'The assistant is turned off on this server. Ask an admin to turn it on.',
+  },
+  model_not_allowed: { status: 400, message: 'Choose a model offered by this server.' },
+  over_limit: { status: 429, message: "You've reached your weekly assistant limit." },
+  key_unreadable: { status: 503, message: 'The server cannot read its provider key.' },
+  provider_unavailable: {
+    status: 502,
+    message: 'The provider did not answer. Try again in a minute.',
+  },
   bad_request: { status: 400, message: 'Invalid request.' },
   invalid_assistant: { status: 400, message: 'Invalid assistant record.' },
   invalid_input: { status: 400, message: 'Check the highlighted field.' },

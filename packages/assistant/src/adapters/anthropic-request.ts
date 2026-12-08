@@ -1,6 +1,6 @@
 /** SDK-free request body builder for Anthropic Messages endpoints. */
 
-import type { NativeMessage, TurnRequest } from '../model-client';
+import type { NativeMessage, ToolResult, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 /**
@@ -33,5 +33,21 @@ export function anthropicAssistantMessage(text: string): NativeMessage {
   return {
     provider: 'anthropic',
     message: { role: 'assistant', content: [{ type: 'text', text }] },
+  };
+}
+
+/** Builds the native message answering a turn’s tool calls in order. */
+export function anthropicToolResults(results: readonly ToolResult[]): NativeMessage {
+  return {
+    provider: 'anthropic',
+    message: {
+      role: 'user',
+      content: results.map(({ id, content, isError }) => ({
+        type: 'tool_result',
+        tool_use_id: id,
+        content,
+        is_error: isError,
+      })),
+    },
   };
 }
