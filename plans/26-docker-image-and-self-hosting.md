@@ -84,7 +84,7 @@ The self-hosting docs page, which leads with `docker run ghcr.io/<owner>/openstu
 | Data folder not writable | The container exits naming the path and the `--user` or `chown` fix (today's behavior, kept) | Fix permissions |
 | Data folder written by a newer version | The container refuses to start and names both versions | Use the newer image, or restore a backup |
 | Wrong token | The token page again, with "That token doesn't match" | Ask the installer |
-| Two people edit the same chart | The existing chart lock: the second tab opens it as a viewer and can't change it | Wait for the first tab to leave the chart |
+| Two people edit the same chart | Corrected 2026-12-08: the chart lock is per browser (Web Locks), so two people in different browsers can both edit. Each sees the other's saves arrive, and a save over a change the editor hasn't seen is refused with the conflict notice | Reload, or keep a copy |
 
 ### What this is not
 

@@ -19,7 +19,7 @@ Choose from four ways to run OpenStudio: use the hosted editor, host a static bu
 | Accounts | No | No | No | No; planned |
 | Behind a domain | Already hosted | Yes | No | Yes, with a public URL and one shared token |
 
-IndexedDB is browser storage tied to an origin: scheme, host and port. A static build changes who serves the editor; it doesn't put charts on that server. Local mode and Docker save files. A Docker install behind a domain gives everyone with its token the same charts, but there are no accounts, and one person edits a chart at a time. Their Host guard refuses a domain with HTTP 421, except the one public URL a Docker install is given.
+IndexedDB is browser storage tied to an origin: scheme, host and port. A static build changes who serves the editor; it doesn't put charts on that server. Local mode and Docker save files. A Docker install behind a domain gives everyone with its token the same charts, but there are no accounts, and a save over someone else's newer change is refused. Their Host guard refuses a domain with HTTP 421, except the one public URL a Docker install is given.
 
 ## What you're responsible for
 
