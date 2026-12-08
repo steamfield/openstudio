@@ -5,7 +5,7 @@ import type { AccountsDeps } from '../accounts/deps';
 import type { Member } from '../accounts/types';
 import { BadRequestError } from '../errors';
 import type { TurnBody } from '../schemas/assistant';
-import { AssistantOffError, ModelNotAllowedError, OverLimitError } from './errors';
+import { AssistantOffError, ModelNotAllowedError, OverLimitError, providerText } from './errors';
 import {
   type AllowedModelRow,
   readAllowedModel,
@@ -68,11 +68,7 @@ function safeClient(client: ModelClient, key: string): ModelClient {
         yield* client.streamTurn(request, signal);
       } catch (cause) {
         if (!(cause instanceof ProviderError)) throw cause;
-        const redacted = key ? cause.message.replaceAll(key, '••••') : cause.message;
-        const message =
-          redacted.trim() && redacted.length <= 300
-            ? redacted
-            : `${PROVIDERS[client.provider].label} returned an error. Try again.`;
+        const message = providerText(client.provider, key, cause.message);
         const error = new ProviderError(cause.kind, cause.provider, message, cause.status);
         error.cause = cause;
         throw error;

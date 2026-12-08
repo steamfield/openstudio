@@ -1,5 +1,6 @@
 /** Maps expected assistant policy and credential refusals to safe API errors. */
 
+import type { ProviderId } from '@openstudio/assistant/provider-id';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { OrganizationProvider } from '@openstudio/assistant/proxy-wire';
 import { AppError } from '../errors';
@@ -43,6 +44,35 @@ export class KeyUnreadableError extends Error {
     this.name = 'KeyUnreadableError';
   }
 }
+/** Cleans a provider's error text for members: every copy of the key is masked, and empty or
+ * overlong text becomes a fixed sentence naming the provider. */
+export function providerText(provider: ProviderId, key: string, message: string): string {
+  const redacted = key ? message.replaceAll(key, '••••') : message;
+  return redacted.trim() && redacted.length <= 300
+    ? redacted
+    : `${PROVIDERS[provider].label} returned an error. Try again.`;
+}
+
+/** Turns a provider call ended by its deadline or by the client into a provider refusal.
+ * @throws {ProviderUnavailableError} When the signal has ended the request.
+ */
+export function throwIfRequestEnded(
+  provider: OrganizationProvider,
+  signal: AbortSignal,
+  cause: unknown,
+): void {
+  const reason = signal.aborted ? signal.reason : cause;
+  const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
+  if (!timedOut && !signal.aborted) return;
+  const label = PROVIDERS[provider].label;
+  const error = new ProviderUnavailableError(
+    provider,
+    timedOut ? `${label} did not answer in 15 seconds.` : `${label} request was canceled.`,
+  );
+  error.cause = cause;
+  throw error;
+}
+
 /** Reports an expected failure contacting a provider. */
 export class ProviderUnavailableError extends Error {
   /** Preserves the provider's safe refusal sentence. */

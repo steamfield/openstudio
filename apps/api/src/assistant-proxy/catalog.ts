@@ -4,7 +4,7 @@ import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { OrganizationProvider } from '@openstudio/assistant/proxy-wire';
 import type { AccountsDeps } from '../accounts/deps';
 import { AppError } from '../errors';
-import { ProviderUnavailableError } from './errors';
+import { ProviderUnavailableError, providerText, throwIfRequestEnded } from './errors';
 import { readProviderKey } from './store';
 
 // List prices in USD per 1M tokens, checked 2026-12-08 against https://openai.com/api/pricing/, https://www.anthropic.com/pricing#api and https://ai.google.dev/gemini-api/docs/pricing
@@ -73,28 +73,7 @@ function catalogFailure(
 ): never {
   throwIfRequestEnded(provider, signal, cause);
   if (!(cause instanceof ProviderError)) throw cause;
-  const label = PROVIDERS[provider].label;
-  const error = new ProviderUnavailableError(provider, cause.message.replaceAll(key, label));
-  error.cause = cause;
-  throw error;
-}
-
-/** Turns a provider call ended by its deadline or by the client into a provider refusal.
- * @throws {ProviderUnavailableError} When the signal has ended the request.
- */
-export function throwIfRequestEnded(
-  provider: OrganizationProvider,
-  signal: AbortSignal,
-  cause: unknown,
-): void {
-  const reason = signal.aborted ? signal.reason : cause;
-  const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
-  if (!timedOut && !signal.aborted) return;
-  const label = PROVIDERS[provider].label;
-  const error = new ProviderUnavailableError(
-    provider,
-    timedOut ? `${label} did not answer in 15 seconds.` : `${label} request was canceled.`,
-  );
+  const error = new ProviderUnavailableError(provider, providerText(provider, key, cause.message));
   error.cause = cause;
   throw error;
 }

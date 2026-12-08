@@ -171,9 +171,7 @@ test.each(catalogs)('$provider catalog adds list prices beside each tested model
   await success(response, models);
 });
 
-test.each([
-  401, 503,
-])('catalog refusal %s replaces every echoed credential with the provider label', async (status) => {
+test.each([401, 503])('catalog refusal %s masks every echoed credential', async (status) => {
   await putKey(f);
   f.fake.enqueue('/api/v1/models', {
     status,
@@ -181,11 +179,6 @@ test.each([
   });
   const response = await f.request('/admin/assistant/catalog/openrouter');
   expect(await response.clone().text()).not.toContain(KEY);
-  await refusal(
-    response,
-    502,
-    'provider_unavailable',
-    'Rejected "OpenRouter"; retry "OpenRouter".',
-  );
+  await refusal(response, 502, 'provider_unavailable', 'Rejected "••••"; retry "••••".');
   expect(JSON.stringify(f.records)).not.toContain(KEY);
 });

@@ -183,9 +183,7 @@ test('deleting keys reports absence, removes the row and retains allowed models'
   await success(await f.request('/admin/assistant'), { ...DEFAULTS, models });
 });
 
-test.each([
-  401, 503,
-])('key refusal %s replaces every echoed credential with the provider label', async (status) => {
+test.each([401, 503])('key refusal %s masks every echoed credential', async (status) => {
   f.fake.enqueue('/api/v1/key', {
     status,
     json: { error: { message: `Rejected "${KEY}"; retry "${KEY}".` } },
@@ -196,15 +194,9 @@ test.each([
     await invalid(
       response,
       'key',
-      'OpenRouter refused this key: “Rejected "OpenRouter"; retry "OpenRouter".” Check that you copied all of it.',
+      'OpenRouter refused this key: “Rejected "••••"; retry "••••".” Check that you copied all of it.',
     );
-  else
-    await refusal(
-      response,
-      502,
-      'provider_unavailable',
-      'Rejected "OpenRouter"; retry "OpenRouter".',
-    );
+  else await refusal(response, 502, 'provider_unavailable', 'Rejected "••••"; retry "••••".');
   expect(JSON.stringify(f.records)).not.toContain(KEY);
   expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
 });

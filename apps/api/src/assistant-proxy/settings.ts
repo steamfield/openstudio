@@ -11,8 +11,13 @@ import type {
   AssistantSettings,
   ProviderKeyInfo,
 } from '../schemas/assistant';
-import { throwIfRequestEnded } from './catalog';
-import { AssistantInputError, KeyUnreadableError, ProviderUnavailableError } from './errors';
+import {
+  AssistantInputError,
+  KeyUnreadableError,
+  ProviderUnavailableError,
+  providerText,
+  throwIfRequestEnded,
+} from './errors';
 import type { Keyring } from './keyring';
 import {
   type AllowedModelRow,
@@ -257,7 +262,7 @@ function keyCheckFailure(
   throwIfRequestEnded(provider, signal, cause);
   if (!(cause instanceof ProviderError)) throw cause;
   const label = PROVIDERS[provider].label;
-  const message = cause.message.replaceAll(key, label);
+  const message = providerText(provider, key, cause.message);
   const error =
     cause.kind === 'auth'
       ? new AssistantInputError(
