@@ -3,8 +3,8 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { constants, existsSync, statSync } from 'node:fs';
-import { access, readFile, realpath } from 'node:fs/promises';
+import { constants, existsSync, rmSync, statSync } from 'node:fs';
+import { access, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,11 +26,11 @@ import type { AssetSource } from './assets';
 import { createKeyring } from './assistant-proxy/keyring';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
-import { backupDirectory } from './backup-format';
+import { backupDirectory, backupKeyPath } from './backup-format';
 import { migrate, NewerDatabaseError } from './db/migrate';
 import { MIGRATIONS } from './db/migrations';
 import { createFileStore, type FileStore } from './file-store/file-store';
-import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
+import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
 import { openLogFiles } from './log-files';
@@ -631,8 +631,10 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
   let store: FileStore | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
   let db: Database | undefined;
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
   const events = new AbortController();
   try {
+    await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
     const secrets: string[] = args.accounts ? [args.accounts.secret] : [];
@@ -655,6 +657,8 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     if (args.accounts && site) {
       db = openAccountsDatabase(folder);
       accounts = await accountsDependencies(db, site, args.accounts.secret, folder);
+      accounts.backupKey = randomBytes(32).toString('hex');
+      secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);
     }
     const assets: AppOptions['assets'] =
@@ -697,7 +701,6 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       },
     );
     const charts = (await store.list()).length;
-    let server: Awaited<ReturnType<typeof startServer>>;
     try {
       server = await startServer(app, args.port, args.host);
     } catch (error) {
@@ -706,6 +709,8 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         cause: error,
       });
     }
+    const activeServer = server;
+    await writeBackupKey(accounts, args.folder, server.port);
     const dailyPurge = setInterval(() => {
       activeStore
         .purge(Date.now() - RETENTION_MS)
@@ -723,14 +728,14 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         events.abort();
         const deadline = setTimeout(() => {
           logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
-          process.exit(1);
+          forceExit(args.folder);
         }, 5_000);
         deadline.unref();
-        server
+        activeServer
           .close()
           .finally(() => db?.close())
           .then(() => activeStore.close())
-          .finally(() => lock.release())
+          .finally(() => releaseFolder(lock, args.folder))
           .then(() => closeLogFiles(activeLogs))
           .then(
             () => process.exit(0),
@@ -754,13 +759,53 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     watcher?.close();
     events.abort();
     try {
+      await server?.close();
       await store?.close();
     } finally {
       db?.close();
-      await lock.release();
+      await releaseFolder(lock, args.folder);
     }
     throw error;
   }
+}
+
+/** Writes credentials only for the listening accounts server.
+ * @throws Filesystem errors when private credentials cannot be replaced.
+ */
+async function writeBackupKey(accounts: AccountsDeps | undefined, folder: string, port: number) {
+  if (!accounts) return;
+  const path = backupKeyPath(folder);
+  await rm(path, { force: true });
+  await writeFile(
+    path,
+    JSON.stringify({
+      url: `http://127.0.0.1:${port}`,
+      origin: accounts.site.origin,
+      key: accounts.backupKey,
+    }),
+    { mode: 0o600, flag: 'wx' },
+  );
+}
+
+/** Removes lifetime credentials before releasing the folder lock.
+ * @throws Filesystem errors when credentials or the lock cannot be removed.
+ */
+async function releaseFolder(lock: FolderLock, folder: string): Promise<void> {
+  try {
+    await rm(backupKeyPath(folder), { force: true });
+  } finally {
+    await lock.release();
+  }
+}
+
+/** Removes lifetime credentials before a forced shutdown exits. */
+function forceExit(folder: string): never {
+  try {
+    rmSync(backupKeyPath(folder), { force: true });
+  } catch (error) {
+    logFailure(error, 'backup key cleanup failed');
+  }
+  process.exit(1);
 }
 
 /** Builds accounts operations from the server's open resources.

@@ -247,12 +247,9 @@ test('local configuration refuses relative backup destinations and paths within 
   }
 });
 
-test.each([
-  'backup',
-  'restore',
-])('the %s process command reaches the command stub', async (command) => {
+test('the restore process command reports its exact usage sentence', async () => {
   const child = Bun.spawn(
-    [process.execPath, resolve(import.meta.dirname, '../../src/main.ts'), command],
+    [process.execPath, resolve(import.meta.dirname, '../../src/main.ts'), 'restore'],
     { stdout: 'pipe', stderr: 'pipe' },
   );
   const [stdout, stderr, code] = await Promise.all([
@@ -260,16 +257,9 @@ test.each([
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  const record = JSON.parse(stderr);
-  expect({ stdout, code, record }).toEqual({
+  expect({ stdout, stderr, code }).toEqual({
     stdout: '',
     code: 1,
-    record: {
-      time: expect.any(String),
-      level: 'error',
-      errorClass: 'Error',
-      stack: expect.stringContaining('runBackupCommand'),
-      msg: 'local server failed',
-    },
+    stderr: 'Use openstudio restore <backup folder> <new folder>.\n',
   });
 });

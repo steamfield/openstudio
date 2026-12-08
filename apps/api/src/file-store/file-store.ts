@@ -46,7 +46,7 @@ export type FileStore = ChartStore & {
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
   /** Runs work while writes are held.
-   * @throws {Error} Until write holding is implemented.
+   * @throws Errors from the held work or a pending index write.
    */
   hold<T>(work: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
@@ -121,6 +121,9 @@ class DiskStore implements FileStore {
   private dirty = false;
   private writing = false;
   private closed = false;
+  private barrier: Promise<void> = Promise.resolve();
+  private holds = 0;
+  private readonly drains: Promise<void>[] = [];
 
   private readonly index: FileIndex;
   private readonly logger: Logger;
@@ -206,10 +209,12 @@ class DiskStore implements FileStore {
   private queued<T>(id: string, work: () => Promise<T>): Promise<T> {
     const key = id.toLowerCase();
     const previous = this.queues.get(key) ?? Promise.resolve();
-    const next = previous.then(
-      () => withSpaceError(work),
-      () => withSpaceError(work),
-    );
+    const barrier = this.barrier;
+    const run = async () => {
+      await barrier;
+      return withSpaceError(work);
+    };
+    const next = previous.then(run, run);
     this.queues.set(key, next);
     const finished = () => {
       if (this.queues.get(key) === next) this.queues.delete(key);
@@ -420,6 +425,17 @@ class DiskStore implements FileStore {
   }
 
   async list({ includeDeleted = false } = {}): Promise<ChartMeta[]> {
+    if (this.drains.length) {
+      return this.heldRead(() =>
+        Object.keys(this.index.charts)
+          .map((id) => this.meta(id))
+          .filter(
+            (meta): meta is ChartMeta =>
+              meta !== null && (includeDeleted || meta.deletedAt === undefined),
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt),
+      );
+    }
     return this.scan(includeDeleted);
   }
 
@@ -464,11 +480,13 @@ class DiskStore implements FileStore {
 
   getMeta(id: string): Promise<ChartMeta | null> {
     if (!isChartId(id)) return Promise.resolve(null);
+    if (this.drains.length) return this.heldRead(() => this.meta(id));
     return this.queued(id, () => this.refresh(id));
   }
 
   get(id: string): Promise<ChartRecord | null> {
     if (!isChartId(id)) return Promise.resolve(null);
+    if (this.drains.length) return this.heldRead(() => this.heldRecord(id));
     return this.queued(id, async () => {
       try {
         return await this.readRecord(id);
@@ -477,6 +495,26 @@ class DiskStore implements FileStore {
         throw error;
       }
     });
+  }
+
+  /** Orders reads after the current drain without waiting for held work.
+   * @throws Pending index and read errors when a consistent read cannot complete.
+   */
+  private async heldRead<T>(read: () => T | Promise<T>): Promise<T> {
+    if (!this.holds) await this.drains[0];
+    return read();
+  }
+
+  /** Reads the stable held chart without refreshing the index.
+   * @throws Filesystem errors when reading fails.
+   */
+  private async heldRecord(id: string): Promise<ChartRecord | null> {
+    const meta = this.meta(id);
+    if (!meta) return null;
+    const body = await readProjectText(this.path(id, meta.deletedAt !== undefined), this.fs);
+    if (body === null) return null;
+    const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
+    return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
   }
 
   private async readRecord(id: string, force = false): Promise<ChartRecord | null> {
@@ -558,6 +596,11 @@ class DiskStore implements FileStore {
    */
   getAssistant(id: string): Promise<AssistantRecord | null> {
     if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    if (this.drains.length)
+      return this.heldRead(async () => {
+        if (!this.meta(id)) throw new ChartNotFoundError(id);
+        return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+      });
     return this.queued(id, async () => {
       if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true)))
         throw new ChartNotFoundError(id);
@@ -658,10 +701,33 @@ class DiskStore implements FileStore {
   }
 
   /** Runs work while writes are held.
-   * @throws {Error} Until write holding is implemented.
+   * @throws Errors from the held work or a pending index write.
    */
-  async hold<T>(_work: () => Promise<T>): Promise<T> {
-    throw new Error('not implemented');
+  async hold<T>(work: () => Promise<T>): Promise<T> {
+    if (this.closed) return work();
+    const previous = this.barrier;
+    const pending = [...this.queues.values()];
+    let release = () => {};
+    this.barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const drain = previous.then(async () => {
+      await Promise.allSettled(pending);
+      await this.indexWrite;
+    });
+    this.drains.push(drain);
+    try {
+      await drain;
+      this.holds++;
+      try {
+        return await work();
+      } finally {
+        this.holds--;
+      }
+    } finally {
+      this.drains.shift();
+      release();
+    }
   }
 
   async close(): Promise<void> {
