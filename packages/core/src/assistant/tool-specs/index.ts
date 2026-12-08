@@ -13,6 +13,8 @@ import { layoutToolSpecs } from './layout';
 import { legendToolSpecs } from './legend';
 import { linesToolSpecs } from './lines';
 import { mapToolSpecs } from './map';
+import { mapMatchToolSpecs } from './map-match';
+import { mapScaleToolSpecs } from './map-scale';
 import { markToolSpecs } from './mark';
 import { recipeToolSpecs } from './recipe';
 import { sortingToolSpecs } from './sorting';
@@ -60,6 +62,8 @@ export const REFINE_GROUP: ToolSpecs = mergeToolSpecs(
   markToolSpecs,
   sortingToolSpecs,
   mapToolSpecs,
+  mapMatchToolSpecs,
+  mapScaleToolSpecs,
 );
 
 /** Tool specifications for the structure group of operations. */
