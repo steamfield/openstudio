@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it), after 13
-> **Depends on:** 02, 04 (data), 05 (gallery)
+> **Depends on:** 02, 04 (data), 05 (gallery), and engine work in OpenChart: `plans/requests/datawrapper-grade-maps.md` in tryopendata/openchart (written 2026-12-08, seven asks; projections for regions outside the US, an unclassed color ramp and GeoJSON input block the Must have list)
 > **Size:** L
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
@@ -135,7 +135,7 @@ Authors expect a match step that names what failed. Datawrapper set that expecta
 | Assumption | Confidence | Validation plan |
 | --- | --- | --- |
 | Five bundled geographies cover most first maps for an English-language audience | Medium | Ask early users which geography they needed and could not find |
-| The four available projections are enough for the bundled sets | High | `albersUsa` for US sets, `equalEarth` for world |
+| The four available projections are enough for the bundled sets | Wrong (checked 2026-12-08 against OpenChart 9.13.0) | Europe countries has only Mercator, and a regional topology with no projection named defaults to `albersUsa` and draws nothing. Ask 1 of the OpenChart request adds conic and azimuthal projections |
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
