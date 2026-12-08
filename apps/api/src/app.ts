@@ -121,9 +121,8 @@ function accountServices(options: AppOptions) {
   const sessions = {
     ...deps.sessions,
     async signOut(headers: Headers) {
-      const current = await deps.sessions.resolve(headers);
       const response = await deps.sessions.signOut(headers);
-      if (current) streams.closeSession(current.sessionId);
+      if (response.sessionId) streams.closeSession(response.sessionId);
       return response;
     },
     accessChanged(userId: string) {

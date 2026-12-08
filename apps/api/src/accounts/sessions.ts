@@ -39,10 +39,10 @@ export interface Sessions {
    * @throws Authentication and database errors when the check cannot complete.
    */
   resolve(headers: Headers): Promise<SignedIn | null>;
-  /** Ends the request's session; the returned headers clear its cookies.
+  /** Ends the request's session and returns its id and cookie-clearing headers.
    * @throws Authentication and database errors when sign-out cannot complete.
    */
-  signOut(headers: Headers): Promise<Headers>;
+  signOut(headers: Headers): Promise<{ headers: Headers; sessionId: string | null }>;
   /** Whether a request's `X-OpenStudio-Token` matches its session, in constant time. */
   csrfMatches(signedIn: SignedIn, value: string | undefined): boolean;
   /** Makes the next checks of this member's sessions read the database. */
@@ -73,7 +73,7 @@ export function createSessions(deps: {
       const current = await deps.auth.api.getSession({ headers, returnHeaders: true });
       const result = await deps.auth.api.signOut({ headers, returnHeaders: true });
       if (current.response) accessChanged(current.response.user.id);
-      return result.headers;
+      return { headers: result.headers, sessionId: current.response?.session.id ?? null };
     },
     csrfMatches,
     accessChanged,
