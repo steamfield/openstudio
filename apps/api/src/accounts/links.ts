@@ -8,6 +8,24 @@ import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import { revokeAccess } from './revoke';
 import type { Role } from './types';
 
+/** The lowercase hex SHA-256 of a code or token, as stored. */
+export function sha256Hex(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** A new row id: 128 random bits as hex. */
+export function newId(clock: LinkClock): string {
+  return Buffer.from(clock.randomBytes(16)).toString('hex');
+}
+
+function newCode(clock: LinkClock): string {
+  return Buffer.from(clock.randomBytes(16)).toString('base64url');
+}
+
+function isCode(code: string): boolean {
+  return code.length === 22 && /^[A-Za-z0-9_-]+$/.test(code);
+}
+
 /** How long an invite works. */
 export const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
 /** How long a reset link works. */
@@ -59,8 +77,8 @@ export function createInvite(
   invite: { email: string; role: Role; createdBy: string },
   clock: LinkClock,
 ): { code: string; link: Link } {
-  const code = Buffer.from(clock.randomBytes(16)).toString('base64url');
-  const id = Buffer.from(clock.randomBytes(16)).toString('hex');
+  const code = newCode(clock);
+  const id = newId(clock);
   const now = clock.now();
   const link: Link = {
     id,
@@ -75,15 +93,7 @@ export function createInvite(
   };
   db.prepare(
     'INSERT INTO "link" ("id", "kind", "codeHash", "email", "role", "createdBy", "createdAt", "expiresAt") VALUES (?, \'invite\', ?, ?, ?, ?, ?, ?)',
-  ).run(
-    id,
-    createHash('sha256').update(code).digest('hex'),
-    link.email,
-    link.role,
-    link.createdBy,
-    now,
-    link.expiresAt,
-  );
+  ).run(id, sha256Hex(code), link.email, link.role, link.createdBy, now, link.expiresAt);
   return { code, link };
 }
 
@@ -102,8 +112,8 @@ export function createReset(
     db.prepare(
       'DELETE FROM "link" WHERE "userId" = ? AND "kind" = \'reset\' AND "usedAt" IS NULL',
     ).run(reset.userId);
-    const code = Buffer.from(clock.randomBytes(16)).toString('base64url');
-    const id = Buffer.from(clock.randomBytes(16)).toString('hex');
+    const code = newCode(clock);
+    const id = newId(clock);
     const now = clock.now();
     const link: Link = {
       id,
@@ -118,14 +128,7 @@ export function createReset(
     };
     db.prepare(
       'INSERT INTO "link" ("id", "kind", "codeHash", "userId", "createdBy", "createdAt", "expiresAt") VALUES (?, \'reset\', ?, ?, ?, ?, ?)',
-    ).run(
-      id,
-      createHash('sha256').update(code).digest('hex'),
-      link.userId,
-      link.createdBy,
-      now,
-      link.expiresAt,
-    );
+    ).run(id, sha256Hex(code), link.userId, link.createdBy, now, link.expiresAt);
     return { code, link };
   });
 }
@@ -140,12 +143,12 @@ export function readLink(
   code: string,
   now: number,
 ): Link | null {
-  if (code.length !== 22 || !/^[A-Za-z0-9_-]+$/.test(code)) return null;
+  if (!isCode(code)) return null;
   return db
     .prepare<Link>(
       `SELECT ${LINK_COLUMNS} FROM "link" WHERE "codeHash" = ? AND "kind" = ? AND "usedAt" IS NULL AND "expiresAt" > ?`,
     )
-    .get(createHash('sha256').update(code).digest('hex'), kind, now);
+    .get(sha256Hex(code), kind, now);
 }
 
 /**
@@ -154,12 +157,12 @@ export function readLink(
  * @throws Storage errors.
  */
 export function consumeLink(db: SqlDatabase, kind: Link['kind'], code: string, now: number): Link {
-  if (code.length !== 22 || !/^[A-Za-z0-9_-]+$/.test(code)) throw new LinkUnusableError(kind);
+  if (!isCode(code)) throw new LinkUnusableError(kind);
   const link = db
     .prepare<Link>(
       `UPDATE "link" SET "usedAt" = ? WHERE "codeHash" = ? AND "kind" = ? AND "usedAt" IS NULL AND "expiresAt" > ? RETURNING ${LINK_COLUMNS}`,
     )
-    .get(now, createHash('sha256').update(code).digest('hex'), kind, now);
+    .get(now, sha256Hex(code), kind, now);
   if (!link) throw new LinkUnusableError(kind);
   return link;
 }

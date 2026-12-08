@@ -186,3 +186,13 @@ test('deleting a member cascades tokens and reset links and preserves the other 
   ]);
   expect(readLink(db, 'reset', otherReset.code, now)).toEqual(otherReset.link);
 });
+
+test('a token whose member has no recognized role resolves to null', () => {
+  const { token } = createAgentToken(db, input, clock);
+  for (const role of [null, 'admin,member', 'owner']) {
+    db.prepare('UPDATE "user" SET "role" = ? WHERE "id" = ?').run(role, 'dana');
+    expect(resolveAgentToken(db, token, now)).toBeNull();
+  }
+  db.prepare('UPDATE "user" SET "role" = ? WHERE "id" = ?').run('admin', 'dana');
+  expect(resolveAgentToken(db, token, now)).toEqual(member);
+});
