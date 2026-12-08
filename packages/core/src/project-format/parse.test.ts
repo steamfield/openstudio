@@ -32,7 +32,10 @@ const fullV2 = {
   published: { columns: ['year', 'revenue'], getTheData: ['year'] },
   columns: { revenue: { format: '$,.0f', hidden: false } },
   theme: { id: 'newsroom', snapshot: { colors: ['#0f766e'] } },
-  geography: { id: 'world-110m' },
+  geography: {
+    source: { kind: 'bundled', id: 'world-countries' },
+    match: { columns: ['company'], assign: { Other: '840' }, ignore: ['Total'] },
+  },
   linkedSource: { url: 'https://example.org/data.csv', refreshedAt: 1 },
   story: [{ id: 'step-1', title: 'First' }],
   tables: { main: { rows: 12 } },

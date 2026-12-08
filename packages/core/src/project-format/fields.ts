@@ -1,9 +1,10 @@
-/** Shape checks for project envelope fields: plain objects, lists, and the reserved and publishing fields. */
+/** Shape checks for project envelope fields: plain objects, lists, and the reserved, geography and publishing fields. */
 
 import { ProjectFormatError } from '../errors';
+import { checkGeography } from '../geography/reference';
 import { checkDataOrigin } from './data-origin';
 
-const RESERVED_OBJECTS = ['columns', 'geography', 'linkedSource', 'tables'];
+const RESERVED_OBJECTS = ['columns', 'linkedSource', 'tables'];
 
 /** Whether a value is a plain object suitable for a project field. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -31,7 +32,7 @@ export function isStringList(value: unknown): value is string[] {
 }
 
 /**
- * Check the publishing policy and reserved fields carried into version 2.
+ * Check the publishing policy, the map's geography and the reserved fields carried into version 2.
  * @throws {ProjectFormatError} When an extension has the wrong shape, naming the field.
  */
 export function checkProjectExtensions(project: Record<string, unknown>): void {
@@ -58,6 +59,8 @@ export function checkProjectExtensions(project: Record<string, unknown>): void {
   }
   if (project.story !== undefined && !isPlainObjectList(project.story))
     throw new ProjectFormatError(`The project's "story" field must be a list of objects.`);
+
+  if (project.geography !== undefined) checkGeography(project.geography);
 
   // An explicit null is a malformed origin, so only undefined counts as absent.
   if (project.dataOrigin !== undefined) checkDataOrigin(project.dataOrigin);

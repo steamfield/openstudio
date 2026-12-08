@@ -5,6 +5,7 @@ import { deriveChartType } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
+import { withoutBundledGeometry } from './geography/reference';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
 import { checkColumnMeta, checkSourceReading } from './project-format/column-meta';
@@ -30,12 +31,13 @@ export type StudioProject = StudioProjectV2;
 export const MAX_PROJECT_BYTES = 20_000_000;
 
 /**
- * Serializes a Studio project as JSON.
+ * Serializes a Studio project as JSON. A bundled map is written without its boundaries, which
+ * `attachGeography` puts back after the project is opened.
  * @throws ImportRefusedError when the serialized project exceeds the project size limit.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
-  const text = JSON.stringify({ ...project, writtenBy: APP_VERSION });
+  const text = JSON.stringify({ ...withoutBundledGeometry(project), writtenBy: APP_VERSION });
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new ImportRefusedError(
       'This project exceeds 20 MB. Reduce the source data before saving.',
