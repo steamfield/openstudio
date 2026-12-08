@@ -17,6 +17,7 @@ async function openTokens() {
 test('Never creates a one-time token, copies it and forgets its secret after Done', async () => {
   const server = await accountsServer();
   const { studio, dialog } = await openTokens();
+  await expect.element(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveFocus();
   const browser = cdp();
   const {
     targetInfo: { browserContextId },

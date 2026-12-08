@@ -17,6 +17,7 @@ test('password refusals keep typed values, success closes with a notice and the 
   const current = dialog.getByRole('textbox', { name: 'Current password', exact: true });
   const next = dialog.getByRole('textbox', { name: 'New password', exact: true });
   const change = dialog.getByRole('button', { name: 'Change password', exact: true });
+  await expect.element(current).toHaveFocus();
   await expect.element(next).toHaveAccessibleDescription('At least 12 characters.');
   await current.fill('wrong password');
   await next.fill('a replacement password');

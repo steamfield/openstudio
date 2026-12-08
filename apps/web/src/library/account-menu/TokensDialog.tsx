@@ -103,7 +103,7 @@ export function TokensDialog({ api, onClose }: { api: AccountsApi; onClose(): vo
             }}
           >
             <Field label="Name" layout="stack" error={nameError}>
-              <TextField label="Name" value={name} onChange={setName} />
+              <TextField label="Name" autoFocus value={name} onChange={setName} />
             </Field>
             <Field label="Expires" layout="stack">
               <Segmented label="Expires" options={EXPIRIES} value={expiry} onChange={setExpiry} />

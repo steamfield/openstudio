@@ -64,6 +64,7 @@ export function PasswordDialog({
         >
           <TextField
             label="Current password"
+            autoFocus
             type="password"
             value={current}
             onChange={setCurrent}
