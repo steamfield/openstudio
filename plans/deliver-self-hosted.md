@@ -8,7 +8,7 @@ Runner: plain commands. Before merging a phase, `rr vitest-ci` (CI's six shards 
 Worktree setup: `bun install --frozen-lockfile`.
 Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work to codex subagents"). `gpt-6.1-sol` for judgment lanes, `gpt-6.1-terra` for mechanical ones; never 6.2. Branch per lane: `foreman/self-hosted-<phase><lane>`, cut by `foreman start --new-worktree --from <phase base>`. I orchestrate, write contracts and the scaffold, check each lane, run the gate and merge. Every contract: AGENTS.md and `.claude/rules/testing.md` (plus `apps/api/docs/api.md` and `apps/api/docs/testing.md` for server lanes) are binding; run only its own filtered tests, once per change (rerunning after a fix is expected); no in-run Codex review; moves only with `git mv`. Lanes write their own tests from the brief's test-case list (the Codex flow in `~/.claude/commands/execute/codex.md`); I read them against the list at landing. Reviews are opus `ce:code-reviewer` agents at phase ends and the final. Each `foreman wait` is its own background Bash call.
 
-Progress: phases 1 and 2 of 9 tagged (`self-hosted-phase-1`, `self-hosted-phase-2`, 2026-12-08); phase 3 running; phases 4 and 9 wait for board approval.
+Progress: phases 1 and 2 of 9 tagged (`self-hosted-phase-1`, `self-hosted-phase-2`, 2026-12-08); phase 3 running; boards approved 2026-12-08.
 
 Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
@@ -374,7 +374,7 @@ Scaffold: ab985563
 
 ### Phase 4: board-gated interface for accounts
 
-Held until the user approves the boards. Styled setup, sign-in, invite and reset pages; the admin area shell and the Members page; the account menu (agent tokens, change password, sign out).
+Boards approved 2026-12-08 (https://claude.ai/artifact/WFxYXVHZGjDWg4oHw6B5MZ, version 1796752617-5983). Styled setup, sign-in, invite and reset pages; the admin area shell and the Members page; the account menu (agent tokens, change password, sign out).
 Depends on: phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -456,6 +456,7 @@ Depends on: phase 4, phase 7, phase 8
 - 2026-12-08: phase 2 review (opus): 0 block, 5 follow-up, all fixed in Codex run rfc12-2-fix (merged 1c06ed9d): MCP chart links use the public origin; account-route refusals tested through `createApp`; a short new password is reported on `next`; guard refusals declared in OpenAPI and pinned for accounts mode; accounts docs and reference corrected; the Docker accounts process test reaches `/mcp` with a member token, telemetry checked against a listener, two test-only exports dropped.
 - 2026-12-08: phase 3 scaffold merged (Codex run rfc12-3-scaffold, ab985563): the proxy namespaces session cookies per server and routes by session tag; `accountsServer()` routes the client's `./` tag refresh to the server's page inside the test iframe.
 - 2026-12-08: lane 3/b merged. Brief error: the editor has no Deleted view or purge UI, so case 3 checks a member's purge refusal through Bea's own session against the server; the missing UI is in Follow-ups. Case 4 asserts the 401 until lane 3/a's notice lands.
+- 2026-12-08: the user approved the boards (artifact version 1796752617-5983, after the comment round: weekly dollar limits, cost-first usage, the searchable model picker, member search). Phases 4 and 9 are no longer held.
 
 ## Follow-ups
 
