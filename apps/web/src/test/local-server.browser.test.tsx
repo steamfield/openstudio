@@ -224,7 +224,19 @@ it('signs the page member in after a secret change and leaves stored keys unread
   const admin = server.as(server.accounts.admin.email);
   const before = await admin.request('/admin/assistant');
   if (!before.body || typeof before.body !== 'object') throw new Error('Missing settings.');
+  const oldToken = server.token;
   await server.restart({ env: { OPENSTUDIO_SECRET: 'b'.repeat(64) } });
+  expect(
+    readServerTag(
+      document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.content ?? null,
+    ),
+  ).toEqual({
+    token: server.token,
+    folder: server.folder,
+    version: server.version,
+    mode: 'accounts',
+  });
+  expect(server.token).not.toBe(oldToken);
   const api = await pageApi();
   expect(await api.me()).toEqual({
     id: expect.any(String),

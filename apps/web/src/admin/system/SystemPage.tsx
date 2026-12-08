@@ -6,11 +6,14 @@ import { BackupsSection } from './BackupsSection';
 import { HealthSection } from './HealthSection';
 import { StorageSection } from './StorageSection';
 import { SystemSection } from './SystemSection';
-import { useSystemStatus } from './use-system-status';
+import type { useSystemStatus } from './use-system-status';
 
-/** Reads status on mount and replaces all sections with a readable failure on refusal. */
-export function SystemPage({ api }: { api: AccountsApi }) {
-  const { status, reload } = useSystemStatus(api);
+/** Displays shared status, with a page notice when the initial request fails. */
+export function SystemPage({
+  api,
+  status,
+  reload,
+}: { api: AccountsApi } & ReturnType<typeof useSystemStatus>) {
   if (status.kind === 'loading') return <Working label="Reading the server's status" />;
   if (status.kind === 'failed') return <Notice tone="danger" title={status.message} />;
   const value = status.value;

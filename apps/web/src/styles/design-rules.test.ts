@@ -1,3 +1,4 @@
+/** Checks source styles against the editor design rules. */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -180,6 +181,34 @@ describe('design rules', () => {
         files.some((file) => file.startsWith(`${folder}/`)),
         folder,
       ).toBe(true);
+  });
+
+  it('every type class in className strings has a CSS utility', () => {
+    const utilities = new Set(
+      filesUnder('apps/web/src/styles')
+        .filter((file) => file.endsWith('.css'))
+        .flatMap((file) =>
+          [...readFileSync(join(root, file), 'utf8').matchAll(/@utility\s+(type-[\w-]+)/g)].map(
+            (match) => match[1],
+          ),
+        ),
+    );
+    const missing: string[] = [];
+    for (const file of files.filter(
+      (file) => file.startsWith('apps/web/src/') && /\.tsx?$/.test(file),
+    )) {
+      const source = readFileSync(join(root, file), 'utf8');
+      const attributes = /className=(?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})/g;
+      for (const attribute of source.matchAll(attributes)) {
+        for (const [name] of attribute[0].matchAll(/(?<![\w-])type-[\w-]+/g)) {
+          if (!utilities.has(name)) {
+            const line = source.slice(0, attribute.index).split('\n').length;
+            missing.push(`${file}:${line} has undefined ${name}`);
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it('tells an upstream issue reference from a hex color', () => {

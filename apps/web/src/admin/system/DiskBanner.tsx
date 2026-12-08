@@ -1,12 +1,10 @@
 /** Warns admins when the server reports low space on the data folder's disk. */
-import type { AccountsApi } from '../../accounts/api';
 import { Notice } from '../../ui';
 import { bytesLabel } from './sizes';
-import { useSystemStatus } from './use-system-status';
+import type { SystemStatusState } from './use-system-status';
 
-/** Uses the server's warning rule on every admin tab and stays absent on read failure. */
-export function DiskBanner({ api }: { api: AccountsApi }) {
-  const { status } = useSystemStatus(api);
+/** Uses the last successful server warning on every admin tab. */
+export function DiskBanner({ status }: { status: SystemStatusState }) {
   if (status.kind !== 'ready') return null;
   const { storage, backups } = status.value;
   const { disk } = storage;

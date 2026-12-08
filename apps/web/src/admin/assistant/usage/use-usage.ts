@@ -1,5 +1,5 @@
 /** Loads workspace reports and reconciles mutation failures at the admin boundary. */
-import { ForbiddenError } from '@openstudio/library/errors';
+import { ForbiddenError, SignedOutError } from '@openstudio/library/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccountError,
@@ -42,7 +42,7 @@ export function useUsage(api: AccountsApi, saved: number) {
       (cause: unknown) => {
         if (revision.current !== request) return;
         setData(null);
-        setForbidden(cause instanceof ForbiddenError);
+        setForbidden(cause instanceof ForbiddenError || cause instanceof SignedOutError);
         setError(adminFailure(cause));
       },
     );

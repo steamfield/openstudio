@@ -143,7 +143,18 @@ export async function accountsServer(options: AccountsOptions = {}) {
       tag = await commands.accountsSignIn(key, accounts[options.as ?? 'admin'].email);
       meta.content = JSON.stringify(tag);
     },
-    ...tag,
+    get token() {
+      return tag.token;
+    },
+    get folder() {
+      return tag.folder;
+    },
+    get version() {
+      return tag.version;
+    },
+    get mode() {
+      return tag.mode;
+    },
     as: (email: string) => ({
       request: (path: string, init: RequestInit = {}) =>
         commands.accountsRequest(key, email, path, init),

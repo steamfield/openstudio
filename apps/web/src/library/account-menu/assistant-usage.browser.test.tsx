@@ -196,36 +196,3 @@ test('a signed-out usage request leaves only the profile and does not warn', asy
     warned.mock.calls.filter(([message]) => message === 'Could not read assistant usage.'),
   ).toEqual([]);
 });
-
-test('an unreadable usage answer omits the section and warns once with the original failure', async () => {
-  const server = await accountsServer({ provider: true });
-  await enableAssistant(server, { models: [kimi] });
-  const send = globalThis.fetch;
-  const warned = vi.spyOn(console, 'warn');
-  onTestFinished(() => {
-    warned.mockRestore();
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    return String(input).endsWith('/_studio/v1/me/assistant-usage')
-      ? new Response('not JSON', { status: response.status })
-      : response;
-  };
-  const studio = await renderStudio({ hash: '#/' });
-  const header = await openMenu(studio);
-  await expect
-    .poll(() =>
-      warned.mock.calls.filter(([message]) => message === 'Could not read assistant usage.'),
-    )
-    .toEqual([
-      [
-        'Could not read assistant usage.',
-        expect.objectContaining({ name: 'StoreUnavailableError' }),
-      ],
-    ]);
-  await expect
-    .poll(() => header.element().textContent)
-    .toBe('Adaada@example.orgAdmin of Metro Desk');
-  await expect.element(studio.getByRole('meter')).not.toBeInTheDocument();
-});

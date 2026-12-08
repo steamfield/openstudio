@@ -56,7 +56,7 @@ export function Models({
   };
   return (
     <section aria-labelledby="models-heading" className="grid gap-3">
-      <h2 id="models-heading" className="type-title">
+      <h2 id="models-heading" className="type-heading">
         Models
       </h2>
       <p className="type-body text-muted">
@@ -178,7 +178,7 @@ export function Models({
         </Button>
         <span className="type-caption ml-auto text-muted">
           {failed
-            ? `Showing ${shown.length} of ${shown.length} allowed. The rest of the list shows once it loads`
+            ? `Showing ${shown.filter((row) => selected.has(rowKey(row))).length} of ${allowed.length} allowed. The rest of the list shows once it loads`
             : `Showing ${shown.length} of ${rows.length}`}
         </span>
       </div>
