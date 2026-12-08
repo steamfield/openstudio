@@ -20,7 +20,7 @@ import { assistantFailure } from './assistant-proxy/errors';
 import type { Backups } from './backup';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
-import { createLogger, type Logger, requestLogger } from './logging';
+import { createLogger, type Logger, logUnhandledError, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { accountPages } from './pages';
 import { createPresence, type Presence } from './presence';
@@ -368,27 +368,6 @@ function installErrorHandlers(app: App, logger: Logger): void {
     if (appError.code === 'internal') logUnhandledError(logger, error, c.get('requestId'));
     return c.json(envelope(appError, c.get('requestId')), appError.status);
   });
-}
-
-/** Logs diagnostic classes and frames without secret error messages. */
-function logUnhandledError(logger: Logger, error: Error, requestId: string): void {
-  // Error and cause messages may hold secrets; log only their classes, the cause code and stack frames.
-  const cause = error.cause instanceof Error ? error.cause : undefined;
-  const causeCode =
-    cause && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
-  logger.error(
-    {
-      requestId,
-      errorClass: error.constructor.name,
-      causeClass: cause?.constructor.name,
-      causeCode,
-      stack: error.stack
-        ?.split('\n')
-        .filter((line) => /^\s+at\s/.test(line))
-        .join('\n'),
-    },
-    'unhandled error',
-  );
 }
 
 /** The assembled API router type. */

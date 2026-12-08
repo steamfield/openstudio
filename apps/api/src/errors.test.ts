@@ -22,6 +22,7 @@ import {
   ModelNotAllowedError,
   OverLimitError,
   ProviderUnavailableError,
+  TooManyTurnsError,
 } from './assistant-proxy/errors';
 import {
   AppError,
@@ -192,7 +193,7 @@ it.each([
     {
       code: 'model_not_allowed',
       status: 400,
-      field: 'body.request.model',
+      field: 'json.request.model',
       message: "This server doesn't offer example/model. Choose another model.",
     },
   ],
@@ -204,6 +205,15 @@ it.each([
       status: 429,
       message:
         "You've reached your weekly assistant limit of $25.50. It resets Monday at 00:00 UTC.",
+    },
+  ],
+  [
+    new TooManyTurnsError(),
+    {
+      code: 'too_many_turns',
+      field: undefined,
+      status: 429,
+      message: 'You have two answers running. Wait for one to finish.',
     },
   ],
   [

@@ -19,6 +19,10 @@ export const errorTable = {
   },
   model_not_allowed: { status: 400, message: 'Choose a model offered by this server.' },
   over_limit: { status: 429, message: "You've reached your weekly assistant limit." },
+  too_many_turns: {
+    status: 429,
+    message: 'You have two answers running. Wait for one to finish.',
+  },
   key_unreadable: { status: 503, message: 'The server cannot read its provider key.' },
   provider_unavailable: {
     status: 502,
