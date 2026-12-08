@@ -12,7 +12,7 @@ Keep a copy of your charts before moving or upgrading OpenStudio. Browser setups
 | --- | --- | --- | --- |
 | Browser library, hosted or static | **Back up all**, a zip of project files | **Import projects** on the new origin | Hosted: reload for updates. Static: deploy a new build, then reload. |
 | Local mode | Run `openstudio backup [folder]` live in accounts mode; otherwise stop the server first | Restore the snapshot, then start local mode with its new path | Pull and rebuild the clone; keep the database. |
-| Docker | In accounts mode run `docker compose exec openstudio bun /app/main.js backup /data` live; otherwise stop first | Restore the snapshot and mount the new folder at `/data` | Pull the new image and recreate the container; keep the database. |
+| Docker | In accounts mode run `docker compose exec openstudio bun /app/main.js backup /data` live; otherwise stop first | Run `docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored`, then change `./data:/data` to `./restored:/data` and start again (see below) | Pull the new image and recreate the container; keep the database. |
 
 ## Back up browser charts
 
@@ -22,7 +22,9 @@ Browser storage belongs to an origin: scheme, host and port. Moving to another o
 
 ## Back up folder charts
 
-Run `openstudio backup [folder]` for a snapshot. The default folder is `~/OpenStudio`; Docker uses `/data`. A running accounts server takes the snapshot live. Stop local mode or the container first in other modes. Set `OPENSTUDIO_BACKUP_DIR` to an absolute path outside `charts/` and `.openstudio/` to change the destination from `<folder>/backups`.
+For a host installation, run `openstudio backup [folder]` for a snapshot; the default folder is `~/OpenStudio`. A running accounts server takes the snapshot live; stop other servers first.
+
+For Docker accounts mode, run `docker compose exec openstudio bun /app/main.js backup /data`. In other modes, stop the server first; Docker operators use the one-off container command on the [Docker page](/docs/self-hosting/docker/). Set `OPENSTUDIO_BACKUP_DIR` to an absolute path outside `charts/` and `.openstudio/` to change the destination from `<folder>/backups`.
 
 Each snapshot has `backup.json`, `charts/`, `themes/` and `.openstudio/` when present. When present, the database is copied consistently to `.openstudio/server.db`. The snapshot excludes the original database and its WAL and shared-memory files, `token`, `setup-code`, `backup-key`, `lock`, `logs` and `tmp` from `.openstudio/`, as well as the backup destination itself. Keep backups private and keep `OPENSTUDIO_SECRET` with them, separately and privately.
 
@@ -30,7 +32,18 @@ Outside accounts mode, browser themes and uploaded fonts need **Back up all** in
 
 ## Restore a snapshot
 
-Run `openstudio restore <backup folder> <new folder>` with a completed snapshot folder and a new or empty destination. Start the restored folder with `openstudio local <new folder>`, or mount it at `/data` in Docker. Keep the secret used by the accounts server.
+For a host installation, run `openstudio restore <backup folder> <new folder>` with a completed snapshot folder and a new or empty destination. Start the restored folder with `openstudio local <new folder>`.
+
+For Docker, stop the service and restore a completed snapshot into a new or empty `./restored` folder:
+
+```sh
+docker compose stop openstudio
+docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored
+```
+
+Replace `<name>` with the snapshot folder's name. The restored files belong to the container user configured by `user:` in Compose. Change the service's `./data:/data` mount to `./restored:/data`, then run `docker compose up -d` to start on the restored folder.
+
+Keep `OPENSTUDIO_SECRET` with the backups, separately and privately.
 
 ## Upgrade
 

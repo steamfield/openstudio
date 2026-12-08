@@ -161,7 +161,16 @@ docker compose start openstudio
 
 Snapshots default to `/data/backups`. To store them on another disk, add a second volume such as `./backups:/backups` under the OpenStudio service's `volumes`, set `OPENSTUDIO_BACKUP_DIR=/backups` in `.env`, and recreate the service. The container user must be able to write there. The path must be absolute and outside `charts/` and `.openstudio/`.
 
-Restore a snapshot into a new or empty folder with `openstudio restore <backup folder> <new folder>`. Keep `OPENSTUDIO_SECRET` with the backups, separately and privately. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes the snapshot contents.
+Stop the service and restore a completed snapshot into a new or empty `./restored` folder:
+
+```sh
+docker compose stop openstudio
+docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored
+```
+
+Replace `<name>` with the snapshot folder's name. The restored files belong to the container user configured by `user:` in Compose. Change the service's `./data:/data` mount to `./restored:/data`, then run `docker compose up -d` to start on the restored folder.
+
+Keep `OPENSTUDIO_SECRET` with the backups, separately and privately. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes the snapshot contents.
 
 ## Variables
 

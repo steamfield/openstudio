@@ -194,7 +194,7 @@ test('accounts startup failure removes stale backup credentials before releasing
   }).toEqual({ key: false, lock: false });
 });
 
-test('an HTML backup response exits with the fixed log message and no parser message', async () => {
+test('an HTML backup response exits with the fixed sentence and error class', async () => {
   const { folder, env } = await fixture(false);
   const lock = await takeFolderLock(folder, {
     pid: process.pid,
@@ -216,25 +216,10 @@ test('an HTML backup response exits with the fixed log message and no parser mes
       API,
       env,
     );
-    expect({
-      status: result.status,
-      stdout: result.stdout,
-      records: result.stderr
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line)),
-    }).toEqual({
+    expect(result).toEqual({
       status: 1,
       stdout: '',
-      records: [
-        {
-          time: expect.any(String),
-          level: 'error',
-          errorClass: 'SyntaxError',
-          stack: expect.any(String),
-          msg: 'local server failed',
-        },
-      ],
+      stderr: 'Backup or restore failed (SyntaxError).\n',
     });
   } finally {
     await listener.stop(true);

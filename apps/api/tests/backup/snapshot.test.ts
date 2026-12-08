@@ -2,6 +2,7 @@
 
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
+import { createWriteStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -258,9 +259,10 @@ test.each([
     version: 'test',
     fs: {
       ...fs,
-      copyFile: async (...args) => {
-        if (++copies === 3) throw cause;
-        await fs.copyFile(...args);
+      createWriteStream: (...args) => {
+        const stream = createWriteStream(...args);
+        if (++copies === 3) stream.destroy(cause);
+        return stream;
       },
     },
   });
@@ -285,8 +287,10 @@ test('a backup directory that is a file gives the destination refusal', async ()
 
 test.each([
   'SQLITE_FULL',
+  'SQLITE_CORRUPT',
+  'SQLITE_BUSY',
   'SQLITE_IOERR_WRITE',
-])('VACUUM %s preserves the correct typed storage refusal', async (code) => {
+])('VACUUM %s distinguishes a full destination disk from unexpected database errors', async (code) => {
   const { folder, directory, store } = await fixture();
   const cause = Object.assign(new Error('vacuum failed'), { code });
   const db: SqlDatabase = {
@@ -308,13 +312,15 @@ test.each([
     },
   };
   const backups = createBackups({ folder, directory, db, store, now: () => NOW, version: 'test' });
-  await expect(backups.take()).rejects.toEqual(
-    code === 'SQLITE_FULL'
-      ? new StoreFullError(
-          `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
-          { cause },
-        )
-      : new BackupFailedError(directory, { cause }),
-  );
+  if (code === 'SQLITE_FULL') {
+    const error = await backups.take().catch((error: unknown) => error);
+    expect(error).toEqual(
+      new StoreFullError(
+        `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+        { cause },
+      ),
+    );
+    expect(error).toHaveProperty('cause', cause);
+  } else await expect(backups.take()).rejects.toEqual(cause);
   expect(await fs.readdir(directory)).toEqual([]);
 });

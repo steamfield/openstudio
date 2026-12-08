@@ -41,9 +41,9 @@ test('theme writes started during a held backup land after the snapshot copy', a
         await fs.rename(source, target);
         copying = false;
       },
-      copyFile: async (source, target, mode) => {
-        await fs.copyFile(source, target, mode);
-        if (String(source) === join(folder, 'themes/herald.theme.json')) {
+      chmod: async (target, mode) => {
+        await fs.chmod(target, mode);
+        if (String(target).endsWith('/themes/herald.theme.json')) {
           entered.resolve();
           await finish.promise;
         }

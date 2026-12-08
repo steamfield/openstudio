@@ -5,7 +5,7 @@ import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../../src/app';
-import { createBackups } from '../../src/backup';
+import { type BackupFs, createBackups } from '../../src/backup';
 import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
 import { Backup } from '../../src/schemas/system';
@@ -53,7 +53,7 @@ afterEach(() => {
 /** Builds the real route with accounts sessions and a disk snapshot destination.
  * @throws Setup, store and database errors when preparing the fixture fails.
  */
-async function server(setup = true, copyError?: Error) {
+async function server(setup = true, backupFs: BackupFs = fs) {
   const context = await fixture();
   const deps = accountsDeps();
   databases.push(deps.db);
@@ -64,15 +64,9 @@ async function server(setup = true, copyError?: Error) {
     db: deps.db,
     now: () => NOW,
     version: 'test',
-    fs: copyError
-      ? {
-          ...fs,
-          copyFile: async () => {
-            throw copyError;
-          },
-        }
-      : fs,
+    fs: backupFs,
   });
+  const records: Record<string, unknown>[] = [];
   const app = createApp({
     mode: 'accounts',
     accounts: deps,
@@ -82,7 +76,11 @@ async function server(setup = true, copyError?: Error) {
     token: '',
     version: 'test',
     assets: { embedded: new Map() },
-    logger: createLogger('silent'),
+    logger: createLogger('error', {
+      write: (line) => {
+        records.push(JSON.parse(line));
+      },
+    }),
     operations: {
       backups,
       backupDirectory: context.directory,
@@ -100,7 +98,7 @@ async function server(setup = true, copyError?: Error) {
         ...Object.fromEntries(new Headers(init.headers)),
       },
     });
-  return { ...context, app, deps, request };
+  return { ...context, app, deps, request, records };
 }
 
 /** Checks the entire typed error envelope.
@@ -284,10 +282,12 @@ test.each([
   'ENOSPC',
   'EACCES',
 ])('route maps snapshot %s to its complete storage envelope', async (code) => {
-  const { request, deps, directory } = await server(
-    true,
-    Object.assign(new Error('copy failed'), { code }),
-  );
+  const { request, deps, directory, records } = await server(true, {
+    ...fs,
+    writeFile: async () => {
+      throw Object.assign(new Error('private destination'), { code });
+    },
+  });
   const response = await request(undefined, {
     method: 'POST',
     headers: { authorization: `Bearer ${deps.backupKey}` },
@@ -306,4 +306,50 @@ test.each([
       'backup_failed',
       `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.`,
     );
+  expect(records).toEqual(
+    code === 'EACCES'
+      ? [
+          {
+            time: expect.any(String),
+            level: 'error',
+            msg: 'unhandled error',
+            requestId: 'backup-test',
+            errorClass: 'BackupFailedError',
+            causeClass: 'Error',
+            causeCode: code,
+            stack: expect.any(String),
+          },
+        ]
+      : [],
+  );
+});
+
+test('source read failures return the internal sentence and a diagnostic record', async () => {
+  const { request, deps, directory, records, folder } = await server();
+  const source = join(folder, '.openstudio/.gitignore');
+  const mode = (await fs.lstat(source)).mode;
+  await fs.chmod(source, 0);
+  try {
+    await refusal(
+      await request(undefined, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${deps.backupKey}` },
+      }),
+      500,
+      'internal',
+      'Internal server error.',
+    );
+    expect(records).toEqual([
+      {
+        time: expect.any(String),
+        level: 'error',
+        msg: 'unhandled error',
+        requestId: 'backup-test',
+        errorClass: 'Error',
+      },
+    ]);
+    expect(await fs.readdir(directory)).toEqual([]);
+  } finally {
+    await fs.chmod(source, mode);
+  }
 });

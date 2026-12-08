@@ -52,7 +52,7 @@ It lists the process using that port, or exits with no rows when the port is fre
 
 ## Backup and restore
 
-Paths in these messages appear as `${directory}`, `${folder}`, `${snapshot}` or `${key.url}` below; the server prints the actual path or URL.
+Paths and hosts in these messages appear as `${directory}`, `${folder}`, `${snapshot}`, `${key.url}` or `${host}` below; the server prints the actual path, URL or host.
 
 | Symptom | Fix |
 | --- | --- |
@@ -64,6 +64,7 @@ Paths in these messages appear as `${directory}`, `${folder}`, `${snapshot}` or 
 | `Choose a chart folder. ${folder} is not a folder.` | Choose a directory. |
 | `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.` | Stop the server and retry. |
 | `Could not reach the server using ${folder} at ${key.url}. Check that it is running, or stop it and run openstudio backup again.` | Check the server or stop it and retry. |
+| `The server using ${folder} runs on another host (${host}). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data` | A running accounts container backs up with `docker compose exec openstudio bun /app/main.js backup /data`. In other modes, stop the container first and use a one-off container; see [Docker](/docs/self-hosting/docker/). |
 | `A backup is already running. Wait for it to finish.` | Wait and retry. |
 | `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.` | Check the destination and its permissions. |
 | `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.` | Free space or choose another disk. |

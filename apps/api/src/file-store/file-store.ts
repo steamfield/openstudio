@@ -713,7 +713,8 @@ class DiskStore implements FileStore {
     });
     const drain = previous.then(async () => {
       await Promise.allSettled(pending);
-      await this.indexWrite;
+      const [write] = await Promise.allSettled([this.indexWrite]);
+      if (write.status === 'rejected') await this.persist();
     });
     this.drains.push(drain);
     try {
