@@ -409,3 +409,5 @@ Depends on: phase 4, phase 7, phase 8
 - 2026-12-08: phase 1 review (opus): 2 block, 3 follow-up. Fixed at landing: Better Auth runs with `transaction: false` through Kysely's `SqliteDialect` over our handle, because its `bun:sqlite` path held BEGIN across awaits on the connection our synchronous `inTransaction` shares (accepted cost: a failure between Better Auth's user and account inserts can leave a user with no password row; an admin removes and re-invites); presence `open` events reach only the tab owner's streams. Moved to phase 2: `codeForStatus` by explicit list (scaffold), enveloped 403s logged, two-member events stream test, member-scope envelope cases through `createApp` (lane a). Decided for phase 5: attribution stores ids and reads names on answer, instead of `renameMember` calling `accessChanged` (which phase 2 wires to closing event streams).
 
 ## Follow-ups
+
+- Sign-out and session expiry don't close that session's events stream; it ends when the tab disconnects (lane 2/a review). The registry already receives `sessionId`, so a `closeSession` called from `Sessions.signOut`'s caller would close it.
