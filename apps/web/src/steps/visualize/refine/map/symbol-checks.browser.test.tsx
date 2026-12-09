@@ -73,16 +73,32 @@ test('Rows with no Lat say which rows are not drawn, and Go to Data opens the ta
   await goesToData(studio);
 });
 
-test('Lat read as text blocks the map with the blocking sentence and reads Not placed', async () => {
+test('Text in Lat blocks with its rows, never moves the symbols to region centers, and Go to Data opens the table', async () => {
+  const studio = await openTable({ textLat: [1, 4, 8, 20] });
+  await expectNotices(studio, [
+    'Lat has text where a number belongs in 4 rows: rows 2, 5, 9 and 1 more.Fix those cells in Data to place the symbols.Go to Data',
+  ]);
+  await expectHead(studio, 'SymbolsBy coordinates');
+  const sizeBy = symbolsBody(studio).getByRole('button', { name: /Size by$/ });
+  await sizeBy.click();
+  expect(
+    studio
+      .getByRole('listbox')
+      .getByRole('option')
+      .elements()
+      .map((option) => option.textContent),
+  ).toEqual(['One size', 'Visits']);
+  await studio.userEvent.keyboard('{Escape}');
+  await goesToData(studio);
+});
+
+test('Lat read as text with every cell a number still places every symbol', async () => {
   const studio = await openTable(
     {},
     { name: 'data.setColumnType', input: { column: 'Lat', type: 'text' } },
   );
-  await expectNotices(studio, [
-    'No row has a number in both Lat and Lon, so no symbol is drawn.Fill them in, or choose the columns to place symbols by.Go to Data',
-  ]);
-  await expectHead(studio, 'SymbolsNot placed');
-  await goesToData(studio);
+  await expectNotices(studio, []);
+  await expectHead(studio, 'SymbolsBy coordinates');
 });
 
 test('Coordinates off the map name their rows and the ranges', async () => {

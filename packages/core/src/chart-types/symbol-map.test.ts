@@ -166,19 +166,30 @@ describe('chartType.choose with symbolMap', () => {
     expect(project.sourceKey).toBe('_rowId');
   });
 
-  it('places symbols on regions when the latitude or longitude is text or only one is there', () => {
-    const textCoordinates = pastedTable(
-      CITY_VISITS.map((row) => ({ ...row, Lat: `${row.Lat} N`, Lon: `${row.Lon} W` })),
+  it('places symbols by Lat and Lon even when a cell makes one text, and never sizes them by a coordinate', () => {
+    const oneTextCell = pastedTable(
+      CITY_VISITS.map((row, index) => (index === 0 ? { ...row, Lat: 'abc' } : row)),
     );
+    const points = pointsOf(
+      applied(run(oneTextCell, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES)).project,
+    );
+    expect([points.latitude, points.longitude, points.feature, points.size]).toEqual([
+      { field: 'Lat', type: 'quantitative' },
+      { field: 'Lon', type: 'quantitative' },
+      undefined,
+      { field: 'Visits', type: 'quantitative' },
+    ]);
+  });
+
+  it('places symbols on regions when only one coordinate is there, and never sizes them by it', () => {
     const oneCoordinate = pastedTable(CITY_VISITS.map(({ Lon: _lon, ...row }) => row));
-    for (const table of [textCoordinates, oneCoordinate]) {
-      const { project } = applied(run(table, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES));
-      const points = pointsOf(project);
-      expect(points.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
-      expect(points.longitude).toBeUndefined();
-      expect(points.latitude).toBeUndefined();
-      expect(project.geography?.match).toEqual({ columns: ['City'] });
-    }
+    const { project } = applied(run(oneCoordinate, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES));
+    const points = pointsOf(project);
+    expect(points.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
+    expect(points.longitude).toBeUndefined();
+    expect(points.latitude).toBeUndefined();
+    expect(points.size).toEqual({ field: 'Visits', type: 'quantitative' });
+    expect(project.geography?.match).toEqual({ columns: ['City'] });
   });
 
   it('names each symbol by the first text column only when every row has its own name', () => {

@@ -192,3 +192,27 @@ test('A table of Y and X asks for the coordinate columns, then counts the rows i
     .element(panel.getByRole('button', { name: /^(.*\s)?Longitude$/ }))
     .toHaveTextContent('X');
 });
+
+test('Text in Lat blocks the picker with its rows and Go to Data, and never offers region centers', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openPickerFor(studio, cityTable({ textLat: [0] }));
+  const notice = picker(studio).getByRole('status').filter({ hasText: 'has text where' });
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'Lat has text where a number belongs in 1 row: row 1. Fix those cells in Data to place the symbols.Go to Data',
+    );
+  await expect
+    .element(picker(studio).getByText('Fix the coordinates in Data first.', { exact: true }))
+    .toBeVisible();
+  await expect.element(picker(studio).getByRole('button', { name: /^Use / })).toBeDisabled();
+  await notice.getByRole('button', { name: 'Go to Data', exact: true }).click();
+  await expect.element(picker(studio)).not.toBeInTheDocument();
+  await expect
+    .element(
+      studio
+        .getByRole('navigation', { name: 'Steps', exact: true })
+        .getByRole('link', { name: 'Data', exact: true }),
+    )
+    .toHaveAttribute('aria-current', 'step');
+});

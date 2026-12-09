@@ -57,6 +57,7 @@ const PICKER_CHECKS: readonly MapDataIssue['code'][] = [
   'no-place-column',
   'other-geography',
   'places-in-headers',
+  'coordinates-text',
 ];
 
 /**
@@ -140,6 +141,8 @@ export function pickerChecks(
       PICKER_CHECKS.includes(code) && !(code === 'no-place-column' && codes.has('other-geography')),
   );
   if (codes.has('places-in-headers')) return { shown, blocked: 'Stack the place columns first.' };
+  if (codes.has('coordinates-text'))
+    return { shown, blocked: 'Fix the coordinates in Data first.' };
   if (codes.has('other-geography'))
     return { shown, blocked: matched ? undefined : `No place matches ${chosen.name}.` };
   if (codes.has('no-place-column')) return { shown, blocked: 'Choose the place column first.' };

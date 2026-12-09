@@ -8,7 +8,11 @@
 import type { EncodingChannel, GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { CompositionError, visibleFields } from '../composition';
 import { fieldType } from '../document';
-import { coordinateColumns, NO_COORDINATES } from '../geography/data-checks/coordinate-checks';
+import {
+  coordinateColumns,
+  isCoordinateName,
+  NO_COORDINATES,
+} from '../geography/data-checks/coordinate-checks';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { namesEveryRow } from '../geography/predicates';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
@@ -54,9 +58,14 @@ export function numericCoordinates(columns: readonly SymbolColumn[]): Coordinate
   return found && numeric(found.latitude) && numeric(found.longitude) ? found : undefined;
 }
 
-/** The first number column not in `taken`, which sizes the symbols, or undefined for one size. */
+/**
+ * The first number column not in `taken` and not named as a coordinate, which sizes the symbols,
+ * or undefined for one size.
+ */
 export function sizeColumn(columns: readonly SymbolColumn[], taken: readonly string[]) {
-  return columns.find(({ field, numeric }) => numeric && !taken.includes(field))?.field;
+  return columns.find(
+    ({ field, numeric }) => numeric && !taken.includes(field) && !isCoordinateName(field),
+  )?.field;
 }
 
 /**
@@ -152,7 +161,7 @@ function carriedSettings(spec: SupportedSpec): Partial<GeoMapSpec> {
 
 /**
  * The symbol map over `spec`'s rows and the loaded set: by the `chosen` coordinate columns, else
- * by number columns named for them, else on the regions the place column matches.
+ * by the columns named for them (number or not), else on the regions the place column matches.
  * @throws {CompositionError} When the spec has no rows, or neither coordinates nor a text column.
  */
 function symbolMapSpec(
@@ -162,7 +171,9 @@ function symbolMapSpec(
 ): GeoMapSpec {
   if (!spec.data.length) throw new CompositionError(NO_ROWS);
   const columns = symbolColumns(spec);
-  const coordinates = chosen ?? numericCoordinates(columns);
+  // Columns named for coordinates place the symbols even when a stray cell made one text: the
+  // checks block on that text, and the map never moves to region centers without saying so.
+  const coordinates = chosen ?? coordinateColumns(columns.map(({ field }) => field));
   if (!coordinates && !columns.some(({ numeric }) => !numeric))
     throw new CompositionError(NO_COORDINATES);
   const taken = coordinates

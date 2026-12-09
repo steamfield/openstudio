@@ -4,8 +4,7 @@
  * holding the most rows, the smaller one on a tie). The extents are boxes around each set's land,
  * not its outlines, so the picker can count without loading any boundaries. Pure.
  */
-import type { SymbolColumn } from '@openstudio/core/chart-types/symbol-map';
-import { type Coordinates, numericCoordinates } from '@openstudio/core/chart-types/symbol-map';
+import type { Coordinates } from '@openstudio/core/chart-types/symbol-map';
 import type { FieldTypes } from '@openstudio/core/geography/data-checks';
 import { coordinateGuess } from '@openstudio/core/geography/data-checks/coordinate-checks';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
@@ -59,19 +58,19 @@ function inside(boxes: readonly Box[], latitude: number, longitude: number): boo
   );
 }
 
-/** The coordinate columns a symbol map would be placed by, from the columns' types. */
+/**
+ * The coordinate columns a symbol map would be placed by: the ones named for them, as the build
+ * places by, even when a stray cell made one text (the `coordinates-text` check then blocks).
+ */
 export function tableCoordinates(fields: FieldTypes): Coordinates | undefined {
-  const columns: SymbolColumn[] = Object.entries(fields).map(([field, type]) => ({
-    field,
-    numeric: type === 'number',
-  }));
-  return numericCoordinates(columns);
+  return coordinateGuess(Object.keys(fields)).pair;
 }
 
 /**
  * Whether the picker asks which columns hold the coordinates, and what it offers: it asks when the
  * table has two number columns or more and their names give no latitude and longitude, or give
- * two of either ("Lat" and "Latitude"). `guess` is the pair the names give, if any, which the
+ * two of either ("Lat" and "Latitude"). A pair named plainly among all the columns asks nothing,
+ * even when a stray cell made one of them text. `guess` is the pair the names give, if any, which the
  * selects start from when the names are ambiguous.
  */
 export function coordinateQuestion(fields: FieldTypes): {
@@ -82,6 +81,9 @@ export function coordinateQuestion(fields: FieldTypes): {
   const columns = Object.entries(fields)
     .filter(([, type]) => type === 'number')
     .map(([field]) => field);
+  // A pair named in any column, number or text, is the one the build places by: no question.
+  const named = coordinateGuess(Object.keys(fields));
+  if (named.pair && !named.ambiguous) return { ask: false, columns, guess: named.pair };
   const { pair, ambiguous } = coordinateGuess(columns);
   return { ask: columns.length >= 2 && (!pair || ambiguous), columns, guess: pair };
 }

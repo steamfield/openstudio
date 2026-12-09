@@ -1,6 +1,7 @@
 /**
- * The data checks for a symbol map placed by latitude and longitude: no coordinate columns, rows
- * with a blank coordinate, coordinates off the map, and latitude and longitude swapped. The checks
+ * The data checks for a symbol map placed by latitude and longitude: no coordinate columns, text
+ * in a coordinate column, rows with a blank coordinate, coordinates off the map, and latitude and
+ * longitude swapped. The checks
  * read the columns the map places its symbols by; before there is a map they are guessed by name.
  * Also which rows a symbol map can draw, so the map and the checks agree.
  */
@@ -15,6 +16,29 @@ const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
 /** Five row numbers keep the sentence under its length ceiling even at 20,000 rows. */
 const LISTED_ROWS = 5;
+/** The rows with text in a coordinate column are listed by their first three. */
+const LISTED_TEXT_ROWS = 3;
+
+/** True when `field`'s header names a latitude or a longitude ("Lat", "Longitude"). */
+export function isCoordinateName(field: string): boolean {
+  return LATITUDE_NAME.test(field.trim()) || LONGITUDE_NAME.test(field.trim());
+}
+
+/**
+ * A coordinate cell as a number: a number, or text that is one ("39.96" in a column a stray word
+ * made text). Undefined for a blank cell or other text.
+ */
+function coordinateIn(value: unknown): number | undefined {
+  const direct = numberIn(value);
+  if (direct !== undefined || typeof value !== 'string' || value.trim() === '') return direct;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** True when a cell holds text that is not a number, as opposed to a number or a blank. */
+function isTextCell(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== '' && coordinateIn(value) === undefined;
+}
 
 /** The latitude and longitude columns a symbol map is placed by. */
 type CoordinatePair = NonNullable<CheckContext['coordinates']>;
@@ -46,8 +70,8 @@ export function coordinateGuess(columns: readonly string[]): {
 /** Each row's latitude and longitude when both are numbers, with its 1-based row number. */
 function pairsOf(rows: readonly DataRow[], coordinates: CoordinatePair) {
   return rows.flatMap((row, position) => {
-    const latitude = numberIn(row[coordinates.latitude]);
-    const longitude = numberIn(row[coordinates.longitude]);
+    const latitude = coordinateIn(row[coordinates.latitude]);
+    const longitude = coordinateIn(row[coordinates.longitude]);
     if (latitude === undefined || longitude === undefined) return [];
     return [{ row: position + 1, latitude, longitude }];
   });
@@ -82,9 +106,9 @@ export function placedRows(rows: readonly DataRow[], coordinates: CoordinatePair
 }
 
 /** The listed row numbers, the first few and a count of the rest: "3", "3 and 7", "1, 2 and 9 more". */
-function rowList(rows: number[]): string {
-  const rest = rows.length - LISTED_ROWS;
-  if (rest > 0) return `${rows.slice(0, LISTED_ROWS).join(', ')} and ${groupedCount(rest)} more`;
+function rowList(rows: number[], listed = LISTED_ROWS): string {
+  const rest = rows.length - listed;
+  if (rest > 0) return `${rows.slice(0, listed).join(', ')} and ${groupedCount(rest)} more`;
   const last = rows.at(-1);
   return rows.length > 1 ? `${rows.slice(0, -1).join(', ')} and ${last}` : String(last);
 }
@@ -112,6 +136,36 @@ export const noCoordinates: Check = ({ input, coordinates, placeColumns }) => {
   };
 };
 
+/** The 1-based numbers of the rows with text in either coordinate column. */
+function textRows(rows: readonly DataRow[], { latitude, longitude }: CoordinatePair): number[] {
+  return rows.flatMap((row, position) =>
+    isTextCell(row[latitude]) || isTextCell(row[longitude]) ? [position + 1] : [],
+  );
+}
+
+/**
+ * `coordinates-text`: cells in a coordinate column that are text, not numbers. The column is then
+ * read as text and those rows cannot be placed, so it blocks, naming the columns, the count and
+ * the first rows, with the way to Data.
+ */
+export const coordinatesText: Check = ({ input, geography, placedByRegions, coordinates }) => {
+  if (!geography || placedByRegions || !coordinates) return undefined;
+  const rows = textRows(input.rows, coordinates);
+  if (rows.length === 0) return undefined;
+  const columns = [coordinates.latitude, coordinates.longitude].filter((column) =>
+    input.rows.some((row) => isTextCell(row[column])),
+  );
+  const named = columns.length === 2 ? `${columns[0]} and ${columns[1]} have` : `${columns[0]} has`;
+  const noun = rows.length === 1 ? 'row' : 'rows';
+  return {
+    code: 'coordinates-text',
+    severity: 'blocks',
+    message: `${named} text where a number belongs in ${counted(rows.length, 'row')}: ${noun} ${rowList(rows, LISTED_TEXT_ROWS)}. Fix those cells in Data to place the symbols.`,
+    columns,
+    fixes: [{ kind: 'go-to-data', column: columns[0] }],
+  };
+};
+
 /**
  * The coordinate columns a set of rows leaves blank, as the sentence names them: the latitude, the
  * longitude, or both joined by "or" when some rows miss one and some the other.
@@ -120,21 +174,24 @@ function blankColumns(
   { latitude, longitude }: { latitude: string; longitude: string },
   rows: readonly DataRow[],
 ): string {
-  const noLatitude = rows.some((row) => numberIn(row[latitude]) === undefined);
-  const noLongitude = rows.some((row) => numberIn(row[longitude]) === undefined);
+  const noLatitude = rows.some((row) => coordinateIn(row[latitude]) === undefined);
+  const noLongitude = rows.some((row) => coordinateIn(row[longitude]) === undefined);
   if (noLatitude && noLongitude) return `${latitude} or ${longitude}`;
   return noLatitude ? latitude : longitude;
 }
 
 /**
  * `coordinates-missing`: rows without a number in both coordinate columns, which OpenChart cannot
- * place and leaves off the map. It warns with the rows named, and blocks when no row is left.
+ * place and leaves off the map. It warns with the rows named, and blocks when no row is left. Rows
+ * with text in a coordinate are `coordinates-text`'s, so they are not named again here.
  */
 export const coordinatesMissing: Check = (context) => {
   const { input, geography, placedByRegions, coordinates } = context;
   if (!geography || placedByRegions || !coordinates) return undefined;
   const placed = new Set(coordinatePairs(context).map(({ row }) => row));
-  const blank = input.rows.filter((_, position) => !placed.has(position + 1));
+  const withText = new Set(textRows(input.rows, coordinates));
+  const unplaced = (position: number) => !placed.has(position + 1) && !withText.has(position + 1);
+  const blank = input.rows.filter((_, position) => unplaced(position));
   if (blank.length === 0) return undefined;
   const columns = [coordinates.latitude, coordinates.longitude];
   const missing = blankColumns(coordinates, blank);
@@ -147,9 +204,7 @@ export const coordinatesMissing: Check = (context) => {
       fixes: [{ kind: 'go-to-data' }, { kind: 'choose-columns' }],
     };
   }
-  const rows = input.rows.flatMap((_, position) =>
-    placed.has(position + 1) ? [] : [position + 1],
-  );
+  const rows = input.rows.flatMap((_, position) => (unplaced(position) ? [position + 1] : []));
   const [count, noun] = rowsHave(rows);
   return {
     code: 'coordinates-missing',

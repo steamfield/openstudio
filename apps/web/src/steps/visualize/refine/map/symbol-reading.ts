@@ -5,6 +5,7 @@
  */
 import type { GeoMapPointShape, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { symbolColumns } from '@openstudio/core/chart-types/symbol-map';
+import { isCoordinateName } from '@openstudio/core/geography/data-checks/coordinate-checks';
 import { pointsOnRegions } from '@openstudio/core/geography/predicates';
 import { SYMBOL_SHAPES } from '@openstudio/core/operations/map-symbols-input';
 import type { SelectOption } from '../../../../ui';
@@ -74,25 +75,32 @@ export function readSymbols(map: GeoMapSpec): SymbolReading {
 }
 
 /**
- * The columns Size by lists: the number columns but the two that place the symbols, and the
- * current size column even when it is now read as text, so the select still shows what it names.
+ * True for a column that places the symbols or is named as a coordinate ("Lat", "Longitude"),
+ * which never sizes or colors them, even on a map placed at region centers.
+ */
+function isPlacing(field: string, reading: SymbolReading): boolean {
+  return field === reading.latitude || field === reading.longitude || isCoordinateName(field);
+}
+
+/**
+ * The columns Size by lists: the number columns but the coordinates, and the current size column
+ * even when it is now read as text, so the select still shows what it names.
  */
 export function sizeOptions(map: GeoMapSpec, reading: SymbolReading) {
-  const placing = [reading.latitude, reading.longitude];
   const names = symbolColumns(map)
     .filter(
-      ({ field, numeric }) => (numeric && !placing.includes(field)) || field === reading.sizeField,
+      ({ field, numeric }) =>
+        (numeric && !isPlacing(field, reading)) || field === reading.sizeField,
     )
     .map(({ field }) => field);
   return fieldOptions(map.data, map.fields, names);
 }
 
-/** The columns Color by lists: every column the symbols can read but the two that place them. */
+/** The columns Color by lists: every column the symbols can read but the coordinates. */
 export function colorOptions(map: GeoMapSpec, reading: SymbolReading) {
-  const placing = [reading.latitude, reading.longitude];
   const names = symbolColumns(map)
     .map(({ field }) => field)
-    .filter((field) => !placing.includes(field));
+    .filter((field) => !isPlacing(field, reading) || field === reading.colorField);
   return fieldOptions(map.data, map.fields, names);
 }
 

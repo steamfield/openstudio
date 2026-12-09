@@ -12,6 +12,7 @@ import {
   coordinatesMissing,
   coordinatesOutOfRange,
   coordinatesSwapped,
+  coordinatesText,
   noCoordinates,
 } from './data-checks/coordinate-checks';
 import {
@@ -42,6 +43,7 @@ export type MapDataIssueCode =
   | 'value-is-text'
   | 'no-value-column'
   | 'no-coordinates'
+  | 'coordinates-text'
   | 'coordinates-missing'
   | 'coordinates-out-of-range'
   | 'coordinates-swapped'
@@ -151,6 +153,7 @@ const CHECKS: readonly Check[] = [
   valueIsText,
   noValueColumn,
   noCoordinates,
+  coordinatesText,
   coordinatesMissing,
   coordinatesOutOfRange,
   coordinatesSwapped,

@@ -259,6 +259,41 @@ describe('mapDataChecks regressions', () => {
     ]);
   });
 
+  it('text in a coordinate column blocks the map, naming the column, the count and the first rows', () => {
+    const issues = mapDataChecks({
+      rows: stores({ 2: { Lat: 'abc' }, 4: { Lat: '41.9 N' }, 6: { Lat: 'n/a' }, 8: { Lat: '?' } }),
+      fields: { ...storeFields, Lat: 'text' },
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'coordinates-text',
+        severity: 'blocks',
+        message:
+          'Lat has text where a number belongs in 4 rows: rows 2, 4, 6 and 1 more. Fix those cells in Data to place the symbols.',
+        columns: ['Lat'],
+        fixes: [{ kind: 'go-to-data', column: 'Lat' }],
+      },
+    ]);
+  });
+
+  it('text in both coordinate columns names both, and a blank row is still named as not drawn', () => {
+    const issues = mapDataChecks({
+      rows: stores({ 1: { Lon: 'west' }, 3: { Lat: 'abc' }, 5: { Lat: null } }),
+      fields: { ...storeFields, Lat: 'text', Lon: 'text' },
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'coordinates-text',
+        'Lat and Lon have text where a number belongs in 2 rows: rows 1 and 3. Fix those cells in Data to place the symbols.',
+      ],
+      ['coordinates-missing', '1 row has no Lat and is not drawn: row 5.'],
+    ]);
+  });
+
   it('a symbol map placed on regions does not check its blank coordinates', () => {
     const issues = mapDataChecks({
       rows: [

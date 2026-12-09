@@ -28,6 +28,7 @@ const SWAP_CONTROL = 'swap';
 const SYMBOL_CODES: readonly MapDataIssue['code'][] = [
   'value-is-text',
   'no-coordinates',
+  'coordinates-text',
   'coordinates-missing',
   'coordinates-out-of-range',
   'coordinates-swapped',
