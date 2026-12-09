@@ -1,6 +1,8 @@
 import { NOTES_ID, NOTES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { AXES_ID, AXES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { TABLES_ID, TABLES_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { MAPS_ID, MAPS_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
+import { seedMapsChapter } from './docs-demo-maps';
 import { EMBED_ID, EMBED_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { EXPORT_ID, EXPORT_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
 import { ASK_ID, ASK_SCRIPT } from '../../apps/site/src/test/docs-demo-scripts';
@@ -169,6 +171,20 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
       if (chapter.checkpoint.ui?.reading === 'closed') {
         await page.getByRole('button', { name: /^Table columns & reading/ }).click();
       }
+    },
+  },
+  {
+    id: MAPS_ID,
+    script: MAPS_SCRIPT,
+    pasted: {},
+    startModule: 'docs-demos/make-the-chart/maps/maps-project',
+    seed: seedMapsChapter,
+    perform: async (page, step, locator) => {
+      if (step.kind !== 'scrollWithin') return false;
+      // The editor's Refine tabpanel scrolls in the inspector's pane, not in itself.
+      await expect(targetLocator(page, step.container)).toBeVisible();
+      await locator.scrollIntoViewIfNeeded();
+      return true;
     },
   },
   {

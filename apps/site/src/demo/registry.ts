@@ -132,6 +132,12 @@ export const demoEntries: readonly DemoEntry[] = [
     meta: async () => (await import('../docs-demos/make-the-chart/tables/tables-script')).meta,
   },
   {
+    id: 'docs/make-the-chart/maps',
+    kind: 'walkthrough',
+    island: 'MakeAMap',
+    meta: async () => (await import('../docs-demos/make-the-chart/maps/maps-script')).meta,
+  },
+  {
     id: 'docs/make-the-chart/highlight-and-color',
     kind: 'walkthrough',
     island: 'HighlightAndColor',
