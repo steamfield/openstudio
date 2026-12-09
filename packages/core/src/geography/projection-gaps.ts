@@ -21,15 +21,20 @@ const LEFT_OUT_BY_PROJECTION: Partial<Record<BundledGeographyId, readonly string
 };
 
 /**
- * The regions in `geo` that the set `geography` names leaves out of its projection on purpose,
- * with their ids and names; empty for an uploaded set or a set whose projection draws every region.
+ * The ids of the regions in `geo` that the set `geography` names leaves out of its projection on
+ * purpose; empty for an uploaded set or a set whose projection draws every region. Read from ids
+ * alone, since a set's display names and the engine's names can differ.
  */
 export function regionsLeftOutOnPurpose(
   geography: GeographyRef | undefined,
   geo: LoadedGeography['geo'],
-): readonly { id: string; name: string }[] {
+): ReadonlySet<string> {
   const source = geography?.source;
   const codes = source?.kind === 'bundled' ? LEFT_OUT_BY_PROJECTION[source.id] : undefined;
-  if (!codes) return [];
-  return featureIndex(geo).features.filter(({ id }) => codes.some((code) => id.startsWith(code)));
+  if (!codes) return new Set();
+  return new Set(
+    featureIndex(geo)
+      .features.map(({ id }) => id)
+      .filter((id) => codes.some((code) => id.startsWith(code))),
+  );
 }

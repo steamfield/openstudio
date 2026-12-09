@@ -84,12 +84,14 @@ function unplacedSymbols(map: GeoMapSpec, geography: GeographyRef | undefined): 
   ];
 }
 
-/** The names a `NULL_PROJECTION` warning lists, or undefined when it carries none. */
-function droppedNames(warning: MapWarning): string[] | undefined {
-  const names = warning.context?.features;
-  return Array.isArray(names) && names.every((name) => typeof name === 'string')
-    ? names
-    : undefined;
+/**
+ * How many features a `NULL_PROJECTION` warning says were dropped, or undefined when it carries no
+ * list. OpenChart lists them by its own reading of each feature's name, never by id, so only the
+ * count is compared.
+ */
+function droppedCount(warning: MapWarning): number | undefined {
+  const dropped = warning.context?.features;
+  return Array.isArray(dropped) ? dropped.length : undefined;
 }
 
 /** The ids of the regions no row is joined to, read from the map's key column. */
@@ -104,8 +106,9 @@ function regionsWithoutRows(map: GeoMapSpec): string[] {
 
 /**
  * True when `warning` is only about regions the set's projection leaves out on purpose: a
- * `NULL_PROJECTION` that drops only those, or an `UNMATCHED_FEATURES` whose regions without rows
- * are only those (they are never drawn, so no neutral fill shows).
+ * `NULL_PROJECTION` that drops no more features than the set has such regions, or an
+ * `UNMATCHED_FEATURES` whose regions without rows are all such regions (they are never drawn, so
+ * no neutral fill shows). A larger drop means some other region failed to project, so it shows.
  */
 function projectsAsDesigned(
   warning: MapWarning,
@@ -113,16 +116,13 @@ function projectsAsDesigned(
   geography: GeographyRef | undefined,
 ): boolean {
   const leftOut = regionsLeftOutOnPurpose(geography, map.geo);
-  if (leftOut.length === 0) return false;
-  // The projection warning names regions; the no-data warning is checked by id, since a county
-  // name can repeat on the mainland (San Juan).
+  if (leftOut.size === 0) return false;
   if (warning.code === 'NULL_PROJECTION') {
-    const names = new Set(leftOut.map(({ name }) => name));
-    return droppedNames(warning)?.every((name) => names.has(name)) ?? false;
+    const dropped = droppedCount(warning);
+    return dropped !== undefined && dropped <= leftOut.size;
   }
   if (warning.code !== 'UNMATCHED_FEATURES') return false;
-  const ids = new Set(leftOut.map(({ id }) => id));
-  return regionsWithoutRows(map).every((id) => ids.has(id));
+  return regionsWithoutRows(map).every((id) => leftOut.has(id));
 }
 
 /**
