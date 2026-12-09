@@ -390,7 +390,7 @@ describe('mapDataChecks', () => {
           code: 'coordinates-out-of-range',
           severity: 'warns',
           message:
-            '4 rows have coordinates off the map: rows 3, 4, 6, 7. Latitude must be within ±90 and Longitude within ±180.',
+            '4 rows have coordinates off the map: rows 3, 4, 6 and 7. Latitude must be within ±90 and Longitude within ±180.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'go-to-data' }],
         },
@@ -697,7 +697,7 @@ describe('mapDataChecks', () => {
           code: 'coordinates-out-of-range',
           severity: 'warns',
           message:
-            '2 rows have coordinates off the map: rows 2, 4. Latitude must be within ±90 and Longitude within ±180.',
+            '2 rows have coordinates off the map: rows 2 and 4. Latitude must be within ±90 and Longitude within ±180.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'go-to-data' }],
         },

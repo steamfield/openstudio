@@ -10,6 +10,7 @@ import { CompositionError, visibleFields } from '../composition';
 import { fieldType } from '../document';
 import { coordinateColumns, NO_COORDINATES } from '../geography/data-checks/coordinate-checks';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
+import { namesEveryRow } from '../geography/predicates';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
@@ -60,34 +61,62 @@ export function sizeColumn(columns: readonly SymbolColumn[], taken: readonly str
 
 /**
  * The column the map's rows are keyed on. OpenChart refuses a map whose rows have no key, though
- * a symbol map colors no regions, so the rows' own key serves (the table's or chart's, or the
- * map's current one); without one, the column that places the points.
+ * a symbol map colors no regions, so the rows' own identity serves (the table's or chart's key,
+ * the map's current one, or an identity column); symbols on regions with none key on `Region id`.
+ * A column that places the points is never the key: two places can share a latitude.
+ * @throws {Error} When symbols placed by coordinates have rows with no identity, which
+ * `chartType.choose` and `map.setSymbols` rule out by giving the rows one first.
  */
-function rowKey(spec: SupportedSpec, placedBy: string): EncodingChannel {
-  const keys = [rowKeyOf(spec), mapOf(spec)?.encoding.key?.field];
+function rowKey(spec: SupportedSpec, onRegions: boolean): EncodingChannel {
+  const identity = Object.keys(spec.fields ?? {}).find(
+    (field) => spec.fields?.[field]?.role === 'identity',
+  );
+  const keys = [rowKeyOf(spec), mapOf(spec)?.encoding.key?.field, identity];
   const own = keys.find((field) => field !== undefined && field !== REGION_KEY_FIELD);
-  return { field: own ?? placedBy, type: 'nominal' };
+  if (own === undefined && !onRegions)
+    throw new Error('Symbols placed by coordinates need rows with an identity to key them on.');
+  return { field: own ?? REGION_KEY_FIELD, type: 'nominal' };
+}
+
+/** Headers that name places, whole and in any case; a column under one can label symbols. */
+const PLACE_NAME_HEADERS: ReadonlySet<string> = new Set(
+  [
+    ['name', 'names'],
+    ['city', 'cities'],
+    ['town', 'towns'],
+    ['place', 'places'],
+    ['location', 'locations'],
+    ['site', 'sites'],
+    ['station', 'stations'],
+    ['venue', 'venues'],
+    ['address', 'addresses'],
+  ].flat(),
+);
+
+/** True when `field`'s header is a place-name word such as City or Stations. */
+function namesPlaces(field: string): boolean {
+  return PLACE_NAME_HEADERS.has(field.trim().toLowerCase());
 }
 
 /**
  * The channel that names each point, which OpenChart uses as the point's accessible label: the
- * first of `candidates` that is a text column holding a different value in every row, or none
- * (the label is then the row's position, which names nothing). A repeated name cannot tell two
- * points apart, so it is not used.
+ * first of the matched place columns (`placeColumns`), then the columns headed by a place-name
+ * word, that is text holding a different value in every row; or none, and points are labelled by
+ * their position. Any other column (an email, a note) never becomes a label, since a label key
+ * would put its values in every point. A repeated name cannot tell two points apart.
  */
 function nameKey(
   rows: readonly Record<string, unknown>[],
-  candidates: readonly SymbolColumn[],
+  columns: readonly SymbolColumn[],
+  placeColumns: readonly string[],
 ): EncodingChannel | undefined {
-  const unique = ({ field, numeric }: SymbolColumn) => {
-    const names = rows.map((row) => row[field]);
-    return (
-      !numeric &&
-      names.every((name) => typeof name === 'string' && name.trim() !== '') &&
-      new Set(names).size === names.length
-    );
-  };
-  const field = candidates.find(unique)?.field;
+  const candidates = [
+    ...placeColumns.flatMap((place) => columns.filter(({ field }) => field === place)),
+    ...columns.filter(({ field }) => namesPlaces(field)),
+  ];
+  const field = candidates.find(
+    ({ field, numeric }) => !numeric && namesEveryRow(rows, field),
+  )?.field;
   return field === undefined ? undefined : { field, type: 'nominal' };
 }
 
@@ -95,6 +124,7 @@ function nameKey(
  * `points` placed by `coordinates`, or on matched regions when it is undefined, with the map's
  * row key to suit, taken from `keyedLike` (the map itself, or the chart a build replaces): the
  * channels that place points are set and the other placement's are removed.
+ * @throws {Error} When placing by coordinates rows that have no identity (see `rowKey`).
  */
 export function placedSymbols(
   spec: GeoMapSpec,
@@ -109,7 +139,7 @@ export function placedSymbols(
         latitude: { field: coordinates.latitude, type: 'quantitative' as const },
       }
     : { feature: { field: REGION_KEY_FIELD, type: 'nominal' as const } };
-  const key = rowKey(keyedLike, coordinates?.latitude ?? REGION_KEY_FIELD);
+  const key = rowKey(keyedLike, coordinates === undefined);
   return { encoding: { ...spec.encoding, key }, points: { ...rest, ...placement } };
 }
 
@@ -141,9 +171,7 @@ function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapS
     geo: { ...geography.geo },
     encoding: {},
   };
-  // Place columns name the symbols on regions first; for coordinates they are numbers and skipped.
-  const names = [...columns.filter(({ field }) => taken.includes(field)), ...columns];
-  const key = nameKey(spec.data, names);
+  const key = nameKey(spec.data, columns, coordinates ? [] : taken);
   const points: GeoMapPointsLayer = {
     data: spec.data,
     ...(key ? { key } : {}),

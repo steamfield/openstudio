@@ -3,7 +3,7 @@
 import type { RefineSection } from '@openstudio/core/chart-types/types';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { refineOf } from '@openstudio/core/refine/controls';
-import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
+import { chartOf, mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorRoute } from '../../app/routes';
 
 /** An inspector section that can reveal an assistant change. */
@@ -58,7 +58,10 @@ const CHART_TYPE_FIELDS: ReadonlySet<OperationName> = new Set([
   'mark.setSmallMultiples',
 ]);
 
-/** Returns the full route and optional inspector section, or undefined for an unknown area. */
+/**
+ * Returns the full route and optional inspector section, or undefined for an unknown area. An
+ * operation a chart or map type lists in its Refine sections lands on that section.
+ */
 export function changeSection(
   operation: OperationName,
   spec: SupportedSpec,
@@ -81,8 +84,10 @@ export function changeSection(
   if (operation === 'theme.setLocale') return { ...AREA_PLACE.theme, section: 'output' };
   if (operation === 'layout.setLogo' || operation === 'layout.setWatermark')
     return { ...AREA_PLACE.layout, section: 'footer' };
-  const chart = chartOf(spec);
-  const control = chart && refineOf(chart).find(({ operations }) => operations.includes(operation));
+  // Charts and map types declare their Refine sections in core; a legacy map declares none.
+  const refined = chartOf(spec) ?? mapOf(spec);
+  const control =
+    refined && refineOf(refined).find(({ operations }) => operations.includes(operation));
   return control
     ? { route: { name: 'visualize', tab: 'refine' }, section: control.section }
     : AREA_PLACE[area];

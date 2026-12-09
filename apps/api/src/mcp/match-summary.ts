@@ -5,6 +5,7 @@
  */
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { matchRegions } from '@openstudio/core/geography/match';
+import { regionKeyMatch } from '@openstudio/core/geography/predicates';
 import type { MatchReport } from '@openstudio/core/geography/types';
 import { counted, cut, orList } from '@openstudio/core/geography/wording';
 import type { StudioProject } from '@openstudio/core/project';
@@ -84,7 +85,7 @@ export function matchLine(report: MatchReport): string {
  */
 export function matchSummary(project: StudioProject): string | undefined {
   const map = mapOf(project.spec);
-  const match = project.geography?.match;
+  const match = regionKeyMatch(project);
   if (!map || !match) return undefined;
   return matchLine(matchRegions(map.data, match, featureIndex(map.geo)).report);
 }

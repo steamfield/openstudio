@@ -91,7 +91,7 @@ export function renderReport(
     const compiled = sizes.map((size) => {
       if (chart) return chartReport(chart, size, measure);
       if (table) return tableReport(table, size, measure);
-      if (map) return mapReport(map, size, measure);
+      if (map) return mapReport(map, project.geography, size, measure);
       throw new Error('Unsupported visualization kind.');
     });
     report.sizes = compiled.map(({ report }) => report);

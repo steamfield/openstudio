@@ -1,8 +1,70 @@
 /** Refine's Geography section for a map: which set it draws ("Map of") and its place columns ("Places"). */
-import type { OperationName } from '@openstudio/core/operations/types';
+
+import { profileColumns } from '@openstudio/core/chart-types/assign';
+import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
+import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import type { JSX } from 'react';
-import { Section } from '../../../../ui';
+import { GEOGRAPHIES } from '@openstudio/geography/catalog';
+import { type JSX, useState } from 'react';
+import type { CommandDeps } from '../../../../editor/commands/commands';
+import {
+  type BoundaryRun,
+  runOperationWithBoundaries,
+} from '../../../../editor/commands/run-operation';
+import { useEditor } from '../../../../editor/EditorProvider';
+import { Button, Field, Section, Select, type SelectOption } from '../../../../ui';
+import { fromOption, toOption, withNone } from '../../../field-options';
+import { GeographyPicker } from '../../chart-type/GeographyPicker';
+import { type MapPress, useMapPress } from './match/use-map-press';
+
+/**
+ * Applies a set chosen from Change: `map.setGeography`, with `map.setMatchColumns` in the same undo
+ * step when the author picked a place column in the dialog. Choosing the set the map already draws
+ * only rematches, and is dropped when the columns are the same too.
+ */
+function changeSet(
+  deps: CommandDeps,
+  id: BundledGeographyId,
+  columns: string[] | undefined,
+  signal: AbortSignal | undefined,
+): Promise<BoundaryRun> {
+  const present = deps.getState().history.present.geography;
+  const rematch: OperationCall[] = columns
+    ? [{ name: 'map.setMatchColumns', input: { columns } }]
+    : [];
+  const current = present?.source.kind === 'bundled' ? present.source.id : undefined;
+  if (current !== id)
+    return runOperationWithBoundaries(
+      deps,
+      { name: 'map.setGeography', input: { id } },
+      { signal, alsoApply: rematch },
+    );
+  const [call] = rematch;
+  if (!call || present?.match?.columns?.join('\n') === columns?.join('\n'))
+    return Promise.resolve({ status: 'dropped' });
+  return runOperationWithBoundaries(deps, call, { signal });
+}
+
+/** A word joined by a hyphen, such as "us-atlas", which the source line never breaks. */
+const HYPHENATED = /(\S+-\S+)/u;
+
+/** "Source: {source}", with each hyphenated word kept on one line. */
+function SourceLine({ source }: { source: string }): JSX.Element {
+  return (
+    <>
+      Source:{' '}
+      {source.split(HYPHENATED).map((part, i) =>
+        HYPHENATED.test(part) ? (
+          <span key={`${i}:${part}`} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
 
 /** Props for {@link GeographySection}. */
 export interface GeographySectionProps {
@@ -12,10 +74,126 @@ export interface GeographySectionProps {
   operations: readonly OperationName[];
 }
 
+const COLUMNS_CONTROL = 'columns';
+
+/** The set a project's map names, with what the catalog says about it. */
+interface MapSet {
+  id: BundledGeographyId | undefined;
+  name: string;
+  source: string | undefined;
+  keyParts: 1 | 2;
+}
+
+/** The set `project` draws: a bundled set from the catalog, or uploaded boundaries by their name. */
+function mapSetOf(project: StudioProject): MapSet {
+  const source = project.geography?.source;
+  if (source?.kind !== 'bundled')
+    return {
+      id: undefined,
+      name: source?.name ?? 'Your boundaries',
+      source: undefined,
+      keyParts: 1,
+    };
+  const entry = GEOGRAPHIES.find(({ id }) => id === source.id);
+  return {
+    id: source.id,
+    name: BUNDLED_GEOGRAPHY_NAMES[source.id],
+    source: entry?.source,
+    keyParts: entry?.keyParts ?? 1,
+  };
+}
+
+/** The columns an author can match places by, each with its type icon. */
+function columnOptions(project: StudioProject): SelectOption<string>[] {
+  const icons = { number: 'hash', date: 'calendar-blank', text: 'text-t' } as const;
+  return profileColumns(project.spec).columns.map(({ field, type }) => ({
+    value: field,
+    label: field,
+    icon: icons[type],
+  }));
+}
+
+/** The place column selects: one for a one-part set, county then state for a two-part set. */
+function PlaceColumns({
+  project,
+  set,
+  mapPress,
+}: {
+  project: StudioProject;
+  set: MapSet;
+  mapPress: MapPress;
+}) {
+  const columns = project.geography?.match?.columns ?? [];
+  const options = columnOptions(project);
+  const refusal = mapPress.refusalFor(COLUMNS_CONTROL);
+  const matchBy = (next: string[]) =>
+    void mapPress.press(COLUMNS_CONTROL, { name: 'map.setMatchColumns', input: { columns: next } });
+  const [first = null, second] = columns;
+  if (set.keyParts === 1)
+    return (
+      <Field label="Places" error={refusal}>
+        <Select
+          label="Places"
+          options={options}
+          value={first}
+          onChange={(column) => matchBy([column])}
+        />
+      </Field>
+    );
+  return (
+    <>
+      <Field label="County">
+        <Select
+          label="County"
+          options={options}
+          value={first}
+          onChange={(county) => matchBy(second === undefined ? [county] : [county, second])}
+        />
+      </Field>
+      <Field label="State" error={refusal}>
+        <Select
+          label="State"
+          options={withNone(options, 'None')}
+          value={toOption(second)}
+          isDisabled={first === null}
+          onChange={(option) => {
+            const state = fromOption(option);
+            if (first !== null) matchBy(state === undefined ? [first] : [first, state]);
+          }}
+        />
+      </Field>
+    </>
+  );
+}
+
 /**
  * The set the map draws with Change (the geography picker, then `map.setGeography`) and the place
  * column selects (`map.setMatchColumns`): one for a one-part set, county then state for a two-part.
  */
-export function GeographySection(_props: GeographySectionProps): JSX.Element {
-  return <Section title="Geography">{null}</Section>;
+export function GeographySection({ project }: GeographySectionProps): JSX.Element {
+  const { commandDeps } = useEditor();
+  const [picking, setPicking] = useState(false);
+  const mapPress = useMapPress();
+  const set = mapSetOf(project);
+  return (
+    <Section title="Geography" meta={set.name}>
+      <Field
+        label="Map of"
+        help={set.source === undefined ? undefined : <SourceLine source={set.source} />}
+      >
+        <span className="type-body min-w-0 flex-1 truncate text-ink">{set.name}</span>
+        {set.id !== undefined && <Button onPress={() => setPicking(true)}>Change</Button>}
+      </Field>
+      <PlaceColumns project={project} set={set} mapPress={mapPress} />
+      {set.id !== undefined && (
+        <GeographyPicker
+          isOpen={picking}
+          onClose={() => setPicking(false)}
+          project={project}
+          current={set.id}
+          onChosen={(id, columns, signal) => changeSet(commandDeps, id, columns, signal)}
+        />
+      )}
+    </Section>
+  );
 }

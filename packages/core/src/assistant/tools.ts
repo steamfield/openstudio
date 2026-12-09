@@ -96,10 +96,6 @@ export function assistantTools(
  * deletes `map.setSymbols` with the Symbols section.
  */
 export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
-  'map.setGeography',
-  'map.setMatchColumns',
-  'map.assignRegion',
-  'map.ignorePlace',
   'map.setSymbols',
 ]);
 

@@ -40,10 +40,14 @@ export const refineChecks: Partial<Record<OperationName, Check[]>> = {
       scope: { role: 'radiogroup', name: 'Split by' },
       value: true,
     },
-    { role: 'textbox', name: 'Number of steps', value: '5' },
+    { role: 'textbox', name: 'Number of steps', value: '6' },
     { role: 'textbox', name: 'Midpoint', value: '0' },
   ],
-  'map.setZoom':[{ role: 'checkbox', name: 'Allow reader zoom & pan', value: true }],
+  'map.setZoom': [{ role: 'checkbox', name: 'Allow reader zoom & pan', value: true }],
+  'map.setGeography': [{ role: 'text', name: 'Source: US Census Bureau cartographic boundaries, via us-atlas', value: '' }],
+  'map.setMatchColumns': [{ role: 'button', name: 'State Places', value: 'State' }],
+  'map.assignRegion': [{ role: 'text', name: 'All 3 places matched.', value: '' }],
+  'map.ignorePlace': [{ role: 'button', name: 'Left off the map (1)', value: '' }],
   'axis.setTitle': [{ role: 'textbox', name: 'Y axis title', value: 'Revenue ($)' }],
   'axis.setShown': [
     {

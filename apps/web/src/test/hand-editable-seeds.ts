@@ -1,4 +1,10 @@
 /** Projects used by the hand-editable destination suites. */
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import {
+  type BundledGeographyId,
+  REGION_KEY_FIELD,
+  UNATTACHED_TOPOLOGY,
+} from '@openstudio/core/geography/types';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
@@ -7,7 +13,6 @@ import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { rates, ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
-import { loadGeography } from '@openstudio/geography/load';
 
 const seedTypes: Partial<
   Record<
@@ -53,27 +58,90 @@ function mapSeed(): StudioProject {
 }
 
 /**
- * A states choropleth on a diverging palette, built the way a user would: pasted rows, then the
- * real choose and palette operations over the loaded US states.
+ * Choropleth seeds as a saved file holds them, with placeholder boundaries the editor attaches on
+ * open, so each accepted example has a visible before and after: a world map of states for
+ * `map.setGeography`, states matched by their code for `map.setMatchColumns`, an unmatched
+ * "Washington DC" for `map.assignRegion`, a matched Puerto Rico for `map.ignorePlace`, and
+ * states on a diverging palette drawn continuous for `map.setColorScale`, so its steps and
+ * midpoint both change what the Color section shows.
  */
-async function choroplethSeed(): Promise<StudioProject> {
-  const states = await loadGeography('us-states');
-  const context = { now: () => 0, newId: () => 'seed', geography: () => states };
-  let project = newChartFromText('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9\nIowa,3.3\nMaine,3.8');
-  const calls: OperationCall[] = [
-    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
-    { name: 'map.setPalette', input: { scheme: 'redBlue' } },
-  ];
-  for (const call of calls) {
-    const outcome = applyOperation(project, call, context);
-    if (!outcome.ok) throw new Error(outcome.message);
-    project = outcome.project;
-  }
-  return project;
-}
+/** The color scale a seed's map starts from, as a saved file holds it. */
+type ColorScaleSeed = NonNullable<NonNullable<GeoMapSpec['encoding']['color']>['scale']>;
 
-/** Operations whose control lives only on a choropleth built over a loaded geography. */
-const CHOROPLETH_OPERATIONS: ReadonlySet<OperationName> = new Set(['map.setColorScale']);
+const CHOROPLETH_SEEDS: Partial<
+  Record<
+    OperationName,
+    { set: BundledGeographyId; column: string; rows: DataRow[]; scale?: ColorScaleSeed }
+  >
+> = {
+  'map.setGeography': {
+    set: 'world-countries',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+    ],
+  },
+  'map.setMatchColumns': {
+    set: 'us-states',
+    column: 'Code',
+    rows: [
+      { Code: 'TX', State: 'Texas', Rate: 4.2 },
+      { Code: 'OH', State: 'Ohio', Rate: 3.1 },
+    ],
+  },
+  'map.assignRegion': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+      { State: 'Washington DC', Rate: 5.5 },
+    ],
+  },
+  'map.ignorePlace': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Puerto Rico', Rate: 6.1 },
+    ],
+  },
+  'map.setColorScale': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.1 },
+      { State: 'Ohio', Rate: 4.6 },
+      { State: 'Utah', Rate: 2.9 },
+      { State: 'Iowa', Rate: 3.3 },
+      { State: 'Maine', Rate: 3.8 },
+    ],
+    scale: { scheme: 'redBlue' },
+  },
+};
+
+function choroplethSeed(operation: OperationName): StudioProject | undefined {
+  const seeded = CHOROPLETH_SEEDS[operation];
+  if (!seeded) return undefined;
+  const spec: GeoMapSpec = {
+    type: 'map',
+    data: seeded.rows,
+    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
+    encoding: {
+      key: { field: REGION_KEY_FIELD, type: 'nominal' },
+      color: {
+        field: 'Rate',
+        type: 'quantitative',
+        ...(seeded.scale && { scale: seeded.scale }),
+      },
+    },
+  };
+  return {
+    ...newProject(spec),
+    geography: { source: { kind: 'bundled', id: seeded.set }, match: { columns: [seeded.column] } },
+  };
+}
 
 function dataSeed(operation: OperationName): StudioProject {
   const project = newProject({
@@ -161,8 +229,7 @@ const SETUP_CALLS: Partial<Record<OperationName, OperationCall>> = {
 };
 
 /** Builds a project where the accepted example produces an observable transition. */
-export async function seed(operation: OperationName): Promise<StudioProject> {
-  if (CHOROPLETH_OPERATIONS.has(operation)) return choroplethSeed();
+export function seed(operation: OperationName): StudioProject {
   const type = seedTypes[operation] ?? 'line';
   const lineRows =
     'year,company,revenue,region,Region,Year\n2023-01-01,Acme,20,North,North,2023-01-01\n2023-01-01,Other,30,South,South,2023-01-01\n2024-01-01,Acme,25,North,North,2024-01-01\n2024-01-01,Other,35,South,South,2024-01-01';
@@ -185,7 +252,7 @@ export async function seed(operation: OperationName): Promise<StudioProject> {
       project = dataSeed(operation);
       break;
     case 'map':
-      project = mapSeed();
+      project = choroplethSeed(operation) ?? mapSeed();
       break;
     case 'table':
     case 'tableColumn':

@@ -13,7 +13,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
-import { isUnattached, pointsShareMapRows } from './geography/predicates';
+import { isUnattached, pointKeyOnlyLabels, pointsShareMapRows } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
@@ -60,27 +60,21 @@ function text(value: string | ChromeText | undefined): string {
 
 /**
  * `points` with only the columns its channels read, from `rows`: its own rows, or for a symbol
- * map the shipped map rows with their `Region id`, so symbols on regions still find them.
- * @throws {EmbedRefusedError} When the point key is withheld and a label, time, callout or inset
- * needs it.
+ * map the shipped map rows with their `Region id`, so symbols on regions still find them. A key
+ * whose column `ships` leaves out is dropped when it only labels points (they are then labelled
+ * by position).
+ * @throws {EmbedRefusedError} When the point key does not ship and a label, time, callout or
+ * inset needs it.
  */
 function shippedPoints(
   points: GeoMapPointsLayer,
   rows: DataRow[],
   spec: GeoMapSpec,
-  published: StudioProject['published'],
+  ships: (column: string) => boolean,
 ): GeoMapPointsLayer {
   const key = points.key?.field;
-  const withheld =
-    key !== undefined && Array.isArray(published?.columns) && !published.columns.includes(key);
-  if (
-    withheld &&
-    (points.text ||
-      points.time ||
-      spec.callouts?.some(({ anchor }) => anchor.kind === 'point') ||
-      spec.geo.insets?.some(({ pointIds }) => pointIds?.length))
-  )
-    throw new EmbedRefusedError(key);
+  const withheld = key !== undefined && !ships(key);
+  if (withheld && !pointKeyOnlyLabels(spec)) throw new EmbedRefusedError(key);
   const channels = [
     points.longitude,
     points.latitude,
@@ -137,14 +131,17 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
     if (spec.rowKey && !columns.has(spec.rowKey)) delete spec.rowKey;
   } else {
     if (spec.encoding.key?.field && !columns.has(spec.encoding.key.field)) delete spec.encoding.key;
-    if (spec.points && pointsShareMapRows(project.spec)) {
+    if (spec.points && pointsShareMapRows(project.spec, project.geography)) {
       // A symbol map ships its rows once, on the points: OpenChart draws a map with no rows of
       // its own as plain boundaries, with no key to join (the row id key never ships).
-      spec.points = shippedPoints(spec.points, spec.data, spec, project.published);
+      spec.points = shippedPoints(spec.points, spec.data, spec, (column) => columns.has(column));
       delete spec.encoding.key;
       spec.data = [];
     } else if (spec.points) {
-      spec.points = shippedPoints(spec.points, spec.points.data, spec, project.published);
+      // A layer with rows of its own ships them whole, unless an explicit list leaves its key out.
+      const listed = project.published?.columns;
+      const ships = (column: string) => !Array.isArray(listed) || listed.includes(column);
+      spec.points = shippedPoints(spec.points, spec.points.data, spec, ships);
     }
   }
   return spec;
