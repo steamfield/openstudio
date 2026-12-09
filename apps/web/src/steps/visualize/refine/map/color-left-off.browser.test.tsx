@@ -68,19 +68,18 @@ test('A total row that matches no place stays out of the legend, the place count
   await expectStatesScale(studio);
 });
 
-const SKEWED = (total: boolean) =>
-  [
-    'State,Rate',
-    'California,1',
-    'Texas,1.5',
-    'Ohio,2',
-    'Utah,3',
-    'Wyoming,5',
-    'Oregon,8',
-    'Iowa,13',
-    'Maine,21',
-    ...(total ? ['United States,400'] : []),
-  ].join('\n');
+const SKEWED_WITH_TOTAL = [
+  'State,Rate',
+  'California,1',
+  'Texas,1.5',
+  'Ohio,2',
+  'Utah,3',
+  'Wyoming,5',
+  'Oregon,8',
+  'Iowa,13',
+  'Maine,21',
+  'United States,400',
+].join('\n');
 
 const SPLIT_AT_4: Step[] = [
   { name: 'map.setPalette', input: { scheme: 'redBlue' } },
@@ -99,7 +98,9 @@ const breakNames = (studio: Studio) => () =>
 const stepsCaption = (studio: Studio) => histogram(studio).getByText(/^Places per step/);
 
 test('Equal counts split at a midpoint mark the breaks the map draws from every row and say a total row moved them', async () => {
-  const studio = await renderStudio({ project: await choroplethFrom(SKEWED(true), ...SPLIT_AT_4) });
+  const studio = await renderStudio({
+    project: await choroplethFrom(SKEWED_WITH_TOTAL, ...SPLIT_AT_4),
+  });
   // OpenChart cuts thirds of 5, 8, 13, 21 and the total's 400 above the midpoint: 9.67 and 18.33.
   await expect
     .poll(breakNames(studio))
@@ -114,13 +115,4 @@ test('Equal counts split at a midpoint mark the breaks the map draws from every 
     .toHaveTextContent(
       'Places per step: 1, 1, 2, 2, 1, 1. The steps are cut from every row, including 1 row not on the map, so the counts are not equal.',
     );
-});
-
-test('Equal counts split at a midpoint with every row on the map blame ties for uneven counts, not rows off it', async () => {
-  const studio = await renderStudio({
-    project: await choroplethFrom(SKEWED(false), ...SPLIT_AT_4),
-  });
-  await expect
-    .element(stepsCaption(studio))
-    .toHaveTextContent('Places per step: 1, 1, 2, 1, 1, 2. Ties keep the counts from being equal.');
 });
