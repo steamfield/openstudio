@@ -1,14 +1,23 @@
 /**
  * The upload dialog, opened from the geography picker's "Upload boundaries" row: choose or drop a
  * GeoJSON or TopoJSON file, see its shapes and pick the field that names each region, then use
- * the boundaries through `map.uploadGeography`. Laid out by the `MapUpload` board.
- *
- * Not built yet: the dialog shows its title and a line saying so, with Back and Cancel.
+ * the boundaries through `map.uploadGeography` as one undo step. Laid out by the `MapUpload`
+ * board. A file that cannot be used shows why and what to change, announced, and the dialog stays
+ * open for another; Back returns to the picker as it was left.
  */
+
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
+import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import type { JSX } from 'react';
-import { Button, Dialog } from '../../../ui';
+import type { UploadedBoundaries } from '@openstudio/geography/uploaded';
+import { type JSX, useState } from 'react';
+import { runOperationWithBoundaries } from '../../../editor/commands/run-operation';
+import { useEditor } from '../../../editor/EditorProvider';
+import { Button, Dialog, Dropzone, Notice } from '../../../ui';
+import { BOUNDARY_FILE_TYPES, UploadedFileBody } from './UploadedFileBody';
+import { DROP_HINT, INTRO, READING } from './upload-copy';
+import { useUploadChoice } from './use-upload-choice';
+import { useUploadFile } from './use-upload-file';
 
 /** Props for {@link UploadBoundaries}. */
 export interface UploadBoundariesProps {
@@ -27,13 +36,66 @@ export interface UploadBoundariesProps {
 /** The dialog's title, which is also its accessible name. */
 const TITLE = 'Upload boundaries';
 
+/** The call that puts `boundaries` on the map, matching regions by `field` of set `objectKey`. */
+function uploadCall(
+  type: UploadMapType,
+  boundaries: UploadedBoundaries,
+  objectKey: string | undefined,
+  field: string,
+): OperationCall {
+  return {
+    name: 'map.uploadGeography',
+    input: {
+      type,
+      name: boundaries.name,
+      features: boundaries.features,
+      idField: field,
+      projection: boundaries.projection,
+      ...(objectKey === undefined ? {} : { objectKey }),
+    },
+  };
+}
+
 /** The upload dialog, named "Upload boundaries". */
-export function UploadBoundaries({
-  isOpen,
-  onBack,
-  onClose,
-}: UploadBoundariesProps): JSX.Element | null {
-  if (!isOpen) return null;
+export function UploadBoundaries(props: UploadBoundariesProps): JSX.Element | null {
+  if (!props.isOpen) return null;
+  return <OpenUploadBoundaries {...props} />;
+}
+
+/** The open dialog; its file and choices last until it closes. */
+function OpenUploadBoundaries({ project, type, onBack, onClose }: UploadBoundariesProps) {
+  const { commandDeps } = useEditor();
+  const file = useUploadFile(project, type);
+  const { state } = file;
+  const read = state.kind === 'read' ? state : undefined;
+  const boundaries = read?.boundaries;
+  const choice = useUploadChoice(boundaries, read?.matches);
+  const [refusal, setRefusal] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const choose = (chosen: File) => {
+    setRefusal(undefined);
+    file.choose(chosen);
+  };
+  const field = choice.field;
+  const canUse = boundaries !== undefined && field !== undefined && !pending;
+
+  async function use() {
+    if (!boundaries || field === undefined) return;
+    setPending(true);
+    const call = uploadCall(type, boundaries, choice.chosenSet?.set.objectKey, field);
+    const outcome = await runOperationWithBoundaries(commandDeps, call);
+    setPending(false);
+    if (outcome.status === 'applied') onClose();
+    else if (outcome.status === 'refused' || outcome.status === 'not-loaded')
+      setRefusal(outcome.message);
+  }
+
+  const hint =
+    state.kind === 'refused'
+      ? 'Choose another file first.'
+      : state.kind === 'empty'
+        ? 'Choose a file first.'
+        : undefined;
   return (
     <Dialog
       title={TITLE}
@@ -42,11 +104,36 @@ export function UploadBoundaries({
       actions={
         <>
           <Button onPress={onBack}>Back</Button>
+          {hint && <p className="type-caption mr-auto self-center text-muted">{hint}</p>}
           <Button onPress={onClose}>Cancel</Button>
+          <Button variant="primary" isDisabled={!canUse} onPress={use}>
+            {pending ? 'Using these boundaries' : 'Use these boundaries'}
+          </Button>
         </>
       }
     >
-      <p>Each shape in the file becomes a region your rows can match.</p>
+      <p>{INTRO}</p>
+      {state.kind === 'refused' && (
+        <Notice tone="danger" title={state.text.title}>
+          {state.text.detail || undefined}
+        </Notice>
+      )}
+      {state.kind === 'reading' && (
+        <output className="type-body block text-muted">{`${READING} ${state.fileName}`}</output>
+      )}
+      {boundaries ? (
+        <UploadedFileBody boundaries={boundaries} choice={choice} onFile={choose} />
+      ) : (
+        <Dropzone
+          title="Drop a boundary file"
+          chooseLabel={state.kind === 'refused' ? 'Choose another file' : 'Choose a file'}
+          accept={BOUNDARY_FILE_TYPES}
+          onFile={choose}
+        >
+          {DROP_HINT}
+        </Dropzone>
+      )}
+      {refusal && <Notice tone="danger" title={refusal} />}
     </Dialog>
   );
 }

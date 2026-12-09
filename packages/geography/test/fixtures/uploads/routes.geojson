@@ -1,0 +1,62 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Route 0"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -87.72,
+      41.84
+     ],
+     [
+      -87.6,
+      41.84
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Route 1"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -87.72,
+      41.85
+     ],
+     [
+      -87.6,
+      41.85
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Route 2"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -87.72,
+      41.86000000000001
+     ],
+     [
+      -87.6,
+      41.86000000000001
+     ]
+    ]
+   }
+  }
+ ]
+}

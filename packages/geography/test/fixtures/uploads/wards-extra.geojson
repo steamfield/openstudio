@@ -1,0 +1,210 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Riverside",
+    "ward_id": "W01",
+    "councillor": "Ada Okafor",
+    "population": 12040,
+    "office": {
+     "street": "1 Mill Lane",
+     "phone": "555-0101"
+    },
+    "city": "Springfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.72,
+       41.84
+      ],
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.72,
+       41.92
+      ],
+      [
+       -87.72,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Northgate",
+    "ward_id": "W02",
+    "councillor": "Bram Lindqvist",
+    "population": 9875,
+    "office": {
+     "street": "22 Gate Road",
+     "phone": "555-0102"
+    },
+    "city": "Springfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.68,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Old Town",
+    "ward_id": "W03",
+    "councillor": "Chiara Ruiz",
+    "population": 15210,
+    "office": {
+     "street": "3 Market Sq",
+     "phone": "555-0103"
+    },
+    "city": "Springfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.64,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eastfield",
+    "ward_id": "W04",
+    "councillor": "Dev Malhotra",
+    "population": 8833,
+    "office": {
+     "street": "40 East Way",
+     "phone": "555-0104"
+    },
+    "city": "Springfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.6,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Harbor",
+    "ward_id": "W05",
+    "councillor": "Esme Tran",
+    "population": 11002,
+    "office": {
+     "street": "5 Quay St",
+     "phone": "555-0105"
+    },
+    "city": "Springfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.52,
+       41.84
+      ],
+      [
+       -87.52,
+       41.92
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.56,
+       41.84
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

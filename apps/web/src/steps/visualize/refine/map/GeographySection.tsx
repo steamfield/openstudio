@@ -1,7 +1,12 @@
-/** Refine's Geography section for a map: which set it draws ("Map of") and its place columns ("Places"). */
+/**
+ * Refine's Geography section for a map: which set it draws ("Map of"), its place columns
+ * ("Places") and, on uploaded boundaries, which of their fields names each region.
+ */
 
+import { deriveChartType } from '@openstudio/core/chart-type';
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
+import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
@@ -15,7 +20,9 @@ import { useEditor } from '../../../../editor/EditorProvider';
 import { Button, Field, Section, Select, type SelectOption } from '../../../../ui';
 import { fromOption, toOption, withNone } from '../../../field-options';
 import { GeographyPicker } from '../../chart-type/GeographyPicker';
+import { UploadBoundaries } from '../../chart-type/UploadBoundaries';
 import { type MapPress, useMapPress } from './match/use-map-press';
+import { RegionNamesField } from './RegionNamesField';
 
 /**
  * Applies a set chosen from Change: `map.setGeography`, with `map.setMatchColumns` in the same undo
@@ -170,34 +177,57 @@ function PlaceColumns({
   );
 }
 
+/** The help under "Map of" for uploaded boundaries. */
+const UPLOADED_HELP = 'Your file. Its boundaries are saved in the chart.';
+
+/** The map type of `project`'s chart, which an upload from Change keeps. */
+function uploadTypeOf(project: StudioProject): UploadMapType {
+  return deriveChartType(project.spec) === 'symbolMap' ? 'symbolMap' : 'choropleth';
+}
+
 /**
- * The set the map draws with Change (the geography picker, then `map.setGeography`) and the place
- * column selects (`map.setMatchColumns`): one for a one-part set, county then state for a two-part.
+ * The set the map draws with Change (the geography picker, then `map.setGeography`, or the upload
+ * dialog from its last row), the place column selects (`map.setMatchColumns`): one for a one-part
+ * set, county then state for a two-part; and, on uploaded boundaries, the Region names select.
  */
 export function GeographySection({ project }: GeographySectionProps): JSX.Element {
   const { commandDeps } = useEditor();
-  const [picking, setPicking] = useState(false);
+  const [dialog, setDialog] = useState<'picker' | 'upload'>();
+  const close = () => setDialog(undefined);
   const mapPress = useMapPress();
   const set = mapSetOf(project);
+  const uploaded = set.id === undefined;
+  const help = uploaded ? UPLOADED_HELP : set.source && <SourceLine source={set.source} />;
+  const type = uploadTypeOf(project);
   return (
-    <Section title="Geography" meta={set.name}>
-      <Field
-        label="Map of"
-        help={set.source === undefined ? undefined : <SourceLine source={set.source} />}
-      >
-        <span className="type-body min-w-0 flex-1 truncate text-ink">{set.name}</span>
-        {set.id !== undefined && <Button onPress={() => setPicking(true)}>Change</Button>}
+    <Section title="Geography" meta={uploaded ? 'Uploaded' : set.name}>
+      <Field label="Map of" help={help}>
+        <span
+          className={`${uploaded ? 'type-data' : 'type-body'} min-w-0 flex-1 truncate text-ink`}
+          title={set.name}
+        >
+          {set.name}
+        </span>
+        <Button onPress={() => setDialog('picker')}>Change</Button>
       </Field>
       <PlaceColumns project={project} set={set} mapPress={mapPress} />
-      {set.id !== undefined && (
-        <GeographyPicker
-          isOpen={picking}
-          onClose={() => setPicking(false)}
-          project={project}
-          current={set.id}
-          onChosen={(id, columns, signal) => changeSet(commandDeps, id, columns, signal)}
-        />
-      )}
+      {uploaded && <RegionNamesField project={project} mapPress={mapPress} />}
+      <GeographyPicker
+        isOpen={dialog === 'picker'}
+        onClose={close}
+        project={project}
+        type={type}
+        current={set.id}
+        onChosen={(id, columns, signal) => changeSet(commandDeps, id, columns, signal)}
+        onUpload={() => setDialog('upload')}
+      />
+      <UploadBoundaries
+        isOpen={dialog === 'upload'}
+        project={project}
+        type={type}
+        onBack={() => setDialog('picker')}
+        onClose={close}
+      />
     </Section>
   );
 }

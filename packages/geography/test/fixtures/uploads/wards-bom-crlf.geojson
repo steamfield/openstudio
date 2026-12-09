@@ -1,0 +1,170 @@
+﻿{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Riverside"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.72,
+       41.84
+      ],
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.72,
+       41.92
+      ],
+      [
+       -87.72,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Northgate"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.68,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Old Town"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.64,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eastfield"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.6,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Harbor"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.52,
+       41.84
+      ],
+      [
+       -87.52,
+       41.92
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.56,
+       41.84
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
