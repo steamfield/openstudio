@@ -40,7 +40,7 @@ const HALF_MATCHED_TABLE = [
   'Mordor,4.6',
   'Gondor,2.9',
 ].join('\n');
-const NO_PLACE_TABLE = ['Year,Rate', '2019,4.2', '2020,3.1', '2021,5.4'].join('\n');
+const NO_PLACE_TABLE = ['Year,Rate', '2017,4.2', '2018,3.1', '2019,5.4'].join('\n');
 const PLACES_IN_HEADERS_TABLE = [
   'Month,Alabama,Alaska,Arizona',
   'Jan,1,2,3',
@@ -48,6 +48,14 @@ const PLACES_IN_HEADERS_TABLE = [
   'Mar,7,8,9',
 ].join('\n');
 const ONE_COLUMN_TABLE = ['State', 'Alabama', 'Arizona'].join('\n');
+const EUROPE_TABLE = [
+  'Country,GDP',
+  'Germany,4.5',
+  'France,3.1',
+  'Italy,2.3',
+  'Spain,1.6',
+  'Poland,0.9',
+].join('\n');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -113,7 +121,7 @@ describe('the Choropleth map tile', () => {
 
   test('is dimmed with the data check sentence for a one-column table and opens nothing', async () => {
     const studio = await renderStudio({ hash: '#/data' });
-    await importTable(studio, ONE_COLUMN_TABLE);
+    await importData(studio, ONE_COLUMN_TABLE);
     await goToTab(studio, 'Chart type');
     const map = tile(studio, 'Choropleth map');
     await expect.element(map).toHaveAttribute('aria-disabled', 'true');
@@ -130,7 +138,6 @@ describe('the geography picker', () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openPickerFor(studio, STATE_TABLE);
     const dialog = picker(studio);
-    await expect.element(dialog).toHaveAttribute('aria-modal', 'true');
     await expect
       .element(
         dialog.getByText('Counts are places matched from your State column.', { exact: true }),
@@ -165,6 +172,11 @@ describe('the geography picker', () => {
     await expect
       .element(dialog.getByRole('button', { name: 'Use US states', exact: true }))
       .toBeEnabled();
+    // A modal keeps focus inside: Shift+Tab from the dialog wraps to its last button.
+    await studio.userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect
+      .element(dialog.getByRole('button', { name: 'Use US states', exact: true }))
+      .toHaveFocus();
   });
 
   test('preselects the set that matches the most rows, and the primary button is named for it', async () => {
@@ -200,17 +212,22 @@ describe('the geography picker', () => {
 
   test('pressing a row selects it and renames the primary button', async () => {
     const studio = await renderStudio({ hash: '#/data' });
-    await openPickerFor(studio, STATE_TABLE);
-    await setRow(studio, 'World countries').click();
-    await expect
-      .element(setRow(studio, 'World countries'))
-      .toHaveAttribute('aria-selected', 'true');
-    await expect.element(setRow(studio, 'US states')).toHaveAttribute('aria-selected', 'false');
+    await openPickerFor(studio, EUROPE_TABLE);
     await expect
       .element(picker(studio).getByRole('button', { name: 'Use World countries', exact: true }))
       .toBeVisible();
+    await setRow(studio, 'Europe countries').click();
     await expect
-      .element(picker(studio).getByRole('button', { name: 'Use US states', exact: true }))
+      .element(setRow(studio, 'Europe countries'))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect
+      .element(setRow(studio, 'World countries'))
+      .toHaveAttribute('aria-selected', 'false');
+    await expect
+      .element(picker(studio).getByRole('button', { name: 'Use Europe countries', exact: true }))
+      .toBeEnabled();
+    await expect
+      .element(picker(studio).getByRole('button', { name: 'Use World countries', exact: true }))
       .not.toBeInTheDocument();
   });
 
@@ -283,7 +300,7 @@ describe('the picker data checks', () => {
       .toBeVisible();
 
     await places.click();
-    const columns = studio.getByRole('listbox').getByRole('option');
+    const columns = studio.getByRole('listbox', { name: /Places are in/ }).getByRole('option');
     await expect.element(columns).toHaveLength(2);
     await expect.element(columns.nth(0)).toHaveAccessibleName('Place');
     await expect.element(columns.nth(1)).toHaveAccessibleName('Rate');
@@ -425,10 +442,16 @@ describe('a set that fails to load', () => {
     await picker(studio).getByRole('button', { name: 'Use World countries', exact: true }).click();
     const notice = picker(studio).getByRole('alert');
     await expect
-      .element(notice)
-      .toHaveTextContent('The World countries boundaries could not be loaded.');
-    await expect.element(notice).toHaveTextContent('Check the connection and try again.');
-    await expect.element(notice).toHaveTextContent('The chart has not changed.');
+      .element(
+        notice.getByText(
+          'The World countries boundaries could not be loaded. Check the connection and try again.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(notice.getByText('The chart has not changed.', { exact: true }))
+      .toBeVisible();
     await expect
       .element(notice.getByRole('button', { name: 'Try again', exact: true }))
       .toBeVisible();

@@ -1,15 +1,15 @@
 /**
  * Operations that change a map's geography, how its places match regions, and its color scale
- * (RFC 08): `map.setGeography`, `map.setMatchColumns`, `map.assignRegion`, `map.ignorePlace` and
- * `map.setColorScale`. The registry imports this list; add an operation here and nowhere else.
- * Every match change prepares the rows again, so the `Region id` keys always follow the settings.
+ * (RFC 08): `map.setGeography`, `map.setMatchColumns`, `map.assignRegion` and `map.ignorePlace`,
+ * then `map.setColorScale` and `map.setSymbols` from their own modules. The registry imports this list;
+ * add an operation here and nowhere else. Every match change prepares the rows again, so the
+ * `Region id` keys always follow the settings.
  */
-import { DIVERGING_PALETTES, type GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { moveToGeography } from '../geography/attach';
-import { type ColorScaleModel, writeColorScale } from '../geography/color-scale';
 import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
-import { keyedOnRegions } from '../geography/predicates';
+import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import { needsGeography } from '../geography/reference';
 import {
   BUNDLED_GEOGRAPHY_IDS,
@@ -19,25 +19,24 @@ import {
   type GeographyRef,
   type LoadedGeography,
 } from '../geography/types';
-import { cut, orList } from '../geography/wording';
+import { cut } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
+import { setColorScaleOperation } from './map-color-scale';
 import {
-  type ColorScaleCall,
+  noSuchColumn,
   notAMap,
   notLoaded,
   placeColumns,
-  readColorScaleInput,
   readMatchColumns,
   readPlaces,
 } from './map-input';
+import { setSymbolsOperation } from './map-symbols';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const NO_GEOGRAPHY =
   'This map has no geography to match places to. Choose Choropleth map to give it one.';
-/** How many column names a refusal lists before counting the rest. */
-const LISTED_COLUMNS = 8;
 
 function requireMap(project: StudioProject): GeoMapSpec {
   const map = mapOf(project.spec);
@@ -108,12 +107,16 @@ function setGeography(
   context: OperationContext,
 ): StudioProject {
   const map = requireMap(project);
-  if (!keyedOnRegions(map))
+  const matched = keyedOnRegions(map);
+  if (!matched && !isSymbolMap(map))
     throw new OperationRefusedError('Choose Choropleth map first to give this map a geography.');
   const loaded = context.geography?.(id);
   if (!loaded) throw new OperationRefusedError(notLoaded(id));
-  const columns = matchColumnsFor(project, map, loaded);
-  const geography: GeographyRef = { source: { kind: 'bundled', id }, match: { columns } };
+  const source = { kind: 'bundled', id } as const;
+  // Symbols placed by coordinates match no places, so the new set needs no match.
+  const geography: GeographyRef = matched
+    ? { source, match: { columns: matchColumnsFor(project, map, loaded) } }
+    : { source };
   return moveToGeography({ ...project, geography }, loaded);
 }
 
@@ -124,12 +127,14 @@ function setMatchColumns(
 ): StudioProject {
   const geography = requireGeography(project);
   const map = requireMap(project);
+  const { latitude, longitude } = map.points ?? {};
+  if (isSymbolMap(map) && !keyedOnRegions(map) && latitude && longitude)
+    throw new OperationRefusedError(
+      `Symbols are placed by ${latitude.field} and ${longitude.field}, so the map matches no places. Place symbols on regions first.`,
+    );
   const available = placeColumns(map);
   const missing = columns.find((column) => !available.includes(column));
-  if (missing !== undefined)
-    throw new OperationRefusedError(
-      `There is no “${cut(missing, 40)}” column in the map data. Choose one of ${columnList(available)}.`,
-    );
+  if (missing !== undefined) throw new OperationRefusedError(noSuchColumn(missing, available));
   const keyParts =
     geography.source.kind === 'embedded' ? 1 : loadedSet(geography, context)?.keyParts;
   if (columns.length > 1 && keyParts === 1)
@@ -179,52 +184,6 @@ function ignorePlaces(
   return rematched(project, withIgnored(match, ignore));
 }
 
-/** `columns` as a refusal lists them: the first eight, then how many more there are. */
-function columnList(columns: readonly string[]): string {
-  const listed = columns.slice(0, LISTED_COLUMNS).join(', ');
-  const rest = columns.length - LISTED_COLUMNS;
-  return rest > 0 ? `${listed} and ${rest} more` : listed;
-}
-
-/** The first break that is not above the one before it, with that one, or undefined. */
-function outOfOrder(breaks: readonly number[]): { before: number; after: number } | undefined {
-  for (let index = 1; index < breaks.length; index += 1) {
-    const before = breaks[index - 1] as number;
-    const after = breaks[index] as number;
-    if (after <= before) return { before, after };
-  }
-  return undefined;
-}
-
-/**
- * @throws {OperationRefusedError} For a measure that is not numeric, breaks out of order, or a
- * midpoint on a palette that is not diverging, each naming the value at fault.
- */
-function setColorScale(project: StudioProject, model: ColorScaleModel): StudioProject {
-  const map = requireMap(project);
-  const color = map.encoding.color;
-  if (color?.type !== 'quantitative')
-    throw new OperationRefusedError(
-      color
-        ? `${color.field} is not a column of numbers, so it has no color scale. Choose a numeric measure first.`
-        : 'This map has no measure to color by. Choose a numeric measure first.',
-    );
-  if (model.mode === 'stepped' && model.method === 'custom') {
-    const pair = outOfOrder(model.breaks);
-    if (pair)
-      throw new OperationRefusedError(
-        `The break ${pair.after} comes after ${pair.before}. Put the breaks in ascending order.`,
-      );
-  } else if (model.midpoint !== undefined) {
-    const scheme = color.scale?.scheme;
-    if (scheme === undefined || !Object.hasOwn(DIVERGING_PALETTES, scheme))
-      throw new OperationRefusedError(
-        `The ${scheme ?? 'automatic'} palette has no midpoint. Choose ${orList(Object.keys(DIVERGING_PALETTES))} first.`,
-      );
-  }
-  return { ...project, spec: writeColorScale(map, model) };
-}
-
 /** The name the report shows for `featureId` on `project`'s map, or the id itself. */
 function regionName(project: StudioProject, featureId: string): string {
   const map = mapOf(project.spec);
@@ -236,13 +195,6 @@ function placesLabel(places: string[], ignored: boolean): string {
   const [only] = places;
   const named = places.length === 1 ? `“${only}”` : `${places.length} places`;
   return ignored ? `Leave ${named} off the map` : `Put ${named} back on the map`;
-}
-
-function colorScaleLabel(model: ColorScaleModel): string {
-  if (model.mode === 'continuous') return 'Color the map on a continuous scale';
-  if (model.method === 'custom') return `Color the map in ${model.breaks.length + 1} custom steps`;
-  const classing = model.method === 'quantile' ? 'equal counts' : 'equal ranges';
-  return `Color the map in ${model.classes} steps with ${classing}`;
 }
 
 function columnsLabel(columns: string[]): string {
@@ -283,11 +235,6 @@ export const mapOperations = [
     label: ({ places, ignored }) => placesLabel(places, ignored),
     run: ignorePlaces,
   }),
-  defineOperation({
-    name: 'map.setColorScale',
-    callInput: callInput<ColorScaleCall>(),
-    parse: readColorScaleInput,
-    label: colorScaleLabel,
-    run: setColorScale,
-  }),
+  setColorScaleOperation,
+  setSymbolsOperation,
 ] as const satisfies readonly AnyOperationDef[];

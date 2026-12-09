@@ -7,6 +7,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import type { ServerGeography } from '../geography';
 import type { Logger } from '../logging';
 import type { AppEnv } from '../router';
 import type { RouteStore } from '../routes/charts';
@@ -24,6 +25,8 @@ export interface McpDeps {
   openChart(): string | null;
   requestOpen(id: string): boolean;
   render: RenderDeps | null;
+  /** This server's bundled boundary sets, loaded before a call that needs one and for pictures. */
+  boundaries: ServerGeography;
   logArgs?: boolean;
 }
 

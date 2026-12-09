@@ -92,10 +92,12 @@ export function assistantTools(
 /**
  * Operations the editor's assistant does not offer yet because the editor has no control that
  * shows them and redoes them by hand. Agents over MCP still call them. Phase 4 lanes b and c
- * delete each name in the commit that adds its hand-editable control row.
+ * delete each name in the commit that adds its hand-editable control row, and phase 5 lane a
+ * deletes `map.setSymbols` with the Symbols section.
  */
 export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
   'map.setColorScale',
+  'map.setSymbols',
 ]);
 
 /**

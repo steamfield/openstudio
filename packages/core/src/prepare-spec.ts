@@ -6,7 +6,7 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
-import { keyedOnRegions } from './geography/predicates';
+import { keyedOnRegions, pointsShareMapRows } from './geography/predicates';
 import { withRegionKeys } from './geography/prepare';
 import { type GeographyMatch, REGION_KEY_FIELD } from './geography/types';
 import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
@@ -93,6 +93,23 @@ function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
   return map && match ? withRegionKeys(rows, match, map.geo) : rows;
 }
 
+/**
+ * `spec` drawing `rows`, keyed to their regions when the map matches places. A symbol map's
+ * points get the same rows, since OpenChart reads a points layer only from its own `data`; keying
+ * them here, once, means the two can never differ.
+ */
+function withMapRows(
+  project: StudioProjectV2,
+  spec: SupportedSpec,
+  rows: DataRow[],
+): SupportedSpec {
+  const keyed = regionKeyedRows(project, rows);
+  const map = mapOf(spec);
+  // Whether the points drew the map's rows is read from the spec as it was, before these rows.
+  if (!map?.points || !pointsShareMapRows(project.spec)) return { ...spec, data: keyed };
+  return { ...map, data: keyed, points: { ...map.points, data: keyed } };
+}
+
 function withPreparedRows(
   project: StudioProjectV2,
   data: DataRow[],
@@ -108,7 +125,7 @@ function withPreparedRows(
     else delete spec.encoding.key;
     return spec;
   }
-  if (spec.type !== 'table') return { ...spec, data: regionKeyedRows(project, data) };
+  if (spec.type !== 'table') return withMapRows(project, spec, data);
   const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
   for (const key of written)
     if (available.has(key) && !columns.some((column) => column.key === key))
@@ -120,6 +137,14 @@ function referencedFields(value: unknown, fields: Set<string>): void {
   if (!value || typeof value !== 'object') return;
   if ('field' in value && typeof value.field === 'string') fields.add(value.field);
   for (const child of Object.values(value)) referencedFields(child, fields);
+}
+
+/** A symbol map's point channels when its points draw the prepared rows, which must hold them. */
+function sharedPointChannels(spec: SupportedSpec): object | undefined {
+  const points = mapOf(spec)?.points;
+  if (!points || !pointsShareMapRows(spec)) return undefined;
+  const { data: _rows, ...channels } = points;
+  return channels;
 }
 
 /**
@@ -146,6 +171,7 @@ function checkVisualization(
   if (!('transform' in spec) || !spec.transform?.length) {
     const referenced = new Set<string>();
     referencedFields(spec.encoding, referenced);
+    referencedFields(sharedPointChannels(spec), referenced);
     const missing = [...referenced].filter(
       (field) => !available.has(field) && field !== summary?.groupKey,
     );
@@ -188,7 +214,7 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
   if (mapOf(project.spec) && project.geography?.match) checkRegionKeyIsFree(project, recipe);
   const { final } = proposedRecipeShape(project, recipe);
   if (brokenSteps(project.source, recipe).length)
-    return { ...project.spec, data: regionKeyedRows(project, lastGoodRows(project, recipe)) };
+    return withMapRows(project, project.spec, lastGoodRows(project, recipe));
 
   const step = summaryOf(recipe);
   const summary = step && {
@@ -226,7 +252,10 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function checkedPreparedSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
-  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
+  const prepared = prepareSpec(project, recipe);
+  // A symbol map saved with its rows once gets its points' copy back with the rows.
+  const points = pointsShareMapRows(project.spec) ? mapOf(prepared)?.points : undefined;
+  const spec = { ...project.spec, data: prepared.data, ...(points ? { points } : {}) };
   const checked = validateSpec(spec);
   if (!checked.valid)
     throw new ProjectFormatError(checked.errors.map((error) => error.message).join('\n'));

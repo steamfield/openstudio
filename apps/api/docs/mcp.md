@@ -50,6 +50,47 @@ chart id, revisions before and after (null when unset), outcome, optional error,
 Calls rejected by the SDK before a handler runs record `outcome: rejected` through the same record builder. Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
 to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 
+## Maps
+
+`create_chart` takes an optional `geography` (`world-countries`, `us-states`,
+`us-counties` or `europe-countries`) for a map type and ignores it for any other
+type; with no `type` it adds the note "geography was ignored: set type to
+choropleth to make a map." `list_chart_types` says which types need one. A saved
+bundled map holds no boundaries. `createServerGeography` in `src/geography.ts`
+loads each set once per server and keeps it for that server only; `createApp`
+takes one through its `geography` option (a test passes one built on its own
+loader) and otherwise makes one with the real `loadGeography`. It reaches the
+tools as `McpDeps.boundaries`.
+
+- Before applying a call, `change_chart` and `create_chart` ask core's
+  `geographyNeededBy` whether the call needs a set (`chartType.choose` building a
+  map, `map.setGeography`, `map.setMatchColumns`, `map.assignRegion`). If it does,
+  the set loads first and a map waiting for that set is attached in memory for the
+  call. Other calls, such as `map.setColorScale`, never load anything. Calls apply
+  in order and nothing is saved until all of them have, so a later call can use the
+  set an earlier one chose. Two calls needing the same set at once share one load.
+- `saveChart`, the file store's `put` and the PUT chart route write the saved form
+  (`withoutBundledGeometry`): the placeholder topology and no `Region id` values.
+  The route keeps a body that is already in saved form byte for byte, and otherwise
+  changes only its `spec`.
+- Attaching always starts from the saved form, so a file that names a bundled set
+  but carries other geometry is drawn and matched on the set it names.
+- `check_chart`, `render_chart` and the write report and picture attach a copy and
+  never save it. A map's report ends with its match line, such as
+  `Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region.`
+  It names an ambiguous place's first few candidate ids, counts rows with no place
+  apart, counts regions with more than one row, and ends with the operations that
+  fix the rest.
+- A set that fails to load is the tool error "The US states boundaries could not
+  be loaded on the server. Retry the call; the chart was not changed.", with the
+  `Call N (name): ` prefix when a `change_chart` call needed it. The next call
+  tries again. When the load fails, or the attached copy no longer prepares, after
+  a write has saved, the write result says the chart was saved in a note and leaves
+  out the report and picture.
+- `read_chart` adds a geography line from `project.geography` (the set, match
+  columns, places assigned by hand and places left off). It, `compute_rows`,
+  `list_charts` and `deriveMeta` read the saved form and load nothing.
+
 ## Dev loop
 
 Run from the worktree root:

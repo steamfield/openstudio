@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
-import { newProject, updateSpec } from '../project';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { newChartFromText } from '../new-chart';
+import { newProject, type StudioProject, updateSpec } from '../project';
+import { applyOperation } from './apply';
+import type { OperationName } from './types';
 
 const repeats = '6 categories repeat. Sum them, average them, or show a table.';
 
@@ -113,7 +118,7 @@ describe('Chart type operations', () => {
       ok: false,
       reason: 'input',
       message:
-        '“type” must be one of bar, stacked-bar, grouped-bar, split-bars, lollipop, dot, range, column, stacked-column, grouped-column, line, area, stacked-area, pie, donut, election-donut, histogram, point, table, choropleth, map, custom; received "unknown".',
+        '“type” must be one of bar, stacked-bar, grouped-bar, split-bars, lollipop, dot, range, column, stacked-column, grouped-column, line, area, stacked-area, pie, donut, election-donut, histogram, point, table, choropleth, symbolMap, map, custom; received "unknown".',
     });
     expectBadInput(
       newProject(rates),
@@ -121,5 +126,56 @@ describe('Chart type operations', () => {
       { type: 'line', assignment: false },
       'assignment',
     );
+  });
+});
+
+describe('Choosing between map types', () => {
+  const context = { now: () => 0, newId: () => 'id', geography: LOADED_SETS };
+  const apply = (project: StudioProject, name: OperationName, input: unknown) => {
+    const result = applyOperation(project, { name, input }, context);
+    if (!result.ok) throw new Error(result.message);
+    return result;
+  };
+  const cities = newChartFromText(
+    'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80\nDC,Washington DC,38.9,-77,60',
+  );
+
+  it('keeps the place fixes of symbols moved onto regions through a choropleth and back', () => {
+    const symbols = apply(cities, 'chartType.choose', {
+      type: 'symbolMap',
+      geography: 'us-states',
+    });
+    const onRegions = apply(symbols.project, 'map.setSymbols', { place: 'regions' });
+    expect(onRegions.label).toBe('Place symbols on regions');
+    const fixed = apply(onRegions.project, 'map.assignRegion', {
+      place: 'Washington DC',
+      featureId: '11',
+    }).project;
+    const match = { columns: ['State'], assign: { 'Washington DC': '11' } };
+    expect(fixed.geography).toEqual({ source: { kind: 'bundled', id: 'us-states' }, match });
+
+    const choropleth = apply(fixed, 'chartType.choose', { type: 'choropleth' });
+    expect(choropleth.label).toBe('Change chart type to Choropleth map');
+    expect(choropleth.project.geography?.match).toEqual(match);
+    expect(choropleth.project.spec.data.map((row) => row[REGION_KEY_FIELD])).toEqual([
+      '48',
+      '39',
+      '11',
+    ]);
+    const back = apply(choropleth.project, 'chartType.choose', { type: 'symbolMap' }).project;
+    expect(back.geography?.match).toEqual(match);
+  });
+
+  it('matches places afresh when the map moves to another set on the way', () => {
+    const states = apply(cities, 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'us-states',
+    }).project;
+    const fixed = apply(states, 'map.assignRegion', { place: 'Washington DC', featureId: '11' });
+    const world = apply(fixed.project, 'chartType.choose', {
+      type: 'symbolMap',
+      geography: 'world-countries',
+    }).project;
+    expect(world.geography).toEqual({ source: { kind: 'bundled', id: 'world-countries' } });
   });
 });
