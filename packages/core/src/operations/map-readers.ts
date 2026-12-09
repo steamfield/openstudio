@@ -1,5 +1,5 @@
 /**
- * Operations behind Refine's Readers section on a choropleth and a symbol map (RFC 08, phase 5):
+ * Operations behind Refine's Readers section on a choropleth and a symbol map (RFC 08):
  * what a reader's tooltip lists and which keys the map draws, with the readings the section shows.
  * "Let readers zoom" is the existing `map.setZoom`. The registry lists `mapReaderOperations`, and
  * the `readers` section in `chart-types/metadata.ts` names both.

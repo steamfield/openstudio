@@ -13,6 +13,7 @@ import {
   pastedTable,
   run,
   STATE_VISITS,
+  sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { embedDocument } from '../embed-document';
@@ -100,7 +101,7 @@ describe('the column that labels symbols', () => {
     expect(pointsOf(subscriberMap())).toEqual({
       data: mapOf(subscriberMap().spec)?.data,
       key: { field: 'City', type: 'nominal' },
-      size: { field: 'Visits', type: 'quantitative' },
+      size: sizedBy('Visits', 120),
       opacity: 0.85,
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },
@@ -133,7 +134,7 @@ describe('what leaves with a symbol map labelled by City', () => {
     expect(shipped.getTheData).toBeNull();
     expect(embeddedPoints(publishing('chart'))).toEqual({
       data: SUBSCRIBERS.map(({ Lat, Lon, Visits }) => ({ Lon, Lat, Visits })),
-      size: { field: 'Visits', type: 'quantitative' },
+      size: sizedBy('Visits', 120),
       opacity: 0.85,
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },
@@ -149,7 +150,7 @@ describe('what leaves with a symbol map labelled by City', () => {
     expect(embeddedPoints(project)).toEqual({
       data: SUBSCRIBERS.map(({ City, Lat, Lon, Visits }) => ({ Lon, Lat, Visits, City })),
       key: { field: 'City', type: 'nominal' },
-      size: { field: 'Visits', type: 'quantitative' },
+      size: sizedBy('Visits', 120),
       opacity: 0.85,
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },

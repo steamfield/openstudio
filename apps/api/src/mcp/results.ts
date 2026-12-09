@@ -10,6 +10,7 @@ import { chartPath } from '@openstudio/library/chart-link';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
+import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
 import { measuredReport, pngResult } from './render';
 import type { ToolContext } from './run';
@@ -136,8 +137,11 @@ export async function writeResult(
   const project = shown.project;
   const report = measuredReport(project, context.render);
   const parts = [...saved, ...reportParts(project, report)];
+  const drawsPicture = context.render && written.image !== false && !report.failure;
+  const leftOut = drawsPicture ? pictureLeftOut(project) : undefined;
+  if (leftOut) return textResult(...parts, leftOut);
   const result = textResult(...parts);
-  if (context.render && written.image !== false && !report.failure) {
+  if (context.render && drawsPicture) {
     try {
       result.content.push(
         await pngResult(

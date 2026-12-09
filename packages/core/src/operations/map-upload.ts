@@ -1,5 +1,5 @@
 /**
- * Operations that put an author's own boundary file on a map (RFC 08, phase 5): `map.uploadGeography`
+ * Operations that put an author's own boundary file on a map (RFC 08): `map.uploadGeography`
  * stores the uploaded shapes in the project and matches the rows to them, and `map.setRegionNames`
  * changes which field of those shapes names each region. The registry lists
  * `mapUploadOperations`. Neither is an assistant or MCP tool: an agent has no file to upload, and

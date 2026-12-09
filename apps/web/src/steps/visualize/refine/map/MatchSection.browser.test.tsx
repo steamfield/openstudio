@@ -2,7 +2,7 @@
  * Refine's Geography and Match sections for a choropleth, in the rendered editor: the set and its
  * place columns, then the match report with a fix for each place that did not match. Maps are built
  * the way the product builds them (see `fixtures/match-projects.ts`) and seeded through
- * `renderStudio`, since the Choropleth tile and the picker are another lane's.
+ * `renderStudio`; the Choropleth tile and the picker have their own tests.
  *
  * Wording comes from core where core writes it (`data-checks/place-checks.ts`,
  * `operations/map-regressions.test.ts`) and from `plans/design/mocks/MapMatch.dc.html` otherwise.
@@ -450,7 +450,7 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   const county = refine.getByRole('button', { name: /^Use Baltimore County\b/ });
   await expect.element(city).toMatchTextContent(/24510$/);
   await expect.element(county).toMatchTextContent(/24005$/);
-  await expect.element(region(studio, 'Baltimore: 4.10')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Baltimore city, MD: 4.10')).not.toBeInTheDocument();
 
   await city.click();
 
@@ -459,7 +459,7 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Baltimore: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Baltimore city, MD: 4.10')).toBeVisible();
 });
 
 test('Counties matched by name alone show the sentence with a fix that matches by county and state', async () => {
@@ -470,7 +470,7 @@ test('Counties matched by name alone show the sentence with a fix that matches b
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Washington: 3.30')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Washington County, OR: 3.30')).not.toBeInTheDocument();
 
   await refine.getByRole('button', { name: 'Match by County and State', exact: true }).click();
 
@@ -480,6 +480,6 @@ test('Counties matched by name alone show the sentence with a fix that matches b
     .not.toBeInTheDocument();
   await expect.element(placeSelect(refine, 'State')).toHaveTextContent('State');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Washington: 3.30')).toBeVisible();
-  await expect.element(region(studio, 'Washington: 3.50')).toBeVisible();
+  await expect.element(region(studio, 'Washington County, OR: 3.30')).toBeVisible();
+  await expect.element(region(studio, 'Washington County, GA: 3.50')).toBeVisible();
 });

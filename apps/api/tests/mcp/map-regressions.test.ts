@@ -257,7 +257,7 @@ test('one change_chart batch makes a map and matches a place on the set an earli
       'Chart: chart-1',
       'Revision: 2',
       EDITOR_LINK,
-      'Map showing 56 regions with quantitative data. Color ramp from 3 to 12.50.',
+      'Map showing 51 regions with quantitative data. Color ramp from 3 to 12.50.',
       mapSizes,
       'Matched 4 of 4 places; 0 not matched; 0 matching more than one region.',
     ].join('\n\n'),
@@ -601,7 +601,7 @@ test('list_chart_types lists Choropleth map and Symbol map under Tables and maps
   );
 });
 
-test('the match line counts places left off the map and names the first five unmatched, then how many more', async () => {
+test('the match line counts places left off the map and names every unmatched place under 20', async () => {
   const { store } = await folderStore();
   const client = await clientWithLoader(store, loadGeography);
   const csv = [
@@ -629,7 +629,56 @@ test('the match line counts places left off the map and names the first five unm
     await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
   );
   expect(report.split('\n\n').at(-1)).toBe(
-    'Matched 8 of 14 places; 6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea” and 1 more); 0 matching more than one region; 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+    'Matched 8 of 14 places; 6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea”, “Shangri-La”); 0 matching more than one region; 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+  );
+});
+
+test('the match line names the regions an unmatched place likely meant, with their ids', async () => {
+  const csv = 'State,Rate\nTexs,12.5\nPensylvania,9.1\nAtlantis,3\nOhio,7.3';
+  expect(await matchLineFor(csv, 'us-states')).toBe(
+    'Matched 1 of 4 places; 3 not matched (“Texs” (maybe Texas (48)), “Pensylvania” (maybe Pennsylvania (42)), “Atlantis”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+  );
+});
+
+test('map.assignRegion takes a region by name or code, and refuses an unknown or shared name with the ids to use', async () => {
+  const client = await clientWithLoader(createMemoryStore(), loadGeography);
+  const csv = 'State,Rate\nPensylvania,9.1\nOhio,7.3';
+  await client.callTool({
+    name: 'create_chart',
+    arguments: { csv, type: 'choropleth', geography: 'us-states', image: false },
+  });
+  const assign = async (featureId: string) =>
+    outcome(
+      await client.callTool({
+        name: 'change_chart',
+        arguments: {
+          id: 'chart-1',
+          image: false,
+          operations: [{ name: 'map.assignRegion', input: { place: 'Pensylvania', featureId } }],
+        },
+      }),
+    );
+
+  expect(await assign('Pennsylvana')).toEqual({
+    isError: true,
+    text: 'Call 1 (map.assignRegion): US states has no region “Pennsylvana”. Use a region id or name from this geography, for example "Pennsylvania" or "42".',
+  });
+  const named = await assign('PA');
+  expect(named.text.split('\n\n').slice(0, 1)).toEqual(['Match “Pensylvania” to Pennsylvania']);
+  expect(named.text.split('\n\n').at(-1)).toBe(
+    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region.',
+  );
+});
+
+test('the match line names the first 20 unmatched places, then counts the rest', async () => {
+  const places = Array.from({ length: 23 }, (_, n) => `Nowhere ${n + 1}`);
+  const csv = ['State,Rate', 'Ohio,1', ...places.map((place) => `${place},2`)].join('\n');
+  const named = places
+    .slice(0, 20)
+    .map((place) => `“${place}”`)
+    .join(', ');
+  expect(await matchLineFor(csv, 'us-states')).toBe(
+    `Matched 1 of 24 places; 23 not matched (${named} and 3 more); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.`,
   );
 });
 
@@ -674,7 +723,7 @@ test('create_chart matches a county table on its County and State columns, so sa
       'Chart: chart-1',
       'Revision: 1',
       EDITOR_LINK,
-      'Map showing 3231 regions with quantitative data. Color ramp from 2.20 to 6.10.',
+      'Map showing 3142 regions with quantitative data. Color ramp from 2.20 to 6.10.',
       countySize('chart (768 x 480 px)'),
       countySize('phone (320 x 400 px)'),
       matchLine,
@@ -760,7 +809,7 @@ const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
     [
       size,
       'title: "What does your data show?"; 1 line',
-      'Legend: "Visits", "9", "5"',
+      'Legend: "Visits", "9", "2"',
       'Map: 51 regions',
       'Checks: none',
     ].join('\n'),
@@ -784,7 +833,7 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
       'Chart: chart-1',
       'Revision: 1',
       EDITOR_LINK,
-      'Map showing 56 regions with 2 point markers',
+      'Map showing 51 regions with 2 point markers',
       symbolSizes,
     ].join('\n\n'),
   });
@@ -859,13 +908,15 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
       'Chart: chart-1',
       'Revision: 3',
       EDITOR_LINK,
-      'Map showing 56 regions with 2 point markers',
+      'Map showing 51 regions with 2 point markers',
       symbolSizes,
     ].join('\n\n'),
   });
+  // Area proportional to value: 0 to the largest Visits, at 0 to 20 px.
   expect(JSON.parse(await stored(folder, 'chart-1')).spec.points.size).toEqual({
     field: 'Visits',
     type: 'quantitative',
+    scale: { domain: [0, 9], range: [0, 20] },
   });
 
   const svg = textOf(
@@ -877,7 +928,8 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
   }));
   expect(markers).toEqual([
     { radius: '20', label: 'Boston' },
-    { radius: '3', label: 'Austin' },
+    // 20 × √(5 / 9): Austin's area is 5/9 of Boston's.
+    { radius: '14.907', label: 'Austin' },
   ]);
   expect(svg).toContain('<g class="oc-map-points">');
 });
@@ -891,7 +943,7 @@ test('check_chart and read_chart on a coordinate symbol map report no match line
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
   expect(outcome(checked)).toEqual({
     isError: undefined,
-    text: ['Map showing 56 regions with 2 point markers', symbolSizes].join('\n\n'),
+    text: ['Map showing 51 regions with 2 point markers', symbolSizes].join('\n\n'),
   });
   const read = textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }));
   expect(read.split('\n\n').slice(-3)).toEqual([

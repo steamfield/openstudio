@@ -13,6 +13,7 @@ import {
   CITY_VISITS,
   pastedTable,
   run,
+  sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { mapDataChecks } from '../geography/data-checks';
@@ -142,7 +143,7 @@ describe('chartType.choose with coordinates', () => {
       longitude: 'X',
       drawn: ['Austin', 'Columbus', 'Atlanta'],
     });
-    expect(pointsOf(project).size).toEqual({ field: 'Visits', type: 'quantitative' });
+    expect(pointsOf(project).size).toEqual(sizedBy('Visits', 120));
   });
 
   it('builds on the pair chosen where the names give two', () => {

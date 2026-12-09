@@ -7,6 +7,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GEOGRAPHIES } from './catalog';
 import { enrich } from './enrich';
 import { loadGeography } from './load';
+import { loadNamesIndex } from './names-index';
 
 /**
  * Cases the load and enrich tests leave open: a rejected load is not kept, every catalog entry
@@ -89,17 +90,11 @@ describe('loadGeography refusals', () => {
     expect({ id: retried.id, name: retried.name }).toEqual({ id: 'us-states', name: 'US states' });
   });
 
-  it('does not keep a names index whose table failed to load, so the next call builds it', async () => {
-    failModule('./names/us-counties');
-    const { loadNamesIndex: freshIndex } = await import('./names-index');
+  it('builds the names index of every set, counties included, once', async () => {
+    const counties = await loadNamesIndex('us-counties');
 
-    const first = freshIndex('us-counties');
-    await expect(first).rejects.toBeInstanceOf(Error);
-    vi.doUnmock('./names/us-counties');
-    const second = freshIndex('us-counties');
-
-    expect(second).not.toBe(first);
-    expect((await second).lookup('Washington County', 'Oregon')).toEqual(['41067']);
+    expect(counties.lookup('Washington County', 'Oregon')).toEqual(['41067']);
+    expect(await loadNamesIndex('us-counties')).toBe(counties);
   });
 
   it('loads every catalog entry under its own id, name and key parts', async () => {

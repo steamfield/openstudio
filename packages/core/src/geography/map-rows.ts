@@ -21,6 +21,7 @@ import {
 } from './predicates';
 import { withRegionKeys } from './prepare';
 import { roundedRangeSettings, rowScaleSettings } from './scale-rows';
+import { withSizeDomain } from './symbol-sizes';
 import { type GeographyRef, REGION_KEY_FIELD } from './types';
 
 /**
@@ -57,16 +58,20 @@ function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
  * whose coordinates are on the map, and none while they look swapped. The others have nowhere to
  * stand, and OpenChart would pile them at the poles or still size and color the rest by their
  * values. While the boundaries are not attached no row has a region yet, and points on regions
- * keep every row, as the map's colors do (`coloredRows`).
+ * keep every row, as the map's colors do (`coloredRows`). The size domain OpenStudio keeps
+ * follows the drawn rows (`withSizeDomain`).
  */
 function pointsOnRows(map: GeoMapSpec, points: GeoMapPointsLayer, rows: DataRow[]) {
   const unplaced = pointsOnRegions(map) && isUnattached(map.geo.features);
   const drawn = unplaced ? rows : standingRows({ ...map, points }, rows);
+  // Until the rows have regions, the size domain stays as saved, so an attached and an unattached
+  // map save the same text.
+  const sized = (layer: GeoMapPointsLayer) => (unplaced ? layer : withSizeDomain(layer));
   const label = points.key?.field;
   if (label === undefined || !pointKeyOnlyLabels(map) || namesEveryRow(drawn, label))
-    return { ...points, data: drawn };
+    return sized({ ...points, data: drawn });
   const { key: _key, ...unlabelled } = points;
-  return { ...unlabelled, data: drawn };
+  return sized({ ...unlabelled, data: drawn });
 }
 
 /**

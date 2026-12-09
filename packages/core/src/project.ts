@@ -5,12 +5,12 @@ import { deriveChartType } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
-import { withoutBundledGeometry } from './geography/reference';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
 import { checkColumnMeta, checkSourceReading } from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
+import { compactProjectText, MAX_PROJECT_BYTES } from './project-format/saved-text';
 import type { StudioProjectV2 } from './project-format/types';
 import { APP_VERSION } from './project-format/version';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
@@ -20,6 +20,11 @@ import type { RecipeStep } from './recipe/types';
 import { isSupported } from './spec-kind';
 
 export { newProject } from './project-format/new-project';
+export {
+  MAX_PROJECT_BYTES,
+  projectFileText,
+  savedFormatVersion,
+} from './project-format/saved-text';
 export { validateProjectSpec } from './project-format/validate-spec';
 export type { Preparation } from './recipe/legacy';
 export { type ReplacedSource, replacedSource, replaceSource } from './replace-source';
@@ -27,22 +32,18 @@ export { type ReplacedSource, replacedSource, replaceSource } from './replace-so
 /** The current Studio project envelope. */
 export type StudioProject = StudioProjectV2;
 
-/** The maximum serialized project size in bytes. */
-export const MAX_PROJECT_BYTES = 20_000_000;
-
 /**
  * Serializes a Studio project as JSON. A bundled map is written without its boundaries, which
- * `attachGeography` puts back after the project is opened.
+ * `attachGeography` puts back after the project is opened, and a map at format version 3
+ * (`savedFormatVersion`).
  * @throws ImportRefusedError when the serialized project exceeds the project size limit.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
-  const text = JSON.stringify({ ...withoutBundledGeometry(project), writtenBy: APP_VERSION });
-  if (new Blob([text]).size > MAX_PROJECT_BYTES)
-    throw new ImportRefusedError(
-      'This project exceeds 20 MB. Reduce the source data before saving.',
-    );
-  return text;
+  return compactProjectText(
+    { ...project, writtenBy: APP_VERSION },
+    'This project exceeds 20 MB. Reduce the source data before saving.',
+  );
 }
 
 /**
@@ -82,7 +83,7 @@ export function parseProject(text: string): StudioProject {
   const project = parseEnvelope(value);
   if (project.columns !== undefined) checkColumnMeta(project.columns);
   if (project.sourceReading !== undefined) checkSourceReading(project.sourceReading);
-  if (!envelope || value.version !== 2) return project;
+  if (!envelope || (value.version !== 2 && value.version !== 3)) return project;
   return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
 }
 

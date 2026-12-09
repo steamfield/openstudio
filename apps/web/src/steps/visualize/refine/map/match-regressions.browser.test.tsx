@@ -403,7 +403,7 @@ test('Using one region for an ambiguous place matches it and the map colors it',
     project: await countiesMap(TABLES.baltimore, ['County', 'State']),
   });
   const refine = inspector(studio);
-  await expect.element(region(studio, 'Baltimore: 4.10')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Baltimore County, MD: 4.10')).not.toBeInTheDocument();
 
   await refine.getByRole('button', { name: /^Use Baltimore County\b/ }).click();
 
@@ -412,5 +412,5 @@ test('Using one region for an ambiguous place matches it and the map colors it',
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Baltimore: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Baltimore County, MD: 4.10')).toBeVisible();
 });

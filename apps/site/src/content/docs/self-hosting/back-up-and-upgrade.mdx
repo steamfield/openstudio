@@ -30,7 +30,7 @@ Use the clone build steps in [local mode](/docs/local-mode/overview/) or the pul
 
 ## Open an older or newer project
 
-OpenStudio migrates version 1 projects when opening them and validates version 2. An older editor refuses a newer format, or recipe content it cannot read from a newer writer, with `NewerProjectError`. A higher writer version alone doesn't prevent opening a file whose shape it understands.
+OpenStudio migrates version 1 projects when opening them and validates versions 2 and 3 (version 3 is a map). An editor from before maps refuses a map with `NewerProjectError` and keeps opening every other chart. An older editor refuses a newer format, or recipe content it cannot read from a newer writer, with `NewerProjectError`. A higher writer version alone doesn't prevent opening a file whose shape it understands.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |

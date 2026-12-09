@@ -167,6 +167,7 @@ describe('saving a map without its bundled boundaries', () => {
 
     expect(saved).toEqual({
       ...project,
+      version: 3,
       writtenBy: APP_VERSION,
       spec: {
         ...project.spec,
@@ -186,6 +187,7 @@ describe('saving a map without its bundled boundaries', () => {
 
     expect(JSON.parse(text)).toEqual({
       ...project,
+      version: 3,
       writtenBy: APP_VERSION,
       spec: { ...project.spec, data: SOURCE_ROWS },
     });
@@ -257,6 +259,7 @@ describe('saving a map without its bundled boundaries', () => {
 
     expect(JSON.parse(text)).toEqual({
       ...project,
+      version: 3,
       writtenBy: APP_VERSION,
       spec: { ...project.spec, data: SOURCE_ROWS, geo: strippedGeo(heavySpec.geo) },
     });

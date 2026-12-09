@@ -33,6 +33,11 @@ interface Matched {
 /** Between a place's name and its parent in the place's label ("Washington County, Oregon"). */
 export const PARENT_SEPARATOR = ', ';
 
+/** A row's place as the report, `assign` and `ignore` write it. */
+export function placeLabel(row: DataRow, columns: readonly string[]): string {
+  return placeOf(row, columns).label;
+}
+
 function placeOf(row: DataRow, columns: readonly string[]): Place {
   const [nameColumn, parentColumn] = columns;
   const name = nameColumn === undefined ? '' : cellText(row[nameColumn]);

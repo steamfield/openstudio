@@ -1,5 +1,5 @@
 /**
- * Maps through the MCP tools and the server's stores (RFC 08, phase 3 lane a): a choropleth made,
+ * Maps through the MCP tools and the server's stores (RFC 08): a choropleth made,
  * changed, drawn and checked without the server ever holding or writing bundled boundaries. Every
  * test goes through the in-process SDK client, the HTTP chart routes or the stores, over a real
  * workspace folder and the real boundary sets.
@@ -476,6 +476,59 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   expect(partialReport).toContain('Map warning: 1 data row(s) have no map key.');
 });
 
+test('rows the author left off the map raise no warning, and a place still unmatched is counted alone', async () => {
+  const { client, context } = await workspace();
+  const csv = 'State,Rate\nTexas,12.5\nAtlantis,3\nOhio,7.3\nUnited States total,8\nLemuria,1';
+  await saveChart(context, 'chart-1', await attachedChoropleth(csv), { expectedRevision: null });
+  // The report measures the map at two sizes, and each size lists its warnings.
+  const noKeyWarnings = (text: string) =>
+    text
+      .split('\n')
+      .filter((line) => line.startsWith('Map warning: ') && line.includes('no map key'));
+
+  const before = textOf(
+    await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
+  );
+  expect(noKeyWarnings(before)).toEqual(
+    Array(2).fill('Map warning: 3 data row(s) have no map key.'),
+  );
+
+  const leftOff = textOf(
+    await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'chart-1',
+        image: false,
+        operations: [
+          {
+            name: 'map.ignorePlace',
+            input: { places: ['United States total', 'Lemuria'], ignored: true },
+          },
+        ],
+      },
+    }),
+  );
+  expect(noKeyWarnings(leftOff)).toEqual(
+    Array(2).fill('Map warning: 1 data row(s) have no map key.'),
+  );
+
+  const allLeftOff = textOf(
+    await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'chart-1',
+        image: false,
+        operations: [{ name: 'map.ignorePlace', input: { places: ['Atlantis'], ignored: true } }],
+      },
+    }),
+  );
+  expect(noKeyWarnings(allLeftOff)).toEqual([]);
+  const checked = textOf(
+    await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
+  );
+  expect(noKeyWarnings(checked)).toEqual([]);
+});
+
 test('list_chart_types, the tool description and create_chart schema agree on Choropleth map and the four geography ids', async () => {
   const { client } = await workspace();
   const listed = textOf(await client.callTool({ name: 'list_chart_types', arguments: {} }));
@@ -555,6 +608,21 @@ test('the chart routes return the stripped text of a bundled map unchanged and w
       JSON.parse(stripped),
     ]);
   }
+});
+
+test('the PUT route stores a map an earlier build sent at version 2 at version 3, and nothing else changes', async () => {
+  const stripped = serializeProject(await attachedChoropleth(FULL_CSV));
+  const earlier = stripped.replace('"version":3', '"version":2');
+  expect(earlier).not.toBe(stripped);
+  const { app } = testApp();
+  const put = await app.request('/_studio/v1/charts/chart-1', {
+    method: 'PUT',
+    headers: { 'If-None-Match': '*', 'Content-Type': 'application/json' },
+    body: earlier,
+  });
+  expect(put.status).toBe(200);
+  const read = await app.request('/_studio/v1/charts/chart-1');
+  expect((await read.json()).body).toBe(stripped);
 });
 
 test('deriveMeta over a saved bundled map gives its type label and title without loading boundaries', () => {

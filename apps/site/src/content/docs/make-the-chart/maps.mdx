@@ -90,7 +90,7 @@ Choose **Symbol map**, then the map to draw the symbols on. The picker counts ho
 
 | Setting | What it does |
 | --- | --- |
-| **Size by** | **One size**, or a number column. **Radius** sets the smallest and largest radius; twice the value draws twice the area |
+| **Size by** | **One size**, or a number column. **Radius** sets the **Smallest** (0 to 59 px, 0 to start) and **Largest** (1 to 60 px, 20 to start) radius. With the smallest at 0, sizes run from 0 to the largest value on the map, so twice the value draws twice the area. A smallest above 0 keeps small values visible, and areas are no longer proportional. A column with negative values runs from its smallest value, drawn at the smallest radius, to its largest. A symbol map made before sizes were proportional keeps its sizes until you change **Size by** or **Radius** |
 | **Color** | **One color**, which uses the theme's first color, or **By column**, with **Color by** and a **Palette** |
 | **Shape** | **Circle**, **Square**, **Diamond**, **Triangle** or **Spike** |
 | **Opacity** | How see-through the symbols are, 85 to start |
@@ -153,4 +153,4 @@ Matching a place to a region gives its row an internal id. The map uses it to jo
 - A symbol map has no picker for a single symbol color yet; **One color** uses the theme's first color.
 - When a symbol map has both a size key and a color key, they turn on and off together with one switch.
 - **Equal counts** with a **Midpoint** counts the rows you left off the map when it places the breaks.
-- A chart saves only which bundled geography it uses, not the shapes, and loads them again when it opens. The first time a chart with a given set opens, the editor needs the network once to load it.
+- A chart saves only which bundled geography it uses, not the shapes, and loads them again when it opens. Opening a map loads its boundaries over the network; offline, the map shows Try again, and your edits still save.

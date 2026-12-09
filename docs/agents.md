@@ -127,25 +127,25 @@ Rows are matched when the chart is prepared, so a data change or a new summary r
 Every write and `check_chart` ends a map's report with one line about how the places matched. It counts distinct places, not rows:
 
 ```text
-Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
 ```
 
 | Part | Meaning |
 | --- | --- |
 | `Matched N of M places` | Places that found exactly one region, out of the places in the rows. Places left off the map are not counted in M. |
-| `N not matched (...)` | Places no region answers to. The first five are named, then a count. |
+| `N not matched (...)` | Places no region answers to. The first 20 are named, each with the regions it likely meant as `name (id)` (“Texs” (maybe Texas (48))), then a count. |
 | `N matching more than one region (...)` | Places that fit several regions, each with its candidate ids. A bare “Fairfax” is one, a county and a city. They are keyed to no region until you assign one. |
 | `N left off the map` | Places an earlier `map.ignorePlace` removed. Shown only when there are some. |
 | `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
 | `N regions with more than one row (...)` | Several rows point at one region, so it is drawn with a neutral fill. The first five are named with their row counts. |
 
-The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows.
+The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows. Rows left off the map are not counted there.
 
 ### Fix what did not match
 
 Each fix is an operation sent through `change_chart`, and a batch lands as one undo step:
 
-- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id (the FIPS code for a state or county, the ISO numeric code for a country; Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
+- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id or a name or code only that region has (`"Texas"`, `"TX"`, `"Washington County, OR"`). A name several regions share is refused with each candidate's id. The ids are the FIPS code for a state or county and the ISO numeric code for a country (Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
 - `map.ignorePlace` with `places` and `ignored: true` leaves them off the map. `ignored: false` puts them back.
 - `data.setSummary` gives a region one row when several share it. Group by the place column, as in "Save derived data". Two different spellings of one place (“Texas” and “Texs” assigned to it) are two groups, so fix the spelling first or ignore one.
 - `map.setGeography` moves the map to another set and clears the assignments and left-off places, because they named the old set's regions.
@@ -159,6 +159,8 @@ A table whose shape cannot make a map, such as places across the column headers,
 ### Symbol maps
 
 A symbol map is placed one of two ways. `create_chart` takes the way the data suggests: columns named Latitude and Longitude (or Lat and Lon, Lng, Long) place symbols by coordinates, and a place column puts them at the center of the matched regions. `map.setSymbols` with `{"place":"coordinates"}` or `{"place":"regions"}` changes it, and the same call sets `sizeField`, `radius`, `color`, `opacity` and `shape`. The `geography` is still required with coordinates, since it is the base map.
+
+Sizes are proportional by default: a sized map's size scale runs from 0 to the largest value among the symbols drawn, at radii 0 to 20 px, so twice the value draws twice the area. `radius` is `[smallest, largest]` in px, the smallest 0 to 59 and the largest 1 to 60 (“Set symbol radius to 3 to 20 px”); a smallest above 0 keeps small values visible and areas are no longer proportional. A size column with negative values runs from its smallest value (drawn at the smallest radius) to its largest. `{"radius":[-1,20]}` is refused with `The smallest radius must be below the largest. Both are 0 to 60 px.`
 
 By coordinates, `latitude` and `longitude` name the number columns the symbols read. Naming one places the symbols by coordinates with it (“Read latitude from Y”, “Read longitude from X”), and naming both the other way round swaps them (“Swap latitude and longitude”). A table whose coordinate columns have other names, such as Y and X, gets them through `chartType.choose` on an existing chart: `{"type":"symbolMap","geography":"us-states","coordinates":{"latitude":"Y","longitude":"X"}}`. `create_chart` has no `coordinates` input and would put that table's symbols on regions.
 
@@ -185,7 +187,7 @@ Name a column of regions with `placeColumn`, or put the symbols back with `{"pla
 
 ### Not offered to agents
 
-Agents cannot upload boundaries. `map.uploadGeography` and `map.setRegionNames`, which store an uploaded GeoJSON or TopoJSON file in the chart, are not in `list_operations`, and a call to one is refused: “map.uploadGeography” is not an operation agents can use. list_operations lists them. A map an author made from an uploaded file can still be read and changed with every other map operation. If none of the four sets fits, ask the author to upload the file in the editor (Chart type, Choropleth map, then Upload boundaries). No tool lists a set's regions, so take a region's id from the match line's candidates or from the codes in the table above. A wrong id is refused: `US states has no region “99”. Use an id from the match report's candidates.`
+Agents cannot upload boundaries. `map.uploadGeography` and `map.setRegionNames`, which store an uploaded GeoJSON or TopoJSON file in the chart, are not in `list_operations`, and a call to one is refused: “map.uploadGeography” is not an operation agents can use. list_operations lists them. A map an author made from an uploaded file can still be read and changed with every other map operation. If none of the four sets fits, ask the author to upload the file in the editor (Chart type, Choropleth map, then Upload boundaries). No tool lists a set's regions, so take a region from the match line's near matches and candidates, or name it. A region the set does not have is refused with an example: `US states has no region “Pennsylvana”. Use a region id or name from this geography, for example "Pennsylvania" or "42".`
 
 ### Worked example
 
@@ -206,10 +208,10 @@ Map: 51 regions
 Map warning: 1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.
 Map warning: 2 data row(s) have no map key.
 ...
-Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
 ```
 
-Texas is id 48. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
+The line names Texas, id 48, as the likely meaning of “Texs”. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
 
 ```json
 {"id":"chart-1","image":false,"operations":[
@@ -228,12 +230,10 @@ Summarize: mean of Rate by State
 Chart: chart-1
 Revision: 2
 ...
-Map warning: 1 data row(s) have no map key.
-...
 Matched 3 of 3 places; 0 not matched; 0 matching more than one region; 1 left off the map.
 ```
 
-The remaining no-key warning is the Atlantis row, left off on purpose. Then a stepped scale:
+The Atlantis row is left off on purpose, so it raises no warning and does not ship. Then a stepped scale:
 
 ```json
 {"id":"chart-1","image":false,"operations":[{"name":"map.setColorScale","input":{"mode":"stepped","method":"quantile","classes":4}}]}
@@ -242,7 +242,7 @@ The remaining no-key warning is the Atlantis row, left off on purpose. Then a st
 ```text
 Color the map in 4 steps with equal counts
 ...
-Map showing 56 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
+Map showing 51 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
 ```
 
 `read_chart` now carries the geography line, after the rows and before the revision:
@@ -253,7 +253,7 @@ Geography: us-states (bundled boundaries, not stored in the file). Match columns
 
 ## What the agent sees after a write
 
-Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false` or the chart can't be drawn; the change is saved either way. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
+Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
 
 ```text
 Set the title to “Revenue grew in every region”

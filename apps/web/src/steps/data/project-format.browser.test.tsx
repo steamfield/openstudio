@@ -117,7 +117,7 @@ test.each([
     writer: {},
     message: 'Saved by a newer OpenStudio. Update this install to open it.',
   },
-])('a version 3 file $name explains the refusal and leaves the document unchanged', async ({
+])('a version 4 file $name explains the refusal and leaves the document unchanged', async ({
   writer,
   message,
 }) => {
@@ -125,7 +125,7 @@ test.each([
   const before = await downloadProject(studio);
   const contents = JSON.stringify({
     ...JSON.parse(line),
-    version: 3,
+    version: 4,
     chartType: 'line',
     recipe: [],
     ...writer,

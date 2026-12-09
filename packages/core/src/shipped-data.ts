@@ -13,7 +13,7 @@ import { channelColumns, tooltipColumns } from './channel-columns';
 import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
 import { transformReads, transformWrites } from './recipe/transforms';
-import { mapColumns, regionKeysOf } from './shipped-map-columns';
+import { mapColumns, placeColumnsOf, publishedRows, regionKeysOf } from './shipped-map-columns';
 import type { SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
@@ -140,10 +140,12 @@ function projectRows(rows: DataRow[], columns: string[]): DataRow[] {
 /** The columns and rows `project`'s published-data policy ships, and the columns it withholds. */
 export function shippedData(project: StudioProject): ShippedData {
   const { spec, published, source, sourceFields, sourceKey } = project;
-  const chart = new Set(chartColumns(spec));
+  // A matched map reads its place columns, and a reader needs them to place its values.
+  const chart = new Set([...chartColumns(spec), ...placeColumnsOf(project)]);
   const specKey = keyColumn(spec);
   const drawn = specKey || sourceKey ? new Set(specColumns(spec, true)) : undefined;
-  const regionKeys = regionKeysOf(spec);
+  const rows = publishedRows(project);
+  const regionKeys = regionKeysOf(spec, rows);
   // A matched map's keys travel only in `regionKeys`; `keyColumn` does not cover a map's key.
   const visibleColumn = (field: string) =>
     !(regionKeys && field === REGION_KEY_FIELD) &&
@@ -164,10 +166,10 @@ export function shippedData(project: StudioProject): ShippedData {
   return {
     columns,
     offerableColumns: prepared,
-    rows: projectRows(spec.data, columns),
+    rows: projectRows(rows, columns),
     withheld,
     getTheData: getTheData.length
-      ? { columns: getTheData, rows: projectRows(spec.data, getTheData) }
+      ? { columns: getTheData, rows: projectRows(rows, getTheData) }
       : null,
     ...(regionKeys ? { regionKeys } : {}),
   };

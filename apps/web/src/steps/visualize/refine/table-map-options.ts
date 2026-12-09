@@ -80,10 +80,17 @@ export function columnPriority(column: TableColumn, index: number): 1 | 2 | 3 {
   return column.priority ?? (index === 0 ? 1 : 2);
 }
 
-/** The join report for `spec`, compiled at 640 by 360 with warnings collected, not logged. */
+/**
+ * The join report for `spec`, compiled at 640 by 360 with warnings collected, not logged. The
+ * engine gets a copy, as every spec handed to OpenChart does.
+ */
 export function joinReport(spec: GeoMapSpec): JoinReport {
   try {
-    const layout = compileGeoMap(spec, { width: 640, height: 360, onWarn: () => {} });
+    const layout = compileGeoMap(structuredClone(spec), {
+      width: 640,
+      height: 360,
+      onWarn: () => {},
+    });
     // Legacy maps name no geography; their warnings are the engine's alone.
     const warnings = shownMapWarnings(spec, layout.warnings ?? [], undefined, { joinOnly: true });
     return { rows: spec.data.length, features: layout.features.length, warnings };

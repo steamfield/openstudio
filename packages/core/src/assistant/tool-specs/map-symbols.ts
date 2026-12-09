@@ -4,11 +4,11 @@ import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const radius: JsonSchema = {
   type: 'array',
-  items: { type: 'number', minimum: 1, maximum: 60 },
+  items: { type: 'number', minimum: 0, maximum: 60 },
   minItems: 2,
   maxItems: 2,
   description:
-    'The smallest and largest symbol radius in px, [min, max], each 1 to 60 with min below max. Needs a sizeField.',
+    'The smallest and largest symbol radius in px, [min, max], each 0 to 60 with min below max. Needs a sizeField. With min 0 (the default) a symbol’s area is proportional to its value; a min above 0 keeps small values visible, and areas are no longer proportional.',
 };
 const color: JsonSchema = {
   description:
@@ -61,7 +61,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
     examples: {
       accepted: [
         { place: 'regions' },
-        { sizeField: 'Population', radius: [3, 20] },
+        { sizeField: 'Population', radius: [0, 20] },
         { sizeField: null, color: 'one', opacity: 0.85, shape: 'square' },
         { color: { field: 'Rate', palette: 'blue' } },
         { latitude: 'Y', longitude: 'X' },
@@ -69,7 +69,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
       rejected: [
         {},
         { shape: 'star' },
-        { radius: [0, 20] },
+        { radius: [-1, 20] },
         { radius: [20, 3, 1] },
         { opacity: 1.5 },
         { place: 'map' },

@@ -1,5 +1,6 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, compileTable } from '@opendata-ai/openchart-engine';
+import { drawnMapDescription } from '../geography/drawn-description';
 import type { GeographyRef } from '../geography/types';
 import { overflowsPhone } from '../table/phone-fit';
 import { chromeReport, legendReport } from './chart';
@@ -65,5 +66,5 @@ export function mapReport(
       warnings: shownMapWarnings(map, layout.warnings, geography),
     },
   };
-  return { report, altText: layout.a11y.altText };
+  return { report, altText: drawnMapDescription(map, layout.a11y.altText, layout.features.length) };
 }

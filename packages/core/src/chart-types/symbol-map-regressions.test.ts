@@ -15,6 +15,7 @@ import {
   run,
   STATE_VISITS,
   SYMBOL_MAP,
+  sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { attachGeography } from '../geography/attach';
@@ -67,9 +68,9 @@ describe('map.setSymbols inputs', () => {
       {},
       'Set at least one of “place”, “latitude”, “longitude”, “sizeField”, “radius”, “color”, “opacity”, “shape”.',
     ],
-    [{ radius: [20, 3] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
-    [{ radius: [12, 12] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
-    [{ radius: [0, 61] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
+    [{ radius: [20, 3] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
+    [{ radius: [12, 12] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
+    [{ radius: [-1, 61] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
     [{ radius: [4, '20'] }, '“radius” must be [min, max]: two numbers in px; received [4,"20"].'],
     [{ opacity: '50%' }, '“opacity” must be a number from 0.05 to 1; received "50%".'],
     [
@@ -103,11 +104,7 @@ describe('map.setSymbols inputs', () => {
       run(oneSize, 'map.setSymbols', { sizeField: 'Share', radius: [2, 30] }),
     );
     expect(resized.label).toBe('Size symbols by Share');
-    expect(pointsOf(resized.project).size).toEqual({
-      field: 'Share',
-      type: 'quantitative',
-      scale: { range: [2, 30] },
-    });
+    expect(pointsOf(resized.project).size).toEqual(sizedBy('Share', 0.4, [2, 30]));
   });
 
   it('refuses a palette on a text column, and colors a number column on it', () => {
@@ -178,13 +175,13 @@ describe('the data edits a symbol map follows', () => {
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Share' }).ok).toBe(true);
   });
 
-  it('publishes the columns the symbols read, and never Region id', () => {
+  it('publishes the columns the symbols read with the place column on regions, and never Region id', () => {
     expect(shippedData(coordinateMap()).columns).toEqual(['Lat', 'Lon', 'Visits']);
     const colored = applied(
       run(regionMap(), 'map.setSymbols', { color: { field: 'Share' } }),
     ).project;
     const shipped = shippedData(colored);
-    expect(shipped.columns).toEqual(['Visits', 'Share']);
+    expect(shipped.columns).toEqual(['State', 'Visits', 'Share']);
     expect(shipped.offerableColumns).not.toContain(REGION_KEY_FIELD);
     expect(shipped.regionKeys).toEqual(['48', '39', '13', '06']);
   });

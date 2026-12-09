@@ -17,6 +17,7 @@ import { coordinateColumns } from '../geography/data-checks/coordinate-checks';
 import { featureIndex } from '../geography/feature-index';
 import { matchRegions, suggestMatchColumns } from '../geography/match';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
+import { sizedPoints } from '../geography/symbol-sizes';
 import type { GeographyMatch, GeographyRef } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
@@ -195,7 +196,8 @@ function columnOf(map: GeoMapSpec, field: string): SymbolColumn {
 }
 
 /**
- * `points` sized by `field`, keeping the radius range, or at one size for null.
+ * `points` sized by `field`, keeping the radius range, with the size domain OpenStudio keeps
+ * (`sizedPoints`), or at one size for null.
  * @throws {OperationRefusedError} When the column is missing or not read as numbers.
  */
 function sized(map: GeoMapSpec, points: GeoMapPointsLayer, field: string | null) {
@@ -207,17 +209,16 @@ function sized(map: GeoMapSpec, points: GeoMapPointsLayer, field: string | null)
       `${field} is read as ${readAs}. Read it as a number to size by it.`,
     );
   }
-  const scale = size?.scale ? { scale: size.scale } : {};
-  return { ...rest, size: { field, type: 'quantitative' as const, ...scale } };
+  return sizedPoints(points, field);
 }
 
 /** @throws {OperationRefusedError} When the symbols are all one size. */
 function withRadius(points: GeoMapPointsLayer, range: [number, number]): GeoMapPointsLayer {
-  if (!points.size)
+  if (!points.size?.field)
     throw new OperationRefusedError(
       'Symbols are all one size, so they have no radius range. Size them by a number column first.',
     );
-  return { ...points, size: { ...points.size, scale: { ...points.size.scale, range } } };
+  return sizedPoints(points, points.size.field, range);
 }
 
 /**

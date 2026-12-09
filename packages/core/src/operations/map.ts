@@ -11,6 +11,7 @@ import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import { needsGeography } from '../geography/reference';
+import { exampleRegion, lookupRegion, regionWithId } from '../geography/region-lookup';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   BUNDLED_GEOGRAPHY_NAMES,
@@ -19,7 +20,7 @@ import {
   type GeographyRef,
   type LoadedGeography,
 } from '../geography/types';
-import { cut, groupedCount } from '../geography/wording';
+import { cut, groupedCount, orList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
@@ -144,9 +145,39 @@ function setMatchColumns(
   return rematched(project, { ...geography.match, columns });
 }
 
+/** How many regions an ambiguous name's refusal lists before it counts the rest. */
+const LISTED_CANDIDATES = 20;
+
+/**
+ * The id of the region `wanted` names on `project`'s map: its id, or a name or code only one
+ * region answers to.
+ * @throws {OperationRefusedError} When several regions answer to it (listed with their ids), or
+ * none does.
+ */
+function regionIdFor(project: StudioProject, wanted: string, context: OperationContext): string {
+  const index = featureIndex(requireMap(project).geo);
+  const found = lookupRegion(index, wanted);
+  if (found.kind === 'found') return found.id;
+  const named = `“${cut(wanted, 40)}”`;
+  if (found.kind === 'several') {
+    const listed = found.candidates.slice(0, LISTED_CANDIDATES).map(regionWithId);
+    const rest = found.candidates.length - listed.length;
+    const candidates =
+      rest > 0 ? `${listed.join(', ')} and ${groupedCount(rest)} more` : orList(listed);
+    throw new OperationRefusedError(
+      `${groupedCount(found.candidates.length)} regions answer to ${named}: ${candidates}. Use one of their ids.`,
+    );
+  }
+  const example = exampleRegion(index, wanted);
+  const forExample = example ? `, for example "${example.name}" or "${example.id}"` : '';
+  throw new OperationRefusedError(
+    `${setName(requireGeography(project), context)} has no region ${named}. Use a region id or name from this geography${forExample}.`,
+  );
+}
+
 /**
  * @throws {OperationRefusedError} When the boundaries are not attached or, for a bundled map,
- * not loaded in the context, or the set has no feature `featureId`.
+ * not loaded in the context, or `featureId` names no region of the set, or several.
  */
 function assignRegion(
   project: StudioProject,
@@ -161,13 +192,9 @@ function assignRegion(
       ? source.id
       : needsGeography(project);
   if (waitingFor) throw new OperationRefusedError(notLoaded(waitingFor));
-  const regions = featureIndex(requireMap(project).geo).features;
-  if (!regions.some(({ id }) => id === featureId))
-    throw new OperationRefusedError(
-      `${setName(geography, context)} has no region “${cut(featureId, 40)}”. Use an id from the match report's candidates.`,
-    );
+  const id = regionIdFor(project, featureId, context);
   // The matcher checks ignore before assign, so an assigned place must stop being ignored.
-  const assigned = { ...match, assign: { ...match.assign, [place]: featureId } };
+  const assigned = { ...match, assign: { ...match.assign, [place]: id } };
   const ignore = (match.ignore ?? []).filter((ignored) => ignored !== place);
   return rematched(project, withIgnored(assigned, ignore));
 }
@@ -184,9 +211,13 @@ function ignorePlaces(
   return rematched(project, withIgnored(match, ignore));
 }
 
-/** The name the report shows for `featureId` on `project`'s map, or the id itself. */
-function regionName(project: StudioProject, featureId: string): string {
+/**
+ * The name the report shows for the region `place` is assigned to on `project`'s map, or what
+ * the call wrote when the map has no such assignment.
+ */
+function assignedName(project: StudioProject, place: string, written: string): string {
   const map = mapOf(project.spec);
+  const featureId = project.geography?.match?.assign?.[place] ?? written;
   const region = map && featureIndex(map.geo).features.find(({ id }) => id === featureId);
   return region?.name ?? featureId;
 }
@@ -225,7 +256,7 @@ export const mapOperations = [
       featureId: readString(input, 'featureId'),
     }),
     label: ({ place, featureId }, _before, after) =>
-      `Match “${place}” to ${regionName(after, featureId)}`,
+      `Match “${place}” to ${assignedName(after, place, featureId)}`,
     run: assignRegion,
   }),
   defineOperation({

@@ -11,6 +11,7 @@ import {
   type RegionProperties,
 } from '@openstudio/core/geography/types';
 import { countyRegion } from './counties';
+import { keptUntilRejected } from './kept-until-rejected';
 import { US_STATES_ATLAS_ORDER, WORLD_ATLAS_ORDER } from './names/atlas-order';
 import { EUROPE_COUNTRY_IDS } from './names/europe';
 import { US_STATE_NAMES } from './names/us';
@@ -31,8 +32,8 @@ const NAMED_FEATURES: Record<BundledGeographyId, () => Promise<NamedFeatures>> =
   },
 };
 
-/** Each set's index, built on the first call for its id. A failed build leaves the map. */
-const indexes = new Map<BundledGeographyId, Promise<FeatureIndex>>();
+/** Each set's index, built on the first call for its id. A failed build is forgotten. */
+const indexOf = keptUntilRejected((id: BundledGeographyId) => NAMED_FEATURES[id]().then(indexOver));
 
 /**
  * An index over set `id`'s names, codes and aliases whose lookups equal those of `featureIndex`
@@ -45,13 +46,7 @@ export async function loadNamesIndex(id: BundledGeographyId): Promise<FeatureInd
     const known = BUNDLED_GEOGRAPHY_IDS.join(', ');
     throw new TypeError(`"${String(id)}" is not a bundled geography. Use one of: ${known}.`);
   }
-  const started = indexes.get(id);
-  if (started) return started;
-  const building = NAMED_FEATURES[id]().then(indexOver);
-  indexes.set(id, building);
-  // Only the map's copy of the promise is handled here; the caller still sees the rejection.
-  building.catch(() => indexes.delete(id));
-  return building;
+  return indexOf(id);
 }
 
 /** `featureIndex` over features with no geometry, carrying each names row as its properties. */

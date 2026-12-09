@@ -138,6 +138,14 @@ describe('map join report', () => {
     expect('warnings' in report && report.warnings).toEqual([]);
   });
 
+  it('leaves the spec it reports on unchanged', () => {
+    const spec = structuredClone(map);
+    spec.data.push({ id: 'ZZZ', gdp: 1 });
+    const before = structuredClone(spec);
+    joinReport(spec);
+    expect(spec).toEqual(before);
+  });
+
   it('reports why a map did not compile', () => {
     const broken = {
       ...map,

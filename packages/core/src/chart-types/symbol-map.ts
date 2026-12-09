@@ -15,6 +15,7 @@ import {
 } from '../geography/data-checks/coordinate-checks';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { namesEveryRow } from '../geography/predicates';
+import { sizedPoints } from '../geography/symbol-sizes';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
@@ -187,12 +188,12 @@ function symbolMapSpec(
     encoding: {},
   };
   const key = nameKey(spec.data, columns, coordinates ? [] : taken);
-  const points: GeoMapPointsLayer = {
+  const unsized: GeoMapPointsLayer = {
     data: spec.data,
     ...(key ? { key } : {}),
-    ...(size ? { size: { field: size, type: 'quantitative' } } : {}),
     opacity: SYMBOL_OPACITY,
   };
+  const points = size ? sizedPoints(unsized, size) : unsized;
   return { ...base, ...placedSymbols(base, points, coordinates, spec), ...carriedSettings(spec) };
 }
 

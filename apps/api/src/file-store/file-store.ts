@@ -3,9 +3,9 @@
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
-import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
+import { parseProject, projectFileText } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
@@ -500,10 +500,8 @@ class DiskStore implements FileStore {
         record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
       // A bundled map is written without its boundaries or matched keys, whoever sends the body.
       const project = withoutBundledGeometry(parseProject(record.body));
-      const body = JSON.stringify(project, null, 2);
+      const body = projectFileText(project);
       const bytes = new TextEncoder().encode(body).length;
-      if (bytes > MAX_PROJECT_BYTES)
-        throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
       await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
       if (

@@ -1,13 +1,25 @@
 /**
- * The columns a map reads from its rows, and the `Region id` keys a matched map ships beside them.
- * `shipped-data.ts` reads these for the map kind.
+ * The columns a map reads from its rows, the place columns and rows a matched map publishes, and
+ * the `Region id` keys it ships beside them. `shipped-data.ts` reads these for the map kind.
  */
 
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { channelColumns, tooltipColumns } from './channel-columns';
-import { keyedOnRegions, pointKeyOnlyLabels, pointsShareMapRows } from './geography/predicates';
-import { REGION_KEY_FIELD } from './geography/types';
+import { placeLabel } from './geography/match';
+import {
+  keyedOnRegions,
+  pointKeyOnlyLabels,
+  pointsShareMapRows,
+  regionKeyMatch,
+} from './geography/predicates';
+import { type GeographyRef, REGION_KEY_FIELD } from './geography/types';
 import type { SupportedSpec } from './spec-kind';
+
+/** What the published-map functions read from a project. */
+interface MapProject {
+  spec: SupportedSpec;
+  geography?: GeographyRef;
+}
 
 /**
  * The columns a symbol map's points read from the map's own rows: where they stand, their size,
@@ -46,12 +58,32 @@ export function mapColumns(map: GeoMapSpec, drawnOnly: boolean): string[] {
 }
 
 /**
- * Each prepared row's `Region id`, in row order, for a map keyed on it; undefined for anything
- * else. The keys come from `spec.data`, the same filtered rows that ship.
+ * The place columns a map keyed on regions matches its rows on. The map reads them, and they ship
+ * so a reader can tell which place each value belongs to; empty for any other spec.
  */
-export function regionKeysOf(spec: SupportedSpec): (string | null)[] | undefined {
+export function placeColumnsOf(project: MapProject): string[] {
+  return regionKeyMatch(project)?.columns ?? [];
+}
+
+/**
+ * The prepared rows that publish: on a map keyed on regions, every row but those whose place the
+ * author left off the map (`match.ignore`), which are not on the map. A row whose place is only
+ * unmatched is drawn as no data and the author has not decided, so it ships. Every row otherwise.
+ */
+export function publishedRows(project: MapProject): DataRow[] {
+  const match = regionKeyMatch(project);
+  const ignored = new Set(match?.ignore ?? []);
+  if (!match || ignored.size === 0) return project.spec.data;
+  return project.spec.data.filter((row) => !ignored.has(placeLabel(row, match.columns)));
+}
+
+/**
+ * Each of `rows`' `Region id`, in row order, for a map keyed on it; undefined for anything else.
+ * `rows` are the rows that ship, so the keys stay parallel to them.
+ */
+export function regionKeysOf(spec: SupportedSpec, rows: DataRow[]): (string | null)[] | undefined {
   if (!keyedOnRegions(spec)) return undefined;
-  return spec.data.map((row) => {
+  return rows.map((row) => {
     const key = row[REGION_KEY_FIELD];
     return typeof key === 'string' ? key : null;
   });

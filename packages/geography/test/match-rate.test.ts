@@ -26,9 +26,7 @@ import {
 
 /**
  * Ten tables as authors paste them, matched against the real bundled sets: every table must place
- * at least 95% of its rows, and each row must land on the region its author meant. The world and
- * US states tables run against phase 1's loader and pass today; the counties and Europe tables
- * wait for the sets, which refuse to load until then.
+ * at least 95% of its rows, and each row must land on the region its author meant.
  */
 
 const MINIMUM_MATCH_SHARE = 0.95;
