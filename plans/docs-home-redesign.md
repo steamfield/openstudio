@@ -1,6 +1,6 @@
 # Redesign the docs home (`/docs/`)
 
-Status: built on `site/docs-home` 2026-12-08, gate green, not merged (the owner decides). Mock: `plans/design/mocks/docs-home.html`. Engine issue filed: tryopendata/openchart#199 (an empty chrome title reserves space; the table cell fits by height around it).
+Status: done, merged to main 2026-12-09. Mock: `plans/design/mocks/docs-home.html`. Engine issue filed: tryopendata/openchart#199 (an empty chrome title reserves space; the table cell fits by height around it).
 
 ## What this is
 
