@@ -87,7 +87,7 @@ export function usePlaceChoice({
     edit: (id, columns) => setEdited((previous) => ({ ...previous, [id]: columns })),
     toSend: (id) => {
       const columns = columnsOf(id);
-      const own = seeded(id)?.columns ?? ranking?.fits[id]?.suggested ?? [];
+      const own = seeded(id)?.columns ?? ranking?.fits[id]?.columns ?? [];
       return columns.length === 0 || sameColumns(columns, own) ? undefined : columns;
     },
   };

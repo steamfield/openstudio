@@ -2,8 +2,9 @@
  * The histogram's axis: where each break, midpoint and end sits, and which of their labels fit
  * along the plot's width without touching. Pure.
  */
+
+import { tidyNumber } from '@openstudio/core/geography/equal-ranges';
 import type { HistogramBin } from './scale-reading';
-import { tidy } from './scale-reading';
 
 /** A value's place along the axis, as a share of the way from the lowest to the highest value. */
 export interface AxisMark {
@@ -48,8 +49,8 @@ export function axisMarks(
     marks.push({ value: midpoint, at: at(midpoint), kind: 'midpoint' });
   if (breaks.length === 0 && bins.length > 0)
     marks.push(
-      { value: tidy(lowest), at: 0, kind: 'end' },
-      ...(span > 0 ? [{ value: tidy(highest), at: 1, kind: 'end' as const }] : []),
+      { value: tidyNumber(lowest), at: 0, kind: 'end' },
+      ...(span > 0 ? [{ value: tidyNumber(highest), at: 1, kind: 'end' as const }] : []),
     );
   return marks.sort((a, b) => a.at - b.at);
 }

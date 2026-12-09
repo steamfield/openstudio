@@ -2,9 +2,10 @@
  * The regions an author can match a place to, as the region Combobox and the "Use {region}"
  * buttons show them, and how a group shows a long list a page at a time. Pure.
  */
+
+import { nameKey } from '@openstudio/core/geography/name-key';
 import type { FeatureIndex, LoadedGeography } from '@openstudio/core/geography/types';
 import type { ComboboxOption } from '../../../../../ui';
-import { foldText } from '../../../../../ui/option-rank';
 
 /** How many places a group shows before "Show N more". */
 export const FIRST_SHOWN = 3;
@@ -126,11 +127,11 @@ export function ownStateFirst(
   ];
 }
 
-/** The places whose text holds `query`, compared folded as the region list does; all for none. */
+/** The places whose text holds `query`, folded as the matcher folds names; all for none. */
 export function placesMatching<T extends { place: string }>(places: readonly T[], query: string) {
-  const needle = foldText(query.trim());
+  const needle = nameKey(query.trim());
   if (needle === '') return places;
-  return places.filter(({ place }) => foldText(place).includes(needle));
+  return places.filter(({ place }) => nameKey(place).includes(needle));
 }
 
 /**

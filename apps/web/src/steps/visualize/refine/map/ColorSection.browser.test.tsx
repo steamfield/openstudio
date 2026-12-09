@@ -274,7 +274,7 @@ test.each([
     );
 
   await studio.userEvent.keyboard(commit);
-  await expectUndo(studio, 'Color the map in 4 custom steps');
+  await expectUndo(studio, 'Set the map breaks to 3, 4 and 4.5');
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(/4 inclusive to 4\.5\d* exclusive; 4\.5\d* or greater\.$/);
@@ -299,7 +299,7 @@ test('Breaks out of order show the core sentence under the fields and commit not
 
   await breakFields(studio).nth(2).fill('4.5');
   await studio.userEvent.keyboard('{Enter}');
-  await expectUndo(studio, 'Color the map in 4 custom steps');
+  await expectUndo(studio, 'Set the map breaks to 3, 4 and 4.5');
   await expect.element(studio.getByText(ORDER_SENTENCE)).not.toBeInTheDocument();
   await expectSummary(studio, /^Color\s*4 custom steps$/);
 });
@@ -317,7 +317,7 @@ test('A custom break typed as text commits nothing and the field returns to its 
 test('Changing the palette keeps the step count the author chose', async () => {
   const studio = await openColor(equalSteps(7));
   await choosePalette(studio, 'Greens', 'green');
-  await expectUndo(studio, 'Set the map palette to green');
+  await expectUndo(studio, 'Set the map palette to Greens');
   await expectFieldValue(
     studio.getByRole('textbox', { name: 'Number of steps', exact: true }),
     /^7$/,
@@ -362,11 +362,11 @@ test('The Midpoint field appears with a diverging palette and centers the scale 
   const midpoint = studio.getByRole('textbox', { name: 'Midpoint', exact: true });
   await expect.element(midpoint).not.toBeInTheDocument();
   await choosePalette(studio, 'Red to blue', 'redBlue');
-  await expectUndo(studio, 'Set the map palette to redBlue');
+  await expectUndo(studio, 'Set the map palette to Red to blue');
   await expect.element(midpoint).toBeVisible();
 
   await typeNumber(studio, 'Midpoint', '4');
-  await expectUndo(studio, 'Color the map on a continuous scale');
+  await expectUndo(studio, 'Center the map colors on 4');
   await expectSummary(studio, /^Color\s*Diverging at 4(\.0)?$/);
   await expect
     .element(histogram(studio).getByRole('img', { name: /^Midpoint at 4(\.0+)?$/ }))
@@ -385,7 +385,7 @@ test('A midpoint above every value says so and Use the median moves it into the 
     'The midpoint 8 is above every Rate value (1.8 to 5.4). Use the median, or a midpoint in that range.';
   await expect.element(studio.getByText(sentence)).toBeVisible();
   await studio.getByRole('button', { name: /^Use the median(, 3\.6)?$/ }).click();
-  await expectUndo(studio, 'Color the map on a continuous scale');
+  await expectUndo(studio, 'Center the map colors on 3.6');
   await expect.element(studio.getByText(sentence)).not.toBeInTheDocument();
   await expectFieldValue(studio.getByRole('textbox', { name: 'Midpoint', exact: true }), /^3\.6/);
   await expectSummary(studio, /^Color\s*Diverging at 3\.6/);

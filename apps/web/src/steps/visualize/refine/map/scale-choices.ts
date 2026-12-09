@@ -6,8 +6,13 @@
  * have at least two breaks. Pure.
  */
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
+import {
+  areEqualCountBreaks,
+  areEqualRangeBreaks,
+  tidyNumber,
+} from '@openstudio/core/geography/equal-ranges';
 import type { ColorScaleCall } from '@openstudio/core/operations/map-input';
-import { roundBreaks, tidy } from './scale-reading';
+import { roundBreaks } from './scale-reading';
 
 /** The step count Steps starts at, whatever the map had before. */
 export const DEFAULT_STEPS = 5;
@@ -77,7 +82,9 @@ export function roundedAscending(breaks: readonly number[]): number[] {
     const previous = rounded.at(-1);
     const next = threeDigits(value);
     rounded.push(
-      previous !== undefined && next <= previous ? tidy(previous + lastDigitStep(previous)) : next,
+      previous !== undefined && next <= previous
+        ? tidyNumber(previous + lastDigitStep(previous))
+        : next,
     );
   }
   return rounded;
@@ -105,19 +112,11 @@ export function splitBy(
     fromCounts && drawn.length === count - 1 && new Set(drawn).size === drawn.length
       ? roundedAscending(drawn)
       : undefined;
-  const breaks = rounded && !isEqualRanges(rounded, values) ? rounded : roundBreaks(values, count);
+  // Breaks that round onto the equal ranges or counts would read back as those, not as Custom.
+  const readsBack =
+    rounded && (areEqualRangeBreaks(values, rounded) || areEqualCountBreaks(values, rounded));
+  const breaks = rounded && !readsBack ? rounded : roundBreaks(values, count);
   return { mode: 'stepped', method: 'custom', breaks };
-}
-
-/**
- * Whether `breaks` cut `values` into equal ranges exactly. Equal counts over evenly spread values
- * round onto the equal ranges, and custom breaks equal to them read back as equal ranges.
- */
-function isEqualRanges(breaks: readonly number[], values: readonly number[]): boolean {
-  if (values.length === 0) return false;
-  const lowest = Math.min(...values);
-  const width = (Math.max(...values) - lowest) / (breaks.length + 1);
-  return breaks.every((value, index) => tidy(lowest + (index + 1) * width) === tidy(value));
 }
 
 /**

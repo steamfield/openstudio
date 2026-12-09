@@ -34,10 +34,9 @@ export interface ReportListsProps {
 }
 
 /**
- * The regions rows already match: a place matched to one of them makes two rows on one region,
- * which the Several rows group then lists.
- * This reads the report the section already has; when core's near matches carry `taken`, the
- * buttons can read it from there instead.
+ * The regions rows already match, which the region list marks "has a row": a place matched to one
+ * of them makes two rows on one region, which the Several rows group then lists. The near-match
+ * buttons read the same from the report's `taken`.
  */
 function takenRegions(report: MatchReport): ReadonlySet<string> {
   return new Set([
@@ -59,7 +58,8 @@ export function ReportLists({
   const index = useMemo(() => featureIndex(geography.geo), [geography]);
   const listed = useMemo(() => regionOptions(geography, index), [geography, index]);
   const options = useMemo(() => withTaken(listed, takenRegions(report)), [listed, report]);
-  const byId = useMemo(() => new Map(options.map((option) => [option.value, option])), [options]);
+  // The buttons read each region's own meta; a near match says "has a row" from the report.
+  const byId = useMemo(() => new Map(listed.map((option) => [option.value, option])), [listed]);
   const regionsFor = useCallback(
     (place: string) => ownStateFirst(options, place, index, geography.keyParts),
     [options, index, geography.keyParts],

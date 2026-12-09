@@ -47,6 +47,12 @@ export interface ComboboxProps<T extends string> {
   placeholder?: string;
   /** Disables the input. */
   isDisabled?: boolean;
+  /**
+   * How typed text and options are folded before they are compared; lowercase without accents
+   * unless given, such as core's `nameKey` for place names. Keep it the same function across
+   * renders.
+   */
+  fold?: (text: string) => string;
 }
 
 const EMPTY_TEXT = 'No matches';
@@ -155,11 +161,12 @@ export function Combobox<T extends string>({
   onChange,
   placeholder,
   isDisabled,
+  fold,
 }: ComboboxProps<T>) {
   const field = useFieldContext();
   // The text typed since the list opened; opening by a press or ArrowDown shows every option.
   const [query, setQuery] = useState('');
-  const shown = useMemo(() => rankOptions(options, query), [options, query]);
+  const shown = useMemo(() => rankOptions(options, query, fold), [options, query, fold]);
   // React Aria reports a generic Key; mapping it back through the options keeps `T`.
   const choose = (key: Key | null) => {
     const option = options.find((candidate) => candidate.value === key);

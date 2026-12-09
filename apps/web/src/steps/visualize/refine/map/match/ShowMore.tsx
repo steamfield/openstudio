@@ -1,7 +1,8 @@
 /** "Show N more" under a group that shows a long list a page at a time; nothing when none is hidden. */
+
+import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX } from 'react';
 import { Button } from '../../../../../ui';
-import { formatCount } from './match-view';
 
 /** Props for {@link ShowMore}. */
 export interface ShowMoreProps {
@@ -17,7 +18,7 @@ export function ShowMore({ hidden, onPress }: ShowMoreProps): JSX.Element | null
   return (
     <div className="flex">
       <Button variant="ghost" onPress={onPress}>
-        {`Show ${formatCount(hidden)} more`}
+        {`Show ${groupedCount(hidden)} more`}
       </Button>
     </div>
   );

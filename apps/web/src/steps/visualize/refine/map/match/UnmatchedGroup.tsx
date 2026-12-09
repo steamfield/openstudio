@@ -5,16 +5,23 @@
  * long list shows three places, then a page at a time, and a search field finds a place in all
  * of them.
  */
+import { nameKey } from '@openstudio/core/geography/name-key';
 import type { MatchReport } from '@openstudio/core/geography/types';
+import { groupedCount } from '@openstudio/core/geography/wording';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { type JSX, useMemo, useState } from 'react';
 import { Button, Combobox } from '../../../../../ui';
 import { SearchInput } from '../../../../../ui/SearchInput';
 import { CandidateButton } from './CandidateButton';
 import { MatchGroup, PlaceRow } from './MatchGroup';
-import { formatCount } from './match-view';
 import { RefusalNote } from './RefusalNote';
-import { FIRST_SHOWN, placesMatching, type RegionOption, shownCount } from './region-options';
+import {
+  FIRST_SHOWN,
+  placesMatching,
+  type RegionOption,
+  shownCount,
+  TAKEN_NOTE,
+} from './region-options';
 import { useRowFocus } from './row-focus';
 import { ShowMore } from './ShowMore';
 import type { MapPress } from './use-map-press';
@@ -42,7 +49,7 @@ function shownPlace(place: string): string {
   return place === '' ? EMPTY_PLACE : place;
 }
 
-const rowsNote = (rows: number) => (rows === 1 ? '1 row' : `${formatCount(rows)} rows`);
+const rowsNote = (rows: number) => (rows === 1 ? '1 row' : `${groupedCount(rows)} rows`);
 
 type RowProps = UnmatchedGroupProps['places'][number] &
   Omit<UnmatchedGroupProps, 'places'> & {
@@ -50,8 +57,21 @@ type RowProps = UnmatchedGroupProps['places'][number] &
     run(call: OperationCall): void;
   };
 
+/** A near match's meta: the region's own, then "has a row" when another row already has it. */
+function nearMeta(meta: string | undefined, taken: boolean): string | undefined {
+  if (!taken) return meta;
+  return meta ? `${meta} · ${TAKEN_NOTE}` : TAKEN_NOTE;
+}
+
 /** A "Use {region}" button for each region the place most likely meant, sized to its words. */
-function NearButtons({ place, near = [], regions, mapPress, run }: RowProps): JSX.Element | null {
+function NearButtons({
+  place,
+  near = [],
+  taken = [],
+  regions,
+  mapPress,
+  run,
+}: RowProps): JSX.Element | null {
   if (near.length === 0) return null;
   const control = `place:${place}`;
   return (
@@ -62,7 +82,7 @@ function NearButtons({ place, near = [], regions, mapPress, run }: RowProps): JS
           <CandidateButton
             key={featureId}
             name={regions.get(featureId)?.label ?? featureId}
-            meta={regions.get(featureId)?.meta}
+            meta={nearMeta(regions.get(featureId)?.meta, taken.includes(featureId))}
             pending={mapPress.pendingFor(control, call)}
             isDisabled={mapPress.pendingFor(control) !== undefined}
             onPress={() => run(call)}
@@ -93,6 +113,7 @@ function UnmatchedRow(props: RowProps): JSX.Element {
           options={options}
           value={null}
           isDisabled={mapPress.pendingFor(control) !== undefined}
+          fold={nameKey}
           onChange={(featureId) => run({ name: 'map.assignRegion', input: { place, featureId } })}
         />
         <Button
@@ -121,7 +142,7 @@ function LeaveAll({ places, mapPress }: Pick<UnmatchedGroupProps, 'places' | 'ma
           })
         }
       >
-        {`Leave all ${formatCount(places.length)} off the map`}
+        {`Leave all ${groupedCount(places.length)} off the map`}
       </Button>
       <p className="type-caption text-muted">Each one can be put back from Left off the map.</p>
       <RefusalNote message={mapPress.refusalFor(LEAVE_ALL)} />

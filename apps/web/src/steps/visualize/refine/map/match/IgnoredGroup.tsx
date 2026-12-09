@@ -3,9 +3,10 @@
  * with Put back (`map.ignorePlace` with `ignored: false`). A long list shows a page at a time, as
  * the Not matched group does, so leaving 3,000 places off never renders 3,000 rows at once.
  */
+
+import { groupedCount } from '@openstudio/core/geography/wording';
 import { type JSX, useState } from 'react';
 import { Button, Disclosure } from '../../../../../ui';
-import { formatCount } from './match-view';
 import { RefusalNote } from './RefusalNote';
 import { shownCount } from './region-options';
 import { useRowFocus } from './row-focus';
@@ -67,7 +68,7 @@ export function IgnoredGroup({ places, mapPress }: IgnoredGroupProps): JSX.Eleme
   // a place that was put back from being found twice.
   return (
     <Disclosure
-      label={`${GROUP} (${formatCount(places.length)})`}
+      label={`${GROUP} (${groupedCount(places.length)})`}
       isExpanded={open}
       onExpandedChange={setOpen}
     >

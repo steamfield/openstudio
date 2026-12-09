@@ -397,7 +397,7 @@ test('A long list of unmatched places shows the first three, counts the rest and
   });
   const refine = inspector(studio);
   await expect
-    .element(refine.getByText('3 of 3003 places matched.', { exact: true }))
+    .element(refine.getByText('3 of 3,003 places matched.', { exact: true }))
     .toBeVisible();
   await expect.element(group(refine, 'Not matched', '3,?000')).toBeVisible();
   await expect.element(refine.getByRole('combobox')).toHaveLength(3);

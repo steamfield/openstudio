@@ -7,7 +7,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { MapDataIssue, MapDataIssueCode } from '@openstudio/core/geography/data-checks';
 import { type MatchReport, REGION_KEY_FIELD } from '@openstudio/core/geography/types';
-import { andList } from '../and-list';
+import { andList, groupedCount } from '@openstudio/core/geography/wording';
 
 /** The data checks the Match section states; the Color section states the midpoint's. */
 const MATCH_CODES: ReadonlySet<MapDataIssueCode> = new Set([
@@ -45,11 +45,6 @@ export interface MatchView {
   showsDuplicates: boolean;
   /** "All 51 places matched." when nothing is left to fix, else undefined. */
   allMatched: string | undefined;
-}
-
-/** `count` grouped the way the editor writes counts: "3,000". */
-export function formatCount(count: number): string {
-  return count.toLocaleString('en-US');
 }
 
 /** How many of a region's values its row note lists before counting the rest. */
@@ -102,7 +97,7 @@ export function matchView(report: MatchReport | undefined, issues: MapDataIssue[
     showsDuplicates: !notes.some(({ code }) => code === 'several-rows-per-place'),
     allMatched:
       showsLists && settled
-        ? `All ${formatCount(report.matched.length)} places matched.`
+        ? `All ${groupedCount(report.matched.length)} places matched.`
         : undefined,
   };
 }
@@ -110,5 +105,5 @@ export function matchView(report: MatchReport | undefined, issues: MapDataIssue[
 function metaOf(report: MatchReport | undefined, hidden: boolean): string {
   if (report === undefined) return '';
   if (hidden) return 'Not matched';
-  return `${formatCount(report.matched.length)} of ${formatCount(placesCounted(report))}`;
+  return `${groupedCount(report.matched.length)} of ${groupedCount(placesCounted(report))}`;
 }

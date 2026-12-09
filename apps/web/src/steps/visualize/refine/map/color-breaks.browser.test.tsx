@@ -69,16 +69,16 @@ test('Fewer custom steps drop breaks from the top, and more add them above the l
   await expect.poll(breakValues(studio)).toEqual(['2', '3', '4']);
 
   await typeNumber(studio, 'Number of steps', '3');
-  await expectUndo(studio, 'Color the map in 3 custom steps');
+  await expectUndo(studio, 'Set the map breaks to 2 and 3');
   await expect.poll(breakValues(studio)).toEqual(['2', '3']);
 
   await typeNumber(studio, 'Number of steps', '5');
-  await expectUndo(studio, 'Color the map in 5 custom steps');
+  await expectUndo(studio, 'Set the map breaks to 2, 3, 4 and 5');
   await expect.poll(breakValues(studio)).toEqual(['2', '3', '4', '5']);
 
   // 5 + 1 passes the highest rate, 5.4, so the new break goes halfway to it.
   await typeNumber(studio, 'Number of steps', '6');
-  await expectUndo(studio, 'Color the map in 6 custom steps');
+  await expectUndo(studio, 'Set the map breaks to 2, 3, 4, 5 and 1 more');
   await expect.poll(breakValues(studio)).toEqual(['2', '3', '4', '5', '5.2']);
 });
 
@@ -98,7 +98,7 @@ test('Typing the step count the map draws on a midpoint split keeps it as asked,
 
   await typeNumber(studio, 'Number of steps', '6');
 
-  await expectUndo(studio, 'Color the map in 6 steps with equal counts');
+  await expectUndo(studio, 'Color the map in 6 steps with equal counts centered on 4');
   await expect
     .poll(() => sectionHead(studio, /^Color/).element().textContent)
     .toBe('Color6 steps, equal counts');

@@ -176,7 +176,7 @@ test('Clearing the midpoint takes it off the scale', async () => {
   await expectSummary(studio, 'Diverging at 4');
   await midpointField(studio).fill('');
   await studio.userEvent.keyboard('{Enter}');
-  await expectUndo(studio, 'Color the map on a continuous scale');
+  await expectUndo(studio, 'Stop centering the map colors');
   await expectSummary(studio, 'Continuous');
   await expect
     .element(histogram(studio).getByRole('img', { name: /^Midpoint at / }))
@@ -200,7 +200,7 @@ test('A palette refused for its midpoint shows core’s sentence until the next 
   await expect.element(refusal).toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await pressChoice(studio, 'Scale', 'Steps');
-  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts centered on 4');
   await expect.element(refusal).not.toBeInTheDocument();
 });
 
@@ -299,7 +299,7 @@ test('Typing 5 steps on equal counts split at a midpoint reads 5, the caption sa
 
   await typeNumber(studio, 'Number of steps', '5');
 
-  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts centered on 4');
   // OpenChart splits five equal counts at the midpoint into six; only the caption says so.
   await expectSummary(studio, '5 steps, equal counts');
   await expectFieldValue(steps(studio), '5');

@@ -19,8 +19,9 @@ const WORD_BREAK = /[^\p{L}\p{N}]+/u;
 const COMBINING_MARKS = /\p{M}+/gu;
 
 /**
- * `text` as ranking compares it: lowercase, with accents taken off. The one call site that folds,
- * so switching to core's place normalizer once it is exported is a change to this function alone.
+ * `text` as ranking compares it by default: lowercase, with accents taken off. A caller whose
+ * options are place names passes core's `nameKey` instead (`ui/` imports nothing of ours), so
+ * the list folds names as the matcher does.
  */
 export function foldText(text: string): string {
   return text.normalize('NFD').replace(COMBINING_MARKS, '').toLocaleLowerCase('en');
@@ -32,9 +33,13 @@ function wordsOf(text: string): string[] {
 }
 
 /** The option's rank for `needle` (folded), lowest first, or undefined when it does not match. */
-function rankOf({ label, keywords = [] }: RankedOption, needle: string): number | undefined {
-  const text = foldText(label);
-  const terms = keywords.map(foldText);
+function rankOf(
+  { label, keywords = [] }: RankedOption,
+  needle: string,
+  fold: (text: string) => string,
+): number | undefined {
+  const text = fold(label);
+  const terms = keywords.map(fold);
   if (text.startsWith(needle)) return 0;
   if (terms.some((term) => term.startsWith(needle))) return 1;
   const labelWords = wordsOf(text);
@@ -48,13 +53,20 @@ function rankOf({ label, keywords = [] }: RankedOption, needle: string): number 
     : undefined;
 }
 
-/** The options that match `query`, best first; every option, in order, for an empty query. */
-export function rankOptions<T extends RankedOption>(options: readonly T[], query: string): T[] {
-  const needle = foldText(query.trim());
+/**
+ * The options that match `query`, best first; every option, in order, for an empty query. Text is
+ * compared through `fold`, {@link foldText} unless the caller gives its own.
+ */
+export function rankOptions<T extends RankedOption>(
+  options: readonly T[],
+  query: string,
+  fold: (text: string) => string = foldText,
+): T[] {
+  const needle = fold(query.trim());
   if (needle === '') return [...options];
   return options
     .flatMap((option) => {
-      const rank = rankOf(option, needle);
+      const rank = rankOf(option, needle, fold);
       return rank === undefined ? [] : [{ option, rank }];
     })
     .sort((a, b) => a.rank - b.rank)

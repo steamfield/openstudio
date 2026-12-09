@@ -2,9 +2,10 @@
  * One group of the match report, such as "Not matched": a heading with its count at the right on a
  * `line` hairline, then its rows. Each row is a place with its row count and its fix.
  */
+
+import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX, ReactNode } from 'react';
 import { classes } from '../../../../../ui';
-import { formatCount } from './match-view';
 import { useRowFocus } from './row-focus';
 
 /** Props for {@link MatchGroup}. */
@@ -31,7 +32,7 @@ export function MatchGroup({ title, count, children }: MatchGroupProps): JSX.Ele
         className="type-body-strong flex items-baseline border-b border-line pb-2 text-ink outline-none focus-visible:focus-ring-inset"
       >
         {title}
-        <span className="type-caption ml-auto text-muted">{formatCount(count)}</span>
+        <span className="type-caption ml-auto text-muted">{groupedCount(count)}</span>
       </h3>
       {children}
     </section>
