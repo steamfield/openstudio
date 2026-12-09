@@ -7,7 +7,7 @@ import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import type { JSX } from 'react';
 import { ListBox, ListBoxItem } from 'react-aria-components';
 import { classes, Icon, Working } from '../../../ui';
-import type { PickerSet, Ranking } from './geography-ranking';
+import type { PickerSet } from './geography-ranking';
 
 /** Props for {@link GeographySetList}. */
 export interface GeographySetListProps {
@@ -19,7 +19,7 @@ export interface GeographySetListProps {
   /** The set whose boundaries load for the last press; its row shows Loading for its count. */
   pending: BundledGeographyId | undefined;
   /** Matched rows per set, or undefined when there is no place column to count from. */
-  counts: Ranking['matched'] | undefined;
+  counts: Partial<Record<BundledGeographyId, number>> | undefined;
   /** How many rows the table has, for "3 of 5 match". */
   rows: number;
   onSelect: (id: BundledGeographyId) => void;
@@ -33,11 +33,12 @@ const SET_LINES: Record<BundledGeographyId, string> = {
   'europe-countries': 'Country names or codes. Source: Natural Earth',
 };
 
-// Selection alone takes the panel fill; hover darkens the text and keyboard focus draws the ring,
-// so neither can be read as the selected row.
+// As in Select and PalettePicker: hover takes the panel fill and ink text, and only the selected
+// row adds weight 600 and the check, so a hovered row never reads as chosen. Keyboard focus draws
+// the inset ring.
 const ROW_CLASSES =
   'grid cursor-pointer gap-0.5 px-2 py-2 text-ink-2 outline-none transition-chrome ' +
-  'data-hovered:text-ink data-selected:bg-panel data-selected:text-ink ' +
+  'data-hovered:bg-panel data-hovered:text-ink data-selected:bg-panel data-selected:text-ink ' +
   'data-focus-visible:focus-ring-inset';
 
 /** A set's match count as its row shows it. */

@@ -1,12 +1,16 @@
 /**
  * The geography picker's logic, without React: load the bundled sets' name tables, rank the sets
- * by how many of the table's rows they match, and decide which data checks the picker shows and
- * whether one of them stops the choice. Sets are ranked from their name tables
- * (`loadNamesIndex`), never by loading boundaries.
+ * by how many of the table's rows they match on the place columns core suggests for each, and
+ * decide which data checks the picker shows and whether one of them stops the choice. Sets are
+ * ranked from their name tables (`loadNamesIndex`), never by loading boundaries.
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
-import { matchRegions } from '@openstudio/core/geography/match';
-import type { BundledGeographyId, FeatureIndex } from '@openstudio/core/geography/types';
+import { matchRegions, suggestMatchColumns } from '@openstudio/core/geography/match';
+import type {
+  BundledGeographyId,
+  FeatureIndex,
+  GeographyMatch,
+} from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 
 /** One bundled set as the picker reads it: its name table's index and how its keys are built. */
@@ -17,10 +21,19 @@ export interface PickerSet {
   index: FeatureIndex;
 }
 
-/** How each set did against the table: the place column read and each set's matched rows. */
+/** How one set did against the table. */
+export interface SetFit {
+  /** The columns core's `suggestMatchColumns` picks for the set, which the map build also reads. */
+  suggested: string[];
+  /** The columns the picker reads places from: `suggested`, or a county and state pair. */
+  columns: string[];
+  /** Rows that name exactly one region through `columns`. */
+  matched: number;
+}
+
+/** Each set's fit, and the set that matches the most rows. */
 export interface Ranking {
-  placeColumn: string | undefined;
-  matched: Partial<Record<BundledGeographyId, number>>;
+  fits: Partial<Record<BundledGeographyId, SetFit>>;
   best: BundledGeographyId | undefined;
 }
 
@@ -64,34 +77,103 @@ export async function loadPickerSets(): Promise<PickerSet[]> {
   });
 }
 
-/** How many of `rows` name exactly one region of `index` through `column`. */
-function matchedRows(rows: Rows, column: string, index: FeatureIndex): number {
-  return matchRegions(rows, { columns: [column] }, index).keys.filter((key) => key !== null).length;
+/** How many of `rows` name exactly one region of `index` under `match`; none without columns. */
+export function matchedRows(rows: Rows, match: GeographyMatch, index: FeatureIndex): number {
+  if (match.columns.length === 0) return 0;
+  return matchRegions(rows, match, index).keys.filter((key) => key !== null).length;
+}
+
+/** A cell as a place to look up: text or a number, else undefined. */
+function placeText(cell: unknown): string | undefined {
+  if (typeof cell === 'number') return String(cell);
+  return typeof cell === 'string' && cell.trim() !== '' ? cell : undefined;
 }
 
 /**
- * Ranks the sets by the column and set pair that matches the most rows; that column is the place
- * column every count reads. With no row matched anywhere there is no place column and no best set.
- * A tie goes to the earlier column, then the earlier set.
+ * The county and state columns that together name exactly one county on the most rows, when that
+ * is more than half of them; undefined otherwise. `suggestMatchColumns` reads one column at a
+ * time, so it never finds a county column whose names repeat across states.
+ */
+function countyStatePair(
+  rows: Rows,
+  columns: readonly string[],
+  index: FeatureIndex,
+): { columns: string[]; matched: number } | undefined {
+  let top: { columns: string[]; matched: number } | undefined;
+  for (const county of columns)
+    for (const state of columns) {
+      if (county === state) continue;
+      const matched = rows.filter((row) => {
+        const place = placeText(row[county]);
+        const parent = placeText(row[state]);
+        return (
+          place !== undefined && parent !== undefined && index.lookup(place, parent).length === 1
+        );
+      }).length;
+      if (matched * 2 > rows.length && matched > (top?.matched ?? 0))
+        top = { columns: [county, state], matched };
+    }
+  return top;
+}
+
+/**
+ * How `set` fits the table: core's suggested columns, and for a two-part set a county and state
+ * pair when it matches more rows than they do (a FIPS column alone stays a match for counties).
+ */
+function fitOf(rows: Rows, columns: readonly string[], set: PickerSet): SetFit {
+  const suggested = suggestMatchColumns(rows, columns, set.index);
+  const matched = matchedRows(rows, { columns: suggested }, set.index);
+  const pair = set.keyParts === 2 ? countyStatePair(rows, columns, set.index) : undefined;
+  if (pair && pair.matched > matched)
+    return { suggested, columns: pair.columns, matched: matchedRows(rows, pair, set.index) };
+  return { suggested, columns: suggested, matched };
+}
+
+/**
+ * True when `a` names places inside `b`'s: `a` matches a county and state pair on more than half
+ * the rows and `b` reads that state column alone, so the table is about counties, not states.
+ */
+function nestsIn(a: SetFit, b: SetFit, rows: number): boolean {
+  const [, parent] = a.columns;
+  return (
+    parent !== undefined &&
+    a.matched * 2 > rows &&
+    b.columns.length === 1 &&
+    b.columns[0] === parent
+  );
+}
+
+/**
+ * True when `a` ranks above `b`: it names places inside `b`'s, or matches more rows, or as many
+ * from a column further left in `columns`.
+ */
+function outranks(a: SetFit, b: SetFit, columns: readonly string[], rows: number): boolean {
+  if (nestsIn(a, b, rows)) return true;
+  if (nestsIn(b, a, rows)) return false;
+  if (a.matched !== b.matched) return a.matched > b.matched;
+  const position = (fit: SetFit) => columns.indexOf(fit.columns[0] ?? '');
+  return a.matched > 0 && position(a) < position(b);
+}
+
+/**
+ * Each set's fit on its own place columns, and the best set: the one that ranks above every other
+ * (see `outranks`), the earlier set when neither does. With no row matched anywhere there is none.
  */
 export function rankSets(
   rows: Rows,
   columns: readonly string[],
   sets: readonly PickerSet[],
 ): Ranking {
-  let top = { column: undefined as string | undefined, matched: 0 };
-  for (const column of columns)
-    for (const set of sets) {
-      const matched = matchedRows(rows, column, set.index);
-      if (matched > top.matched) top = { column, matched };
-    }
-  const { column } = top;
-  if (column === undefined) return { placeColumn: undefined, matched: {}, best: undefined };
-  const matched = Object.fromEntries(
-    sets.map((set) => [set.id, matchedRows(rows, column, set.index)]),
+  const fits = Object.fromEntries(sets.map((set) => [set.id, fitOf(rows, columns, set)]));
+  const matching = sets.flatMap((set) => {
+    const fit = fits[set.id];
+    return fit && fit.matched > 0 ? [{ id: set.id, fit }] : [];
+  });
+  const top = matching.reduce<(typeof matching)[number] | undefined>(
+    (best, entry) => (best && !outranks(entry.fit, best.fit, columns, rows.length) ? best : entry),
+    undefined,
   );
-  const best = sets.reduce((a, b) => ((matched[b.id] ?? 0) > (matched[a.id] ?? 0) ? b : a));
-  return { placeColumn: column, matched, best: best.id };
+  return { fits, best: top?.id };
 }
 
 /**
