@@ -1,6 +1,6 @@
 # RFC 08 technical design: choropleth and symbol maps
 
-> **Status:** REVIEWED (2026-12-08, devil's-advocate against the code: eight findings, all folded in)
+> **Status:** REVIEWED (2026-12-08, devil's-advocate against the code: eight findings, all folded in). Built through phase 5; "As built" notes below mark where the code differs, and the "As built" section lists them together (2026-12-09).
 > **Product plan:** [08 Maps: choropleth and symbol](../08-maps.md)
 > **Execution plan:** [deliver-maps.md](../deliver-maps.md)
 > **Design boards:** none yet. Three are drawn before any interface lane starts and approved by Riley: `MapGeography` (the Choropleth and Symbol tiles and the geography picker), `MapMatch` (Refine's match report with a fix per unmatched row and the duplicate choice) and `MapColor` (Refine's color section: continuous or stepped, classes, break method, midpoint, histogram). `MapSymbols` and `MapUpload` follow before phase 5. Each goes on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) as `project/<Name>.dc.html` with a mirror in `plans/design/mocks/`.
@@ -48,6 +48,8 @@ A map stops being a hand-written spec with its boundary file inside. The project
     packages/core/src/chart-types/maps.ts     the choropleth and symbol map behaviors
     packages/core/src/operations/map.ts       the new map operations
 
+As built, the files differ in the list above: core has no `index.ts` (the matcher's index is `featureIndex` in `feature-index.ts`), and `data-checks.ts` hands its checks to `data-checks/place-checks.ts`, `value-checks.ts` and `coordinate-checks.ts`. Core also has `attach.ts`, `predicates.ts`, `near-matches.ts`, `equal-ranges.ts`, `projection-gaps.ts` and `wording.ts`. `packages/geography/src` has `counties.ts`, `names-index.ts` (`loadNamesIndex`), `arc-subset.ts` and the upload reader split across `uploaded.ts` and `upload-*.ts`. The server's per-app loader is `apps/api/src/geography.ts`; `apps/site` imports no geography.
+
 The index comes from the geometry itself: `enrich.ts` puts `name`, `codes` and `aliases` on every feature's `properties` when a bundled set loads, and an uploaded file has the one property the author picked. So core's matcher needs only `spec.geo.features`, and a bundled set and an upload go through one path.
 
 ### Project format and operations
@@ -70,15 +72,17 @@ A map with no `geography` is what it is today: geometry embedded, joined on exac
 
 `serializeProject` replaces the geometry of a `bundled` project with `UNATTACHED_TOPOLOGY`, a one-triangle topology whose only object is named `unattached`, and drops `geo.detailLayers`, so the saved text and a downloaded `.studio.json` have no boundaries. An empty topology cannot be the marker: OpenChart's `validateSpec` refuses one ("geo.features requires a TopoJSON Topology or GeoJSON boundaries"), and `parseEnvelope` (`project-format/parse.ts:123`), every operation (`operations/apply.ts:68`) and `deriveMeta` (`packages/library/src/derive-meta.ts:35`) validate. The placeholder validates and compiles in 9.14.0 with the rest of `geo` left in place (checked 2026-12-08).
 
+As built, the saved form also drops the other keys bound to the geometry (`objectKey`, `fitObjectKey`, `detailLayers`, `insets`); attach restores them from the catalog and keeps every other `geo` setting the project has, and a move to another set (`moveToGeography`) replaces the old set's settings and keeps only `zoom` and `focus`. A symbol map's points are saved with `data: []` when they draw the map's own rows.
+
 So a project can be unattached, and that is a valid state, not a bug: `parseProject` stays synchronous, the chart list and `deriveMeta` read it, operations run on it, and saving it again writes the same text. `needsGeography(project)` returns the bundled id while the placeholder is in place, and `attachGeography(project, loaded)` in `attach.ts` puts the catalog's `geo` back (keeping the project's own `zoom` and `focus`) and prepares the rows again. What each surface does while unattached:
 
 - The editor loads and attaches before `chartOpened`, on import, and when `editor/autosave.ts` takes an outside change. If the load fails the chart opens unattached, the canvas shows the `GeographyLoadError` message ("The US states boundaries could not be loaded. Check the connection and try again.") with Try again in place of the preview, and editing and autosave keep working.
 - Image export, the embed document and the embed download refuse with "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export."
 - The server never keeps an attached project. Its MCP render and report attach a copy for the picture; a failed load is the tool error "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." The file store writes parsed bodies with `JSON.stringify` (`apps/api/src/file-store/file-store.ts:500`), which is correct for the stripped text clients send; `saveChart` strips before it writes.
 
-Rows match at prepare time, so a data edit can never leave a stale join. `withPreparedRows` calls `prepare.ts`, which writes the matched feature id of each row into the column `Region id` (the constant `REGION_KEY_FIELD`), and `encoding.key` or `points.feature` reads it. The saved `spec.data` carries those values; they are recomputed on every prepare and never read back. `Region id` is an internal column with one rule: it is in the rows an embed draws from and nowhere else. `rowKeyOf` (`chart-types/build-base.ts:77`) returns it for a map keyed on it, which keeps it out of `profileColumns`, Columns, suggestions and a switch to another type. `shippedData` keeps treating it as the key, so it is not a published column, not in the CSV, the Get the data picker or the publish sentence, and returns the keys beside the rows as `regionKeys`; `embedDocument` writes them back onto the embed's rows. A source column already called `Region id` is refused at match time with a sentence.
+Rows match at prepare time, so a data edit can never leave a stale join. `withPreparedRows` calls `prepare.ts`, which writes the matched feature id of each row into the column `Region id` (the constant `REGION_KEY_FIELD`), and `encoding.key` or `points.feature` reads it. As built, the saved `spec.data` does not carry those values: `withoutBundledGeometry` removes them from every matched map, bundled or embedded, so the saved text is the same whether the boundaries are attached or not. They are recomputed on every prepare and never read back. `Region id` is an internal column with one rule: it is in the rows an embed draws from and nowhere else. `rowKeyOf` (`chart-types/build-base.ts:77`) returns it for a map keyed on it, which keeps it out of `profileColumns`, Columns, suggestions and a switch to another type. `shippedData` keeps treating it as the key, so it is not a published column, not in the CSV, the Get the data picker or the publish sentence, and returns the keys beside the rows as `regionKeys`; `embedDocument` writes them back onto the embed's rows. A source column already called `Region id` is refused at match time with a sentence.
 
-`OperationContext` gains `geography(id): LoadedGeography | undefined`. The editor and the server load a set before they run an operation that names it.
+`OperationContext` gains `geography(id): LoadedGeography | undefined` (optional as built). The editor and the server load a set before they run an operation that names it; `geographyNeededBy` (`operations/geography-needs.ts`) says which calls need one, and every other call runs on a map whose boundaries are not attached. In the editor a press goes through `runOperationWithBoundaries`.
 
 | Operation | Input | Refuses | Label |
 | --- | --- | --- | --- |
@@ -91,6 +95,8 @@ Rows match at prepare time, so a data edit can never leave a stale join. `withPr
 | `map.setColorScale` | `{ mode, classes?, method?, breaks?, midpoint? }` | a non-numeric measure; breaks out of order; a midpoint on a sequential palette | "Color the map in 5 steps with equal counts" (quantile), "Color the map in 4 steps with equal ranges" (equal), "Color the map in 4 custom steps" (breaks plus one), "Color the map on a continuous scale" |
 | `map.setSymbols` | `{ place: 'coordinates' \| 'regions', shape? }` | not a symbol map | "Place symbols on regions" |
 
+As built, the operations differ from this table in these ways. `map.setGeography` takes only `{ id }`; an upload is `map.uploadGeography` (`{ type, name, features, objectKey?, idField }`, label "Change the map to {name}" or "Change chart type to Choropleth map") and `map.setRegionNames` (`{ field }`, "Match regions by their {field} field") picks the property that names uploaded regions. `map.setSymbols` carries more than `place` and `shape`: `sizeField`, `radius`, `color` (`'one'` or `{ field, palette? }`, since OpenChart cannot give points one explicit color) and `opacity`. `map.setTooltip` and `map.setKeys` (size and color keys) back the Readers section. `chart-types/metadata.ts` lists the map operations per Refine section: Geography (`map.setGeography`, `map.setMatchColumns`), Match (`map.assignRegion`, `map.ignorePlace`), Color (`map.setMeasure`, `map.setPalette`, `map.setColorScale`), Symbols (`map.setSymbols`) and Readers (`map.setTooltip`, `map.setKeys`, `map.setZoom`). Equal ranges are computed in core and written as a threshold scale with explicit breaks, not as OpenChart's `quantize`. The upload operations have no assistant tool spec, so neither the in-editor assistant nor MCP agents are offered them.
+
 `map.setPlaceIdentifier` and `map.setFeatureIdentifier` stay for maps with no `geography`. Two rows for one region are listed by the match report, and its Sum and Average buttons add a summary step through the existing recipe operation (`SummaryOp`, `recipe/types.ts:43`).
 
 Choropleth map (`choropleth`) and Symbol map (`symbolMap`) join `GalleryTypeId`, `CHART_TYPE_METADATA`, `BEHAVIORS` and `CHART_TYPE_LABELS` in phase 2, and `GALLERY_GROUPS` only when the picker exists, so no tile appears that can only refuse. Like the table, they declare no Columns roles: `readAssignment` returns nothing for a map (`chart-types/assign.ts:135`) and the match columns live outside the spec, so the place and value columns are set in Refine through `map.setMatchColumns` and `map.setMeasure`. `ChartTypeBehavior.build` takes a third argument, `{ geography?: LoadedGeography }`, and the choose operation sets `project.geography`, picks the match columns with `suggestMatchColumns` and the first other numeric column as the value, then prepares the rows. `deriveChartType` reads only the spec (`chart-type.ts:40`, about forty callers), so the rule is in the spec: a map whose `encoding.key.field` is `Region id` is `choropleth`, a map with a points layer whose `points.key` or `points.feature` field is `Region id` is `symbolMap`, and any other map is `map`. `chartType.choose` returns early when the type is unchanged (`operations/chart-type.ts:41`); a choose that names a different geography goes to `map.setGeography` instead.
@@ -99,21 +105,24 @@ Choropleth map (`choropleth`) and Symbol map (`symbolMap`) join `GalleryTypeId`,
 
 An author whose table is the wrong shape for a map is told what to change, before and after they pick a geography. `mapDataChecks` is pure and returns a list of issues, each with a `code`, a `severity` (`blocks` when no map can be drawn, `warns` when one can), a sentence, the columns it concerns and the `fixes` the interface turns into buttons, the first being the one it recommends. The tile's dimmed reason, the picker, the Chart type tab and Refine's Match section all read this one list, so they never disagree.
 
-| Code | When | Sentence | Fix |
-| --- | --- | --- | --- |
-| `too-few-columns` | Fewer than two columns, or columns and no rows | "A map needs a column of places and a column of values.", or "This table has no rows. A map needs a row for each place and its value." | Go to Data |
-| `no-place-column` | No column matches more than half its rows in the chosen set | "No column matches US states. The closest is Name, with 3 of 51 rows matched.", or, when the closest matches no row, "No column matches US states. Choose the column with your places, or another map." | Choose the column, or choose another geography |
-| `other-geography` | A column matches another bundled set better than the chosen one | "State looks like US states, not World countries: 50 of 51 rows match US states and 2 match World countries." | Change geography |
-| `places-in-headers` | Three or more column names match places | "12 column headers are places, like Texas and Ohio. Stack those columns to give each place a row." | Go to Data on the first such column, with the stack step named |
-| `several-rows-per-place` | More than half the matched places have more than one row | "Each place has several rows, one for each Year. Keep one Year or combine them." | Filter to one value, Sum or Average |
-| `county-needs-state` | County names with no state column and no FIPS codes | "Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).", or, when every repeated name is within one state, "“Baltimore” matches 2 counties in one state. Use 5-digit county codes (FIPS)." | Choose a state column |
-| `value-is-text` | The value column is text and most cells parse as numbers | "Rate is read as text, with cells like “n/a”. Read it as a number to color by it." ("to size by it" on a symbol map) | Go to Data, on that column |
-| `no-value-column` | No numeric or category column besides the place column | "Add a column of values to color the map by." | Go to Data |
-| `no-coordinates` | Symbol map with neither two coordinate columns nor a place column | "A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places." | Choose columns |
-| `coordinates-out-of-range` | Latitude beyond 90 or longitude beyond 180 in some rows | "4 rows have coordinates off the map: rows 3, 4, 6, 7. Latitude must be within ±90 and Longitude within ±180." (five rows listed, then a count) | Go to Data |
-| `coordinates-swapped` | Latitude out of range while longitude would fit as latitude, in most rows | "Lat and Lon look swapped: 3 of 4 rows have a Lat beyond ±90. Swap the two columns." | Swap them |
-| `partly-matched` | Some places unmatched or ambiguous | "48 of 50 places matched." | Open the match report |
-| `midpoint-outside-data` | A diverging midpoint above or below every value | "The midpoint 8 is above every Rate value (1 to 5). Use the median, or a midpoint in that range." | Use the median |
+| Code | Severity | When | Sentence | Fix |
+| --- | --- | --- | --- | --- |
+| `too-few-columns` | blocks | Fewer than two columns, or columns and no rows | "A map needs a column of places and a column of values.", or "This table has no rows. A map needs a row for each place and its value." | Go to Data |
+| `no-place-column` | blocks | No column matches more than half its rows in the chosen set | "No column matches US states. The closest is Name, with 3 of 51 rows matched.", or, when the closest matches no row, "No column matches US states. Choose the column with your places, or another map." | Choose the column, or choose another geography |
+| `other-geography` | warns | A column matches another bundled set at least twice as well as the chosen one | "State looks like US states, not World countries: 50 of 51 rows match US states and 2 match World countries." | Change geography |
+| `places-in-headers` | blocks | Three or more column names match places | "12 column headers are places, like Texas and Ohio. Stack those columns to give each place a row." | Go to Data on the first such column, with the stack step named |
+| `several-rows-per-place` | warns | More than half the matched places have more than one row | "Each place has several rows, one for each Year. Keep one Year or combine them." (without a varying column: "Each place has several rows. Combine them into one row each.") | Filter to one value, Sum or Average |
+| `county-needs-state` | blocks | County names with no state column and no FIPS codes | "Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).", or, when every repeated name is within one state, "“Baltimore” matches 2 counties in one state. Use 5-digit county codes (FIPS)." | Choose a state column |
+| `value-is-text` | blocks | The value column is text and most cells parse as numbers | "Rate is read as text, with cells like “n/a”. Read it as a number to color by it." ("to size by it" on a symbol map) | Go to Data, on that column |
+| `no-value-column` | blocks | No numeric or category column besides the place column | "Add a column of values to color the map by." | Go to Data |
+| `no-coordinates` | blocks | Symbol map with neither two coordinate columns nor a place column | "A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places." | Choose columns |
+| `coordinates-missing` | warns, or blocks when no row has both | Rows with no number in the latitude or longitude column, which OpenChart leaves off the map | "2 rows have no Longitude and are not drawn: rows 3 and 7.", or, when no row is left, "No row has a number in both Latitude and Longitude, so no symbol is drawn. Fill them in, or choose the columns to place symbols by." | Go to Data, and Choose columns when none is left |
+| `coordinates-out-of-range` | warns | Latitude beyond 90 or longitude beyond 180 in some rows | "4 rows have coordinates off the map: rows 3, 4, 6 and 7. Latitude must be within ±90 and Longitude within ±180." (five rows listed, then a count) | Go to Data |
+| `coordinates-swapped` | blocks | Latitude out of range while longitude would fit as latitude, in most rows | "Lat and Lon look swapped: 3 of 4 rows have a Lat beyond ±90. Swap the two columns." | Swap them |
+| `partly-matched` | warns | Some places unmatched or ambiguous | "48 of 50 places matched." | Open the match report |
+| `midpoint-outside-data` | warns | A diverging midpoint above or below every value | "The midpoint 8 is above every Rate value (1 to 5). Use the median, or a midpoint in that range." | Use the median |
+
+As built, `coordinates-missing` is the row the first draft lacked, and two checks give way to a sharper one: `places-in-headers` drops `no-place-column`, and `coordinates-swapped` drops `coordinates-out-of-range` (`SUPPRESSED_BY` in `data-checks.ts`). Coordinate columns are found by name: `lat` or `latitude`, and `lon`, `lng`, `long` or `longitude`. The code is the authority for the sentences; the column above shows their shape.
 
 The boards settle four things the table alone does not. Post-pick guidance shows inside the picker dialog before it closes, since the pick is not applied yet and Cancel is an honest way out. A place that matches two regions lists each candidate with its kind and code ("Baltimore city, 24510"). A long report groups by kind (matches two regions, not matched), shows a few rows with "Show N more" and a Find a place field, and `map.ignorePlace` takes a list so the rest can be ignored at once. A column of numbers can be a place column (FIPS codes), so no check reads a column's type to decide that.
 
@@ -140,7 +149,7 @@ Follows DESIGN.md and the three boards, drawn and rendered 2026-12-08 (`plans/de
 | A saved `geography` with an unknown id or a wrong shape | Expected refusal, `ProjectFormatError` | The open or import message: "This map uses the geography “moon-craters”, which this version does not have. Update OpenStudio to open it." (the id cut to 40 characters) |
 | Rows match no region, or match two | Standing condition | The match report, never a refusal |
 | A county name with no state column | Standing condition (the `county-needs-state` data check), never an `OperationRefusedError` | "Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS)." |
-| An upload that is not GeoJSON or TopoJSON, has no polygons, or is over 10 MB | Expected refusal, `ImportRefusedError` | The upload dialog, with the size and limit when that is the cause |
+| An upload that is not GeoJSON or TopoJSON, has no polygons, or is over 10 MB | Expected refusal, `ImportRefusedError` (as built its subclass `UploadRefusedError`, with a `kind` from `UPLOAD_REFUSAL_KINDS`: not-json, not-boundaries, empty, no-polygons, too-large, too-many-shapes at 10,000, projected, no-region-names) | The upload dialog, with the size and limit when that is the cause |
 | Latitude or longitude out of range | Standing condition | The match report lists the rows |
 
 The refusal lists named in AGENTS.md's invariant get every new typed refusal.
@@ -157,6 +166,20 @@ Node tests in core cover the matcher (ten fixture datasets for the 95% target, t
 4. Choropleth interface, after the boards are approved: tiles, picker, the Geography, Match and Color sections.
 5. Symbol map interface, boundary upload and the Playwright boundary cases.
 6. Docs and the homepage: "Make a map" with a walkthrough, the chart type and project format pages, `docs/authoring.md` and `docs/agents.md`, `NOTICE`, and a Maps section on the landing page.
+
+## As built
+
+Where the code differs from the design above, the code is right. Collected in one place:
+
+- Saved projects never carry `Region id` values, and a bundled map's saved `geo` loses `objectKey`, `fitObjectKey`, `detailLayers` and `insets` as well as its features (see Project format and operations).
+- The upload path is `map.uploadGeography` and `map.setRegionNames`, not a form of `map.setGeography`, and an uploaded map keeps its geometry in the project. Uploads also refuse more than 10,000 shapes.
+- `map.setSymbols`, `map.setTooltip` and `map.setKeys` carry the symbol and reader settings the boards added; equal ranges are core-computed threshold breaks.
+- The match report has near matches (`near-matches.ts`: a likely typo or variant, up to two, shown in Match as "Use {region}" buttons); `matchRegions` itself never guesses them.
+- `geographyNeededBy`, `runOperationWithBoundaries` and the `boundariesAttached` action carry the unattached state through the editor. The load failure reads "The US states boundaries could not be loaded. Check the connection and try again." in the editor and "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." over MCP.
+- The data-check table has the `coordinates-missing` row and a severity for every row.
+- Over MCP a symbol map needs a `geography` even when placed by coordinates (it is the base map), and `read_chart` shows a bundled map's settings with `"features":"bundled: <id>"`.
+- Still deferred as the RFC says: the Puerto Rico inset on the US sets (tryopendata/openchart#184).
+- The open decisions all went the default way: Natural Earth's de facto borders, spec JSON and exports carrying geometry, a 10 MB upload limit.
 
 ## Alternatives considered
 

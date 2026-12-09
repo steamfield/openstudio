@@ -38,13 +38,13 @@ Repeated category/series observations require an explicit filter or summary befo
 
 | Where | Available controls |
 | --- | --- |
-| Chart type | Bars, lines, areas, scatterplots, lollipops, intervals/before-and-after, histograms and tables, with explicit field roles |
+| Chart type | Bars, lines, areas, scatterplots, lollipops, intervals/before-and-after, histograms, tables, choropleth maps and symbol maps, with explicit field roles (a map has none: its place and value columns are set in Refine) |
 | Refine: axes | Fields, titles, visibility, numeric formats, zero baselines and category order |
 | Refine: series | Field mapping, individual colors, label density, facets and area stacking |
 | Annotate | Title, description, source and notes; anchored text callouts and reference lines; direct text editing and label/annotation dragging on the canvas |
 | Layout | Motion (fluid, subtle, standard and off) and the OpenChart attribution in the footer |
 | Refine: tables | Column order, headings, formats, priorities, inline bars, heatmaps, change chips, search, pagination and phone layouts |
-| Refine: maps | Data and feature join fields, color measure/format/palette, zoom, and duplicate/missing/unmatched key feedback |
+| Refine: maps | Geography (the boundary set and the place columns), Match (what matched, what did not, and a fix for each place), Color (measure, palette, continuous or stepped scale, histogram), Symbols (symbol maps), Readers (tooltip, keys, zoom). A map made outside the map types keeps the older join-field controls |
 
 Choosing another type on the **Chart type** tab retains data, headline and source while resetting composition-specific axes, labels and annotations. Undo restores them. Lines use dates or ordered categories along X. Lollipops require a numeric X field and a category Y field. Interval authoring uses numeric X/start and endpoint fields with a category Y field; supplied bounds are used as supplied and are not calculated confidence intervals.
 
@@ -54,7 +54,7 @@ When an imported spec falls outside the available chart types, Chart type and Re
 
 Chart-to-chart composition and the suggestions under **What do you want to show?** retain authored transform pipelines. Field selectors use those pipelines' output fields, so a calculated or aggregated measure remains available. Summarizing an authored pipeline requires changing to its source table first. Converting to a table exposes source rows; it does not invent another aggregation. For a chart with authored transforms, the prepared-row preview and CSV reflect the rows supplied to the transform pipeline, not necessarily its final plotted marks.
 
-Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. Maps start from a supplied geography or imported map document; the editor does not fetch or infer a new geography from place names.
+Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. A choropleth or symbol map names one of four bundled boundary sets (world countries, US states, US counties, Europe countries) or an uploaded GeoJSON or TopoJSON file, and the editor matches a column of place names or codes to its regions. It shows what did not match and never guesses: you assign a place to a region or leave it off. The editor does not geocode or infer a geography from place names.
 
 ## Preview and inspect
 
@@ -123,6 +123,46 @@ Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, 
 2. Parse the input, then write a label that names the edit in sentence case with no final period. In `run`, return the updated project without mutating the input. Use the supplied context for IDs and time. Throw `OperationInputError` for invalid input and `OperationRefusedError` for an edit the project cannot accept.
 3. From an editor control, call `apply({ name, input })` from `useEditor()`. Use `applyInDialog` for a dialog that displays its own error.
 4. Use `expectEdit`, `expectBadInput` and `run` from `packages/core/test/fixtures/operation-assertions.ts` in the operation's test file beside it in `packages/core/src/operations/`. Assert the project change and the exact undo label with real input. `apps/web/src/editor/commands/one-path.test.ts` fails when a registered operation's name appears in no `*.test.ts` file in `packages/core/src/operations/`.
+
+## Add a map operation
+
+Map operations sit in `packages/core/src/operations/`: `map.ts` (geography and matching), `map-color-scale.ts`, `map-symbols.ts`, `map-readers.ts`, `map-upload.ts` and, for maps made outside the map types, `refine-table-map.ts`. Follow "Add an operation", plus these.
+
+1. Prepare again whenever the change can alter a match. A bundled map's rows get their `Region id` column from `prepareProject`, so a `run` that changes the geography, the match columns, an assignment or the recipe returns `prepareProject(next, project.recipe)`, as `map.setMatchColumns` does. Never write `Region id` yourself.
+2. Say when a set must be loaded. A `run` that reads boundaries takes them from `context.geography?.(id)` and refuses with `notLoaded(id)` (`map-input.ts`) when the context has none. Then add the call to `geographyNeededBy` in `geography-needs.ts`, which is how the editor and the server learn to load the set before they apply it; its test applies every call it does not name on a map with no set loaded, and every call it names with and without the set. A call it does not name must run on a map whose boundaries are not attached.
+3. Declare where it is edited. Add the operation to the section that edits it in `packages/core/src/chart-types/metadata.ts` (`geography`, `match`, `mapColor`, `symbols` or `readers`) and a setting name to `SETTING_NAMES` in `packages/core/src/refine/controls.ts`.
+4. Describe it for the assistant and agents in `packages/core/src/assistant/tool-specs/` (`map-match.ts`, `map-scale.ts`, `map-symbols.ts`, `map-readers.ts`), with accepted and rejected examples. An operation with no spec is offered to neither the in-editor assistant nor MCP agents; `map.uploadGeography` and `map.setRegionNames` are left out this way.
+5. Add a control in the section's component under `apps/web/src/steps/visualize/refine/map/`. A press whose call `geographyNeededBy` names goes through `runOperationWithBoundaries` (`apps/web/src/editor/commands/boundary-press.ts`) rather than `apply`. An operation the assistant offers needs a visible control row in `apps/web/src/test/fixtures/hand-editable-refine-checks.ts`; `apps/web/src/assistant/hand-editable-refine.browser.test.tsx` fails without one.
+6. Test it in the operation's test file with `expectEdit` and the exact undo label, and pin each refusal sentence in `map-regressions.test.ts`, as the existing operations do.
+
+## Add a bundled boundary set
+
+A set is a catalog entry, a names table, a loader and the tests that pin them. Start from `us-states` as the smallest example.
+
+1. Add the id to `BUNDLED_GEOGRAPHY_IDS` and its display name to `BUNDLED_GEOGRAPHY_NAMES` in `packages/core/src/geography/types.ts`. The order is the picker's order. The type checker then lists the records that need an entry: `LOADERS` in `packages/geography/src/load.ts`, `NAMED_FEATURES` in `names-index.ts`, `SET_LINES` in `apps/web/src/steps/visualize/chart-type/GeographySetList.tsx` and `EXTENTS` in `coordinate-fit.ts`. The MCP `geography` enum and the assistant's tool specs read the list, so they follow.
+2. Add the catalog entry in `packages/geography/src/catalog.ts`: id, name, the source line the picker shows, the license line and `keyParts` (2 only when a row needs two columns to name a region, as a county and its state do).
+3. Write the names table in `packages/geography/src/names/`: data only, keyed by the feature id the atlas uses, each row a `name`, its `codes` and its `aliases` (and `parent` for a region inside another). An alias may not normalize to the name, code or alias of a different region; `names/world.ts` states the rule and shows the cases. Take names and codes from the standard list (ISO 3166, Census FIPS), not from memory, and give a feature the atlas leaves without an id a stable one in the table, as `ASSIGNED_WORLD_IDS` does.
+4. Add the loader to `LOADERS`: `atlas` is the one dynamic `import()` of the atlas file, so the set is its own chunk, and `draw` returns the set's `geo` settings (`objectKey`, `projection`, and for a set that needs them `fitObjectKey` or `detailLayers`) with the features run through `enrich`. Settings bound to the geometry are stripped on save and restored from the catalog on attach, so put them here and not in a project. Add the set to `NAMED_FEATURES` so `loadNamesIndex` answers without the atlas; for a table generated from the atlas, run `packages/geography/src/names/generate-tables.ts` as its header says.
+5. Check the license, then update `NOTICE` and the catalog's `license` line together. List the package or file the data comes from, its version, and the license text it ships. The `world-atlas` and `us-atlas` packages are ISC, and their data (Natural Earth, US Census Bureau) is public domain; a new source needs its own line, and a source whose terms are not clear is not bundled. A new atlas package also goes into the root `package.json` catalog, `packages/geography/package.json` and the allowed prefixes in `packages/geography/src/geography-boundary.test.ts`.
+6. Pin it. `load.test.ts` and `load-regressions.test.ts` load every catalog entry under its id, name and key parts; `sets-regressions.test.ts` checks a generated table against the atlas; `names-index.test.ts` checks that the names index answers like the loaded set. Add a places fixture to `packages/geography/test/fixtures/` and a case to `packages/geography/test/match-rate.test.ts`: a table as an author pastes it must match at least 95% of its rows, each to the region meant. Run `bun run test -- --project geography`.
+
+## Write a map data check
+
+A data check says what in a table stops or weakens a map, in one sentence with the fix. `mapDataChecks` in `packages/core/src/geography/data-checks.ts` is pure and returns the list; the checks themselves are in `data-checks/place-checks.ts`, `value-checks.ts` and `coordinate-checks.ts`.
+
+1. Add the code to `MapDataIssueCode` and a `Check` to the matching module. A check takes the context (rows, field types, the chosen set's index, the match, the place columns it settled on) and returns an issue or `undefined`. It never throws: a match naming a column the table lacks is an issue. Give the issue a `severity` (`blocks` when no map can be drawn, `warns` when one can), a sentence that names the column, set, rows or value, the `columns` it concerns, and `fixes` with the recommended one first.
+2. Put it in `CHECKS` in the table's order, which is the order issues come back in. When a sharper issue already explains it, name it in `SUPPRESSED_BY` (`places-in-headers` drops `no-place-column`; `coordinates-swapped` drops `coordinates-out-of-range`).
+3. Surface it. Core only returns the list. `useMapData` (`apps/web/src/steps/visualize/refine/map/use-map-data.ts`) runs it for the open chart, and the picker (`GeographyPicker.tsx`) runs it for a pick that is not applied yet. Each surface draws the issues it can act on and turns their fixes into buttons: `refine/map/match/issue-fixes.ts` for Match, `SymbolChecks.tsx` for Symbols, `DataCheckNotice.tsx` for Color (`go-to-data` and `use-median`) and `chart-type/geography-picker-notices.tsx` for `change-geography`. A new fix `kind` needs a button in each section that shows the issue.
+4. Test it in `data-checks.test.ts` (one case per rule, with the exact sentence and fixes) and `data-checks-regressions.test.ts` for the near misses, and add a browser case where a section shows it.
+
+## Wire a Refine section for a map
+
+A map type lists its Refine sections in core, and the interface draws what core lists.
+
+1. Declare the section in `packages/core/src/chart-types/metadata.ts` as `{ section, operations }`, add the section to `RefineSection` in `chart-types/types.ts` and to `SECTION_ORDER` in `refine/controls.ts` at its place, and list it in the `refine` array of each map type that has it. `refineOf(spec)` returns the declared sections in `SECTION_ORDER` for the spec's derived type.
+2. Add the component in `apps/web/src/steps/visualize/refine/map/` and a `case` for it in `MapSectionBody` in `apps/web/src/steps/visualize/refine/MapRefine.tsx`. Hide a section there when it does not apply (Match on a symbol map placed by coordinates).
+3. Route changes to it. `changeSection` in `apps/web/src/steps/visualize/change-section.ts` finds the section whose `operations` list holds a changed operation, so an assistant or agent edit opens the section it touched. A new section needs no other routing, but the operation must be in its list.
+4. Test it: a browser test beside the component, and `apps/web/src/assistant/hand-editable-refine.browser.test.tsx` for the operations the assistant offers.
 
 ## Add an evaluation case
 

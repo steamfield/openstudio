@@ -4,7 +4,7 @@ description: Connect Claude Code or any MCP client to local mode, and watch its 
 section: agents
 slug: connect-an-agent
 order: 1
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # Working with an agent
@@ -76,10 +76,10 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 
 | Tool | What it does |
 | --- | --- |
-| `list_chart_types` | Lists chart types in gallery order, with what each is for. |
+| `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists the folder's charts (at most 200 lines), optionally matching a title. |
 | `read_chart` | Columns, settings, prepared rows and recipe, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. |
+| `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
@@ -106,6 +106,137 @@ To group a date column by quarter and calculate the mean:
 Hidden columns cannot be used in a derive step until shown. For example, the refusal says: "Salary is hidden. Show it before deriving from it."
 
 Thinning and grouping also reduce the rows in CSV downloads, "Get the data" and embeds. Source rows remain intact.
+
+## Make a map
+
+A choropleth map colors regions by a value; a symbol map draws sized symbols on a base map. Both are chart types (`choropleth` and `symbolMap` in `list_chart_types`) and both need a `geography`, the boundary set the places match or the symbols sit on:
+
+| `geography` | Draws | Matches places by |
+| --- | --- | --- |
+| `world-countries` | Countries (Natural Earth, with its de facto borders) | Name, ISO 3166 alpha-2, alpha-3 or numeric code, common aliases |
+| `us-states` | States, DC and territories | Name, postal code, FIPS, AP abbreviation |
+| `us-counties` | Counties | Five-digit FIPS in one column, or a county column and a state column |
+| `europe-countries` | European countries | Name, ISO code, common aliases |
+
+`create_chart` takes `type` and `geography` together with the data. A map type with no `geography` is refused with the list of ids, because a wrong guess would put a city map on the world. The matcher picks the place column from the data, and for counties the County and State pair when the table has both. Read the geography line in `read_chart` to see what it picked, and change it with `map.setMatchColumns` (`{"columns":["County","State"]}`, or one column of FIPS codes). `list_operations` with `area` set to `map` gives every map operation and its input.
+
+Rows are matched when the chart is prepared, so a data change or a new summary re-matches at once. The chart file stores the geography's id and the match settings, not the boundaries. `read_chart` shows `"features":"bundled: us-states"` for that reason. Pictures and reports draw the boundaries on a copy.
+
+### The match line
+
+Every write and `check_chart` ends a map's report with one line about how the places matched. It counts distinct places, not rows:
+
+```text
+Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+```
+
+| Part | Meaning |
+| --- | --- |
+| `Matched N of M places` | Places that found exactly one region, out of the places in the rows. Places left off the map are not counted in M. |
+| `N not matched (...)` | Places no region answers to. The first five are named, then a count. |
+| `N matching more than one region (...)` | Places that fit several regions, each with its candidate ids. A bare “Fairfax” is one, a county and a city. They are keyed to no region until you assign one. |
+| `N left off the map` | Places an earlier `map.ignorePlace` removed. Shown only when there are some. |
+| `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
+| `N regions with more than one row (...)` | Several rows point at one region, so it is drawn with a neutral fill. The first five are named with their row counts. |
+
+The measured report above it repeats the same problems in OpenChart's words (`Map warning: 2 data row(s) have no map key`), counted in rows.
+
+### Fix what did not match
+
+Each fix is an operation sent through `change_chart`, and a batch lands as one undo step:
+
+- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id (the FIPS code for a state or county, the ISO numeric code for a country). An assignment wins over automatic matching.
+- `map.ignorePlace` with `places` and `ignored: true` leaves them off the map. `ignored: false` puts them back.
+- `data.setSummary` gives a region one row when several share it. Group by the place column, as in "Save derived data". Two different spellings of one place (“Texas” and “Texs” assigned to it) are two groups, so fix the spelling first or ignore one.
+- `map.setGeography` moves the map to another set and clears the assignments and left-off places, because they named the old set's regions.
+
+A table whose shape cannot make a map, such as places across the column headers, is not fixed by an operation. The chart still saves; change the data with `replace_data`.
+
+### Color
+
+`map.setMeasure` picks the column that colors the regions, `map.setPalette` the palette, and `map.setColorScale` the scale: `{"mode":"continuous"}` or `{"mode":"stepped","method":"quantile","classes":4}` (also `equal`, and `custom` with `breaks`). The undo label says what was drawn, such as "Color the map in 4 steps with equal counts". A midpoint needs a diverging palette (`redBlue` or `brownTeal`) and a continuous or quantile scale.
+
+### Symbol maps
+
+A symbol map is placed one of two ways. `create_chart` takes the way the data suggests: columns named Latitude and Longitude (or Lat and Lon) place symbols by coordinates, and a place column puts them at the center of the matched regions. `map.setSymbols` with `{"place":"coordinates"}` or `{"place":"regions"}` changes it, and the same call sets `sizeField`, `radius`, `color`, `opacity` and `shape`. The `geography` is still required with coordinates, since it is the base map.
+
+Coordinates need no matching, so a map placed by coordinates has no match line. On regions the match line appears as for a choropleth. Moving the coordinate map below onto regions took its City column as the places, and no state matches a city:
+
+```text
+Place symbols on regions
+...
+Map warning: 2 places match no region and are not drawn: Houston, Columbus.
+Matched 0 of 2 places; 2 not matched (“Houston”, “Columbus”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.
+```
+
+Set `map.setMatchColumns` to a column of regions first, or put the symbols back with `{"place":"coordinates"}`.
+
+### Not offered to agents
+
+Agents cannot upload boundaries. `map.uploadGeography` and `map.setRegionNames`, which store an uploaded GeoJSON or TopoJSON file in the chart, are not in `list_operations`, and a call to one is refused: “map.uploadGeography” is not an operation agents can use. list_operations lists them. A map an author made from an uploaded file can still be read and changed with every other map operation. If none of the four sets fits, ask the author to upload the file in the editor (Chart type, Choropleth map, then Upload boundaries). No tool lists a set's regions, so take a region's id from the match line's candidates or from the codes in the table above. A wrong id is refused: `US states has no region “99”. Use an id from the match report's candidates.`
+
+### Worked example
+
+Run against the in-process server with the real boundaries, `open: false` and `image: false`, and trimmed to the lines that matter. A table of states with one repeated, one misspelled and one that is not a state:
+
+```json
+{"csv":"State,Rate\nCalifornia,9.1\nOhio,7.3\nOhio,6.1\nTexs,12.5\nAtlantis,3","type":"choropleth","geography":"us-states","image":false,"open":false}
+```
+
+```text
+Created Choropleth map "What does your data show?"
+Chart: chart-1
+Revision: 1
+
+chart (768 x 480 px)
+Map: 51 regions
+Map warning: 1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.
+Map warning: 2 data row(s) have no map key.
+...
+Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+```
+
+Texas is id 48. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
+
+```json
+{"id":"chart-1","image":false,"operations":[
+  {"name":"map.assignRegion","input":{"place":"Texs","featureId":"48"}},
+  {"name":"map.ignorePlace","input":{"places":["Atlantis"],"ignored":true}},
+  {"name":"data.setSummary","input":{"groupby":["State"],"field":"Rate","op":"mean"}}]}
+```
+
+```text
+Match “Texs” to Texas
+
+Leave “Atlantis” off the map
+
+Summarize: mean of Rate by State
+
+Chart: chart-1
+Revision: 2
+...
+Map warning: 1 data row(s) have no map key.
+...
+Matched 3 of 3 places; 0 not matched; 0 matching more than one region; 1 left off the map.
+```
+
+The remaining no-key warning is the Atlantis row, left off on purpose. Then a stepped scale:
+
+```json
+{"id":"chart-1","image":false,"operations":[{"name":"map.setColorScale","input":{"mode":"stepped","method":"quantile","classes":4}}]}
+```
+
+```text
+Color the map in 4 steps with equal counts
+...
+Map showing 56 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
+```
+
+`read_chart` now ends with the geography line:
+
+```text
+Geography: us-states (bundled boundaries, not stored in the file). Match columns: State. Assigned by hand: “Texs” to 48. Left off the map: “Atlantis”.
+```
 
 ## What the agent sees after a write
 
