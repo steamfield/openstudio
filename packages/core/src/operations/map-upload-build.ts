@@ -13,7 +13,7 @@ import type { ChartTypeDef } from '../chart-types/types';
 import { CompositionError } from '../composition';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { featureIndex } from '../geography/feature-index';
-import { suggestMatchColumns } from '../geography/match';
+import { matchRegions, suggestMatchColumns } from '../geography/match';
 import { keyedOnRegions } from '../geography/predicates';
 import type { GeographyMatch, GeographyRef, LoadedGeography } from '../geography/types';
 import { andList, counted } from '../geography/wording';
@@ -62,6 +62,21 @@ export function uploadPlaceColumns(
   );
   if (current.length === 1) return current;
   return candidates.slice(0, 1);
+}
+
+/**
+ * True when some of the table's places match `geo`'s regions by its `idField` alone, read from the
+ * place column `uploadPlaceColumns` picks: the test for a field the author could key the table on.
+ */
+export function keysSomePlace(
+  project: StudioProject,
+  type: UploadMapType,
+  geo: UploadedGeo,
+): boolean {
+  const [column] = uploadPlaceColumns(project, type, geo);
+  if (column === undefined) return false;
+  const rows = columnInputSpec(project).data;
+  return matchRegions(rows, { columns: [column] }, featureIndex(geo)).report.matched.length > 0;
 }
 
 /** `def` whose build draws on `loaded` rather than on a set from the operation context. */

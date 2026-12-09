@@ -15,7 +15,7 @@ export const INTRO = 'Each shape in the file becomes a region your rows can matc
 /** The dropzone's line under its heading. */
 export const DROP_HINT = 'GeoJSON or TopoJSON, up to 10 MB, in longitude and latitude.';
 /** The line under the region names list. */
-export const KEPT_FIELDS = 'Only the region names are kept from the file’s other fields.';
+export const KEPT_FIELDS = 'Only fields that can name a region are kept from the file.';
 /** What a field every shape shares says in place of a count. */
 export const SAME_EVERYWHERE = 'Same in every shape';
 /** The sentence shown while a chosen file is read. */

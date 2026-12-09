@@ -140,7 +140,8 @@ describe('map.uploadGeography on a table', () => {
       source: { kind: 'embedded', name: 'wards-extra' },
       match: { columns: ['Ward'] },
     });
-    expect(keysOf(project)).toEqual(['W01', 'W02', 'W03', 'W04', null]);
+    // Rows match on ward_id alone, so names in Ward match nothing until the names field is chosen.
+    expect(keysOf(project)).toEqual([null, null, null, null, null]);
   });
 
   it('saves the shapes in the project and no region ids, and reopens to the same map', () => {
@@ -280,7 +281,8 @@ describe('map.uploadGeography on a map already on uploaded shapes', () => {
       source: { kind: 'embedded', name: 'wards-2024' },
       match: { columns: ['Ward'], assign: { Riverside: 'W01' }, ignore: ['EASTFIELD'] },
     });
-    expect(keysOf(result.project)).toEqual(['W01', 'W02', 'W03', null, null]);
+    // Only the hand match places a row: Ward's names do not match ward_id.
+    expect(keysOf(result.project)).toEqual(['W01', null, null, null, null]);
   });
 });
 

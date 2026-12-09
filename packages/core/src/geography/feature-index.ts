@@ -115,28 +115,49 @@ function parentMatches(terms: readonly string[], parent: string): boolean {
   return keyedParentMatches(terms.map(parentKeys), parentKeys(parent));
 }
 
+/** The exact keys a set that was never enriched names its regions by for readers. */
+const PLAIN_NAME_KEYS = ['name', 'NAME', 'NAMELSAD'] as const;
+
 /**
  * The name an author reads for a feature: its display name where its plain name could be two
- * regions ("Baltimore County", "Baltimore city"), else its name, else its id.
+ * regions ("Baltimore County", "Baltimore city"), else its name, else its id. Boundaries keyed by
+ * a field of their own (an upload) read an exact `name`, `NAME` or `NAMELSAD` field, else the id.
  */
-function shownName(id: string, properties: Properties): string {
+function shownName(id: string, properties: Properties, idField: string): string {
+  if (idField !== DEFAULT_ID_FIELD && !isEnriched(properties)) {
+    const key = PLAIN_NAME_KEYS.find((name) => textOf(properties[name]) !== undefined);
+    return (key && textOf(properties[key])) ?? id;
+  }
   return textOf(properties.displayName) ?? textOf(properties.name) ?? id;
 }
 
-/**
- * The value of a custom id field, which rows also match as a name. An uploaded set is never
- * enriched, and its id field is the property the author picked as its region names, so a row
- * matches it with names folded ("Old  Town", "W-02") and not only as an exact code.
- */
-function idFieldName(record: FeatureRecord, idField: string): string[] {
-  return idField === DEFAULT_ID_FIELD ? [] : [nameKey(record.id)];
+/** True when enrich wrote names, codes or aliases onto a feature, as on every bundled set. */
+function isEnriched(properties: Properties): boolean {
+  return Array.isArray(properties.codes) || Array.isArray(properties.aliases);
 }
 
-/** A feature's compared names, its codes as written, and its parent terms keyed. */
+/**
+ * A feature's compared names, its codes as written, and its parent terms keyed. Boundaries that
+ * were never enriched and are keyed by a field of their own (an upload) match on that field alone,
+ * as a name folded ("Old  Town", "W-02") or as a code (the field's value, which an upload also
+ * writes as the shape's id), so the count the upload dialog shows for a field is what the map
+ * gets. An enriched set keyed by a custom field also matches its own names.
+ */
 function namedRecord(record: FeatureRecord, idField: string): NamedRecord & { codes: string[] } {
+  if (idField !== DEFAULT_ID_FIELD && !isEnriched(record.properties)) {
+    const own = nameKey(record.id);
+    return {
+      id: record.id,
+      name: own,
+      names: own ? [own] : [],
+      codes: [...new Set(codesOf(record, idField))],
+      parents: [],
+    };
+  }
   const { name, aliases } = record.properties;
   const own = nameKey(textOf(name) ?? '');
-  const texts = [own, ...idFieldName(record, idField), ...textsOf(aliases).map(nameKey)];
+  const custom = idField === DEFAULT_ID_FIELD ? [] : [nameKey(record.id)];
+  const texts = [own, ...custom, ...textsOf(aliases).map(nameKey)];
   return {
     id: record.id,
     name: own,
@@ -158,7 +179,10 @@ function buildIndex(geo: Geo): FeatureIndex {
   });
   const codesById = new Map(named.map(({ id, codes: written }) => [id, written]));
   return {
-    features: records.map(({ id, properties }) => ({ id, name: shownName(id, properties) })),
+    features: records.map(({ id, properties }) => ({
+      id,
+      name: shownName(id, properties, idField),
+    })),
     lookup(place, parent) {
       const found = new Set([
         ...(names.get(nameKey(place)) ?? []),

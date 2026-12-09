@@ -90,14 +90,14 @@ describe('a choropleth on an uploaded TopoJSON object, regions keyed by a code f
   const topology = uploadFixture('wards.topojson');
   const shapes = { features: topology, objectKey: 'wards', idField: 'ward_id' };
 
-  it('matches rows by the picked field as a code or a name, or by the shapes’ own names', () => {
+  it('matches rows by the picked field alone, as a code or a name, and not by the shapes’ own names', () => {
     const project = uploadedChoropleth('wards', shapes, [
       { Ward: 'w01', Rate: 1 },
       { Ward: 'W-02', Rate: 2 },
       { Ward: 'Old Town', Rate: 3 },
       { Ward: 'W09', Rate: 4 },
     ]);
-    expect(keysOf(project)).toEqual(['W01', 'W02', 'W03', null]);
+    expect(keysOf(project)).toEqual(['W01', 'W02', null, null]);
   });
 
   it('round-trips through save byte for byte with its object and field', () => {

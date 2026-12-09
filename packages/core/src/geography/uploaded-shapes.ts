@@ -4,7 +4,10 @@
  * written from the field that names it. OpenChart 9.14 keys a join by each shape's own `id` even
  * when `geo.idField` names another field, so a file whose shapes carry no `id` drew every region
  * in one row's color; writing the ids makes the stored file draw right in the editor, on the
- * server and in an embed. Pure; never mutates its input.
+ * server and in an embed. The stored file is rebuilt from the keys a map draws with (`type`,
+ * `geometry` or `arcs`, `id` and the kept fields of `properties`; a topology's `type`,
+ * `objects`, `arcs`, `transform` and `bbox`), so nothing else the file carries is saved or
+ * published. Pure; never mutates its input.
  */
 import { isPlainObject } from '../project-format/fields';
 
@@ -13,8 +16,14 @@ type Json = Record<string, unknown>;
 /** The field a shape's own `id` answers to. */
 export const SHAPE_ID_FIELD = 'id';
 
-/** A key that reads as a region's display name: "name", "NAME", "ward_name", "NAMELSAD". */
-const NAME_KEY = /name/i;
+/** The fields read as a region's display name, by exact key, in order of preference. */
+export const DISPLAY_NAME_FIELDS = ['name', 'NAME', 'NAMELSAD'] as const;
+
+/** How many fields an upload keeps: the chosen one and up to four others that could name regions. */
+export const KEPT_FIELD_LIMIT = 5;
+
+/** The share of a field's values that must differ for it to tell regions apart. */
+const NEAR_UNIQUE = 0.9;
 
 /** The shapes of `features`: a GeoJSON collection's features, or one TopoJSON object's geometries. */
 export function shapeItems(features: unknown, objectKey: string | undefined): Json[] {
@@ -75,24 +84,73 @@ export function isConstantField(items: readonly Json[], field: string): boolean 
   return values.length > 1 && new Set(values).size === 1;
 }
 
+/** True when `field`'s values tell nearly every shape that has one apart from the others. */
+function isNearUnique(items: readonly Json[], field: string): boolean {
+  const values = items.flatMap((item) => regionValue(item, field) ?? []);
+  return values.length > 0 && new Set(values).size >= values.length * NEAR_UNIQUE;
+}
+
 /**
- * The field kept beside `idField` so regions keep a readable name: the first one whose key reads
- * as a name and whose values tell shapes apart. Undefined when none does, so nothing else from
- * the file is kept.
+ * The field regions are named by for readers: an exact `name`, `NAME` or `NAMELSAD` field whose
+ * values tell shapes apart, else `idField` itself. Never a field that only contains "name".
  */
-export function displayNameField(items: readonly Json[], idField: string): string | undefined {
-  return regionFields(items).find(
-    (field) =>
-      field !== idField &&
-      field !== SHAPE_ID_FIELD &&
-      NAME_KEY.test(field) &&
-      !isConstantField(items, field),
+export function displayNameField(items: readonly Json[], idField: string): string {
+  const fields = regionFields(items);
+  return (
+    DISPLAY_NAME_FIELDS.find((field) => fields.includes(field) && !isConstantField(items, field)) ??
+    idField
   );
 }
 
-/** `item` with its `id` from `field` (or none) and, when `kept` is given, only those properties. */
-function rewritten(item: Json, field: string, kept: readonly string[] | undefined): Json {
-  const { id: _id, properties: _properties, ...rest } = item;
+/**
+ * The fields an upload keeps: `idField`, the display name, then other fields the author could key
+ * the table on (text or numbers that tell nearly every shape apart, for which `keyable` says some
+ * of the table's places match), in the file's order, at most {@link KEPT_FIELD_LIMIT} in all.
+ * Shape ids are written from `idField`, so "id" is kept only as `idField`.
+ */
+export function keptFields(
+  items: readonly Json[],
+  idField: string,
+  keyable: (field: string) => boolean,
+): string[] {
+  const others = regionFields(items).filter(
+    (field) => field !== SHAPE_ID_FIELD && isNearUnique(items, field) && keyable(field),
+  );
+  const ordered = [idField, displayNameField(items, idField), ...others];
+  return [...new Set(ordered)].slice(0, KEPT_FIELD_LIMIT);
+}
+
+/** `value` when it is a list, else an empty one. */
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/** A GeoJSON geometry from its drawing keys only: `type` and `coordinates`, or its members. */
+function storedGeometry(geometry: unknown): unknown {
+  if (!isPlainObject(geometry)) return null;
+  if (geometry.type === 'GeometryCollection')
+    return { type: geometry.type, geometries: listOf(geometry.geometries).map(storedGeometry) };
+  return { type: geometry.type, coordinates: geometry.coordinates };
+}
+
+/** The drawing keys of a TopoJSON geometry object: `type` and its `arcs`, `coordinates` or members. */
+function topologyShape(item: Json): Json {
+  if (item.type === 'GeometryCollection')
+    return { type: item.type, geometries: listOf(item.geometries) };
+  const drawn = item.arcs === undefined ? { coordinates: item.coordinates } : { arcs: item.arcs };
+  return { type: item.type, ...drawn };
+}
+
+/**
+ * `item` rebuilt with its `id` from `field` (or none) and, when `kept` is given, only those
+ * properties: a GeoJSON feature keeps `type` and `geometry`, a TopoJSON geometry its drawing keys.
+ */
+function rewritten(
+  item: Json,
+  field: string,
+  kept: readonly string[] | undefined,
+  topology: boolean,
+): Json {
   const id = regionValue(item, field);
   const properties = propertiesOf(item);
   const stored = kept
@@ -100,13 +158,24 @@ function rewritten(item: Json, field: string, kept: readonly string[] | undefine
         kept.filter((key) => Object.hasOwn(properties, key)).map((key) => [key, properties[key]]),
       )
     : properties;
-  return { ...rest, ...(id === undefined ? {} : { id }), properties: stored };
+  const shape = topology
+    ? topologyShape(item)
+    : { type: 'Feature', geometry: storedGeometry(item.geometry) };
+  return { ...shape, ...(id === undefined ? {} : { id }), properties: stored };
+}
+
+/** A topology's top-level drawing keys: `type`, `arcs`, and `transform` and `bbox` when present. */
+function topologyFrame(features: Json): Json {
+  const frame: Json = { type: 'Topology', arcs: listOf(features.arcs) };
+  if (features.transform !== undefined) frame.transform = features.transform;
+  if (features.bbox !== undefined) frame.bbox = features.bbox;
+  return frame;
 }
 
 /**
- * `features` with every shape's `id` written from `field`, as text. With `kept`, each shape keeps
- * only those properties and a topology keeps only `objectKey`'s object, so nothing else in the
- * file is stored or published.
+ * `features` rebuilt from its drawing keys with every shape's `id` written from `field`, as text.
+ * With `kept`, each shape keeps only those properties and a topology keeps only `objectKey`'s
+ * object, so nothing else in the file is stored or published.
  */
 export function withRegionIds(
   features: unknown,
@@ -115,21 +184,25 @@ export function withRegionIds(
   kept?: readonly string[],
 ): unknown {
   if (!isPlainObject(features)) return features;
-  const shape = (item: unknown) => (isPlainObject(item) ? rewritten(item, field, kept) : item);
-  if (features.type !== 'Topology') {
+  const topology = features.type === 'Topology';
+  const shape = (item: unknown) =>
+    isPlainObject(item) ? rewritten(item, field, kept, topology) : null;
+  if (!topology) {
     if (features.type === 'Feature')
       return { type: 'FeatureCollection', features: [shape(features)] };
-    return Array.isArray(features.features)
-      ? { ...features, features: features.features.map(shape) }
-      : features;
+    return { type: 'FeatureCollection', features: listOf(features.features).map(shape) };
   }
   const objects = isPlainObject(features.objects) ? features.objects : {};
   const key = objectKey ?? Object.keys(objects)[0] ?? '';
-  const object = objects[key];
+  const object = Object.hasOwn(objects, key) ? objects[key] : undefined;
   if (!isPlainObject(object)) return features;
   const written = Array.isArray(object.geometries)
-    ? { ...object, geometries: object.geometries.map(shape) }
+    ? { type: 'GeometryCollection', geometries: object.geometries.map(shape) }
     : shape(object);
-  const others = kept ? {} : objects;
-  return { ...features, objects: { ...others, [key]: written } };
+  // A map built from a Map keeps a "__proto__" key as a property, not as a prototype.
+  const storedObjects = new Map(
+    kept ? [] : Object.entries(objects).filter(([other]) => other !== key),
+  );
+  storedObjects.set(key, written);
+  return { ...topologyFrame(features), objects: Object.fromEntries(storedObjects) };
 }

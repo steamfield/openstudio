@@ -111,9 +111,9 @@ describe('the upload dialog', () => {
     await dialog.getByRole('button', { name: 'Show 1 more field', exact: true }).click();
     expect(await choiceRows(studio, 'Region names are in')).toEqual([
       'name | Riverside, Northgate, Old Town. 4 of 5 places match (checked)',
-      'ward_id | W01, W02, W03. 4 of 5 places match',
-      'councillor | Ada Okafor, Bram Lindqvist, Chiara Ruiz. 4 of 5 places match',
-      'population | 12040, 9875, 15210. 4 of 5 places match',
+      'ward_id | W01, W02, W03. None match',
+      'councillor | Ada Okafor, Bram Lindqvist, Chiara Ruiz. None match',
+      'population | 12040, 9875, 15210. None match',
       'city | Springfield in every shape. Same in every shape (disabled)',
     ]);
     await expect
@@ -126,7 +126,7 @@ describe('the upload dialog', () => {
       .toBeVisible();
     await expect
       .element(
-        dialog.getByText('Only the region names are kept from the file’s other fields.', {
+        dialog.getByText('Only fields that can name a region are kept from the file.', {
           exact: true,
         }),
       )

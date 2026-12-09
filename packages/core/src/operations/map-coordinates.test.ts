@@ -104,7 +104,7 @@ describe('map.setSymbols latitude and longitude', () => {
       'City is read as text, so it cannot hold the latitude. Choose a number column.',
     ],
     [
-      'the column the longitude is read from',
+      'the longitude’s own column',
       { latitude: 'Lon' },
       'Lon cannot hold both the latitude and the longitude. Choose a different column for each.',
     ],

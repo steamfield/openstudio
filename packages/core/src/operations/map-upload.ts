@@ -9,8 +9,8 @@ import { CHART_TYPE_LABELS } from '../chart-type';
 import { ImportRefusedError } from '../errors';
 import { uploadProjection } from '../geography/upload-extent';
 import {
-  displayNameField,
   isConstantField,
+  keptFields,
   regionFields,
   regionValue,
   shapeItems,
@@ -25,6 +25,7 @@ import { callInput, defineOperation, readOneOf, readOptional, readString } from 
 import {
   buildUploadedMap,
   isMapOfType,
+  keysSomePlace,
   movedToUpload,
   type UploadedGeo,
   type UploadMapType,
@@ -41,9 +42,10 @@ export { type UploadMapType, uploadPlaceColumns } from './map-upload-build';
 /**
  * What the upload dialog sends to `map.uploadGeography`.
  *
- * The project it leaves: `spec.geo.features` is `features` with each shape's `id` written from
- * `idField` and only `idField` and one display-name field kept of its properties (a TopoJSON
- * keeps only `objectKey`'s object); `geo.objectKey` is `objectKey` (absent for GeoJSON),
+ * The project it leaves: `spec.geo.features` is `features` rebuilt from its drawing keys, with
+ * each shape's `id` written from `idField` and only `keptFields` of its properties (`idField`, an
+ * exact `name`, `NAME` or `NAMELSAD` field, and other fields that could name a region, at most
+ * five); a TopoJSON keeps only `objectKey`'s object; `geo.objectKey` is `objectKey` (absent for GeoJSON),
  * `geo.idField` is `idField`, and `geo.projection` is the one `uploadProjection` chooses from
  * the stored shapes' extent, so they fill the map; `geography.source` is
  * `{ kind: 'embedded', name }`, which `withoutBundledGeometry` never strips, so the shapes are
@@ -94,7 +96,7 @@ function readUploadCall(input: unknown): UploadGeographyCall {
  * @throws {OperationRefusedError} When the chosen set has no shapes, none has the field, or every
  * shape gives it the same value.
  */
-function storedGeo(call: UploadGeographyCall): UploadedGeo {
+function storedGeo(call: UploadGeographyCall, project: StudioProject): UploadedGeo {
   const { features, objectKey, idField } = call;
   const items = shapeItems(features, objectKey);
   if (items.length === 0)
@@ -109,9 +111,13 @@ function storedGeo(call: UploadGeographyCall): UploadedGeo {
     );
   if (isConstantField(items, idField))
     throw new OperationRefusedError(sameEverywhere(idField, regionFields(items)));
-  const name = displayNameField(items, idField);
-  const kept = name === undefined ? [idField] : [idField, name];
-  const stored = withRegionIds(features, objectKey, idField, kept);
+  const keyable = (field: string) =>
+    keysSomePlace(project, call.type, {
+      features,
+      idField: field,
+      ...(objectKey ? { objectKey } : {}),
+    });
+  const stored = withRegionIds(features, objectKey, idField, keptFields(items, idField, keyable));
   return {
     features: stored,
     idField,
@@ -145,7 +151,7 @@ function uploadGeography(
   call: UploadGeographyCall,
   context: Parameters<typeof buildUploadedMap>[4],
 ): StudioProject | NoticedProject {
-  const geo = storedGeo(call);
+  const geo = storedGeo(call, project);
   const source = { kind: 'embedded', name: call.name } as const;
   const result = isMapOfType(project, call.type)
     ? movedToUpload(project, call.type, source, geo)
