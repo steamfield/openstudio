@@ -476,6 +476,59 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   expect(partialReport).toContain('Map warning: 1 data row(s) have no map key.');
 });
 
+test('rows the author left off the map raise no warning, and a place still unmatched is counted alone', async () => {
+  const { client, context } = await workspace();
+  const csv = 'State,Rate\nTexas,12.5\nAtlantis,3\nOhio,7.3\nUnited States total,8\nLemuria,1';
+  await saveChart(context, 'chart-1', await attachedChoropleth(csv), { expectedRevision: null });
+  // The report measures the map at two sizes, and each size lists its warnings.
+  const noKeyWarnings = (text: string) =>
+    text
+      .split('\n')
+      .filter((line) => line.startsWith('Map warning: ') && line.includes('no map key'));
+
+  const before = textOf(
+    await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
+  );
+  expect(noKeyWarnings(before)).toEqual(
+    Array(2).fill('Map warning: 3 data row(s) have no map key.'),
+  );
+
+  const leftOff = textOf(
+    await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'chart-1',
+        image: false,
+        operations: [
+          {
+            name: 'map.ignorePlace',
+            input: { places: ['United States total', 'Lemuria'], ignored: true },
+          },
+        ],
+      },
+    }),
+  );
+  expect(noKeyWarnings(leftOff)).toEqual(
+    Array(2).fill('Map warning: 1 data row(s) have no map key.'),
+  );
+
+  const allLeftOff = textOf(
+    await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'chart-1',
+        image: false,
+        operations: [{ name: 'map.ignorePlace', input: { places: ['Atlantis'], ignored: true } }],
+      },
+    }),
+  );
+  expect(noKeyWarnings(allLeftOff)).toEqual([]);
+  const checked = textOf(
+    await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
+  );
+  expect(noKeyWarnings(checked)).toEqual([]);
+});
+
 test('list_chart_types, the tool description and create_chart schema agree on Choropleth map and the four geography ids', async () => {
   const { client } = await workspace();
   const listed = textOf(await client.callTool({ name: 'list_chart_types', arguments: {} }));

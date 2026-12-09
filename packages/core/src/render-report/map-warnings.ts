@@ -10,6 +10,7 @@ import { isSymbolMap, regionKeyMatch } from '../geography/predicates';
 import { regionsLeftOutOnPurpose } from '../geography/projection-gaps';
 import { type GeographyRef, REGION_KEY_FIELD } from '../geography/types';
 import { cut, groupedCount } from '../geography/wording';
+import { publishedRows } from '../shipped-map-columns';
 
 /** A compile warning as OpenChart reports it. */
 export interface MapWarning {
@@ -128,11 +129,31 @@ function projectsAsDesigned(
 }
 
 /**
+ * `warning` without the rows the author left off the map: OpenChart counts every row with no key
+ * in `MISSING_DATA_KEYS`, and a left-off row has none by design. The warning counts only the rest,
+ * in OpenChart's words, and is dropped when no other row lacks a key. Any other warning as given.
+ */
+function withoutLeftOffRows(
+  warning: MapWarning,
+  map: GeoMapSpec,
+  geography: GeographyRef | undefined,
+): MapWarning | undefined {
+  if (warning.code !== 'MISSING_DATA_KEYS') return warning;
+  const rows = publishedRows({ spec: map, geography });
+  if (rows === map.data) return warning;
+  const field = map.encoding.key?.field;
+  const missing = rows.filter((row) => field === undefined || row[field] == null).length;
+  if (missing === 0) return undefined;
+  return { ...warning, message: `${missing} data row(s) have no map key.` };
+}
+
+/**
  * The messages of `warnings` worth showing for `map`, then a sentence for symbols on regions that
  * are not drawn: every warning except the row-join warnings of a symbol map not keyed on
  * `Region id`, and the `NULL_PROJECTION` and `UNMATCHED_FEATURES` that are only about regions a
- * bundled set's projection leaves out on purpose (the US territories under albersUsa). With
- * `joinOnly`, only the join warnings.
+ * bundled set's projection leaves out on purpose (the US territories under albersUsa). Rows the
+ * author left off the map are not counted as rows with no key. With `joinOnly`, only the join
+ * warnings.
  */
 export function shownMapWarnings(
   map: GeoMapSpec,
@@ -142,6 +163,7 @@ export function shownMapWarnings(
 ): string[] {
   const joinsRowIds = isSymbolMap(map) && map.encoding.key?.field !== REGION_KEY_FIELD;
   return [...warnings, ...unplacedSymbols(map, geography)]
+    .flatMap((warning) => withoutLeftOffRows(warning, map, geography) ?? [])
     .filter(({ code }) => !joinOnly || JOIN_WARNINGS.has(code))
     .filter(({ code }) => !(joinsRowIds && ROW_JOIN_WARNINGS.has(code)))
     .filter((warning) => !projectsAsDesigned(warning, map, geography))

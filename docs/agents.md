@@ -139,7 +139,7 @@ Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching mo
 | `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
 | `N regions with more than one row (...)` | Several rows point at one region, so it is drawn with a neutral fill. The first five are named with their row counts. |
 
-The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows.
+The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows. Rows left off the map are not counted there.
 
 ### Fix what did not match
 
@@ -230,12 +230,10 @@ Summarize: mean of Rate by State
 Chart: chart-1
 Revision: 2
 ...
-Map warning: 1 data row(s) have no map key.
-...
 Matched 3 of 3 places; 0 not matched; 0 matching more than one region; 1 left off the map.
 ```
 
-The remaining no-key warning is the Atlantis row, left off on purpose. Then a stepped scale:
+The Atlantis row is left off on purpose, so it raises no warning and does not ship. Then a stepped scale:
 
 ```json
 {"id":"chart-1","image":false,"operations":[{"name":"map.setColorScale","input":{"mode":"stepped","method":"quantile","classes":4}}]}
