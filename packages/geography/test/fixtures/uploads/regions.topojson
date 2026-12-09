@@ -1,0 +1,204 @@
+{
+ "type": "Topology",
+ "objects": {
+  "divisions": {
+   "type": "GeometryCollection",
+   "geometries": [
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       0
+      ]
+     ],
+     "properties": {
+      "NAME": "New England",
+      "GEOID": "1"
+     }
+    },
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       1
+      ]
+     ],
+     "properties": {
+      "NAME": "Middle Atlantic",
+      "GEOID": "2"
+     }
+    },
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       2
+      ]
+     ],
+     "properties": {
+      "NAME": "Pacific",
+      "GEOID": "3"
+     }
+    },
+    {
+     "type": "Polygon",
+     "arcs": [
+      [
+       3
+      ]
+     ],
+     "properties": {
+      "NAME": "Mountain",
+      "GEOID": "4"
+     }
+    }
+   ]
+  },
+  "regions": {
+   "type": "GeometryCollection",
+   "geometries": [
+    {
+     "type": "MultiPolygon",
+     "arcs": [
+      [
+       [
+        0
+       ]
+      ],
+      [
+       [
+        1
+       ]
+      ]
+     ],
+     "properties": {
+      "NAME": "Northeast"
+     }
+    },
+    {
+     "type": "MultiPolygon",
+     "arcs": [
+      [
+       [
+        2
+       ]
+      ],
+      [
+       [
+        3
+       ]
+      ]
+     ],
+     "properties": {
+      "NAME": "West"
+     }
+    }
+   ]
+  },
+  "capitals": {
+   "type": "GeometryCollection",
+   "geometries": [
+    {
+     "type": "Point",
+     "coordinates": [
+      -87.7,
+      41.88
+     ],
+     "properties": {
+      "NAME": "Boston"
+     }
+    }
+   ]
+  }
+ },
+ "arcs": [
+  [
+   [
+    -87.72,
+    41.84
+   ],
+   [
+    -87.68,
+    41.84
+   ],
+   [
+    -87.68,
+    41.92
+   ],
+   [
+    -87.72,
+    41.92
+   ],
+   [
+    -87.72,
+    41.84
+   ]
+  ],
+  [
+   [
+    -87.68,
+    41.84
+   ],
+   [
+    -87.64,
+    41.84
+   ],
+   [
+    -87.64,
+    41.92
+   ],
+   [
+    -87.68,
+    41.92
+   ],
+   [
+    -87.68,
+    41.84
+   ]
+  ],
+  [
+   [
+    -87.64,
+    41.84
+   ],
+   [
+    -87.6,
+    41.84
+   ],
+   [
+    -87.6,
+    41.92
+   ],
+   [
+    -87.64,
+    41.92
+   ],
+   [
+    -87.64,
+    41.84
+   ]
+  ],
+  [
+   [
+    -87.6,
+    41.84
+   ],
+   [
+    -87.56,
+    41.84
+   ],
+   [
+    -87.56,
+    41.92
+   ],
+   [
+    -87.6,
+    41.92
+   ],
+   [
+    -87.6,
+    41.84
+   ]
+  ]
+ ]
+}

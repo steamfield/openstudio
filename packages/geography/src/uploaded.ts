@@ -1,30 +1,38 @@
 /**
  * Reads an uploaded boundary file (GeoJSON or TopoJSON) into what the upload dialog shows and the
- * upload operation stores: the shapes as given, the properties that could name each region with
+ * upload operation stores: the areas as given, the properties that could name each region with
  * samples, and the projection the map will draw them in. Every file that cannot make a map is
  * refused with an `UploadRefusedError` whose sentence says what to change. Pure.
+ *
+ * The limits are in `upload-limits.ts` and the refusals in `upload-refusals.ts`, both re-exported
+ * here; finding shapes, naming candidates and reading coordinates each have their own module.
  */
 import type { GeoMapProjection } from '@opendata-ai/openchart-core';
-import { ImportRefusedError, type Result } from '@openstudio/core/errors';
-import { counted, groupedCount, groupedValue } from '@openstudio/core/geography/wording';
+import type { Result } from '@openstudio/core/errors';
+import { idCandidates, SAMPLE_COUNT } from './upload-candidates';
+import { extentOf, projectedSample, projectionFor } from './upload-extent';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
+import { refuseUpload, type TopLevelKind, UploadRefusedError } from './upload-refusals';
+import { type FoundShapes, findShapes } from './upload-shapes';
 
-/** The largest file the dialog reads, in bytes (10 MB, counted as a file browser counts it). */
-export const MAX_UPLOAD_BYTES = 10_000_000;
-
-/**
- * The most shapes one upload may hold. OpenChart's map layout takes about 40 ms per thousand
- * ten-point shapes (measured in Bun on an M-series laptop: 3,200 in 0.2 s, 10,000 in 0.43 s,
- * 20,000 in 0.85 s), and every edit lays the map out again, so 10,000 keeps an edit under half a
- * second before drawing. Not yet measured through `mountVisualization` in a browser.
- */
-export const MAX_UPLOAD_SHAPES = 10_000;
+export { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
+export {
+  fileSizeText,
+  type NonPolygonShapes,
+  type TopLevelKind,
+  UPLOAD_REFUSAL_KINDS,
+  UPLOAD_REFUSALS,
+  type UploadRefusalKind,
+  type UploadRefusalText,
+  UploadRefusedError,
+} from './upload-refusals';
 
 /** How many sample values each candidate property shows. */
-export const PROPERTY_SAMPLES = 3;
+export const PROPERTY_SAMPLES = SAMPLE_COUNT;
 
 /** One property that could name each region, as the "Region names are in" list shows it. */
 export interface IdPropertyCandidate {
-  /** The property's key as the file writes it, such as "NAME" or "GEOID". */
+  /** The property's key as the file writes it, such as "NAME" or "GEOID"; "id" for shape ids. */
   property: string;
   /** The first three distinct values in shape order, as text ("New England", "1"). */
   samples: string[];
@@ -46,7 +54,9 @@ export interface UploadedSet {
   objectKey?: string;
   /** How many polygon shapes the set holds. */
   shapes: number;
-  /** The properties that could name its regions, the likeliest first (unique text before codes). */
+  /** Shapes in the set that are not areas (points, lines, no geometry), left out of the map. */
+  leftOut: number;
+  /** The properties that could name its regions, the likeliest first (names before codes). */
   candidates: IdPropertyCandidate[];
 }
 
@@ -73,123 +83,130 @@ export interface UploadedBoundaries {
   /** The file's size in bytes, as the file row shows it ("1.2 MB"). */
   bytes: number;
   format: 'geojson' | 'topojson';
-  /** The parsed file as given, which becomes the map's `geo.features`. Never simplified. */
+  /**
+   * The parsed file, which becomes the map's `geo.features`: as given, less any shape that is
+   * not an area (and, for TopoJSON, any object with no areas). Never simplified. A single
+   * Feature or bare geometry is wrapped in a FeatureCollection.
+   */
   features: unknown;
   /** One entry for GeoJSON; one per object holding polygons for TopoJSON, in file order. */
   sets: UploadedSet[];
   projection: ProjectionGuess;
 }
 
-/** Every reason an upload is refused, in the order the reader checks them. */
-export const UPLOAD_REFUSAL_KINDS = [
-  'not-built',
-  'too-large',
-  'not-json',
-  'not-boundaries',
-  'empty',
-  'no-polygons',
-  'too-many-shapes',
-  'projected',
-  'no-region-names',
-] as const;
-
-/** One reason an upload is refused. */
-export type UploadRefusalKind = (typeof UPLOAD_REFUSAL_KINDS)[number];
-
-/** A refusal's two lines: the bold first sentence and what to do about it. */
-export interface UploadRefusalText {
-  title: string;
-  detail: string;
+/** The UTF-8 size of `text` in bytes, counted without encoding it. */
+function utf8Bytes(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4;
+      i += 1;
+    } else bytes += 3;
+  }
+  return bytes;
 }
 
-/** What a file's top level was when it is JSON but not boundaries, as the sentence names it. */
-export type TopLevelKind = 'a list' | 'text' | 'a number' | 'true or false' | 'empty' | 'an object';
+/** What a JSON value's top level is, as the not-boundaries sentence names it. */
+function topLevelOf(value: unknown): TopLevelKind {
+  if (Array.isArray(value)) return 'a list';
+  if (typeof value === 'string') return 'text';
+  if (typeof value === 'number') return 'a number';
+  if (typeof value === 'boolean') return 'true or false';
+  if (value === null) return 'empty';
+  return 'an object';
+}
 
-/** What a file with no polygons holds instead. */
-export interface NonPolygonShapes {
-  kind: 'points' | 'lines';
-  count: number;
+/** The file name without its last extension, as the map names the set. */
+function setNameOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
 /**
- * The refusal sentences, one per kind, filled from the file. Interface copy: the author's words
- * (shapes, fields, boundaries), never "feature" or "geometry".
+ * The parsed JSON of `text`, a leading byte order mark dropped.
+ * @throws {UploadRefusedError} `not-json` when it does not parse.
  */
-export const UPLOAD_REFUSALS = {
-  'not-built': (): UploadRefusalText => ({
-    title: 'Boundary files cannot be read yet.',
-    detail: 'Choose one of the listed geographies for now.',
-  }),
-  'too-large': (fileName: string, bytes: number): UploadRefusalText => ({
-    title: `${fileName} is ${fileSizeText(bytes)}. The limit is ${fileSizeText(MAX_UPLOAD_BYTES)}.`,
-    detail: 'Simplify the shapes or keep fewer regions, then upload it again.',
-  }),
-  'not-json': (fileName: string): UploadRefusalText => ({
-    title: `${fileName} is not a JSON file.`,
-    detail: 'Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
-  }),
-  'not-boundaries': (fileName: string, topLevel: TopLevelKind): UploadRefusalText => ({
-    title: `${fileName} is not GeoJSON or TopoJSON.`,
-    detail: `It is JSON, but its top level is ${topLevel}, not a FeatureCollection or a Topology. Export the boundaries as GeoJSON and upload them again.`,
-  }),
-  empty: (fileName: string): UploadRefusalText => ({
-    title: `${fileName} has no shapes.`,
-    detail: 'Its list of shapes is empty. Export the boundaries again with their shapes.',
-  }),
-  'no-polygons': (fileName: string, found: NonPolygonShapes): UploadRefusalText =>
-    found.kind === 'points'
-      ? {
-          title: `${fileName} has no areas, only points.`,
-          detail: `A map’s boundaries need polygons. To draw these ${groupedCount(found.count)} points, make a Symbol map from a table with their latitude and longitude.`,
-        }
-      : {
-          title: `${fileName} has no areas, only lines.`,
-          detail: `A map’s boundaries need polygons, and its ${counted(found.count, 'shape')} are open lines. Export them as polygons and upload them again.`,
-        },
-  'too-many-shapes': (fileName: string, shapes: number): UploadRefusalText => ({
-    title: `${fileName} has ${groupedCount(shapes)} shapes. The limit is ${groupedCount(MAX_UPLOAD_SHAPES)}.`,
-    detail: 'Keep fewer regions, or merge the small ones, then upload it again.',
-  }),
-  projected: (sample: number): UploadRefusalText => ({
-    title: 'The coordinates are not longitude and latitude.',
-    detail: `Values like ${groupedValue(Math.round(sample))} look like a projected system in meters or feet. Save the file in WGS 84 (EPSG:4326) and upload it again.`,
-  }),
-  'no-region-names': (shapes: number): UploadRefusalText => ({
-    title: 'Nothing in this file names its regions.',
-    detail: `Its ${counted(shapes, 'shape')} have no names or codes, so no row can match them. Add a name or code to each shape and upload it again.`,
-  }),
-} as const satisfies Record<UploadRefusalKind, (...args: never[]) => UploadRefusalText>;
-
-/** A boundary file that cannot make a map, with the reason's kind and its two lines. */
-export class UploadRefusedError extends ImportRefusedError {
-  override name = 'UploadRefusedError';
-
-  constructor(
-    readonly kind: UploadRefusalKind,
-    readonly text: UploadRefusalText,
-  ) {
-    super(`${text.title} ${text.detail}`);
+function parsedJson(text: string, fileName: string): unknown {
+  try {
+    return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    return refuseUpload('not-json', fileName);
   }
 }
 
-/** A file size as the dialog writes it: "860 KB", "1.2 MB", "46.2 MB" (1 MB is 1,000,000 bytes). */
-export function fileSizeText(bytes: number): string {
-  if (bytes < 1_000_000) return `${groupedCount(Math.max(1, Math.round(bytes / 1000)))} KB`;
-  const megabytes = bytes / 1_000_000;
-  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+/**
+ * Refuses a file with no areas: by the points or lines it holds, or as empty.
+ * @throws {UploadRefusedError} Always.
+ */
+function refuseWithoutAreas(found: FoundShapes, fileName: string): never {
+  const count = (key: 'points' | 'lines') => found.sets.reduce((total, set) => total + set[key], 0);
+  const points = count('points');
+  const lines = count('lines');
+  if (points + lines === 0) return refuseUpload('empty', fileName);
+  const shapes =
+    points >= lines
+      ? { kind: 'points' as const, count: points }
+      : { kind: 'lines' as const, count: lines };
+  return refuseUpload('no-polygons', fileName, shapes);
+}
+
+/** The sets with areas, as the dialog lists them. */
+function uploadedSets(found: FoundShapes): UploadedSet[] {
+  return found.sets
+    .filter(({ areas }) => areas.length > 0)
+    .map(({ objectKey, areas, points, lines, unusable }) => ({
+      ...(objectKey === undefined ? {} : { objectKey }),
+      shapes: areas.length,
+      leftOut: points + lines + unusable,
+      candidates: idCandidates(areas),
+    }));
+}
+
+/**
+ * The boundaries in `text`, checked in the order of `UPLOAD_REFUSAL_KINDS`.
+ * @throws {UploadRefusedError} With the first reason the file cannot make a map.
+ */
+function boundariesOf(text: string, fileName: string): UploadedBoundaries {
+  const bytes = utf8Bytes(text);
+  if (bytes > MAX_UPLOAD_BYTES) refuseUpload('too-large', fileName, bytes);
+  const value = parsedJson(text, fileName);
+  const found = findShapes(value);
+  if (!found) return refuseUpload('not-boundaries', fileName, topLevelOf(value));
+  const sets = uploadedSets(found);
+  if (sets.length === 0) refuseWithoutAreas(found, fileName);
+  const largest = Math.max(...sets.map(({ shapes }) => shapes));
+  if (largest > MAX_UPLOAD_SHAPES) refuseUpload('too-many-shapes', fileName, largest);
+  const extent = extentOf(found.features);
+  const sample = extent && projectedSample(extent);
+  if (sample !== undefined) refuseUpload('projected', sample);
+  const named = sets.some(({ candidates }) => candidates.some(({ constant }) => !constant));
+  if (!named) refuseUpload('no-region-names', largest);
+  return {
+    fileName,
+    name: setNameOf(fileName),
+    bytes,
+    format: found.format,
+    features: found.features,
+    sets,
+    projection: extent ? projectionFor(extent) : 'equalEarth',
+  };
 }
 
 /**
  * Reads an uploaded file's text into boundaries the map can use, or the refusal that says why it
  * cannot. The refusal is `{ ok: false, message, cause }` with `cause` an `UploadRefusedError`
- * carrying its kind and two lines; `message` is both lines joined.
- *
- * Not built yet: every file is refused with the `not-built` kind.
+ * carrying its kind and two lines; `message` is both lines joined. The size is checked before the
+ * text is parsed, so an oversized file is never parsed.
  */
-export function readUploadedBoundaries(
-  _text: string,
-  _fileName: string,
-): Result<UploadedBoundaries> {
-  const refusal = new UploadRefusedError('not-built', UPLOAD_REFUSALS['not-built']());
-  return { ok: false, message: refusal.message, cause: refusal };
+export function readUploadedBoundaries(text: string, fileName: string): Result<UploadedBoundaries> {
+  try {
+    return { ok: true, value: boundariesOf(text, fileName) };
+  } catch (cause) {
+    if (!(cause instanceof UploadRefusedError)) throw cause;
+    return { ok: false, message: cause.message, cause };
+  }
 }

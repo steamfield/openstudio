@@ -1,0 +1,204 @@
+/**
+ * The upload dialog, through the real editor: an author pastes a table, presses the Choropleth
+ * map tile, then "Upload boundaries" in the geography picker, and chooses or drops a file. The
+ * layout and wording are the `MapUpload` board's; refusal sentences come from
+ * `@openstudio/geography/uploaded`, whose own tests pin them against every fixture.
+ */
+import { wardGridOfSize } from '@openstudio/geography/test/generated-uploads';
+import { UPLOAD_TEXTS, type UploadFileName } from '@openstudio/geography/test/upload-files';
+import { readUploadedBoundaries, UploadRefusedError } from '@openstudio/geography/uploaded';
+import { describe, expect, test } from 'vitest';
+import { renderStudio } from '../../../test/studio';
+import {
+  choiceList,
+  choiceRows,
+  chooseFile,
+  dropFile,
+  geographyPicker,
+  openUploadFor,
+  uploadDialog,
+} from '../../../test/upload-boundaries';
+
+const WARD_TABLE = [
+  'Ward,Rate',
+  'Riverside,4.1',
+  'Northgate,5.2',
+  'Old Town,3.3',
+  'Eastfield,6.4',
+  'Harbour,2.5',
+].join('\n');
+const DIVISION_TABLE = [
+  'Division,Rate',
+  'New England,4.1',
+  'Middle Atlantic,5.2',
+  'Pacific,3.3',
+  'Mountain,6.4',
+].join('\n');
+
+/** The dialog's primary action. */
+function useButton(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  return uploadDialog(studio).getByRole('button', { name: 'Use these boundaries', exact: true });
+}
+
+/** The refusal `name` gets from the reader, as the dialog must show it. */
+function refusalOf(name: UploadFileName) {
+  const result = readUploadedBoundaries(UPLOAD_TEXTS[name], name);
+  if (result.ok || !(result.cause instanceof UploadRefusedError))
+    throw new Error(`${name} is not a refused fixture`);
+  return result.cause.text;
+}
+
+describe('the upload dialog', () => {
+  test('opens from the picker’s last row, empty, and Back returns to the picker', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    const dialog = uploadDialog(studio);
+    await expect
+      .element(dialog.getByText('Each shape in the file becomes a region your rows can match.'))
+      .toBeVisible();
+    await expect.element(dialog.getByText('Drop a boundary file', { exact: true })).toBeVisible();
+    await expect
+      .element(
+        dialog.getByText('GeoJSON or TopoJSON, up to 10 MB, in longitude and latitude.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect.element(dialog.getByText('Choose a file first.', { exact: true })).toBeVisible();
+    await expect.element(useButton(studio)).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect.element(uploadDialog(studio)).not.toBeInTheDocument();
+    await expect.element(geographyPicker(studio)).toBeVisible();
+    await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  });
+
+  test('a chosen file shows its name, size and shapes, and each field with samples and matches, the best checked', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    await chooseFile(studio, 'wards-extra.geojson');
+    const dialog = uploadDialog(studio);
+    await expect.element(dialog.getByText('wards-extra.geojson', { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText('5 shapes, 3 KB', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Show 1 more field', exact: true }).click();
+    expect(await choiceRows(studio, 'Region names are in')).toEqual([
+      'name | Riverside, Northgate, Old Town. 4 of 5 places match (checked)',
+      'ward_id | W01, W02, W03. 4 of 5 places match',
+      'councillor | Ada Okafor, Bram Lindqvist, Chiara Ruiz. 4 of 5 places match',
+      'population | 12040, 9875, 15210. 4 of 5 places match',
+      'city | Springfield in every shape. Same in every shape (disabled)',
+    ]);
+    await expect
+      .element(
+        dialog.getByText(
+          'Rows in Ward match on the field you choose. The 1 place left is listed in Refine.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        dialog.getByText('Only the region names are kept from the file’s other fields.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect.element(useButton(studio)).toBeEnabled();
+    await expect.element(dialog.getByText('Choose a file first.')).not.toBeInTheDocument();
+  });
+
+  test('a dropped file is read as a chosen one is', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    await dropFile(studio, 'wards.geojson');
+    await expect
+      .element(uploadDialog(studio).getByText('wards.geojson', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(choiceList(studio, 'Region names are in').getByRole('radio', { name: 'name' }))
+      .toBeChecked();
+  });
+
+  test('a TopoJSON with several sets offers them, the best-matching checked, and the fields follow the set', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, DIVISION_TABLE);
+    await chooseFile(studio, 'regions.topojson');
+    await expect
+      .element(uploadDialog(studio).getByText('2 sets of boundaries, 2 KB', { exact: true }))
+      .toBeVisible();
+    expect(await choiceRows(studio, 'Boundaries to use')).toEqual([
+      'divisions | 4 shapes: New England, Middle Atlantic, Pacific and 1 more. 4 of 4 places match (checked)',
+      'regions | 2 shapes: Northeast, West. None match',
+    ]);
+    expect(await choiceRows(studio, 'Region names are in')).toEqual([
+      'NAME | New England, Middle Atlantic, Pacific. 4 of 4 places match (checked)',
+      'GEOID | 1, 2, 3. None match',
+    ]);
+    await uploadDialog(studio).getByText('regions', { exact: true }).click();
+    await expect
+      .element(choiceList(studio, 'Boundaries to use').getByRole('radio', { name: 'regions' }))
+      .toBeChecked();
+    expect(await choiceRows(studio, 'Region names are in')).toEqual([
+      'NAME | Northeast, West. None match (checked)',
+    ]);
+  });
+
+  test('a field shared by several shapes warns and still lets the boundaries be used', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, DIVISION_TABLE);
+    await chooseFile(studio, 'divisions-parts.geojson');
+    const dialog = uploadDialog(studio);
+    await expect
+      .element(choiceList(studio, 'Region names are in').getByRole('radio', { name: 'NAME' }))
+      .toBeChecked();
+    const warning = dialog.getByRole('status').filter({ hasText: 'share the name' });
+    await expect
+      .element(warning)
+      .toHaveTextContent(
+        '3 shapes share the name Pacific.A row for Pacific colors all 3. If they are different places, choose a field that is different in each.',
+      );
+    await expect.element(useButton(studio)).toBeEnabled();
+    await dialog.getByText('PART', { exact: true }).click();
+    await expect.element(warning).not.toBeInTheDocument();
+  });
+
+  test.each<UploadFileName>([
+    'ward-list.json',
+    'wards-truncated.geojson',
+    'empty.geojson',
+    'stations.geojson',
+    'routes.geojson',
+    'wards-web-mercator.geojson',
+    'unnamed.geojson',
+    'shapes-only.geojson',
+  ])('%s is refused with its sentence, announced, and the dialog stays open for another file', async (name) => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    await chooseFile(studio, name);
+    const { title, detail } = refusalOf(name);
+    const dialog = uploadDialog(studio);
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent(`${title}${detail}`);
+    await expect
+      .element(dialog.getByText('Choose another file first.', { exact: true }))
+      .toBeVisible();
+    await expect.element(useButton(studio)).toBeDisabled();
+    await chooseFile(studio, 'wards.geojson', 'Choose another file');
+    await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(useButton(studio)).toBeEnabled();
+  });
+
+  test('a file over 10 MB is refused by its size', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    // 10.5 MB of shapes, then text a JSON reader would refuse: only the size is read.
+    const big = new File(
+      [wardGridOfSize(10_400_000), ' '.repeat(100_000), '{'],
+      'wards-big.geojson',
+    );
+    await chooseFile(studio, big);
+    await expect
+      .element(uploadDialog(studio).getByRole('alert'))
+      .toHaveTextContent(
+        `wards-big.geojson is ${(big.size / 1_000_000).toFixed(1)} MB. The limit is 10 MB.Simplify the shapes or keep fewer regions, then upload it again.`,
+      );
+  });
+});
