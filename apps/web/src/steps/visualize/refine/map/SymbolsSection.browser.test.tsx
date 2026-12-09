@@ -249,3 +249,19 @@ test('Every control reads the spec again after Undo and Redo', async () => {
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('One size');
   await expect.element(selectNamed(studio, 'Color by')).toHaveTextContent('Region');
 });
+
+test('Sizing by a column again after One size restores the radius the author set', async () => {
+  const studio = await openSymbols({ name: 'map.setSymbols', input: { radius: [4, 24] } });
+  await expectValue(studio, 'Largest radius', '24');
+  await choose(studio, 'Size by', 'One size');
+  await expectUndo(studio, 'Give symbols one size');
+  await choose(studio, 'Size by', 'Visits');
+  await expectUndo(studio, 'Size symbols by Visits');
+  await expectValue(studio, 'Smallest radius', '4');
+  await expectValue(studio, 'Largest radius', '24');
+  expect((await savedPoints(studio))?.size).toEqual({
+    field: 'Visits',
+    type: 'quantitative',
+    scale: { range: [4, 24] },
+  });
+});
