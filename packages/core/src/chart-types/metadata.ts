@@ -93,7 +93,10 @@ const mapColor = {
   operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
 } as const;
 const symbols = { section: 'symbols', operations: ['map.setSymbols'] } as const;
-const readers = { section: 'readers', operations: ['map.setZoom'] } as const;
+const readers = {
+  section: 'readers',
+  operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'],
+} as const;
 const legend = { section: 'legend', operations: LEGEND } as const;
 
 const labels: RoleDef = {

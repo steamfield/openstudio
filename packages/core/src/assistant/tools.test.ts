@@ -94,10 +94,15 @@ describe('assistant tools', () => {
     expect(unregistered).toEqual([]);
   });
 
-  it('offers the editor every agent tool but the map changes still waiting for their controls', () => {
+  it('offers the editor every agent tool, the symbol and reader settings of a map included', () => {
     const agentTools = assistantTools();
     const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
-    expect(held.map((tool) => tool.operation).sort()).toEqual(['map.setSymbols']);
+    expect(held.map((tool) => tool.operation)).toEqual([]);
+    expect(
+      editorAssistantTools()
+        .map((tool) => tool.operation)
+        .filter((name) => ['map.setSymbols', 'map.setTooltip', 'map.setKeys'].includes(name)),
+    ).toEqual(['map.setSymbols', 'map.setTooltip', 'map.setKeys']);
     expect(editorAssistantTools()).toEqual(
       agentTools.filter((tool) => !PENDING_CONTROLS.has(tool.operation)),
     );

@@ -42,11 +42,13 @@ const EXPECTED_REFINE_OPERATIONS = [
   'map.setFeatureIdentifier',
   'map.setFormat',
   'map.setGeography',
+  'map.setKeys',
   'map.setMatchColumns',
   'map.setMeasure',
   'map.setPalette',
   'map.setPlaceIdentifier',
   'map.setSymbols',
+  'map.setTooltip',
   'map.setZoom',
   'mark.setSmallMultiples',
   'mark.setStack',
@@ -54,7 +56,7 @@ const EXPECTED_REFINE_OPERATIONS = [
 ] as const;
 
 describe('refine tool specs', () => {
-  it('exposes the exact allowlist of 48 refine operations', () => {
+  it('exposes the exact allowlist of 50 refine operations', () => {
     expect(Object.keys(REFINE_GROUP).sort()).toEqual([...EXPECTED_REFINE_OPERATIONS]);
   });
 

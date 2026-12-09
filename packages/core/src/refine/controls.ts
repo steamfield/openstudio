@@ -78,6 +78,8 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   'map.setPalette': 'Map palette',
   'map.setColorScale': 'Color scale',
   'map.setSymbols': 'Symbols',
+  'map.setTooltip': 'Map tooltip',
+  'map.setKeys': 'Map keys',
   'map.setZoom': 'Reader zoom',
 };
 /** Every listed operation's read-back control. @throws Never. */
