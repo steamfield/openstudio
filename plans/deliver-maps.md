@@ -485,7 +485,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/visualize/chart-type/TypeGallery.tsx, apps/web/src/steps/visualize/chart-type/GeographyPicker.tsx, apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, e2e/specimen.spec.ts, apps/web/src/steps/visualize/chart-type/geography-picker-regressions.browser.test.tsx | contracts, plans/design/mocks/MapGeography.dc.html | apps/web/src/steps/visualize/chart-type/GeographyPicker.browser.test.tsx | opus | pending | | |
+| a | M | apps/web/src/steps/visualize/chart-type/TypeGallery.tsx, apps/web/src/steps/visualize/chart-type/GeographyPicker.tsx, apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, e2e/specimen.spec.ts, apps/web/src/steps/visualize/chart-type/geography-picker-regressions.browser.test.tsx | contracts, plans/design/mocks/MapGeography.dc.html | apps/web/src/steps/visualize/chart-type/GeographyPicker.browser.test.tsx | opus | merged | | |
 | b | M | apps/web/src/steps/visualize/refine/map/GeographySection.tsx, apps/web/src/steps/visualize/refine/map/MatchSection.tsx, apps/web/src/steps/visualize/change-section.ts, apps/web/src/steps/visualize/change-section.test.ts, apps/web/src/steps/visualize/refine/map/match-regressions.browser.test.tsx | contracts, plans/design/mocks/MapMatch.dc.html | apps/web/src/steps/visualize/refine/map/MatchSection.browser.test.tsx | opus | pending | | |
 | c | M | apps/web/src/steps/visualize/refine/map/ColorSection.tsx, apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx, DESIGN.md, apps/web/src/steps/visualize/refine/map/color-regressions.browser.test.tsx | contracts, plans/design/mocks/MapColor.dc.html | apps/web/src/steps/visualize/refine/map/ColorSection.browser.test.tsx | opus | pending | | |
 
@@ -514,6 +514,8 @@ Depends on: phase 5
 | c | S | docs/authoring.md, docs/agents.md, docs/architecture.md, NOTICE, AGENTS.md | plans/technical/08-maps.md | | sonnet | pending | | |
 
 ## Log
+
+- 2026-12-08: lane 4/a merged (be3df673): Choropleth tile, `GeographyPicker` split into `geography-ranking.ts`, `GeographySetList.tsx`, `geography-picker-notices.tsx`, `use-picker-sets.ts`. `runOperationWithBoundaries(deps, call, { signal?, alsoApply? })`: `signal` drops a waiting press (Cancel, Escape, close), `alsoApply` batches further calls into one undo step. Selected row: panel fill, weight 600, trailing check column; hover is text color only (faint: revisit in the phase 4 design pass with lane 4/c's `DESIGN.md` option-row change); focus is the inset ring. Shared `Dialog` has no size option, so the picker is 440 px. Core 5641, chart-type browser tests 85, typecheck green after merge.
 
 - 2026-12-08: lane 3/a merged (26254005) after its lane review (14 findings applied; the blocking one was a regression in `suggestMatchColumns`: columns now rank by rows matched, then distinct regions, and text wins only within a 5% near-tie). Server suite at merge: 817 of 821, the 4 failures being `symbolMap` reaching the MCP type enum and listing. Phase 3 integration lane dispatched (sonnet): symbol map over MCP, one `shownMapWarnings` rule, `settingsWithoutRows` shows a bundled set by name, point aria-labels. Lane 4/a built and sent back after its captures were viewed: hover vs selected, check placement, one undo step for choose plus column, Cancel drops a pending load, file split.
 
@@ -557,6 +559,9 @@ Depends on: phase 5
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
 ## Follow-ups
+
+- A table with columns and no rows dims the map tile with the too-few-columns sentence: `profileColumns` (`packages/core/src/chart-types/assign.ts:30`) reads columns from rows through `visibleFields` (`composition.ts:8`), so every chart type's `fits` sees zero columns. Fix for all types at once, not in the map lane.
+- `other-geography` (`place-checks.ts:58`) compares on `suggestMatchColumns` and falls back to its own `closestColumn`; check a Year column no longer fires it now that suggestion ranks by distinct regions.
 
 - Filed as tryopendata/openchart#194, #195, #196 (was: file upstream from lane 3/b's repros): a points layer cannot be given one explicit fill; a base map with a points layer and no data join warns about unmatched keys; `points.opacity` default is documented as 0.65 and applied as 0.85. Phase 5's Symbols section adds the one-color picker when the first lands.
 
