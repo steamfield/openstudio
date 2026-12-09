@@ -135,6 +135,25 @@ describe('the upload dialog', () => {
     await expect.element(dialog.getByText('Choose a file first.')).not.toBeInTheDocument();
   });
 
+  test('the drop zone says to drop the file while one is over it', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    const dialog = uploadDialog(studio);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['{}'], 'wards.geojson'));
+    const target = await dialog.getByText('Drop a boundary file', { exact: true }).findElement();
+    for (const type of ['dragenter', 'dragover'])
+      target.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    await expect
+      .element(dialog.getByText('Drop the file to upload it', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole('button', { name: 'Drop a boundary file', exact: true }))
+      .toBeInTheDocument();
+  });
+
   test('a dropped file is read as a chosen one is', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openUploadFor(studio, WARD_TABLE);
@@ -206,9 +225,13 @@ describe('the upload dialog', () => {
     const { title, detail } = refusalOf(name);
     const dialog = uploadDialog(studio);
     await expect.element(dialog.getByRole('alert')).toHaveTextContent(`${title}${detail}`);
+    // The refusal says what to do; the foot adds nothing beside the disabled button.
     await expect
       .element(dialog.getByText('Choose another file first.', { exact: true }))
-      .toBeVisible();
+      .not.toBeInTheDocument();
+    await expect
+      .element(dialog.getByText('Choose a file first.', { exact: true }))
+      .not.toBeInTheDocument();
     await expect.element(useButton(studio)).toBeDisabled();
     await chooseFile(studio, 'wards.geojson', 'Choose another file');
     await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();

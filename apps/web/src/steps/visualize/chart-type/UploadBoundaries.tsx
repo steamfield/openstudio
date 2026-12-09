@@ -89,12 +89,8 @@ function OpenUploadBoundaries({ project, type, onBack, onClose }: UploadBoundari
       setRefusal(outcome.message);
   }
 
-  const hint =
-    state.kind === 'refused'
-      ? 'Choose another file first.'
-      : state.kind === 'empty'
-        ? 'Choose a file first.'
-        : undefined;
+  // A refusal already says what to do, so only the empty dialog explains its disabled button.
+  const hint = state.kind === 'empty' ? 'Choose a file first.' : undefined;
   return (
     <Dialog
       title={TITLE}
@@ -125,6 +121,7 @@ function OpenUploadBoundaries({ project, type, onBack, onClose }: UploadBoundari
       ) : (
         <Dropzone
           title="Drop a boundary file"
+          dropTitle="Drop the file to upload it"
           chooseLabel={state.kind === 'refused' ? 'Choose another file' : 'Choose a file'}
           accept={BOUNDARY_FILE_TYPES}
           onFile={choose}

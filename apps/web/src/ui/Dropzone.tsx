@@ -1,5 +1,5 @@
 import type { DragEvent, ReactNode } from 'react';
-import { DropZone, FileTrigger, Text } from 'react-aria-components';
+import { DropZone, FileTrigger } from 'react-aria-components';
 import { Button } from './Button';
 import { classes } from './classes';
 
@@ -7,13 +7,16 @@ import { classes } from './classes';
  * Dropzone: React Aria's DropZone with a dashed `line-control` edge, a serif
  * heading and a "Choose a file" Button that opens the file chooser through a
  * hidden file input (React Aria's FileTrigger). While a file is over it the
- * edge turns `accent` on an `accent-wash` fill.
+ * edge turns `accent` on an `accent-wash` fill, and the heading reads
+ * `dropTitle` when one is given. The drop target is named by `title` alone.
  */
 
 /** Props for {@link Dropzone}. */
 interface DropzoneLook {
   /** The heading in `type-headline-small`, such as "Paste a table or drop a file". */
   title: string;
+  /** The heading while a file is over the zone, such as "Drop the file to upload it". */
+  dropTitle?: string;
   /** Copy under the heading. */
   children?: ReactNode;
   /** The chooser button's text. Defaults to "Choose a file". */
@@ -47,6 +50,7 @@ const DROPZONE_CLASSES =
 /** A file drop target with a chooser button. */
 export function Dropzone({
   title,
+  dropTitle,
   children,
   chooseLabel = 'Choose a file',
   accept,
@@ -69,27 +73,33 @@ export function Dropzone({
 
   return (
     <div onDropCapture={acceptDropped}>
+      {/* Named by aria-label alone: a label slot would join React Aria's "DropZone" to it. */}
       <DropZone
+        aria-label={title}
         className={classes(
           DROPZONE_CLASSES,
           error ? 'border-solid border-danger' : 'border-line-control',
         )}
       >
-        <Text slot="label" className="type-headline-small text-ink">
-          {title}
-        </Text>
-        {children && <div className="type-body">{children}</div>}
-        <FileTrigger
-          acceptedFileTypes={[...accept]}
-          allowsMultiple={Boolean(onFiles)}
-          onSelect={acceptChosen}
-        >
-          <Button>{chooseLabel}</Button>
-        </FileTrigger>
-        {error && (
-          <p role="alert" className="type-body text-danger">
-            {error}
-          </p>
+        {({ isDropTarget }) => (
+          <>
+            <p className="type-headline-small text-ink">
+              {isDropTarget && dropTitle ? dropTitle : title}
+            </p>
+            {children && <div className="type-body">{children}</div>}
+            <FileTrigger
+              acceptedFileTypes={[...accept]}
+              allowsMultiple={Boolean(onFiles)}
+              onSelect={acceptChosen}
+            >
+              <Button>{chooseLabel}</Button>
+            </FileTrigger>
+            {error && (
+              <p role="alert" className="type-body text-danger">
+                {error}
+              </p>
+            )}
+          </>
         )}
       </DropZone>
     </div>
