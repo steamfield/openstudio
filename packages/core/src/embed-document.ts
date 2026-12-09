@@ -13,7 +13,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
-import { isUnattached } from './geography/predicates';
+import { isUnattached, pointsShareMapRows } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
@@ -58,8 +58,15 @@ function text(value: string | ChromeText | undefined): string {
   return typeof value === 'string' ? value : (value?.text ?? '');
 }
 
+/**
+ * `points` with only the columns its channels read, from `rows`: its own rows, or for a symbol
+ * map the shipped map rows with their `Region id`, so symbols on regions still find them.
+ * @throws {EmbedRefusedError} When the point key is withheld and a label, time, callout or inset
+ * needs it.
+ */
 function shippedPoints(
   points: GeoMapPointsLayer,
+  rows: DataRow[],
   spec: GeoMapSpec,
   published: StudioProject['published'],
 ): GeoMapPointsLayer {
@@ -84,6 +91,8 @@ function shippedPoints(
     ...[points.tooltip ?? []].flat(),
     points.time,
     points.key,
+    points.feature,
+    typeof points.shape === 'object' ? points.shape : undefined,
   ];
   const columns = new Set(channels.flatMap((channel) => (channel?.field ? [channel.field] : [])));
   const next = structuredClone(points);
@@ -91,7 +100,7 @@ function shippedPoints(
     columns.delete(key);
     delete next.key;
   }
-  next.data = points.data.map((row) =>
+  next.data = rows.map((row) =>
     Object.fromEntries([...columns].map((field) => [field, row[field]])),
   );
   return next;
@@ -128,7 +137,15 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
     if (spec.rowKey && !columns.has(spec.rowKey)) delete spec.rowKey;
   } else {
     if (spec.encoding.key?.field && !columns.has(spec.encoding.key.field)) delete spec.encoding.key;
-    if (spec.points) spec.points = shippedPoints(spec.points, spec, project.published);
+    if (spec.points && pointsShareMapRows(project.spec)) {
+      // A symbol map ships its rows once, on the points: OpenChart draws a map with no rows of
+      // its own as plain boundaries, with no key to join (the row id key never ships).
+      spec.points = shippedPoints(spec.points, spec.data, spec, project.published);
+      delete spec.encoding.key;
+      spec.data = [];
+    } else if (spec.points) {
+      spec.points = shippedPoints(spec.points, spec.points.data, spec, project.published);
+    }
   }
   return spec;
 }

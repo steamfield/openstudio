@@ -3,7 +3,7 @@
  * `map.setColorScale`), the columns a map can match places on, and the refusal sentences the map
  * operations in several modules share. Each reader throws `OperationInputError` naming the field.
  */
-import type { GeoMapPointShape, GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { CHART_TYPE_LABELS, deriveChartType } from '../chart-type';
 import { visibleFields } from '../composition';
 import type { ColorScaleModel } from '../geography/color-scale';
@@ -12,6 +12,7 @@ import {
   type BundledGeographyId,
   REGION_KEY_FIELD,
 } from '../geography/types';
+import { cut } from '../geography/wording';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { readNumber, readOneOf, readOptional, readStringList } from './define';
@@ -29,26 +30,6 @@ export interface ColorScaleCall {
   classes?: number;
   breaks?: number[];
   midpoint?: number;
-}
-
-/**
- * What a control sends to `map.setSymbols`. Every field is optional and one call is one undo
- * step, labelled by the first field present in this order: place, sizeField, radius, color,
- * opacity, shape.
- */
-export interface SetSymbolsInput {
-  /** Place symbols by the latitude and longitude columns, or at the centers of matched regions. */
-  place?: 'coordinates' | 'regions';
-  /** The symbol shape for every point. */
-  shape?: GeoMapPointShape;
-  /** The numeric column that sizes symbols, or null for one size. */
-  sizeField?: string | null;
-  /** The smallest and largest radius in px, each 1 to 60, min below max. */
-  radius?: [min: number, max: number];
-  /** One fill for every symbol, or a column that colors them with an optional palette. */
-  color?: { fill: string } | { field: string; palette?: string };
-  /** Fill opacity, 0.05 to 1. */
-  opacity?: number;
 }
 
 /**
@@ -124,6 +105,21 @@ export function readColorScaleInput(input: unknown): ColorScaleModel {
   return { mode, method, classes: readClasses(input), ...centered };
 }
 
+/** How many column names a refusal lists before counting the rest. */
+const LISTED_COLUMNS = 8;
+
+/** `columns` as a refusal lists them: the first eight, then how many more there are. */
+function columnList(columns: readonly string[]): string {
+  const listed = columns.slice(0, LISTED_COLUMNS).join(', ');
+  const rest = columns.length - LISTED_COLUMNS;
+  return rest > 0 ? `${listed} and ${rest} more` : listed;
+}
+
+/** The refusal for a column the map data lacks, listing the ones it has. */
+export function noSuchColumn(missing: string, available: readonly string[]): string {
+  return `There is no “${cut(missing, 40)}” column in the map data. Choose one of ${columnList(available)}.`;
+}
+
 /** The columns a map's places can be matched on: every visible column but `Region id`. */
 export function placeColumns(map: GeoMapSpec): string[] {
   return visibleFields(map).filter((field) => field !== REGION_KEY_FIELD);
@@ -134,12 +130,25 @@ export function notLoaded(id: BundledGeographyId): string {
   return `The ${BUNDLED_GEOGRAPHY_NAMES[id]} boundaries are not loaded, so this change cannot run. Try again.`;
 }
 
+/** What `project` is, with its article: "a Bar chart", "an Area chart". */
+function chartKind(project: StudioProject): string {
+  const label = CHART_TYPE_LABELS[deriveChartType(project.spec)];
+  const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
+  return `${article} ${label}`;
+}
+
 /**
  * The refusal for a map setting on a project that is not a map, naming what it is: "This setting
  * applies to maps, and this chart is a Bar chart. Choose a map type first."
  */
 export function notAMap(project: StudioProject): string {
-  const label = CHART_TYPE_LABELS[deriveChartType(project.spec)];
-  const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
-  return `This setting applies to maps, and this chart is ${article} ${label}. Choose a map type first.`;
+  return `This setting applies to maps, and this chart is ${chartKind(project)}. Choose a map type first.`;
+}
+
+/**
+ * The refusal for a symbol setting on a project that is not a symbol map: "This setting applies
+ * to symbol maps, and this chart is a Choropleth map. Choose Symbol map first."
+ */
+export function notASymbolMap(project: StudioProject): string {
+  return `This setting applies to symbol maps, and this chart is ${chartKind(project)}. Choose Symbol map first.`;
 }

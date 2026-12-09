@@ -4,19 +4,26 @@
  * test goes through the in-process SDK client, the HTTP chart routes or the stores, over a real
  * workspace folder and the real boundary sets.
  *
- * The first three tests fail the US states atlas file (third-party data, not an app module) and
- * so must run before anything in the process loads that set: keep them first in this file, and
- * note that the server and `@openstudio/geography` both remember a set once it has loaded.
+ * A failed load is a server built with a loader that rejects as `loadGeography` does when its
+ * atlas chunk fails (the network is outside the app); each server holds its own loaded sets, so
+ * these tests run in any order.
  */
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
+import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
-import { BUNDLED_GEOGRAPHY_IDS, UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
+import { attachGeography } from '@openstudio/core/geography/attach';
+import {
+  BUNDLED_GEOGRAPHY_IDS,
+  BUNDLED_GEOGRAPHY_NAMES,
+  type BundledGeographyId,
+  type LoadedGeography,
+  UNATTACHED_TOPOLOGY,
+} from '@openstudio/core/geography/types';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
@@ -28,15 +35,10 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps, measuredReport, pngResult } from '../../src/mcp/render';
+import { chartLinkLine } from '../../src/mcp/results';
 import { testApp } from '../helpers/app';
 import { mcpClient } from '../helpers/mcp-client';
 
-/** The atlas file as `@openstudio/geography` resolves it, which this package cannot import by name. */
-const STATES_ATLAS = Bun.resolveSync(
-  'us-atlas/states-10m.json',
-  dirname(fileURLToPath(import.meta.resolve('@openstudio/geography/load'))),
-);
-const realStatesAtlas = { default: JSON.parse(await readFile(STATES_ATLAS, 'utf8')) };
 const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
     ...face,
@@ -56,11 +58,14 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-/** A workspace folder with its file store and an MCP client over it, removed after the test. */
-async function workspace() {
+/**
+ * A workspace folder with its file store and an MCP client over it, removed after the test. The
+ * server loads boundaries with `load`, the real loader unless given.
+ */
+async function workspace(load?: (id: BundledGeographyId) => Promise<LoadedGeography>) {
   const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-'));
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
-  const fixture = await mcpClient({ era: 'modern', store, render });
+  const fixture = await mcpClient({ era: 'modern', store, render, loadGeography: load });
   cleanups.push(async () => {
     await fixture.client.close();
     await store.close();
@@ -78,16 +83,18 @@ function textOf(result: { content: unknown }): string {
   return blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
 }
 
-/** Fail the US states atlas import for the duration of `body`, then restore the real file. */
-async function withStatesAtlasFailing(body: () => Promise<void>) {
-  mock.module(STATES_ATLAS, () => {
-    throw new Error('Injected atlas failure');
-  });
-  try {
-    await body();
-  } finally {
-    mock.module(STATES_ATLAS, () => realStatesAtlas);
-  }
+/** Rejects as `loadGeography` does when a set's atlas chunk cannot be fetched. */
+const unreachable = (id: BundledGeographyId): Promise<LoadedGeography> =>
+  Promise.reject(
+    new GeographyLoadError(BUNDLED_GEOGRAPHY_NAMES[id], {
+      cause: new TypeError('Failed to fetch'),
+    }),
+  );
+
+/** A loader whose first call fails in transit and whose later calls load the real set. */
+function failingOnce() {
+  let calls = 0;
+  return (id: BundledGeographyId) => (++calls === 1 ? unreachable(id) : loadGeography(id));
 }
 
 /** A choropleth built the way the editor builds one: choose over a table with the set loaded. */
@@ -141,84 +148,93 @@ function expectedSvg(project: StudioProject): string {
 }
 
 test('a failed boundary load makes create_chart fail with the server sentence, writes nothing, and the next call recovers', async () => {
-  const { client, folder } = await workspace();
+  const { client, folder, records } = await workspace(failingOnce());
+  const warnings = () => records.filter(({ level }) => level === 'warn').map(({ msg }) => msg);
   const call = {
     name: 'create_chart',
     arguments: { csv: STATES_CSV, type: 'choropleth', geography: 'us-states', image: false },
   };
-  await withStatesAtlasFailing(async () => {
-    const failed = await client.callTool(call);
-    expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
-      isError: true,
-      text: LOAD_FAILURE,
-    });
-    expect(await readdir(join(folder, 'charts'))).toEqual([]);
+  const failed = await client.callTool(call);
+  expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
+    isError: true,
+    text: LOAD_FAILURE,
   });
+  expect(await readdir(join(folder, 'charts'))).toEqual([]);
+  expect(warnings()).toEqual(['MCP geography load failed']);
+
   const retried = await client.callTool(call);
   expect(retried.isError).not.toBe(true);
   expect(await readdir(join(folder, 'charts'))).toEqual(['chart-1.studio.json']);
+  expect(JSON.parse(await stored(folder, 'chart-1')).geography.source).toEqual({
+    kind: 'bundled',
+    id: 'us-states',
+  });
 });
 
 test('a failed boundary load leaves the chart a change would have turned into a map byte for byte as it was', async () => {
-  const { client, folder } = await workspace();
+  const { client, folder } = await workspace(unreachable);
   const created = await client.callTool({
     name: 'create_chart',
     arguments: { csv: STATES_CSV, type: 'table', image: false },
   });
   expect(created.isError).not.toBe(true);
   const before = await stored(folder, 'chart-1');
-  await withStatesAtlasFailing(async () => {
-    const failed = await client.callTool({
-      name: 'change_chart',
-      arguments: {
-        id: 'chart-1',
-        operations: [
-          { name: 'document.rename', input: { title: 'Rates' } },
-          { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
-        ],
-      },
-    });
-    expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
-      isError: true,
-      text: LOAD_FAILURE,
-    });
-    expect(await stored(folder, 'chart-1')).toBe(before);
+  const failed = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [
+        { name: 'document.rename', input: { title: 'Rates' } },
+        { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
+      ],
+    },
   });
+  expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
+    isError: true,
+    text: `Call 2 (chartType.choose): ${LOAD_FAILURE}`,
+  });
+  expect(await stored(folder, 'chart-1')).toBe(before);
 });
 
 test('with the set unloadable, map.setColorScale still applies while map.setGeography reports the load failure', async () => {
-  const { client, context, folder } = await workspace();
+  const { client, context, folder } = await workspace(unreachable);
   const project = placeholderChoropleth();
   await saveChart(context, 'chart-1', project, { expectedRevision: null });
-  await withStatesAtlasFailing(async () => {
-    const scale = { mode: 'stepped', method: 'quantile', classes: 4 } as const;
-    const expected = applyOperation(project, { name: 'map.setColorScale', input: scale }, context);
-    if (!expected.ok) throw new Error(expected.message);
-    const colored = await client.callTool({
-      name: 'change_chart',
-      arguments: {
-        id: 'chart-1',
-        operations: [{ name: 'map.setColorScale', input: scale }],
-        image: false,
-      },
-    });
-    expect(colored.isError).not.toBe(true);
-    expect(textOf(colored)).toContain(expected.label);
-    const afterScale = await stored(folder, 'chart-1');
-    expect(JSON.parse(afterScale).spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
-    const failed = await client.callTool({
-      name: 'change_chart',
-      arguments: {
-        id: 'chart-1',
-        operations: [{ name: 'map.setGeography', input: { id: 'us-states' } }],
-      },
-    });
-    expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
-      isError: true,
-      text: LOAD_FAILURE,
-    });
-    expect(await stored(folder, 'chart-1')).toBe(afterScale);
+  const scale = { mode: 'stepped', method: 'quantile', classes: 4 } as const;
+  const expected = applyOperation(project, { name: 'map.setColorScale', input: scale }, context);
+  if (!expected.ok) throw new Error(expected.message);
+  const colored = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [{ name: 'map.setColorScale', input: scale }],
+      image: false,
+    },
   });
+  expect({ isError: colored.isError, text: textOf(colored) }).toEqual({
+    isError: undefined,
+    text: [
+      expected.label,
+      'Chart: chart-1',
+      'Revision: 2',
+      chartLinkLine('http://127.0.0.1', 'chart-1'),
+      'The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again.',
+    ].join('\n\n'),
+  });
+  const afterScale = await stored(folder, 'chart-1');
+  expect(JSON.parse(afterScale)).toEqual(JSON.parse(serializeProject(expected.project)));
+  const failed = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [{ name: 'map.setGeography', input: { id: 'us-states' } }],
+    },
+  });
+  expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
+    isError: true,
+    text: `Call 1 (map.setGeography): ${LOAD_FAILURE}`,
+  });
+  expect(await stored(folder, 'chart-1')).toBe(afterScale);
 });
 
 test('create_chart makes a choropleth that saves without boundaries or keys and draws its regions', async () => {
@@ -384,20 +400,23 @@ test('render_chart and the write picture draw a saved map from an attached copy 
   const attached = await attachedChoropleth(FULL_CSV);
   await saveChart(context, 'chart-1', attached, { expectedRevision: null });
   const before = await stored(folder, 'chart-1');
+  // The saved map as the editor opens it: OpenChart's element ids hash the spec, whose `geo` keys
+  // come back in attach order, so the picture is compared with this rather than `attached`.
+  const reopened = attachGeography(parseProject(before), await loadGeography('us-states'));
 
   const drawn = await client.callTool({
     name: 'render_chart',
     arguments: { id: 'chart-1', format: 'svg' },
   });
   expect({ content: drawn.content, isError: drawn.isError }).toEqual({
-    content: [{ type: 'text', text: expectedSvg(attached) }],
+    content: [{ type: 'text', text: expectedSvg(reopened) }],
     isError: undefined,
   });
   expect(regionsOf(textOf(drawn)).length).toBe(51);
   expect(await stored(folder, 'chart-1')).toBe(before);
 
   const renamed = applyOperation(
-    attached,
+    reopened,
     { name: 'document.rename', input: { title: 'Rates' } },
     context,
   );
@@ -432,7 +451,12 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   const fullReport = textOf(
     await client.callTool({ name: 'check_chart', arguments: { id: 'full' } }),
   );
-  expect(fullReport).toBe(formatReport(measuredReport(full, render)));
+  expect(fullReport).toBe(
+    [
+      formatReport(measuredReport(full, render)),
+      'Matched 3 of 3 places; 0 not matched; 0 matching more than one region.',
+    ].join('\n\n'),
+  );
   expect(
     fullReport
       .split('\n')
@@ -443,7 +467,12 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   const partialReport = textOf(
     await client.callTool({ name: 'check_chart', arguments: { id: 'partial' } }),
   );
-  expect(partialReport).toBe(formatReport(measuredReport(partial, render)));
+  expect(partialReport).toBe(
+    [
+      formatReport(measuredReport(partial, render)),
+      'Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+    ].join('\n\n'),
+  );
   expect(partialReport).toContain('Map warning: 1 data row(s) have no map key.');
 });
 

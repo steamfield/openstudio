@@ -2,33 +2,182 @@
  * Build and fit behavior for the symbol map (RFC 08): a points layer over a loaded geography,
  * placed by latitude and longitude columns when the table has them, or at the centers of the
  * regions its places match (on the `Region id` column that matching writes) when it does not.
+ * Also how a symbol map's points are placed, which `map.setSymbols` changes with the same rules.
  */
 
-import type { SupportedSpec } from '../spec-kind';
+import type { EncodingChannel, GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { CompositionError, visibleFields } from '../composition';
+import { fieldType } from '../document';
+import { coordinateColumns, NO_COORDINATES } from '../geography/data-checks/coordinate-checks';
+import { NO_ROWS } from '../geography/data-checks/value-checks';
+import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
+import { mapOf, type SupportedSpec } from '../spec-kind';
+import { rowKeyOf } from './build-base';
+import { choroplethPlaceColumns } from './maps';
 import type { BuildContext, ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
-/** The symbol map implementation. Not in `BEHAVIORS` until its gallery id and metadata exist. */
+/** The fill opacity a new symbol map draws with. */
+export const SYMBOL_OPACITY = 0.85;
+
+/** Where a symbol map's points stand. */
+export type SymbolPlace = 'coordinates' | 'regions';
+
+/** A column a symbol map can read, with whether its cells were read as numbers. */
+export interface SymbolColumn {
+  field: string;
+  numeric: boolean;
+}
+
+/** The latitude and longitude columns a symbol map is placed by. */
+export interface Coordinates {
+  latitude: string;
+  longitude: string;
+}
+
+/** The settings every build keeps: column types and roles, chrome, theme, footer, motion. */
+const CARRIED_SETTINGS = ['fields', 'chrome', 'theme', 'watermark', 'animation'] as const;
+
+/** The columns of `spec` a symbol map may read, in data order, without identity or `Region id`. */
+export function symbolColumns(spec: SupportedSpec): SymbolColumn[] {
+  const rowKey = rowKeyOf(spec);
+  return visibleFields(spec)
+    .filter((field) => field !== rowKey && field !== REGION_KEY_FIELD)
+    .map((field) => ({ field, numeric: fieldType(spec.data, field, spec.fields) === 'number' }));
+}
+
+/** The latitude and longitude columns found by name, when both are read as numbers. */
+export function numericCoordinates(columns: readonly SymbolColumn[]): Coordinates | undefined {
+  const found = coordinateColumns(columns.map(({ field }) => field));
+  const numeric = (field: string) =>
+    columns.some((column) => column.field === field && column.numeric);
+  return found && numeric(found.latitude) && numeric(found.longitude) ? found : undefined;
+}
+
+/** The first number column not in `taken`, which sizes the symbols, or undefined for one size. */
+export function sizeColumn(columns: readonly SymbolColumn[], taken: readonly string[]) {
+  return columns.find(({ field, numeric }) => numeric && !taken.includes(field))?.field;
+}
+
+/**
+ * The column the map's rows are keyed on. OpenChart refuses a map whose rows have no key, though
+ * a symbol map colors no regions, so the rows' own key serves (the table's or chart's, or the
+ * map's current one); without one, the column that places the points.
+ */
+function rowKey(spec: SupportedSpec, placedBy: string): EncodingChannel {
+  const keys = [rowKeyOf(spec), mapOf(spec)?.encoding.key?.field];
+  const own = keys.find((field) => field !== undefined && field !== REGION_KEY_FIELD);
+  return { field: own ?? placedBy, type: 'nominal' };
+}
+
+/**
+ * The channel that names each point, which OpenChart uses as the point's accessible label: the
+ * first of `candidates` that is a text column holding a different value in every row, or none
+ * (the label is then the row's position, which names nothing). A repeated name cannot tell two
+ * points apart, so it is not used.
+ */
+function nameKey(
+  rows: readonly Record<string, unknown>[],
+  candidates: readonly SymbolColumn[],
+): EncodingChannel | undefined {
+  const unique = ({ field, numeric }: SymbolColumn) => {
+    const names = rows.map((row) => row[field]);
+    return (
+      !numeric &&
+      names.every((name) => typeof name === 'string' && name.trim() !== '') &&
+      new Set(names).size === names.length
+    );
+  };
+  const field = candidates.find(unique)?.field;
+  return field === undefined ? undefined : { field, type: 'nominal' };
+}
+
+/**
+ * `points` placed by `coordinates`, or on matched regions when it is undefined, with the map's
+ * row key to suit, taken from `keyedLike` (the map itself, or the chart a build replaces): the
+ * channels that place points are set and the other placement's are removed.
+ */
+export function placedSymbols(
+  spec: GeoMapSpec,
+  points: GeoMapPointsLayer,
+  coordinates: Coordinates | undefined,
+  keyedLike: SupportedSpec = spec,
+): Pick<GeoMapSpec, 'encoding' | 'points'> {
+  const { longitude: _longitude, latitude: _latitude, feature: _feature, ...rest } = points;
+  const placement = coordinates
+    ? {
+        longitude: { field: coordinates.longitude, type: 'quantitative' as const },
+        latitude: { field: coordinates.latitude, type: 'quantitative' as const },
+      }
+    : { feature: { field: REGION_KEY_FIELD, type: 'nominal' as const } };
+  const key = rowKey(keyedLike, coordinates?.latitude ?? REGION_KEY_FIELD);
+  return { encoding: { ...spec.encoding, key }, points: { ...rest, ...placement } };
+}
+
+/** The carried settings `spec` has set, leaving out the ones it does not. */
+function carriedSettings(spec: SupportedSpec): Partial<GeoMapSpec> {
+  return Object.fromEntries(
+    CARRIED_SETTINGS.filter((key) => spec[key] !== undefined).map((key) => [key, spec[key]]),
+  );
+}
+
+/**
+ * The symbol map over `spec`'s rows and the loaded set: by coordinates when the table has number
+ * columns named for them, else on the regions the place column matches.
+ * @throws {CompositionError} When the spec has no rows, or neither coordinates nor a text column.
+ */
+function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapSpec {
+  if (!spec.data.length) throw new CompositionError(NO_ROWS);
+  const columns = symbolColumns(spec);
+  const coordinates = numericCoordinates(columns);
+  if (!coordinates && !columns.some(({ numeric }) => !numeric))
+    throw new CompositionError(NO_COORDINATES);
+  const taken = coordinates
+    ? [coordinates.latitude, coordinates.longitude]
+    : choroplethPlaceColumns(spec, geography);
+  const size = sizeColumn(columns, taken);
+  const base: GeoMapSpec = {
+    type: 'map',
+    data: spec.data,
+    geo: { ...geography.geo },
+    encoding: {},
+  };
+  // Place columns name the symbols on regions first; for coordinates they are numbers and skipped.
+  const names = [...columns.filter(({ field }) => taken.includes(field)), ...columns];
+  const key = nameKey(spec.data, names);
+  const points: GeoMapPointsLayer = {
+    data: spec.data,
+    ...(key ? { key } : {}),
+    ...(size ? { size: { field: size, type: 'quantitative' } } : {}),
+    opacity: SYMBOL_OPACITY,
+  };
+  return { ...base, ...placedSymbols(base, points, coordinates, spec), ...carriedSettings(spec) };
+}
+
+/** The symbol map implementation. */
 export const symbolMapBehavior: ChartTypeBehavior = {
   /**
    * The reason a profile cannot make a symbol map, or undefined when it fits. A symbol map needs
-   * a latitude and a longitude column, or a column of places to put symbols on.
+   * a latitude and a longitude column read as numbers, or a column of places that is not numbers.
    */
-  fits(_profile: ColumnProfile): string | undefined {
-    throw new Error('not implemented: symbolMapBehavior.fits');
+  fits(profile: ColumnProfile): string | undefined {
+    const columns = profile.columns.map(({ field, type }) => ({
+      field,
+      numeric: type === 'number',
+    }));
+    if (numericCoordinates(columns) || columns.some(({ numeric }) => !numeric)) return undefined;
+    return NO_COORDINATES;
   },
   /**
    * A map spec on `context.geography`'s `geo` with no region color, and a points layer placed by
    * the coordinate columns, or by `Region id` when the table has none, sized by the first numeric
-   * column that is not a coordinate.
+   * column that is not a coordinate or a place column. The rows are keyed on their identity.
    * @throws {CompositionError} When the spec has no rows or no column to place symbols by.
    * @throws {Error} When `context.geography` is missing, which `chartType.choose` rules out
    * before it builds, so it is a bug rather than a refusal.
    */
-  build(
-    _spec: SupportedSpec,
-    _assignment: ColumnAssignment,
-    _context?: BuildContext,
-  ): SupportedSpec {
-    throw new Error('not implemented: symbolMapBehavior.build');
+  build(spec: SupportedSpec, _assignment: ColumnAssignment, context?: BuildContext): SupportedSpec {
+    if (!context?.geography)
+      throw new Error('The symbol map build needs the loaded geography in its build context.');
+    return symbolMapSpec(spec, context.geography);
   },
 };

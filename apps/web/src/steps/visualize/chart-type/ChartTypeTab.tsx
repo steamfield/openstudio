@@ -1,12 +1,22 @@
-/** Wires the Chart type tab's sections to one refusal state. */
+/** Wires the Chart type tab's sections to one refusal state, and the map tile to its picker. */
 
+import { deriveChartType } from '@openstudio/core/chart-type';
 import { profileColumns, readAssignment } from '@openstudio/core/chart-types/assign';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
-import type { JSX } from 'react';
+import type { OperationCall } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { type JSX, useState } from 'react';
+import type { CommandDeps } from '../../../editor/commands/commands';
+import {
+  type BoundaryRun,
+  runOperationWithBoundaries,
+} from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColumnsSection } from './ColumnsSection';
 import { CommitAlert } from './CommitAlert';
 import { CustomChartNotice } from './CustomChartNotice';
+import { GeographyPicker } from './GeographyPicker';
 import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
 import { useCommitFailure } from './useCommitFailure';
@@ -18,10 +28,12 @@ import { useCommitFailure } from './useCommitFailure';
 export function ChartTypeTab(): JSX.Element {
   const commands = useEditor();
   const { spec } = commands;
-  const inputSpec = columnInputSpec(commands.state.history.present);
+  const project = commands.state.history.present;
+  const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
-  const assignment = readAssignment(spec, commands.state.history.present.recipe);
+  const assignment = readAssignment(spec, project.recipe);
   const commit = useCommitFailure(spec);
+  const [choosingMap, setChoosingMap] = useState(false);
   const props = { spec, profile, commands, commit };
   return (
     <div className="grid">
@@ -33,7 +45,16 @@ export function ChartTypeTab(): JSX.Element {
         assignment={assignment}
         question={commands.state.question ?? undefined}
       />
-      <Gallery {...props} />
+      <Gallery {...props} onChooseMap={() => setChoosingMap(true)} />
+      <GeographyPicker
+        isOpen={choosingMap}
+        onClose={() => setChoosingMap(false)}
+        project={project}
+        current={choroplethSet(project)}
+        onChosen={(id, columns, signal) =>
+          chooseGeography(commands.commandDeps, id, columns, signal)
+        }
+      />
       <CommitAlert
         failure={commit.failure}
         onApplied={commit.clear}
@@ -41,4 +62,42 @@ export function ChartTypeTab(): JSX.Element {
       />
     </div>
   );
+}
+
+/** The bundled set a choropleth draws on, or undefined for any other chart. */
+function choroplethSet(project: StudioProject): BundledGeographyId | undefined {
+  const source = project.geography?.source;
+  if (deriveChartType(project.spec) !== 'choropleth' || source?.kind !== 'bundled') return;
+  return source.id;
+}
+
+/**
+ * Makes the chart a choropleth on set `id`, or moves a choropleth to `id`, matching places by
+ * `columns` in the same undo step when the author chose them in the picker; the set loads first.
+ * A choropleth already on `id` only rematches, and with no new columns changes nothing and
+ * resolves `dropped`. Aborting `signal` while the set loads drops the press.
+ * @throws Never.
+ */
+function chooseGeography(
+  deps: CommandDeps,
+  id: BundledGeographyId,
+  columns: string[] | undefined,
+  signal: AbortSignal | undefined,
+): Promise<BoundaryRun> {
+  const current = choroplethSet(deps.getState().history.present);
+  const rematch: OperationCall[] = columns
+    ? [{ name: 'map.setMatchColumns', input: { columns } }]
+    : [];
+  if (current !== id) {
+    const call: OperationCall =
+      current === undefined
+        ? { name: 'chartType.choose', input: { type: 'choropleth', geography: id } }
+        : { name: 'map.setGeography', input: { id } };
+    return runOperationWithBoundaries(deps, call, { signal, alsoApply: rematch });
+  }
+  const matched = deps.getState().history.present.geography?.match?.columns;
+  const [call] = rematch;
+  if (!call || matched?.join('\n') === columns?.join('\n'))
+    return Promise.resolve({ status: 'dropped' });
+  return runOperationWithBoundaries(deps, call, { signal });
 }

@@ -5,7 +5,7 @@ import type { LoadedGeography } from '../geography/types';
 import type { OperationName } from '../operations/types';
 import type { SupportedSpec } from '../spec-kind';
 
-/** The 20 named chart types; every one but `choropleth` has a gallery tile. */
+/** The 21 named chart types; every one but `choropleth` and `symbolMap` has a gallery tile. */
 export type GalleryTypeId =
   | 'bar'
   | 'stacked-bar'
@@ -26,7 +26,8 @@ export type GalleryTypeId =
   | 'histogram'
   | 'point'
   | 'table'
-  | 'choropleth';
+  | 'choropleth'
+  | 'symbolMap';
 
 /** A named section of the gallery. */
 export type GalleryGroup =
@@ -95,7 +96,8 @@ export type RefineSection =
   | 'legend'
   | 'geography'
   | 'match'
-  | 'color';
+  | 'color'
+  | 'symbols';
 
 /**
  * What a build may need beyond the spec and the assigned columns. Only map types read it; every

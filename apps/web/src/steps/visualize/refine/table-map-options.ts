@@ -8,6 +8,7 @@ import {
   withRowsPerPage as paginate,
   type TableColumn,
 } from '@openstudio/core/operations/refine-table';
+import { shownMapWarnings } from '@openstudio/core/render-report/table-map';
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
@@ -83,9 +84,10 @@ export function columnPriority(column: TableColumn, index: number): 1 | 2 | 3 {
 export function joinReport(spec: GeoMapSpec): JoinReport {
   try {
     const layout = compileGeoMap(spec, { width: 640, height: 360, onWarn: () => {} });
-    const warnings = (layout.warnings ?? [])
-      .filter((warning) => /KEYS|UNMATCHED/.test(warning.code))
-      .map((warning) => warning.message);
+    const joinWarnings = (layout.warnings ?? []).filter((warning) =>
+      /KEYS|UNMATCHED/.test(warning.code),
+    );
+    const warnings = shownMapWarnings(spec, joinWarnings);
     return { rows: spec.data.length, features: layout.features.length, warnings };
   } catch (error) {
     return { error: messageOf(error) };

@@ -16,6 +16,8 @@ export interface TileGridProps<K extends string> {
     thumbnail: ReactNode;
     hint?: string;
     disabledReason?: string;
+    /** True for a tile that opens a dialog to finish the choice, such as a map's geography picker. */
+    opensDialog?: boolean;
   }[];
   selected: K | null;
   onSelect(id: K): void;
@@ -75,7 +77,8 @@ function TileRow<K extends string>({
       render={(props) => (
         <div
           {...props}
-          aria-disabled={isDisabled || undefined}
+          aria-disabled={isDisabled}
+          aria-haspopup={tile.opensDialog ? 'dialog' : undefined}
           aria-describedby={isDisabled ? descriptionId : undefined}
         />
       )}

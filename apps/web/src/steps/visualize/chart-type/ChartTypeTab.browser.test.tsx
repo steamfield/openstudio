@@ -19,7 +19,7 @@ const groups = [
   ['Parts of a whole', ['Pie', 'Donut', 'Election donut']],
   ['Distribution', ['Histogram']],
   ['Correlation', ['Scatter']],
-  ['Tables and maps', ['Table']],
+  ['Tables and maps', ['Table', 'Choropleth map']],
 ] as const;
 const repeats = '6 categories repeat. Sum them, average them, or show a table.';
 

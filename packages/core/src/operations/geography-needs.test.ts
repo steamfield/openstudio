@@ -6,7 +6,7 @@ import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
 import { choroplethProject, LOADED_SETS, STATE_ROWS } from '../../test/fixtures/map-geographies';
 import { newChartFromText } from '../new-chart';
-import { parseProject, serializeProject } from '../project';
+import { parseProject, type StudioProject, serializeProject } from '../project';
 import { applyOperation } from './apply';
 import { geographyNeededBy } from './geography-needs';
 import type { OperationCall } from './types';
@@ -119,5 +119,68 @@ describe('geographyNeededBy', () => {
       [false, true],
       [false, true],
     ]);
+  });
+});
+
+describe('geographyNeededBy on a symbol map', () => {
+  const cities = newChartFromText(
+    'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80',
+  );
+  const context = { now: () => 0, newId: () => 'id', geography: LOADED_SETS };
+  const built = applyOperation(
+    cities,
+    { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-states' } },
+    context,
+  );
+  if (!built.ok) throw new Error(built.message);
+  /** A coordinate symbol map as a saved file gives it back, its boundaries not attached. */
+  const waitingSymbols = parseProject(serializeProject(built.project));
+  const toRegions: OperationCall = { name: 'map.setSymbols', input: { place: 'regions' } };
+
+  it.each<[string, StudioProject, OperationCall, string | undefined]>([
+    [
+      'choosing a symbol map names its set',
+      cities,
+      { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-counties' } },
+      'us-counties',
+    ],
+    ['moving symbols onto regions reads the map own set', waitingSymbols, toRegions, 'us-states'],
+    [
+      'moving symbols to coordinates needs no set',
+      waitingSymbols,
+      { name: 'map.setSymbols', input: { place: 'coordinates' } },
+      undefined,
+    ],
+    [
+      'changing how symbols look needs no set',
+      waitingSymbols,
+      { name: 'map.setSymbols', input: { shape: 'square', opacity: 0.5 } },
+      undefined,
+    ],
+  ])('%s', (_case, project, call, needed) => {
+    expect(geographyNeededBy(project, call)).toBe(needed);
+  });
+
+  it('moving symbols onto regions is refused without the set and applies with it', () => {
+    const without = applyOperation(waitingSymbols, toRegions, { now: () => 0, newId: () => 'id' });
+    expect(without).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'The US states boundaries are not loaded, so this change cannot run. Try again.',
+    });
+    const withSet = applyOperation(waitingSymbols, toRegions, context);
+    expect(withSet.ok && withSet.project.geography).toEqual({
+      source: { kind: 'bundled', id: 'us-states' },
+      match: { columns: ['State'] },
+    });
+  });
+
+  it('a symbol map already on regions moves there again without any set', () => {
+    const onRegions = applyOperation(waitingSymbols, toRegions, context);
+    if (!onRegions.ok) throw new Error(onRegions.message);
+    expect(geographyNeededBy(onRegions.project, toRegions)).toBeUndefined();
+    expect(
+      applyOperation(onRegions.project, toRegions, { now: () => 0, newId: () => 'id' }),
+    ).toEqual({ ok: true, project: onRegions.project, label: 'Place symbols on regions' });
   });
 });

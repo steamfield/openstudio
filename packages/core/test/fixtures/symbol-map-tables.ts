@@ -5,15 +5,15 @@
  */
 import { clarity, type DataRow } from '@opendata-ai/openchart-core';
 import { csvFormat } from 'd3-dsv';
-import { US_STATES, WORLD_COUNTRIES } from '../../../test/fixtures/map-geographies';
-import { deriveChartType } from '../../chart-type';
-import type { BundledGeographyId, LoadedGeography } from '../../geography/types';
-import { newChartFromText } from '../../new-chart';
-import { applyOperation } from '../../operations/apply';
-import type { OperationName, OperationResult } from '../../operations/types';
-import type { StudioProject } from '../../project';
-import { mapOf } from '../../spec-kind';
-import type { GalleryTypeId } from '../types';
+import { US_STATES, WORLD_COUNTRIES } from './map-geographies';
+import { deriveChartType } from '../../src/chart-type';
+import type { BundledGeographyId, LoadedGeography } from '../../src/geography/types';
+import { newChartFromText } from '../../src/new-chart';
+import { applyOperation } from '../../src/operations/apply';
+import type { OperationName, OperationResult } from '../../src/operations/types';
+import type { StudioProject } from '../../src/project';
+import { mapOf } from '../../src/spec-kind';
+import type { GalleryTypeId } from '../../src/chart-types/types';
 
 /** `'symbolMap'` is not a `GalleryTypeId` until the implementation adds it. */
 export const SYMBOL_MAP = 'symbolMap' as GalleryTypeId;

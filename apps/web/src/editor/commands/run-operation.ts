@@ -231,6 +231,20 @@ export function runOperations(
   report: OperationReport,
   label?: string,
 ): boolean {
+  const applied = applyBatchResult(deps, calls, label);
+  if (!applied.ok) report(applied.message);
+  return applied.ok;
+}
+
+/**
+ * Applies `calls` as one undo step labeled `label` or the first call's label, and returns the
+ * result without showing anything; a refused batch changes nothing. A bug is logged here, once.
+ */
+function applyBatchResult(
+  deps: CommandDeps,
+  calls: readonly OperationCall[],
+  label?: string,
+): OperationResult {
   const refusal = viewerRefusal(deps);
   const project = deps.getState().history.present;
   const applied =
@@ -238,8 +252,7 @@ export function runOperations(
     applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
   commit(deps, applied, project);
-  if (!applied.ok) report(applied.message);
-  return applied.ok;
+  return applied;
 }
 
 /** The open chart's id from the route, or null off a chart route. */
@@ -259,6 +272,40 @@ async function loadNeededSet(project: StudioProject, call: OperationCall): Promi
   const waiting = needsGeography(project);
   if (waiting !== undefined && waiting !== needed) loadInBackground(waiting);
   if (needed !== undefined) await ensureGeography(needed);
+}
+
+/** Settles with `load`, or as `aborted` as soon as `signal` aborts, whichever comes first. */
+function loadedOrAborted(
+  load: Promise<void>,
+  signal: AbortSignal | undefined,
+): Promise<'loaded' | 'aborted'> {
+  if (!signal) return load.then(() => 'loaded');
+  if (signal.aborted) return Promise.resolve('aborted');
+  return new Promise((resolve, reject) => {
+    const onAbort = () => resolve('aborted');
+    signal.addEventListener('abort', onAbort, { once: true });
+    load.then(
+      () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve('loaded');
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** How {@link runOperationWithBoundaries} runs a press, beyond the call itself. */
+export interface BoundaryRunOptions {
+  /**
+   * Aborting it forgets the press while its set loads: the press resolves `dropped` at once and
+   * changes nothing, the load carries on and the set stays loaded, and the same press can wait again.
+   */
+  signal?: AbortSignal;
+  /** Calls applied after `call` in the same undo step, labeled by `call`; all apply or none. */
+  alsoApply?: readonly OperationCall[];
 }
 
 /** What a press that may wait for map boundaries came to. */
@@ -322,20 +369,28 @@ function failedLoad(
  * applies through `applyOperationResult` as one undo step, and is dropped when the author opened
  * another chart, closed it or edited it while the set loaded. A failed load is logged here, once,
  * and comes back as `not-loaded`, or as `refused` with the fixed sentence when it is a bug.
+ * `options` can forget the press while it waits and add calls to the same undo step.
  * @throws Never.
  */
 export async function runOperationWithBoundaries(
   deps: CommandDeps,
   call: OperationCall,
+  options: BoundaryRunOptions = {},
 ): Promise<BoundaryRun> {
+  const { signal, alsoApply = [] } = options;
   const chartId = routedChartId();
   const presses = waitingOn(chartId);
-  const key = JSON.stringify(call);
+  const key = JSON.stringify(alsoApply.length ? [call, ...alsoApply] : call);
   if (presses.has(key)) return { status: 'dropped' };
   const started = { chartId, project: deps.getState().history.present };
   presses.add(key);
+  const load = loadNeededSet(started.project, call);
   try {
-    await loadNeededSet(started.project, call);
+    if ((await loadedOrAborted(load, signal)) === 'aborted') {
+      // Nobody waits for this load any more, but a failure is still logged once.
+      load.catch((error: unknown) => failedLoad(error, call));
+      return { status: 'dropped' };
+    }
   } catch (error) {
     const failed = failedLoad(error, call);
     return failed.kind === 'not-loaded'
@@ -346,7 +401,9 @@ export async function runOperationWithBoundaries(
   }
   const open = { chartId: routedChartId(), project: deps.getState().history.present };
   if (!loadStillApplies(started, open)) return { status: 'dropped' };
-  const result = applyOperationResult(deps, call);
+  const result = alsoApply.length
+    ? applyBatchResult(deps, [call, ...alsoApply])
+    : applyOperationResult(deps, call);
   return result.ok ? { status: 'applied' } : { status: 'refused', message: result.message };
 }
 

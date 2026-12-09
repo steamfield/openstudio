@@ -1,0 +1,100 @@
+/**
+ * The geography picker's list of sets: a single-choice listbox, narrowed by the search text, where
+ * each row shows the set's name, how many rows it matches, a check when selected, and a second
+ * line naming what the set's names are and where its boundaries come from.
+ */
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import type { JSX } from 'react';
+import { ListBox, ListBoxItem } from 'react-aria-components';
+import { classes, Icon, Working } from '../../../ui';
+import type { PickerSet, Ranking } from './geography-ranking';
+
+/** Props for {@link GeographySetList}. */
+export interface GeographySetListProps {
+  /** The sets to list, or undefined while their name tables load. */
+  sets: readonly PickerSet[] | undefined;
+  /** The search text; rows whose name does not contain it are hidden. */
+  query: string;
+  selected: BundledGeographyId | undefined;
+  /** The set whose boundaries load for the last press; its row shows Loading for its count. */
+  pending: BundledGeographyId | undefined;
+  /** Matched rows per set, or undefined when there is no place column to count from. */
+  counts: Ranking['matched'] | undefined;
+  /** How many rows the table has, for "3 of 5 match". */
+  rows: number;
+  onSelect: (id: BundledGeographyId) => void;
+}
+
+/** What each set's names are and where its boundaries come from, as the row's second line. */
+const SET_LINES: Record<BundledGeographyId, string> = {
+  'world-countries': 'Country names or codes. Source: Natural Earth',
+  'us-states': 'State names, postal codes or Census codes. Source: US Census Bureau',
+  'us-counties': 'Census codes, or county and state names. Source: US Census Bureau',
+  'europe-countries': 'Country names or codes. Source: Natural Earth',
+};
+
+// Selection alone takes the panel fill; hover darkens the text and keyboard focus draws the ring,
+// so neither can be read as the selected row.
+const ROW_CLASSES =
+  'grid cursor-pointer gap-0.5 px-2 py-2 text-ink-2 outline-none transition-chrome ' +
+  'data-hovered:text-ink data-selected:bg-panel data-selected:text-ink ' +
+  'data-focus-visible:focus-ring-inset';
+
+/** A set's match count as its row shows it. */
+const countLine = (matched: number, rows: number) =>
+  matched === 0 ? 'None match' : `${matched} of ${rows} match`;
+
+/** The bundled sets as a single-choice list named "Geographies", narrowed by the search text. */
+export function GeographySetList({
+  sets,
+  query,
+  selected,
+  pending,
+  counts,
+  rows,
+  onSelect,
+}: GeographySetListProps): JSX.Element {
+  const needle = query.trim().toLowerCase();
+  const shown = (sets ?? []).filter(({ name }) => name.toLowerCase().includes(needle));
+  return (
+    <ListBox
+      aria-label="Geographies"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={selected ? [selected] : []}
+      onSelectionChange={(keys) => {
+        const [key] = keys === 'all' ? [] : [...keys];
+        if (key !== undefined) onSelect(key as BundledGeographyId);
+      }}
+      className="-mx-2 grid border-y border-line py-1 outline-none"
+      renderEmptyState={() => (
+        <p className="type-body px-2 py-2 text-muted">{sets ? 'No geography matches.' : ''}</p>
+      )}
+    >
+      {shown.map((set) => {
+        const matched = counts?.[set.id];
+        return (
+          <ListBoxItem key={set.id} id={set.id} textValue={set.name} className={ROW_CLASSES}>
+            {({ isSelected }) => (
+              <>
+                {/* The check has its own column after the count, so every count ends in one line. */}
+                <span className="grid grid-cols-[1fr_auto_var(--spacing-icon)] items-center gap-2">
+                  <span className={isSelected ? 'type-body-strong' : 'type-body'}>{set.name}</span>
+                  <span className={classes('type-caption', matched ? 'text-ink' : 'text-muted')}>
+                    {pending === set.id ? (
+                      <Working label="Loading" live={false} />
+                    ) : (
+                      matched !== undefined && countLine(matched, rows)
+                    )}
+                  </span>
+                  <span className="flex justify-end">{isSelected && <Icon name="check" />}</span>
+                </span>
+                <span className="type-caption text-muted">{SET_LINES[set.id]}</span>
+              </>
+            )}
+          </ListBoxItem>
+        );
+      })}
+    </ListBox>
+  );
+}

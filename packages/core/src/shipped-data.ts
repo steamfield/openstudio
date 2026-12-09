@@ -9,12 +9,12 @@ import {
   resolveMarkType,
   type TableSpec,
 } from '@opendata-ai/openchart-core';
-import { keyedOnRegions } from './geography/predicates';
+import { keyedOnRegions, pointsShareMapRows } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
 import { transformReads, transformWrites } from './recipe/transforms';
-import type { SupportedSpec } from './spec-kind';
+import { mapOf, type SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
 export interface ShippedData {
@@ -145,16 +145,34 @@ function chartSourceColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
   return drawnOnly ? columns : [...columns, ...inputs];
 }
 
+/**
+ * The columns a symbol map's points read from the map's own rows: where they stand, their size,
+ * color, shape, labels, tooltip and the key that names each point. A layer with rows of its own reads none of the map's; points on
+ * regions stand on `Region id`, which prepare writes.
+ */
+function sharedPointColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
+  const points = mapOf(spec)?.points;
+  if (!points || !pointsShareMapRows(spec)) return [];
+  const { longitude, latitude, size, color, shape, text, tooltip, key } = points;
+  return [
+    ...[longitude, latitude, size, color, shape, text, drawnOnly ? undefined : key].flatMap(
+      (channel) => channelColumns(channel, drawnOnly),
+    ),
+    ...tooltipColumns(tooltip, drawnOnly),
+  ];
+}
+
 function specColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
   if ('type' in spec) {
     if (spec.type === 'table') return tableColumns(spec, drawnOnly);
-    // Map joins use the chart's rows. Point layers have their own data.
+    // Map joins use the chart's rows, and so do a symbol map's points.
     const { key, color, text, textPriority, time, tooltip } = spec.encoding;
     return [
       ...[drawnOnly ? undefined : key, color, text, textPriority, time].flatMap((channel) =>
         channelColumns(channel, drawnOnly),
       ),
       ...tooltipColumns(tooltip, drawnOnly),
+      ...sharedPointColumns(spec, drawnOnly),
     ];
   }
   return chartSourceColumns(spec, drawnOnly);

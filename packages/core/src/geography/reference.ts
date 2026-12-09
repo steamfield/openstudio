@@ -7,7 +7,7 @@ import { ProjectFormatError } from '../errors';
 import type { StudioProject } from '../project';
 import { isPlainObject, isStringList } from '../project-format/fields';
 import { mapOf } from '../spec-kind';
-import { isUnattached, keyedOnRegions } from './predicates';
+import { isUnattached, keyedOnRegions, pointsShareMapRows } from './predicates';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
@@ -177,21 +177,31 @@ export function isAttachedCopy(before: StudioProject, after: StudioProject): boo
 }
 
 /**
+ * A map's points as saved: empty when they draw the map's own rows, which prepare copies back
+ * on load, else their own rows, without `Region id` when prepare derives it.
+ */
+function savedPoints(map: GeoMapSpec, derived: boolean) {
+  if (!map.points) return {};
+  if (pointsShareMapRows(map)) return { points: { ...map.points, data: [] } };
+  return derived ? { points: { ...map.points, data: withoutRegionKeys(map.points.data) } } : {};
+}
+
+/**
  * The project as it is saved: a bundled map's `geo.features` replaced by `UNATTACHED_TOPOLOGY`
  * and its other geometry-bound `geo` keys (`objectKey`, `fitObjectKey`, `detailLayers`, `insets`)
- * removed, and a map whose keys come from matching (bundled or
- * embedded) written without `Region id` in `spec.data`, so its saved text does not depend on
- * whether the boundaries were attached. Any other project is returned as it is. Never mutates
- * `project`.
+ * removed, a map whose keys come from matching (bundled or embedded) written without `Region id`
+ * in its rows, and a symbol map's points written without the rows they share with the map, so
+ * the file carries the table once and its saved text does not depend on whether the boundaries
+ * were attached. Any other project is returned as it is. Never mutates `project`.
  */
 export function withoutBundledGeometry(project: StudioProject): StudioProject {
   const map = mapOf(project.spec);
   const bundled = bundledId(project) !== undefined;
   const derived = derivesRegionKeys(project);
-  if (!map || (!bundled && !derived)) return project;
+  if (!map || (!bundled && !derived && !pointsShareMapRows(map))) return project;
   const geo = bundled ? savedGeo(map.geo) : map.geo;
   const data = derived ? withoutRegionKeys(map.data) : map.data;
-  return { ...project, spec: { ...map, data, geo } };
+  return { ...project, spec: { ...map, data, geo, ...savedPoints(map, derived) } };
 }
 
 /** The bundled geography a map is waiting for, or undefined when its boundaries are attached or it names none. */

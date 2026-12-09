@@ -6,6 +6,7 @@ import {
   TIME_UNITS,
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
+import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { changeChart, replaceData } from './change-tools';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
 import {
@@ -116,12 +117,17 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description:
-      'Create a chart from CSV text or rows, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table.',
+    description: `Create a chart from CSV text or rows, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
         ...data,
         type: z.enum(CHART_TYPE_METADATA.map(({ id }) => id)).optional(),
+        geography: z
+          .enum(BUNDLED_GEOGRAPHY_IDS)
+          .optional()
+          .describe(
+            'The boundary set a choropleth matches its places to or a symbol map draws on, even when it places points by coordinates; required for those two types, ignored for others.',
+          ),
         title: z.string().optional(),
         image: z.boolean().optional(),
         open: z.boolean().optional().describe('Open the chart in the editor (default true).'),

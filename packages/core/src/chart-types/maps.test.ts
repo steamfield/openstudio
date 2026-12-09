@@ -89,12 +89,14 @@ const KEYED_STATE_RATES = STATE_RATES.map((row, index) => ({
 const CHOOSE_US_STATES = { type: CHOROPLETH, geography: 'us-states' };
 
 describe('Choropleth map in the registry', () => {
-  it('is a Tables and maps type with no roles that no gallery group lists yet', () => {
+  it('is a Tables and maps type with no roles, listed in that gallery group', () => {
     const def = chartTypeDef(CHOROPLETH);
     expect(def).toMatchObject({ id: CHOROPLETH, name: 'Choropleth map', group: 'Tables and maps' });
     expect(def?.roles).toEqual([]);
     expect(CHART_TYPES.filter((type) => type.id === CHOROPLETH)).toHaveLength(1);
-    expect(GALLERY_GROUPS.flatMap((group) => group.types)).not.toContain(CHOROPLETH);
+    expect(GALLERY_GROUPS.filter((group) => group.types.includes(CHOROPLETH))).toEqual([
+      { name: 'Tables and maps', types: ['table', CHOROPLETH] },
+    ]);
   });
 
   it('refuses a profile with fewer than two columns and accepts two', () => {

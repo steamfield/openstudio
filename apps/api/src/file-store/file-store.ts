@@ -4,6 +4,7 @@ import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
@@ -497,7 +498,8 @@ class DiskStore implements FileStore {
     return this.queued(id, async () => {
       const assistant =
         record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
-      const project = parseProject(record.body);
+      // A bundled map is written without its boundaries or matched keys, whoever sends the body.
+      const project = withoutBundledGeometry(parseProject(record.body));
       const body = JSON.stringify(project, null, 2);
       const bytes = new TextEncoder().encode(body).length;
       if (bytes > MAX_PROJECT_BYTES)

@@ -180,6 +180,53 @@ const places: EmbedDocument['spec'] = {
   },
 };
 
+test('draws a symbol on each region of an embedded symbol map', async () => {
+  // The shape `embedDocument` gives a symbol map placed on regions: rows only on the points.
+  const symbols: EmbedDocument['spec'] = {
+    ...places,
+    data: [],
+    encoding: {},
+    points: {
+      data: [
+        { 'Region id': 'A', Visits: 120 },
+        { 'Region id': 'B', Visits: 80 },
+      ],
+      feature: { field: 'Region id', type: 'nominal' },
+      size: { field: 'Visits', type: 'quantitative' },
+      opacity: 0.85,
+    },
+  };
+  const { fallback } = inline(symbols);
+  await boot();
+  expect(fallback.isConnected).toBe(false);
+  await expect
+    .element(page.getByLabelText('Map showing 2 regions with 2 point markers', { exact: true }))
+    .toBeInTheDocument();
+});
+
+test('labels each symbol with its place name when the points are keyed on a name column', async () => {
+  const symbols: EmbedDocument['spec'] = {
+    ...places,
+    data: [],
+    encoding: {},
+    points: {
+      data: [
+        { 'Region id': 'A', City: 'Austin', Visits: 120 },
+        { 'Region id': 'B', City: 'Boston', Visits: 80 },
+      ],
+      feature: { field: 'Region id', type: 'nominal' },
+      key: { field: 'City', type: 'nominal' },
+      size: { field: 'Visits', type: 'quantitative' },
+      opacity: 0.85,
+    },
+  };
+  inline(symbols);
+  await boot();
+  await expect.element(page.getByLabelText('Austin', { exact: true })).toBeInTheDocument();
+  await expect.element(page.getByLabelText('Boston', { exact: true })).toBeInTheDocument();
+  expect(page.getByLabelText(/^[01]$/).elements()).toEqual([]);
+});
+
 test('draws every map feature with its observation label', async () => {
   const { host, fallback } = inline(places);
   const messages = heights();
