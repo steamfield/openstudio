@@ -82,18 +82,20 @@ test('Five equal-count steps on the state unemployment rates label every break w
   const texts = names.map((name) => String(name).replace('Break at ', ''));
   for (const text of texts) await expect.element(label(studio, text)).toBeVisible();
   const boxes = texts.map((text) => label(studio, text).element().getBoundingClientRect());
-  // The axis places labels by 7.2px a character (IBM Plex Mono at 12px); a wider drawn label
-  // would overlap where the estimate says it clears.
-  expect(boxes.map(({ width }) => Math.round(width * 10) / 10)).toEqual(
-    texts.map((text) => text.length * 7.2),
-  );
+  // Measured from what the browser drew, so it holds whatever width the font renders at (7.2px a
+  // character on macOS, 7px on Linux, where advances round to whole pixels): two labels on one
+  // row keep the axis's 4px gap, and labels on different rows do not overlap.
   for (const [index, box] of boxes.entries())
     for (const other of boxes.slice(index + 1)) {
-      const apart =
-        box.right <= other.left ||
-        other.right <= box.left ||
-        box.bottom <= other.top ||
-        other.bottom <= box.top;
-      expect(apart).toBe(true);
+      const sameRow = box.top === other.top;
+      const gap = Math.max(other.left - box.right, box.left - other.right);
+      if (sameRow) expect(gap).toBeGreaterThanOrEqual(4);
+      else
+        expect(
+          box.right <= other.left ||
+            other.right <= box.left ||
+            box.bottom <= other.top ||
+            other.bottom <= box.top,
+        ).toBe(true);
     }
 });
