@@ -17,7 +17,7 @@ const MAX_THUMBNAIL_ROWS = 2000;
 // renderStaticSVG writes resolved defaults into the spec it is given (OpenChart 9.2.2 adds
 // `encoding.y.scale.zero`), so the render gets its own copy. Behind the row cap, copying
 // 2,000 rows takes about 1.5 ms. The series summary is chrome too: since OpenChart 9.14.1 a
-// chart whose end labels do not fit lists its series under the plot instead (#182), and with
+// chart whose end labels do not fit lists its series under the plot instead (its issue 182), and with
 // `chromeLayout: 'grow'` that list makes a 128x80 line chart 193 px tall.
 function withoutDecoration(spec: ChartSpec): ChartSpec {
   const { chrome: _chrome, annotations: _annotations, animation: _animation, ...rest } = spec;

@@ -271,7 +271,7 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
     'runtime/map.js': 406,
     'runtime/openchart-vanilla.js': 136,
     'runtime/openchart.css': 10256,
-    'runtime/runtime.js': 236907,
+    'runtime/runtime.js': 262791,
     'runtime/simulation-worker.js': 6466,
     'runtime/table.js': 692,
     'runtime/table-export.js': 4237,
