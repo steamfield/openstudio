@@ -162,6 +162,42 @@ describe('county tables', () => {
     expect(await suggested('us-counties', postalFirst)).toEqual(['County', 'Postal']);
   });
 
+  it('pairs county and state when every row is in one state, though the state alone names a county on every row', async () => {
+    // 'Oregon' alone finds Oregon County, Missouri on all three rows; the pair finds two (one typo).
+    const rows = [
+      { County: 'Multnomah', State: 'Oregon', Rate: 4.1 },
+      { County: 'Washingtn', State: 'Oregon', Rate: 3.8 },
+      { County: 'Lane', State: 'Oregon', Rate: 4.6 },
+    ];
+    expect(await suggested('us-counties', rows)).toEqual(['County', 'State']);
+  });
+
+  it('pairs distinct county names with one state written as a postal code', async () => {
+    const rows = ['Multnomah', 'Clackamas', 'Deschutes', 'Tillamook', 'Klamath', 'Umatilla'].map(
+      (County, position) => ({ County, State: 'OR', Rate: 3 + position / 10 }),
+    );
+    expect(await suggested('us-counties', rows)).toEqual(['County', 'State']);
+  });
+
+  it('pairs county names that are also state names with the state column beside them', async () => {
+    const rows = [
+      { County: 'Washington', State: 'Oregon', Rate: 3.9 },
+      { County: 'Iowa', State: 'Wisconsin', Rate: 2.7 },
+      { County: 'Nevada', State: 'California', Rate: 4.4 },
+      { County: 'Texas', State: 'Missouri', Rate: 3.1 },
+    ];
+    expect(await suggested('us-counties', rows)).toEqual(['County', 'State']);
+  });
+
+  it('keeps a constant country column as the places on a set whose regions have no parent', async () => {
+    const rows = ['Paris', 'Lyon', 'Marseille'].map((City, position) => ({
+      City,
+      Country: 'France',
+      Rate: 5 + position,
+    }));
+    expect(await suggested('world-countries', rows)).toEqual(['Country']);
+  });
+
   it('pairs nothing on a set whose regions have no parent', async () => {
     expect(await suggested('us-states', without(COUNTIES, 'FIPS', 'County'))).toEqual(['State']);
   });

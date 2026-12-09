@@ -1,6 +1,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_COUNTIES } from '../../test/fixtures/map-geographies';
+import { countingNameReads } from '../../test/name-reads';
 import { editDistance } from './edit-distance';
 import { featureIndex } from './feature-index';
 import { matchRegions } from './match';
@@ -271,16 +272,17 @@ describe('near matches', () => {
     });
   });
 
-  it('builds near matches for 3,000 unmatched places within a frame or two', () => {
+  it('builds near matches for 3,000 unmatched places reading the state name list a fixed number of times', () => {
     const places = Array.from({ length: 3000 }, (_, i) => `Pennsylvnia ${i}`);
     const rows: DataRow[] = places.map((Place) => ({ Place }));
     const match: GeographyMatch = { columns: ['Place'] };
-    const start = performance.now();
-    const { report } = matchRegions(rows, match, states);
-    const unmatched = withNearMatches(report, match, states).unmatched;
-    const elapsed = performance.now() - start;
-    expect(unmatched).toHaveLength(3000);
-    expect(elapsed).toBeLessThan(250);
+    const counted = countingNameReads(states);
+    const { report } = matchRegions(rows, match, counted.index);
+    const unmatched = withNearMatches(report, match, counted.index).unmatched;
+    expect(unmatched).toEqual(places.map((place) => ({ place, rows: 1 })));
+    // Filed once, each state's names are read once for all 3,000 places; comparing each place with
+    // every name would read them 3,000 times. A bound on work, not time, holds on any host.
+    expect(counted.reads()).toBeLessThanOrEqual(2 * states.named().length);
   });
 });
 

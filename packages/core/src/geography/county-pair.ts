@@ -21,6 +21,14 @@ function parentRows(rows: readonly DataRow[], column: string, index: FeatureInde
   }).length;
 }
 
+/**
+ * True when `column` names a parent of the set's regions (a state) on more than half the rows,
+ * so it can be the parent half of a pair. Always false on a set whose regions have no parent.
+ */
+export function namesParents(rows: readonly DataRow[], column: string, index: FeatureIndex) {
+  return parentRows(rows, column, index) * 2 > rows.length;
+}
+
 /** Rows whose `place` cell finds exactly one region under its `parent` cell. */
 function pairRows(rows: readonly DataRow[], place: string, parent: string, index: FeatureIndex) {
   return rows.filter((row) => {
@@ -42,19 +50,23 @@ function leftmostBest<T>(items: readonly T[], score: (item: T) => number) {
 
 /**
  * The best place and parent pair among `columns`, or undefined when no column names parents on
- * more than half the rows (always so for a set whose regions have no parent, like states). The
- * parent column is the one naming parents on the most rows, the leftmost on a tie; the place
- * column the one that then finds a region on the most rows, the leftmost on a tie.
+ * more than half the rows (always so for a set whose regions have no parent, like states) or no
+ * pair finds a region on any row. Every column naming parents on more than half the rows is tried
+ * as the parent, since county names such as Washington or Iowa are state names too; the pair
+ * finding a region on the most rows wins, the leftmost parent and then the leftmost place on a tie.
  */
 export function placeParentPair(
   rows: readonly DataRow[],
   columns: readonly string[],
   index: FeatureIndex,
 ): ColumnPair | undefined {
-  const parent = leftmostBest(columns, (column) => parentRows(rows, column, index));
-  if (!parent || parent.score * 2 <= rows.length) return undefined;
-  const places = columns.filter((column) => column !== parent.item);
-  const place = leftmostBest(places, (column) => pairRows(rows, column, parent.item, index));
-  if (!place || place.score === 0) return undefined;
-  return { columns: [place.item, parent.item], matches: place.score };
+  const pairs = columns
+    .filter((parent) => namesParents(rows, parent, index))
+    .flatMap((parent): ColumnPair[] => {
+      const places = columns.filter((column) => column !== parent);
+      const place = leftmostBest(places, (column) => pairRows(rows, column, parent, index));
+      return place ? [{ columns: [place.item, parent], matches: place.score }] : [];
+    });
+  const best = leftmostBest(pairs, (pair) => pair.matches);
+  return best && best.score > 0 ? best.item : undefined;
 }

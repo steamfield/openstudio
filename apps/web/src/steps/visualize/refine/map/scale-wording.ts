@@ -48,22 +48,43 @@ function spanSentence(values: readonly number[]): string {
   return `${places(values.length)}, ${groupedValue(lowest)} to ${groupedValue(highest)}.`;
 }
 
-/** Why equal counts come out uneven: rows off the map the steps are cut from, or else ties. */
-function unevenNote(offMapRows: number): string {
-  if (offMapRows === 0) return ' Ties keep the counts from being equal.';
-  const rows = offMapRows === 1 ? '1 row' : `${groupedCount(offMapRows)} rows`;
-  return ` The steps are cut from every row, including ${rows} not on the map, so the counts are not equal.`;
+/** True when two or more places share a value that sits on one of `breaks`. */
+function tiedAtBreak(values: readonly number[], breaks: readonly number[]): boolean {
+  return [...new Set(breaks)].some((cut) => values.filter((value) => value === cut).length > 1);
+}
+
+/**
+ * Why equal counts come out uneven, the first that holds: rows off the map the steps are cut from,
+ * places tied on a value at a break, or the split at the midpoint. Empty when none holds: the
+ * places do not divide evenly into the steps, which needs no explaining.
+ */
+function unevenNote(
+  values: readonly number[],
+  breaks: readonly number[],
+  offMapRows: number,
+  midpoint: number | undefined,
+): string {
+  if (offMapRows > 0) {
+    const rows = offMapRows === 1 ? '1 row' : `${groupedCount(offMapRows)} rows`;
+    return ` The steps are cut from every row, including ${rows} not on the map, so the counts are not equal.`;
+  }
+  if (tiedAtBreak(values, breaks)) return ' Ties keep the counts from being equal.';
+  if (midpoint !== undefined)
+    return ' The split at the midpoint keeps the counts from being equal.';
+  return '';
 }
 
 /**
  * The sentence under stepped classes: the count in each, or the two ends of custom breaks.
- * `offMapRows` are rows off the map the steps are still cut from, which unevens equal counts.
+ * `offMapRows` are rows off the map the steps are still cut from, which unevens equal counts, as
+ * do ties at a break and a `midpoint` split.
  */
 function stepsSentence(
   values: readonly number[],
   breaks: readonly number[],
   method: 'equal' | 'quantile' | 'custom',
   offMapRows: number,
+  midpoint: number | undefined,
 ): string {
   const counts = classCounts(values, breaks);
   if (method === 'custom') {
@@ -77,7 +98,7 @@ function stepsSentence(
     empty > 0
       ? ` ${empty} of the ${counts.length} steps hold no places, so the map shows ${counts.length - empty} colors.`
       : uneven
-        ? unevenNote(offMapRows)
+        ? unevenNote(values, breaks, offMapRows, midpoint)
         : '';
   return `Places per step: ${counts.map(groupedCount).join(', ')}.${note}`;
 }
@@ -134,7 +155,11 @@ export function histogramSentences(
       ? [midpointSentence(values, midpoint)]
       : [];
   if (model.mode === 'stepped' && breaks.length > 0)
-    return [stepsSentence(values, breaks, model.method, offMapRows), ...rounded, ...centered];
+    return [
+      stepsSentence(values, breaks, model.method, offMapRows, midpoint),
+      ...rounded,
+      ...centered,
+    ];
   return centered.length ? centered : [spanSentence(values)];
 }
 
