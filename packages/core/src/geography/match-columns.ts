@@ -3,7 +3,8 @@
  * by what the index finds in its cells, never by its field type alone.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { placeParentPair } from './county-pair';
+import { type ColumnPair, namesParents, placeParentPair } from './county-pair';
+import { codeKey } from './name-key';
 import { cellText } from './place-cell';
 import type { FeatureIndex } from './types';
 
@@ -22,6 +23,8 @@ interface ColumnFit {
   codeHeader: boolean;
   /** The distinct numbers form one run of consecutive integers, as ranks, ages or row counts do. */
   consecutive: boolean;
+  /** Every matching cell is one of its region's codes (FIPS, GEOID, ISO), not a name. */
+  byCode: boolean;
 }
 
 /**
@@ -64,11 +67,15 @@ function isConsecutiveRun(values: readonly unknown[]): boolean {
 
 function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex): ColumnFit {
   const values = rows.map((row) => row[column]);
-  const found = values.flatMap((value) => {
+  const cells = values.flatMap((value) => {
     const text = cellText(value);
     const ids = text === '' ? [] : index.lookup(text);
-    return ids.length === 1 ? ids : [];
+    return ids.length === 1 ? [{ text, id: ids[0] as string }] : [];
   });
+  const found = cells.map(({ id }) => id);
+  const byCode =
+    cells.length > 0 &&
+    cells.every(({ text, id }) => index.codes(id).some((code) => codeKey(code) === codeKey(text)));
   const text = values.every(
     (value) => value === null || value === undefined || typeof value === 'string',
   );
@@ -82,6 +89,7 @@ function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex
     numeric,
     codeHeader: namesCode(column),
     consecutive: isConsecutiveRun(filled),
+    byCode,
   };
 }
 
@@ -157,10 +165,35 @@ function bestColumn(
 }
 
 /**
+ * True when the place and parent `pair` is the better match than the one column `single`. The pair
+ * wins in three cases:
+ * - `single` names parents on more than half the rows (a state column), whatever it matches: its
+ *   matches are counties that share a state's name (Oregon County, Missouri, for every 'Oregon'),
+ *   never the places meant, so any pair finding a region on at least one row beats it.
+ * - `single` is the pair's own place column, holds names rather than codes, and the pair matches
+ *   at least as many rows: the state beside each name only narrows it, so a table of distinct
+ *   county names in one state keeps its state column.
+ * - the pair matches more than half the rows and more rows than `single`, or there is no `single`.
+ * Otherwise `single` stays, so a FIPS or GEOID column matching at least as many rows wins: a code
+ * names one county on its own and the state beside it adds nothing.
+ */
+function pairBeats(
+  pair: ColumnPair,
+  single: ColumnFit | undefined,
+  rows: readonly DataRow[],
+  index: FeatureIndex,
+): boolean {
+  if (single && namesParents(rows, single.column, index)) return true;
+  const sameNames = single?.column === pair.columns[0] && !single.byCode;
+  if (single && sameNames && pair.matches >= single.matches) return true;
+  return pair.matches * 2 > rows.length && pair.matches > (single?.matches ?? 0);
+}
+
+/**
  * The columns to match on: `bestColumn`, or for a set whose regions sit inside parents (counties
- * in states) a place and parent pair (`placeParentPair`) when it matches more than half the rows
- * and more rows than that column. A FIPS column alone, matching at least as many, stays the match.
- * `[]` when neither qualifies.
+ * in states) a place and parent pair (`placeParentPair`) when `pairBeats` that column. Sets whose
+ * regions have no parent never form a pair, so their suggestion is `bestColumn` alone. `[]` when
+ * neither qualifies.
  */
 export function suggestMatchColumns(
   rows: readonly DataRow[],
@@ -169,7 +202,6 @@ export function suggestMatchColumns(
 ): string[] {
   const single = bestColumn(rows, columns, index);
   const pair = placeParentPair(rows, columns, index);
-  const pairWins = pair && pair.matches * 2 > rows.length && pair.matches > (single?.matches ?? 0);
-  if (pairWins) return [...pair.columns];
+  if (pair && pairBeats(pair, single, rows, index)) return [...pair.columns];
   return single ? [single.column] : [];
 }
