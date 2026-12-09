@@ -276,6 +276,7 @@ test.each([
       'Tables and maps',
       '- table: Table. Roles: ',
       '- choropleth: Choropleth map. Roles: none. Needs geography: world-countries, us-states, us-counties or europe-countries.',
+      '- symbolMap: Symbol map. Roles: none. Needs latitude and longitude columns, or a place column, and a geography to draw on (set it even with coordinates): world-countries, us-states, us-counties or europe-countries.',
     ].join('\n');
     expect(clean(await client.callTool({ name: 'list_chart_types', arguments: {} }))).toEqual(
       textResult(expected),
@@ -439,7 +440,7 @@ test.each([
   [{ rows: [1] }, 'rows.0: Invalid input: expected record, received number'],
   [
     { csv: 'a\n1', type: 'bad' },
-    'type: Invalid option: expected one of "bar"|"stacked-bar"|"grouped-bar"|"split-bars"|"lollipop"|"dot"|"range"|"column"|"stacked-column"|"grouped-column"|"line"|"area"|"stacked-area"|"pie"|"donut"|"election-donut"|"histogram"|"point"|"table"|"choropleth"',
+    'type: Invalid option: expected one of "bar"|"stacked-bar"|"grouped-bar"|"split-bars"|"lollipop"|"dot"|"range"|"column"|"stacked-column"|"grouped-column"|"line"|"area"|"stacked-area"|"pie"|"donut"|"election-donut"|"histogram"|"point"|"table"|"choropleth"|"symbolMap"',
   ],
 ] as const)('create_chart rejects malformed rows or type %#', async (input, detail) => {
   const { client, store } = await mcpClient({ era: 'modern' });

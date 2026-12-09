@@ -1,8 +1,7 @@
 /**
  * The line `read_chart` gives a map about its boundaries, read from `project.geography` alone so it
  * needs no set loaded: which set, the columns it matches on, places assigned by hand and places
- * left off. A bundled map's file holds a placeholder where the boundaries go, and the line says so,
- * since the settings above it summarize that placeholder. Pure.
+ * left off. A bundled map's boundaries are not in its file, and the line says so. Pure.
  */
 import { cut } from '@openstudio/core/geography/wording';
 import type { StudioProject } from '@openstudio/core/project';
@@ -28,7 +27,7 @@ export function geographySummary(project: StudioProject): string | undefined {
   const { source, match } = geography;
   const set =
     source.kind === 'bundled'
-      ? `${source.id} (bundled boundaries, not stored in the file; the geo features under Settings are a placeholder for them)`
+      ? `${source.id} (bundled boundaries, not stored in the file)`
       : `boundaries stored in the file${source.name === undefined ? '' : ` (${quoted(source.name)})`}`;
   if (!match) return `Geography: ${set}. Match columns: none.`;
   const assigned = Object.entries(match.assign ?? {}).map(

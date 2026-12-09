@@ -117,7 +117,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description: `Create a chart from CSV text or rows, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth needs geography: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
+    description: `Create a chart from CSV text or rows, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
         ...data,
@@ -126,7 +126,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .enum(BUNDLED_GEOGRAPHY_IDS)
           .optional()
           .describe(
-            'The boundary set a map matches its places to; required for a map type, ignored for others.',
+            'The boundary set a choropleth matches its places to or a symbol map draws on, even when it places points by coordinates; required for those two types, ignored for others.',
           ),
         title: z.string().optional(),
         image: z.boolean().optional(),

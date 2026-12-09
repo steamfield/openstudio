@@ -30,14 +30,21 @@ function groupTypes(group: (typeof GALLERY_GROUPS)[number]): string[] {
   return [...group.types, ...untiled];
 }
 
-/** One type's line: its id, name, roles and, for a map, the geography it needs. */
+/** What a map type needs from the table, in the words its line in `list_chart_types` gives. */
+const MAP_NEEDS: Readonly<Record<string, string>> = {
+  symbolMap:
+    'Needs latitude and longitude columns, or a place column, and a geography to draw on (set it even with coordinates):',
+};
+
+/** One type's line: its id, name, roles and, for a map, what it needs and the geographies. */
 function typeLine(id: string): string {
   const item = CHART_TYPE_METADATA.find((entry) => entry.id === id);
   if (!item) throw new Error(`Missing chart type metadata: ${id}`);
   const roles = item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ');
   const line = `- ${id}: ${item.name}. Roles: `;
   if (!isBuiltOnGeography(item)) return `${line}${roles}`;
-  return `${line}${roles || 'none'}. Needs geography: ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
+  const needs = MAP_NEEDS[id] ?? 'Needs geography:';
+  return `${line}${roles || 'none'}. ${needs} ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
 }
 
 export async function listChartTypes(): Promise<CallToolResult> {
@@ -146,7 +153,7 @@ function createdNotes(
       : ['Theme: Clarity, as new charts start. Change it with the theme operations.']),
     ...(made.noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
     ...(input.type === undefined && input.geography !== undefined
-      ? ['geography was ignored: set type to choropleth to make a map.']
+      ? ['geography was ignored: set type to choropleth or symbolMap to make a map.']
       : []),
   ];
 }

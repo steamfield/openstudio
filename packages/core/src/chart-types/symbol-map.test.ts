@@ -101,6 +101,7 @@ describe('chartType.choose with symbolMap', () => {
         longitude: { field: 'Lon', type: 'quantitative' },
         latitude: { field: 'Lat', type: 'quantitative' },
         size: { field: 'Visits', type: 'quantitative' },
+        key: { field: 'City', type: 'nominal' },
         opacity: 0.85,
       },
       ...PASTED_SETTINGS,
@@ -149,6 +150,7 @@ describe('chartType.choose with symbolMap', () => {
         data: rows,
         feature: { field: REGION_KEY_FIELD, type: 'nominal' },
         size: { field: 'Visits', type: 'quantitative' },
+        key: { field: 'State', type: 'nominal' },
         opacity: 0.85,
       },
       ...PASTED_SETTINGS,
@@ -176,6 +178,19 @@ describe('chartType.choose with symbolMap', () => {
     }
   });
 
+  it('names each symbol by the first text column only when every row has its own name', () => {
+    const repeated = pastedTable(CITY_VISITS.map((row) => ({ ...row, City: 'Springfield' })));
+    const withBlank = pastedTable(
+      CITY_VISITS.map((row, index) => ({ ...row, City: index ? row.City : '' })),
+    );
+    for (const table of [repeated, withBlank])
+      expect(pointsOf(symbolMapOf(table)).key).toBeUndefined();
+    expect(pointsOf(symbolMapOf(pastedTable(CITY_VISITS))).key).toEqual({
+      field: 'City',
+      type: 'nominal',
+    });
+  });
+
   it('draws at one size when no column besides the coordinates is a number', () => {
     const table = pastedWithTextColumn(
       CITY_DETAILS.map(({ City, Lat, Lon, Population }) => ({ City, Lat, Lon, Population })),
@@ -187,6 +202,7 @@ describe('chartType.choose with symbolMap', () => {
       data: table.source,
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },
+      key: { field: 'City', type: 'nominal' },
       opacity: 0.85,
     });
   });
@@ -433,6 +449,7 @@ describe('map.setSymbols', () => {
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },
       size: sizedBy('Visits'),
+      key: { field: 'City', type: 'nominal' },
       opacity: 0.85,
     });
     expect(coordinateMap().geography).toEqual({ source: { kind: 'bundled', id: 'us-states' } });
@@ -450,6 +467,7 @@ describe('map.setSymbols', () => {
           data: rows,
           feature: { field: REGION_KEY_FIELD, type: 'nominal' },
           size: sizedBy('Visits'),
+          key: { field: 'City', type: 'nominal' },
           opacity: 0.85,
         },
       });
@@ -652,6 +670,7 @@ describe('map.setSymbols', () => {
         size: { field: 'Share', type: 'quantitative', scale: { range: [2, 30] } },
         color: { field: 'Region', type: 'nominal' },
         shape: 'diamond',
+        key: { field: 'City', type: 'nominal' },
         opacity: 0.6,
       });
     });
