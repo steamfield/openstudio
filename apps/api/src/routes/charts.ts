@@ -2,7 +2,8 @@
 
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { ProjectFormatError } from '@openstudio/core/errors';
-import { parseProject } from '@openstudio/core/project';
+import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -13,6 +14,25 @@ import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
+
+/**
+ * The project text a PUT stores: `text` itself when it is already in saved form, as the editor
+ * sends it, or the project serialized without a bundled map's boundaries and matched keys.
+ * @throws {ProjectFormatError} When `text` is not a valid Studio project.
+ */
+function savedBody(text: string): string {
+  let project: StudioProject;
+  try {
+    project = parseProject(text);
+  } catch (cause) {
+    if (cause instanceof SyntaxError)
+      throw new ProjectFormatError('This is not a valid Studio project.', { cause });
+    throw cause;
+  }
+  const saved = withoutBundledGeometry(project);
+  const unchanged = saved === project || JSON.stringify(saved) === JSON.stringify(project);
+  return unchanged ? text : serializeProject(saved);
+}
 const params = z.object({ id: z.string() });
 const timestamp = z.string().min(1).transform(Number).pipe(z.number().finite());
 const failure = {
@@ -242,14 +262,7 @@ export function chartRoutes(
     })
     .openapi(put, async (c) => {
       const id = chartId(c.req.valid('param').id);
-      const body = await c.req.text();
-      try {
-        parseProject(body);
-      } catch (cause) {
-        if (cause instanceof SyntaxError)
-          throw new ProjectFormatError('This is not a valid Studio project.', { cause });
-        throw cause;
-      }
+      const body = savedBody(await c.req.text());
       const headers = c.req.valid('header');
       const match = headers['if-match'];
       const none = headers['if-none-match'];

@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
+import { needsGeography } from '@openstudio/core/geography/reference';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
@@ -10,8 +11,9 @@ import { chartPath } from '@openstudio/library/chart-link';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
+import { matchSummary } from './match-summary';
 import { measuredReport, pngResult } from './render';
-import type { ToolContext } from './run';
+import { serverBoundaries, type ToolContext } from './run';
 
 const UNEXPECTED = 'OpenStudio could not finish that. The server log has the details.';
 
@@ -69,6 +71,36 @@ export function chartLinkLine(origin: string, id: string): string {
   return `Editor: ${origin.replace(/\/$/, '')}/${chartPath(id)}`;
 }
 
+/** The blocks of a chart's report: the measured report, then how a map's places matched. */
+export function reportParts(
+  project: StudioProject,
+  report: ReturnType<typeof measuredReport>,
+): string[] {
+  const match = matchSummary(project);
+  return match === undefined ? [formatReport(report)] : [formatReport(report), match];
+}
+
+/**
+ * The saved project as a picture or report needs it, with bundled boundaries attached to a copy;
+ * or, when its set fails to load after the save, the note that says so in place of the report.
+ */
+async function shownProject(
+  context: ToolContext,
+  project: StudioProject,
+): Promise<{ ok: true; project: StudioProject } | { ok: false; note: string }> {
+  if (needsGeography(project) === undefined) return { ok: true, project };
+  try {
+    return { ok: true, project: await serverBoundaries(context).attachedCopy(project) };
+  } catch (error) {
+    if (!(error instanceof GeographyLoadError)) throw error;
+    context.logger.warn({ cause: loggedCause(error.cause) }, 'MCP geography load failed');
+    return {
+      ok: false,
+      note: `The chart was saved, but the ${error.setName} boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again.`,
+    };
+  }
+}
+
 /** Saved changes, their measured report and an optional chart-size picture. */
 export async function writeResult(
   context: ToolContext,
@@ -81,23 +113,26 @@ export async function writeResult(
     image?: boolean;
   },
 ): Promise<CallToolResult> {
-  const report = measuredReport(written.project, context.render);
-  const parts = [
+  const saved = [
     ...written.labels,
     ...(written.notes ?? []),
     `Chart: ${written.id}`,
     `Revision: ${written.revision}`,
     chartLinkLine(context.origin, written.id),
-    formatReport(report),
   ];
+  const shown = await shownProject(context, written.project);
+  if (!shown.ok) return textResult(...saved, shown.note);
+  const project = shown.project;
+  const report = measuredReport(project, context.render);
+  const parts = [...saved, ...reportParts(project, report)];
   const result = textResult(...parts);
   if (context.render && written.image !== false && !report.failure) {
     try {
       result.content.push(
         await pngResult(
           context.render,
-          imageSpec(written.project.spec, DEFAULT_IMAGE_OPTIONS),
-          reportSizes(written.project)[0],
+          imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS),
+          reportSizes(project)[0],
           false,
         ),
       );

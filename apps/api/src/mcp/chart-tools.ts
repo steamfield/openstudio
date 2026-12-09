@@ -2,32 +2,56 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
+import { orList } from '@openstudio/core/geography/wording';
 import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import type { OperationResult } from '@openstudio/core/operations/types';
+import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
+import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from '@openstudio/library/chart-id';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
-import type { ToolContext } from './run';
+import { serverBoundaries, type ToolContext } from './run';
+
+/** A table a probe asks core about: only its chart type matters to `geographyNeededBy`. */
+const PROBE_TABLE = newChartFromText('Place,Value\nA,1');
+
+/** True when `chartType.choose` builds `type` on a bundled boundary set, as core decides for loads. */
+function isBuiltOnGeography(type: string): boolean {
+  const call: OperationCall = {
+    name: 'chartType.choose',
+    input: { type, geography: BUNDLED_GEOGRAPHY_IDS[0] },
+  };
+  return geographyNeededBy(PROBE_TABLE, call) !== undefined;
+}
+
+/** The types listed under a gallery group: its tiles, then its types that have no tile yet. */
+function groupTypes(group: (typeof GALLERY_GROUPS)[number]): string[] {
+  const tiled = new Set<string>(GALLERY_GROUPS.flatMap(({ types }) => types));
+  const untiled = CHART_TYPE_METADATA.filter(
+    (entry) => entry.group === group.name && !tiled.has(entry.id),
+  ).map(({ id }) => id);
+  return [...group.types, ...untiled];
+}
+
+/** One type's line: its id, name, roles and, for a map, the geography it needs. */
+function typeLine(id: string): string {
+  const item = CHART_TYPE_METADATA.find((entry) => entry.id === id);
+  if (!item) throw new Error(`Missing chart type metadata: ${id}`);
+  const roles = item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ');
+  const line = `- ${id}: ${item.name}. Roles: ${roles}`;
+  if (!isBuiltOnGeography(id)) return line;
+  return `${line}none. Needs geography: ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
+}
 
 export async function listChartTypes(): Promise<CallToolResult> {
   return textResult(
-    GALLERY_GROUPS.map(({ name, types }) =>
-      [
-        name,
-        ...types.map((id) => {
-          const item = CHART_TYPE_METADATA.find((entry) => entry.id === id);
-          if (!item) throw new Error(`Missing chart type metadata: ${id}`);
-          const roles = item.roles
-            .map((role) => `${role.label} (${role.accepts.join(' or ')})`)
-            .join('; ');
-          return `- ${id}: ${item.name}. Roles: ${roles}`;
-        }),
-      ].join('\n'),
-    ).join('\n\n'),
+    GALLERY_GROUPS.map((group) => [group.name, ...groupTypes(group).map(typeLine)].join('\n')).join(
+      '\n\n',
+    ),
   );
 }
 
@@ -88,20 +112,33 @@ function createInput(input: unknown): Record<string, unknown> & { text: string }
   return { ...input, text };
 }
 
-function chooseInitialType(
+/**
+ * The first type chosen for a new chart: the named one, with its geography for a map once that
+ * set has loaded, or else the first suggestion. Undefined for a JSON document with no type named.
+ * @throws {GeographyLoadError} When the map's set fails to load.
+ */
+async function chooseInitialType(
   project: StudioProject,
-  type: unknown,
+  input: Record<string, unknown>,
   fromJson: boolean,
   context: ToolContext,
-): OperationResult | undefined {
+): Promise<OperationResult | undefined> {
+  const { type, geography } = input;
   if (fromJson && type === undefined) return;
-  return applyOperation(
-    project,
+  const call: OperationCall =
     type === undefined
       ? { name: 'chartType.applyFirstSuggestion', input: {} }
-      : { name: 'chartType.choose', input: { type } },
-    context,
-  );
+      : {
+          name: 'chartType.choose',
+          input: geography === undefined ? { type } : { type, geography },
+        };
+  const needed = geographyNeededBy(project, call);
+  if (needed !== undefined) await serverBoundaries(context).ensure(needed);
+  return applyOperation(project, call, {
+    now: () => context.now(),
+    newId: () => context.newId(),
+    geography: (id) => context.boundaries?.lookup(id),
+  });
 }
 
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
@@ -110,7 +147,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     const { text } = input;
     let project = newChartFromText(text);
     const fromJson = isJsonDocument(text);
-    const chosen = chooseInitialType(project, input.type, fromJson, context);
+    const chosen = await chooseInitialType(project, input, fromJson, context);
     const noSuggestion =
       chosen?.ok === false &&
       input.type === undefined &&

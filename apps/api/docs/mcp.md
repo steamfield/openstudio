@@ -50,6 +50,36 @@ chart id, revisions before and after (null when unset), outcome, optional error,
 Calls rejected by the SDK before a handler runs record `outcome: rejected` through the same record builder. Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
 to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 
+## Maps
+
+`create_chart` takes an optional `geography` (`world-countries`, `us-states`,
+`us-counties` or `europe-countries`) for a map type and ignores it for any other
+type; `list_chart_types` says which types need one. A saved bundled map holds no
+boundaries: `src/geography.ts` loads a set once per server (through the
+`loadGeography` option of `createApp`, the real loader unless a test passes
+another) and keeps it for that server only.
+
+- Before applying a call, `change_chart` and `create_chart` ask core's
+  `geographyNeededBy` whether the call needs a set (`chartType.choose` building a
+  map, `map.setGeography`, `map.setMatchColumns`, `map.assignRegion`). If it does,
+  the set loads first and a map waiting for that set is attached in memory for the
+  call. Other calls, such as `map.setColorScale`, never load anything. Calls apply
+  in order and nothing is saved until all of them have, so a later call can use the
+  set an earlier one chose.
+- `saveChart`, the file store's `put` and the PUT chart route write the saved form
+  (`withoutBundledGeometry`): the placeholder topology and no `Region id` values.
+  The route keeps a body that is already in saved form byte for byte.
+- `check_chart`, `render_chart` and the write report and picture attach a copy and
+  never save it. A map's report ends with its match line, such as
+  `Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching two regions.`
+  followed by the operations that fix the rest.
+- A set that fails to load is the tool error "The US states boundaries could not
+  be loaded on the server. Retry the call; the chart was not changed." The next
+  call tries again. When the load fails after a write has saved, the write result
+  says the chart was saved and leaves out the report and picture.
+- `read_chart`, `compute_rows`, `list_charts` and `deriveMeta` read the saved form
+  and load nothing.
+
 ## Dev loop
 
 Run from the worktree root:

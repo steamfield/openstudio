@@ -2,6 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { MeasureText } from '@openstudio/core/render-report/report';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import type { ServerGeography } from '../geography';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { thrownFailure } from './results';
@@ -29,12 +30,26 @@ export interface ToolContext {
   openChart(): string | null;
   requestOpen(id: string): boolean;
   render: RenderDeps | null;
+  /**
+   * This server's bundled boundary sets. `mcpRoutes` always sets it; a context built by hand may
+   * leave it out while no tool it runs touches a bundled map. Read it with `serverBoundaries`.
+   */
+  boundaries?: ServerGeography;
   call: { chartId?: string; revisionBefore?: number; revisionAfter?: number };
   toolRan?: boolean;
   era?: 'modern' | 'legacy';
   requestId?: string;
   signal?: AbortSignal;
   logArgs?: boolean;
+}
+
+/**
+ * The context's boundary sets, for a tool that loads a set or draws a bundled map.
+ * @throws {Error} When the context was built without them, a bug in whoever built it.
+ */
+export function serverBoundaries(context: ToolContext): ServerGeography {
+  if (context.boundaries) return context.boundaries;
+  throw new Error('This tool context has no boundary sets; build it through mcpRoutes.');
 }
 
 export interface McpTool {

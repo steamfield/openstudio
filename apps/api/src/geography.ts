@@ -1,41 +1,78 @@
 /**
- * The server's bundled map boundaries: loads a set through `@openstudio/geography` once, remembers
- * it for the operations the MCP tools run, and attaches a copy of a saved map when a picture or a
- * report needs its regions. The server never stores an attached project: every write goes out in
- * saved form, with the placeholder in place of bundled geometry. This is the only server module
- * that imports `@openstudio/geography`.
+ * The server's bundled map boundaries: loads a set once per server, remembers it for the
+ * operations the MCP tools run, and attaches a copy of a saved map when a picture or a report needs
+ * its regions. The server never stores an attached project: every write goes out in saved form,
+ * with the placeholder in place of bundled geometry. This is the only server module that imports
+ * `@openstudio/geography`.
  */
+import { attachGeography } from '@openstudio/core/geography/attach';
+import { needsGeography } from '@openstudio/core/geography/reference';
 import type {
   BundledGeographyId,
   GeographyLookup,
   LoadedGeography,
 } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { loadGeography } from '@openstudio/geography/load';
 
 /**
- * The sets this server has loaded so far, for `OperationContext.geography`. Undefined for a set
- * that has not loaded, which the operations that need it refuse; `ensureServerGeography` loads it
- * first.
+ * Loads one bundled set. The real one is `loadGeography`; it rejects with `GeographyLoadError`
+ * when the set's atlas fails to load.
  */
-export const serverGeography: GeographyLookup = (_id: BundledGeographyId) => {
-  throw new Error('not implemented: serverGeography');
-};
+export type GeographyLoader = (id: BundledGeographyId) => Promise<LoadedGeography>;
 
-/**
- * The set `id`, loaded once and then remembered for `serverGeography`; a call while it loads
- * shares that load, and a failed load is never remembered, so the next call tries again.
- * @throws {GeographyLoadError} When the set's atlas fails to load, with the failure as its cause.
- */
-export function ensureServerGeography(_id: BundledGeographyId): Promise<LoadedGeography> {
-  throw new Error('not implemented: ensureServerGeography');
+/** One server's boundary sets: what has loaded, how to load more, and attached copies. */
+export interface ServerGeography {
+  /**
+   * The sets this server has loaded so far, for `OperationContext.geography`. Undefined for a set
+   * that has not loaded, which the operations that need it refuse; `ensure` loads it first.
+   */
+  lookup: GeographyLookup;
+  /**
+   * The set `id`, loaded once and then remembered for `lookup`; a call while it loads shares that
+   * load, and a failed load is never remembered, so the next call tries again.
+   * @throws {GeographyLoadError} When the set's atlas fails to load, with the failure as its cause.
+   */
+  ensure(id: BundledGeographyId): Promise<LoadedGeography>;
+  /**
+   * A copy of `project` with its bundled boundaries attached, for a picture or a report; the same
+   * project when it names no bundled geography or is already attached. The caller never saves it.
+   * @throws {GeographyLoadError} When the project's set fails to load.
+   * @throws {ProjectFormatError} When the project's recipe no longer prepares, from `attachGeography`.
+   */
+  attachedCopy(project: StudioProject): Promise<StudioProject>;
 }
 
 /**
- * A copy of `project` with its bundled boundaries attached, for a picture or a report; the same
- * project when it names no bundled geography or is already attached. The caller never saves it.
- * @throws {GeographyLoadError} When the project's set fails to load.
- * @throws {ProjectFormatError} When the project's recipe no longer prepares, from `attachGeography`.
+ * A server's own boundary sets, loaded through `load` and held by this instance alone, so two
+ * servers in one process share nothing but what `load` itself caches.
  */
-export function attachedCopy(_project: StudioProject): Promise<StudioProject> {
-  throw new Error('not implemented: attachedCopy');
+export function createServerGeography(load: GeographyLoader = loadGeography): ServerGeography {
+  const loaded = new Map<BundledGeographyId, LoadedGeography>();
+  const loading = new Map<BundledGeographyId, Promise<LoadedGeography>>();
+
+  const ensure = (id: BundledGeographyId): Promise<LoadedGeography> => {
+    const done = loaded.get(id);
+    if (done) return Promise.resolve(done);
+    const pending = loading.get(id);
+    if (pending) return pending;
+    const started = load(id)
+      .then((set) => {
+        loaded.set(id, set);
+        return set;
+      })
+      .finally(() => loading.delete(id));
+    loading.set(id, started);
+    return started;
+  };
+
+  return {
+    lookup: (id) => loaded.get(id),
+    ensure,
+    async attachedCopy(project) {
+      const id = needsGeography(project);
+      if (id === undefined) return project;
+      return attachGeography(project, await ensure(id));
+    },
+  };
 }
