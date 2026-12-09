@@ -461,14 +461,14 @@ h1 {
 }
 
 /* Tables read like a newspaper table: an ink rule under the header, hairlines between
-   rows, tabular figures. */
+   rows. No tabular figures: Schibsted Grotesk's tabular set gives commas and periods a full
+   figure width, which read as a space before them ("One size , or"; DESIGN.md, Type). */
 .table-scroll {
   @apply my-7 overflow-x-auto;
 }
 
 .prose .table-scroll table {
   @apply my-0 text-sm;
-  font-variant-numeric: tabular-nums;
 }
 
 .prose :where(thead th) {
