@@ -1,24 +1,34 @@
 /**
  * The Color section's reading of a choropleth's color scale, worked out once per spec and shared
- * by the section's head and its controls: the scale as the spec writes it, the scale as the map
- * draws it, the measure's values and the breaks OpenChart draws.
+ * by the section's head and its controls: the scale as the spec writes it, the measure's values,
+ * the breaks OpenChart draws and how many steps they cut.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type ColorScaleModel, readColorScale } from '@openstudio/core/geography/color-scale';
 import { useEffect, useMemo } from 'react';
-import { asDrawn } from './scale-choices';
 import { drawnBreaks, measureValues } from './scale-reading';
 
 /** What {@link useScaleReading} reads off a map. */
 export interface ScaleReading {
-  /** The scale as the spec writes it; undefined for a text measure. */
+  /** The scale as the spec writes it, which controls and summary show; undefined for text. */
   asked: ColorScaleModel | undefined;
-  /** The scale as the map draws it: the step count the drawn breaks cut. */
-  drawn: ColorScaleModel | undefined;
+  /**
+   * The steps the drawn breaks cut on a scale split by equal ranges or counts, which a midpoint
+   * split or an older map's rounded equal ranges can make differ from the steps asked for; only
+   * the caption states it. Undefined for continuous and custom scales and when nothing is drawn.
+   */
+  drawnSteps: number | undefined;
   /** The measure's values in the rows the map draws. */
   values: number[];
   /** The breaks OpenChart draws, ascending; none for a continuous scale. */
   breaks: number[];
+}
+
+/** The steps `breaks` cut for `model`, where the split is OpenChart's to draw. */
+function stepsDrawn(model: ColorScaleModel | undefined, breaks: readonly number[]) {
+  if (!model || model.mode === 'continuous' || model.method === 'custom' || breaks.length === 0)
+    return undefined;
+  return breaks.length + 1;
 }
 
 /**
@@ -31,9 +41,9 @@ export function useScaleReading(map: GeoMapSpec): ScaleReading {
     const values = measureValues(map);
     try {
       const breaks = asked ? drawnBreaks(map, asked) : [];
-      return { asked, drawn: asked && asDrawn(asked, breaks), values, breaks };
+      return { asked, drawnSteps: stepsDrawn(asked, breaks), values, breaks };
     } catch (cause) {
-      return { asked, drawn: asked, values, breaks: [] as number[], cause };
+      return { asked, drawnSteps: undefined, values, breaks: [] as number[], cause };
     }
   }, [map]);
   useEffect(() => {

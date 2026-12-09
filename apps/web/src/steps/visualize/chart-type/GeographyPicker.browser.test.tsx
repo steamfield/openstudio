@@ -186,7 +186,8 @@ describe('the geography picker', () => {
       .element(setRow(studio, 'World countries'))
       .toHaveAttribute('aria-selected', 'true');
     await expect.element(setRow(studio, 'World countries')).toHaveAccessibleName(/5 of 5 match/);
-    await expect.element(setRow(studio, 'Europe countries')).toHaveAccessibleName(/1 of 5 match/);
+    // Germany alone is one row in five, too few for core to suggest Country for Europe.
+    await expect.element(setRow(studio, 'Europe countries')).toHaveAccessibleName(/None match/);
     await expect.element(setRow(studio, 'US states')).toHaveAccessibleName(/None match/);
     await expect
       .element(picker(studio).getByRole('button', { name: 'Use World countries', exact: true }))

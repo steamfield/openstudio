@@ -104,6 +104,15 @@ test('A map whose set fails unexpectedly opens saying it could not be drawn, wit
     .element(studio.getByRole('button', { name: 'Rates by country, document menu', exact: true }))
     .toBeVisible();
   await expect.element(studio.getByText(CONNECTION, { exact: true })).not.toBeInTheDocument();
+  const refine = studio.getByRole('tabpanel');
+  await expect
+    .element(refine.getByRole('heading', { name: /^Match/ }))
+    .toHaveTextContent('MatchNot loaded');
+  await expect
+    .element(
+      refine.getByText('The match report appears once the boundaries load.', { exact: true }),
+    )
+    .toBeVisible();
   expect(boundaryMessages(error)).toEqual([
     'Loading the World countries boundaries to open the map failed unexpectedly.',
   ]);

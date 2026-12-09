@@ -78,13 +78,13 @@ function stepsSentence(
 }
 
 /**
- * The sentence for a scale OpenChart draws in another number of steps than it asks for, so the
- * Steps field's number (the steps drawn) is explained: an older map's equal ranges it rounds, or
- * equal counts it splits at a midpoint.
+ * The sentence for a scale OpenChart draws in another number of steps than it asks for, the one
+ * place the drawn count shows (the field and the summary keep the count asked for): an older map's
+ * equal ranges it rounds, with Cut exact ranges beside it, or equal counts it splits at a midpoint.
  */
 function drawnStepsSentence(method: 'equal' | 'quantile', drawn: number, asked: number): string {
   if (method === 'equal')
-    return `OpenChart rounds this map's equal ranges, so it draws ${drawn} steps where the scale asks for ${asked}. Set the number of steps to cut exact ranges.`;
+    return `OpenChart rounds this map's equal ranges, so it draws ${drawn} steps where the scale asks for ${asked}.`;
   return `OpenChart splits equal counts at the midpoint, so it draws ${drawn} steps where the scale asks for ${asked}.`;
 }
 
@@ -95,24 +95,24 @@ function midpointSentence(values: readonly number[], midpoint: number): string {
 }
 
 /**
- * The sentences under the histogram for `model` (as the map draws it) over `values`, cut at
- * `breaks`; one per line. `asked` is the step count the scale asks for, when OpenChart draws fewer.
- * A midpoint within the values takes the place of the span on a continuous scale and follows the
- * counts on a stepped one; a midpoint outside them gets no line, since its check says so.
+ * The sentences under the histogram for `model` (as the spec writes it) over `values`, cut at
+ * `breaks`; one per line. `drawnSteps` is the step count OpenChart draws, when it is not the count
+ * asked for. A midpoint within the values takes the place of the span on a continuous scale and
+ * follows the counts on a stepped one; a midpoint outside them gets no line, since its check says so.
  */
 export function histogramSentences(
   values: readonly number[],
   model: ColorScaleModel,
   breaks: readonly number[],
-  asked?: number,
+  drawnSteps?: number,
 ): string[] {
   if (values.length === 0) return [];
   const rounded =
     model.mode === 'stepped' &&
     model.method !== 'custom' &&
-    asked !== undefined &&
-    model.classes !== asked
-      ? [drawnStepsSentence(model.method, model.classes, asked)]
+    drawnSteps !== undefined &&
+    model.classes !== drawnSteps
+      ? [drawnStepsSentence(model.method, drawnSteps, model.classes)]
       : [];
   const midpoint = midpointOf(model);
   const centered =

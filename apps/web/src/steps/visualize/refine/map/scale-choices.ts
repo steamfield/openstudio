@@ -36,16 +36,6 @@ export function stepsOf(model: ColorScaleModel): number | undefined {
   return model.method === 'custom' ? model.breaks.length + 1 : model.classes;
 }
 
-/**
- * `model` as the map draws it: a stepped scale split by equal ranges or counts takes as many steps
- * as `breaks` (the breaks drawn) cut, which an older map's rounded equal ranges can make fewer than
- * it asks for. Custom and continuous scales, and a scale with no breaks drawn, come back as is.
- */
-export function asDrawn(model: ColorScaleModel, breaks: readonly number[]): ColorScaleModel {
-  if (model.mode === 'continuous' || model.method === 'custom' || breaks.length === 0) return model;
-  return { ...model, classes: breaks.length + 1 };
-}
-
 /** Whether `model` takes a midpoint: a continuous scale or equal counts. */
 export function takesMidpoint(model: ColorScaleModel): boolean {
   return model.mode === 'continuous' || model.method === 'quantile';
