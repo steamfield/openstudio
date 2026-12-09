@@ -23,9 +23,6 @@ export const STATES_NOT_LOADED =
 /** A table of states and a rate, as an author pastes it. */
 export const STATE_RATES = 'State,Rate\nTexas,4.2\nOhio,3.1\nCalifornia,5.4\nWashington,4.6';
 
-/** The same states with other rates, so the two charts tell apart. */
-export const OTHER_STATE_RATES = 'State,Rate\nTexas,9.9\nOhio,8.8\nCalifornia,7.7\nWashington,6.6';
-
 /** Cities with coordinates and a number of visits; the figures are made up. */
 export const CITY_VISITS = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,120\nColumbus,39.96,-83,80\nAtlanta,33.75,-84.39,95';
 
@@ -56,9 +53,6 @@ export function createStatesMap(
 ): Promise<void> {
   return createMap(page, title, text, 'US states', firstRegion);
 }
-
-/** A table of countries and a rate, as an author pastes it. */
-export const COUNTRY_RATES = 'State,Rate\nJapan,2.6\nBrazil,7.9';
 
 /** One region or symbol of the drawn map, by the name OpenChart gives it. */
 export function region(page: Page, name: string): Locator {
@@ -91,32 +85,6 @@ export async function drawnMap(page: Page) {
       })),
       texts: [...svg.querySelectorAll('text')].map((text) => text.textContent ?? ''),
     }));
-}
-
-/** A chart request that is held until `release`, with a promise for the moment it arrived. */
-export interface HeldRequests {
-  /** Resolves when the first request for the file is waiting. */
-  arrived: Promise<void>;
-  /** Lets every held request, and later ones, go to the server. */
-  release: () => void;
-}
-
-/** Holds each request to `pattern` until `release` is called. */
-export async function holdRequests(page: Page, pattern: RegExp): Promise<HeldRequests> {
-  let release = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let arrive = () => {};
-  const arrived = new Promise<void>((resolve) => {
-    arrive = resolve;
-  });
-  await page.route(pattern, async (route) => {
-    arrive();
-    await gate;
-    await route.continue();
-  });
-  return { arrived, release };
 }
 
 /** Aborts the first request to `pattern` as a dropped connection does, and lets later ones through. */

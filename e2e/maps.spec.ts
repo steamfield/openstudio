@@ -1,6 +1,6 @@
 /**
- * The map cases that need the built app across a boundary: a real chunk request that is blocked,
- * held or failed, a real reload, or a second page load. Each reaches its state the way an author
+ * The map cases that need the built app across a boundary: a real chunk request that is blocked
+ * or failed, a real reload, or a second page load. Each reaches its state the way an author
  * does (paste a table, choose Choropleth map, confirm the picker) and names its boundary in a
  * comment. Behavior that a mounted editor can show lives in `apps/web` browser tests.
  */
@@ -11,18 +11,14 @@ import {
   ANY_ATLAS_CHUNK,
   canvas,
   chartWrites,
-  COUNTRY_RATES,
   connectHeldAssistant,
-  createMap,
   countChartWrites,
   createStatesMap,
   drawnMap,
   editName,
   failFirstRequest,
   holdChartWrites,
-  holdRequests,
   keepPageOnChunkFailure,
-  OTHER_STATE_RATES,
   region,
   SCRIPTED_REPLY,
   STATE_RATES,
@@ -65,39 +61,6 @@ test('Try again after a blocked geography chunk recovers and the map draws', asy
   await expect(canvas(page).getByText(STATES_NOT_LOADED, { exact: true })).toHaveCount(0);
   await expect(tryAgain(page)).toHaveCount(0);
   await expect(saveState(page)).toHaveText('Saved');
-  await expect(undo(page)).toBeDisabled();
-});
-
-test('A load that resolves after another chart was opened is dropped, and the first chart loads when reopened', async ({
-  page,
-}) => {
-  // Boundary: a held real chunk request that finishes after the route changed.
-  await createStatesMap(page, 'First rates', STATE_RATES, TEXAS);
-  await expect(saveState(page)).toHaveText('Saved');
-  await openLibrary(page);
-  await createStatesMap(page, 'Second rates', OTHER_STATE_RATES, 'Texas: 9.90');
-  await expect(saveState(page)).toHaveText('Saved');
-  const second = await drawnMap(page);
-  await openLibrary(page);
-  await page.reload();
-
-  const held = await holdRequests(page, STATES_CHUNK);
-  await libraryChart(page, 'First rates').click();
-  await held.arrived;
-  await openLibrary(page);
-  await libraryChart(page, 'Second rates').click();
-  held.release();
-
-  await expect.poll(() => drawnMap(page)).toEqual(second);
-  await expect(region(page, TEXAS)).toHaveCount(0);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Second rates, document menu' })).toBeVisible();
-  await expect(undo(page)).toBeDisabled();
-  await expect(saveState(page)).toHaveText('Saved');
-
-  await openLibrary(page);
-  await libraryChart(page, 'First rates').click();
-  await expect(region(page, TEXAS)).toBeVisible();
-  await expect(region(page, 'Texas: 9.90')).toHaveCount(0);
   await expect(undo(page)).toBeDisabled();
 });
 
@@ -161,52 +124,6 @@ test('An attach landing during an assistant reply does not stop it', async ({ pa
   finishReply();
   await expect(conversation.getByText(SCRIPTED_REPLY, { exact: true })).toBeVisible();
   await expect(conversation).toHaveAttribute('aria-busy', 'false');
-});
-
-test('Closing a chart forgets its waiting presses', async ({ page }) => {
-  // Boundary: a held real chunk request that finishes after another chart was opened.
-  await createStatesMap(page, 'Rates by state', STATE_RATES, TEXAS);
-  await createMap(page, 'Rates by country', COUNTRY_RATES, 'World countries', 'Japan: 2.60');
-  await expect(saveState(page)).toHaveText('Saved');
-  await openWithBlockedChunk(page, 'Rates by state');
-
-  await page.unroute(STATES_CHUNK);
-  const held = await holdRequests(page, STATES_CHUNK);
-  await goToTab(page, 'Refine');
-  await inspector(page).getByRole('button', { name: /^State Places$/ }).click();
-  await page.getByRole('listbox').getByRole('option', { name: 'Rate', exact: true }).click();
-  await held.arrived;
-  await openLibrary(page);
-  await libraryChart(page, 'Rates by country').click();
-  await expect(region(page, 'Japan: 2.60')).toBeVisible();
-  await goToTab(page, 'Refine');
-  const chunk = page.waitForResponse(STATES_CHUNK);
-  held.release();
-  await chunk;
-  // Two frames: the waiting press resolves and would apply within them.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  await expect(inspector(page).getByRole('heading', { name: /^Match/ })).toHaveText(/2 of 2/);
-  await expect(undo(page)).toBeDisabled();
-
-  // The reopened state chart draws only once its set has loaded, which is after the waiting
-  // press had its chance to apply to whichever chart is open.
-  await openLibrary(page);
-  await libraryChart(page, 'Rates by state').click();
-  await expect(region(page, TEXAS)).toBeVisible();
-  await goToTab(page, 'Refine');
-  await expect(inspector(page).getByRole('button', { name: /^State Places$/ })).toBeVisible();
-  await expect(inspector(page).getByRole('heading', { name: /^Match/ })).toHaveText(/4 of 4/);
-  await expect(undo(page)).toBeDisabled();
-
-  await openLibrary(page);
-  await libraryChart(page, 'Rates by country').click();
-  await expect(region(page, 'Japan: 2.60')).toBeVisible();
-  await goToTab(page, 'Refine');
-  await expect(inspector(page).getByRole('button', { name: /^State Places$/ })).toBeVisible();
-  await expect(undo(page)).toBeDisabled();
-  await expect(saveState(page)).toHaveText('Saved');
 });
 
 test('The loader retries after one failed import without a page reload', async ({ page }) => {

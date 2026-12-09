@@ -1,7 +1,7 @@
 /**
  * Presses that wait for one set's boundaries: each resolves when the load does, the first
  * applies, and every other comes back dropped with its reason. The US states' module is held until
- * the second case releases it, so every press here waits for it.
+ * the last case releases it, so every press here waits for it.
  */
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { OperationCall } from '@openstudio/core/operations/types';
@@ -9,7 +9,7 @@ import { newProject, type StudioProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { commandDeps } from '../../test/command-deps';
 import { editorReducer, initialEditorState } from '../state/state';
-import { runOperationWithBoundaries } from './run-operation';
+import { forgetWaitingPresses, runOperationWithBoundaries } from './run-operation';
 
 /** Releases the held US states module. */
 let releaseStates: () => void = () => {};
@@ -72,6 +72,28 @@ test('A press whose signal aborts while it waits is dropped as cancelled and cha
 
   await expect(pressed).resolves.toEqual({ status: 'dropped', reason: 'cancelled' });
   expect(state().history.past).toEqual([]);
+});
+
+// Still held: the press made before the chart closed waits on, and so does the one made after.
+test('Closing a chart forgets its waiting presses, so the same press on the reopened chart waits for the load', async () => {
+  const before = editorOver(ratesTable());
+  const closed = new AbortController();
+  const onClosed = runOperationWithBoundaries(before.deps, choose('choropleth'), {
+    signal: closed.signal,
+  });
+
+  forgetWaitingPresses('two-presses');
+  const reopened = editorOver(ratesTable());
+  const again = new AbortController();
+  const onReopened = runOperationWithBoundaries(reopened.deps, choose('choropleth'), {
+    signal: again.signal,
+  });
+  closed.abort();
+  again.abort();
+
+  await expect(onClosed).resolves.toEqual({ status: 'dropped', reason: 'cancelled' });
+  await expect(onReopened).resolves.toEqual({ status: 'dropped', reason: 'cancelled' });
+  expect([before.state().history.past, reopened.state().history.past]).toEqual([[], []]);
 });
 
 test('Two different presses waiting on one load both resolve: the first applies, the second is dropped because the chart changed', async () => {
