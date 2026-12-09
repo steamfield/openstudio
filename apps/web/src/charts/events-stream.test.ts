@@ -1,3 +1,4 @@
+/** Verifies stream retries, cancellation and local delivery. */
 import { formatChartEvent } from '@openstudio/library/events';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { startEventsStream } from './events-stream';
@@ -261,4 +262,93 @@ it('resets an outage backoff after a connection survives a heartbeat interval', 
   expect(requests).toEqual([0, 1_000, 3_000, 7_000, 12_000]);
   await vi.advanceTimersByTimeAsync(1);
   expect(requests).toEqual([0, 1_000, 3_000, 7_000, 12_000, 33_001]);
+});
+
+it('a signed-out server stream cancels its body and reconnects after the wait without refreshing', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const requests: string[] = [];
+  const events: string[] = [];
+  const started = Date.now();
+  const first = Promise.withResolvers<void>();
+  const network: typeof fetch = async (input, init) => {
+    requests.push(`${Date.now() - started} ${String(input)}`);
+    first.resolve();
+    if (requests.length === 1)
+      return new Response(
+        new ReadableStream({
+          cancel() {
+            events.push('cancelled');
+          },
+        }),
+        { status: 401 },
+      );
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
+        },
+      }),
+    );
+  };
+  onTestFinished(onStoreReconnect(() => events.push('reconnected')));
+  const stop = startEventsStream({
+    location: { kind: 'server', host: 'studio.example.org' },
+    token: {
+      currentToken: () => 'csrf',
+      async refreshToken() {
+        await network('./');
+        return 'refreshed';
+      },
+    },
+    fetch: network,
+  });
+  onTestFinished(stop);
+  await vi.advanceTimersByTimeAsync(0);
+  // Wait for the lock claim without hanging if no connection was scheduled.
+  expect(requests).toEqual(['0 /_studio/v1/events']);
+  await first.promise;
+  expect(events).toEqual(['cancelled']);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(requests).toEqual(['0 /_studio/v1/events']);
+  await vi.advanceTimersByTimeAsync(1);
+  expect({ requests, events }).toEqual({
+    requests: ['0 /_studio/v1/events', '1000 /_studio/v1/events'],
+    events: ['cancelled', 'reconnected'],
+  });
+  stop();
+  await vi.waitFor(async () =>
+    expect(await navigator.locks.query()).toEqual({ held: [], pending: [] }),
+  );
+});
+
+it('delivers a server frame with its editor to library listeners', async () => {
+  const editor = { id: 'bea', name: 'Bea' };
+  const received: unknown[] = [];
+  onTestFinished(
+    onLibraryChange((id, revision, change, editor) =>
+      received.push({ id, revision, change, editor }),
+    ),
+  );
+  const stop = startEventsStream({
+    location: { kind: 'server', host: 'studio.example.org' },
+    token: { currentToken: () => 'csrf', refreshToken: async () => 'csrf' },
+    fetch: async (_input, init) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 2, editor })),
+            );
+            init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
+          },
+        }),
+      ),
+  });
+  onTestFinished(stop);
+  await vi.waitFor(() =>
+    expect(received).toEqual([{ id: 'chart-1', revision: 2, change: undefined, editor }]),
+  );
 });

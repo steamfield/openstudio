@@ -17,13 +17,13 @@ import {
 } from '@openstudio/core/theme/files';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import type { ChartMeta } from '@openstudio/library/types';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
-} from '../store/theme-errors';
-import type { ThemeMeta, ThemeStore } from '../store/theme-types';
+} from '@openstudio/library/theme-errors';
+import type { ThemeMeta, ThemeStore } from '@openstudio/library/theme-types';
+import type { ChartMeta } from '@openstudio/library/types';
 import { BUNDLED_CHART_FAMILIES, RESERVED_UPLOAD_FAMILIES } from './fonts';
 import { announceThemeChange } from './theme-events';
 

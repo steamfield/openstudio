@@ -4,6 +4,7 @@ import { newProject, type StudioProject, serializeProject } from '@openstudio/co
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { recordFor } from '@openstudio/library/chart-record';
+import type { ThemeRecord } from '@openstudio/library/theme-types';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -12,7 +13,6 @@ import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
-import type { ThemeRecord } from '../store/theme-types';
 import { localServer } from './local-server';
 import { seedRawThemes, seedThemes } from './storage';
 

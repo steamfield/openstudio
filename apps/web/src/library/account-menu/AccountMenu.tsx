@@ -1,0 +1,119 @@
+/** Provides the signed-in member's account actions in library and admin top bars. */
+import { useEffect, useState } from 'react';
+import { useAccount, useAccountsApi } from '../../accounts/use-account';
+import { Button, Icon, Menu, type MenuSection, Notice } from '../../ui';
+import { AssistantUsage } from './AssistantUsage';
+import { PasswordDialog } from './PasswordDialog';
+import { TokensDialog } from './TokensDialog';
+
+/** Renders account actions once the member profile is available.
+ * @throws Error when called outside StoreProvider.
+ */
+export function AccountMenu() {
+  const account = useAccount();
+  const api = useAccountsApi();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutProblem, setSignOutProblem] = useState<string>();
+  const [dialog, setDialog] = useState<'tokens' | 'password' | null>(null);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (account.status === 'failed')
+      console.error('Could not load the account menu.', account.error);
+  }, [account]);
+  if (account.status !== 'ready' || !api) return null;
+  const { me } = account;
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutProblem(undefined);
+    try {
+      const response = await fetch('/sign-out', {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'manual',
+      });
+      // Only the server's redirect means the session ended; any other answer left it alive.
+      if (response.type !== 'opaqueredirect')
+        throw new Error(`Sign-out answered ${response.status}.`);
+    } catch (cause) {
+      console.error('Could not sign out.', cause);
+      setSignOutProblem('Could not sign out. Try again.');
+      setSigningOut(false);
+      return;
+    }
+    window.location.assign('/sign-in');
+  }
+  const sections: MenuSection[] = [
+    {
+      id: 'account',
+      items: [
+        { id: 'tokens', label: 'Agent tokens', onAction: () => setDialog('tokens') },
+        { id: 'password', label: 'Change password', onAction: () => setDialog('password') },
+      ],
+    },
+  ];
+  if (me.role === 'admin')
+    sections.push({
+      id: 'admin',
+      title: 'Admin',
+      items: ['Members', 'Assistant', 'System'].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+        onAction: () => {
+          location.hash = `#/admin/${label.toLowerCase()}`;
+        },
+      })),
+    });
+  sections.push({
+    id: 'session',
+    items: [
+      { id: 'sign-out', label: 'Sign out', onAction: () => void signOut(), isDisabled: signingOut },
+    ],
+  });
+  return (
+    <>
+      <Menu
+        label="Account"
+        placement="bottom end"
+        trigger={
+          <Button variant="ghost">
+            {me.name}
+            <Icon name="caret-down" />
+          </Button>
+        }
+        header={
+          <div className="type-body grid gap-1">
+            <p className="type-body-strong text-ink">{me.name}</p>
+            <p className="text-muted">{me.email}</p>
+            <p className="type-caption text-muted">
+              {me.role === 'admin' ? 'Admin' : 'Member'} of {me.workspace}
+            </p>
+            <AssistantUsage api={api} />
+          </div>
+        }
+        sections={sections}
+      />
+      {dialog === 'tokens' && <TokensDialog api={api} onClose={() => setDialog(null)} />}
+      {dialog === 'password' && (
+        <PasswordDialog
+          api={api}
+          onClose={() => setDialog(null)}
+          onChanged={() => {
+            setDialog(null);
+            setChanged(true);
+          }}
+        />
+      )}
+      {(changed || signOutProblem) && (
+        <section
+          aria-label="Notification"
+          className="fixed right-4 bottom-4 z-10 max-w-96 bg-canvas px-4"
+        >
+          <Notice
+            tone={signOutProblem ? 'danger' : 'info'}
+            title={signOutProblem ?? 'Password changed. Your other sessions were signed out.'}
+          />
+        </section>
+      )}
+    </>
+  );
+}

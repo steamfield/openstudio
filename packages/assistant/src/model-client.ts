@@ -99,7 +99,9 @@ export type ProviderErrorKind =
   | 'overloaded'
   | 'contextLength'
   | 'network'
-  | 'badRequest';
+  | 'badRequest'
+  /** A server policy refusal shown as is and never retried. */
+  | 'organization';
 
 /**
  * Expected failure surfaced by a provider adapter, carrying the provider's own message.
@@ -127,3 +129,6 @@ export interface ClientOptions {
   key: string;
   baseUrl?: string;
 }
+
+/** Portable fetch call signature for provider transports and HTTP replay helpers. */
+export type FetchTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

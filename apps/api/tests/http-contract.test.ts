@@ -73,7 +73,7 @@ describe('health and the OpenAPI document', () => {
       },
       '/_studio/v1/charts/{id}/meta': { get: ['200', '404', '500'] },
       '/_studio/v1/charts/{id}/restore': { post: ['204', '404', '409', '500', '507'] },
-      '/_studio/v1/purge': { post: ['200', '400', '413', '415', '500', '507'] },
+      '/_studio/v1/purge': { post: ['200', '400', '403', '413', '415', '500', '507'] },
     });
     expect(doc.components.schemas).toHaveProperty('ChartMeta');
     expect(doc.components.schemas).toHaveProperty('Error');

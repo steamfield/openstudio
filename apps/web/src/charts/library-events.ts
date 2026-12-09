@@ -2,7 +2,8 @@
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
-import type { StoreLocation } from '@openstudio/library/location';
+import { type ChartPerson, isChartPerson } from '@openstudio/library/chart-person';
+import { type StoreLocation, served } from '@openstudio/library/location';
 
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
 export const LIBRARY_CHANNEL = 'openstudio.library';
@@ -13,11 +14,13 @@ type LibraryMessage =
       id: string;
       revision: number | null;
       change?: { by: string; changes: ReplyChange[] };
+      editor?: ChartPerson;
     }
   | { type: 'open'; id: string; tab: string }
   | { type: 'reconnected' }
   | { type: 'folder-changed' };
 const sender = crypto.randomUUID();
+/** The author and operations described by a server change. */
 export type AgentChange = { by: string; changes: ReplyChange[] };
 const localListeners = new Set<(message: LibraryMessage) => void>();
 
@@ -47,8 +50,15 @@ export function announceLibraryChange(
   id: string,
   revision: number | null = null,
   change?: AgentChange,
+  editor?: ChartPerson,
 ): void {
-  announce({ type: 'changed', id, revision, ...(change ? { change } : {}) });
+  announce({
+    type: 'changed',
+    id,
+    revision,
+    ...(change ? { change } : {}),
+    ...(isChartPerson(editor) ? { editor } : {}),
+  });
 }
 
 /** Relays a server open request to its intended tab, including the stream's tab. */
@@ -56,6 +66,7 @@ export function announceChartOpen(id: string, tab: string): void {
   announce({ type: 'open', id, tab });
 }
 
+/** Subscribes to server requests to open a chart in a specific tab. */
 export function onChartOpen(listener: (id: string, tab: string) => void): () => void {
   return subscribe((message) => {
     if (message.type === 'open') listener(message.id, message.tab);
@@ -78,17 +89,17 @@ function isAgentChange(value: unknown): value is AgentChange {
   );
 }
 
-/** Delivers an editor write locally; folder writes reach other tabs through the stream. */
+/** Delivers an editor write locally; served writes reach other tabs through the stream. */
 export function announceChartWrite(
   id: string,
   revision: number | null,
   location: StoreLocation,
 ): void {
-  const broadcast = location.kind !== 'folder';
+  const broadcast = !served(location);
   announce({ type: 'changed', id, revision }, broadcast);
 }
 
-/** Tells every tab that the folder server is answering again. */
+/** Tells every tab that the server is answering again. */
 export function announceStoreReconnect(): void {
   announce({ type: 'reconnected' });
 }
@@ -122,6 +133,7 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
         id: data.id,
         revision,
         ...('change' in data && isAgentChange(data.change) ? { change: data.change } : {}),
+        ...('editor' in data && isChartPerson(data.editor) ? { editor: data.editor } : {}),
       });
     }
   };
@@ -135,10 +147,16 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
 
 /** Subscribes to changes, ignoring the chart-lock flush messages on this channel. */
 export function onLibraryChange(
-  listener: (id: string, revision: number | null, change?: AgentChange) => void,
+  listener: (
+    id: string,
+    revision: number | null,
+    change?: AgentChange,
+    editor?: ChartPerson,
+  ) => void,
 ): () => void {
   return subscribe((message) => {
-    if (message.type === 'changed') listener(message.id, message.revision, message.change);
+    if (message.type === 'changed')
+      listener(message.id, message.revision, message.change, message.editor);
   });
 }
 
@@ -154,6 +172,7 @@ export function announceFolderChanged(): void {
   announce({ type: 'folder-changed' }, false);
 }
 
+/** Subscribes to a local refusal to switch the served folder. */
 export function onFolderChanged(listener: () => void): () => void {
   return subscribe((message) => {
     if (message.type === 'folder-changed') listener();

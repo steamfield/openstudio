@@ -1,21 +1,33 @@
+/** Translates refused theme actions into location-specific notices. */
 import { FontFileError } from '@openstudio/core/theme/files';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
-import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import {
+  SignedOutError,
+  StoreFolderChangedError,
+  StoreFullError,
+  StoreUnavailableError,
+} from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
   ThemeNotFoundError,
-} from '../store/theme-errors';
+} from '@openstudio/library/theme-errors';
+import { themeWords } from '../themes/theme-words';
 
-export function themeFailure(cause: unknown): string {
+/** Explains a theme refusal and logs unexpected failures. */
+export function themeFailure(
+  cause: unknown,
+  location: StoreLocation = { kind: 'browser' },
+): string {
+  const words = themeWords(location);
+  if (cause instanceof SignedOutError || cause instanceof StoreFolderChangedError)
+    return cause.message;
   if (cause instanceof StaleThemeError)
-    return cause.current
-      ? 'This theme was changed in another tab.'
-      : 'This theme was already deleted.';
+    return cause.current ? words.changed : 'This theme was already deleted.';
   if (cause instanceof ThemeNotFoundError) return 'This theme was already deleted.';
-  if (cause instanceof StoreFullError)
-    return 'The theme was not saved. This browser is out of space; delete charts or themes.';
+  if (cause instanceof StoreFullError) return words.full;
   if (
     cause instanceof ThemeFormatError ||
     cause instanceof ThemeNotAllowedError ||
@@ -23,8 +35,7 @@ export function themeFailure(cause: unknown): string {
     cause instanceof FontFileError
   )
     return cause.message;
-  if (cause instanceof StoreUnavailableError)
-    return 'Themes cannot be saved in this browser right now. Reload the page to try again.';
+  if (cause instanceof StoreUnavailableError) return words.unavailable;
   console.error('The theme action failed.', cause);
   return 'The theme action failed. Reload the page and try again.';
 }

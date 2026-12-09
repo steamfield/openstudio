@@ -19,6 +19,8 @@ import {
   type ProviderId,
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
+import { createProxyClient } from '@openstudio/assistant/proxy-client';
+import type { OrganizationAssistant } from '@openstudio/assistant/proxy-wire';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
@@ -82,6 +84,16 @@ import {
   keyLines,
 } from './keys/vault';
 import { readModelChoice, writeModelChoice } from './model-choice';
+import {
+  type MemberUsage,
+  modelProvider,
+  type OrganizationTransport,
+  organizationModels,
+  readOrganization,
+  readOrganizationModel,
+  readUsage,
+  writeOrganizationModel,
+} from './organization';
 
 /** A finished chart candidate built without editing the chart. */
 export type { ChartCandidate } from './candidate-builder';
@@ -90,7 +102,7 @@ export type { ChartCandidate } from './candidate-builder';
 export type Connection =
   | { state: 'none' }
   | { state: 'checking'; provider: ProviderId }
-  | { state: 'connected'; key: KeyLine; models: ModelInfo[]; model: string };
+  | { state: 'connected'; organization?: true; key: KeyLine; models: ModelInfo[]; model: string };
 
 /** The next request as "See what is sent" shows it, with the key removed. */
 export interface SentPreview {
@@ -121,8 +133,40 @@ export interface FindDataView {
   needs?: 'opendata' | 'model' | 'send';
 }
 
+/** The workspace assistant policy and the member's last usage report. */
+export interface OrganizationView {
+  host: string;
+  status: 'on' | 'off' | 'noModels' | 'unavailable';
+  notice?: string;
+  ownKeys: boolean;
+  rows: boolean;
+  usage?: MemberUsage;
+}
+
+/** Describes the policy independently of the connection it may allow. */
+function organizationPolicy(
+  host: string,
+  config: OrganizationAssistant,
+  usage?: MemberUsage,
+): OrganizationView {
+  const status = !config.enabled ? 'off' : config.models.length ? 'on' : 'noModels';
+  return {
+    host,
+    status,
+    ownKeys: config.ownKeys,
+    rows: config.sendRows,
+    ...(usage ? { usage } : {}),
+    ...(status === 'off'
+      ? { notice: 'The assistant is turned off for this workspace. Ask an admin to turn it on.' }
+      : status === 'noModels'
+        ? { notice: "This workspace's assistant has no models yet. Ask an admin to add one." }
+        : {}),
+  };
+}
+
 /** Everything the panel renders. */
 export interface AssistantView {
+  organization?: OrganizationView;
   findData?: FindDataView;
   /** True while the kept connection is being restored. */
   restoring: boolean;
@@ -184,6 +228,8 @@ export interface AssistantSession {
   view(): AssistantView;
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
+  /** Returns to the workspace key without deleting an own key. */
+  useOrganization(): Promise<void>;
   connect(input: ConnectInput): Promise<void>;
   /** Drops the last connect error, so setup opened again starts without a stale refusal. */
   clearConnectError(): void;
@@ -231,6 +277,7 @@ export interface AssistantSession {
 
 /** What a session needs from the editor. */
 export interface SessionDeps {
+  organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
   saveRecord(record: AssistantRecord): void;
@@ -246,6 +293,9 @@ interface UndoTarget {
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const NONE_CONNECTION: Connection = { state: 'none' };
+
+const ownKeyHosts = new Set<string>();
+const organizationChoices = new Map<string, string>();
 
 // Remembers the tab's last connected provider and model across chart switches in memory only.
 let lastChoice: { provider: ProviderId; model?: string } | null = null;
@@ -464,6 +514,8 @@ function isUndoTargetUndone(target: UndoTarget, state: EditorState): boolean {
  */
 export function createAssistantSession(deps: SessionDeps): AssistantSession {
   const initial = readInitialRecord(deps.record);
+  let organization: OrganizationView | undefined;
+  let organizationConfig: OrganizationAssistant | undefined;
   let connection: Connection = NONE_CONNECTION;
   let connectError: string | undefined;
   let transcript: Transcript = initial.transcript;
@@ -511,6 +563,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       !running && isUndoTargetCurrent(undoTarget, editorState) ? undoTarget.replyId : undefined;
     if (
       cachedView !== null &&
+      cachedView.organization === organization &&
       cachedView.restoring === restoring &&
       cachedView.connection === connection &&
       cachedView.connectError === connectError &&
@@ -518,7 +571,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.recordVersion === recordVersion &&
       cachedView.running === running &&
       cachedView.progress === (running ? progress : undefined) &&
-      cachedView.sendRows === sendRows &&
+      cachedView.sendRows === effectiveRows() &&
       cachedView.undoReplyId === undoReplyId &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
@@ -530,6 +583,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return cachedView;
     }
     cachedView = {
+      ...(organization ? { organization } : {}),
       ...(findDataView === undefined ? {} : { findData: findDataView }),
       restoring,
       connection,
@@ -538,7 +592,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       recordVersion,
       running,
       ...(running ? { progress } : {}),
-      sendRows,
+      sendRows: effectiveRows(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
@@ -706,11 +760,134 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
   }
 
-  async function restore(): Promise<void> {
+  function effectiveRows(): boolean {
+    return sendRows && organization?.rows !== false;
+  }
+
+  async function refreshUsage(): Promise<void> {
+    if (!deps.organization || connection.state !== 'connected' || !connection.organization) return;
+    const epoch = connectEpoch;
+    const signal = connectAbort?.signal;
+    if (!signal || signal.aborted) return;
+    try {
+      const usage = await readUsage(deps.organization.transport, signal);
+      if (disposed || epoch !== connectEpoch || !usage || !organization) return;
+      organization = { ...organization, usage };
+      notify();
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    }
+  }
+
+  /** Restores workspace policy without replacing a live workspace connection on a failed read.
+   * @throws {DOMException} When the connection attempt is aborted.
+   */
+  async function restoreOrganization(
+    epoch: number,
+    signal: AbortSignal,
+    force = false,
+  ): Promise<boolean> {
+    const target = deps.organization;
+    if (!target) return false;
+    const result = await readOrganization(target.transport, signal);
+    if (disposed || epoch !== connectEpoch) return true;
+    if (result.kind === 'failed') {
+      if (force) {
+        connectError = result.message;
+        notify();
+        return true;
+      }
+      if (connection.state === 'connected' && connection.organization) {
+        deps.commands.dispatch({ type: 'noticeShown', message: result.message, tone: 'danger' });
+        return true;
+      }
+      organization = {
+        host: target.host,
+        status: 'unavailable',
+        notice: result.message,
+        ownKeys: true,
+        rows: true,
+      };
+      return false;
+    }
+    const config = result.config;
+    organizationConfig = config;
+    organization = organizationPolicy(target.host, config, organization?.usage);
+    if (organization.status !== 'on') {
+      if (!config.ownKeys || (connection.state === 'connected' && connection.organization)) {
+        connection = NONE_CONNECTION;
+        activeClient = null;
+      }
+      return !config.ownKeys;
+    }
+    if (!force && config.ownKeys && ownKeyHosts.has(target.host)) return false;
+    connectOrganization(config, target);
+    await refreshUsage();
+    return true;
+  }
+
+  function connectOrganization(
+    config: OrganizationAssistant,
+    target: NonNullable<SessionDeps['organization']>,
+  ): void {
+    const models = organizationModels(config);
+    const listed = (id: string | undefined) =>
+      id !== undefined && models.some((entry) => entry.id === id);
+    const tab = organizationChoices.get(target.host);
+    const stored = readOrganizationModel(target.host);
+    const model = listed(tab)
+      ? (tab ?? '')
+      : listed(stored)
+        ? (stored ?? '')
+        : (config.defaultModel?.id ?? '');
+    const provider = modelProvider(config, model) ?? config.models[0].provider;
+    if (
+      conversationModel &&
+      (conversationModel.provider !== provider || conversationModel.model !== model)
+    )
+      resetConversationForSwitch(provider, model, transcript.entries.length > 0);
+    activeClient = createProxyClient(provider, target.transport);
+    connection = {
+      state: 'connected',
+      organization: true,
+      key: { provider, label: '', remembered: false },
+      models,
+      model,
+    };
+    conversationModel = { provider, model };
+    connectError = undefined;
+    notify();
+  }
+
+  async function useOrganization(): Promise<void> {
+    if (disposed || !deps.organization) return;
+    ownKeyHosts.delete(deps.organization.host);
+    stop();
+    const { epoch, signal } = nextConnectAttempt();
     restoring = true;
     notify();
     try {
-      const { epoch, signal } = nextConnectAttempt();
+      await restoreOrganization(epoch, signal, true);
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    } finally {
+      if (epoch === connectEpoch) {
+        restoring = false;
+        notify();
+        resumeFindData();
+      }
+    }
+  }
+
+  async function restore(): Promise<void> {
+    restoring = true;
+    notify();
+    const { epoch, signal } = nextConnectAttempt();
+    try {
+      if (deps.organization) {
+        const connected = await restoreOrganization(epoch, signal);
+        if (epoch !== connectEpoch || connected) return;
+      }
       const kept = await firstKeptKey();
       if (epoch !== connectEpoch) return;
       if (!kept) {
@@ -747,15 +924,20 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         failConnection(error, kept.provider, baseUrl);
         notify();
       }
+    } catch (error) {
+      if (!signal.aborted) throw error;
     } finally {
-      restoring = false;
-      notify();
-      resumeFindData();
+      if (epoch === connectEpoch) {
+        restoring = false;
+        notify();
+        resumeFindData();
+      }
     }
   }
 
   async function connect(input: ConnectInput): Promise<void> {
-    if (disposed) return;
+    if (disposed || organization?.ownKeys === false) return;
+    restoring = false;
     stop();
     const { epoch, signal } = nextConnectAttempt();
     const previous = connection;
@@ -799,6 +981,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
           Boolean(model) && transcript.entries.length > 0,
         );
       }
+      if (deps.organization) ownKeyHosts.add(deps.organization.host);
       activeClient = client;
       connection = { state: 'connected', key: keyLine, models, model };
       connectError = undefined;
@@ -826,6 +1009,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   async function forget(): Promise<void> {
+    if (connection.state === 'connected' && connection.organization) return;
+    if (deps.organization) ownKeyHosts.delete(deps.organization.host);
+    restoring = false;
     stop();
     const provider =
       connection.state === 'connected'
@@ -858,27 +1044,44 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       }
     }
     await announceVaultSessionState();
+    if (organization?.status === 'on') await useOrganization();
     notify();
   }
 
+  /** Chooses a model while keeping workspace and own-key preferences separate. */
   function chooseModel(id: string): void {
     if (disposed || connection.state !== 'connected') return;
     const trimmed = id.trim();
-    if (!trimmed || trimmed === connection.model) return;
+    if (
+      !trimmed ||
+      trimmed === connection.model ||
+      (connection.organization && !connection.models.some((model) => model.id === trimmed))
+    )
+      return;
     stop();
     const models = connection.models.some((entry) => entry.id === trimmed)
       ? connection.models
       : [...connection.models, { id: trimmed, label: trimmed, tested: false }];
     connection = { ...connection, models, model: trimmed };
-    lastChoice = { provider: connection.key.provider, model: trimmed };
     conversationModel = { provider: connection.key.provider, model: trimmed };
-    writeModelChoice(connection.key.provider, trimmed);
+    if (connection.organization && deps.organization && organizationConfig) {
+      const provider = modelProvider(organizationConfig, trimmed);
+      if (!provider) return;
+      organizationChoices.set(deps.organization.host, trimmed);
+      writeOrganizationModel(deps.organization.host, trimmed);
+      activeClient = createProxyClient(provider, deps.organization.transport);
+      connection = { ...connection, key: { provider, label: '', remembered: false } };
+      conversationModel = { provider, model: trimmed };
+    } else {
+      lastChoice = { provider: connection.key.provider, model: trimmed };
+      writeModelChoice(connection.key.provider, trimmed);
+    }
     resetConversationForSwitch(connection.key.provider, trimmed, transcript.entries.length > 0);
     notify();
   }
 
   function setSendRows(on: boolean): void {
-    if (disposed || sendRows === on) return;
+    if (disposed || organization?.rows === false || sendRows === on) return;
     sendRows = on;
     persistRecord();
     notify();
@@ -1045,7 +1248,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     let lastProducedProject = beforeReplyProject;
     const { text: userMessageText } = buildTurnMessage(
       beforeReplyProject,
-      sendRows,
+      effectiveRows(),
       trimmed,
       context,
     );
@@ -1089,7 +1292,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         lastProducedProject = deps.commands.getState().history.present;
         return outcome;
       },
-      sendRows,
+      sendRows: effectiveRows(),
       signal: controller.signal,
       onEvent(event) {
         if (!interrupted()) handleReplyEvent(replyId, replyConversation, event);
@@ -1125,6 +1328,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         activeAbort = null;
         activeReplyId = null;
         running = false;
+        void refreshUsage();
         startRequestedFindData();
         // Key deletion may have yielded to disposal or an external record replacement.
         if (disposed || recordVersion !== replyRecordVersion) {
@@ -1198,7 +1402,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function preview(request: string, context?: SendContext): SentPreview {
     return buildSentPreview({
       project: deps.commands.getState().history.present,
-      sendRows,
+      sendRows: effectiveRows(),
       connection,
       nativeMessages,
       request,
@@ -1240,7 +1444,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     updateCandidates({ running: false, ...(error === undefined ? {} : { error }) });
   }
 
-  function suggestCharts(request: string, withRows = sendRows): void {
+  function suggestCharts(request: string, withRows = effectiveRows()): void {
     const trimmed = request.trim();
     if (
       disposed ||
@@ -1281,11 +1485,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       model,
       system: SYSTEM_PROMPT,
       messages: [],
-      request: buildTurnMessage(requestProject, withRows, trimmed).text,
+      request: buildTurnMessage(requestProject, withRows && organization?.rows !== false, trimmed)
+        .text,
       tools: assistantTools(),
       project: builder.project,
       apply: builder.apply,
-      sendRows: withRows,
+      sendRows: withRows && organization?.rows !== false,
       signal: controller.signal,
       onEvent(event) {
         if (event.type === 'candidate') builder.open(event.title, event.caption);
@@ -1308,6 +1513,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         checkInterruption = null;
         activeAbort = null;
         running = false;
+        void refreshUsage();
         startRequestedFindData();
         if (!disposed) notify();
       });
@@ -1530,6 +1736,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         }
         if (current()) updateFindData({ running: false });
         else notify();
+        void refreshUsage();
         startRequestedFindData();
         if (current() && findDataWaitingForOwner && deps.commands.getState().access !== 'viewer')
           resumeFindData();
@@ -1631,6 +1838,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       };
     },
     restore,
+    useOrganization,
     connect,
     clearConnectError,
     forget,

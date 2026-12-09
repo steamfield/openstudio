@@ -1,6 +1,9 @@
+/** Verifies messages for known library refusals. */
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import {
   ChartNotFoundError,
+  ForbiddenError,
+  SignedOutError,
   StaleWriteError,
   StoreFolderChangedError,
   StoreFullError,
@@ -72,5 +75,20 @@ it.each([
     'Choose a supported project.',
     'Choose a smaller project.',
     ...Array(5).fill('Reload the page and try again.'),
+  ]);
+});
+
+it('server failures preserve signed-out and forbidden messages and name the stopped host', () => {
+  const location = { kind: 'server', host: 'studio.example.org' } as const;
+  expect(
+    [
+      new SignedOutError('Signed out. Sign in again to save.'),
+      new StoreStoppedError('raw stopped'),
+      new ForbiddenError('Only admins can do this.'),
+    ].map((error) => libraryFailureDetail(error, location)),
+  ).toEqual([
+    'Signed out. Sign in again to save.',
+    'studio.example.org is not answering. Try again in a moment.',
+    'Only admins can do this.',
   ]);
 });

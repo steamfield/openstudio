@@ -6,12 +6,14 @@ import { AssistantAction } from './AssistantAction';
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
   sendRows,
+  rowsBlocked = false,
   disabled,
   suggesting,
   onRows,
   onPreview,
 }: {
   sendRows: boolean;
+  rowsBlocked?: boolean;
   disabled: boolean;
   suggesting: boolean;
   onRows(on: boolean): void;
@@ -25,7 +27,7 @@ export function SentPopover({
       onOpenChange={setOpen}
       trigger={
         <AssistantAction
-          name={`What is sent: ${sendRows ? 'rows' : 'no rows'}`}
+          name={`What is sent: ${sendRows && !rowsBlocked ? 'rows' : 'no rows'}`}
           tooltip="What is sent"
           icon="rows"
         />
@@ -34,13 +36,18 @@ export function SentPopover({
       <div className="flex flex-col gap-3">
         <Switch
           label="Send rows for this chart"
-          value={sendRows}
+          value={sendRows && !rowsBlocked}
           onChange={onRows}
-          isDisabled={disabled}
+          isDisabled={disabled || rowsBlocked}
         />
         <p className="type-caption text-muted">
-          {sendRows ? 'Rows are sent for this chart.' : 'No rows are sent.'}
+          {rowsBlocked
+            ? "This workspace doesn't send rows to the assistant."
+            : sendRows
+              ? 'Rows are sent for this chart.'
+              : 'No rows are sent.'}
           {suggesting &&
+            !rowsBlocked &&
             ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
         </p>
         <Button

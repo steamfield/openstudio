@@ -67,13 +67,21 @@ export function SetupCard({
       }
     />
   );
+  const organization = view.organization;
+  const notice =
+    organization?.status !== 'on' && (organization?.status !== 'off' || !organization.ownKeys)
+      ? organization?.notice
+      : undefined;
   const sameTabControl = (
     <Button variant="text" onPress={signIn.sameTab} isDisabled={view.readOnly || checking}>
       Open OpenRouter in this tab
     </Button>
   );
+  if (organization?.ownKeys === false)
+    return <div className="p-3">{notice && <Notice title={notice} />}</div>;
   return (
     <div className={intro === 'findData' ? 'flex flex-col gap-2' : 'flex flex-col gap-3 p-3'}>
+      {notice && <Notice title={notice} />}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {signIn.waiting ? (
         <>
@@ -141,6 +149,17 @@ export function SetupCard({
               </Button>
             </div>
           ) : null}
+          {intro === 'change' &&
+            view.connection.state === 'connected' &&
+            !view.connection.organization &&
+            organization?.status === 'on' && (
+              <Button
+                onPress={() => void session.useOrganization()}
+                isDisabled={checking || view.readOnly}
+              >
+                Use this workspace's assistant
+              </Button>
+            )}
           <div className="flex gap-3">
             <div className="w-24">
               <Field label="Spend limit" layout="stack">

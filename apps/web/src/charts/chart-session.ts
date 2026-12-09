@@ -4,14 +4,17 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
+  ForbiddenError,
+  SignedOutError,
   StaleWriteError,
   StoreFolderChangedError,
   StoreFullError,
   StoreStoppedError,
 } from '@openstudio/library/errors';
-import type { StoreLocation } from '@openstudio/library/location';
+import { type StoreLocation, served } from '@openstudio/library/location';
 import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
@@ -46,7 +49,8 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
 export type SaveResult =
   | { status: 'saved'; meta: ChartMeta }
   | { status: 'conflict'; current: ChartMeta }
-  | { status: 'full' | 'failed' | 'stopped'; message: string };
+  | { status: 'full' | 'failed'; message: string }
+  | { status: 'stopped'; message: string; signedOut?: true };
 
 /** The one revision-aware writer for an open chart. */
 export interface ChartSession {
@@ -55,11 +59,17 @@ export interface ChartSession {
   /** Follows saved outside revisions until the returned unsubscribe is called. */
   followChanges(observer: {
     hasUnsavedEdits(): boolean;
-    reload(project: StudioProject, change?: AgentChange): boolean | Promise<boolean>;
+    reload(
+      project: StudioProject,
+      change?: AgentChange,
+      editor?: ChartPerson,
+    ): boolean | Promise<boolean>;
   }): () => void;
   /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
   save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
-  /** Saves against the latest live revision; null clears the assistant record, undefined keeps it. */
+  /** Saves against the reported conflict revision, or the live revision before any conflict.
+   * A stopped attempt retains that revision; null clears the assistant record, undefined keeps it.
+   */
   overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
 }
 
@@ -67,11 +77,13 @@ export interface ChartSession {
 function saveFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof ProjectFormatError ||
     error instanceof ImportRefusedError ||
-    error instanceof StoreFolderChangedError
+    error instanceof StoreFolderChangedError ||
+    error instanceof ForbiddenError
     ? error.message
     : storeWords(location).saveFailed;
 }
 
+/** Classifies a refused save while retaining the reason a served store stopped. */
 function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StaleWriteError) {
     if (!error.current || error.current.deletedAt !== undefined)
@@ -80,10 +92,15 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   }
   if (error instanceof StoreFullError)
     return { status: 'full', message: storeWords(location).full };
-  if (error instanceof StoreStoppedError && location.kind === 'folder')
-    return { status: 'stopped', message: error.message };
+  if (error instanceof StoreStoppedError && served(location))
+    return {
+      status: 'stopped',
+      message: error.message,
+      ...(error instanceof SignedOutError ? { signedOut: true } : {}),
+    };
   if (
     !(
+      error instanceof ForbiddenError ||
       error instanceof StoreFolderChangedError ||
       error instanceof ProjectFormatError ||
       error instanceof ImportRefusedError
@@ -115,14 +132,16 @@ async function readLiveMeta(
     return { failure: storeWords(location).deleted };
   const readable = readChart(record);
   return readable.status === 'ready' ||
-    (overwrite && location.kind === 'folder' && readable.status === 'damaged')
+    (overwrite && served(location) && readable.status === 'damaged')
     ? { meta: record.meta, holdsAssistant: record.assistant != null }
     : { failure: readable.reason };
 }
 
+/** One queued project and the conflict revision its author chose to replace. */
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
+  overwriteRevision?: number;
   assistant?: AssistantRecord | null;
   completion: PromiseWithResolvers<SaveResult>;
 }
@@ -154,10 +173,12 @@ export function createChartSession(
   const { id } = opened;
   const renderThumbnail = deps.thumbnail ?? thumbnailFor;
   let revision = opened.revision;
+  let conflictRevision: number | undefined;
   let inFlight = false;
   let pending: PendingSave | undefined;
   let outsideRevision: number | null | undefined;
   const outsideChanges = new Map<number, AgentChange>();
+  const outsideEditors = new Map<number, ChartPerson>();
   let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
   let refreshing = false;
   // Whether this editor last saw an assistant record in the store. A null record clears one,
@@ -172,6 +193,7 @@ export function createChartSession(
     if (eventRevision !== null && eventRevision <= revision) return;
     if (currentObserver.hasUnsavedEdits()) {
       outsideChanges.clear();
+      outsideEditors.clear();
       return;
     }
     const previousRevision = revision;
@@ -186,22 +208,39 @@ export function createChartSession(
         chart.status === 'ready' &&
         chart.revision > revision
       ) {
-        // Every revision since our snapshot must carry one client's agent batch. A file edit,
-        // a missed event or a second client breaks attribution. The store serves only the
-        // latest revision, so batches the reload skipped past become one labelled step.
+        // Every revision since our snapshot must carry one client's and member's agent batch.
+        // A file edit, missed event or different client or member breaks attribution.
+        // The store serves only the latest revision, so skipped batches become one labelled step.
         let change: AgentChange | undefined;
+        const firstEditorId = outsideEditors.get(revision + 1)?.id;
         for (let next = revision + 1; next <= chart.revision; next++) {
           const batch = outsideChanges.get(next);
-          if (!batch?.changes.length || (change && change.by !== batch.by)) {
+          if (
+            !batch?.changes.length ||
+            (change && change.by !== batch.by) ||
+            outsideEditors.get(next)?.id !== firstEditorId
+          ) {
             change = undefined;
             break;
           }
           change = { by: batch.by, changes: [...(change?.changes ?? []), ...batch.changes] };
         }
-        if (await currentObserver.reload(chart.project, change)) {
+        let editor: ChartPerson | undefined;
+        for (let next = revision + 1; next <= chart.revision; next++) {
+          const person = outsideEditors.get(next);
+          if (!person || (editor && editor.id !== person.id)) {
+            editor = undefined;
+            break;
+          }
+          editor = person;
+        }
+        if (await currentObserver.reload(chart.project, change, editor)) {
           revision = chart.revision;
           for (const seen of outsideChanges.keys()) {
             if (seen <= revision) outsideChanges.delete(seen);
+          }
+          for (const seen of outsideEditors.keys()) {
+            if (seen <= revision) outsideEditors.delete(seen);
           }
         }
       }
@@ -246,6 +285,7 @@ export function createChartSession(
     project: StudioProject,
     overwrite: boolean,
     requested?: AssistantRecord | null,
+    overwriteRevision?: number,
   ): Promise<SaveResult> {
     let assistant = requested;
     let meta: ChartMeta;
@@ -265,7 +305,7 @@ export function createChartSession(
           : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
       meta = await store.put(
         { meta: nextMeta, body, ...(assistant === undefined ? {} : { assistant }) },
-        { expectedRevision: overwrite ? current.revision : revision },
+        { expectedRevision: overwrite ? (overwriteRevision ?? current.revision) : revision },
       );
     } catch (error) {
       const failed = saveFailure(error, location);
@@ -281,9 +321,12 @@ export function createChartSession(
   async function drain() {
     inFlight = true;
     while (pending) {
-      const { project, overwrite, assistant, completion } = pending;
+      const { project, overwrite, overwriteRevision, assistant, completion } = pending;
       pending = undefined;
-      completion.resolve(await write(project, overwrite, assistant));
+      const result = await write(project, overwrite, assistant, overwriteRevision);
+      if (result.status === 'conflict') conflictRevision = result.current.revision;
+      else if (result.status === 'saved') conflictRevision = undefined;
+      completion.resolve(result);
     }
     inFlight = false;
     // Let the save's completion mark its project saved before examining held events.
@@ -301,6 +344,7 @@ export function createChartSession(
       project,
       assistant: assistant === undefined ? undefined : structuredClone(assistant),
       overwrite: overwrite || (pending?.overwrite ?? false),
+      overwriteRevision: overwrite ? conflictRevision : pending?.overwriteRevision,
       completion,
     };
     if (!inFlight) void drain();
@@ -311,11 +355,12 @@ export function createChartSession(
     id,
     location,
     followChanges(nextObserver) {
-      if (location.kind !== 'folder') return () => {};
+      if (!served(location)) return () => {};
       observer = nextObserver;
-      const unsubscribe = onLibraryChange((changedId, changedRevision, change) => {
+      const unsubscribe = onLibraryChange((changedId, changedRevision, change, editor) => {
         if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;
         if (changedRevision !== null && change) outsideChanges.set(changedRevision, change);
+        if (changedRevision !== null && editor) outsideEditors.set(changedRevision, editor);
         // Announcements and the stream can arrive in different orders. Retain the newest
         // held revision; null means a reconnect or a write whose revision is unknown.
         outsideRevision =
@@ -326,6 +371,7 @@ export function createChartSession(
       });
       const stopReconnect = onStoreReconnect(() => {
         outsideChanges.clear();
+        outsideEditors.clear();
         outsideRevision = null;
         void refreshOutside();
       });

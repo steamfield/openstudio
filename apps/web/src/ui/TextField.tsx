@@ -35,6 +35,8 @@ export interface TextFieldProps {
   maxLength?: number;
   /** Disables the field. */
   isDisabled?: boolean;
+  /** Focuses the field when it mounts, as the first field of a dialog. */
+  autoFocus?: boolean;
 }
 
 /** A single-line text input. */
@@ -50,6 +52,7 @@ export function TextField({
   width = 'full',
   isDisabled,
   maxLength,
+  autoFocus,
 }: TextFieldProps) {
   const field = useFieldContext();
   const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
@@ -63,6 +66,7 @@ export function TextField({
       onBlur={onBlur}
       isDisabled={isDisabled}
       isInvalid={field?.isInvalid}
+      autoFocus={autoFocus}
       className={width === 'short' ? 'w-16 max-w-full' : 'w-full min-w-0'}
     >
       <Input

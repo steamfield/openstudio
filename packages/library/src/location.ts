@@ -1,15 +1,27 @@
+/** Identifies browser, folder and accounts-mode chart stores from the page tag. */
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
+/**
+ * The page tag a server injects. In accounts mode `token` is the session's CSRF value, `folder`
+ * is the public host and `mode` is `'accounts'`; local and shared-token pages omit `mode`.
+ */
 export interface ServerTag {
   token: string;
   folder: string;
   version: string;
+  mode?: 'accounts';
 }
 
+/** The location where the chart library persists its projects. */
 export type StoreLocation =
   | { kind: 'browser' }
   | { kind: 'folder'; path: string }
   | { kind: 'server'; host: string };
+
+/** Whether charts live behind a server (a local folder or an accounts-mode server). */
+export function served(location: StoreLocation): boolean {
+  return location.kind === 'folder' || location.kind === 'server';
+}
 
 /** Accepts a DOM-decoded content value or the escaped attribute value from fetched HTML. */
 export function readServerTag(content: string | null): ServerTag | null {
@@ -38,8 +50,14 @@ export function readServerTag(content: string | null): ServerTag | null {
     typeof value.token !== 'string' ||
     !value.token ||
     typeof value.folder !== 'string' ||
-    typeof value.version !== 'string'
+    typeof value.version !== 'string' ||
+    (value.mode !== undefined && value.mode !== 'accounts')
   )
     return null;
-  return { token: value.token, folder: value.folder, version: value.version };
+  return {
+    token: value.token,
+    folder: value.folder,
+    version: value.version,
+    ...(value.mode === 'accounts' ? { mode: value.mode } : {}),
+  };
 }

@@ -1,5 +1,7 @@
+/** Verifies local and cross-tab library notifications. */
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  type AgentChange,
   announceChartWrite,
   announceFolderChanged,
   announceLibraryChange,
@@ -121,13 +123,14 @@ it('a refused local listener cannot turn a landed write into a failure or stop o
   expect(received).toEqual([{ id: 'chart-1', revision: 2 }]);
 });
 
-it('folder writes stay local while browser writes and stream events are broadcast once', async () => {
+it('server and folder writes stay local while browser writes and stream events are broadcast once', async () => {
   const messages: unknown[] = [];
   const local: unknown[] = [];
   const channel = new BroadcastChannel(LIBRARY_CHANNEL);
   onTestFinished(() => channel.close());
   channel.addEventListener('message', ({ data }) => messages.push(data));
   onTestFinished(onLibraryChange((id, revision) => local.push({ id, revision })));
+  announceChartWrite('server-chart', 1, { kind: 'server', host: 'studio.example.org' });
   announceChartWrite('folder-chart', 2, { kind: 'folder', path: '/charts' });
   announceChartWrite('browser-chart', 3, { kind: 'browser' });
   announceLibraryChange('folder-chart', 2);
@@ -138,6 +141,7 @@ it('folder writes stay local while browser writes and stream events are broadcas
     ]),
   );
   expect(local).toEqual([
+    { id: 'server-chart', revision: 1 },
     { id: 'folder-chart', revision: 2 },
     { id: 'browser-chart', revision: 3 },
     { id: 'folder-chart', revision: 2 },
@@ -164,4 +168,61 @@ it('folder switches stay local and foreign folder switches cannot stop this tab'
   channel.postMessage({ type: 'changed', id: 'foreign-barrier', revision: 1 });
   await vi.waitFor(() => expect(delivered).toEqual(['foreign-barrier']));
   expect(notices).toEqual(['folder changed here']);
+});
+
+it('carries the editor locally and through the BroadcastChannel round trip', async () => {
+  const editor = { id: 'bea', name: 'Bea' };
+  const change: AgentChange = {
+    by: 'Claude Code',
+    changes: [{ operation: 'chart.setTitle', label: 'Set title' }],
+  };
+  const received: unknown[] = [];
+  const sent: unknown[] = [];
+  onTestFinished(
+    onLibraryChange((id, revision, change, editor) =>
+      received.push({ id, revision, change, editor }),
+    ),
+  );
+  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => channel.close());
+  channel.addEventListener('message', ({ data }) => {
+    sent.push(data);
+    channel.postMessage({ ...data, sender: 'another-tab', id: 'round-trip' });
+  });
+  announceLibraryChange('local', 2, change, editor);
+  await vi.waitFor(() =>
+    expect(received).toEqual([
+      { id: 'local', revision: 2, change, editor },
+      { id: 'round-trip', revision: 2, change, editor },
+    ]),
+  );
+  expect(sent).toEqual([
+    { type: 'changed', id: 'local', revision: 2, change, editor, sender: expect.any(String) },
+  ]);
+});
+
+it.each([
+  { id: 12, name: 'Bea' },
+  { id: 'bea', name: 12 },
+])('drops malformed editor %j while keeping the change', async (editor) => {
+  const change: AgentChange = {
+    by: 'Claude Code',
+    changes: [{ operation: 'chart.setTitle', label: 'Set title' }],
+  };
+  const received: unknown[] = [];
+  onTestFinished(
+    onLibraryChange((id, revision, change, editor) =>
+      received.push({ id, revision, change, editor }),
+    ),
+  );
+  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => channel.close());
+  Reflect.apply(announceLibraryChange, undefined, ['local', 2, change, editor]);
+  channel.postMessage({ type: 'changed', id: 'chart-1', revision: 2, change, editor });
+  await vi.waitFor(() =>
+    expect(received).toEqual([
+      { id: 'local', revision: 2, change, editor: undefined },
+      { id: 'chart-1', revision: 2, change, editor: undefined },
+    ]),
+  );
 });

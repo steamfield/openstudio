@@ -50,6 +50,8 @@ function hostFromUrl(baseUrl?: string): string | undefined {
 
 function providerErrorCopy(error: ProviderError, label: string): string {
   switch (error.kind) {
+    case 'organization':
+      return error.message;
     case 'auth':
       return `${label} no longer accepts this key. Sign in again or paste a new key.`;
     case 'credit':

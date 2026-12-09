@@ -59,6 +59,8 @@
     "packages/*"
   ],
   "catalog": {
+    "better-auth": "1.7.30",
+    "kysely": "0.29.9",
     "@modelcontextprotocol/server": "2.4.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/inspector": "2.17.0",

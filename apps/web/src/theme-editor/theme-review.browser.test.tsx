@@ -1,9 +1,9 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { recordFor } from '@openstudio/library/chart-record';
+import { ThemeNotAllowedError } from '@openstudio/library/theme-errors';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { announceLibraryChange } from '../charts/library-events';
 import { openStore } from '../store/open-store';
-import { ThemeNotAllowedError } from '../store/theme-errors';
 import { select } from '../test/data-step';
 import { renderStudio } from '../test/studio';
 import {

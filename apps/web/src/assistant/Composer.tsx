@@ -28,6 +28,7 @@ export interface ComposerProps {
   disabled: boolean;
   running: boolean;
   sendRows: boolean;
+  rowsBlocked?: boolean;
   onSend(): void;
   onStop(): void;
   onRows(on: boolean): void;
@@ -147,6 +148,7 @@ export function Composer(props: ComposerProps) {
         <span className="flex-1" />
         <SentPopover
           sendRows={props.sendRows}
+          rowsBlocked={props.rowsBlocked}
           disabled={props.disabled}
           suggesting={Boolean(props.onSuggest)}
           onRows={props.onRows}

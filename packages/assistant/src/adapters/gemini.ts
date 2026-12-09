@@ -13,6 +13,7 @@ import {
 } from '@google/genai';
 import {
   type ClientOptions,
+  type FetchTransport,
   type ModelClient,
   type ModelInfo,
   ProviderError,
@@ -21,7 +22,12 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { geminiAssistantMessage, geminiRequestBody, geminiUserMessage } from './gemini-request';
+import {
+  geminiAssistantMessage,
+  geminiRequestBody,
+  geminiToolResults,
+  geminiUserMessage,
+} from './gemini-request';
 
 interface StreamedTurn {
   native: Content;
@@ -147,7 +153,7 @@ function readFinishMessage(payloadText: string, turn: StreamedTurn): void {
   if (typeof candidate.finishMessage === 'string') turn.finishMessage = candidate.finishMessage;
 }
 
-function streamTransport(turn: StreamedTurn): typeof fetch {
+function streamTransport(turn: StreamedTurn): FetchTransport {
   return async (input, init) => {
     const response = await globalThis.fetch(input, init);
     if (!response.ok || !response.body) return response;
@@ -382,18 +388,6 @@ export function createGeminiClient(profile: ProviderProfile, options: ClientOpti
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
     userMessage: (text) => geminiUserMessage(profile.id, text),
     assistantMessage: (text) => geminiAssistantMessage(profile.id, text),
-    toolResults: (results) => ({
-      provider: profile.id,
-      message: {
-        role: 'user',
-        parts: results.map(({ id, name, content, isError }) => ({
-          functionResponse: {
-            id,
-            name,
-            response: isError ? { error: content } : { result: content },
-          },
-        })),
-      },
-    }),
+    toolResults: (results) => geminiToolResults(profile.id, results),
   };
 }

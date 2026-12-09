@@ -1,8 +1,10 @@
+/** Exercises startup maintenance and location-specific theme storage. */
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import 'fake-indexeddb/auto';
+import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { openStore } from '../store/open-store';
@@ -108,4 +110,81 @@ it('exposes the independently opened theme store beside charts', async () => {
   expect(library.themesUnavailableReason).toBeNull();
   await library.themes.setDefaultId('wire');
   expect(await (await openThemeStore(factory)).themes.getDefaultId()).toBe('wire');
+});
+
+it('opens server themes over HTTP without opening this browser theme library', async () => {
+  const token = { currentToken: () => 'csrf', refreshToken: async () => null };
+  const store = createMemoryStore();
+  const opened = {
+    store,
+    location: { kind: 'server', host: 'desk.example.org' },
+    token,
+    unavailableReason: null,
+  } satisfies Awaited<ReturnType<typeof openStore>>;
+  vi.stubGlobal('location', { origin: 'https://desk.example.org' });
+  vi.stubGlobal('document', {
+    querySelector: () => ({
+      content: JSON.stringify({
+        token: 'csrf',
+        folder: 'desk.example.org',
+        version: '1',
+        mode: 'accounts',
+      }),
+    }),
+  });
+  try {
+    const result = await bootstrapLibrary({
+      openStore: async () => opened,
+      openThemeStore: async () => {
+        throw new Error('Browser themes must not open.');
+      },
+      createHttpThemeStore: (base, options) => {
+        expect([base, options.token]).toEqual(['https://desk.example.org', token]);
+        return createHttpThemeStore(base, options);
+      },
+    });
+    expect(result).toEqual({
+      ...opened,
+      themes: {
+        kind: 'http',
+        list: expect.any(Function),
+        get: expect.any(Function),
+        put: expect.any(Function),
+        delete: expect.any(Function),
+        getDefaultId: expect.any(Function),
+        setDefaultId: expect.any(Function),
+        putAsset: expect.any(Function),
+        getAsset: expect.any(Function),
+      },
+      themesUnavailableReason: null,
+      migrationProblem: null,
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps browser themes for a folder even when its chart store has a token', async () => {
+  const factory = new IDBFactory();
+  vi.stubGlobal('document', {
+    querySelector: () => ({
+      content: JSON.stringify({ token: 'csrf', folder: '/charts', version: '1' }),
+    }),
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const opened = {
+    store: createMemoryStore(),
+    location: { kind: 'folder', path: '/charts' },
+    token: { currentToken: () => 'csrf', refreshToken: async () => null },
+    unavailableReason: null,
+  } satisfies Awaited<ReturnType<typeof openStore>>;
+  const themes = await openThemeStore(factory);
+  const result = await bootstrapLibrary({
+    openStore: async () => opened,
+    openThemeStore: async () => themes,
+  });
+  expect(result).toEqual({ ...opened, ...themes, migrationProblem: null });
+  expect(result.themes.kind).toBe('indexeddb');
 });

@@ -8,7 +8,8 @@ const ASSISTANT_CHUNK =
   /\/assets\/(?:AssistantPanel|assistant|vault|loop|openai|anthropic|gemini|genai)[^/]*\.js$/i;
 const VAULT_CODE = /KeyStorageError|This browser can’t remember keys here/;
 const SDK_CODE = /dangerouslyAllowBrowser/;
-const SDK_CHUNK = /\/assets\/(?:openai-chat|anthropic-messages|gemini)-[^/]+\.js$/;
+// The `-request` chunks only shape request bodies and hold no SDK; SDK_CODE checks every body.
+const SDK_CHUNK = /\/assets\/(?:openai-chat|anthropic-messages|gemini)-(?!request-)[^/]+\.js$/;
 
 test('chart load defers the panel chunk and opening it does not fetch an SDK', async ({
   page,

@@ -8,9 +8,9 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { tableFromCells } from '@openstudio/core/import/table';
 import { tableProject } from '@openstudio/core/new-chart';
 import { MAX_PROJECT_BYTES, parseProject, type StudioProject } from '@openstudio/core/project';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { isWorkbookFile, readDataFile, XLSX_MEDIA_TYPE } from '../charts/read-data-file';
 import type { WorkbookSheet } from '../charts/xlsx';
-import type { ThemeStore } from '../store/theme-types';
 import { defaultTheme } from '../themes/theme-library';
 
 const JSON_MEDIA_TYPE = 'application/json';

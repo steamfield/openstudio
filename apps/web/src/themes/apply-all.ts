@@ -5,12 +5,12 @@ import type { StudioProject } from '@openstudio/core/project';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { StoreLocation } from '@openstudio/library/location';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { type ChartClaim, claimChart } from '../charts/chart-lock';
 import { createChartSession, openChart, type SaveResult } from '../charts/chart-session';
 import { onLibraryChange } from '../charts/library-events';
 import { storeWords } from '../charts/store-words';
-import type { ThemeStore } from '../store/theme-types';
 import { openTheme } from './theme-library';
 
 export const CHARTS_LOAD_FAILURE = 'Charts could not be loaded. Reload the page to try again.';

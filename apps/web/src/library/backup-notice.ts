@@ -1,6 +1,8 @@
 /** Words the notice that follows a backup or an import of project files. */
 
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ImportProjectFailure, ImportProjectsResult } from '../charts/import-projects';
+import { themeWords } from '../themes/theme-words';
 import type { NoticeTone } from '../ui';
 
 /** A notice for the library: a summary title, a next step, and the per-file reasons. */
@@ -34,6 +36,7 @@ export function importFeedback(
   themes = 0,
   copied: { from: string; to: string }[] = [],
   identical: string[] = [],
+  location: StoreLocation = { kind: 'browser' },
 ): BackupFeedback {
   const imported = result.created.length;
   const chartWord = imported === 1 ? 'chart' : 'charts';
@@ -43,7 +46,7 @@ export function importFeedback(
     ...(themes ? [`${themes} ${themes === 1 ? 'theme' : 'themes'}`] : []),
   ].join(' and ');
   const copies = copied.map(({ from, to }) => `“${from}” was imported as “${to}”.`).join(' ');
-  const skipped = identical.map((name) => `“${name}” is already in this browser.`).join(' ');
+  const skipped = identical.map(themeWords(location).identical).join(' ');
   const notes = [copies, skipped].filter(Boolean).join(' ');
   if (refused === 0) {
     return plainFeedback(

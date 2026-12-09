@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import type { ThemeRecord } from '@openstudio/library/theme-types';
 import { unwrap, wrap } from 'idb';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { legacyStorage } from '../test/legacy-storage';
 import { LIBRARY_DB, openStore } from './open-store';
 import { createIndexedDbThemeStore, openThemeStore, THEMES_DB } from './open-theme-store';
-import type { ThemeRecord } from './theme-types';
 
 const UNAVAILABLE = 'This browser is not keeping themes. Export themes to save them.';
 const DAY = 24 * 60 * 60 * 1000;

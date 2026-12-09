@@ -39,6 +39,40 @@ It lists the process using that port, or exits with no rows when the port is fre
 | HTTP 404 on `/mcp` | Container started without a public URL, `OPENSTUDIO_TOKEN` or `--token` | Recreate it with one of them set. |
 | Container runs but health check fails after a port change | The image probes container port 6170 | Change only the host side of the port mapping; don't pass `--port`. |
 
+## Accounts start-up
+
+| Symptom | Fix |
+| --- | --- |
+| `Set OPENSTUDIO_ACCOUNTS to 1 or 0.` | Set the variable to `1` or `0`. |
+| `Accounts mode needs --public-url (OPENSTUDIO_PUBLIC_URL).` | Set a public URL. |
+| `Accounts mode needs OPENSTUDIO_SECRET with at least 32 characters.` | Set a secret of at least 32 characters with no whitespace. |
+| `Accounts mode doesn't use OPENSTUDIO_TOKEN. Unset it.` | Unset the token and omit `--token`. |
+| `Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine.` | Use HTTPS or a permitted loopback URL. |
+| `This data folder was written by a newer OpenStudio. Update this install.` | Update the install. |
+
+## Backup and restore
+
+Paths and hosts in these messages appear as `${directory}`, `${folder}`, `${snapshot}`, `${key.url}` or `${host}` below; the server prints the actual path, URL or host.
+
+| Symptom | Fix |
+| --- | --- |
+| `Set OPENSTUDIO_BACKUP_DIR to an absolute path.` | Use an absolute path. |
+| `Choose an OPENSTUDIO_BACKUP_DIR outside the charts and .openstudio folders.` | Choose a destination outside those folders. |
+| `Use openstudio backup [folder].` | Supply at most one folder. |
+| `Use openstudio restore <backup folder> <new folder>.` | Supply the snapshot and destination folders. |
+| `The chart folder ${folder} does not exist. Choose an existing folder.` | Choose an existing chart folder. |
+| `Choose a chart folder. ${folder} is not a folder.` | Choose a directory. |
+| `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.` | Stop the server and retry. |
+| `Could not reach the server using ${folder} at ${key.url}. Check that it is running, or stop it and run openstudio backup again.` | Check the server or stop it and retry. |
+| `The server using ${folder} runs on another host (${host}). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data` | A running accounts container backs up with `docker compose exec openstudio bun /app/main.js backup /data`. In other modes, stop the container first and use a one-off container; see [Docker](/docs/self-hosting/docker/). |
+| `A backup is already running. Wait for it to finish.` | Wait and retry. |
+| `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.` | Check the destination and its permissions. |
+| `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.` | Free space or choose another disk. |
+| `Restore into a new or empty folder. ${folder} already has files.` | Choose a new or empty folder. |
+| `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.` | Choose a completed snapshot containing `backup.json`. |
+| `This backup was made by a newer OpenStudio. Update this install, then restore it.` | Update the install and retry. |
+| `Choose a restore folder outside the snapshot.` | Choose a destination outside the snapshot. |
+
 ## Static build
 
 | Symptom | Cause | Fix |

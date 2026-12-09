@@ -10,6 +10,10 @@ import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
 import type { EditorNotice as EditorNoticeState } from './state/state';
 
+/** Shared appearance for notice actions that open another page. */
+const NOTICE_LINK_CLASS =
+  'type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring';
+
 function DownloadProject(): JSX.Element {
   const { downloadProject, primaryAction } = useEditor();
   return (
@@ -50,12 +54,7 @@ function StorageFullNotice(): JSX.Element {
         <>
           <DownloadProject />
           <Button onPress={retrySave}>Try saving again</Button>
-          <a
-            href="#/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring"
-          >
+          <a href="#/" target="_blank" rel="noopener noreferrer" className={NOTICE_LINK_CLASS}>
             Open library
           </a>
         </>
@@ -76,11 +75,13 @@ function StorageFullNotice(): JSX.Element {
 
 function ConflictNotice(): JSX.Element {
   const { location } = useChartStore();
-  const { resolveConflict } = useEditor();
+  const { resolveConflict, state } = useEditor();
   return (
     <Notice
       tone="danger"
-      title={storeWords(location).conflict}
+      title={
+        state.notice?.source === 'conflict' ? state.notice.message : storeWords(location).conflict
+      }
       actions={
         <>
           <Button onPress={() => resolveConflict('reload')}>Load the newer version</Button>
@@ -156,7 +157,9 @@ export function EditorNotice(): JSX.Element {
   const { state } = useEditor();
   const { notice } = state;
   const { location } = useChartStore();
-  const stopped = storeWords(location).stopped;
+  const words = storeWords(location);
+  const signedOut = state.signedOut && 'signedOut' in words ? words.signedOut : undefined;
+  const stopped = signedOut ?? words.stopped;
   const serial = useNoticeSerial(notice);
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
@@ -172,7 +175,17 @@ export function EditorNotice(): JSX.Element {
       {(state.storeStopped || showsStorageFull || showsConflict || otherNotice) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
-            <Notice tone="warning" title={stopped.title}>
+            <Notice
+              tone="warning"
+              title={stopped.title}
+              actions={
+                signedOut && (
+                  <a href="/sign-in" target="_blank" rel="noopener" className={NOTICE_LINK_CLASS}>
+                    {signedOut.action}
+                  </a>
+                )
+              }
+            >
               {stopped.body}
             </Notice>
           )}

@@ -218,3 +218,19 @@ it.each([
     },
   ]);
 });
+
+it('an editor on a chart put names its event and still replaces the assistant sidecar', async () => {
+  const { store, meta, path } = await fixture();
+  const next = { sendRows: false, transcript: { entries: [] } };
+  const editor = { id: 'bea', name: 'Bea' };
+  const events: unknown[] = [];
+  onTestFinished(store.subscribe((event) => events.push(event)));
+  const saved = await store.put({ ...chartFixture(), assistant: next }, { editor });
+  expect(await store.get(meta.id)).toEqual({
+    meta: saved,
+    body: JSON.stringify(JSON.parse(chartFixture().body), null, 2),
+    assistant: next,
+  });
+  expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual(next);
+  expect(events).toEqual([{ id: meta.id, revision: saved.revision, editor }]);
+});

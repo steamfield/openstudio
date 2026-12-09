@@ -3,7 +3,7 @@
 ## Modules
 
 - `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."), opens the file store (which creates the folder layout and seeds the sample chart on first run), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM close the chart watcher and events streams, stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
-- `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**`.
+- `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts`, `file-store/**` and `theme-store/**`.
 - `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
 
@@ -81,6 +81,45 @@ sentence. Full stores return 507; project limits return 413 with the core senten
 Unexpected failures return the fixed 500 sentence and log their class and stack once.
 
 
+## Theme operations
+
+These accounts-mode paths start with `/_studio/v1` and require a signed-in browser.
+Every member may edit themes and the workspace default. Mutations require the
+session's `X-OpenStudio-Token` CSRF value and matching Origin.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /themes` | 200 | `{ themes: [{ meta, body }] }` |
+| `GET /themes/:id` | 200 | `{ meta, body }` |
+| `PUT /themes/:id` | 200 | Stored theme metadata; accepts `{ body, updatedAt }` |
+| `DELETE /themes/:id` | 204 | Empty |
+| `GET /theme-default` | 200 | `{ id }`, with null when unset |
+| `PUT /theme-default` | 204 | Empty; accepts `{ id }`, including null |
+| `POST /theme-assets` | 200 | `{ id }`, the bytes' SHA-256 hash |
+| `GET /theme-assets/:id` | 200 | `application/octet-stream` bytes |
+
+Theme PUT accepts `If-None-Match: *` for creation or `If-Match: "<revision>"`
+for an existing revision. Omitting both permits an unconditional overwrite.
+DELETE accepts an optional quoted `If-Match` revision; `If-None-Match` on DELETE
+returns 400. Malformed or conflicting preconditions also return 400 with field
+issues naming the invalid header. Stale themes always return 412 with `current` metadata
+or null. Built-in themes cannot be changed (409); invalid theme bodies return 422.
+Invalid theme ids return 404 before store access. Theme PUT limits the decoded
+`body` string to 2 MiB (2,097,152 bytes) of UTF-8 text; larger bodies return 413
+with "This theme is over 2 MB. Choose a theme of 2 MB or less."
+The JSON request envelope is also subject to the app's 20 MB project request limit.
+
+`PUT /theme-default` stores any well-formed id without checking that the theme
+exists. Send null to clear it.
+
+Asset uploads accept any nonempty bytes up to 2 MiB; the editor checks font format.
+The upload route limits bytes before reading the whole body. Larger uploads return
+413 with "This font is over 2 MB. Choose a file of 2 MB or less.", including
+requests larger than the app's project limit.
+Missing assets and invalid hashes return 404 with `assetIds`. Downloads use
+`Cache-Control: private, max-age=31536000, immutable`. All refusals use the shared
+error envelope and typed library mappings.
+
 ## Chart events and watching
 
 `GET /_studio/v1/events` streams `text/event-stream` when the store implements
@@ -128,3 +167,68 @@ one corrective stderr line and exit 1. Watcher and refresh failures use that sam
 confirmation; a transient folder rename can recover. Network
 drives and Docker bind mounts can miss
 notifications; conditional PUT still forces a hash check to refuse stale writes.
+
+## Assistant
+
+Accounts mode serves these routes under `/_studio/v1`. Every route requires a
+signed-in member. Routes under `/admin` require an administrator; mutations also
+require the page's CSRF value.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /assistant` | 200 | `AssistantConfig` |
+| `POST /assistant/turn` | 200 | SSE `TurnFrame` data and heartbeat comments |
+| `GET /me/assistant-usage` | 200 | `AssistantUsage` |
+| `GET /admin/assistant` | 200 | `AssistantSettings` |
+| `PUT /admin/assistant` | 200 | `AssistantSettings` |
+| `PUT /admin/assistant/keys/{provider}` | 200 | `ProviderKeyInfo` |
+| `DELETE /admin/assistant/keys/{provider}` | 204 | Empty |
+| `GET /admin/assistant/catalog/{provider}` | 200 | `CatalogModel[]` |
+| `PUT /admin/assistant/models` | 200 | `AllowedModel[]` |
+| `PUT /admin/assistant/limits/{memberId}` | 200 | `{ memberId, weeklyUsd }` |
+| `DELETE /admin/assistant/limits/{memberId}` | 204 | Empty |
+| `GET /admin/assistant/usage[?week=<ms>]` | 200 | `WorkspaceAssistantUsage` |
+
+The turn route validates JSON inputs and caps the body at 4 MiB and `maxTokens` at
+4096. Authentication and CSRF checks run first (401 and 403). Each member may have
+two turns in flight; a third receives 429 `too_many_turns` with "You have two answers
+running. Wait for one to finish." A slot is released on completion, disconnect,
+provider error or a failed admission check.
+
+Before contacting a provider, admission checks run in this order: assistant policy
+(409 `assistant_off`), allowlisted provider/model (400 `model_not_allowed`), matching
+message providers (400 `bad_request`), a stored organization key (409
+`assistant_off`), the member's Monday-based weekly allowance (429 `over_limit`), and
+key decryption (503 `key_unreadable`). Invalid inputs return 400, a body over 4 MiB
+returns 413, and non-JSON content returns 415. Refusals use JSON error envelopes.
+
+An admitted request streams `TurnFrame` data with an immediate `: ping` comment
+and another every 15 seconds. Provider `auth` and `credit` failures become
+`organization` error frames that ask an admin to check the server key or account.
+Other provider failures retain their kind. Every occurrence of the plaintext key
+in provider error text is replaced with `••••`; empty text or text longer than
+300 characters becomes `<Label> returned an error. Try again.` Unexpected failures
+send a fixed `network` error and log diagnostic classes and stack frames without
+error messages, request bodies or credentials.
+
+After 120 seconds without a provider event, the server aborts upstream and ends
+with an `overloaded` frame: `<Label> stopped answering. Try again in a minute.`
+Heartbeats do not reset that deadline; provider events do.
+
+Usage events are priced from the model allowlist and recorded when received,
+before forwarding. Disconnects abort the provider request and stop downstream
+writes. A stopped or stalled turn keeps any real usage already received. If none
+arrived, it records an estimate: input tokens are the serialized `TurnRequest`
+JSON character length divided by four, rounded up; output tokens are streamed
+text and serialized tool-argument characters divided by four, rounded up. The
+estimate uses the same allowlist prices and daily row shape as real usage. A turn
+already admitted may finish over its weekly limit, including two admitted
+concurrent turns.
+
+Member reports cover the current UTC week. The admin report's optional `week`
+query is an epoch-millisecond timestamp for Monday at 00:00 UTC; it defaults to
+the current Monday. Invalid numbers or negative timestamps return 400, and a
+non-Monday boundary returns 400 `invalid_input` with issue path `week` and "Choose
+a week starting Monday 00:00 UTC." Reports include current members with zero
+spend and former members with spend in that week, ordered by spend descending,
+then name and member id.

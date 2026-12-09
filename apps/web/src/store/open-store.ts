@@ -104,7 +104,10 @@ export async function openStore(
       }),
       token,
       unavailableReason: null,
-      location: { kind: 'folder', path: tag.folder },
+      location:
+        tag.mode === 'accounts'
+          ? { kind: 'server', host: tag.folder }
+          : { kind: 'folder', path: tag.folder },
     };
   }
   let unavailableReason = UNAVAILABLE;

@@ -1,6 +1,7 @@
 /** Binds the open chart's assistant session to React through `useSyncExternalStore`. */
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useChartStore } from '../app/StoreProvider';
 import type { CommandDeps } from '../editor/commands/commands';
 import { useEditor } from '../editor/EditorProvider';
 import {
@@ -8,14 +9,16 @@ import {
   type AssistantView,
   createAssistantSession,
 } from './assistant-session';
+import { createOrganizationTransport } from './organization';
 
 /**
- * Provides one assistant session per open chart, restoring any kept key on mount
- * and disposing the session when the panel closes or another chart opens.
- * @throws {Error} Outside an `EditorProvider`.
+ * Provides one session per open chart, restoring a connection on mount and workspace
+ * policy on reopen, and disposing it when the mounted panel or chart leaves.
+ * @throws {Error} Outside an `EditorProvider` or `StoreProvider`.
  */
-export function useAssistant(): { view: AssistantView; session: AssistantSession } {
+export function useAssistant(isOpen = true): { view: AssistantView; session: AssistantSession } {
   const editor = useEditor();
+  const store = useChartStore();
   const latestEditor = useRef(editor);
   latestEditor.current = editor;
 
@@ -33,6 +36,16 @@ export function useAssistant(): { view: AssistantView; session: AssistantSession
       },
     };
     return createAssistantSession({
+      ...(store.location.kind === 'server' && store.token
+        ? {
+            organization: {
+              host: store.location.host,
+              transport: createOrganizationTransport(store.token, (input, init) =>
+                globalThis.fetch(input, init),
+              ),
+            },
+          }
+        : {}),
       commands,
       record: editor.state.assistant,
       saveRecord(record) {
@@ -48,6 +61,14 @@ export function useAssistant(): { view: AssistantView; session: AssistantSession
   useEffect(() => {
     void session.restore();
   }, [session]);
+
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    const reopened = isOpen && !wasOpen.current;
+    wasOpen.current = isOpen;
+    if (reopened && store.location.kind === 'server' && !session.view().running)
+      void session.restore();
+  }, [isOpen, session, store.location.kind]);
 
   useLayoutEffect(() => () => session.dispose(), [session]);
 

@@ -1,6 +1,7 @@
 /** Runs the library's Back up all download and Import projects upload and words their notices. */
 
 import type { StoreLocation } from '@openstudio/library/location';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
@@ -15,7 +16,6 @@ import {
   type ImportProjectFile,
   importProjectFiles,
 } from '../charts/import-projects';
-import type { ThemeStore } from '../store/theme-types';
 import { restoreThemeEntries, themeBackupEntries } from '../themes/theme-backup';
 import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
@@ -79,6 +79,7 @@ async function importSelectedFiles(
     restored.imported.length,
     restored.copied,
     restored.identical,
+    location,
   );
 }
 

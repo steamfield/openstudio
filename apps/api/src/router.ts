@@ -5,9 +5,23 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { RequestIdVariables } from 'hono/request-id';
+import type { SignedIn } from './accounts/sessions';
+import type { Member } from './accounts/types';
 import { BadRequestError, type Issue } from './errors';
 
-export type AppEnv = { Variables: RequestIdVariables; Bindings: { remoteAddress?: string } };
+/**
+ * Request variables include the signed-in member and browser session, or null outside accounts
+ * mode. The session check start time lets event registration detect concurrent revocations.
+ */
+export type AppEnv = {
+  Variables: RequestIdVariables & {
+    backupKey: boolean;
+    member: Member | null;
+    session: SignedIn | null;
+    sessionStartedAt: number;
+  };
+  Bindings: { remoteAddress?: string };
+};
 
 /**
  * Every router comes from here. The validation hook lives on each OpenAPIHono instance, not on the

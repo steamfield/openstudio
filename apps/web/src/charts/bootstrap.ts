@@ -4,9 +4,12 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { newChartMeta } from '@openstudio/library/chart-record';
 import { StaleWriteError } from '@openstudio/library/errors';
+import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
+import { served } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
+import { readDocumentServerTag } from '../store/server-tag';
 import {
   LEGACY_DRAFT_ID,
   type LegacyStorage,
@@ -23,6 +26,7 @@ const SAMPLE_ID = 'revenue-sample';
 export interface BootstrapDeps {
   openStore?: typeof openStore;
   openThemeStore?: typeof openThemeStore;
+  createHttpThemeStore?: typeof createHttpThemeStore;
   onVersionChange?(): void;
   onFolderChange?(): void;
   storage?: LegacyStorage;
@@ -97,11 +101,24 @@ async function prepareLibrary(
  */
 export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
   const options = { onVersionChange: deps.onVersionChange, onFolderChange: deps.onFolderChange };
-  const [opened, themes] = await Promise.all([
-    (deps.openStore ?? openStore)(undefined, options),
-    (deps.openThemeStore ?? openThemeStore)(undefined, options),
-  ]);
-  if (opened.location.kind === 'folder') return { ...opened, ...themes, migrationProblem: null };
+  const openingCharts = (deps.openStore ?? openStore)(undefined, options);
+  const [opened, browserThemes] = readDocumentServerTag().present
+    ? [await openingCharts, null]
+    : await Promise.all([
+        openingCharts,
+        (deps.openThemeStore ?? openThemeStore)(undefined, options),
+      ]);
+  const themes =
+    opened.location.kind === 'server' && opened.token
+      ? {
+          themes: (deps.createHttpThemeStore ?? createHttpThemeStore)(globalThis.location.origin, {
+            fetch: globalThis.fetch.bind(globalThis),
+            token: opened.token,
+          }),
+          themesUnavailableReason: null,
+        }
+      : (browserThemes ?? (await (deps.openThemeStore ?? openThemeStore)(undefined, options)));
+  if (served(opened.location)) return { ...opened, ...themes, migrationProblem: null };
   const now = deps.now?.() ?? Date.now();
   const storage = startupStorage(deps.storage);
   const temporary = opened.unavailableReason !== null;
