@@ -96,9 +96,11 @@ export function readColorScaleInput(input: unknown): ColorScaleModel {
     return { mode, ...centered };
   }
   const method = readOneOf(input, 'method', ['equal', 'quantile', 'custom']);
+  // Equal ranges and custom steps are threshold breaks, which OpenChart draws without a midpoint.
+  if (method !== 'quantile')
+    refusePresent(input, 'midpoint', 'continuous scales and equal-count steps');
   if (method === 'custom') {
     refusePresent(input, 'classes', 'equal and quantile steps');
-    refusePresent(input, 'midpoint', 'continuous scales and equal and quantile steps');
     return { mode, method, breaks: readBreaks(input) };
   }
   refusePresent(input, 'breaks', 'custom steps');

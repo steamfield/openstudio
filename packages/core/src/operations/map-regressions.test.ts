@@ -155,7 +155,7 @@ describe('map operation refusals', () => {
       badInput('“breaks” must list at least two numbers.'),
     );
     expect(scale({ mode: 'stepped', method: 'custom', breaks: [3, 4], midpoint: 3 })).toEqual(
-      badInput('“midpoint” applies only to continuous scales and equal and quantile steps.'),
+      badInput('“midpoint” applies only to continuous scales and equal-count steps.'),
     );
     expect(scale({ mode: 'continuous', classes: 5 })).toEqual(
       badInput('“classes” applies only to stepped scales.'),

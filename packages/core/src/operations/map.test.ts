@@ -411,6 +411,101 @@ describe('map.setMeasure on a keyed map', () => {
   });
 });
 
+describe('map.setMeasure to another column keeps the kind of color scale', () => {
+  /** States with a second number column, Households, running 10 to 60, and a text column. */
+  const rows = STATE_ROWS.map((row, position) => ({
+    ...row,
+    Households: (position + 1) * 10,
+    Trend: position % 2 === 0 ? 'up' : 'down',
+  }));
+
+  function scaled(input: Record<string, unknown>, scheme = 'blue') {
+    return applied(choroplethProject({ rows, scale: { scheme } }), 'map.setColorScale', input)
+      .project;
+  }
+
+  function measured(project: StudioProject, field: string) {
+    const result = applied(project, 'map.setMeasure', { field });
+    expect(result.label).toBe(`Set the map measure to ${field}`);
+    return result.project;
+  }
+
+  /** The project's spec with `color` as its color channel, everything else as it was. */
+  function withColor(project: StudioProject, color: Record<string, unknown>) {
+    const map = mapOf(project.spec) as GeoMapSpec;
+    return { ...map, encoding: { ...map.encoding, color } };
+  }
+
+  it('keeps a continuous scale and its palette', () => {
+    const before = scaled({ mode: 'continuous' });
+    expect(measured(before, 'Households').spec).toEqual(
+      withColor(before, {
+        field: 'Households',
+        type: 'quantitative',
+        scale: { scheme: 'blue', type: 'linear' },
+      }),
+    );
+  });
+
+  it('cuts equal ranges again from the new column, with the same number of steps', () => {
+    const before = scaled({ mode: 'stepped', method: 'equal', classes: 4 });
+    const { range } = splitRange(scaleOf(before));
+    expect(measured(before, 'Households').spec).toEqual(
+      withColor(before, {
+        field: 'Households',
+        type: 'quantitative',
+        scale: { scheme: 'blue', type: 'threshold', domain: [22.5, 35, 47.5], range },
+      }),
+    );
+  });
+
+  it('keeps equal counts and their number, and clears the midpoint', () => {
+    const before = scaled(
+      { mode: 'stepped', method: 'quantile', classes: 3, midpoint: 4 },
+      'redBlue',
+    );
+    const { range } = splitRange(scaleOf(before));
+    expect(measured(before, 'Households').spec).toEqual(
+      withColor(before, {
+        field: 'Households',
+        type: 'quantitative',
+        scale: { scheme: 'redBlue', type: 'quantile', range },
+      }),
+    );
+  });
+
+  it('turns custom breaks into equal counts with as many steps', () => {
+    const before = scaled({ mode: 'stepped', method: 'custom', breaks: [3, 4, 5] });
+    const { range } = splitRange(scaleOf(before));
+    expect(measured(before, 'Households').spec).toEqual(
+      withColor(before, {
+        field: 'Households',
+        type: 'quantitative',
+        scale: { scheme: 'blue', type: 'quantile', range },
+      }),
+    );
+  });
+
+  it('colors a text column by category, and back to numbers starts continuous', () => {
+    const before = scaled({ mode: 'stepped', method: 'quantile', classes: 5 });
+    const text = measured(before, 'Trend');
+    expect(text.spec).toEqual(withColor(before, { field: 'Trend', type: 'nominal' }));
+
+    expect(measured(text, 'Rate').spec).toEqual(
+      withColor(before, { field: 'Rate', type: 'quantitative', scale: { type: 'linear' } }),
+    );
+  });
+
+  it('leaves the scale alone when the measure does not change', () => {
+    const before = scaled({ mode: 'stepped', method: 'custom', breaks: [3, 4, 5] });
+    expect(run(before, 'map.setMeasure', { field: 'Rate' })).toEqual({
+      ok: true,
+      project: before,
+      label: 'Set the map measure to Rate',
+    });
+  });
+});
+
 describe('map.setColorScale', () => {
   const blue = { scheme: 'blue' };
 
@@ -430,16 +525,33 @@ describe('map.setColorScale', () => {
     expect(result.project.spec.data).toEqual(before.spec.data);
   });
 
-  it('colors in equal steps with one color per class', () => {
+  it('colors in equal ranges cut at breaks between the lowest and highest value, one color per class', () => {
     const result = applied(choroplethProject({ scale: blue }), 'map.setColorScale', {
       mode: 'stepped',
       method: 'equal',
       classes: 4,
     });
 
+    expect(result.label).toBe('Color the map in 4 steps with equal ranges');
     const { rest, range } = splitRange(scaleOf(result.project));
-    expect(rest).toEqual({ type: 'quantize', scheme: 'blue' });
+    // Rate runs from 2.9 to 6.1 over the rows the map draws, so each range is 0.8 wide.
+    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.7, 4.5, 5.3] });
     expect(range).toHaveLength(4);
+  });
+
+  it('refuses a midpoint on equal ranges, which are breaks OpenChart draws without one', () => {
+    expect(
+      run(choroplethProject({ scale: { scheme: 'redBlue' } }), 'map.setColorScale', {
+        mode: 'stepped',
+        method: 'equal',
+        classes: 4,
+        midpoint: 4,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“midpoint” applies only to continuous scales and equal-count steps.',
+    });
   });
 
   it('colors in steps between custom breaks, and a later equal scale drops them', () => {
@@ -459,7 +571,16 @@ describe('map.setColorScale', () => {
       method: 'equal',
       classes: 3,
     });
-    expect(splitRange(scaleOf(equal.project)).rest).toEqual({ type: 'quantize', scheme: 'blue' });
+    expect(splitRange(scaleOf(equal.project)).rest).toEqual({
+      type: 'threshold',
+      scheme: 'blue',
+      domain: [3.96666666667, 5.03333333333],
+    });
+    expect(readColorScale(mapOf(equal.project.spec) as GeoMapSpec)).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 3,
+    });
   });
 
   it('goes back to a continuous gradient without the classes of the stepped scale before it', () => {

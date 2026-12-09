@@ -6,13 +6,19 @@
  * A stepped scale keeps its class count as the length of `scale.range`, one color per class drawn
  * from the palette, with `scheme` kept beside it so the palette still names itself. OpenChart uses
  * an explicit range over the scheme, so a palette change must write the range again.
+ *
+ * Equal ranges are written as a `threshold` scale over breaks core computes from the rows the map
+ * draws (`equal-ranges.ts`), so the map draws exactly the classes asked for.
  */
 import { type GeoMapSpec, resolveSchemeName, resolveTheme } from '@opendata-ai/openchart-core';
+import { areEqualRangeBreaks, equalRangeBreaks, measureValues } from './equal-ranges';
 
 /**
- * How a map's numeric measure maps to color. Continuous is a linear gradient; stepped equal uses
- * OpenChart's `quantize`, quantile its `quantile`, and custom its `threshold` with `breaks` as
- * the domain. `midpoint` sets the diverging palette's center (`domainMid`).
+ * How a map's numeric measure maps to color. Continuous is a linear gradient; stepped equal is a
+ * `threshold` scale at equal-range breaks over the map's values, quantile OpenChart's `quantile`,
+ * and custom a `threshold` with `breaks` as the domain. `midpoint` sets the diverging palette's
+ * center (`domainMid`) of a continuous scale or equal counts; OpenChart draws threshold breaks
+ * without one.
  */
 export type ColorScaleModel =
   | { mode: 'continuous'; midpoint?: number }
@@ -40,16 +46,21 @@ const CONTINUOUS_TYPES: readonly unknown[] = ['linear', 'log', 'sqrt', 'pow'];
 
 /**
  * The model behind `map`'s color scale, or undefined when the measure is text (no numeric scale).
- * It reads what OpenChart draws: a scale with no type, or a type the engine ignores on a map, is
- * classed in equal ranges, like `quantize`.
+ * It reads what OpenChart draws: threshold breaks that cut the map's current values into equal
+ * ranges read as equal ranges, and any other breaks as custom; a scale with no type, or a type the
+ * engine ignores on a map, is classed by OpenChart in rounded equal ranges, like `quantize`.
  */
 export function readColorScale(map: GeoMapSpec): ColorScaleModel | undefined {
   const color = map.encoding.color;
   if (color?.type !== 'quantitative') return undefined;
   const scale: ColorScale = color.scale ?? {};
   if (CONTINUOUS_TYPES.includes(scale.type)) return { mode: 'continuous', ...midpointOf(scale) };
-  if (scale.type === 'threshold')
-    return { mode: 'stepped', method: 'custom', breaks: numbersOf(scale.domain) };
+  if (scale.type === 'threshold') {
+    const breaks = numbersOf(scale.domain);
+    if (areEqualRangeBreaks(measureValues(map), breaks))
+      return { mode: 'stepped', method: 'equal', classes: breaks.length + 1 };
+    return { mode: 'stepped', method: 'custom', breaks };
+  }
   return {
     mode: 'stepped',
     method: scale.type === 'quantile' ? 'quantile' : 'equal',
@@ -125,11 +136,16 @@ function scaleFor(map: GeoMapSpec, kept: ColorScale, model: ColorScaleModel): Co
       domain: model.breaks,
       range: classColors(stops(), model.breaks.length + 1),
     };
+  const breaks =
+    model.method === 'equal' ? equalRangeBreaks(measureValues(map), model.classes) : [];
+  // Values with no spread have no ranges to cut; OpenChart's quantize draws them in one class.
+  const type = model.method === 'quantile' ? 'quantile' : breaks.length ? 'threshold' : 'quantize';
   return {
     ...kept,
-    type: model.method === 'equal' ? 'quantize' : 'quantile',
+    type,
     range: classColors(stops(), model.classes),
-    ...domainMidOf(model.midpoint),
+    // OpenChart refuses a midpoint beside threshold breaks; map.setColorScale refuses one there.
+    ...(type === 'threshold' ? { domain: breaks } : domainMidOf(model.midpoint)),
   };
 }
 
@@ -139,12 +155,68 @@ function domainMidOf(midpoint: number | undefined): { domainMid?: number } {
 
 /**
  * `map` with `encoding.color.scale` written from `model`, keeping the palette and any scale
- * setting the model does not own. Never mutates `map`. Assumes a numeric measure and a model
- * `map.setColorScale` has already checked.
+ * setting the model does not own. Equal ranges are cut from `map.data`, the rows the map draws.
+ * Never mutates `map`. Assumes a numeric measure and a model `map.setColorScale` has already
+ * checked.
  */
 export function writeColorScale(map: GeoMapSpec, model: ColorScaleModel): GeoMapSpec {
   const color: ColorChannel | undefined = map.encoding.color;
   if (!color) return map;
   const scale = scaleFor(map, unmodeledSettings(color.scale), model);
+  return withScale(map, color, scale);
+}
+
+function withScale(map: GeoMapSpec, color: ColorChannel, scale: ColorScale): GeoMapSpec {
   return { ...map, encoding: { ...map.encoding, color: { ...color, scale } } };
+}
+
+/** The most classes `map.setColorScale` accepts, so custom breaks carry over as at most nine. */
+const MAX_CARRIED_CLASSES = 9;
+
+/** Scale types OpenChart classes a map's colors with, each class taking one color of the range. */
+const CLASSED_TYPES: readonly unknown[] = ['quantize', 'quantile', 'threshold'];
+
+/**
+ * `map` in the palette `scheme` (the theme's default when undefined) with its classing unchanged:
+ * a classed scale's colors are drawn again from the new palette, one per class it had; a scale
+ * OpenChart classes on its own (no type) keeps no range, so it keeps the engine's classes; an
+ * authored range on a continuous scale gives way to the palette. Never mutates `map`.
+ */
+export function recolorColorScale(map: GeoMapSpec, scheme: string | undefined): GeoMapSpec {
+  const color: ColorChannel | undefined = map.encoding.color;
+  if (!color) return map;
+  const { range, scheme: _scheme, ...rest } = color.scale ?? {};
+  const named = scheme === undefined ? {} : { scheme };
+  const classes = CLASSED_TYPES.includes(rest.type) ? range?.length : undefined;
+  const recolored = classes ? { range: classColors(paletteStops(map, scheme), classes) } : {};
+  return withScale(map, color, { ...rest, ...named, ...recolored });
+}
+
+/**
+ * The scale `after` (a map just switched to a new numeric measure, its channel freshly made)
+ * takes from `before`: the same kind and palette, without what belongs to the old column's values.
+ * Continuous stays continuous; equal ranges are cut again from the new values; equal counts keep
+ * their count; custom breaks become equal counts with as many steps; a midpoint is cleared. A map
+ * that was colored by text starts continuous, like a new choropleth. `after` comes back as is when
+ * its measure is not numeric.
+ */
+export function carryColorScale(before: GeoMapSpec, after: GeoMapSpec): GeoMapSpec {
+  const color: ColorChannel | undefined = after.encoding.color;
+  if (color?.type !== 'quantitative') return after;
+  const previous = readColorScale(before);
+  const kept = previous ? unmodeledSettings(before.encoding.color?.scale) : {};
+  const carried = withScale(after, color, kept);
+  if (previous === undefined || previous.mode === 'continuous')
+    return writeColorScale(carried, { mode: 'continuous' });
+  if (previous.method === 'custom')
+    return writeColorScale(carried, {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: Math.min(previous.breaks.length + 1, MAX_CARRIED_CLASSES),
+    });
+  return writeColorScale(carried, {
+    mode: 'stepped',
+    method: previous.method,
+    classes: previous.classes,
+  });
 }

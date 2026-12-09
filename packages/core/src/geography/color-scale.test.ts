@@ -3,7 +3,12 @@ import { compileGeoMap, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { choroplethProject } from '../../test/fixtures/map-geographies';
 import { mapOf } from '../spec-kind';
-import { type ColorScaleModel, readColorScale, writeColorScale } from './color-scale';
+import {
+  type ColorScaleModel,
+  readColorScale,
+  recolorColorScale,
+  writeColorScale,
+} from './color-scale';
 
 /** The attached choropleth the model is written onto, colored by `Rate` in the named palette. */
 function rateMap(scheme: string): GeoMapSpec {
@@ -36,9 +41,9 @@ const MODELS: { name: string; scheme: string; model: ColorScaleModel }[] = [
     model: { mode: 'stepped', method: 'quantile', classes: 7 },
   },
   {
-    name: 'equal steps with a midpoint',
+    name: 'quantile steps with a midpoint',
     scheme: 'brownTeal',
-    model: { mode: 'stepped', method: 'equal', classes: 6, midpoint: 4 },
+    model: { mode: 'stepped', method: 'quantile', classes: 6, midpoint: 4 },
   },
   {
     name: 'custom breaks',
@@ -60,14 +65,23 @@ describe('writeColorScale', () => {
     expect(scaleOf(map)).toEqual({ type: 'linear', scheme: 'blue' });
   });
 
-  it('writes equal steps as a quantize scale with one color per class', () => {
+  it('writes equal steps as threshold breaks cutting the values 2.9 to 6.1 into equal ranges', () => {
     const { rest, range } = splitRange(
       writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'equal', classes: 5 }),
     );
 
-    expect(rest).toEqual({ type: 'quantize', scheme: 'blue' });
+    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.54, 4.18, 4.82, 5.46] });
     expect(range).toHaveLength(5);
     expect(range?.every((color) => typeof color === 'string')).toBe(true);
+  });
+
+  it('writes equal steps over values with no spread as one quantize class, having no ranges to cut', () => {
+    const map = rateMap('blue');
+    const flat = { ...map, data: map.data.map((row) => ({ ...row, Rate: 4 })) };
+
+    expect(
+      splitRange(writeColorScale(flat, { mode: 'stepped', method: 'equal', classes: 4 })).rest,
+    ).toEqual({ type: 'quantize', scheme: 'blue' });
   });
 
   it('writes quantile steps as a quantile scale with one color per class', () => {
@@ -138,7 +152,7 @@ describe('writeColorScale', () => {
     });
     expect(
       splitRange(writeColorScale(stepped, { mode: 'stepped', method: 'equal', classes: 3 })).rest,
-    ).toEqual({ type: 'quantize', scheme: 'redBlue' });
+    ).toEqual({ type: 'threshold', scheme: 'redBlue', domain: [3.96666666667, 5.03333333333] });
   });
 
   it('changes only the color scale and never the map it is given', () => {
@@ -218,6 +232,108 @@ describe('readColorScale', () => {
   });
 });
 
+describe('equal ranges', () => {
+  const widths = { width: 640, height: 360 };
+
+  /** The classes the compiled map's legend draws and the break under each class edge. */
+  function drawn(map: GeoMapSpec) {
+    const legend = compileGeoMap(map, widths).continuousLegend;
+    return { classes: legend?.bins.length, breaks: legend?.ticks.map(({ value }) => value) };
+  }
+
+  it.each([4, 7, 9])('draws exactly %i classes, where quantize rounds them to fewer', (classes) => {
+    const map = writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'equal', classes });
+    const breaks = map.encoding.color?.scale?.domain;
+
+    expect(drawn(map)).toEqual({ classes, breaks });
+    expect(breaks).toHaveLength(classes - 1);
+  });
+
+  it('reads as custom breaks once the rows change under them, and as equal ranges before', () => {
+    const map = writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'equal', classes: 4 });
+    expect(readColorScale(map)).toEqual({ mode: 'stepped', method: 'equal', classes: 4 });
+
+    const changed = { ...map, data: [...map.data, { State: 'Ohio', Rate: 9 }] };
+    expect(readColorScale(changed)).toEqual({
+      mode: 'stepped',
+      method: 'custom',
+      breaks: [3.7, 4.5, 5.3],
+    });
+  });
+
+  it('reads breaks a millionth of the span off the equal ones as equal ranges, and further off as custom', () => {
+    const scale = (domain: number[]) =>
+      writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'custom', breaks: domain });
+
+    expect(readColorScale(scale([3.700003, 4.5, 5.3]))).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 4,
+    });
+    expect(readColorScale(scale([3.700004, 4.5, 5.3]))).toEqual({
+      mode: 'stepped',
+      method: 'custom',
+      breaks: [3.700004, 4.5, 5.3],
+    });
+  });
+});
+
+describe('recolorColorScale', () => {
+  /** Each region's class in the compiled map, by feature id. */
+  function classesOf(map: GeoMapSpec) {
+    return compileGeoMap(map, { width: 640, height: 360 }).features.map(
+      ({ id, binIndex }) => `${id}:${binIndex}`,
+    );
+  }
+
+  it('keeps every class and break of each stepped scale and redraws its colors', () => {
+    for (const model of MODELS.map(({ model }) => model).filter(({ mode }) => mode === 'stepped')) {
+      const scheme = 'midpoint' in model ? 'brownTeal' : 'green';
+      const before = writeColorScale(rateMap('midpoint' in model ? 'redBlue' : 'blue'), model);
+      const after = recolorColorScale(before, scheme);
+      const { range: beforeRange, ...beforeRest } = scaleOf(before) ?? {};
+      const { range: afterRange, ...afterRest } = scaleOf(after) ?? {};
+
+      expect(afterRest).toEqual({ ...beforeRest, scheme });
+      expect(afterRange).toHaveLength(beforeRange?.length ?? 0);
+      expect(afterRange).not.toEqual(beforeRange);
+      expect(classesOf(after)).toEqual(classesOf(before));
+    }
+  });
+});
+
+describe('recolorColorScale on a scale OpenChart classes itself', () => {
+  it('keeps a scale with no type without a range, so every region keeps its class', () => {
+    const map = rateMap('blue');
+    const color = map.encoding.color;
+    if (!color) throw new Error('Expected a color channel.');
+    const legacy = {
+      ...map,
+      encoding: { ...map.encoding, color: { field: 'Rate', type: 'quantitative' as const } },
+    };
+    const classes = (spec: GeoMapSpec) =>
+      compileGeoMap(spec, { width: 640, height: 360 }).features.map(({ id, binIndex, fill }) => ({
+        id,
+        binIndex,
+        fill,
+      }));
+
+    const recolored = recolorColorScale(legacy, 'green');
+
+    expect(recolored.encoding.color).toEqual({
+      field: 'Rate',
+      type: 'quantitative',
+      scale: { scheme: 'green' },
+    });
+    expect(classes(recolored).map(({ id, binIndex }) => ({ id, binIndex }))).toEqual(
+      classes(legacy).map(({ id, binIndex }) => ({ id, binIndex })),
+    );
+    expect(classes(recolored).map(({ fill }) => fill)).not.toEqual(
+      classes(legacy).map(({ fill }) => fill),
+    );
+  });
+});
+
 describe('a written color scale', () => {
   const widths = { width: 640, height: 360 };
 
@@ -240,10 +356,8 @@ describe('a written color scale', () => {
     const binned = (model: ColorScaleModel) =>
       compileGeoMap(writeColorScale(rateMap('blue'), model), widths).continuousLegend;
 
-    // Equal steps round their breaks, so the engine decides how many swatches that makes.
     const equal = binned({ mode: 'stepped', method: 'equal', classes: 4 });
-    expect(equal?.mode).toBe('binned');
-    expect(equal?.bins.length).toBeGreaterThan(1);
+    expect([equal?.mode, equal?.bins.length]).toEqual(['binned', 4]);
     const quantile = binned({ mode: 'stepped', method: 'quantile', classes: 3 });
     expect([quantile?.mode, quantile?.bins.length]).toEqual(['binned', 3]);
     const custom = binned({ mode: 'stepped', method: 'custom', breaks: [3, 4, 5.5] });
