@@ -35,7 +35,7 @@ const DRAWS: Readonly<Record<GalleryTypeId, string>> = {
   point: 'A point per row at its x and y values',
   table: 'The rows as a table',
   choropleth: 'Regions of a map shaded by a value',
-  symbolMap: 'A symbol per place, sized by a value',
+  symbolMap: 'A symbol per row, at its coordinates or its region’s center, sized by a value',
 };
 
 /** The Columns cell of each type with no column pickers: where its columns are chosen instead. */

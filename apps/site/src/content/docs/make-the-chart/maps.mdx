@@ -17,7 +17,7 @@ You'll color a map of US states by their October 2026 unemployment rate. One sta
 
 ## What a map needs from your table
 
-There are two kinds of map, under **Tables and maps** on the **Chart type** tab.
+There are two kinds of map, under **Tables and maps** on the **Chart type** tab. Neither has column pickers: you choose the map's columns in **Refine**.
 
 A **Choropleth map** colors regions by a value. It needs a column that names a place in each row, and a number column to color by:
 
@@ -26,6 +26,8 @@ A **Choropleth map** colors regions by a value. It needs a column that names a p
 | Ohio | 4.1 |
 | Texas | 4.5 |
 | California | 5.4 |
+
+Give each place one row. A table with a column for each place, such as Texas and Ohio as headings, needs those columns stacked into rows first; the picker offers **Stack the place columns in Data**. A table with a row for each place and year can keep them, and **Match** then offers to keep one year or combine the rows.
 
 A **Symbol map** draws a symbol for each row. It needs a latitude and a longitude column, or a column of places so each symbol sits at its region's center:
 
@@ -39,7 +41,7 @@ Latitude and longitude are decimal degrees, with south and west as negative numb
 
 ## Choose a geography
 
-Choose **Choropleth map**, and the picker **Choose a geography for the map** opens. Each geography shows how many of your places it matches, for example **50 of 51 match**, and the one that matches most is selected.
+Choose **Choropleth map**, and the picker **Choose a geography for the map** opens. Each geography shows how many of your rows it matches, for example **50 of 51 match**, and the one that matches most is selected.
 
 | Geography | Matches | Source |
 | --- | --- | --- |
@@ -48,19 +50,21 @@ Choose **Choropleth map**, and the picker **Choose a geography for the map** ope
 | **US counties** | Census codes, or county and state names | US Census Bureau |
 | **Europe countries** | Country names or codes | Natural Earth |
 
-County names repeat across states, so a county map reads a **County** column and a **State** column together. With a column of five-digit Census codes, leave **State** at **None**.
+County names repeat across states, so a county map reads a **County** column and a **State** column together. With a column of five-digit Census codes (FIPS), set **State** to **None**. A county column with no state column matches nothing; **Match** then says how many states share a name such as Washington County.
 
-Press **Use** and the geography's name to make the map, for example **Use US states**. To switch later, press **Change** in **Geography** on the **Refine** tab, where **Places** sets the column your rows are matched by.
+When no column matches, the picker says so and asks which column holds your places in **Places are in**. A table with latitude and longitude and no place column gets **Make a symbol map** instead.
+
+Press **Use** and the geography's name to make the map, for example **Use US states**. To switch later, press **Change** in **Geography** on the **Refine** tab. **Places** there sets the column your rows are matched by, or **County** and **State** on a county map.
 
 ## Match your places
 
 Open **Refine**. **Match** says how many places matched, for example **50 of 51 places matched.**, and lists the rest in groups.
 
-**Not matched** lists each place that names no region, with its row count. When a region's name is close, a button offers it: in the walkthrough, **Use Pennsylvania** matches the misspelled Pennsylvnia. Otherwise, pick a region from the list beside it, which says **Choose a region** until you do. The map leaves that region gray until a row matches it.
+**Not matched** lists each place that names no region, with its row count. When a region's name is close, a button offers it: in the walkthrough, **Use Pennsylvania** matches the misspelled Pennsylvnia. Otherwise, pick a region from the list beside it, which says **Choose a region** until you do. The map leaves that region gray, marked **No data** in the legend, until a row matches it.
 
 **Leave off** keeps a place off the map without deleting its row, which suits a total row, such as one for the whole country. With more than one unmatched place, a button such as **Leave all 2 off the map** does the same for all of them at once. The places you leave off move to **Left off the map**, where **Put back** returns each one.
 
-**Several rows** lists a region that more than one row matches, such as **2 rows for Texas 4.4 and 4.6**. That region isn't colored until you choose **Sum** or **Average**. Either one adds a step in **Data** that you can remove. Use **Sum** for counts that add up, such as people or dollars. Use **Average** for rates and shares, because adding two unemployment rates gives a number that means nothing.
+**Several rows** lists a region that more than one row matches, such as **2 rows for Texas 4.4 and 4.6**. That region isn't colored until you choose **Average** or **Sum**, and either one adds a step in **Data** that you can remove. Use **Sum** for counts that add up, such as people or dollars. Use **Average** for rates and shares, because adding two unemployment rates gives a number that means nothing. When the rows differ by a column such as Year, **Match** also offers to keep one value, such as **Keep only 2025**.
 
 When every place has a region, **Match** says so, for example **All 51 places matched.**
 
@@ -70,7 +74,7 @@ When every place has a region, **Match** says so, for example **All 51 places ma
 
 **Continuous** shades each region by its exact value, from one end of the palette to the other. It shows small differences and suits values spread fairly evenly. One extreme value can wash the rest into a single shade, though.
 
-**Steps** puts the regions into a few classes, each with its own color, which makes the map easier to read against its legend. Choose how to split the values with **Split by**, and how many classes with **Number of steps**.
+**Steps** puts the regions into a few classes, each with its own color, which makes the map easier to read against its legend. Choose how to split the values with **Split by**, and how many classes with **Number of steps**. Pressing **Steps** starts at five steps with **Equal counts**.
 
 Choose **Equal ranges** to cut the span from the lowest value to the highest into equal parts. It suits numbers that matter in themselves, such as percentages readers know. With skewed data, most regions can land in one or two steps and some steps can be empty.
 
@@ -78,22 +82,25 @@ Choose **Equal counts** to put about the same number of places in each step. It 
 
 Choose **Custom** to set each break yourself in **Breaks at**. Use it for thresholds that mean something, such as a target rate, or for round numbers readers can remember.
 
-The **Values** chart under the scale is a histogram of your values with each break marked on it. The sentence below it counts places per step, for example **Places per step: 1, 1, 1, 1, 1.**, and says when a step holds no places and the map shows fewer colors.
+The **Values** chart under the scale is a histogram of your values with each break marked on it. The sentence below it counts places per step, for example **Places per step: 4, 8, 18, 14, 7.**, and says why equal counts come out uneven, or when a step holds no places and the map shows fewer colors. With **Custom** it counts the places under the first break and above the last.
 
-With a diverging palette, **Red to blue** or **Brown to teal**, a **Midpoint** field appears. Values above it take the blue side of the palette and values below it the red, which suits data with a meaningful center, such as change from last year or distance from a national average. A midpoint works with **Continuous** and with **Equal counts**. Equal counts then splits at the midpoint, so the map can draw one more step than **Number of steps** asks for, and the panel says so.
+With a diverging palette, **Red to blue** or **Brown to teal**, a **Midpoint** field appears. Values above it take the blue (or teal) side of the palette and values below it the red (or brown), which suits data with a meaningful center, such as change from last year or distance from a national average. A midpoint works with **Continuous** and with **Equal counts**. Equal counts then splits at the midpoint, so the map can draw one more step than **Number of steps** asks for, and the panel says so. Switching **Split by** to **Equal ranges** or **Custom** removes the midpoint, and a line beside **Split by** says so until your next change; **Undo** brings it back.
 
 ## Make a symbol map
 
-Choose **Symbol map**, then the map to draw the symbols on. The picker counts how many rows fall inside each map. In **Refine**, **Symbols** sets where the symbols go and how they look.
+Choose **Symbol map**, then the map to draw the symbols on in **Choose a map for the symbols**. For a table placed by latitude and longitude, the picker counts how many rows fall inside each map, such as **3 of 4 rows inside**, and says how many rows have no coordinates. For a table of places, it counts matches as the choropleth picker does. In **Refine**, **Symbols** sets where the symbols go and how they look.
 
-**Place symbols at** chooses **Coordinates**, read from the **Latitude** and **Longitude** columns, or **Region centers**, read from a **Place column** and matched like a choropleth's places.
+**Place symbols at** chooses **Coordinates**, read from the **Latitude** and **Longitude** columns, or **Region centers**. With **Region centers**, the place column is **Places** in **Geography**, and **Match** works as it does for a choropleth.
 
 | Setting | What it does |
 | --- | --- |
-| **Size by** | **One size**, or a number column. **Radius** sets the **Smallest** (0 to 59 px, 0 to start) and **Largest** (1 to 60 px, 20 to start) radius. With the smallest at 0, sizes run from 0 to the largest value on the map, so twice the value draws twice the area. A smallest above 0 keeps small values visible, and areas are no longer proportional. A column with negative values runs from its smallest value, drawn at the smallest radius, to its largest. A symbol map made before sizes were proportional keeps its sizes until you change **Size by** or **Radius** |
+| **Size by** | **One size**, or a number column |
+| **Radius** | **Smallest** (0 to 59 px, 0 to start) and **Largest** (1 to 60 px, 20 to start). With the smallest at 0, sizes run from 0 to the largest value on the map, so twice the value draws twice the area. A smallest above 0 keeps small values visible, and areas are no longer proportional. A column with negative values runs from its smallest value, drawn at the smallest radius, to its largest |
 | **Color** | **One color**, which uses the theme's first color, or **By column**, with **Color by** and a **Palette** |
 | **Shape** | **Circle**, **Square**, **Diamond**, **Triangle** or **Spike** |
-| **Opacity** | How see-through the symbols are, 85 to start |
+| **Opacity** | How see-through the symbols are, 85% to start |
+
+A symbol map made before sizes were proportional keeps its sizes until you change **Size by** or **Radius**.
 
 **Symbols** also checks your coordinates, and each check says what to fix:
 
@@ -102,7 +109,7 @@ Choose **Symbol map**, then the map to draw the symbols on. The picker counts ho
 | A symbol map needs two number columns to read as latitude and longitude, or a column of places. | Add coordinate columns, or a place column, to the table |
 | Lat has text where a number belongs | Fix those cells with **Go to Data**; the check names the rows |
 | 1 row has no Lat and is not drawn | Fill in the missing coordinates, or leave the row undrawn |
-| Coordinates off the map | Latitude must be within ±90 and longitude within ±180; fix the named rows |
+| 1 row has coordinates off the map | Latitude must be within ±90 and longitude within ±180; fix the named rows |
 | Lat and Lon look swapped | Press **Swap latitude and longitude** |
 
 With **Region centers**, places that match no region get no symbol, and **Open the match report** shows which ones.
@@ -113,17 +120,20 @@ With **Region centers**, places that match no region get no symbol, and **Open t
 
 | Setting | What it does |
 | --- | --- |
-| **Tooltip** | What shows when a reader points at a region. **Default** shows each region's name and value. Columns shown there are included in the data readers can download |
-| **Legend** | Shows a choropleth's color key. A symbol map has a **Size key** and a **Color key** instead, which appear once you size or color the symbols by a column |
+| **Tooltip** | What shows when a reader points at a region or symbol. **Default** shows its name and the value column. Columns shown there are included in the data readers can download |
+| **Legend** | Shows a choropleth's color key |
+| **Size key**, **Color key** | A symbol map's keys. **Color key** stays off until you color the symbols by a column. Once a map has both, one switch, **Size and color keys**, shows or hides them together |
 | **Let readers zoom** | Lets readers zoom into the published map |
+
+Readers see a county with its state, such as Lake County, IL, in tooltips and in what a screen reader announces.
 
 ## Upload your own boundaries
 
 For areas the bundled sets don't cover, such as school districts or wards, press **Upload boundaries** in the geography picker. The file must be GeoJSON or TopoJSON, up to 10 MB and 10,000 shapes, with coordinates in longitude and latitude (WGS 84). A shapefile needs converting to GeoJSON first, for example with mapshaper.
 
-After you choose the file, pick the field that names each region in **Region names are in**, the field your table's place column will match. A TopoJSON file with more than one set of shapes also asks which to use in **Boundaries to use**. Press **Use these boundaries**.
+After you choose the file, pick the field that names each region in **Region names are in**. Each field shows a few of its values and how many of your places it matches. A TopoJSON file with more than one set of shapes also asks which to use in **Boundaries to use**. Press **Use these boundaries**. When no field matches your places, the dialog says so, and you can still use the file and match each place by hand.
 
-Only fields that can name a region are kept from the file, at most five: the field you chose, a field called `name`, `NAME` or `NAMELSAD`, then others whose values are close to unique. The boundaries are saved in the chart, so they open with it and are published with it.
+Only fields that can name a region are kept from the file, at most five: the field you chose, a field called `name`, `NAME` or `NAMELSAD`, then others whose values are close to unique. The boundaries are saved in the chart, so they open with it and are published with it. To match on another field later, change **Region names** in **Geography**.
 
 When a file can't be used, the dialog says why:
 
@@ -131,7 +141,7 @@ When a file can't be used, the dialog says why:
 | --- | --- |
 | The limit is 10 MB. | The file is too large. Simplify the shapes or keep fewer regions |
 | is not a JSON file. | The file isn't GeoJSON or TopoJSON, such as a zipped shapefile |
-| ends early or is damaged. | The file was cut off; export it again |
+| ends early or is damaged. | The file was cut off, or its name ends in `.json` or `.geojson` but it holds something else; export it again |
 | is not GeoJSON or TopoJSON. | It's JSON but not boundaries |
 | nests a shape … collections deep. | Export the shapes again as plain polygons |
 | has no shapes. | The list of shapes is empty |
@@ -146,11 +156,30 @@ When a file can't be used, the dialog says why:
 
 An embedded map carries its boundaries, the rows the map draws and the columns it shows, so it works without loading anything else. Readers can point at regions for tooltips, and zoom when you've turned that on. **Get the data** under the map downloads the shipped columns as CSV.
 
+The place column ships with the value, so **Download data** on **Publish** and **Get the data** in an embed give a row such as `Texas,4.5`. Publish says what leaves, for example **the State and Rate columns, 51 rows**. Rows you left off the map don't ship. Rows that match no region do ship, though the map doesn't draw them.
+
 Matching a place to a region gives its row an internal id. The map uses it to join rows to regions, but no data download, from the editor or from an embed, ever includes it.
+
+## If your map doesn't look right
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "4 column headers are places, like Texas and Ohio." | Each place is a column, not a row | Press **Stack the place columns in Data** |
+| "No column matches US states." | No column names places in that geography | Choose the column in **Places are in**, or another geography |
+| "Each place has several rows, one for each Year." | The table has a row per place and year | Keep one year, or press **Sum** or **Average** |
+| "Counties like “Washington County” are in 30 states." | A county map has no state column | Add a state column, or use five-digit county codes |
+| "The US states boundaries could not be loaded." | The boundaries didn't download, often because you're offline | Press **Try again** once you're connected; your edits still save |
+| "This map's boundaries have not loaded, so it cannot be exported." | Export and embed need the boundaries | Press **Try again** on the map, then export |
 
 ## Known limits
 
 - A symbol map has no picker for a single symbol color yet; **One color** uses the theme's first color.
 - When a symbol map has both a size key and a color key, they turn on and off together with one switch.
-- **Equal counts** with a **Midpoint** counts the rows you left off the map when it places the breaks.
+- Tooltips can't be turned off; **Default** is the least a map shows.
+- **Equal counts** with a **Midpoint** counts the rows you left off the map when it places the breaks, and the panel names how many.
 - A chart saves only which bundled geography it uses, not the shapes, and loads them again when it opens. Opening a map loads its boundaries over the network; offline, the map shows Try again, and your edits still save.
+
+## Next
+
+- [Embed it on your site](/docs/share/embed-on-your-site/) to publish the map with its tooltips and zoom.
+- [Project format](/docs/project-format/studio-json/#maps) for what a saved map holds.

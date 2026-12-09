@@ -8,7 +8,7 @@ import type { AreaId } from '../../../lib/docs-types';
 
 /** The sentence beside the page title. */
 export const MASTHEAD =
-  'Turn a spreadsheet into a chart or table in the browser, then export an image or an embed.';
+  'Turn a spreadsheet into a chart, table or map in the browser, then export an image or an embed.';
 
 /** One step of the lead chart's making: what was done, and the docs page id that teaches it. */
 export type LeadStep = { text: string; page: string };

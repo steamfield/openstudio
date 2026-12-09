@@ -84,9 +84,18 @@ tools as `McpDeps.boundaries`.
 - `check_chart`, `render_chart` and the write report and picture attach a copy and
   never save it. A map's report ends with its match line, such as
   `Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region.`
-  It names an ambiguous place's first few candidate ids, counts rows with no place
-  apart, counts regions with more than one row, and ends with the operations that
-  fix the rest.
+  It names each unmatched place with the regions it likely meant and their ids
+  (`“Texs” (maybe Texas (48))`), an ambiguous place's first few candidate ids,
+  counts rows with no place apart, counts regions with more than one row, and ends
+  with the operations that fix the rest. Rows left off the map with
+  `map.ignorePlace` raise no missing-key warning in the measured report.
+- `map.assignRegion` takes a region id, or a name or code only that region has;
+  a shared name is refused with each candidate's id.
+- A write leaves out its picture when the map has more than 4,000 shapes or 4 MB
+  of boundaries, and says so; `render_chart` refuses a map past 10,000 shapes or
+  10 MB, the largest upload the editor accepts (`src/mcp/map-weight.ts`).
+- `map.uploadGeography` and `map.setRegionNames` have no tool spec, so
+  `list_operations` leaves them out and `change_chart` refuses them.
 - A set that fails to load is the tool error "The US states boundaries could not
   be loaded on the server. Retry the call; the chart was not changed.", with the
   `Call N (name): ` prefix when a `change_chart` call needed it. The next call

@@ -3,7 +3,7 @@ title: Embed it on your site
 description: Download an interactive chart as a folder and upload it to your own website or CMS.
 section: share
 order: 2
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -34,7 +34,7 @@ Press **Test locally** in the editor to open the embed in a new tab from your br
 
 ![The files inside the downloaded embed folder.](../../../assets/docs-captures/embed-on-your-site/01-downloaded-folder.png)
 
-The zip contains one folder with `index.html`, the chart's data and settings, the script that draws it, the fonts it uses and a fallback image for readers whose browser doesn't run scripts. Upload all of it together. Only the columns the chart uses go into the folder by default, after any filters.
+The zip contains one folder with `index.html`, the chart's data and settings, the script that draws it, the fonts it uses and a fallback image for readers whose browser doesn't run scripts. Upload all of it together. Only the columns the chart uses go into the folder by default, after any filters. A map's folder also holds its boundaries, and its place column ships with the values; see [What a published map includes](/docs/make-the-chart/maps/#what-a-published-map-includes).
 
 ## Let readers get the data
 
@@ -52,6 +52,7 @@ The embed holds a copy of your chart. Editing the chart in OpenStudio doesn't ch
 | The chart doesn't appear in your article | The folder's address is wrong, files are missing, or the CMS blocks scripts | Check the uploaded folder and **Site address**; choose **Iframe** if scripts aren't allowed |
 | "The iframe height could not be measured. Use Responsive, or try again." | The editor couldn't measure the chart | Choose **Responsive**, or try **Iframe** again |
 | "Choose at least one column, or turn off Get the data." | Only one download column remains selected | Select another column first, or turn off **Get the data** |
+| "This map's boundaries have not loaded, so it cannot be exported." | A map's boundaries didn't download when the chart opened | Press **Try again** on the map, then download the embed |
 | The published chart still shows your old version | Your site still has the previous folder | Download the updated embed and replace the folder on your site |
 
 ## Next

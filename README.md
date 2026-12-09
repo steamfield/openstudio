@@ -11,8 +11,9 @@ Self-host with the [Docker image](https://studio.steamfield.io/docs/self-hosting
 - Explore eight sample documents or import CSV, TSV, OpenChart JSON and Studio project backups.
 - Search public datasets on the new-chart screen and have the assistant shape one into a chart, using an OpenData account and your own model key.
 - Edit values and field types, filter rows, calculate explicit grouped summaries, and replace a dataset while retaining its design.
-- Compose bars, lines, areas, scatterplots, lollipops, intervals, histograms and tables; edit axes, colors, labels, facets and annotations.
-- Configure table columns, inline visuals, search and phone layouts; inspect map joins, palettes and zoom.
+- Compose bars, lines, areas, scatterplots, lollipops, intervals, histograms, tables, choropleth maps and symbol maps; edit axes, colors, labels, facets and annotations.
+- Configure table columns, inline visuals, search and phone layouts.
+- Match place names or codes to world countries, US states, US counties, Europe countries or your own GeoJSON or TopoJSON boundaries, fix what did not match, and color the map on a continuous or stepped scale.
 - Inspect exact observations, compare values, preview Phone, Tablet and Desktop widths, and use chart suggestions and the Publish step's checks.
 - Undo and redo named edits, keep charts in your browser library, and download project backups, JSON, SVG, PNG and CSV.
 
