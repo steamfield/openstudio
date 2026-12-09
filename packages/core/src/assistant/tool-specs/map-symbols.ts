@@ -62,7 +62,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
         { radius: [20, 3, 1] },
         { opacity: 1.5 },
         { place: 'map' },
-        { color: { fill: '#2f6fdf' } },
+        { color: { fill: 'blue' } },
         { color: 'many' },
       ],
     },

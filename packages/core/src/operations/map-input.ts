@@ -60,16 +60,23 @@ function refusePresent(input: unknown, field: string, applies: string): void {
     throw new OperationInputError(`“${field}” applies only to ${applies}.`);
 }
 
-/** @throws {OperationInputError} Naming “breaks” unless it lists two or more finite numbers. */
+/**
+ * @throws {OperationInputError} Naming “breaks” unless it lists 2 to 8 finite numbers, the breaks
+ * of 3 to 9 steps (the most steps a palette draws, as for “classes”).
+ */
 function readBreaks(input: unknown): number[] {
   const breaks = isPlainObject(input) ? input.breaks : undefined;
   if (
-    Array.isArray(breaks) &&
-    breaks.length >= 2 &&
-    breaks.every((value) => typeof value === 'number' && Number.isFinite(value))
+    !Array.isArray(breaks) ||
+    breaks.length < 2 ||
+    !breaks.every((value) => typeof value === 'number' && Number.isFinite(value))
   )
-    return [...breaks];
-  throw new OperationInputError('“breaks” must list at least two numbers.');
+    throw new OperationInputError('“breaks” must list at least two numbers.');
+  if (breaks.length > MAX_CLASSES - 1)
+    throw new OperationInputError(
+      `“breaks” lists ${breaks.length} numbers; a map draws at most ${MAX_CLASSES} steps, so give at most ${MAX_CLASSES - 1} breaks.`,
+    );
+  return [...breaks];
 }
 
 /** @throws {OperationInputError} Naming “classes” unless it is a whole number from 2 to 9. */

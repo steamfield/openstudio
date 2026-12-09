@@ -6,8 +6,12 @@
 import { expect } from 'vitest';
 import { preview, type Studio } from './visualize-step';
 
-/** `color` as `rgb(r, g, b)`, whether it was written in hex or rgb. */
+/**
+ * `color` as `rgb(r, g, b)`, whether it was written in hex or rgb. The no-data pattern reads as
+ * `no data`, since OpenChart numbers its pattern anew each time it draws.
+ */
 export function rgbOf(color: string): string {
+  if (/^url\(#oc-pattern-\d+\)$/.test(color.trim())) return 'no data';
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
   if (hex) {
     const [r, g, b] = hex.slice(1).map((part) => Number.parseInt(part, 16));

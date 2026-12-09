@@ -237,6 +237,13 @@ test('Equal counts with ties count the empty steps and say how many colors the m
       ),
     )
     .toBeVisible();
+  // The two breaks at 1 are one mark on the axis, with one label.
+  const marks = histogram(studio).getByRole('img', { name: /^Break at / });
+  expect(marks.elements().map((mark) => mark.getAttribute('aria-label'))).toEqual([
+    'Break at 1',
+    'Break at 1.4',
+    'Break at 2.2',
+  ]);
 });
 
 test('An older equal-range scale OpenChart rounds shows the steps it draws and why', async () => {

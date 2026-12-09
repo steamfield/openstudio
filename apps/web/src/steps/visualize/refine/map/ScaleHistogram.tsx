@@ -37,7 +37,12 @@ function axisMarks(bins: readonly HistogramBin[], breaks: readonly number[], mid
   const span = highest - lowest;
   const at = (value: number) =>
     span > 0 ? Math.min(1, Math.max(0, (value - lowest) / span)) : 0.5;
-  const marks: Mark[] = breaks.map((value) => ({ value, at: at(value), kind: 'break' }));
+  // Equal counts over tied values can put two breaks at one value; that is one place on the axis.
+  const marks: Mark[] = [...new Set(breaks)].map((value) => ({
+    value,
+    at: at(value),
+    kind: 'break',
+  }));
   if (midpoint !== undefined && midpoint >= lowest && midpoint <= highest)
     marks.push({ value: midpoint, at: at(midpoint), kind: 'midpoint' });
   if (breaks.length === 0 && bins.length > 0)

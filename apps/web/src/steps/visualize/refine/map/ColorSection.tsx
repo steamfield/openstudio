@@ -18,7 +18,6 @@ import {
   schemeOf,
   THEME_PALETTE,
 } from './color-options';
-import { DataCheckNotice } from './DataCheckNotice';
 import { ScaleControls } from './ScaleControls';
 import { ScaleHistogram } from './ScaleHistogram';
 import { stepsOf } from './scale-choices';
@@ -77,7 +76,10 @@ function PaletteField({
   );
 }
 
-/** What sits under the palette: the scale controls, or why there is no scale. */
+/**
+ * What sits under the palette: the scale controls, or why there is no scale. A Value read as text
+ * is the Match section's check to state, so here it reads as categories.
+ */
 function ColorBody({
   map,
   reading,
@@ -92,8 +94,6 @@ function ColorBody({
   const { navigate } = useEditor();
   const { asked, drawn, values, breaks } = reading;
   const field = map.encoding.color?.field ?? '';
-  const textCheck = issues.find(({ code }) => code === 'value-is-text');
-  if (textCheck) return <DataCheckNotice issue={textCheck} />;
   if (asked && drawn && values.length > 0) {
     const askedSteps = stepsOf(asked);
     return (

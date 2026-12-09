@@ -150,7 +150,7 @@ test('A Value read as text names the cell that keeps it text and sends the autho
   await expect
     .element(studio.getByRole('radiogroup', { name: 'Scale', exact: true }))
     .not.toBeInTheDocument();
-  await studio.getByRole('button', { name: 'Go to Data', exact: true }).click();
+  await studio.getByRole('button', { name: 'Open Share in Data', exact: true }).click();
   await expect
     .element(
       studio

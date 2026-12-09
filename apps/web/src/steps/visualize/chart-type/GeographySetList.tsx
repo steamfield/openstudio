@@ -78,7 +78,7 @@ export function GeographySetList({
             {({ isSelected }) => (
               <>
                 {/* The check has its own column after the count, so every count ends in one line. */}
-                <span className="grid grid-cols-[1fr_auto_var(--spacing-icon)] items-center gap-2">
+                <span className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
                   <span className={isSelected ? 'type-body-strong' : 'type-body'}>{set.name}</span>
                   <span className={classes('type-caption', matched ? 'text-ink' : 'text-muted')}>
                     {pending === set.id ? (
@@ -87,7 +87,9 @@ export function GeographySetList({
                       matched !== undefined && countLine(matched, rows)
                     )}
                   </span>
-                  <span className="flex justify-end">{isSelected && <Icon name="check" />}</span>
+                  <span className="flex w-icon justify-end">
+                    {isSelected && <Icon name="check" />}
+                  </span>
                 </span>
                 <span className="type-caption text-muted">{SET_LINES[set.id]}</span>
               </>
