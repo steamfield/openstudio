@@ -6,7 +6,7 @@ import lengthRecording from '@openstudio/assistant/test/recordings/openai/length
 import candidatesRecording from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import setTitleRecording from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
-import { assistantTools } from '@openstudio/core/assistant/tools';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
@@ -246,7 +246,11 @@ describe('assistant candidates', () => {
       { role: 'user', content: buildTurnMessage(initial, false, REQUEST).text },
     ]);
     expect(first.tools.map((tool) => tool.function.name).sort()).toEqual(
-      [...assistantTools().map((tool) => tool.name), 'compute_rows', 'start_candidate'].sort(),
+      [
+        ...editorAssistantTools().map((tool) => tool.name),
+        'compute_rows',
+        'start_candidate',
+      ].sort(),
     );
 
     session.send('Update the title');

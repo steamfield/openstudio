@@ -219,7 +219,8 @@ describe('assistant reply loop regressions', () => {
       ending: {
         kind: 'failed',
         operation: 'text_set',
-        message: '“key” must be one of title, subtitle, source, byline, footer.',
+        message:
+          '“key” must be one of title, subtitle, source, byline, footer; received "headline".',
       },
       messages: history,
       changes: [],

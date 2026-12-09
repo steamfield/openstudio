@@ -28,6 +28,14 @@ export class ImportRefusedError extends Error {
 }
 
 /**
+ * What a map shows when the bundled set `setName` (such as "US states") did not load: the
+ * message of {@link GeographyLoadError}, and the canvas's notice for a map still waiting for it.
+ */
+export function geographyLoadMessage(setName: string): string {
+  return `The ${setName} boundaries could not be loaded. Check the connection and try again.`;
+}
+
+/**
  * A bundled boundary set that failed to load, offline or from a stale chunk. The message is safe to
  * show beside Try again; `cause` keeps the loader's own failure for the log.
  */
@@ -39,10 +47,7 @@ export class GeographyLoadError extends Error {
     readonly setName: string,
     options?: ErrorOptions,
   ) {
-    super(
-      `The ${setName} boundaries could not be loaded. Check the connection and try again.`,
-      options,
-    );
+    super(geographyLoadMessage(setName), options);
   }
 }
 

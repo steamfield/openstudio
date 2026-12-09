@@ -4,7 +4,7 @@ import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
-import { BUNDLED_GEOGRAPHY_NAMES } from '@openstudio/core/geography/types';
+import { GeographyLoadError } from '@openstudio/core/errors';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
@@ -14,7 +14,6 @@ import type { StudioProject } from '@openstudio/core/project';
 import { parseAppRoute } from '../../app/routes';
 import {
   attachIfLoaded,
-  BoundariesNotLoadedError,
   ensureGeography,
   loadedGeography,
   loadStillApplies,
@@ -245,7 +244,7 @@ function routedChartId(): string | null {
 
 /**
  * Loads every set `call` on the present project needs and has not loaded.
- * @throws {BoundariesNotLoadedError} When a set's module fails to load.
+ * @throws {GeographyLoadError} When a set's module fails to load.
  */
 async function loadNeededSets(deps: CommandDeps, call: OperationCall): Promise<void> {
   const unloaded = unloadedSetsFor(deps.getState().history.present, [call]);
@@ -284,8 +283,8 @@ export async function runOperationWithBoundaries(
   try {
     await loadNeededSets(deps, call);
   } catch (error) {
-    if (!(error instanceof BoundariesNotLoadedError)) throw error;
-    console.warn(`Could not load the ${error.id} boundaries for ${call.name}.`, error);
+    if (!(error instanceof GeographyLoadError)) throw error;
+    console.warn(`Could not load the ${error.setName} boundaries for ${call.name}.`, error);
     return { status: 'not-loaded', message: error.message };
   } finally {
     waitingPresses.delete(deps.dispatch);
@@ -310,12 +309,11 @@ export async function loadBoundariesForAssistant(
     await loadNeededSets(deps, call);
     return undefined;
   } catch (error) {
-    if (!(error instanceof BoundariesNotLoadedError)) throw error;
-    console.warn(`Could not load the ${error.id} boundaries for ${call.name}.`, error);
-    const name = BUNDLED_GEOGRAPHY_NAMES[error.id];
+    if (!(error instanceof GeographyLoadError)) throw error;
+    console.warn(`Could not load the ${error.setName} boundaries for ${call.name}.`, error);
     return {
       ok: false,
-      message: `The map's boundaries for ${name} could not be loaded, so nothing changed. Tell the author the map needs a connection, and to ask again once they are online.`,
+      message: `The map's boundaries for ${error.setName} could not be loaded, so nothing changed. Tell the author the map needs a connection, and to ask again once they are online.`,
     };
   }
 }

@@ -17,19 +17,6 @@ import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
 
-/** What the canvas and a press that needed the set say when a set will not load. */
-export const BOUNDARIES_NOT_LOADED = "The map's boundaries could not be loaded.";
-
-/** A bundled set's module would not load (offline, or a chunk gone after a deploy). */
-export class BoundariesNotLoadedError extends Error {
-  readonly id: BundledGeographyId;
-  constructor(id: BundledGeographyId, options?: ErrorOptions) {
-    super(BOUNDARIES_NOT_LOADED, options);
-    this.name = 'BoundariesNotLoadedError';
-    this.id = id;
-  }
-}
-
 const loadedSets = new Map<BundledGeographyId, LoadedGeography>();
 const loadedListeners = new Set<(loaded: LoadedGeography) => void>();
 const retryListeners = new Set<() => void>();
@@ -46,21 +33,13 @@ export function loadedGeography(id: BundledGeographyId): LoadedGeography | undef
  * The set `id`, loaded once and then remembered for `loadedGeography`. The first time it loads,
  * every `onGeographyLoaded` listener hears of it before this resolves.
  * @throws {TypeError} When `id` is not a bundled geography id, as `loadGeography` refuses it.
- * @throws {BoundariesNotLoadedError} When the set's module fails to load, with the failure as its
- * cause; nothing is remembered, so the next call tries again.
+ * @throws {GeographyLoadError} When the set's module fails to load, with the failure as its cause;
+ * nothing is remembered, so the next call tries again.
  */
 export async function ensureGeography(id: BundledGeographyId): Promise<LoadedGeography> {
   const ready = loadedSets.get(id);
   if (ready) return ready;
-  // An id outside the catalog is a caller's bug, refused by `loadGeography` as it is. Anything
-  // else is the module failing to load, which browsers report as a TypeError too.
-  if (!isBundledId(id)) return loadGeography(id);
-  let loaded: LoadedGeography;
-  try {
-    loaded = await loadGeography(id);
-  } catch (cause) {
-    throw new BoundariesNotLoadedError(id, { cause });
-  }
+  const loaded = await loadGeography(id);
   if (!loadedSets.has(id)) {
     loadedSets.set(id, loaded);
     for (const listener of loadedListeners) listener(loaded);

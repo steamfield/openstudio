@@ -90,6 +90,28 @@ export function assistantTools(
 }
 
 /**
+ * Operations the editor's assistant does not offer yet because the editor has no control that
+ * shows them and redoes them by hand. Agents over MCP still call them. Phase 4 lanes b and c
+ * delete each name in the commit that adds its hand-editable control row.
+ */
+export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
+  'map.setGeography',
+  'map.setMatchColumns',
+  'map.assignRegion',
+  'map.ignorePlace',
+  'map.setColorScale',
+]);
+
+/**
+ * The tools the editor's assistant offers: {@link assistantTools} without the operations in
+ * {@link PENDING_CONTROLS}, so every change it makes has a control the author can see.
+ * @throws {Error} As {@link assistantTools} does.
+ */
+export function editorAssistantTools(): AssistantTool[] {
+  return assistantTools().filter((tool) => !PENDING_CONTROLS.has(tool.operation));
+}
+
+/**
  * Resolves a provider tool name back to its registered operation name, or
  * `undefined` if `name` is not in `tools`.
  * @throws {Error} Never.
