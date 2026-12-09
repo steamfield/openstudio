@@ -384,6 +384,57 @@ describe('mapDataChecks regressions', () => {
     expect(issues.map(({ code }) => code)).toEqual(['no-place-column']);
   });
 
+  it('other-geography names no set whose own place column it would not suggest', () => {
+    // Half the rows are states: as many as the picker's list needs to show "None match" for US
+    // states, so the notice must not recommend it either.
+    const issues = mapDataChecks({
+      rows: ['Texas', 'Ohio', 'Utah', 'Narnia', 'Gotham', 'Oz'].map((Place, position) => ({
+        Place,
+        Rate: position,
+      })),
+      fields: { Place: 'text', Rate: 'number' },
+      kind: 'choropleth',
+      geography: usCounties,
+      others: [{ id: 'us-states', name: 'US states', index: usStates.index }],
+    });
+    expect(issues.map(({ code }) => code)).toEqual(['no-place-column']);
+  });
+
+  it('a choropleth on a table of coordinates and no places points at a symbol map', () => {
+    const issues = mapDataChecks({
+      rows: [
+        { City: 'Houston', Lat: 29.76, Lon: -95.37, Visits: 10 },
+        { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 20 },
+      ],
+      fields: { City: 'text', Lat: 'number', Lon: 'number', Visits: 'number' },
+      kind: 'choropleth',
+      geography: usStates,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'no-place-column',
+        severity: 'blocks',
+        message:
+          'This table has latitude and longitude but no column of places. A Symbol map places each row by its coordinates.',
+        columns: ['Lat', 'Lon'],
+        fixes: [{ kind: 'make-symbol-map' }, { kind: 'choose-columns' }],
+      },
+    ]);
+  });
+
+  it('a choropleth on coordinates beside a column of places has no place-column issue', () => {
+    const issues = mapDataChecks({
+      rows: [
+        { State: 'Texas', Lat: 29.76, Lon: -95.37, Visits: 10 },
+        { State: 'Ohio', Lat: 39.96, Lon: -83, Visits: 20 },
+      ],
+      fields: { State: 'text', Lat: 'number', Lon: 'number', Visits: 'number' },
+      kind: 'choropleth',
+      geography: usStates,
+    });
+    expect(issues).toEqual([]);
+  });
+
   it('an object cell in a column scanned for places is no place, and the checks still run', () => {
     const issues = mapDataChecks({
       rows: [

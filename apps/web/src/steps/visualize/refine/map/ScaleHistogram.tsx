@@ -2,8 +2,9 @@
  * ScaleHistogram: the distribution of a map's values as `line-control` bars on a `line-strong`
  * baseline, with each class break as an `ink` line and a diverging midpoint as a dashed one, their
  * values under them in `type-data` as the map's legend writes them, and the sentences that read it
- * in `type-caption`. Labels that would touch at the plot's width are left out, the ends kept; every
- * marker is still an image named for its value. A group named by its visible "Values" label.
+ * in `type-caption`. A label that would touch another at the plot's width goes on a second row,
+ * and is left out only when it would touch one there too, the ends kept; every marker is still an
+ * image named for its value. A group named by its visible "Values" label.
  */
 import { type JSX, useCallback, useId, useState } from 'react';
 import { classes } from '../../../../ui';
@@ -86,14 +87,17 @@ function Markers({
     ));
 }
 
+/** The labels under the plot, one row tall unless a label needed the second. */
 function Labels({ labels }: { labels: readonly AxisLabel[] }) {
+  const twoRows = labels.some(({ row }) => row === 1);
   return (
-    <div aria-hidden="true" className="relative h-4">
-      {labels.map(({ value, at, kind, text, anchor }) => (
+    <div aria-hidden="true" className={classes('relative', twoRows ? 'h-8' : 'h-4')}>
+      {labels.map(({ value, at, kind, text, anchor, row }) => (
         <span
           key={`${kind}-${value}`}
           className={classes(
-            'type-data absolute top-0 whitespace-nowrap',
+            'type-data absolute whitespace-nowrap',
+            row === 1 ? 'top-4' : 'top-0',
             kind === 'end' ? 'text-muted' : 'text-ink-2',
             ANCHORS[anchor],
           )}

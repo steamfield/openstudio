@@ -30,6 +30,24 @@ export interface FixContext {
 /** The summary operation each combine fix names, with its button word. */
 const SUMMARIES = { sum: 'Sum', mean: 'Average' } as const;
 
+/** Header words that say a column holds a rate or a share, which adding rows would not keep. */
+const RATE_WORDS: ReadonlySet<string> = new Set(['rate', 'percent', 'share', 'per']);
+
+/**
+ * The order of the Sum and Average buttons for `measure`: Average first when the column is read
+ * as percents or its header has a rate word ("Unemployment rate", "Deaths per 100k"), as whole
+ * words, so "Generated" is no rate; else Sum first.
+ */
+export function combineOrder(
+  measure: string | undefined,
+  percent: boolean,
+): readonly ('sum' | 'mean')[] {
+  const words = (measure ?? '').toLowerCase().split(/[^a-z]+/);
+  const rate =
+    percent || (measure ?? '').includes('%') || words.some((word) => RATE_WORDS.has(word));
+  return rate ? ['mean', 'sum'] : ['sum', 'mean'];
+}
+
 /** A cell as the Data filter compares it: its text, or undefined for an empty cell. */
 function cellText(cell: unknown): string | undefined {
   if (typeof cell === 'string') return cell === '' ? undefined : cell;

@@ -32,11 +32,15 @@ export function fileSummary(boundaries: UploadedBoundaries): string {
   return `${what}, ${fileSizeText(bytes)}`;
 }
 
-/** "8 of 10 places match", "None match", or nothing when the table has no places to count. */
+/**
+ * "8 of 10 places match", "1 of 10 places matches", "None match", or nothing when the table has no
+ * places to count.
+ */
 export function matchCount(match: FieldMatch | undefined): string | undefined {
   if (!match || match.places === 0) return undefined;
   if (match.matched === 0) return 'None match';
-  return `${groupedCount(match.matched)} of ${counted(match.places, 'place')} match`;
+  const verb = match.matched === 1 ? 'matches' : 'match';
+  return `${groupedCount(match.matched)} of ${counted(match.places, 'place')} ${verb}`;
 }
 
 /** A field's samples as a line: "New England, Middle Atlantic, East North Central". */

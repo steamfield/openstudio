@@ -5,7 +5,7 @@
  */
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
 import { tidyNumber } from '@openstudio/core/geography/equal-ranges';
-import { andList, groupedCount, groupedValue } from '@openstudio/core/geography/wording';
+import { andList, counted, groupedCount, groupedValue } from '@openstudio/core/geography/wording';
 import { midpointOf } from './scale-choices';
 import { classCounts } from './scale-reading';
 
@@ -96,7 +96,7 @@ function stepsSentence(
   const uneven = method === 'quantile' && new Set(counts).size > 1;
   const note =
     empty > 0
-      ? ` ${empty} of the ${counts.length} steps hold no places, so the map shows ${counts.length - empty} colors.`
+      ? ` ${empty} of the ${counts.length} steps ${empty === 1 ? 'holds' : 'hold'} no places, so the map shows ${counted(counts.length - empty, 'color')}.`
       : uneven
         ? unevenNote(values, breaks, offMapRows, midpoint)
         : '';
@@ -167,6 +167,14 @@ export function histogramSentences(
 export function categoriesSentence(field: string, distinct: number): string {
   const values = distinct === 1 ? 'its 1 value gets' : `each of its ${distinct} values gets`;
   return `${field} is text, so ${values} its own color. Choose a number column for a scale.`;
+}
+
+/**
+ * The line beside Split by after a press onto `method` ("Equal ranges", "Custom") removed the
+ * author's `midpoint`, since only a continuous scale and equal counts take one.
+ */
+export function midpointRemovedSentence(method: string, midpoint: number): string {
+  return `${method} has no midpoint, so the midpoint of ${numberText(midpoint)} was removed. Undo brings it back.`;
 }
 
 /** The sentence for a measure with nothing to draw: no row has a value in it. */

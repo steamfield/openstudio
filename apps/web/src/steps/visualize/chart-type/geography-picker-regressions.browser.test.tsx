@@ -201,9 +201,8 @@ describe('the geography picker', () => {
       )
       .toBeVisible();
     await expect.element(dialog.getByText(/^No column matches US states/)).not.toBeInTheDocument();
-    await expect
-      .element(dialog.getByRole('button', { name: /Places are in/ }))
-      .not.toBeInTheDocument();
+    // The place column is still asked for, so an author who means US states can keep it.
+    await expect.element(dialog.getByRole('button', { name: /Places are in/ })).toBeVisible();
   });
 });
 

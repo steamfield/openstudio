@@ -136,8 +136,15 @@ test('The axis writes large values as the legend does and leaves out labels that
   const boxes = shown.map((label) =>
     histogram(studio).getByText(label, { exact: true }).element().getBoundingClientRect(),
   );
-  for (let index = 1; index < boxes.length; index += 1)
-    expect(boxes[index]?.left).toBeGreaterThan(boxes[index - 1]?.right ?? 0);
+  // A label may sit on a second row under its neighbor; no two drawn labels overlap.
+  for (const [index, box] of boxes.entries())
+    for (const other of boxes.slice(index + 1))
+      expect(
+        box.right <= other.left ||
+          other.right <= box.left ||
+          box.bottom <= other.top ||
+          other.bottom <= box.top,
+      ).toBe(true);
 });
 
 test('A midpoint on a break shows one label for both', async () => {

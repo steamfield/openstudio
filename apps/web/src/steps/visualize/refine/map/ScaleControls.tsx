@@ -28,7 +28,7 @@ import {
   withSteps,
 } from './scale-choices';
 import { histogramBins, median } from './scale-reading';
-import { histogramSentences, midpointHelp } from './scale-wording';
+import { histogramSentences, midpointHelp, midpointRemovedSentence } from './scale-wording';
 import type { ColorEdits } from './use-color-edits';
 import { legendFormatter } from './value-format';
 
@@ -61,6 +61,17 @@ const SPLIT_OPTIONS = [
   { value: 'custom', label: 'Custom' },
 ] as const;
 
+/**
+ * The line for a split onto `next` from `model` that removes the midpoint the author set, or
+ * undefined when the split keeps it or there was none.
+ */
+function removedMidpoint(model: ColorScaleModel, next: ColorScaleModel, method: SplitMethod) {
+  const midpoint = midpointOf(model);
+  if (midpoint === undefined || midpointOf(next) !== undefined) return undefined;
+  const label = SPLIT_OPTIONS.find(({ value }) => value === method)?.label ?? method;
+  return midpointRemovedSentence(label, midpoint);
+}
+
 /** Steps' split and count, shown while the scale is stepped. */
 function StepFields({ model, values, breaks, edits }: ScaleControlsProps) {
   if (model.mode !== 'stepped') return null;
@@ -73,9 +84,13 @@ function StepFields({ model, values, breaks, edits }: ScaleControlsProps) {
           options={SPLIT_OPTIONS}
           value={method}
           fullWidth
-          onChange={(next) => edits.changeScale(splitBy(model, next, values, breaks))}
+          onChange={(split) => {
+            const next = splitBy(model, split, values, breaks);
+            edits.changeScale(next, removedMidpoint(model, next, split));
+          }}
         />
       </Field>
+      {edits.note && <output className="type-caption block text-ink-2">{edits.note}</output>}
       <Field label="Number of steps">
         <div className="w-15">
           <NumberField
