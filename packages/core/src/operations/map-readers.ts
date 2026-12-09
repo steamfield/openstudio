@@ -111,7 +111,8 @@ export function defaultTooltipLine(map: GeoMapSpec): string {
         map.points?.size?.field,
       ]
     : ['each region’s name', map.encoding.color?.field];
-  const shown = parts.filter((part): part is string => typeof part === 'string');
+  // A column that both sizes and colors the symbols is one line in the tooltip, so it is named once.
+  const shown = [...new Set(parts.filter((part): part is string => typeof part === 'string'))];
   return `Default shows ${namesText(shown)}.`;
 }
 

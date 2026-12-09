@@ -181,6 +181,15 @@ test('With no tooltip columns chosen, Tooltip reads Default and names what the d
   await expect.element(tooltipTrigger(studio)).toHaveAccessibleDescription(TOOLTIP_HELP);
 });
 
+test('Sizing and coloring symbols by one column names it once in the default tooltip', async () => {
+  const studio = await openReaders(
+    symbolMapProject({ name: 'map.setSymbols', input: { color: { field: 'Visits' } } }),
+  );
+  await expect
+    .element(tooltipTrigger(studio))
+    .toHaveAccessibleDescription(`Default shows City and Visits. ${TOOLTIP_HELP}`);
+});
+
 test('A choropleth’s default tooltip is named as each region’s name and its color column', async () => {
   const studio = await openReaders(colorMapProject());
   await expect.element(tooltipTrigger(studio)).toHaveTextContent('Default');
