@@ -346,7 +346,14 @@ describe('suggested place column beside a numeric measure', () => {
   });
 
   it('keeps the FIPS column when a few whole-number rates also look like codes', () => {
-    const csv = 'FIPS,Rate\n1,1\n6,6\n13,0\n48,7\n39,2';
+    const csv = [
+      'Region,FIPS,Rate',
+      'South,1,1',
+      'West,6,6',
+      'South,13,0',
+      'South,48,7',
+      'Midwest,39,2',
+    ].join('\n');
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
   });
 
