@@ -580,9 +580,9 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/visualize/refine/map/SymbolsSection.tsx, apps/web/src/steps/visualize/refine/map/ReadersSection.tsx, apps/web/src/steps/visualize/refine/map/symbols-regressions.browser.test.tsx | contracts, plans/design/mocks/MapSymbols.dc.html | apps/web/src/steps/visualize/refine/map/SymbolsSection.browser.test.tsx | opus | pending | | |
-| b | M | packages/geography/src/uploaded.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.tsx, apps/web/src/steps/visualize/chart-type/upload-regressions.browser.test.tsx | contracts, plans/design/mocks/MapUpload.dc.html | packages/geography/src/uploaded.test.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.browser.test.tsx | opus | pending | | |
-| c | S | e2e/maps.spec.ts, e2e/embed.spec.ts, packages/mount/src/map-regressions.browser.test.ts, packages/embed/src/map-regressions.browser.test.ts | contracts, docs/testing.md | | sonnet | pending | | |
+| a | M | apps/web/src/steps/visualize/refine/map/SymbolsSection.tsx, apps/web/src/steps/visualize/refine/map/ReadersSection.tsx, apps/web/src/steps/visualize/refine/map/symbols-regressions.browser.test.tsx | contracts, plans/design/mocks/MapSymbols.dc.html | apps/web/src/steps/visualize/refine/map/SymbolsSection.browser.test.tsx | opus | merged | | |
+| b | M | packages/geography/src/uploaded.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.tsx, apps/web/src/steps/visualize/chart-type/upload-regressions.browser.test.tsx | contracts, plans/design/mocks/MapUpload.dc.html | packages/geography/src/uploaded.test.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.browser.test.tsx | opus | merged | | |
+| c | S | e2e/maps.spec.ts, e2e/embed.spec.ts, packages/mount/src/map-regressions.browser.test.ts, packages/embed/src/map-regressions.browser.test.ts | contracts, docs/testing.md | | sonnet | merged | | |
 
 ### Phase 6: docs and the homepage
 
