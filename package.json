@@ -81,7 +81,7 @@
     "react-markdown": "10.1.0",
     "react-error-boundary": "6.1.6",
     "use-stick-to-bottom": "1.1.6",
-    "read-excel-file": "9.3.17",
+    "read-excel-file": "9.3.23",
     "world-atlas": "2.0.2",
     "@biomejs/biome": "2.4.4",
     "@playwright/test": "1.65.1",
