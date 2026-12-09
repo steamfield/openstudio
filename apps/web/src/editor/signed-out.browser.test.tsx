@@ -75,7 +75,6 @@ test.each([
   await renameDocument(studio, 'Pending after sign-out');
   if (path === 'leave request') {
     await new Promise<void>((resolve) => requestLeave(resolve));
-    vi.useRealTimers();
   }
   const notice = await expectSignedOut(studio);
   expect(await diskProject(server.key, id)).toEqual(before);
