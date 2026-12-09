@@ -461,7 +461,7 @@ it('embeds the real boundaries and matched rows once the map is attached', () =>
   expect(Object.keys(features.objects)).toEqual(['states']);
   expect(features.objects.states?.geometries).toHaveLength(2);
   expect(data).toEqual([
-    { Rate: 5.4, [REGION_KEY_FIELD]: '06' },
-    { Rate: 4.2, [REGION_KEY_FIELD]: '48' },
+    { State: 'California', Rate: 5.4, [REGION_KEY_FIELD]: '06' },
+    { State: 'Texas', Rate: 4.2, [REGION_KEY_FIELD]: '48' },
   ]);
 });

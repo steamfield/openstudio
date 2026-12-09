@@ -30,6 +30,10 @@ interface MapKind {
   type: 'choropleth' | 'symbolMap';
   columns: string[];
   symbols: number;
+  /** The columns the author publishes, when not the ones the map reads. */
+  published?: string[];
+  /** Places the author leaves off the map. */
+  leftOff?: string[];
 }
 
 const KINDS: MapKind[] = [
@@ -69,6 +73,12 @@ async function projectOf(kind: MapKind): Promise<StudioProject> {
   const calls: OperationCall[] = [
     { name: 'chartType.choose', input: { type: kind.type, geography: 'us-states' } },
     { name: 'published.setGetTheData', input: { columns: kind.columns } },
+    ...(kind.published
+      ? [{ name: 'published.setColumns', input: { columns: kind.published } }]
+      : []),
+    ...(kind.leftOff
+      ? [{ name: 'map.ignorePlace', input: { places: kind.leftOff, ignored: true } }]
+      : []),
   ];
   const result = applyOperations(newChartFromText(kind.csv), calls, {
     now: () => 0,
@@ -208,6 +218,26 @@ for (const kind of KINDS) {
   });
 }
 
+test('a choropleth embed offers its places with their values, without the rows left off the map', async () => {
+  const project = await projectOf({
+    name: 'choropleth with a total left off',
+    csv: 'State,Rate\nTexas,4.2\nAtlantis,3\nOhio,3.1\nUnited States,4.1',
+    type: 'choropleth',
+    columns: ['State', 'Rate'],
+    leftOff: ['United States'],
+    symbols: 0,
+  });
+  expect(exportCSV(shippedData(project).getTheData?.rows ?? [])).toBe(
+    'State,Rate\nTexas,4.2\nAtlantis,3\nOhio,3.1',
+  );
+  const { chart } = await embedPage(project, 640);
+  expect(chart.spec.data).toEqual([
+    { State: 'Texas', Rate: 4.2, 'Region id': '48' },
+    { State: 'Atlantis', Rate: 3, 'Region id': null },
+    { State: 'Ohio', Rate: 3.1, 'Region id': '39' },
+  ]);
+});
+
 /** The names of the symbols drawn in `host`. */
 function symbolNamesIn(host: Element): (string | null)[] {
   return symbolMarks(host).map((symbol) => symbol.getAttribute('aria-label'));
@@ -219,6 +249,7 @@ test('an embed names symbols no shipped column labels Symbol N of M, and shows n
     csv: 'State,Visits\nTexas,120\nOhio,80\nCalifornia,60',
     type: 'symbolMap',
     columns: ['Visits'],
+    published: ['Visits'],
     symbols: 3,
   });
   const { chart, host } = await embedPage(project, 640);

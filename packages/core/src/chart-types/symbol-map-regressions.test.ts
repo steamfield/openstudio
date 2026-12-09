@@ -175,13 +175,13 @@ describe('the data edits a symbol map follows', () => {
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Share' }).ok).toBe(true);
   });
 
-  it('publishes the columns the symbols read, and never Region id', () => {
+  it('publishes the columns the symbols read with the place column on regions, and never Region id', () => {
     expect(shippedData(coordinateMap()).columns).toEqual(['Lat', 'Lon', 'Visits']);
     const colored = applied(
       run(regionMap(), 'map.setSymbols', { color: { field: 'Share' } }),
     ).project;
     const shipped = shippedData(colored);
-    expect(shipped.columns).toEqual(['Visits', 'Share']);
+    expect(shipped.columns).toEqual(['State', 'Visits', 'Share']);
     expect(shipped.offerableColumns).not.toContain(REGION_KEY_FIELD);
     expect(shipped.regionKeys).toEqual(['48', '39', '13', '06']);
   });

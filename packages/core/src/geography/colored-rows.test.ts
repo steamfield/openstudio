@@ -78,8 +78,8 @@ const STATE_TICKS = [
   [38965193, '39M'],
 ];
 
-/** The populations as the published CSV carries them: the place keys travel in `regionKeys`. */
-const PUBLISHED_ROWS = POPULATION.map(({ Population }) => ({ Population }));
+/** The rows as the published CSV carries them, each with its place; the keys travel in `regionKeys`. */
+const PUBLISHED_ROWS = POPULATION.map(({ State, Population }) => ({ State, Population }));
 
 describe('a total row the map does not color', () => {
   it('leaves an ignored total out of the continuous scale and its legend', () => {
@@ -141,13 +141,15 @@ describe('a total row the map does not color', () => {
     ]);
   });
 
-  it('still publishes every row the author pasted, the total included', () => {
+  it('publishes every state with its name, and not the total the author left off the map', () => {
     const map = ignored(choropleth(), 'United States');
 
-    expect(shippedData(map).rows).toEqual(PUBLISHED_ROWS);
+    expect(shippedData(map).rows).toEqual(
+      PUBLISHED_ROWS.filter(({ State }) => State !== 'United States'),
+    );
   });
 
-  it('stands no symbol for the total, and sizes the symbols by the states alone', () => {
+  it('stands no symbol for the total, sizes the symbols by the states alone, and still publishes the total no one left off', () => {
     const symbols = applied(
       run(pastedTable(POPULATION), 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES),
     ).project;

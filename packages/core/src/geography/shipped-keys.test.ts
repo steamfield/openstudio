@@ -84,12 +84,17 @@ function keyedMap(published?: StudioProject['published']): StudioProject {
 }
 
 describe('shippedData for a keyed map', () => {
-  it('leaves Region id out of every column list and rows and returns the keys in row order', () => {
+  it('ships the place column, leaves Region id out of every column list and rows and returns the keys in row order', () => {
     expect(shippedData(keyedMap())).toEqual({
-      columns: ['Rate'],
+      columns: ['State', 'Rate'],
       offerableColumns: ['State', 'Rate'],
-      rows: [{ Rate: 9 }, { Rate: 5 }, { Rate: 7 }, { Rate: 1 }],
-      withheld: ['State'],
+      rows: [
+        { State: 'California', Rate: 9 },
+        { State: 'Texas', Rate: 5 },
+        { State: 'Atlantis', Rate: 7 },
+        { State: 'Georgia', Rate: 1 },
+      ],
+      withheld: [],
       getTheData: null,
       regionKeys: ['06', '48', null, '13'],
     });
@@ -142,8 +147,13 @@ describe('embedDocument for a keyed map', () => {
     expect(spec.geo).toEqual(statesGeo);
   });
 
-  it('ships only the value column and Region id under the default policy too', () => {
+  it('ships the place and value columns and Region id under the default policy', () => {
     const spec = embedDocument(keyedMap(), input).spec;
-    expect(spec.data).toEqual(expectedRows);
+    expect(spec.data).toEqual([
+      { State: 'California', Rate: 9, 'Region id': '06' },
+      { State: 'Texas', Rate: 5, 'Region id': '48' },
+      { State: 'Atlantis', Rate: 7, 'Region id': null },
+      { State: 'Georgia', Rate: 1, 'Region id': '13' },
+    ]);
   });
 });
