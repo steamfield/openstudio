@@ -53,9 +53,15 @@ to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 ## Maps
 
 `create_chart` takes an optional `geography` (`world-countries`, `us-states`,
-`us-counties` or `europe-countries`) for a map type and ignores it for any other
-type; with no `type` it adds the note "geography was ignored: set type to
-choropleth to make a map." `list_chart_types` says which types need one. A saved
+`us-counties` or `europe-countries`) for a map type (`choropleth` or `symbolMap`)
+and ignores it for any other type; with no `type` it adds the note "geography was
+ignored: set type to choropleth or symbolMap to make a map." A symbol map needs
+one even when it places points by latitude and longitude, because it draws on
+that set's base map; with none, `chartType.choose` refuses with "Choose a
+geography for the map". The symbols are named by the first text column with a
+different value in every row (the place column first on regions), so a point's
+label is a name, not its row number. `list_chart_types` says what each map type
+needs. A saved
 bundled map holds no boundaries. `createServerGeography` in `src/geography.ts`
 loads each set once per server and keeps it for that server only; `createApp`
 takes one through its `geography` option (a test passes one built on its own

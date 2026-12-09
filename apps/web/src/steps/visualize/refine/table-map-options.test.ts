@@ -119,6 +119,25 @@ describe('map join report', () => {
     expect('warnings' in report && report.warnings[0]).toBe('30 data row(s) have no map key.');
   });
 
+  it('drops the row-join warnings of a symbol map, which keys its rows only because the engine needs a key', () => {
+    const { color: _color, ...uncolored } = map.encoding;
+    const data = [...map.data, { id: 'ZZZ', gdp: 1 }];
+    const symbols = {
+      ...map,
+      data,
+      encoding: uncolored,
+      points: {
+        data: [{ lon: 2, lat: 48 }],
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+      },
+    } as GeoMapSpec;
+    const choropleth = joinReport({ ...map, data });
+    expect('warnings' in choropleth && choropleth.warnings).toHaveLength(2);
+    const report = joinReport(symbols);
+    expect('warnings' in report && report.warnings).toEqual([]);
+  });
+
   it('reports why a map did not compile', () => {
     const broken = {
       ...map,
