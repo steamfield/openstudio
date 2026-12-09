@@ -14,7 +14,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
-import { serverBoundaries, type ToolContext } from './run';
+import type { ToolContext } from './run';
 
 /** A table a probe asks core about: only its chart type matters to `geographyNeededBy`. */
 const PROBE_TABLE = newChartFromText('Place,Value\nA,1');
@@ -42,9 +42,9 @@ function typeLine(id: string): string {
   const item = CHART_TYPE_METADATA.find((entry) => entry.id === id);
   if (!item) throw new Error(`Missing chart type metadata: ${id}`);
   const roles = item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ');
-  const line = `- ${id}: ${item.name}. Roles: ${roles}`;
-  if (!isBuiltOnGeography(id)) return line;
-  return `${line}none. Needs geography: ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
+  const line = `- ${id}: ${item.name}. Roles: `;
+  if (!isBuiltOnGeography(id)) return `${line}${roles}`;
+  return `${line}${roles || 'none'}. Needs geography: ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
 }
 
 export async function listChartTypes(): Promise<CallToolResult> {
@@ -133,11 +133,11 @@ async function chooseInitialType(
           input: geography === undefined ? { type } : { type, geography },
         };
   const needed = geographyNeededBy(project, call);
-  if (needed !== undefined) await serverBoundaries(context).ensure(needed);
+  if (needed !== undefined) await context.boundaries.ensure(needed);
   return applyOperation(project, call, {
     now: () => context.now(),
     newId: () => context.newId(),
-    geography: (id) => context.boundaries?.lookup(id),
+    geography: context.boundaries.lookup,
   });
 }
 

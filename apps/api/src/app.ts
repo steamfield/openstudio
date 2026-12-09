@@ -11,7 +11,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
-import { createServerGeography, type GeographyLoader } from './geography';
+import { createServerGeography, type ServerGeography } from './geography';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
@@ -43,8 +43,8 @@ export interface AppOptions {
   /** Which editor tab has which chart open; one per server. */
   presence?: Presence;
   mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen' | 'boundaries'>;
-  /** Loads a bundled boundary set for the MCP tools; `loadGeography` unless given. */
-  loadGeography?: GeographyLoader;
+  /** The MCP tools' bundled boundary sets; one per server, loading with `loadGeography` unless given. */
+  geography?: ServerGeography;
   /** Public mode: the one host to answer besides loopback, and the origin for every generated URL. */
   site?: Site;
 }
@@ -138,7 +138,7 @@ function mountResourceRoutes(
         store: options.store,
         logger,
         token: tokenRequired ? options.token : null,
-        boundaries: createServerGeography(options.loadGeography),
+        boundaries: options.geography ?? createServerGeography(),
       }),
     );
 }

@@ -11,8 +11,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { GeographyLoadError } from '@openstudio/core/errors';
@@ -33,9 +32,7 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { deriveMeta } from '@openstudio/library/derive-meta';
-import { createApp } from '../../src/app';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
-import { createLogger } from '../../src/logging';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps, measuredReport, pngResult } from '../../src/mcp/render';
 import { chartLinkLine } from '../../src/mcp/results';
@@ -61,11 +58,14 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-/** A workspace folder with its file store and an MCP client over it, removed after the test. */
-async function workspace() {
+/**
+ * A workspace folder with its file store and an MCP client over it, removed after the test. The
+ * server loads boundaries with `load`, the real loader unless given.
+ */
+async function workspace(load?: (id: BundledGeographyId) => Promise<LoadedGeography>) {
   const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-'));
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
-  const fixture = await mcpClient({ era: 'modern', store, render });
+  const fixture = await mcpClient({ era: 'modern', store, render, loadGeography: load });
   cleanups.push(async () => {
     await fixture.client.close();
     await store.close();
@@ -95,52 +95,6 @@ const unreachable = (id: BundledGeographyId): Promise<LoadedGeography> =>
 function failingOnce() {
   let calls = 0;
   return (id: BundledGeographyId) => (++calls === 1 ? unreachable(id) : loadGeography(id));
-}
-
-/**
- * An MCP client over a server on `store` that loads boundaries with `load`, closed after the test.
- * New charts take the ids chart-1, chart-2 and so on.
- */
-async function clientWithLoader(
-  store: FileStore,
-  load: (id: BundledGeographyId) => Promise<LoadedGeography>,
-) {
-  let nextId = 0;
-  const records: { level: string; msg: string }[] = [];
-  const logger = createLogger('debug', {
-    write: (line: string) => {
-      records.push(JSON.parse(line));
-    },
-  });
-  const app = createApp({
-    mode: 'local',
-    folder: '/tmp/example',
-    token: 'test-token',
-    version: 'test-version',
-    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
-    store,
-    logger,
-    now: () => 100,
-    mcp: { origin: 'http://127.0.0.1', now: () => 100, newId: () => `chart-${++nextId}`, render },
-    loadGeography: load,
-  });
-  const fetchApp = (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    const headers = new Headers(request.headers);
-    headers.set('host', '127.0.0.1');
-    return Promise.resolve(app.request(new Request(request, { headers })));
-  };
-  const client = new Client(
-    { name: 'test', version: '1.0' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-  );
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), { fetch: fetchApp }),
-  );
-  cleanups.unshift(() => client.close());
-  const warnings = () =>
-    records.filter(({ level }) => level === 'warn' || level === 'error').map(({ msg }) => msg);
-  return { client, warnings };
 }
 
 /** A choropleth built the way the editor builds one: choose over a table with the set loaded. */
@@ -194,8 +148,8 @@ function expectedSvg(project: StudioProject): string {
 }
 
 test('a failed boundary load makes create_chart fail with the server sentence, writes nothing, and the next call recovers', async () => {
-  const { folder, store } = await workspace();
-  const { client, warnings } = await clientWithLoader(store, failingOnce());
+  const { client, folder, records } = await workspace(failingOnce());
+  const warnings = () => records.filter(({ level }) => level === 'warn').map(({ msg }) => msg);
   const call = {
     name: 'create_chart',
     arguments: { csv: STATES_CSV, type: 'choropleth', geography: 'us-states', image: false },
@@ -218,14 +172,13 @@ test('a failed boundary load makes create_chart fail with the server sentence, w
 });
 
 test('a failed boundary load leaves the chart a change would have turned into a map byte for byte as it was', async () => {
-  const { client: loading, folder, store } = await workspace();
-  const created = await loading.callTool({
+  const { client, folder } = await workspace(unreachable);
+  const created = await client.callTool({
     name: 'create_chart',
     arguments: { csv: STATES_CSV, type: 'table', image: false },
   });
   expect(created.isError).not.toBe(true);
   const before = await stored(folder, 'chart-1');
-  const { client } = await clientWithLoader(store, unreachable);
   const failed = await client.callTool({
     name: 'change_chart',
     arguments: {
@@ -244,10 +197,9 @@ test('a failed boundary load leaves the chart a change would have turned into a 
 });
 
 test('with the set unloadable, map.setColorScale still applies while map.setGeography reports the load failure', async () => {
-  const { context, folder, store } = await workspace();
+  const { client, context, folder } = await workspace(unreachable);
   const project = placeholderChoropleth();
   await saveChart(context, 'chart-1', project, { expectedRevision: null });
-  const { client } = await clientWithLoader(store, unreachable);
   const scale = { mode: 'stepped', method: 'quantile', classes: 4 } as const;
   const expected = applyOperation(project, { name: 'map.setColorScale', input: scale }, context);
   if (!expected.ok) throw new Error(expected.message);

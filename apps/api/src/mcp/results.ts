@@ -13,7 +13,7 @@ import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { matchSummary } from './match-summary';
 import { measuredReport, pngResult } from './render';
-import { serverBoundaries, type ToolContext } from './run';
+import type { ToolContext } from './run';
 
 const UNEXPECTED = 'OpenStudio could not finish that. The server log has the details.';
 
@@ -90,7 +90,7 @@ async function shownProject(
 ): Promise<{ ok: true; project: StudioProject } | { ok: false; note: string }> {
   if (needsGeography(project) === undefined) return { ok: true, project };
   try {
-    return { ok: true, project: await serverBoundaries(context).attachedCopy(project) };
+    return { ok: true, project: await context.boundaries.attachedCopy(project) };
   } catch (error) {
     if (!(error instanceof GeographyLoadError)) throw error;
     context.logger.warn({ cause: loggedCause(error.cause) }, 'MCP geography load failed');

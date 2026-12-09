@@ -25,7 +25,7 @@ import { StaleWriteError } from '@openstudio/library/errors';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { operationFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
-import { serverBoundaries, type ToolContext } from './run';
+import type { ToolContext } from './run';
 
 interface AppliedChange {
   operation: OperationCall['name'];
@@ -60,9 +60,8 @@ async function withNeededSet(
 ): Promise<StudioProject> {
   const needed = geographyNeededBy(project, call);
   if (needed === undefined) return project;
-  const boundaries = serverBoundaries(context);
-  await boundaries.ensure(needed);
-  return needsGeography(project) === needed ? boundaries.attachedCopy(project) : project;
+  await context.boundaries.ensure(needed);
+  return needsGeography(project) === needed ? context.boundaries.attachedCopy(project) : project;
 }
 
 /**
@@ -78,7 +77,7 @@ async function applyCalls(
   const operationContext: OperationContext = {
     now: () => context.now(),
     newId: () => context.newId(),
-    geography: (id) => context.boundaries?.lookup(id),
+    geography: context.boundaries.lookup,
   };
   const changes: AppliedChange[] = [];
   for (const [index, call] of calls.entries()) {

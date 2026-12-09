@@ -3,7 +3,7 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { parseProject, type StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -16,8 +16,9 @@ import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
 
 /**
- * The project text a PUT stores: `text` itself when it is already in saved form, as the editor
- * sends it, or the project serialized without a bundled map's boundaries and matched keys.
+ * The project text a PUT stores: the client's text byte for byte, unless it carries a bundled
+ * map's boundaries or matched keys. Then only the stripped `spec` is replaced; every other field
+ * the client sent, `writtenBy` included, is written as sent.
  * @throws {ProjectFormatError} When `text` is not a valid Studio project.
  */
 function savedBody(text: string): string {
@@ -29,9 +30,13 @@ function savedBody(text: string): string {
       throw new ProjectFormatError('This is not a valid Studio project.', { cause });
     throw cause;
   }
-  const saved = withoutBundledGeometry(project);
-  const unchanged = saved === project || JSON.stringify(saved) === JSON.stringify(project);
-  return unchanged ? text : serializeProject(saved);
+  if (withoutBundledGeometry(project) === project) return text;
+  // Strip the spec as the client wrote it, not as parsing normalized it.
+  const sent = JSON.parse(text) as Record<string, unknown>;
+  const { spec } = withoutBundledGeometry({ ...project, spec: sent.spec as StudioProject['spec'] });
+  return JSON.stringify(spec) === JSON.stringify(sent.spec)
+    ? text
+    : JSON.stringify({ ...sent, spec });
 }
 const params = z.object({ id: z.string() });
 const timestamp = z.string().min(1).transform(Number).pipe(z.number().finite());

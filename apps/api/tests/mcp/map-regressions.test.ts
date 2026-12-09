@@ -8,8 +8,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError } from '@openstudio/core/errors';
 import {
@@ -23,9 +22,7 @@ import { applyOperation } from '@openstudio/core/operations/apply';
 import { serializeProject } from '@openstudio/core/project';
 import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
-import { createApp } from '../../src/app';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
-import { createLogger } from '../../src/logging';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import { testApp } from '../helpers/app';
@@ -82,36 +79,8 @@ async function folderStore() {
 /** An MCP client over a server on `store` that loads boundaries with `load`; new ids are `<idPrefix>-N`. */
 async function clientWithLoader(store: FileStore, load: Loader, idPrefix = 'chart') {
   let nextId = 0;
-  const app = createApp({
-    mode: 'local',
-    folder: '/tmp/example',
-    token: 'test-token',
-    version: 'test-version',
-    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
-    store,
-    logger: createLogger('fatal'),
-    now: () => 100,
-    mcp: {
-      origin: 'http://127.0.0.1',
-      now: () => 100,
-      newId: () => `${idPrefix}-${++nextId}`,
-      render,
-    },
-    loadGeography: load,
-  });
-  const fetchApp = (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    const headers = new Headers(request.headers);
-    headers.set('host', '127.0.0.1');
-    return Promise.resolve(app.request(new Request(request, { headers })));
-  };
-  const client = new Client(
-    { name: 'test', version: '1.0' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-  );
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), { fetch: fetchApp }),
-  );
+  const newId = () => `${idPrefix}-${++nextId}`;
+  const { client } = await mcpClient({ era: 'modern', store, render, newId, loadGeography: load });
   cleanups.unshift(() => client.close());
   return client;
 }
@@ -310,21 +279,35 @@ test('the match line counts places left off the map and names the first five unm
   );
 });
 
-test('the routes write a body with bundled geometry stripped for a store that takes metadata from the route', async () => {
-  const attached = await attachedChoropleth(STATES_CSV);
-  const withGeometry = JSON.stringify({
-    ...JSON.parse(serializeProject(attached)),
-    spec: attached.spec,
-  });
-  const { app } = testApp();
-  const put = await app.request('/_studio/v1/charts/chart-1', {
+/** PUTs `body` as chart `id` on `app` and returns the text the store then holds. */
+async function putAndRead(app: ReturnType<typeof testApp>['app'], id: string, body: string) {
+  const put = await app.request(`/_studio/v1/charts/${id}`, {
     method: 'PUT',
     headers: { 'If-None-Match': '*', 'Content-Type': 'application/json' },
-    body: withGeometry,
+    body,
   });
   expect(put.status).toBe(200);
-  const read = (await (await app.request('/_studio/v1/charts/chart-1')).json()) as { body: string };
-  expect(read.body).toBe(serializeProject(attached));
+  const read = await app.request(`/_studio/v1/charts/${id}`);
+  return ((await read.json()) as { body: string }).body;
+}
+
+test('the routes strip only the spec of a body with bundled geometry and keep the client’s other fields as sent', async () => {
+  const attached = await attachedChoropleth(STATES_CSV);
+  const saved = JSON.parse(serializeProject(attached));
+  const sent = { ...saved, writtenBy: 'client-9.9.9', spec: attached.spec };
+  const { app } = testApp();
+  expect(JSON.parse(await putAndRead(app, 'chart-1', JSON.stringify(sent)))).toEqual({
+    ...saved,
+    writtenBy: 'client-9.9.9',
+  });
+});
+
+test('the routes keep the bytes of a body that has nothing to strip, map or chart', async () => {
+  const savedMap = serializeProject(await attachedChoropleth(STATES_CSV));
+  const chart = JSON.stringify(newChartFromText(STATES_CSV), null, 3);
+  const { app } = testApp();
+  expect(await putAndRead(app, 'chart-1', savedMap)).toBe(savedMap);
+  expect(await putAndRead(app, 'chart-2', chart)).toBe(chart);
 });
 
 test('saveChart writes an attached map in saved form to a store that takes the body as given', async () => {

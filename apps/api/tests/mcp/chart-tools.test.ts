@@ -240,21 +240,43 @@ test.each([
   'modern',
   'legacy',
 ] as const)('%s lists every chart type and its roles in gallery order', async (era) => {
-  const { CHART_TYPE_METADATA, GALLERY_GROUPS } = await import(
-    '@openstudio/core/chart-types/metadata'
-  );
   const { client } = await mcpClient({ era });
   try {
-    const expected = GALLERY_GROUPS.map(({ name, types }) =>
-      [
-        name,
-        ...types.map((id) => {
-          const item = CHART_TYPE_METADATA.find((entry) => entry.id === id);
-          if (!item) throw new Error(`Missing ${id}`);
-          return `- ${id}: ${item.name}. Roles: ${item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ')}`;
-        }),
-      ].join('\n'),
-    ).join('\n\n');
+    const expected = [
+      'Bars',
+      '- bar: Bar. Roles: Labels (text or date); Values (number)',
+      '- stacked-bar: Stacked bar. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- split-bars: Split bars. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- lollipop: Lollipop. Roles: Labels (text); Values (number); Group by (text)',
+      '- dot: Dot plot. Roles: Labels (text); Values (number); Group by (text)',
+      '- range: Range plot. Roles: Labels (text); Start (number); End (number)',
+      '',
+      'Columns',
+      '- column: Column. Roles: Labels (text or date); Values (number)',
+      '- stacked-column: Stacked column. Roles: Labels (date or text); Values (number); Group by (text)',
+      '- grouped-column: Grouped column. Roles: Labels (date or text); Values (number); Group by (text)',
+      '',
+      'Lines and areas',
+      '- line: Line. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '- area: Area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '- stacked-area: Stacked area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '',
+      'Parts of a whole',
+      '- pie: Pie. Roles: Labels (text); Values (number)',
+      '- donut: Donut. Roles: Labels (text); Values (number)',
+      '- election-donut: Election donut. Roles: Labels (text); Values (number)',
+      '',
+      'Distribution',
+      '- histogram: Histogram. Roles: Values (number)',
+      '',
+      'Correlation',
+      '- point: Scatter. Roles: X (number); Y (number); Size (number); Group by (text)',
+      '',
+      'Tables and maps',
+      '- table: Table. Roles: ',
+      '- choropleth: Choropleth map. Roles: none. Needs geography: world-countries, us-states, us-counties or europe-countries.',
+    ].join('\n');
     expect(clean(await client.callTool({ name: 'list_chart_types', arguments: {} }))).toEqual(
       textResult(expected),
     );

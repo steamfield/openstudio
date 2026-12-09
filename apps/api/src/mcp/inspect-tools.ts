@@ -17,7 +17,7 @@ import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { readLiveChart, resolveChartId } from './chart-target';
 import { measuredReport, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
-import { serverBoundaries, type ToolContext } from './run';
+import type { ToolContext } from './run';
 
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
@@ -32,7 +32,7 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
 async function attachedChart(context: ToolContext, id: string) {
   const { project } = await readLiveChart(context, id);
   if (needsGeography(project) === undefined) return project;
-  return serverBoundaries(context).attachedCopy(project);
+  return context.boundaries.attachedCopy(project);
 }
 
 export async function computeChartRows(

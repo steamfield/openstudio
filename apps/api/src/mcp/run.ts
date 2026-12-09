@@ -30,26 +30,14 @@ export interface ToolContext {
   openChart(): string | null;
   requestOpen(id: string): boolean;
   render: RenderDeps | null;
-  /**
-   * This server's bundled boundary sets. `mcpRoutes` always sets it; a context built by hand may
-   * leave it out while no tool it runs touches a bundled map. Read it with `serverBoundaries`.
-   */
-  boundaries?: ServerGeography;
+  /** This server's bundled boundary sets, loaded before a call that needs one and for pictures. */
+  boundaries: ServerGeography;
   call: { chartId?: string; revisionBefore?: number; revisionAfter?: number };
   toolRan?: boolean;
   era?: 'modern' | 'legacy';
   requestId?: string;
   signal?: AbortSignal;
   logArgs?: boolean;
-}
-
-/**
- * The context's boundary sets, for a tool that loads a set or draws a bundled map.
- * @throws {Error} When the context was built without them, a bug in whoever built it.
- */
-export function serverBoundaries(context: ToolContext): ServerGeography {
-  if (context.boundaries) return context.boundaries;
-  throw new Error('This tool context has no boundary sets; build it through mcpRoutes.');
 }
 
 export interface McpTool {
