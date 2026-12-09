@@ -494,7 +494,57 @@ Test cases:
 Demo: a `City, Lat, Lon, Visits` table becomes a symbol map; a GeoJSON file of wards uploads, its name property is picked and rows match.
 Depends on: phase 3, phase 4
 
-Held until Riley approves boards `MapSymbols` and `MapUpload`.
+Built to boards `MapSymbols` and `MapUpload` as drawn (go-ahead logged 2026-12-08). The boards are the spec for layout, wording and states; core's pinned sentences win over a board's (report the difference). The "Binding for every lane from phase 3 on" section applies.
+
+The phase's scaffold: the `symbolMap` tile in `GALLERY_GROUPS` (core metadata and the gallery pins); `SymbolsSection.tsx` and `ReadersSection.tsx` stubs wired into `MapRefine.tsx` for the sections `refineOf` returns for a symbol map (Geography, Match on regions only, Symbols, Readers) and Readers for a choropleth; `packages/geography/src/uploaded.ts` with its types and a stub `readUploadedBoundaries(text, fileName): Result<UploadedBoundaries>`; `UploadBoundaries.tsx` stub and the picker's Upload row opening it; the `GeographyRef` `uploaded` source kind checked in `parseProject` if phase 1 did not already; each lane's tests.
+
+Test cases:
+- [a] Chart type shows a Symbol map tile under Tables and maps, dimmed with core's `fits` sentence when the table has neither coordinate columns nor a place column; choosing it opens the picker titled "Choose a map for the symbols" and confirming runs one `chartType.choose` (label "Change chart type to Symbol map", one Undo returns the previous chart).
+- [a] A `City, Lat, Lon, Visits` table lands placed by coordinates with symbols sized by the first other number column; a `State, Visits` table lands on regions; the Symbols section's Place control ("By coordinates" / "On regions") runs `map.setSymbols` with labels "Place symbols on regions" and "Place symbols by coordinates", and the Latitude and Longitude selects appear only for coordinates.
+- [a] Size: "One size" or a number column (labels "Give symbols one size", "Size symbols by Visits"); the radius range fields (1 to 60 px, min below max) commit on blur or Enter with "Set symbol radius to 4 to 24 px" and show core's refusal as is; the range is hidden for one size.
+- [a] Color: "One color" (no color field until tryopendata/openchart#195) or a column with its palette (labels "Give symbols one color", "Color symbols by Region"); a category column hides the palette and says why with core's sentence.
+- [a] Shape (circle, square, diamond, triangle, spike) and opacity (5 to 100%) each run `map.setSymbols` with their labels; controls read state from the spec on every render and are right after undo, redo and an outside change.
+- [a] Every coordinate data check shows in the Symbols section with its exact sentence and fix: missing columns, text coordinates, out of range, swapped, `coordinates-missing` (warning and the blocking form). Region-placed and partly matched shows one notice with "Open the match report", which opens the Match section.
+- [a] The Readers section (choropleth and symbol map) has "Let readers zoom" (`map.setZoom`) and the tooltip and label controls the board draws, each with its undo label.
+- [a] `map.setSymbols` leaves `PENDING_CONTROLS`, with its hand-editable rows; the assistant's change marks land on Symbols.
+- [b] `readUploadedBoundaries` accepts GeoJSON (FeatureCollection, a single Feature, a bare geometry collection) and TopoJSON (one object, or several with a choice), and returns features, candidate id properties with three sample values each and whether each is constant or unique, and the projection guess; every refusal is an `ImportRefusedError` sentence saying what to change: over 10 MB (with the file's size), not JSON, JSON that is neither format, no polygons, no usable id property, projected coordinates (not longitude and latitude), more than the feature cap, an empty collection.
+- [b] The picker's "Upload boundaries" row opens the upload dialog: choose or drop a file, see its name, size and feature count, pick the id property from a radio list with samples and match counts against the table's place column (constant properties disabled with the reason), "Change file", and the primary "Use these boundaries"; duplicate feature names warn and do not block.
+- [b] Confirming runs one operation (label from the board) that stores the boundaries in the project; the map draws, saves, reopens and embeds with them (uploaded geometry is stored, unlike a bundled set); one Undo returns the previous chart.
+- [b] Replacing an upload keeps hand matches whose ids still exist and lists the ones dropped; switching from an upload to a bundled set asks nothing and is one undo step.
+- [b] The Geography section names an uploaded set "Your boundaries" with the file name, and Match works on it as on a bundled set.
+- [c] Playwright, each naming its boundary in the test title's comment: Try again after a blocked geography chunk recovers and draws; a load resolving after another chart opened is dropped; an attach landing during an assistant reply does not stop it; an attach landing during an in-flight save ends Saved with one write; closing a chart forgets its waiting presses; the loader retries after one failed import; the geography chunks are separate files not in the entry chunk; a choropleth and a symbol map survive a real reload; a map embed page draws and its CSV download has the right columns and never `Region id`.
+- [c] Mount and embed browser regressions: choropleth and both symbol placements through `mountVisualization` (update in place, dark mode, selection survives update), and image export of each.
+
+#### Lane a brief
+
+- Goal: an author can make a symbol map and control how its symbols are placed, sized, colored and shaped, and what readers can do with a map.
+- Interface: the tile, `SymbolsSection`, `ReadersSection`.
+- Behavior: every [a] case; layout and wording from `MapSymbols.dc.html`.
+- Entry points: `runOperationWithBoundaries` for every press (`place: 'regions'` needs the set); `useMapData` for checks; `readSymbols` (or the equivalent reader in core) on every render.
+- Invalid inputs: a radius typed as text or reversed; a size column that is text; a table that loses its Lat column after the map exists; zero valid coordinates.
+- Mutations: Lat and Lon selects swapped; the radius committed on every keystroke; a stale control after undo; the Match section shown for a coordinate map.
+- Decisions already made: no one-color picker; five shapes in a select; coordinate checks live in Symbols; the same selected-row treatment as the picker.
+- Out of scope: upload, Playwright.
+- Done when: the browser tests beside the owned files, both hand-editable files, design-rules and `bun run typecheck` pass.
+
+#### Lane b brief
+
+- Goal: an author with their own boundary file can map on it, or learns in one sentence why the file cannot be used.
+- Interface: `readUploadedBoundaries` in `packages/geography`, the upload operation in core, `UploadBoundaries` dialog.
+- Behavior: every [b] case; layout and wording from `MapUpload.dc.html`.
+- Entry points: the picker's Upload row; the Geography section's Change; a saved project with uploaded boundaries opened cold; the server and MCP reading such a file (it must draw without loading any bundled set); the embed.
+- Invalid inputs: every refusal in the [b] list, each from a real file fixture under `packages/geography/test/fixtures/uploads/`; a 9.9 MB file (accepted, parsed off the main thread or chunked so the dialog stays responsive: measure and report); a file with 20,000 features; Windows line endings and a BOM.
+- Mutations: the size cap checked after parsing; a constant property selectable; the upload stored by reference; a refusal shown as the fixed sentence.
+- Decisions already made: 10 MB cap; geometry is stored in the project file as given (no simplification in this phase); ids are the chosen property's values as strings.
+- Out of scope: simplifying geometry, more formats (shapefile, KML).
+- Done when: the geography project, the browser tests beside the owned files, `bun run test:server` and `bun run typecheck` pass.
+
+#### Lane c brief
+
+- Goal: the boundary cases that need a real page load, a real chunk request or a real download are covered once each.
+- Behavior: every [c] case, per `docs/testing.md`'s Playwright keep list; each case names its boundary.
+- Decisions already made: block or hold chunk requests with `page.route`; no sleeps.
+- Done when: the new specs pass three times in a row on the Linux rr host and `bun run typecheck` passes.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
