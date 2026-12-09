@@ -487,7 +487,7 @@ Test cases:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/steps/visualize/chart-type/TypeGallery.tsx, apps/web/src/steps/visualize/chart-type/GeographyPicker.tsx, apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, e2e/specimen.spec.ts, apps/web/src/steps/visualize/chart-type/geography-picker-regressions.browser.test.tsx | contracts, plans/design/mocks/MapGeography.dc.html | apps/web/src/steps/visualize/chart-type/GeographyPicker.browser.test.tsx | opus | merged | | |
 | b | M | apps/web/src/steps/visualize/refine/map/GeographySection.tsx, apps/web/src/steps/visualize/refine/map/MatchSection.tsx, apps/web/src/steps/visualize/change-section.ts, apps/web/src/steps/visualize/change-section.test.ts, apps/web/src/steps/visualize/refine/map/match-regressions.browser.test.tsx | contracts, plans/design/mocks/MapMatch.dc.html | apps/web/src/steps/visualize/refine/map/MatchSection.browser.test.tsx | opus | merged | | |
-| c | M | apps/web/src/steps/visualize/refine/map/ColorSection.tsx, apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx, DESIGN.md, apps/web/src/steps/visualize/refine/map/color-regressions.browser.test.tsx | contracts, plans/design/mocks/MapColor.dc.html | apps/web/src/steps/visualize/refine/map/ColorSection.browser.test.tsx | opus | pending | | |
+| c | M | apps/web/src/steps/visualize/refine/map/ColorSection.tsx, apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx, DESIGN.md, apps/web/src/steps/visualize/refine/map/color-regressions.browser.test.tsx | contracts, plans/design/mocks/MapColor.dc.html | apps/web/src/steps/visualize/refine/map/ColorSection.browser.test.tsx | opus | merged | | |
 
 ### Phase 5: symbol map interface, boundary upload and the boundary cases
 
@@ -565,6 +565,8 @@ Depends on: phase 5
 
 ## Log
 
+- 2026-12-08: lane 4/c merged (efa4921a): Color section, `ScaleHistogram`, equal ranges as threshold breaks (`geography/equal-ranges.ts`), continuous default, `carryColorScale` on a measure change, custom breaks capped at 8, equal ranges and custom refuse a midpoint, selected-option treatment changed across shared components, entrance animation off in `packages/mount/src/map.ts` for maps drawn in views. `value-is-text` shows in Match only. `PENDING_CONTROLS` holds only `map.setSymbols`. Filed tryopendata/openchart#197 (quantize draws fewer classes than colors; verified here: 4 colors, 3 bins; 7, 5) and #198 (views entrance ends black; from the lane's browser repro, not rerun by the orchestrator). Full gate for phases 3 and 4 and the phase 4 review (code plus a by-eye pass in the browser) started.
+
 - 2026-12-08: phase 3 review fixes merged (A to I, then the projection-gap rule by id after lane 4/b's `displayName` broke the name comparison). New in core: `regionKeyMatch(project)`, `pointKeyOnlyLabels`, `shipped-map-columns.ts`, `operations/chart-type-map.ts`, `operations/row-identity.ts`, `render-report/map-warnings.ts` (`shownMapWarnings(map, warnings, geography, { joinOnly })`), `geography/projection-gaps.ts`, data check `coordinates-missing`. A region-placed symbol map that also has coordinate columns returns from a choropleth placed by coordinates with its match kept. Lane 4/c done but conflicting with later merges; it is resolving, adding the entrance-flash guard in the mount path (OpenChart skips the fill variable on maps with views) and fixing two design-rules failures.
 
 - 2026-12-08: lane 4/b merged (8cf86089): Geography and Match sections, `change-section.ts` routing through `refineOf`, county `displayName`, `FeatureIndex.codes` and `named(parent)`, near matches in the match report (`near-matches.ts`, `edit-distance.ts`: distance at most 2 and at most a third of the name, up to two candidates) shown as 'Use {region}' buttons, option ranking (`ui/option-rank.ts`: starts-with, word-starts-with, contains), `Combobox` opens on click or focus with `shouldFlip={false}`. Given file 22 of 22, core 5654, typecheck clean after merge. Four map tools back in the editor's assistant; `PENDING_CONTROLS` now holds `map.setColorScale` (lane 4/c removes it) and `map.setSymbols` (phase 5).
@@ -618,7 +620,10 @@ Depends on: phase 5
 
 ## Follow-ups
 
-- File upstream once verified: quantize draws fewer classes than colors (4 colors, 3 classes; 7, 5; 9, 8); maps with `layout.views` flash black or gray on entrance because the views path never sets `--oc-feature-fill`.
+- Phase 4 fix lane: the Number of steps field and the header summary show the asked count; the caption alone states what is drawn (today a midpoint split shows 6 after typing 5).
+- Equal counts with ties cannot collapse its legend without storing the asked step count; leave as is.
+
+- Filed as tryopendata/openchart#197 and #198; remove the mount guard when #198 lands (was: file upstream once verified): quantize draws fewer classes than colors (4 colors, 3 classes; 7, 5; 9, 8); maps with `layout.views` flash black or gray on entrance because the views path never sets `--oc-feature-fill`.
 - RFC 08's data-checks table needs the `coordinates-missing` row (phase 6 docs pass).
 
 - Phase 4 design pass, by eye: the picker's hover is too faint; tabbing through Not matched rows opens every region list as it takes focus (open on click or typing, not on keyboard focus); the near-match 'Use Pennsylvania' button is full width and reads heavier than the picker beside it; core's partly-matched sentence prints '3003' without a thousands separator while the section meta prints '3,003'; `feature-index.ts` is 253 lines.
