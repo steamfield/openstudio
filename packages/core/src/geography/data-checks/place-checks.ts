@@ -5,7 +5,7 @@
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
-import { matchRegions } from '../match';
+import { matchRegions, placeCount } from '../match';
 import { suggestMatchColumns } from '../match-columns';
 import type { FeatureIndex, MatchReport } from '../types';
 import { counted, cut, groupedCount } from '../wording';
@@ -71,6 +71,31 @@ function matchedPlaces({ input, placeColumns }: CheckContext, index: FeatureInde
 /** Why a choropleth of a table with coordinates and no places is better as a symbol map. */
 export const COORDINATES_NOT_PLACES =
   'This table has latitude and longitude but no column of places. A Symbol map places each row by its coordinates.';
+
+/** Why a choropleth of a table with coordinates and a place column could be a symbol map too. */
+export const COORDINATES_TOO =
+  'This table also has latitude and longitude. A Symbol map places each row by its coordinates.';
+
+/**
+ * `has-coordinates`: a choropleth of a table with a place column that also has latitude and
+ * longitude columns, offered a symbol map as an alternative. City names can match counties by
+ * accident (Austin, Columbus, Denver), so the offer does not wait for the places to fail. Without
+ * a place column `no-place-column` makes the offer instead.
+ */
+export const hasCoordinates: Check = (context) => {
+  const { geography, placeColumns, placedByRegions, input } = context;
+  if (!geography || !placedByRegions || placeColumns.length === 0) return undefined;
+  if (input.kind !== 'choropleth') return undefined;
+  const coordinates = coordinateColumns(context.columns);
+  if (!coordinates) return undefined;
+  return {
+    code: 'has-coordinates',
+    severity: 'warns',
+    message: COORDINATES_TOO,
+    columns: [coordinates.latitude, coordinates.longitude],
+    fixes: [{ kind: 'make-symbol-map' }],
+  };
+};
 
 /**
  * `no-place-column`: no column matches more than half its rows. A choropleth of a table whose
@@ -146,18 +171,28 @@ export const otherGeography: Check = (context) => {
   };
 };
 
+/**
+ * The column headers that name places of `index`, when there are enough of them (three) to say the
+ * table holds its places across its headers; `[]` otherwise. The picker reads it for every set to
+ * preselect the one the headers name.
+ */
+export function placeHeaders(columns: readonly string[], index: FeatureIndex): string[] {
+  const named = columns.filter((column) => index.lookup(column).length > 0);
+  return named.length < HEADER_PLACES_NEEDED ? [] : named;
+}
+
 /** `places-in-headers`: three or more column names are places in the chosen set. */
 export const placesInHeaders: Check = ({ geography, columns }) => {
   if (!geography) return undefined;
-  const placeHeaders = columns.filter((column) => geography.index.lookup(column).length > 0);
-  if (placeHeaders.length < HEADER_PLACES_NEEDED) return undefined;
-  const [first, second] = placeHeaders.map((header) => cut(header, QUOTED_LENGTH));
+  const headers = placeHeaders(columns, geography.index);
+  if (headers.length === 0) return undefined;
+  const [first, second] = headers.map((header) => cut(header, QUOTED_LENGTH));
   return {
     code: 'places-in-headers',
     severity: 'blocks',
-    message: `${groupedCount(placeHeaders.length)} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
-    columns: placeHeaders,
-    fixes: [{ kind: 'go-to-data', column: placeHeaders[0] }],
+    message: `${groupedCount(headers.length)} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
+    columns: headers,
+    fixes: [{ kind: 'go-to-data', column: headers[0] }],
   };
 };
 
@@ -263,13 +298,12 @@ export const countyNeedsState: Check = (context) => {
 export const partlyMatched: Check = (context) => {
   const { geography, placedByRegions, input } = context;
   if (!geography || !placedByRegions || !input.match) return undefined;
-  const { report } = matchedPlaces(context, geography.index);
-  const missed = report.unmatched.length + report.ambiguous.length;
-  if (missed === 0) return undefined;
+  const { matched, places } = placeCount(matchedPlaces(context, geography.index).report);
+  if (matched === places) return undefined;
   return {
     code: 'partly-matched',
     severity: 'warns',
-    message: `${groupedCount(report.matched.length)} of ${counted(report.matched.length + missed, 'place')} matched.`,
+    message: `${groupedCount(matched)} of ${counted(places, 'place')} matched.`,
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
   };

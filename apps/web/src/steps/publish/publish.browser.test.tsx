@@ -5,6 +5,7 @@ import { choose, goToTab, importData, select } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
+import { openSample } from '../../test/visualize-step';
 
 test.each([500, 700])('Publish reports only points outside range maximum %i', async (maximum) => {
   const studio = await renderStudio();
@@ -40,7 +41,7 @@ function formats(studio: Studio) {
 
 async function publishTable(studio: Studio) {
   await step(studio, 'Data').click();
-  await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
+  await openSample(studio, 'The details matter');
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
 }
 

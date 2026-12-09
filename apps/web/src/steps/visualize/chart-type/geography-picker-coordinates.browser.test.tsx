@@ -4,10 +4,12 @@
  * dialog, a notice never recommends a set the list counts as matching nothing, and the symbol
  * picker counts a row with no coordinates as inside no set.
  */
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { mapOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { readDocument, type Studio } from '../../../test/visualize-step';
 import { cityTable } from '../refine/map/fixtures/symbol-map-project';
 
 const CHOROPLETH_PICKER = 'Choose a geography for the map';
@@ -99,6 +101,71 @@ test('Two cities, one named like a county, get no notice for a set the list says
       'US countiesCensus codes, or county and state names. Source: US Census Bureau',
       'Europe countriesCountry names or codes. Source: Natural Earth',
     ]);
+});
+
+test('Cities that happen to name counties still get the symbol map offered as an alternative', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  // Austin, Columbus and Denver are also county names (in Texas, North Carolina and Colorado).
+  const csv = [
+    'City,Lat,Lon,Visits',
+    'Austin,30.27,-97.74,120',
+    'Columbus,39.96,-83,80',
+    'Denver,39.74,-104.99,95',
+    'Seattle,47.61,-122.33,60',
+  ];
+  await openPicker(studio, csv.join('\n'), 'Choropleth map');
+  await expect
+    .element(setRows(studio).nth(2))
+    .toHaveAccessibleName(/^US counties\s*3 of 4 match\s/);
+  await expect
+    .poll(() => notices(studio))
+    .toEqual([
+      'This table also has latitude and longitude. A Symbol map places each row by its coordinates.Make a symbol map',
+    ]);
+  await expect
+    .element(dialog(studio).getByRole('button', { name: 'Use US counties', exact: true }))
+    .toBeEnabled();
+  await dialog(studio).getByRole('button', { name: 'Make a symbol map', exact: true }).click();
+  await expect.element(dialog(studio)).toHaveAccessibleName(SYMBOL_PICKER);
+});
+
+test('The symbol picker says swapped coordinates look swapped and swaps them in the dialog', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const everyRow = Array.from({ length: 30 }, (_, row) => row);
+  await openPicker(studio, cityTable({ noState: true, swapped: everyRow }), 'Symbol map');
+  await expect
+    .poll(() => notices(studio))
+    .toEqual([
+      'Lat and Lon look swapped: 17 of 30 rows have a Lat beyond ±90. Swap them to place the symbols.Swap latitude and longitude',
+    ]);
+  await expect
+    .element(dialog(studio).getByText('Swap the coordinates first.', { exact: true }))
+    .toBeVisible();
+
+  await dialog(studio)
+    .getByRole('button', { name: 'Swap latitude and longitude', exact: true })
+    .click();
+  await expect.poll(() => notices(studio)).toEqual([]);
+  await expect
+    .element(
+      dialog(studio).getByText(
+        'Your Lon and Lat columns place each row. Choose the map to draw them on.',
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => rowTexts(studio))
+    .toEqual([
+      'World countriesAll 30 rows insideCountry names or codes. Source: Natural Earth',
+      'US statesAll 30 rows insideState names, postal codes or Census codes. Source: US Census Bureau',
+      'US countiesAll 30 rows insideCensus codes, or county and state names. Source: US Census Bureau',
+      'Europe countriesNo rows insideCountry names or codes. Source: Natural Earth',
+    ]);
+  await dialog(studio).getByRole('button', { name: 'Use US states', exact: true }).click();
+  await expect.element(dialog(studio)).not.toBeInTheDocument();
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Change chart type to Symbol map');
+  const points = (mapOf(await readDocument(studio)) as GeoMapSpec).points;
+  expect([points?.latitude?.field, points?.longitude?.field]).toEqual(['Lon', 'Lat']);
 });
 
 test('The symbol picker counts rows with no latitude as inside no set and says how many', async () => {

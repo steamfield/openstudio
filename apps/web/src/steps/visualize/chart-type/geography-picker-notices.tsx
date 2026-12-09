@@ -40,18 +40,23 @@ export interface CheckNoticeProps {
   onUseSet: (id: BundledGeographyId) => void;
   /** Switches the dialog to a symbol map; without it the `make-symbol-map` fix has no button. */
   onMakeSymbolMap?: () => void;
+  /** Swaps the picker's latitude and longitude, the `swap-coordinates` fix. */
+  onSwap?: () => void;
   onGoToData: () => void;
 }
 
 /**
- * One data check as a warning with its fix: the better set, a symbol map, or Data. A
- * `no-place-column` without the symbol map fix has none here.
+ * One data check as a warning with its fix: the better set, a symbol map, swapped coordinates, or
+ * Data. A
+ * `no-place-column` without the symbol map fix, and a `county-needs-state`, have none here: their
+ * fix is the place column fields under the notices.
  */
 export function CheckNotice({
   issue,
   sets,
   onUseSet,
   onMakeSymbolMap,
+  onSwap,
   onGoToData,
 }: CheckNoticeProps): JSX.Element {
   const betterId = issue.fixes.find(({ kind }) => kind === 'change-geography')?.geography;
@@ -59,7 +64,10 @@ export function CheckNotice({
   const symbolMap = issue.fixes.some(({ kind }) => kind === 'make-symbol-map') && onMakeSymbolMap;
   const fix = symbolMap ? (
     <Button onPress={symbolMap}>Make a symbol map</Button>
-  ) : issue.code === 'no-place-column' ? undefined : issue.code === 'other-geography' && better ? (
+  ) : issue.code === 'coordinates-swapped' ? (
+    onSwap && <Button onPress={onSwap}>Swap latitude and longitude</Button>
+  ) : issue.code === 'no-place-column' ||
+    issue.code === 'county-needs-state' ? undefined : issue.code === 'other-geography' && better ? (
     <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
   ) : issue.code === 'coordinates-text' ? (
     <Button onPress={onGoToData}>Go to Data</Button>

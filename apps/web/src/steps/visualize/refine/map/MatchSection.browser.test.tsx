@@ -322,7 +322,7 @@ test.each([
   await expect.element(group(refine, 'Not matched', '3')).toBeVisible();
 });
 
-test('A table with several rows per place shows its sentence with Keep only, Sum and Average', async () => {
+test('A table with several rows per place shows its sentence with Keep only, then Average before Sum for a rate', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.yearly) });
   const refine = inspector(studio);
   await expect
@@ -335,8 +335,15 @@ test('A table with several rows per place shows its sentence with Keep only, Sum
       ),
     )
     .toBeVisible();
-  await expect.element(refine.getByRole('button', { name: 'Sum', exact: true })).toBeVisible();
-  await expect.element(refine.getByRole('button', { name: 'Average', exact: true })).toBeVisible();
+  // Rate is a rate, so Average leads, in the order the Several rows group uses (`combineOrder`).
+  await expect
+    .poll(() =>
+      refine
+        .getByRole('button', { name: /^(Keep only 2024|Sum|Average)$/ })
+        .elements()
+        .map((button) => button.textContent),
+    )
+    .toEqual(['Keep only 2024', 'Average', 'Sum']);
   await expect
     .element(refine.getByRole('heading', { name: /^Several rows/ }))
     .not.toBeInTheDocument();

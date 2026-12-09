@@ -48,6 +48,22 @@ export function combineOrder(
   return rate ? ['mean', 'sum'] : ['sum', 'mean'];
 }
 
+/**
+ * `fixes` with their Sum and Average in `order` (from {@link combineOrder}), every other fix where
+ * it was, so a data check's buttons and the Several rows group offer the two in one order.
+ */
+export function inCombineOrder(
+  fixes: readonly MapDataFix[],
+  order: readonly ('sum' | 'mean')[],
+): MapDataFix[] {
+  const rank = (fix: MapDataFix) => (fix.summary ? order.indexOf(fix.summary) : order.length);
+  const combines = fixes
+    .filter(({ kind }) => kind === 'combine-rows')
+    .sort((a, b) => rank(a) - rank(b));
+  let next = 0;
+  return fixes.map((fix) => (fix.kind === 'combine-rows' ? (combines[next++] ?? fix) : fix));
+}
+
 /** A cell as the Data filter compares it: its text, or undefined for an empty cell. */
 function cellText(cell: unknown): string | undefined {
   if (typeof cell === 'string') return cell === '' ? undefined : cell;

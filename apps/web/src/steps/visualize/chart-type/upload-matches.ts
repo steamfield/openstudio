@@ -4,7 +4,7 @@
  * counts in the dialog are the counts the map gets. Pure.
  */
 import { featureIndex } from '@openstudio/core/geography/feature-index';
-import { matchRegions } from '@openstudio/core/geography/match';
+import { matchRegions, placeCount } from '@openstudio/core/geography/match';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
 import { type UploadMapType, uploadPlaceColumns } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
@@ -45,9 +45,8 @@ export function fieldMatch(input: MatchInput, set: UploadedSet, property: string
   if (column === undefined) return { column, matched: 0, places: 0, unmatched: [] };
   const rows = columnInputSpec(project).data;
   const { report } = matchRegions(rows, { columns: [column] }, featureIndex(geo));
-  const places = report.matched.length + report.unmatched.length + report.ambiguous.length;
   const unmatched = report.unmatched.slice(0, UNMATCHED_SAMPLES).map(({ place }) => place);
-  return { column, matched: report.matched.length, places, unmatched };
+  return { column, ...placeCount(report), unmatched };
 }
 
 /** Each usable field's match, by property; a field every shape shares is left out. */

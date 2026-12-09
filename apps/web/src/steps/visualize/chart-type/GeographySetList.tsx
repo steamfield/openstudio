@@ -1,9 +1,11 @@
 /**
  * The geography picker's list of sets: a single-choice listbox, narrowed by the search text, where
- * each row shows the set's name, how many rows it matches, a check when selected, and a second
+ * each row shows the set's name, how many of the table's places it matches, a check when selected, and a second
  * line naming what the set's names are and where its boundaries come from. For symbols placed by
  * coordinates the count is how many rows fall inside the set.
  */
+
+import type { PlaceCount } from '@openstudio/core/geography/match';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX } from 'react';
@@ -20,11 +22,15 @@ export interface GeographySetListProps {
   selected: BundledGeographyId | undefined;
   /** The set whose boundaries load for the last press; its row shows Loading for its count. */
   pending: BundledGeographyId | undefined;
-  /** Matched rows per set, or undefined when there is no place column to count from. */
-  counts: Partial<Record<BundledGeographyId, number>> | undefined;
-  /** What `counts` counts: rows whose place matched (the default) or rows inside the set. */
-  counting?: 'matched' | 'inside';
-  /** How many rows the table has, for "3 of 5 match". */
+  /**
+   * Per set, its matched places out of the table's distinct places (as Match counts them), or the
+   * rows inside it for symbols placed by coordinates; undefined when there is nothing to count.
+   */
+  counts:
+    | Partial<Record<BundledGeographyId, PlaceCount>>
+    | Partial<Record<BundledGeographyId, number>>
+    | undefined;
+  /** How many rows the table has, for "3 of 5 rows inside". */
   rows: number;
   onSelect: (id: BundledGeographyId) => void;
 }
@@ -46,9 +52,14 @@ const ROW_CLASSES =
   'data-focus-visible:focus-ring-inset';
 
 /** A set's count as its row shows it, digits grouped: "3,231 of 3,231 match", or "All 30 rows inside". */
-function countLine(counted: number, rows: number, counting: 'matched' | 'inside'): string {
+function countLine(counted: PlaceCount | number, rows: number): string {
+  if (typeof counted !== 'number') {
+    const { matched, places } = counted;
+    return matched === 0
+      ? 'None match'
+      : `${groupedCount(matched)} of ${groupedCount(places)} match`;
+  }
   const [part, whole] = [groupedCount(counted), groupedCount(rows)];
-  if (counting === 'matched') return counted === 0 ? 'None match' : `${part} of ${whole} match`;
   if (counted === 0) return 'No rows inside';
   return counted === rows ? `All ${whole} rows inside` : `${part} of ${whole} rows inside`;
 }
@@ -60,7 +71,6 @@ export function GeographySetList({
   selected,
   pending,
   counts,
-  counting = 'matched',
   rows,
   onSelect,
 }: GeographySetListProps): JSX.Element {
@@ -82,7 +92,8 @@ export function GeographySetList({
       )}
     >
       {shown.map((set) => {
-        const matched = counts?.[set.id];
+        const count = counts?.[set.id];
+        const matched = typeof count === 'number' ? count : count?.matched;
         return (
           <ListBoxItem key={set.id} id={set.id} textValue={set.name} className={ROW_CLASSES}>
             {({ isSelected }) => (
@@ -94,7 +105,7 @@ export function GeographySetList({
                     {pending === set.id ? (
                       <Working label="Loading" live={false} />
                     ) : (
-                      matched !== undefined && countLine(matched, rows, counting)
+                      count !== undefined && countLine(count, rows)
                     )}
                   </span>
                   <span className="flex w-icon justify-end">

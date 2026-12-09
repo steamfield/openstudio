@@ -8,8 +8,15 @@
  */
 import { type JSX, useCallback, useId, useState } from 'react';
 import { classes } from '../../../../ui';
-import { type AxisLabel, type AxisMark, axisLabels, axisMarks } from './histogram-axis';
+import {
+  type AxisLabel,
+  type AxisMark,
+  axisLabels,
+  axisMarks,
+  estimatedLabelWidth,
+} from './histogram-axis';
 import type { HistogramBin } from './scale-reading';
+import { useTextWidth } from './use-text-width';
 
 /** Props for {@link ScaleHistogram}. */
 export interface ScaleHistogramProps {
@@ -87,11 +94,24 @@ function Markers({
     ));
 }
 
-/** The labels under the plot, one row tall unless a label needed the second. */
-function Labels({ labels }: { labels: readonly AxisLabel[] }) {
+/**
+ * The labels under the plot, one row tall unless a label needed the second. `sample` takes the
+ * row's `type-data` element, whose font the labels are measured in.
+ */
+function Labels({
+  labels,
+  sample,
+}: {
+  labels: readonly AxisLabel[];
+  sample: (element: HTMLElement | null) => void;
+}) {
   const twoRows = labels.some(({ row }) => row === 1);
   return (
-    <div aria-hidden="true" className={classes('relative', twoRows ? 'h-8' : 'h-4')}>
+    <div
+      ref={sample}
+      aria-hidden="true"
+      className={classes('type-data relative', twoRows ? 'h-8' : 'h-4')}
+    >
       {labels.map(({ value, at, kind, text, anchor, row }) => (
         <span
           key={`${kind}-${value}`}
@@ -123,6 +143,7 @@ export function ScaleHistogram({
 }: ScaleHistogramProps): JSX.Element {
   const labelId = useId();
   const { plot, width } = usePlotWidth();
+  const { sample, width: textWidth } = useTextWidth(estimatedLabelWidth);
   const marks = axisMarks(bins, breaks, midpoint);
   return (
     <fieldset aria-labelledby={labelId} className="grid min-w-0 gap-1">
@@ -135,7 +156,7 @@ export function ScaleHistogram({
             <Bars bins={bins} />
             <Markers marks={marks} format={format} />
           </div>
-          <Labels labels={axisLabels(marks, width, format)} />
+          <Labels labels={axisLabels(marks, width, format, textWidth)} sample={sample} />
         </>
       )}
       {sentences.map((sentence) => (

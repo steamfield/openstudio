@@ -82,7 +82,7 @@ const pointRows = (points: [number, number][]): DataRow[] =>
 const pointFields = { Latitude: 'number', Longitude: 'number', Count: 'number' } as const;
 
 describe('mapDataChecks regressions', () => {
-  it('county names that are mostly ambiguous get county-needs-state beside no-place-column', () => {
+  it('county names that are mostly ambiguous get county-needs-state, which explains no-place-column', () => {
     const issues = mapDataChecks({
       rows: [
         { County: 'Washington County', Rate: 10 },
@@ -94,13 +94,6 @@ describe('mapDataChecks regressions', () => {
       geography: usCounties,
     });
     expect(issues).toEqual([
-      {
-        code: 'no-place-column',
-        severity: 'blocks',
-        message: 'No column matches US counties. The closest is County, with 1 of 3 rows matched.',
-        columns: ['County'],
-        fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
-      },
       {
         code: 'county-needs-state',
         severity: 'blocks',
@@ -422,7 +415,7 @@ describe('mapDataChecks regressions', () => {
     ]);
   });
 
-  it('a choropleth on coordinates beside a column of places has no place-column issue', () => {
+  it('a choropleth on coordinates beside a column of places offers a symbol map, not a place column', () => {
     const issues = mapDataChecks({
       rows: [
         { State: 'Texas', Lat: 29.76, Lon: -95.37, Visits: 10 },
@@ -432,7 +425,16 @@ describe('mapDataChecks regressions', () => {
       kind: 'choropleth',
       geography: usStates,
     });
-    expect(issues).toEqual([]);
+    expect(issues).toEqual([
+      {
+        code: 'has-coordinates',
+        severity: 'warns',
+        message:
+          'This table also has latitude and longitude. A Symbol map places each row by its coordinates.',
+        columns: ['Lat', 'Lon'],
+        fixes: [{ kind: 'make-symbol-map' }],
+      },
+    ]);
   });
 
   it('an object cell in a column scanned for places is no place, and the checks still run', () => {

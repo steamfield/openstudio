@@ -1,7 +1,8 @@
 /**
  * The latitude and longitude columns the symbol picker counts rows by: the ones a symbol map
  * already stands on; else the pair the column names give; else, when the names give none or two,
- * the pair the author chooses in the picker's selects.
+ * the pair the author chooses in the picker's selects. Until a map stands on them, the author can
+ * swap the pair, for a table whose latitudes sit in its longitude column.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '@openstudio/core/chart-type';
@@ -23,6 +24,10 @@ export interface PickerCoordinates {
   setPicked: (next: PickedCoordinates) => void;
   /** The pair rows are placed by, or undefined for no coordinates (yet). */
   coordinates: Coordinates | undefined;
+  /** Whether the author swapped the pair the table gives. */
+  swapped: boolean;
+  /** Swaps the pair; undefined once a symbol map stands on its coordinates (Refine swaps those). */
+  swap: (() => void) | undefined;
 }
 
 /** The coordinates a symbol map of `project` would stand on, asking for them when needed. */
@@ -44,15 +49,24 @@ export function usePickerCoordinates(
     latitude: question?.guess?.latitude,
     longitude: question?.guess?.longitude,
   }));
+  const [swapped, setSwapped] = useState(false);
   const placedLatitude = placed?.latitude;
   const placedLongitude = placed?.longitude;
   const coordinates = useMemo((): Coordinates | undefined => {
     if (type !== 'symbolMap') return undefined;
     if (placedLatitude && placedLongitude)
       return { latitude: placedLatitude, longitude: placedLongitude };
-    if (!question?.ask) return tableCoordinates(fields);
-    const { latitude, longitude } = picked;
-    return latitude && longitude ? { latitude, longitude } : undefined;
-  }, [type, placedLatitude, placedLongitude, fields, question, picked]);
-  return { asking: question?.ask ? question.columns : undefined, picked, setPicked, coordinates };
+    const given = question?.ask ? picked : tableCoordinates(fields);
+    const { latitude, longitude } = given ?? {};
+    if (!latitude || !longitude) return undefined;
+    return swapped ? { latitude: longitude, longitude: latitude } : { latitude, longitude };
+  }, [type, placedLatitude, placedLongitude, fields, question, picked, swapped]);
+  return {
+    asking: question?.ask ? question.columns : undefined,
+    picked,
+    setPicked,
+    coordinates,
+    swapped,
+    swap: isPlaced ? undefined : () => setSwapped((was) => !was),
+  };
 }

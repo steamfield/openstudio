@@ -362,19 +362,22 @@ describe('the picker data checks', () => {
       .toBeEnabled();
   });
 
-  test('places-in-headers sends the author to Data to stack the columns, with the primary disabled', async () => {
+  test('places-in-headers preselects the set the headers name and sends the author to Data to stack them', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openPickerFor(studio, PLACES_IN_HEADERS_TABLE);
-    await setRow(studio, 'US states').click();
     const dialog = picker(studio);
+    // No row names a place, so the headers decide the set, and their notice is the first thing said.
+    await expect.element(setRow(studio, 'US states')).toHaveAttribute('aria-selected', 'true');
     await expect
-      .element(
-        dialog.getByText(
-          '3 column headers are places, like Alabama and Alaska. Stack those columns to give each place a row.',
-          { exact: true },
-        ),
+      .poll(() =>
+        dialog
+          .getByRole('status')
+          .elements()
+          .map((notice) => notice.textContent),
       )
-      .toBeVisible();
+      .toEqual([
+        '3 column headers are places, like Alabama and Alaska. Stack those columns to give each place a row.Stack the place columns in Data',
+      ]);
     await expect
       .element(dialog.getByRole('button', { name: 'Use US states', exact: true }))
       .toBeDisabled();

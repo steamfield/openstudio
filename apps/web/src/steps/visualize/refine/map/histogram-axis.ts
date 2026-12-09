@@ -26,10 +26,11 @@ export interface AxisLabel {
 }
 
 /**
- * The advance of one `type-data` character: IBM Plex Mono at 12px is 0.6em, 7.2px. The browser
- * test `histogram-labels.browser.test.tsx` checks drawn labels against it at the inspector's width.
+ * A label's width before its font can be measured: IBM Plex Mono at 12px (`type-data`) advances
+ * 0.6em, 7.2px, a character. The axis lays labels out by measured widths once it can, since the
+ * drawn advance differs by platform and font (Linux rounds it to 7px; a fallback font differs).
  */
-const CHARACTER_WIDTH = 7.2;
+export const estimatedLabelWidth = (text: string): number => text.length * 7.2;
 /** The least room between two labels on a row, in pixels, so two numbers never read as one. */
 const LABEL_GAP = 4;
 const ROWS = [0, 1] as const;
@@ -73,12 +74,14 @@ function placed(x: number, width: number, plotWidth: number) {
  * The labels that fit along a plot `plotWidth` pixels wide, none touching: the first and last
  * always, then a midpoint, then the rest from the left, each on the first row where it clears the
  * labels already there, and left out only when it touches one on both rows. A midpoint on a break
- * shares the break's label. `format` writes a value as the map's legend does.
+ * shares the break's label. `format` writes a value as the map's legend does, and `textWidth`
+ * gives a label's drawn width in pixels.
  */
 export function axisLabels(
   marks: readonly AxisMark[],
   plotWidth: number,
   format: (value: number) => string,
+  textWidth: (text: string) => number = estimatedLabelWidth,
 ): AxisLabel[] {
   const distinct = marks.filter(
     (mark, index) => marks.findIndex(({ value }) => value === mark.value) === index,
@@ -88,7 +91,7 @@ export function axisLabels(
     return {
       ...mark,
       text,
-      ...placed(mark.at * plotWidth, text.length * CHARACTER_WIDTH, plotWidth),
+      ...placed(mark.at * plotWidth, textWidth(text), plotWidth),
     };
   });
   const first = candidates[0];

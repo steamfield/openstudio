@@ -41,6 +41,18 @@ export interface NonPolygonShapes {
   count: number;
 }
 
+/**
+ * How a file that is not JSON starts, for its refusal: its first line of text, empty, or undefined
+ * when it is not text (a zip or a shapefile), which is left unquoted.
+ */
+export type FileStart = { kind: 'text'; line: string } | { kind: 'empty' };
+
+/** The sentence naming how the file starts, with a trailing space, or "" when it is not text. */
+function startSentence(start: FileStart | undefined): string {
+  if (start === undefined) return '';
+  return start.kind === 'empty' ? 'It is empty. ' : `It starts with “${start.line}”. `;
+}
+
 /** A file size as the dialog writes it: "860 KB", "1.2 MB", "46.2 MB" (1 MB is 1,000,000 bytes). */
 export function fileSizeText(bytes: number): string {
   if (bytes < 1_000_000) return `${groupedCount(Math.max(1, Math.round(bytes / 1000)))} KB`;
@@ -54,9 +66,9 @@ export const UPLOAD_REFUSALS = {
     title: `${fileName} is ${fileSizeText(bytes)}. The limit is ${fileSizeText(MAX_UPLOAD_BYTES)}.`,
     detail: 'Simplify the shapes or keep fewer regions, then upload it again.',
   }),
-  'not-json': (fileName: string): UploadRefusalText => ({
+  'not-json': (fileName: string, start?: FileStart): UploadRefusalText => ({
     title: `${fileName} is not a JSON file.`,
-    detail: 'Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
+    detail: `${startSentence(start)}Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.`,
   }),
   damaged: (fileName: string): UploadRefusalText => ({
     title: `${fileName} ends early or is damaged.`,

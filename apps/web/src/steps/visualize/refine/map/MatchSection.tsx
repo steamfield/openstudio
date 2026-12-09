@@ -10,7 +10,13 @@ import { type JSX, type Ref, useMemo } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Icon, Notice, Section } from '../../../../ui';
 import { IssueNote } from './match/IssueNote';
-import { combineOrder, type FixAction, type FixContext, fixAction } from './match/issue-fixes';
+import {
+  combineOrder,
+  type FixAction,
+  type FixContext,
+  fixAction,
+  inCombineOrder,
+} from './match/issue-fixes';
 import { duplicateValues, type MatchView, matchView } from './match/match-view';
 import { COMBINE_CONTROL, ReportLists } from './match/ReportLists';
 import { RowFocusContext, useRowFocusProvider } from './match/row-focus';
@@ -103,7 +109,8 @@ function MatchReportBody({
         });
   const percent =
     context.measure !== undefined && isPercentFormat(project.columns?.[context.measure]?.format);
-  const combine = combineOrder(context.measure, percent).flatMap(
+  const order = combineOrder(context.measure, percent);
+  const combine = order.flatMap(
     (summary) => fixAction({ kind: 'combine-rows', summary }, context) ?? [],
   );
   return (
@@ -112,7 +119,9 @@ function MatchReportBody({
         <IssueNote
           key={issue.code}
           issue={issue}
-          actions={issue.fixes.flatMap((fix) => fixAction(fix, context) ?? [])}
+          actions={inCombineOrder(issue.fixes, order).flatMap(
+            (fix) => fixAction(fix, context) ?? [],
+          )}
           onAction={(action) => run(issue.code, action)}
           refusal={mapPress.refusalFor(issue.code)}
         />

@@ -151,6 +151,8 @@ function PickerDialog({
     picked: columnsPicked,
     setPicked: setColumnsPicked,
     coordinates,
+    swapped,
+    swap,
   } = usePickerCoordinates(project, type, fields);
   const fit = useMemo(
     () =>
@@ -180,7 +182,7 @@ function PickerDialog({
   const chosenMatch = chosen && !fit ? places.matchOf(chosen.id) : undefined;
   const issues = useMemo(() => {
     if (!chosen || !sets) return [];
-    return mapDataChecks({
+    const found = mapDataChecks({
       rows: input.data,
       fields,
       kind: type,
@@ -189,22 +191,27 @@ function PickerDialog({
       others: sets.filter(({ id }) => id !== chosen.id),
       coordinates,
     });
-  }, [chosen, sets, input, fields, chosenMatch, type, coordinates]);
+    // A map that stands on its coordinates swaps them in Refine, so the picker leaves it to that.
+    return swap ? found : found.filter(({ code }) => code !== 'coordinates-swapped');
+  }, [chosen, sets, input, fields, chosenMatch, type, coordinates, swap]);
   // Until both coordinate columns are chosen nothing places the rows, so nothing is checked.
   const awaitingColumns = asking !== undefined && coordinates === undefined;
   const checks =
-    chosen && !awaitingColumns ? pickerChecks(issues, chosen, places.counts[chosen.id]) : undefined;
+    chosen && !awaitingColumns
+      ? pickerChecks(issues, chosen, places.counts[chosen.id]?.matched)
+      : undefined;
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
   // Asked even while the notice names a better set, so the author can still keep this one.
   const askingColumns =
-    checks !== undefined && issues.some(({ code }) => code === 'no-place-column');
+    checks !== undefined &&
+    issues.some(({ code }) => code === 'no-place-column' || code === 'county-needs-state');
   const countedColumns =
     chosen && !noPlace && !fit && !awaitingColumns ? places.columnsOf(chosen.id) : [];
   const choose = async (id: BundledGeographyId) => {
     // Coordinates place the symbols, so the choose sends no place columns beside it.
     const columnsToSend = fit ? undefined : places.toSend(id);
-    const coordinatesToSend = fit && asking ? fit.coordinates : undefined;
+    const coordinatesToSend = fit && (asking || swapped) ? fit.coordinates : undefined;
     if (id === current && columnsToSend === undefined && coordinatesToSend === undefined)
       return onClose();
     const controller = new AbortController();
@@ -290,6 +297,7 @@ function PickerDialog({
               onTypeChange('symbolMap');
             })
           }
+          onSwap={swap}
           onGoToData={() => {
             onClose();
             navigate({ name: 'data' });
@@ -318,7 +326,6 @@ function PickerDialog({
         selected={selected}
         pending={pending}
         counts={fit ? fit.inside : noPlace || awaitingColumns ? undefined : places.counts}
-        counting={fit ? 'inside' : 'matched'}
         rows={input.data.length}
         onSelect={select}
       />

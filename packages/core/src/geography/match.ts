@@ -30,6 +30,21 @@ interface Matched {
   report: MatchReport;
 }
 
+/** How many distinct places a report counts, and how many of them found exactly one region. */
+export interface PlaceCount {
+  matched: number;
+  places: number;
+}
+
+/**
+ * The one count every surface shows for a match: distinct places, not rows, so a second Texas row
+ * is one place. Places left off the map are not counted; places matching two regions are.
+ */
+export function placeCount(report: MatchReport): PlaceCount {
+  const matched = report.matched.length;
+  return { matched, places: matched + report.unmatched.length + report.ambiguous.length };
+}
+
 /** Between a place's name and its parent in the place's label ("Washington County, Oregon"). */
 export const PARENT_SEPARATOR = ', ';
 

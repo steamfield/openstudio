@@ -97,7 +97,7 @@ describe('the geography picker on a county table', () => {
     await openPickerFor(studio, COUNTY_STATE_TABLE);
     await expectList(
       studio,
-      ['None match', '10 of 10 match', '10 of 10 match', 'None match'],
+      ['None match', '8 of 8 match', '10 of 10 match', 'None match'],
       'US counties',
     );
     const dialog = picker(studio);
@@ -133,7 +133,7 @@ describe('the geography picker on a county table', () => {
     await expect.element(dialog).toBeVisible();
     await expectList(
       studio,
-      ['None match', '10 of 10 match', '10 of 10 match', 'None match'],
+      ['None match', '8 of 8 match', '10 of 10 match', 'None match'],
       'US counties',
     );
     await expect.element(dialog.getByRole('button', { name: 'County County' })).toBeVisible();
@@ -178,5 +178,32 @@ describe('the geography picker on a county table', () => {
     await expect
       .element(undoButton(studio))
       .toHaveAccessibleDescription('Change chart type to Choropleth map');
+  });
+
+  test('a County column with no State column says why US counties matches none', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    const csv = ['County,Value', ...COUNTIES.map(([county, , , value]) => `${county},${value}`)];
+    await openPickerFor(studio, csv.join('\n'));
+    await picker(studio)
+      .getByRole('listbox', { name: 'Geographies', exact: true })
+      .getByRole('option', { name: /^US counties/ })
+      .click();
+    await expect
+      .poll(() =>
+        picker(studio)
+          .getByRole('status')
+          .elements()
+          .map((notice) => notice.textContent),
+      )
+      .toEqual([
+        'Counties like “Washington” are in 31 states. Add a state column, or use 5-digit county codes (FIPS).',
+      ]);
+    await expect
+      .element(
+        picker(studio)
+          .getByRole('listbox', { name: 'Geographies', exact: true })
+          .getByRole('option', { name: /^US counties/ }),
+      )
+      .toHaveAccessibleName(/^US counties\s*None match\s/);
   });
 });

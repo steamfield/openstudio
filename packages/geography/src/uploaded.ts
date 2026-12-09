@@ -14,9 +14,11 @@ import {
   type UploadProjection,
   uploadProjection,
 } from '@openstudio/core/geography/upload-extent';
+import { cut } from '@openstudio/core/geography/wording';
 import { idCandidates, SAMPLE_COUNT } from './upload-candidates';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
 import {
+  type FileStart,
   refuseUpload,
   type TopLevelKind,
   UPLOAD_REFUSALS,
@@ -132,13 +134,34 @@ function setNameOf(fileName: string): string {
   return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
-/** File names that say JSON, so text that does not parse is a damaged file, not another format. */
-const JSON_NAME = /\.(geo|topo)?json$/i;
+/** How many characters of a file's first line a not-JSON refusal quotes. */
+const QUOTED_START = 24;
+
+/**
+ * True when `line` holds a character only a binary file (a zip, a shapefile) has: a control
+ * character other than tab, or the replacement character a failed decode leaves. Such a start is
+ * not quoted in a refusal.
+ */
+function isBinary(line: string): boolean {
+  for (const character of line) {
+    const code = character.charCodeAt(0);
+    if ((code < 0x20 && code !== 0x09) || code === 0xfffd) return true;
+  }
+  return false;
+}
+
+/** How `body` starts, for the not-JSON refusal; undefined when it is not text. */
+function fileStart(body: string): FileStart | undefined {
+  const [line = ''] = body.trimStart().split(/\r?\n/, 1);
+  if (line === '') return { kind: 'empty' };
+  if (isBinary(line)) return undefined;
+  return { kind: 'text', line: cut(line.trimEnd(), QUOTED_START) };
+}
 
 /**
  * The parsed JSON of `text`, a leading byte order mark dropped.
- * @throws {UploadRefusedError} `damaged` when it does not parse but starts as JSON or is named as
- * JSON, else `not-json`.
+ * @throws {UploadRefusedError} `damaged` when it does not parse but starts as JSON, else
+ * `not-json` with how the file starts, whatever its name says.
  */
 function parsedJson(text: string, fileName: string): unknown {
   const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
@@ -146,11 +169,8 @@ function parsedJson(text: string, fileName: string): unknown {
     return JSON.parse(body);
   } catch (cause) {
     if (!(cause instanceof SyntaxError)) throw cause;
-    const startsAsJson = /^\s*[[{]/.test(body);
-    return refuseUpload(
-      startsAsJson || JSON_NAME.test(fileName) ? 'damaged' : 'not-json',
-      fileName,
-    );
+    if (/^\s*[[{]/.test(body)) return refuseUpload('damaged', fileName);
+    return refuseUpload('not-json', fileName, fileStart(body));
   }
 }
 

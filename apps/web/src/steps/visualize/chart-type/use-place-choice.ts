@@ -4,10 +4,11 @@
  * it gives each set's count, the match the data checks read, and the columns a press sends, which
  * are left out when they are what the map would choose itself.
  */
+import type { PlaceCount } from '@openstudio/core/geography/match';
 import type { BundledGeographyId, GeographyMatch } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { useCallback, useMemo, useState } from 'react';
-import { matchedRows, type PickerSet, type Ranking } from './geography-ranking';
+import { matchedPlaces, type PickerSet, type Ranking } from './geography-ranking';
 
 /** What {@link usePlaceChoice} reads. */
 export interface PlaceChoiceInput {
@@ -26,8 +27,8 @@ export interface PlaceChoice {
   columnsOf: (id: BundledGeographyId) => string[];
   /** The match the data checks read for set `id`, or undefined when it has no columns. */
   matchOf: (id: BundledGeographyId) => GeographyMatch | undefined;
-  /** Matched rows per set on the columns the picker reads for it. */
-  counts: Partial<Record<BundledGeographyId, number>>;
+  /** Matched and counted places per set on the columns the picker reads for it. */
+  counts: Partial<Record<BundledGeographyId, PlaceCount>>;
   /** True when the place fields stand on their own: the author chose columns, or the map draws `id`. */
   fieldsShown: (id: BundledGeographyId) => boolean;
   /** The author choosing `columns` for set `id`. */
@@ -73,8 +74,9 @@ export function usePlaceChoice({
         (sets ?? []).map((set) => {
           const match = matchOf(set.id);
           const own = edited[set.id] !== undefined || seeded(set.id) !== undefined;
-          const ranked = ranking?.fits[set.id]?.matched ?? 0;
-          return [set.id, own ? (match ? matchedRows(rows, match, set.index) : 0) : ranked];
+          const none: PlaceCount = { matched: 0, places: 0 };
+          const ranked = ranking?.fits[set.id]?.count ?? none;
+          return [set.id, own ? (match ? matchedPlaces(rows, match, set.index) : none) : ranked];
         }),
       ),
     [sets, matchOf, edited, seeded, ranking, rows],
