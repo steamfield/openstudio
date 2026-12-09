@@ -592,7 +592,7 @@ Depends on: phase 5
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/site/src/content/docs/make-the-chart/maps.mdx, apps/site/src/docs-demos/make-the-chart/maps/, apps/site/src/content/docs/make-the-chart/choose-a-chart-type.mdx, apps/site/src/content/docs/chart-types/list.mdx, apps/site/src/content/docs/project-format/studio-json.mdx, apps/site/src/content/docs/operations/list.mdx | .claude/rules/ux-polish.md, apps/site/src/content/docs/make-the-chart/tables.mdx | | opus | pending | | |
-| b | M | apps/site/src/components/landing/maps/, apps/site/src/pages/index.astro, apps/site/src/landing/copy.ts | .claude/rules/ux-polish.md, apps/site/src/components/landing/tables/Tables.astro | | opus | pending | | |
+| b | M | apps/site/src/components/landing/maps/, apps/site/src/pages/index.astro, apps/site/src/landing/copy.ts | .claude/rules/ux-polish.md, apps/site/src/components/landing/tables/Tables.astro | | opus | merged | | |
 | c | S | docs/authoring.md, docs/agents.md, docs/architecture.md, NOTICE, AGENTS.md | plans/technical/08-maps.md | | sonnet | merged | | |
 
 ## Log
