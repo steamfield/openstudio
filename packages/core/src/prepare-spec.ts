@@ -252,7 +252,10 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function checkedPreparedSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
-  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
+  const prepared = prepareSpec(project, recipe);
+  // A symbol map saved with its rows once gets its points' copy back with the rows.
+  const points = pointsShareMapRows(project.spec) ? mapOf(prepared)?.points : undefined;
+  const spec = { ...project.spec, data: prepared.data, ...(points ? { points } : {}) };
   const checked = validateSpec(spec);
   if (!checked.valid)
     throw new ProjectFormatError(checked.errors.map((error) => error.message).join('\n'));

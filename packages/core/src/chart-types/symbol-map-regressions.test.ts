@@ -4,7 +4,7 @@
  * (recipe filters, renames, deletes). Every operation runs through the real `applyOperation`.
  */
 import { describe, expect, it } from 'vitest';
-import { mapOf } from '../spec-kind';
+import { US_STATES } from '../../test/fixtures/map-geographies';
 import {
   applied,
   CHOROPLETH,
@@ -15,7 +15,12 @@ import {
   run,
   SYMBOL_MAP,
   symbolMapOf,
-} from './fixtures/symbol-map-tables';
+} from '../../test/fixtures/symbol-map-tables';
+import { attachGeography } from '../geography/attach';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { parseProject, serializeProject } from '../project';
+import { shippedData } from '../shipped-data';
+import { mapOf } from '../spec-kind';
 
 const details = pastedWithTextColumn(CITY_DETAILS, 'Population');
 const coordinateMap = lazy(() => symbolMapOf(details));
@@ -68,12 +73,12 @@ describe('map.setSymbols inputs', () => {
     ],
     [{ opacity: '50%' }, '“opacity” must be a number from 0.05 to 1; received "50%".'],
     [
-      { color: { fill: '#000', field: 'Visits' } },
-      '“color” must be { fill } for one color or { field, palette? } for a column\'s colors; received {"fill":"#000","field":"Visits"}.',
+      { color: { fill: '#2f6fdf' } },
+      '“color” must be "one" for one color or { field, palette? } for a column\'s colors; received {"fill":"#2f6fdf"}.',
     ],
     [
       { color: {} },
-      "“color” must be { fill } for one color or { field, palette? } for a column's colors; received {}.",
+      '“color” must be "one" for one color or { field, palette? } for a column\'s colors; received {}.',
     ],
   ])('refuses %j with the sentence naming the field and what it got', (input, message) => {
     expect(run(coordinateMap(), 'map.setSymbols', input)).toEqual(badInput(message));
@@ -160,16 +165,61 @@ describe('the data edits a symbol map follows', () => {
     expect(pointsOf(renamed).data.map((row) => row.Latitude)).toEqual([30.27, 39.96, 33.75, 37.8]);
   });
 
-  it('refuses to delete a column the symbols stand on or are sized by', () => {
-    const removes = (field: string) =>
-      refused(
-        `Preparation removes fields used by this visualization: ${field}. Include them in Group by, or change to a table first.`,
-      );
-    expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Lat' })).toEqual(removes('Lat'));
+  it('refuses to delete or hide a column the symbols stand on or are sized by', () => {
+    const usedBy = (field: string) =>
+      refused(`${field} is used by the chart. Choose another field first.`);
+    expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Lat' })).toEqual(usedBy('Lat'));
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Visits' })).toEqual(
-      removes('Visits'),
+      usedBy('Visits'),
+    );
+    expect(run(coordinateMap(), 'data.setColumnHidden', { column: 'Lon', hidden: true })).toEqual(
+      usedBy('Lon'),
     );
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Share' }).ok).toBe(true);
+  });
+
+  it('publishes the columns the symbols read, and never Region id', () => {
+    expect(shippedData(coordinateMap()).columns).toEqual(['Lat', 'Lon', 'Visits']);
+    const colored = applied(
+      run(regionMap(), 'map.setSymbols', { color: { field: 'Share' } }),
+    ).project;
+    const shipped = shippedData(colored);
+    expect(shipped.columns).toEqual(['Visits', 'Share']);
+    expect(shipped.offerableColumns).not.toContain(REGION_KEY_FIELD);
+    expect(shipped.regionKeys).toEqual(['48', '39', '13', '06']);
+  });
+});
+
+describe('saving a symbol map', () => {
+  const towns = Array.from({ length: 500 }, (_, index) => ({
+    Town: `Town ${String(index).padStart(3, '0')}`,
+    Lat: 25 + (index % 20),
+    Lon: -120 + (index % 50),
+    Visits: index,
+  }));
+  const townMap = lazy(() => symbolMapOf(pastedTable(towns)));
+
+  it('adds no copy of 500 rows for the points, and opens to the same map once attached', () => {
+    const text = serializeProject(townMap());
+    const counts = towns.map(({ Town }) => text.split(`"${Town}"`).length - 1);
+    // Every saved chart writes a row twice, in `source` and in the prepared `spec.data`.
+    expect(counts).toEqual(towns.map(() => 2));
+    const reopened = parseProject(text);
+    expect(attachGeography(reopened, US_STATES).spec).toEqual(townMap().spec);
+  });
+
+  it('keeps the rows of points drawn from another table', () => {
+    const map = mapOf(coordinateMap().spec);
+    if (!map?.points) throw new Error('Expected a points layer');
+    const otherRows = [
+      { _rowId: 'p1', Lat: 40.7, Lon: -74 },
+      { _rowId: 'p2', Lat: 34.05, Lon: -118.24 },
+    ];
+    const ownPoints = {
+      ...coordinateMap(),
+      spec: { ...map, points: { ...map.points, data: otherRows } },
+    };
+    expect(JSON.parse(serializeProject(ownPoints)).spec.points.data).toEqual(otherRows);
   });
 });
 

@@ -1,5 +1,5 @@
 /** Describes a symbol map's symbols (placement, size, radius, color, opacity, shape) for the assistant. */
-import { SYMBOL_FIELDS, SYMBOL_PALETTES, SYMBOL_SHAPES } from '../../operations/map-input';
+import { SYMBOL_FIELDS, SYMBOL_PALETTES, SYMBOL_SHAPES } from '../../operations/map-symbols-input';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const radius: JsonSchema = {
@@ -12,14 +12,9 @@ const radius: JsonSchema = {
 };
 const color: JsonSchema = {
   description:
-    'Color the symbols: { field } by a column (a number column as a ramp, a text column by category), with an optional palette for a number column; { fill } for one color, which clears the column (the fill itself is the theme color, since OpenChart has no constant symbol color).',
+    'Color the symbols: { field } by a column (a number column as a ramp, a text column by category), with an optional palette for a number column; "one" for every symbol in the theme color, which clears the column. No explicit color can be set.',
   anyOf: [
-    {
-      type: 'object',
-      properties: { fill: { type: 'string', minLength: 1 } },
-      required: ['fill'],
-      additionalProperties: false,
-    },
+    { type: 'string', const: 'one' },
     {
       type: 'object',
       properties: {
@@ -57,7 +52,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
       accepted: [
         { place: 'regions' },
         { sizeField: 'Population', radius: [3, 20] },
-        { sizeField: null, color: { fill: '#2f6fdf' }, opacity: 0.85, shape: 'square' },
+        { sizeField: null, color: 'one', opacity: 0.85, shape: 'square' },
         { color: { field: 'Rate', palette: 'blue' } },
       ],
       rejected: [
@@ -67,7 +62,8 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
         { radius: [20, 3, 1] },
         { opacity: 1.5 },
         { place: 'map' },
-        { color: { fill: '#000', field: 'Rate' } },
+        { color: { fill: '#2f6fdf' } },
+        { color: 'many' },
       ],
     },
   },

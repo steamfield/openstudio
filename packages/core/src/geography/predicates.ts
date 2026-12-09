@@ -44,7 +44,9 @@ export function isSymbolMap(spec: SupportedSpec): boolean {
 /**
  * True when a symbol map's points draw the map's own rows, row for row by the map's key, so
  * preparing writes the same rows to both. A hand-written map whose points carry rows of their own
- * (a basemap with no key, or points from another table) keeps them.
+ * (a basemap with no key, or points from another table) keeps them. Empty point rows on a keyed
+ * symbol map are the saved form of shared rows: the file carries the table once, and OpenChart
+ * refuses a points layer with no `data` at all.
  */
 export function pointsShareMapRows(spec: SupportedSpec): boolean {
   const map = mapOf(spec);
@@ -52,6 +54,7 @@ export function pointsShareMapRows(spec: SupportedSpec): boolean {
   if (!map?.points || key === undefined || !isSymbolMap(map)) return false;
   const { data } = map;
   const pointRows = map.points.data;
+  if (pointRows.length === 0) return true;
   return (
     pointRows.length === data.length &&
     pointRows.every((row, position) => row[key] === data[position]?.[key])

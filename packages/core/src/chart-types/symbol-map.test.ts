@@ -9,16 +9,6 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_STATES } from '../../test/fixtures/map-geographies';
-import { deriveChartType } from '../chart-type';
-import { mapDataChecks } from '../geography/data-checks';
-import { featureIndex } from '../geography/feature-index';
-import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '../geography/types';
-import { newChartFromText } from '../new-chart';
-import { columnInputSpec } from '../operations/columns';
-import { newProject, parseProject, serializeProject } from '../project';
-import { shippedData } from '../shipped-data';
-import { chartOf, mapOf } from '../spec-kind';
-import { profileColumns } from './assign';
 import {
   applied,
   CHOOSE_SYMBOLS_ON_STATES,
@@ -38,7 +28,18 @@ import {
   STATE_VISITS,
   SYMBOL_MAP,
   symbolMapOf,
-} from './fixtures/symbol-map-tables';
+} from '../../test/fixtures/symbol-map-tables';
+import { deriveChartType } from '../chart-type';
+import { attachGeography } from '../geography/attach';
+import { mapDataChecks } from '../geography/data-checks';
+import { featureIndex } from '../geography/feature-index';
+import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '../geography/types';
+import { newChartFromText } from '../new-chart';
+import { columnInputSpec } from '../operations/columns';
+import { newProject, parseProject, serializeProject } from '../project';
+import { shippedData } from '../shipped-data';
+import { chartOf, mapOf } from '../spec-kind';
+import { profileColumns } from './assign';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 
 const NO_COORDINATES =
@@ -326,9 +327,14 @@ describe('Region id on a region-placed symbol map', () => {
   it('is not saved in the rows, and the saved text opens to the same keyed map', () => {
     const saved = JSON.parse(serializeProject(project()));
     expect(saved.spec.data).toEqual(table.source);
-    expect(saved.spec.points.data).toEqual(table.source);
+    // The points share the map's rows, so the file carries them once, in `spec.data`.
+    expect(saved.spec.points.data).toEqual([]);
     const reopened = parseProject(serializeProject(project()));
-    expect(reopened.spec.data).toEqual(table.source);
+    // Until its boundaries load no place matches, as a reopened choropleth's rows read.
+    const unmatched = keyed(table.source, [null, null, null, null]);
+    expect(reopened.spec.data).toEqual(unmatched);
+    expect(mapOf(reopened.spec)?.points?.data).toEqual(unmatched);
+    expect(attachGeography(reopened, US_STATES).spec).toEqual(project().spec);
   });
 });
 
@@ -587,7 +593,7 @@ describe('map.setSymbols', () => {
       const colored = applied(
         run(coordinateMap(), 'map.setSymbols', { color: { field: 'Region' } }),
       ).project;
-      const result = applied(run(colored, 'map.setSymbols', { color: { fill: '#2f6fdf' } }));
+      const result = applied(run(colored, 'map.setSymbols', { color: 'one' }));
       expect(result.label).toBe('Give symbols one color');
       expect(pointsOf(result.project).color).toBeUndefined();
     });

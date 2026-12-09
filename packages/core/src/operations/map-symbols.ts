@@ -20,13 +20,8 @@ import type { GeographyRef } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
-import {
-  noSuchColumn,
-  notASymbolMap,
-  notLoaded,
-  readSymbolsInput,
-  type SetSymbolsInput,
-} from './map-input';
+import { noSuchColumn, notASymbolMap, notLoaded } from './map-input';
+import { readSymbolsInput, type SetSymbolsInput } from './map-symbols-input';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const NO_PLACE_COLUMN =
@@ -165,9 +160,9 @@ function withRadius(points: GeoMapPointsLayer, range: [number, number]): GeoMapP
 }
 
 /**
- * `points` colored as asked: one fill, or by a column, a number column on a palette.
- * OpenChart 9.14 has no constant point color: unset, every point takes the theme's first
- * categorical color, so one fill clears the column and the fill itself cannot be stored.
+ * `points` colored as asked: one color, or by a column, a number column on a palette. OpenChart
+ * 9.14 has no constant point color: with no color column every point takes the theme's first
+ * categorical color, so one color is the column cleared.
  * @throws {OperationRefusedError} When the column is missing, or a palette is given for text.
  */
 function colored(
@@ -176,7 +171,7 @@ function colored(
   color: NonNullable<SetSymbolsInput['color']>,
 ): GeoMapPointsLayer {
   const { color: _previous, ...rest } = points;
-  if ('fill' in color) return rest;
+  if (color === 'one') return rest;
   const { field, palette } = color;
   if (columnOf(map, field).numeric) {
     const scale = palette === undefined ? {} : { scale: { scheme: palette } };
@@ -224,7 +219,7 @@ function symbolsLabel(input: SetSymbolsInput): string {
   if (sizeField !== undefined)
     return sizeField === null ? 'Give symbols one size' : `Size symbols by ${sizeField}`;
   if (radius) return `Set symbol radius to ${radius[0]} to ${radius[1]} px`;
-  if (color) return 'fill' in color ? 'Give symbols one color' : `Color symbols by ${color.field}`;
+  if (color) return color === 'one' ? 'Give symbols one color' : `Color symbols by ${color.field}`;
   if (opacity !== undefined) return `Set symbol opacity to ${Math.round(opacity * 100)}%`;
   return `Draw symbols as ${SHAPE_PLURALS[shape ?? 'circle']}`;
 }
