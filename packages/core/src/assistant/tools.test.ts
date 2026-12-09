@@ -103,6 +103,7 @@ describe('assistant tools', () => {
       'map.setColorScale',
       'map.setGeography',
       'map.setMatchColumns',
+      'map.setSymbols',
     ]);
     expect(editorAssistantTools()).toEqual(
       agentTools.filter((tool) => !PENDING_CONTROLS.has(tool.operation)),

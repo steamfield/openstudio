@@ -1,7 +1,7 @@
 /** Identifies chart types with one ordered decision table. */
 
 import type { ChartTypeId } from '../chart-type';
-import { keyedOnRegions } from '../geography/predicates';
+import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { chartShape } from './shape';
 import type { ChartShape } from './types';
@@ -36,10 +36,12 @@ export function typeOfShape(shape: ChartShape): ChartTypeId {
 }
 
 /**
- * A map's type: a choropleth when it is keyed on matched regions and draws no points layer, and
- * otherwise the plain map an imported or hand-written spec is.
+ * A map's type: a symbol map when its points are placed by coordinates or on matched regions and
+ * it colors no regions, a choropleth when it is keyed on matched regions and draws no points
+ * layer, and otherwise the plain map an imported or hand-written spec is.
  */
 function mapType(spec: SupportedSpec): ChartTypeId {
+  if (isSymbolMap(spec)) return 'symbolMap';
   return keyedOnRegions(spec) && !mapOf(spec)?.points ? 'choropleth' : 'map';
 }
 

@@ -9,6 +9,7 @@ import { choroplethBehavior } from './maps';
 import { CHART_TYPE_METADATA } from './metadata';
 import { partBehaviors } from './parts';
 import { pointBehaviors } from './points';
+import { symbolMapBehavior } from './symbol-map';
 import { tableBehaviors } from './table';
 import type { ChartTypeBehavior, ChartTypeDef, GalleryTypeId } from './types';
 
@@ -23,6 +24,7 @@ const BEHAVIORS: Record<GalleryTypeId, ChartTypeBehavior> = {
   ...pointBehaviors,
   ...tableBehaviors,
   choropleth: choroplethBehavior,
+  symbolMap: symbolMapBehavior,
 };
 
 /** Every gallery type in group and tile order, with its final role contracts. */
