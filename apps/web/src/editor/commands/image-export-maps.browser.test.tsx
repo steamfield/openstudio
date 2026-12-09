@@ -10,6 +10,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
 import { expect, test } from 'vitest';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
+import { regionMarks, symbolMarks } from '../../test/map-marks';
 import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 
@@ -42,7 +43,7 @@ async function exportedSvg(project: StudioProject) {
 
 /** Each region the SVG draws, by name, with its fill as written. */
 function regionsOf(svg: Document) {
-  return [...svg.querySelectorAll('path.oc-map-feature')].map((region) => ({
+  return regionMarks(svg).map((region) => ({
     name: region.getAttribute('aria-label'),
     fill: region.getAttribute('fill'),
   }));
@@ -50,7 +51,7 @@ function regionsOf(svg: Document) {
 
 /** Each symbol the SVG draws, by name, with its radius and fill as written. */
 function symbolsOf(svg: Document) {
-  return [...svg.querySelectorAll('circle.oc-map-point')].map((symbol) => ({
+  return symbolMarks(svg).map((symbol) => ({
     name: symbol.getAttribute('aria-label'),
     radius: Number(symbol.getAttribute('r')),
     fill: symbol.getAttribute('fill'),

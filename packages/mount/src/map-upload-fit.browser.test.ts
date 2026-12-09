@@ -17,6 +17,7 @@ import {
   gridTable,
 } from '@openstudio/core/test/fixtures/boundary-grids';
 import { expect, onTestFinished, test } from 'vitest';
+import { regionMarks } from '../test/map-marks';
 import { mountVisualization } from './index';
 
 /** The map `map.uploadGeography` makes from the grid's table and file, with no title or keys. */
@@ -62,7 +63,7 @@ async function drawn(spec: SupportedSpec): Promise<HTMLElement> {
 /** The drawn regions' names, and their box as a share of the drawing's width and height. */
 function coverage(container: HTMLElement) {
   const svg = container.querySelector('svg')?.getBoundingClientRect();
-  const regions = [...container.querySelectorAll('path.oc-map-feature')];
+  const regions = regionMarks(container);
   if (!svg || regions.length === 0) throw new Error('No regions are drawn.');
   const boxes = regions.map((region) => region.getBoundingClientRect());
   const left = Math.min(...boxes.map(({ left }) => left));

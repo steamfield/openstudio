@@ -11,6 +11,7 @@ import { applyOperation } from '@openstudio/core/operations/apply';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { boundaryGrid, gridTable } from '@openstudio/core/test/fixtures/boundary-grids';
 import { expect, onTestFinished, test } from 'vitest';
+import { regionMarks, sizeKey, symbolMarks } from '../test/map-marks';
 import { mountVisualization } from './index';
 
 /** Symbols at the grid's region centers, sized by Value, with no title. */
@@ -62,14 +63,11 @@ function overlap(a: DOMRect, b: DOMRect): number {
   return Math.max(0, width) * Math.max(0, height);
 }
 
-/**
- * Whether the size key is drawn, and how much of it lies over a region or a symbol. OpenChart
- * gives the key, regions and symbols no role to tell them apart by, so they are read by class.
- */
-function sizeKey(container: HTMLElement) {
-  const key = container.querySelector('.oc-legend--size')?.getBoundingClientRect();
+/** Whether the size key is drawn, and how much of it lies over a region or a symbol. */
+function keyCover(container: HTMLElement) {
+  const key = sizeKey(container)?.getBoundingClientRect();
   if (!key) return { drawn: false, covered: 0 };
-  const marks = [...container.querySelectorAll('.oc-map-feature, .oc-map-point')];
+  const marks = [...regionMarks(container), ...symbolMarks(container)];
   const covered = marks.reduce((sum, mark) => sum + overlap(key, mark.getBoundingClientRect()), 0);
   return { drawn: true, covered: Math.round(covered) };
 }
@@ -77,5 +75,5 @@ function sizeKey(container: HTMLElement) {
 test.each([
   320, 480,
 ])('at %i px the size key is drawn clear of the regions and symbols', async (width) => {
-  expect(sizeKey(await drawnAt(symbolMap(), width))).toEqual({ drawn: true, covered: 0 });
+  expect(keyCover(await drawnAt(symbolMap(), width))).toEqual({ drawn: true, covered: 0 });
 });
