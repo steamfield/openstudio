@@ -11,7 +11,7 @@ import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { encodingRows } from '../composition';
-import { keyedOnRegions } from '../geography/predicates';
+import { keyedOnRegions, regionKeyMatch } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { DEFAULT_READING, dataColumns, rereadSource } from '../import/reading';
 import type { ImportedData } from '../import/types';
@@ -175,7 +175,7 @@ function preparedTable(project: StudioProject): StudioProject {
  */
 function chartReads(project: StudioProject): string[] {
   const written = keyedOnRegions(project.spec) ? [REGION_KEY_FIELD] : [];
-  return [...chartColumns(project.spec), ...(project.geography?.match?.columns ?? [])].filter(
+  return [...chartColumns(project.spec), ...(regionKeyMatch(project)?.columns ?? [])].filter(
     (column) => !written.includes(column),
   );
 }

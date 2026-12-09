@@ -4,6 +4,7 @@
  * nothing; a symbol whose region is missing, and a choropleth's own misses, still show.
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
 import {
   applied,
@@ -16,6 +17,7 @@ import {
 import { REGION_KEY_FIELD } from '../geography/types';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
+import { shownMapWarnings } from './map-warnings';
 import { type ReportSize, renderReport } from './report';
 
 const sizes: ReportSize[] = [{ id: 'chart', width: 640, height: 400 }];
@@ -61,4 +63,22 @@ it("still shows a choropleth's rows that match no region", () => {
     '1 data row(s) matched no geo feature. Keys: 99. Expected format matches feature IDs like: 01, 06, 11.',
     '3 geo feature(s) have no matching data and will use neutral fill.',
   ]);
+});
+
+it('drops the row-join warnings of a symbol map whose key column repeats or is blank', () => {
+  const map = mapOf(coordinateMap.spec);
+  if (!map) throw new Error('Expected a map');
+  const data = map.data.map((row, position) =>
+    position === 1 ? { ...row, Lat: 30.27 } : position === 2 ? { ...row, Lat: null } : row,
+  );
+  const keyedOnLat: GeoMapSpec = {
+    ...map,
+    data,
+    encoding: { key: { field: 'Lat', type: 'nominal' } },
+  };
+  const { warnings } = compileGeoMap(structuredClone(keyedOnLat), { width: 640, height: 400 });
+  expect(warnings.map(({ code }) => code)).toEqual(
+    expect.arrayContaining(['DUPLICATE_DATA_KEYS', 'MISSING_DATA_KEYS']),
+  );
+  expect(shownMapWarnings(keyedOnLat, warnings, coordinateMap.geography)).toEqual([]);
 });

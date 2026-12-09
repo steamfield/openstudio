@@ -1,6 +1,10 @@
 /** Reader behavior through an inline embed document and real OpenChart. */
 import '@opendata-ai/openchart-vanilla/styles.css';
-import type { EmbedDocument } from '@openstudio/core/embed-document';
+import { type EmbedDocument, embedDocument } from '@openstudio/core/embed-document';
+import type { LoadedGeography } from '@openstudio/core/geography/types';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import { applyOperations } from '@openstudio/core/operations/apply';
+import type { OperationCall } from '@openstudio/core/operations/types';
 import { readEmbedDocument } from '@openstudio/core/read-embed-document';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -180,23 +184,35 @@ const places: EmbedDocument['spec'] = {
   },
 };
 
+/** The two-region set `places` draws, as the editor loads a set for `chartType.choose`. */
+const twoRegions: LoadedGeography = { name: 'Two regions', geo: places.geo, keyParts: 1 };
+
+/**
+ * The embedded spec of a symbol map made the way the editor makes one: `csv` pasted, Symbol map
+ * chosen on `twoRegions`, then `published` as the published columns when given.
+ */
+function symbolMapEmbed(csv: string, published?: string[]): EmbedDocument['spec'] {
+  let ids = 0;
+  const calls: OperationCall[] = [
+    { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-states' } },
+    ...(published
+      ? [{ name: 'published.setColumns', input: { columns: published } } as const]
+      : []),
+  ];
+  const result = applyOperations(newChartFromText(csv), calls, {
+    now: () => 0,
+    newId: () => `row-${++ids}`,
+    geography: () => twoRegions,
+  });
+  if (!result.ok) throw new Error(result.message);
+  return embedDocument(result.project, { runtime: 'test', width: 640 }).spec;
+}
+
+const PLACE_VISITS = 'Place,Visits\nAlpha,120\nBeta,80';
+const CITY_VISITS = 'City,Lat,Lon,Visits\nAustin,5,5,120\nBoston,5,25,80';
+
 test('draws a symbol on each region of an embedded symbol map', async () => {
-  // The shape `embedDocument` gives a symbol map placed on regions: rows only on the points.
-  const symbols: EmbedDocument['spec'] = {
-    ...places,
-    data: [],
-    encoding: {},
-    points: {
-      data: [
-        { 'Region id': 'A', Visits: 120 },
-        { 'Region id': 'B', Visits: 80 },
-      ],
-      feature: { field: 'Region id', type: 'nominal' },
-      size: { field: 'Visits', type: 'quantitative' },
-      opacity: 0.85,
-    },
-  };
-  const { fallback } = inline(symbols);
+  const { fallback } = inline(symbolMapEmbed(PLACE_VISITS));
   await boot();
   expect(fallback.isConnected).toBe(false);
   await expect
@@ -204,27 +220,37 @@ test('draws a symbol on each region of an embedded symbol map', async () => {
     .toBeInTheDocument();
 });
 
-test('labels each symbol with its place name when the points are keyed on a name column', async () => {
-  const symbols: EmbedDocument['spec'] = {
-    ...places,
-    data: [],
-    encoding: {},
-    points: {
-      data: [
-        { 'Region id': 'A', City: 'Austin', Visits: 120 },
-        { 'Region id': 'B', City: 'Boston', Visits: 80 },
-      ],
-      feature: { field: 'Region id', type: 'nominal' },
-      key: { field: 'City', type: 'nominal' },
-      size: { field: 'Visits', type: 'quantitative' },
-      opacity: 0.85,
-    },
-  };
-  inline(symbols);
+/** The labels the drawn map gives its regions and symbols that match `names`, in document order. */
+async function drawnLabels(names: RegExp) {
+  await expect
+    .element(page.getByLabelText('Map showing 2 regions with 2 point markers', { exact: true }))
+    .toBeInTheDocument();
+  return page
+    .getByLabelText(names)
+    .elements()
+    .map((element) => element.getAttribute('aria-label'));
+}
+
+test('labels each symbol with its place name when the place column is published', async () => {
+  inline(symbolMapEmbed(PLACE_VISITS, ['Place', 'Visits']));
   await boot();
-  await expect.element(page.getByLabelText('Austin', { exact: true })).toBeInTheDocument();
-  await expect.element(page.getByLabelText('Boston', { exact: true })).toBeInTheDocument();
-  expect(page.getByLabelText(/^[01]$/).elements()).toEqual([]);
+  // The two regions first, then a symbol on each with the same name, and no symbol by index.
+  expect(await drawnLabels(/^(?:Alpha|Beta|[01])$/)).toEqual(['Alpha', 'Beta', 'Alpha', 'Beta']);
+});
+
+test('draws a symbol at each row’s coordinates of an embedded symbol map', async () => {
+  const { fallback } = inline(symbolMapEmbed(CITY_VISITS));
+  await boot();
+  expect(fallback.isConnected).toBe(false);
+  await expect
+    .element(page.getByLabelText('Map showing 2 regions with 2 point markers', { exact: true }))
+    .toBeInTheDocument();
+});
+
+test('labels each coordinate symbol with its city when the city column is published', async () => {
+  inline(symbolMapEmbed(CITY_VISITS, ['City', 'Lat', 'Lon', 'Visits']));
+  await boot();
+  expect(await drawnLabels(/^(?:Austin|Boston|[01])$/)).toEqual(['Austin', 'Boston']);
 });
 
 test('draws every map feature with its observation label', async () => {

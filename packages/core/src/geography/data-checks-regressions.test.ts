@@ -173,6 +173,106 @@ describe('mapDataChecks regressions', () => {
     ]);
   });
 
+  /** A pasted store list, Lat and Lon as numbers, with `blanks` swapped in by row number. */
+  function stores(blanks: Record<number, Partial<DataRow>> = {}): DataRow[] {
+    const places: [string, number, number][] = [
+      ['Austin', 30.27, -97.74],
+      ['Boston', 42.36, -71.06],
+      ['Chicago', 41.88, -87.63],
+      ['Denver', 39.74, -104.99],
+      ['Quito', 0, -78.47],
+      ['Fresno', 36.74, -119.79],
+      ['Gary', 41.59, -87.35],
+      ['Houston', 29.76, -95.37],
+    ];
+    return places.map(([City, Lat, Lon], position) => ({
+      City,
+      Lat,
+      Lon,
+      Sales: position + 10,
+      ...blanks[position + 1],
+    }));
+  }
+  const storeFields = { City: 'text', Lat: 'number', Lon: 'number', Sales: 'number' } as const;
+
+  it('rows with a blank latitude are named as not drawn, and a latitude of 0 is no blank', () => {
+    const issues = mapDataChecks({
+      rows: stores({ 3: { Lat: null }, 7: { Lat: '' } }),
+      fields: storeFields,
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'coordinates-missing',
+        severity: 'warns',
+        message: '2 rows have no Lat and are not drawn: rows 3 and 7.',
+        columns: ['Lat', 'Lon'],
+        fixes: [{ kind: 'go-to-data' }],
+      },
+    ]);
+  });
+
+  it('one row missing its longitude and one its latitude are named together', () => {
+    const issues = mapDataChecks({
+      rows: stores({ 2: { Lon: null }, 5: { Lat: null } }),
+      fields: storeFields,
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues.map(({ message }) => message)).toEqual([
+      '2 rows have no Lat or Lon and are not drawn: rows 2 and 5.',
+    ]);
+  });
+
+  it('a single blank row is named in the singular', () => {
+    const issues = mapDataChecks({
+      rows: stores({ 8: { Lon: undefined } }),
+      fields: storeFields,
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues.map(({ message }) => message)).toEqual([
+      '1 row has no Lon and is not drawn: row 8.',
+    ]);
+  });
+
+  it('a table with no row that has both coordinates blocks the map', () => {
+    const blankRows = Object.fromEntries(
+      Array.from({ length: 8 }, (_, position) => [position + 1, { Lat: null }]),
+    );
+    const issues = mapDataChecks({
+      rows: stores(blankRows),
+      fields: storeFields,
+      kind: 'symbolMap',
+      geography: usStates,
+    });
+    expect(issues).toEqual([
+      {
+        code: 'coordinates-missing',
+        severity: 'blocks',
+        message:
+          'No row has a number in both Lat and Lon, so no symbol is drawn. Fill them in, or choose the columns to place symbols by.',
+        columns: ['Lat', 'Lon'],
+        fixes: [{ kind: 'go-to-data' }, { kind: 'choose-columns' }],
+      },
+    ]);
+  });
+
+  it('a symbol map placed on regions does not check its blank coordinates', () => {
+    const issues = mapDataChecks({
+      rows: [
+        { State: 'Texas', Lat: null, Lon: null },
+        { State: 'Ohio', Lat: 40, Lon: -83 },
+      ],
+      fields: { State: 'text', Lat: 'number', Lon: 'number' },
+      kind: 'symbolMap',
+      geography: usStates,
+      match: { columns: ['State'] },
+    });
+    expect(issues).toEqual([]);
+  });
+
   it('repeated rows with no column that varies are offered Sum and Average only', () => {
     const issues = mapDataChecks({
       rows: [

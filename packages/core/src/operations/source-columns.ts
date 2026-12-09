@@ -5,6 +5,7 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { regionKeyMatch } from '../geography/predicates';
 import { RESERVED_HEADINGS } from '../import/table';
 import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
@@ -114,7 +115,7 @@ function refuseIfChartReads(project: StudioProject, column: string): void {
  * @throws {OperationRefusedError} "The map matches places on State. Choose another place column first."
  */
 function refuseIfMapMatches(project: StudioProject, column: string): void {
-  if (project.geography?.match?.columns.includes(column))
+  if (regionKeyMatch(project)?.columns.includes(column))
     throw new OperationRefusedError(
       `The map matches places on ${column}. Choose another place column first.`,
     );

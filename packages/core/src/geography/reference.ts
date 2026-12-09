@@ -180,9 +180,9 @@ export function isAttachedCopy(before: StudioProject, after: StudioProject): boo
  * A map's points as saved: empty when they draw the map's own rows, which prepare copies back
  * on load, else their own rows, without `Region id` when prepare derives it.
  */
-function savedPoints(map: GeoMapSpec, derived: boolean) {
+function savedPoints(map: GeoMapSpec, geography: GeographyRef | undefined, derived: boolean) {
   if (!map.points) return {};
-  if (pointsShareMapRows(map)) return { points: { ...map.points, data: [] } };
+  if (pointsShareMapRows(map, geography)) return { points: { ...map.points, data: [] } };
   return derived ? { points: { ...map.points, data: withoutRegionKeys(map.points.data) } } : {};
 }
 
@@ -198,10 +198,14 @@ export function withoutBundledGeometry(project: StudioProject): StudioProject {
   const map = mapOf(project.spec);
   const bundled = bundledId(project) !== undefined;
   const derived = derivesRegionKeys(project);
-  if (!map || (!bundled && !derived && !pointsShareMapRows(map))) return project;
+  const shared = map !== null && pointsShareMapRows(map, project.geography);
+  if (!map || (!bundled && !derived && !shared)) return project;
   const geo = bundled ? savedGeo(map.geo) : map.geo;
   const data = derived ? withoutRegionKeys(map.data) : map.data;
-  return { ...project, spec: { ...map, data, geo, ...savedPoints(map, derived) } };
+  return {
+    ...project,
+    spec: { ...map, data, geo, ...savedPoints(map, project.geography, derived) },
+  };
 }
 
 /** The bundled geography a map is waiting for, or undefined when its boundaries are attached or it names none. */

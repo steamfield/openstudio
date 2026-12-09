@@ -189,7 +189,6 @@ const mapSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
       'Legend: "Rate", "5", "10", "No data"',
       'Map: 51 regions',
       'Map warning: 52 geo feature(s) have no matching data and will use neutral fill.',
-      'Map warning: 5 feature(s) project to null and were dropped: American Samoa, Guam, Commonwealth of the Northern Mariana Islands, Puerto Rico, United States Virgin Islands. This is common with albersUsa which excludes territories (PR, GU, VI, AS, MP). If your data includes these, consider using projection: "mercator" or "equalEarth".',
       'Checks: none',
     ].join('\n'),
   )
@@ -700,7 +699,7 @@ test('saveChart writes an attached map in saved form to a store that takes the b
 
 const SYMBOLS_CSV = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,5\nBoston,42.36,-71.06,9';
 
-/** The chart and phone sections of a US states symbol map report: 51 regions, no join warnings. */
+/** The chart and phone sections of a US states symbol map report: 51 regions and no warning. */
 const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
   .map((size) =>
     [
@@ -708,7 +707,6 @@ const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
       'title: "What does your data show?"; 1 line',
       'Legend: "Visits", "9", "5"',
       'Map: 51 regions',
-      'Map warning: 5 feature(s) project to null and were dropped: American Samoa, Guam, Commonwealth of the Northern Mariana Islands, Puerto Rico, United States Virgin Islands. This is common with albersUsa which excludes territories (PR, GU, VI, AS, MP). If your data includes these, consider using projection: "mercator" or "equalEarth".',
       'Checks: none',
     ].join('\n'),
   )

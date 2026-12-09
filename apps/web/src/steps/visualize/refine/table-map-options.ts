@@ -8,7 +8,7 @@ import {
   withRowsPerPage as paginate,
   type TableColumn,
 } from '@openstudio/core/operations/refine-table';
-import { shownMapWarnings } from '@openstudio/core/render-report/table-map';
+import { shownMapWarnings } from '@openstudio/core/render-report/map-warnings';
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
@@ -24,7 +24,7 @@ export type JoinReport =
       rows: number;
       /** The geographic shapes the map compiled. */
       features: number;
-      /** The messages of the compile warnings whose code mentions KEYS or UNMATCHED. */
+      /** The join warnings worth showing, by core's one rule (`shownMapWarnings`). */
       warnings: string[];
     };
 
@@ -84,10 +84,8 @@ export function columnPriority(column: TableColumn, index: number): 1 | 2 | 3 {
 export function joinReport(spec: GeoMapSpec): JoinReport {
   try {
     const layout = compileGeoMap(spec, { width: 640, height: 360, onWarn: () => {} });
-    const joinWarnings = (layout.warnings ?? []).filter((warning) =>
-      /KEYS|UNMATCHED/.test(warning.code),
-    );
-    const warnings = shownMapWarnings(spec, joinWarnings);
+    // Legacy maps name no geography; their warnings are the engine's alone.
+    const warnings = shownMapWarnings(spec, layout.warnings ?? [], undefined, { joinOnly: true });
     return { rows: spec.data.length, features: layout.features.length, warnings };
   } catch (error) {
     return { error: messageOf(error) };

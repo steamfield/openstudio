@@ -5,6 +5,7 @@ import { type ChartRef, formatRef } from '../chart-ref';
 import { readAssignment } from '../chart-types/assign';
 import type { RoleId } from '../chart-types/types';
 import { type FieldType, fieldType } from '../document';
+import { pointsShareMapRows } from '../geography/predicates';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
@@ -251,6 +252,7 @@ function summarizeRecipe(recipe: readonly RecipeStep[]): RecipeSummary[] {
 
 /**
  * Builds settings and column summaries, including prepared and map point rows only when allowed.
+ * A symbol map whose points are its own rows lists each column and sends each row once, as rows.
  * @throws {Error} Never for a valid project.
  */
 export function buildAssistantContext(
@@ -261,16 +263,15 @@ export function buildAssistantContext(
   // Summaries keep hidden names and types, but omit identities even when hidden.
   const identities = identityColumns(project);
   const rows = allowedRows(project.spec.data, withheld.rows, options.sendRows);
-  const pointRows = allowedRows(
-    mapOf(project.spec)?.points?.data ?? [],
-    withheld.points,
-    options.sendRows,
-  );
+  const ownPoints = !pointsShareMapRows(project.spec, project.geography);
+  const pointRows = ownPoints
+    ? allowedRows(mapOf(project.spec)?.points?.data ?? [], withheld.points, options.sendRows)
+    : undefined;
   return {
     settings: settingsWithoutRows(project.spec, project.geography),
     columns: [
       ...summarizeColumns(project, identities.rows),
-      ...pointColumns(project, identities.points),
+      ...(ownPoints ? pointColumns(project, identities.points) : []),
     ],
     recipe: summarizeRecipe(project.recipe),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),
