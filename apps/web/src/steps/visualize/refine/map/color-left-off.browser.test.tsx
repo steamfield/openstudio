@@ -2,8 +2,7 @@
  * A row the map draws nothing for stays out of the color scale: a pasted table's "United States"
  * total row, which matches no state, never stretches the legend, the histogram's place count or
  * the equal-range breaks, whether it waits unmatched, is left off the map or is put back. Equal
- * counts split at a midpoint are the exception: OpenChart cuts those over every row, so the
- * histogram draws the breaks the map does and its caption names the rows off the map.
+ * counts split at a midpoint, which OpenChart cuts itself, leave it out too.
  */
 import { expect, test } from 'vitest';
 import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-controls';
@@ -97,22 +96,23 @@ const breakNames = (studio: Studio) => () =>
 
 const stepsCaption = (studio: Studio) => histogram(studio).getByText(/^Places per step/);
 
-test('Equal counts split at a midpoint mark the breaks the map draws from every row and say a total row moved them', async () => {
+test('Equal counts split at a midpoint mark the breaks the map draws from its states alone, with a total row matching nothing', async () => {
   const studio = await renderStudio({
     project: await choroplethFrom(SKEWED_WITH_TOTAL, ...SPLIT_AT_4),
   });
-  // OpenChart cuts thirds of 5, 8, 13, 21 and the total's 400 above the midpoint: 9.67 and 18.33.
+  // OpenChart cuts thirds of 5, 8, 13 and 21 above the midpoint (8 and 13); the total's 400 matches
+  // no state, so it moves no break.
   await expect
     .poll(breakNames(studio))
-    .toEqual(['Break at 1.50', 'Break at 2', 'Break at 4', 'Break at 9.67', 'Break at 18.33']);
+    .toEqual(['Break at 1.50', 'Break at 2', 'Break at 4', 'Break at 8', 'Break at 13']);
   await expect
     .element(preview(studio).getByRole('img', { name: /^Map showing / }))
     .toHaveAccessibleName(
-      'Map showing 51 regions with quantitative data. Color ranges: Less than 1.50; 1.50 inclusive to 2 exclusive; 2 inclusive to 4 exclusive; 4 inclusive to 9.67 exclusive; 9.67 inclusive to 18.33 exclusive; 18.33 or greater.',
+      'Map showing 51 regions with quantitative data. Color ranges: Less than 1.50; 1.50 inclusive to 2 exclusive; 2 inclusive to 4 exclusive; 4 inclusive to 8 exclusive; 8 inclusive to 13 exclusive; 13 or greater.',
     );
   await expect
     .element(stepsCaption(studio))
     .toHaveTextContent(
-      'Places per step: 1, 1, 2, 2, 1, 1. The steps are cut from every row, including 1 row not on the map, so the counts are not equal.',
+      'Places per step: 1, 1, 2, 1, 1, 2. The split at the midpoint keeps the counts from being equal.',
     );
 });

@@ -1,8 +1,10 @@
 /**
  * Class breaks core computes for a map's color measure: equal ranges, and equal counts when some
- * row the map does not color holds a value (see `scale-rows.ts`). OpenChart's `quantize` rounds its
- * breaks to nice numbers and can draw fewer classes than asked (4 asked over 1.8 to 5.4 draws 3),
- * so an equal-range scale is written as a `threshold` scale over these breaks instead. Pure.
+ * row the map does not color holds a value (see `scale-rows.ts`). An equal-range scale is written
+ * as a `threshold` scale over these breaks, so the spec carries the breaks the map draws. OpenChart
+ * 9.14's `quantize` rounded its breaks and could draw fewer classes than asked (4 asked over 1.8
+ * to 5.4 drew 3); 9.15 draws one class per listed color and offers `nice: false`, but saved maps
+ * already hold these breaks and Refine reads equal ranges from them. Pure.
  */
 
 /** A break within this share of the values' span of the computed one counts as the same break. */

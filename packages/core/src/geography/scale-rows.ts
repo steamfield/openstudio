@@ -1,9 +1,11 @@
 /**
  * The parts of a map's color scale that depend on the rows it colors: its type and its `domain`
- * (a continuous scale's ends, or a stepped scale's breaks). Pure. OpenChart scales a map's colors
- * on every row of `map.data`, including rows whose place matched no region or was left off the
- * map, so wherever such a row holds a value core works these out from `colorMeasureValues` and
- * writes them, and OpenChart draws what the map's own regions call for.
+ * (a continuous scale's ends, or a stepped scale's breaks). Pure. Wherever a row whose place
+ * matched no region or was left off the map holds a value, core works these out from
+ * `colorMeasureValues` and writes them, so the saved scale is cut from the map's own regions.
+ * OpenChart 9.14 scaled on every row of `map.data`, which made this necessary; since 9.15 it
+ * scales only rows that join a region (tryopendata/openchart#206), so the written settings restate
+ * what it would draw on its own.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { ColorScaleModel } from './color-scale';

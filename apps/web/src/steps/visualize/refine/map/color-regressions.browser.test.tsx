@@ -31,6 +31,7 @@ const steps = (studio: Studio) =>
 const midpointField = (studio: Studio) =>
   studio.getByRole('textbox', { name: 'Midpoint', exact: true });
 const histogram = (studio: Studio) => studio.getByRole('group', { name: 'Values', exact: true });
+const breakMarks = (studio: Studio) => histogram(studio).getByRole('img', { name: /^Break at / });
 
 async function expectSummary(studio: Studio, summary: string) {
   await expect.poll(() => colorHead(studio).element().textContent).toBe(`Color${summary}`);
@@ -246,44 +247,73 @@ test('Equal counts with ties count the empty steps and say how many colors the m
   ]);
 });
 
-test('An older equal-range scale OpenChart rounds keeps the steps asked for, and the caption says what it draws with a fix', async () => {
-  const project = await colorMapProject();
+/** Five states from 2.9 to 5.4, which OpenChart's round breaks (3, 4 and 5) cut into 4 steps. */
+const ROUNDS_TO_FOUR = [
+  'State,Rate',
+  'Texas,4.1',
+  'Ohio,4.6',
+  'Utah,2.9',
+  'Iowa,3.3',
+  'Maine,5.4',
+].join('\n');
+
+/**
+ * `project` (the fifty states by default) as a file saved before equal ranges were cut exactly,
+ * with `scale` as given.
+ */
+async function olderEqualRanges(
+  scale: { type: 'quantize'; range?: string[] },
+  project?: Awaited<ReturnType<typeof colorMapProject>>,
+) {
+  project ??= await colorMapProject();
   const map = project.spec;
   if (!('type' in map) || map.type !== 'map' || !map.encoding.color)
     throw new Error('Expected a map.');
-  // A file saved before equal ranges were cut exactly: quantize over four colors draws three.
-  const older = {
+  return {
     ...project,
-    spec: {
-      ...map,
-      encoding: {
-        ...map.encoding,
-        color: {
-          ...map.encoding.color,
-          scale: { type: 'quantize' as const, range: ['#deebf7', '#9ecae1', '#4292c6', '#08519c'] },
-        },
-      },
-    },
+    spec: { ...map, encoding: { ...map.encoding, color: { ...map.encoding.color, scale } } },
   };
-  const studio = await renderStudio({ project: older });
-  await expectSummary(studio, '4 steps, equal ranges');
-  await expectFieldValue(steps(studio), '4');
-  const rounded = histogram(studio).getByText(
-    "The map draws 3 steps where the scale asks for 4, because this older map's equal ranges are rounded.",
-    { exact: true },
-  );
-  const cut = studio.getByRole('button', { name: 'Cut exact ranges', exact: true });
-  await expect.element(rounded).toBeVisible();
-  await expect.element(cut).toBeVisible();
-  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(3));
+}
 
-  await cut.click();
-  await expectUndo(studio, 'Color the map in 4 steps with equal ranges');
+const cutExactRanges = (studio: Studio) =>
+  studio.getByRole('button', { name: 'Cut exact ranges', exact: true });
+
+test('An older equal-range scale with its own four colors draws the four steps asked for, with no caption or fix', async () => {
+  const studio = await renderStudio({
+    project: await olderEqualRanges({
+      type: 'quantize',
+      range: ['#deebf7', '#9ecae1', '#4292c6', '#08519c'],
+    }),
+  });
   await expectSummary(studio, '4 steps, equal ranges');
   await expectFieldValue(steps(studio), '4');
   await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
+  await expect.poll(() => breakMarks(studio).elements()).toHaveLength(3);
+  await expect.element(histogram(studio).getByText(/^The map draws /)).not.toBeInTheDocument();
+  await expect.element(cutExactRanges(studio)).not.toBeInTheDocument();
+});
+
+test('An older equal-range scale with no colors of its own keeps the steps asked for, and the caption says what it draws with a fix', async () => {
+  const studio = await renderStudio({
+    project: await olderEqualRanges({ type: 'quantize' }, await choroplethFrom(ROUNDS_TO_FOUR)),
+  });
+  await expectSummary(studio, '5 steps, equal ranges');
+  await expectFieldValue(steps(studio), '5');
+  const rounded = histogram(studio).getByText(
+    "The map draws 4 steps where the scale asks for 5, because this older map's equal ranges are rounded.",
+    { exact: true },
+  );
+  await expect.element(rounded).toBeVisible();
+  await expect.element(cutExactRanges(studio)).toBeVisible();
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
+
+  await cutExactRanges(studio).click();
+  await expectUndo(studio, 'Color the map in 5 steps with equal ranges');
+  await expectSummary(studio, '5 steps, equal ranges');
+  await expectFieldValue(steps(studio), '5');
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(5));
   await expect.element(rounded).not.toBeInTheDocument();
-  await expect.element(cut).not.toBeInTheDocument();
+  await expect.element(cutExactRanges(studio)).not.toBeInTheDocument();
 });
 
 test('Typing 5 steps on equal counts split at a midpoint reads 5, the caption says the map draws 6, and Equal ranges clears the midpoint', async () => {

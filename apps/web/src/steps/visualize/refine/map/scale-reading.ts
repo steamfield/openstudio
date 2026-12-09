@@ -1,13 +1,14 @@
 /**
  * What the Color section reads off a choropleth's measure (the values the map colors, core's
  * `colorMeasureValues`): the histogram's bins, the class breaks OpenChart draws, how many places
- * fall in each class, the rows off the map a quantile scale is still cut from, the median, and the
- * breaks a switch to Custom starts from. Pure apart from asking OpenChart for the breaks, which it
- * compiles over the one-triangle placeholder so no boundaries are drawn.
+ * fall in each class, the median, and the breaks a switch to Custom starts from. Pure apart from
+ * asking OpenChart for the breaks, which it compiles over placeholder triangles so no boundaries
+ * are drawn.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
+import { coloredRows } from '@openstudio/core/geography/colored-rows';
 import { tidyNumber } from '@openstudio/core/geography/equal-ranges';
 import { UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
 
@@ -41,28 +42,31 @@ export function histogramBins(values: readonly number[]): HistogramBin[] {
 }
 
 /**
- * How many rows the map does not color still hold a value its steps are cut from: OpenChart cuts a
- * `quantile` scale (equal counts split at a midpoint, or an older map's equal counts) over every
- * row of `map.data`, so an unmatched or left-off total row moves its breaks. `values` are the
- * colored rows' values. Zero for any other scale, whose breaks are cut from `values` alone.
+ * Placeholder boundaries with one triangle for each of `ids`, all on the placeholder's one arc, so
+ * every row keyed on one of them joins a region as it does on the real map. OpenChart classes a
+ * map's colors only over rows that join a region, and duplicated keys join none.
  */
-export function offMapRowsCut(map: GeoMapSpec, values: readonly number[]): number {
-  const { color } = map.encoding;
-  if (color?.scale?.type !== 'quantile' || !Array.isArray(map.data)) return 0;
-  const cut = map.data.filter((row) => {
-    const value = row[color.field];
-    return typeof value === 'number' && Number.isFinite(value);
-  }).length;
-  return Math.max(0, cut - values.length);
+function placeholderRegions(ids: readonly string[]) {
+  const [geometry] = UNATTACHED_TOPOLOGY.objects.unattached.geometries;
+  return {
+    ...structuredClone(UNATTACHED_TOPOLOGY),
+    objects: {
+      unattached: {
+        type: 'GeometryCollection',
+        geometries: ids.map((id) => ({ ...geometry, id })),
+      },
+    },
+  };
 }
 
 /**
  * The breaks OpenChart draws `map`'s stepped color scale with; `[]` for a continuous scale.
  * Threshold breaks (equal ranges, equal counts core cut, custom steps) are the scale's own. A
- * `quantile` scale (equal counts over every row, or split at a midpoint) and the rounded equal
- * ranges of an older map's `quantize` scale are read off the legend OpenChart lays out for the
- * same channel and rows over the placeholder boundaries, so they are the breaks the map draws:
- * quantize may draw fewer classes than asked for, and ties repeat a quantile break.
+ * `quantile` scale (equal counts, or split at a midpoint) and the equal ranges of an older map's
+ * `quantize` scale are read off the legend OpenChart lays out for the same channel and the rows
+ * the map colors, each joined to its own placeholder region, so they are the breaks the map draws:
+ * rounded equal ranges with no colors of their own may draw another number of classes than asked
+ * for, and ties repeat a quantile break.
  * @throws {Error} Whatever OpenChart throws for a channel it cannot compile.
  */
 export function drawnBreaks(map: GeoMapSpec, model: ColorScaleModel): number[] {
@@ -73,10 +77,14 @@ export function drawnBreaks(map: GeoMapSpec, model: ColorScaleModel): number[] {
   if (scale?.type === 'threshold' && Array.isArray(scale.domain))
     return scale.domain.filter((value): value is number => typeof value === 'number');
   if (!color || !key) return [];
+  const rows = coloredRows(map);
+  const ids = [
+    ...new Set(rows.flatMap((row) => (row[key.field] == null ? [] : [String(row[key.field])]))),
+  ];
   const probe: GeoMapSpec = {
     type: 'map',
-    data: map.data,
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY), objectKey: 'unattached' },
+    data: [...rows],
+    geo: { features: placeholderRegions(ids), objectKey: 'unattached' },
     encoding: { key, color },
     legend: { show: true },
     ...(map.theme === undefined ? {} : { theme: map.theme }),

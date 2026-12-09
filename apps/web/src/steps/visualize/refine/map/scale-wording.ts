@@ -54,20 +54,15 @@ function tiedAtBreak(values: readonly number[], breaks: readonly number[]): bool
 }
 
 /**
- * Why equal counts come out uneven, the first that holds: rows off the map the steps are cut from,
- * places tied on a value at a break, or the split at the midpoint. Empty when none holds: the
- * places do not divide evenly into the steps, which needs no explaining.
+ * Why equal counts come out uneven, the first that holds: places tied on a value at a break, or
+ * the split at the midpoint. Empty when neither holds: the places do not divide evenly into the
+ * steps, which needs no explaining.
  */
 function unevenNote(
   values: readonly number[],
   breaks: readonly number[],
-  offMapRows: number,
   midpoint: number | undefined,
 ): string {
-  if (offMapRows > 0) {
-    const rows = offMapRows === 1 ? '1 row' : `${groupedCount(offMapRows)} rows`;
-    return ` The steps are cut from every row, including ${rows} not on the map, so the counts are not equal.`;
-  }
   if (tiedAtBreak(values, breaks)) return ' Ties keep the counts from being equal.';
   if (midpoint !== undefined)
     return ' The split at the midpoint keeps the counts from being equal.';
@@ -75,15 +70,13 @@ function unevenNote(
 }
 
 /**
- * The sentence under stepped classes: the count in each, or the two ends of custom breaks.
- * `offMapRows` are rows off the map the steps are still cut from, which unevens equal counts, as
- * do ties at a break and a `midpoint` split.
+ * The sentence under stepped classes: the count in each, or the two ends of custom breaks. Ties at
+ * a break and a `midpoint` split uneven equal counts.
  */
 function stepsSentence(
   values: readonly number[],
   breaks: readonly number[],
   method: 'equal' | 'quantile' | 'custom',
-  offMapRows: number,
   midpoint: number | undefined,
 ): string {
   const counts = classCounts(values, breaks);
@@ -98,7 +91,7 @@ function stepsSentence(
     empty > 0
       ? ` ${empty} of the ${counts.length} steps ${empty === 1 ? 'holds' : 'hold'} no places, so the map shows ${counted(counts.length - empty, 'color')}.`
       : uneven
-        ? unevenNote(values, breaks, offMapRows, midpoint)
+        ? unevenNote(values, breaks, midpoint)
         : '';
   return `Places per step: ${counts.map(groupedCount).join(', ')}.${note}`;
 }
@@ -126,8 +119,6 @@ function midpointSentence(values: readonly number[], midpoint: number): string {
 export interface DrawnScale {
   /** The step count the map draws, when it is not the count asked for. */
   drawnSteps?: number;
-  /** Rows off the map OpenChart still cuts the steps from (`offMapRowsCut`). */
-  offMapRows?: number;
 }
 
 /**
@@ -139,7 +130,7 @@ export function histogramSentences(
   values: readonly number[],
   model: ColorScaleModel,
   breaks: readonly number[],
-  { drawnSteps, offMapRows = 0 }: DrawnScale = {},
+  { drawnSteps }: DrawnScale = {},
 ): string[] {
   if (values.length === 0) return [];
   const rounded =
@@ -155,11 +146,7 @@ export function histogramSentences(
       ? [midpointSentence(values, midpoint)]
       : [];
   if (model.mode === 'stepped' && breaks.length > 0)
-    return [
-      stepsSentence(values, breaks, model.method, offMapRows, midpoint),
-      ...rounded,
-      ...centered,
-    ];
+    return [stepsSentence(values, breaks, model.method, midpoint), ...rounded, ...centered];
   return centered.length ? centered : [spanSentence(values)];
 }
 
