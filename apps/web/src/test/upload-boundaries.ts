@@ -51,10 +51,14 @@ export async function chooseFile(
   await studio.userEvent.upload(input, typeof file === 'string' ? uploadFile(file) : file);
 }
 
-/** Drops `name` on the dialog's drop zone, over it first as a drag does. */
-export async function dropFile(studio: Studio, name: UploadFileName) {
+/**
+ * Drops `file` (a fixture's name, or a File built in the page) on the dialog's drop zone, over it
+ * first as a drag does. The file stays in the page: `chooseFile` goes through `userEvent.upload`,
+ * which sends the file's bytes through the browser command channel, slow for a multi-megabyte file.
+ */
+export async function dropFile(studio: Studio, file: File | UploadFileName) {
   const transfer = new DataTransfer();
-  transfer.items.add(uploadFile(name));
+  transfer.items.add(typeof file === 'string' ? uploadFile(file) : file);
   const target = await uploadDialog(studio)
     .getByText('Drop a boundary file', { exact: true })
     .findElement();

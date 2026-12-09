@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",
+    "@openstudio/geography": "workspace:*",
     "@biomejs/biome": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
