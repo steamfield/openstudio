@@ -197,7 +197,9 @@ function PickerDialog({
   // Until both coordinate columns are chosen nothing places the rows, so nothing is checked.
   const awaitingColumns = asking !== undefined && coordinates === undefined;
   const checks =
-    chosen && !awaitingColumns ? pickerChecks(issues, chosen, places.counts[chosen.id]?.matched) : undefined;
+    chosen && !awaitingColumns
+      ? pickerChecks(issues, chosen, places.counts[chosen.id]?.matched)
+      : undefined;
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
   // Asked even while the notice names a better set, so the author can still keep this one.

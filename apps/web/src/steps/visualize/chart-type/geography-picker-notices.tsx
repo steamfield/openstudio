@@ -66,8 +66,8 @@ export function CheckNotice({
     <Button onPress={symbolMap}>Make a symbol map</Button>
   ) : issue.code === 'coordinates-swapped' ? (
     onSwap && <Button onPress={onSwap}>Swap latitude and longitude</Button>
-  ) : issue.code === 'no-place-column' || issue.code === 'county-needs-state' ? undefined : issue.code ===
-      'other-geography' && better ? (
+  ) : issue.code === 'no-place-column' ||
+    issue.code === 'county-needs-state' ? undefined : issue.code === 'other-geography' && better ? (
     <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
   ) : issue.code === 'coordinates-text' ? (
     <Button onPress={onGoToData}>Go to Data</Button>

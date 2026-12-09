@@ -137,14 +137,24 @@ function setNameOf(fileName: string): string {
 /** How many characters of a file's first line a not-JSON refusal quotes. */
 const QUOTED_START = 24;
 
-/** Characters that only a binary file (a zip, a shapefile) holds, which a refusal does not quote. */
-const BINARY = /[\u0000-\u0008\u000e-\u001f\ufffd]/;
+/**
+ * True when `line` holds a character only a binary file (a zip, a shapefile) has: a control
+ * character other than tab, or the replacement character a failed decode leaves. Such a start is
+ * not quoted in a refusal.
+ */
+function isBinary(line: string): boolean {
+  for (const character of line) {
+    const code = character.charCodeAt(0);
+    if ((code < 0x20 && code !== 0x09) || code === 0xfffd) return true;
+  }
+  return false;
+}
 
 /** How `body` starts, for the not-JSON refusal; undefined when it is not text. */
 function fileStart(body: string): FileStart | undefined {
   const [line = ''] = body.trimStart().split(/\r?\n/, 1);
   if (line === '') return { kind: 'empty' };
-  if (BINARY.test(line)) return undefined;
+  if (isBinary(line)) return undefined;
   return { kind: 'text', line: cut(line.trimEnd(), QUOTED_START) };
 }
 

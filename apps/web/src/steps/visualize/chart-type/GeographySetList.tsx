@@ -4,8 +4,9 @@
  * line naming what the set's names are and where its boundaries come from. For symbols placed by
  * coordinates the count is how many rows fall inside the set.
  */
-import type { BundledGeographyId } from '@openstudio/core/geography/types';
+
 import type { PlaceCount } from '@openstudio/core/geography/match';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX } from 'react';
 import { ListBox, ListBoxItem } from 'react-aria-components';
@@ -54,7 +55,9 @@ const ROW_CLASSES =
 function countLine(counted: PlaceCount | number, rows: number): string {
   if (typeof counted !== 'number') {
     const { matched, places } = counted;
-    return matched === 0 ? 'None match' : `${groupedCount(matched)} of ${groupedCount(places)} match`;
+    return matched === 0
+      ? 'None match'
+      : `${groupedCount(matched)} of ${groupedCount(places)} match`;
   }
   const [part, whole] = [groupedCount(counted), groupedCount(rows)];
   if (counted === 0) return 'No rows inside';

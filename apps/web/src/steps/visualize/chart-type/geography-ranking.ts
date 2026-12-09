@@ -173,7 +173,9 @@ export function pickerChecks(
         PICKER_CHECKS.includes(code) &&
         !(code === 'no-place-column' && codes.has('other-geography')),
     )
-    .sort((a, b) => Number(b.code === 'places-in-headers') - Number(a.code === 'places-in-headers'));
+    .sort(
+      (a, b) => Number(b.code === 'places-in-headers') - Number(a.code === 'places-in-headers'),
+    );
   if (codes.has('places-in-headers')) return { shown, blocked: 'Stack the place columns first.' };
   if (codes.has('coordinates-text'))
     return { shown, blocked: 'Fix the coordinates in Data first.' };
