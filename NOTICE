@@ -44,14 +44,24 @@ Copyright 2013-2019 Michael Bostock and distributed under the ISC License
 
 us-atlas 3.0.1: TopoJSON of the US Census Bureau cartographic boundary files,
 2017 edition (states-10m.json and counties-10m.json). They draw the US states
-and US counties sets. The Census Bureau's boundary files are a US government
-work and carry no copyright.
+and US counties sets. Source: US Census Bureau,
+https://www.census.gov/geographies/mapping-files/time-series/geo/carto-boundary-file.html.
+That page, and the Bureau's policy pages we read (Information Quality, Open
+Government, Data Protection and Privacy, and citation), say nothing about
+copyright, public domain or a license for these files, so this notice makes no
+claim about their legal status. The citation page asks data users to cite the
+Census Bureau as the source of the original data
+(https://www.census.gov/about/policies/citation.html).
 
 world-atlas 2.0.2: TopoJSON of Natural Earth 4.1.0 Admin 0 country boundaries
 (countries-110m.json for the sample maps, countries-50m.json for the world
-countries and Europe countries sets). Natural Earth is in the public domain
-(https://www.naturalearthdata.com/about/terms-of-use/). The maps draw Natural
-Earth's de facto borders.
+countries and Europe countries sets). Natural Earth's terms of use say: "All
+versions of Natural Earth raster + vector map data found on this website are in
+the public domain." and "No permission is needed to use Natural Earth. Crediting
+the authors is unnecessary." (https://www.naturalearthdata.com/about/terms-of-use/).
+Natural Earth provides the data as a public service and is not responsible for
+problems relating to accuracy or content. The maps draw Natural Earth's de facto
+borders.
 
 ISC License text for both packages:
 Permission to use, copy, modify, and/or distribute this software for any purpose
