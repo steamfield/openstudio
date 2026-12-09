@@ -622,13 +622,11 @@ const ENTRANCE = { enter: { trigger: 'mount' } } as const;
 // A named topology object makes OpenChart draw the map in views, as every choropleth here is.
 const inViews = { ...map, geo: { ...map.geo, objectKey: 'countries' }, animation: ENTRANCE };
 
-test("a map drawn in views never ends its entrance on a color other than each region's own", async () => {
-  const { container, mounted } = mount(inViews);
-  expect(await wrongColorsWhileDrawing(container, mounted.whenDrawn())).toEqual([]);
-});
-
-test("a map not drawn in views keeps its entrance and ends it on each region's own color", async () => {
-  const { container, mounted } = mount({ ...map, animation: ENTRANCE });
+test.each([
+  ['drawn in views', inViews],
+  ['not drawn in views', { ...map, animation: ENTRANCE }],
+])("a map %s keeps its entrance and ends it on each region's own color", async (_, spec) => {
+  const { container, mounted } = mount(spec);
   // The entrance runs while the first draw settles, so it is caught playing, not after whenDrawn.
   const playing = () => container.querySelector('svg')?.getAnimations({ subtree: true }) ?? [];
   await expect.poll(() => playing().length).toBeGreaterThan(0);
@@ -641,7 +639,7 @@ test("a map updated from one not drawn in views to one drawn in views ends on ea
   const { container, mounted } = mount({ ...map, animation: ENTRANCE });
   await mounted.whenDrawn();
   mounted.update(inViews);
-  // OpenChart 9.14 plays no entrance on update, so this holds without the views guard too; it
-  // fails if an update ever replays the entrance that ends black.
+  // OpenChart plays no entrance on update; this fails if an update ever replays an entrance that
+  // ends on another color.
   expect(await wrongColorsWhileDrawing(container, mounted.whenDrawn())).toEqual([]);
 });

@@ -1,10 +1,12 @@
 /**
  * Reads and rewrites the shapes of uploaded boundaries (GeoJSON or one TopoJSON object) for the
  * upload operations: which fields name regions, and the stored file with each shape's `id`
- * written from the field that names it. OpenChart 9.14 keys a join by each shape's own `id` even
- * when `geo.idField` names another field, so a file whose shapes carry no `id` drew every region
- * in one row's color; writing the ids makes the stored file draw right in the editor, on the
- * server and in an embed. The stored file is rebuilt from the keys a map draws with (`type`,
+ * written from the field that names it. OpenChart 9.14 keyed a join by each shape's own `id` even
+ * when `geo.idField` named another field, so a file whose shapes carried no `id` drew every region
+ * in one row's color; writing the ids made the stored file draw right in the editor, on the server
+ * and in an embed. OpenChart 9.15 takes the id from `geo.idField` itself
+ * (tryopendata/openchart#201); the ids are still written, so stored files keep one shape. The
+ * stored file is rebuilt from the keys a map draws with (`type`,
  * `geometry` or `arcs`, `id` and the kept fields of `properties`; a topology's `type`,
  * `objects`, `arcs`, `transform` and `bbox`), so nothing else the file carries is saved or
  * published. Pure; never mutates its input.

@@ -112,8 +112,8 @@ describe('regions the projection leaves out', () => {
 
 describe('a region with two rows', () => {
   it('is reported once as ambiguous, not as a row matching nothing or a region without data', () => {
-    // OpenChart 9.14 also counts the duplicated key's rows as matching no feature, and Ohio among
-    // the 55 features without data, though both rows name Ohio. The 54 left are the 49 drawn states
+    // Since OpenChart 9.15 (tryopendata/openchart#205) a duplicated key is reported only as a
+    // duplicate, so Ohio is not among the features without data. The 54 are the 49 drawn states
     // and DC with no row and the 5 territories, as OpenChart counts them.
     const ohioTwice = pasted(['State,Rate', 'California,9.1', 'Ohio,7.3', 'Ohio,6.1']);
     expect(shownWarnings(chosen(ohioTwice, 'choropleth', 'us-states'))).toEqual([
