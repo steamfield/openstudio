@@ -66,7 +66,7 @@ const keepNoted: RecipeStep = {
 
 /**
  * A map matched on `State`, prepared with `recipe` and keyed on `key`. `newProject` copies the
- * key into `sourceKey`, which the fixture clears as the scaffold's map fixtures do.
+ * key into `sourceKey`, which the fixture clears as the other map fixtures do.
  */
 function preparedMap(
   match: GeographyMatch,

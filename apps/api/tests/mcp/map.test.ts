@@ -1,5 +1,5 @@
 /**
- * Maps through the MCP tools and the server's stores (RFC 08, phase 3 lane a): a choropleth made,
+ * Maps through the MCP tools and the server's stores (RFC 08): a choropleth made,
  * changed, drawn and checked without the server ever holding or writing bundled boundaries. Every
  * test goes through the in-process SDK client, the HTTP chart routes or the stores, over a real
  * workspace folder and the real boundary sets.

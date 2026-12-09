@@ -1,5 +1,5 @@
 /**
- * The choropleth chart type (RFC 08, phase 2 lane a): its registry entry, `fits`, what
+ * The choropleth chart type (RFC 08): its registry entry, `fits`, what
  * `chartType.choose` builds from a table and a loaded geography, and how a map's type is derived.
  * Operations run through the real `applyOperation`. Core may not import `@openstudio/geography`,
  * so the loaded sets are small hand-written topologies shaped as `enrich` writes them.

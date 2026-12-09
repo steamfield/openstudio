@@ -13,7 +13,7 @@ import { expect, it } from 'vitest';
 import { loadGeography } from '../src/load';
 
 /**
- * Phase 1's demo: a choropleth built by hand over a `State, Rate` table, named against the bundled
+ * A choropleth built by hand over a `State, Rate` table, named against the bundled
  * US states, loaded, attached, drawn, saved without its boundaries and opened again.
  */
 

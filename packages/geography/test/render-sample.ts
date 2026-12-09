@@ -1,5 +1,5 @@
 /**
- * Writes phase 1's demo map as a static SVG for a look: the same `State, Rate` choropleth that
+ * Writes the end-to-end test's map as a static SVG for a look: the same `State, Rate` choropleth that
  * `choropleth-end-to-end.test.ts` builds, attached to the bundled US states.
  *
  * Run it from the worktree root: `bun packages/geography/test/render-sample.ts <output.svg>`.

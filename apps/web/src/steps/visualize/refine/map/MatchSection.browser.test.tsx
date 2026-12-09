@@ -2,7 +2,7 @@
  * Refine's Geography and Match sections for a choropleth, in the rendered editor: the set and its
  * place columns, then the match report with a fix for each place that did not match. Maps are built
  * the way the product builds them (see `fixtures/match-projects.ts`) and seeded through
- * `renderStudio`, since the Choropleth tile and the picker are another lane's.
+ * `renderStudio`; the Choropleth tile and the picker have their own tests.
  *
  * Wording comes from core where core writes it (`data-checks/place-checks.ts`,
  * `operations/map-regressions.test.ts`) and from `plans/design/mocks/MapMatch.dc.html` otherwise.

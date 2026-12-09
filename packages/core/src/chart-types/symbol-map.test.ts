@@ -1,5 +1,5 @@
 /**
- * The symbol map chart type (RFC 08, phase 3 lane b): its registry entry, `fits`, what
+ * The symbol map chart type (RFC 08): its registry entry, `fits`, what
  * `chartType.choose` builds from a table and a loaded geography, how a map's type is derived, how
  * a region-placed map's `Region id` column stays out of everything an author or reader sees, and
  * the `map.setSymbols` operation. Operations run through the real `applyOperation`. Core may not
