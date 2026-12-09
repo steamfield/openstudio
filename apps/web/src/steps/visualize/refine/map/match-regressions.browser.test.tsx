@@ -23,6 +23,7 @@ import {
 
 const WORLD_NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
+const NOT_LOADED_LINE = 'The match report appears once the boundaries load.';
 
 function inspector(studio: Studio) {
   return studio.getByRole('tabpanel');
@@ -300,10 +301,11 @@ test('A place column change that needs boundaries that will not load says so und
   onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
   const studio = await renderStudio({ project: savedWorldMap() });
   const refine = inspector(studio);
-  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).toBeVisible();
+  await expect.element(refine.getByText(NOT_LOADED_LINE, { exact: true })).toBeVisible();
   await expect
     .element(refine.getByRole('heading', { name: /^Match/ }))
     .toHaveTextContent('MatchNot loaded');
+  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).not.toBeInTheDocument();
 
   await refine.getByRole('button', { name: /^Country Places$/ }).click();
   await studio.getByRole('listbox').getByRole('option', { name: 'Rate', exact: true }).click();

@@ -246,7 +246,7 @@ test('Equal counts with ties count the empty steps and say how many colors the m
   ]);
 });
 
-test('An older equal-range scale OpenChart rounds shows the steps it draws and why', async () => {
+test('An older equal-range scale OpenChart rounds keeps the steps asked for, and the caption says what it draws with a fix', async () => {
   const project = await colorMapProject();
   const map = project.spec;
   if (!('type' in map) || map.type !== 'map' || !map.encoding.color)
@@ -266,33 +266,43 @@ test('An older equal-range scale OpenChart rounds shows the steps it draws and w
     },
   };
   const studio = await renderStudio({ project: older });
-  await expectSummary(studio, '3 steps, equal ranges');
-  await expectFieldValue(steps(studio), '3');
+  await expectSummary(studio, '4 steps, equal ranges');
+  await expectFieldValue(steps(studio), '4');
   const rounded = histogram(studio).getByText(
-    "OpenChart rounds this map's equal ranges, so it draws 3 steps where the scale asks for 4. Set the number of steps to cut exact ranges.",
+    "OpenChart rounds this map's equal ranges, so it draws 3 steps where the scale asks for 4.",
     { exact: true },
   );
+  const cut = studio.getByRole('button', { name: 'Cut exact ranges', exact: true });
   await expect.element(rounded).toBeVisible();
+  await expect.element(cut).toBeVisible();
   await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(3));
 
-  await typeNumber(studio, 'Number of steps', '4');
+  await cut.click();
   await expectUndo(studio, 'Color the map in 4 steps with equal ranges');
   await expectSummary(studio, '4 steps, equal ranges');
+  await expectFieldValue(steps(studio), '4');
   await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
   await expect.element(rounded).not.toBeInTheDocument();
+  await expect.element(cut).not.toBeInTheDocument();
 });
 
-test('Equal ranges take no midpoint, and pressing them clears the one equal counts had', async () => {
+test('Typing 5 steps on equal counts split at a midpoint reads 5, the caption says the map draws 6, and Equal ranges clears the midpoint', async () => {
   const studio = await renderStudio({
     project: await colorMapProject(RED_BLUE, {
       name: 'map.setColorScale',
-      input: { mode: 'stepped', method: 'quantile', classes: 5, midpoint: 4 },
+      input: { mode: 'stepped', method: 'quantile', classes: 4, midpoint: 4 },
     }),
   });
   await expect.element(midpointField(studio)).toBeVisible();
-  // OpenChart splits five equal counts at the midpoint into six, and the field says what is drawn.
-  await expectSummary(studio, '6 steps, equal counts');
-  await expectFieldValue(steps(studio), '6');
+  await expectSummary(studio, '4 steps, equal counts');
+  await expectFieldValue(steps(studio), '4');
+
+  await typeNumber(studio, 'Number of steps', '5');
+
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  // OpenChart splits five equal counts at the midpoint into six; only the caption says so.
+  await expectSummary(studio, '5 steps, equal counts');
+  await expectFieldValue(steps(studio), '5');
   await expect
     .element(
       histogram(studio).getByText(
@@ -301,9 +311,10 @@ test('Equal ranges take no midpoint, and pressing them clears the one equal coun
       ),
     )
     .toBeVisible();
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(6));
   await pressChoice(studio, 'Split by', 'Equal ranges');
-  await expectUndo(studio, 'Color the map in 6 steps with equal ranges');
-  await expectSummary(studio, '6 steps, equal ranges');
+  await expectUndo(studio, 'Color the map in 5 steps with equal ranges');
+  await expectSummary(studio, '5 steps, equal ranges');
   await expect.element(midpointField(studio)).not.toBeInTheDocument();
   await expect
     .element(histogram(studio).getByRole('img', { name: /^Midpoint at / }))
