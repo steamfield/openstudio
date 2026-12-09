@@ -65,14 +65,23 @@ export function PalettePicker({ label, options, value, onChange, isDisabled }: P
               key={option.id}
               id={option.id}
               textValue={option.name}
-              className="option-row text-ink-2 data-selected:border-accent data-selected:bg-panel data-focused:text-ink"
+              className="option-row text-ink-2 data-selected:bg-panel data-selected:type-body-strong data-selected:text-ink data-focused:text-ink"
             >
-              <ColorStrip colors={option.colors} />
-              <Text slot="label">{option.name}</Text>
-              {option.meta && (
-                <Text slot="description" className="type-caption ml-auto text-muted">
-                  {option.meta}
-                </Text>
+              {({ isSelected }) => (
+                <>
+                  <ColorStrip colors={option.colors} />
+                  <Text slot="label">{option.name}</Text>
+                  {option.meta && (
+                    <Text slot="description" className="type-caption ml-auto text-muted">
+                      {option.meta}
+                    </Text>
+                  )}
+                  {isSelected && (
+                    <span className="ml-auto flex text-ink">
+                      <Icon name="check" />
+                    </span>
+                  )}
+                </>
               )}
             </ListBoxItem>
           ))}

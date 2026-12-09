@@ -135,6 +135,8 @@ const rules: Rule[] = [
       'apps/web/src/ui/Splitter.tsx',
       // The Splitter specimen's panel takes the width its splitter sets.
       'apps/web/src/specimen/ActionSpecimens.tsx',
+      // Bar heights and marker positions are the map's values, known only at runtime.
+      'apps/web/src/steps/visualize/refine/map/ScaleHistogram.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },

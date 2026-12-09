@@ -42,8 +42,8 @@ const TRIGGER_CLASSES =
   'data-hovered:border-line-strong aria-expanded:border-line-strong ' +
   'group-data-invalid:border-danger data-focus-visible:focus-ring';
 const OPTION_CLASSES =
-  'option-row text-ink-2 data-focused:text-ink data-selected:border-accent ' +
-  'data-selected:bg-panel data-selected:text-ink';
+  'option-row text-ink-2 data-focused:text-ink data-selected:bg-panel ' +
+  'data-selected:type-body-strong data-selected:text-ink';
 
 /** A short summary in selection order, with the full selection available on hover. */
 function selectionText(names: string[]): string {

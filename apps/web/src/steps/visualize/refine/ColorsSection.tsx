@@ -172,7 +172,7 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
               key={name}
               aria-label={name || 'Blank series'}
               aria-current={marked === name ? 'true' : undefined}
-              className={marked === name ? 'border-l-2 border-accent bg-panel px-2' : undefined}
+              className={marked === name ? 'bg-panel px-2' : undefined}
             >
               <Field label={name || 'Blank series'}>
                 <div className="grid gap-1">

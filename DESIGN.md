@@ -45,7 +45,7 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
 | `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads |
 | `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
-| `option-row` | A menu or listbox row with its focused fill and accent leading rule |
+| `option-row` | A menu or listbox row with its focused `panel` fill; never a leading rule |
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |
 | `fade-in` | The 200ms opacity entrance of a new chat entry or status, off under reduced motion |
@@ -84,7 +84,7 @@ Syntax changes color only, keeping `type-code` weight and style. Identifiers, co
 attributes, function names, built-ins, CSS selectors and punctuation outside markup tags stay `ink`. Untagged or unknown languages stay plain; code
 never guesses a language. These colors are separate from focus, primary actions and notices.
 
-Show selection in ink before accent. A checked checkbox, an on switch and the selected segment are filled with `ink`. A selected option in a list takes a `panel` fill and a 2px `accent` leading rule. The current tab takes a 2px `accent` rule over the ink rule it sits on. The active grid cell has a 2px `accent` edge.
+Show selection in ink before accent. A checked checkbox, an on switch and the selected segment are filled with `ink`. A selected option in a list takes a `panel` fill, weight 600 (`type-body-strong`) and a check, never a leading rule. The current tab takes a 2px `accent` rule over the ink rule it sits on. The active grid cell has a 2px `accent` edge.
 
 Two colors are derived from `ink` rather than set: `swatch-edge` (ink at 28%, the edge of a color swatch, so it shows on light and dark chart colors) and `scrim` (ink at 40%, laid over the page behind a modal dialog).
 
@@ -170,7 +170,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
-| Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
+| Select and combobox | A `line-control` edge and a caret. The chosen option takes a `panel` fill, weight 600 and a check at its end. The field picker shows a type icon per column and a search input when open |
 | MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
 | Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states. The assistant uses one canvas-filled framed box at the foot: a borderless request field with focus on the box, then a compact model trigger and tooltip-labelled What is sent, Suggest charts and Send icon actions. Send takes accent when enabled. Row sharing and the exact preview live in What is sent; provider, key and cost live in a header popover. Suggested charts are thumbnail-and-text rows above the box |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
@@ -179,7 +179,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
 | Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
-| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill |
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |
@@ -192,9 +192,10 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Chart-type tile | A `line` edge, a thumbnail and a name; the selected tile has an `accent` edge. The thumbnail's marks take their family's brand color (bars and lines `brand-bar`, dots `brand-point`, rings `brand-arc`, areas and maps `brand-area`), a second series the paired hue (bar with area, point with arc), and stems, rules and tables stay in the tile's text color. A dimmed tile's thumbnail is gray. The library's sample tiles color their drawings by topic instead |
 | Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |
 | Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned. The editable grid and the read-only `DataTable` share one frame and cell classes; each is as tall as its rows up to the room its parent gives it, and scrolls its rows under a sticky header |
-| Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board) |
+| Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board); the chosen option takes the select's fill, weight and check |
+| Scale histogram | A map's values as `line-control` bars on a `line-strong` baseline, 48px tall, under a "Values" label. Each class break is a 1px `ink` line and a diverging midpoint a dashed one, their values under them in `type-data` (on a second row when two would touch); with no breaks the ends show the minimum and maximum. Sentences that read it (the span, places per step, the split at the midpoint) follow in `type-caption` `muted`. A group named "Values"; each marker is an image named "Break at 3" or "Midpoint at 4". With no values it draws no plot, only its sentence (MapColor board) |
 | Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
-| Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
+| Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the selected row takes a `panel` fill at weight 600; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
 | Splitter | A `separator` on a panel's desk-facing edge: the panel's 1px `line-strong` rule with an 8px hit area and a `col-resize` cursor, `focus-ring-inset` on focus. Arrow keys step 16px (64px with Shift), Home and End go to the limits, a double-click restores the default width |
 | Model picker | A select whose popover holds a search field, an All or Free segmented control with a count, and a sectioned list: the provider's suggested models (including tested ones) first, then vendor sections, with single-model vendors under Other. Each row shows the model's name in `ink` and its context and price in `muted` `type-data` at the end. While a search is typed the list is flat and each row keeps its vendor. Rows show focus and selection with a panel fill and ink text, without a leading border  |
 | Setup stepper | A 16px marker column beside one aligned content column. Pending numbers use `line` and `muted`; the current number uses `line-strong` and `ink`; finished steps use a filled `check-circle` in `ink`. A finished step is one title row with status and its action. Once connected, a single status line on a `line` hairline replaces the steps; connections are managed in the header popover |
@@ -202,7 +203,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Reply text | Markdown uses body type, strong body headings, mono code and a `line` frame for fenced code, highlighted with the syntax tokens when its language is known; complete inline hex colors have a `size-3` swatch on a `line` edge. Change rows wrap left-aligned |
 | Chat error | An inline notice under whatever the reply wrote: the `danger` title in plain words, a `muted` line on what was kept, a Details disclosure holding the exact message, and its retry buttons |
 | Disclosure | A text button with a caret that shows or hides detail below it. Use it in place of a native `<details>` |
-| Grid list | Single-selection rows that each hold a row action: hairline-separated `option-row`s, the selected row with the accent leading rule, and a square ghost More button (`overflow` icon, `aria-label` "More for <row name>") at the row's end, reached with the Right arrow, that opens a `Menu`. Use it in place of a listbox when a row needs its own button |
+| Grid list | Single-selection rows that each hold a row action: hairline-separated `option-row`s, the selected row with a `panel` fill at weight 600, and a square ghost More button (`overflow` icon, `aria-label` "More for <row name>") at the row's end, reached with the Right arrow, that opens a `Menu`. Use it in place of a listbox when a row needs its own button |
 
 A label that does not fit a 28px control truncates with an ellipsis and shows the full text on hover. The fix is a shorter label.
 
@@ -272,7 +273,7 @@ Reviewers check a diff against this list. Items marked `design-rules` are checke
 | Hard-code a pixel font size outside the tokens | `design-rules` |
 | Use a Tailwind arbitrary color or font size (`bg-[#…]`, `text-[13px]`), or an opacity modifier on a color (`bg-ink/40`) | `design-rules`. Add a token instead |
 | Read a token or `calc` in an arbitrary class value (`grid-cols-[…var(--…)]`) | `design-rules`. Use the theme's utility, `--spacing()` or a shared `@utility` |
-| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color, the paper's width, and the author-set panel widths and the editor grid's columns |
+| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color, the paper's width, the author-set panel widths and the editor grid's columns, and the scale histogram's bar heights and marker positions |
 | Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
 | Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
 | Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |
