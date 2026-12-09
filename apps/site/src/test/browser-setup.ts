@@ -6,7 +6,8 @@
  * the table loses its layout).
  *
  * Loads BaseLayout's self-hosted fonts before mounting, so text uses the same
- * faces as the page instead of each host's system fallbacks.
+ * faces as the page instead of each host's system fallbacks, and OpenChart's
+ * code, so held-clock playback doesn't outrun the first chart's module load.
  *
  * Then pins the scrollbar difference between test hosts.
  * Headless Chromium hides scrollbars everywhere, but where the system's bars
@@ -23,6 +24,9 @@ document.head.prepend(layerOrder);
 // A static CSS import runs before this module's body and would set the layer order first.
 await import('@opendata-ai/openchart-vanilla/styles.css');
 await import('../lib/fonts');
+// The page has loaded OpenChart by the time a reader plays a demo. Load it here too, so a test
+// that holds the clock and plays at once never races the first chart's module load in real time.
+await import('@opendata-ai/openchart-vanilla');
 // Load every registered face of the page families before the first measurement.
 // Documents without page styles only register the faces; they do not use them.
 beforeAll(async () => {
