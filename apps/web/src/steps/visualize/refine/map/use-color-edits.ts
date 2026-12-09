@@ -2,16 +2,16 @@
  * How the Color section applies its edits and keeps what was not applied. Every control runs its
  * operation on the plain run path (`applyInDialog`), since no Color operation needs the map's
  * boundaries (`geographyNeededBy` names none of them). A refusal is kept beside the project it was
- * refused on, so it disappears with the next edit, an undo or an outside change. Custom breaks the
+ * refused on (`useHeldUntilChange`, as the Match presses keep theirs), so it disappears with the
+ * next edit, an undo or an outside change. Custom breaks the
  * operation refused stay as typed until the author fixes them, which is the only Color state that
  * is not read from the spec.
  */
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
-import type { StudioProject } from '@openstudio/core/project';
-import { useState } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { colorScaleInput, withBreaks } from './scale-choices';
+import { useHeldUntilChange } from './use-held-until-change';
 
 /** Custom breaks `map.setColorScale` refused, with its sentence and the field that was edited. */
 export interface BreakDraft {
@@ -34,23 +34,16 @@ export interface ColorEdits {
   breakDraft: BreakDraft | undefined;
 }
 
-interface Held<T> {
-  project: StudioProject;
-  value: T;
-}
-
 /** The section's edits over the present project. */
 export function useColorEdits(): ColorEdits {
   const { state, applyInDialog } = useEditor();
   const project = state.history.present;
-  const [refusal, setRefusal] = useState<Held<string> | null>(null);
-  const [draft, setDraft] = useState<Held<BreakDraft> | null>(null);
-  if (refusal && refusal.project !== project) setRefusal(null);
-  if (draft && draft.project !== project) setDraft(null);
+  const refusal = useHeldUntilChange<string>();
+  const draft = useHeldUntilChange<BreakDraft>();
 
   const change = (call: TypedOperationCall) => {
     const outcome = applyInDialog(call);
-    setRefusal(outcome.ok ? null : { project, value: outcome.message });
+    refusal.hold(outcome.ok ? undefined : outcome.message, project);
   };
   const changeScale = (model: ColorScaleModel) =>
     change({ name: 'map.setColorScale', input: colorScaleInput(model) });
@@ -59,15 +52,13 @@ export function useColorEdits(): ColorEdits {
       name: 'map.setColorScale',
       input: colorScaleInput(withBreaks(breaks)),
     });
-    setDraft(
-      outcome.ok ? null : { project, value: { breaks, message: outcome.message, editedIndex } },
-    );
+    draft.hold(outcome.ok ? undefined : { breaks, message: outcome.message, editedIndex }, project);
   };
   return {
     change,
     changeScale,
     commitBreaks,
-    refusal: refusal?.project === project ? refusal.value : undefined,
-    breakDraft: draft?.project === project ? draft.value : undefined,
+    refusal: refusal.value,
+    breakDraft: draft.value,
   };
 }

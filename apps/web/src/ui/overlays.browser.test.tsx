@@ -49,21 +49,41 @@ test('Combobox filters the options as the user types', async () => {
     .toEqual(['Region', 'Custom order (retained)']);
 });
 
-test('Combobox opens its whole list on focus, then ranks options that start with the text first', async () => {
-  const { input, listbox } = await renderCombobox();
+test('Combobox opens its whole list on a click, not on focus, then ranks options that start with the text first', async () => {
+  const { input, listbox, studio } = await renderCombobox();
   const shown = () =>
     listbox
       .getByRole('option')
       .elements()
       .map((option) => option.textContent);
   (await input.findElement()).focus();
+  await new Promise(requestAnimationFrame);
+  await expect.element(input).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(listbox).not.toBeInTheDocument();
 
+  await studio.userEvent.click(input);
   await expect.element(listbox).toBeVisible();
   await expect
     .poll(shown)
     .toEqual(['Year', 'Rate3.6 to 8.1', 'Note', 'Region', 'Custom order (retained)']);
   await input.fill('r');
   await expect.poll(shown).toEqual(['Rate3.6 to 8.1', 'Region', 'Custom order (retained)', 'Year']);
+});
+
+test('Combobox opens its whole list on ArrowDown from the keyboard', async () => {
+  const { input, listbox, studio } = await renderCombobox();
+  (await input.findElement()).focus();
+  await studio.userEvent.keyboard('{ArrowDown}');
+
+  await expect.element(listbox).toBeVisible();
+  await expect
+    .poll(() =>
+      listbox
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    )
+    .toEqual(['Year', 'Rate3.6 to 8.1', 'Note', 'Region', 'Custom order (retained)']);
 });
 
 test('Combobox shows No matches when the query has no results', async () => {

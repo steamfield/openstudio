@@ -16,6 +16,7 @@ import type { CommandDeps } from './commands';
 export {
   type BoundaryRun,
   type BoundaryRunOptions,
+  type DropReason,
   forgetWaitingPresses,
   loadBoundariesFor,
   loadBoundariesForAssistant,

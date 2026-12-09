@@ -159,7 +159,7 @@ test('A press that names a set not yet loaded waits for it, applies as one undo 
   const first = runOperationWithBoundaries(deps, choose);
   const second = runOperationWithBoundaries(deps, choose);
   // The second press is ignored at once, while the first still waits for the counties.
-  await expect(second).resolves.toEqual({ status: 'dropped' });
+  await expect(second).resolves.toEqual({ status: 'dropped', reason: 'superseded' });
   expect(state().history.past).toEqual([]);
   await expect(first).resolves.toEqual({ status: 'applied' });
   const { past, present } = state().history;
@@ -185,7 +185,7 @@ test('A press whose chart is edited while it waits is dropped', async () => {
   );
   expect(renamed).toBe(true);
   const history = state().history;
-  await expect(waiting).resolves.toEqual({ status: 'dropped' });
+  await expect(waiting).resolves.toEqual({ status: 'dropped', reason: 'chart-changed' });
   expect(state().history).toBe(history);
   expect(history.past).toHaveLength(1);
 });
@@ -225,7 +225,7 @@ test('A press waiting on one chart leaves the same press on another chart to run
   const onSecond = runOperationWithBoundaries(deps, choose);
 
   // The first chart closed while its press waited; the second chart's press applies.
-  await expect(onFirst).resolves.toEqual({ status: 'dropped' });
+  await expect(onFirst).resolves.toEqual({ status: 'dropped', reason: 'chart-changed' });
   await expect(onSecond).resolves.toEqual({ status: 'applied' });
   expect(state().history.past.map(({ label }) => label)).toEqual([
     'Change chart type to Choropleth map',

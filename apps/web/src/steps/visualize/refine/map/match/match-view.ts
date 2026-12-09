@@ -7,6 +7,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { MapDataIssue, MapDataIssueCode } from '@openstudio/core/geography/data-checks';
 import { type MatchReport, REGION_KEY_FIELD } from '@openstudio/core/geography/types';
+import { andList } from '../and-list';
 
 /** The data checks the Match section states; the Color section states the midpoint's. */
 const MATCH_CODES: ReadonlySet<MapDataIssueCode> = new Set([
@@ -59,12 +60,6 @@ function valueText(cell: unknown): string {
   if (typeof cell === 'number') return cell.toLocaleString('en-US', { maximumFractionDigits: 6 });
   if (cell === null || cell === undefined || cell === '') return 'no value';
   return String(cell);
-}
-
-/** `items` as a sentence lists them: "a", "a and b", "a, b and c". */
-function andList(items: readonly string[]): string {
-  if (items.length < 2) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
 /**

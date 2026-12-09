@@ -30,6 +30,7 @@ import {
 import { histogramBins, median } from './scale-reading';
 import { histogramSentences, midpointHelp } from './scale-wording';
 import type { ColorEdits } from './use-color-edits';
+import { legendFormatter } from './value-format';
 
 /** Props for {@link ScaleControls}. */
 export interface ScaleControlsProps {
@@ -125,8 +126,10 @@ function MidpointField({ map, model, values, issues, edits }: ScaleControlsProps
 
 /** The scale controls, histogram and break fields for a numeric measure. */
 export function ScaleControls(props: ScaleControlsProps): JSX.Element {
-  const { model, drawnSteps, values, breaks, edits } = props;
+  const { map, model, drawnSteps, values, breaks, edits } = props;
   const bins = useMemo(() => histogramBins(values), [values]);
+  const format = map.encoding.color?.format;
+  const formatValue = useMemo(() => legendFormatter(values, format), [values, format]);
   const custom = model.mode === 'stepped' && model.method === 'custom' ? model : undefined;
   // Applying the same equal ranges again writes them as exact breaks, which OpenChart draws in full.
   const rounded = model.mode === 'stepped' && model.method === 'equal' && drawnSteps !== undefined;
@@ -148,6 +151,7 @@ export function ScaleControls(props: ScaleControlsProps): JSX.Element {
         breaks={breaks}
         midpoint={midpointOf(model)}
         sentences={histogramSentences(values, model, breaks, drawnSteps)}
+        format={formatValue}
       />
       {rounded && (
         <div>

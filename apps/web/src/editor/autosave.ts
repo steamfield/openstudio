@@ -128,7 +128,7 @@ function logAttachFailure(project: StudioProject, loaded: LoadedGeography): void
 }
 
 /** What autosave remembers as saved: the snapshot, and the write in flight with its project. */
-export interface SavedRefs {
+interface SavedRefs {
   project: RefObject<StudioProject | null>;
   writing: RefObject<{ project: StudioProject } | null>;
 }
@@ -140,7 +140,7 @@ export interface SavedRefs {
  * the attach and a write that lands after it still marks the chart saved. Records whether the
  * open map attached, for the canvas, and logs once with the cause when it did not.
  */
-export function attachLoadedBoundaries(
+function attachLoadedBoundaries(
   loaded: LoadedGeography,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,

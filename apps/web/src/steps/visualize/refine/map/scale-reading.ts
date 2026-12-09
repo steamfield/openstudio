@@ -29,6 +29,10 @@ export function tidy(value: number): number {
 /**
  * The measure's finite values in the rows the map draws (the prepared rows, after any filter or
  * summary), in row order; `[]` for a map with no measure or none filled in.
+ *
+ * The one place the Color section reads the scale's values. Core's scale is to leave out rows with
+ * no region (a place left off the map, a total row); when core exports the values its scale reads,
+ * this calls that instead, and `tidy` above becomes core's too.
  */
 export function measureValues(map: GeoMapSpec): number[] {
   const field = map.encoding.color?.field;

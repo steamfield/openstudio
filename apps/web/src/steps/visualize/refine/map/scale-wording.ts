@@ -4,33 +4,27 @@
  * checks and the operation's refusals) are shown as core wrote them and are never built here. Pure.
  */
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
+import { andList } from './and-list';
 import { midpointOf } from './scale-choices';
 import { classCounts, tidy } from './scale-reading';
+import { groupedNumber } from './value-format';
 
-/** `value` as the section writes numbers: without floating point noise or grouping. */
+/**
+ * `value` as a number field shows it and a sentence about a break or midpoint writes it: without
+ * floating point noise or grouping, so the sentence reads as the field the author typed in.
+ */
 export function numberText(value: number): string {
   return String(tidy(value));
 }
 
-/**
- * `value` as an axis labels it: three significant digits, so a quantile break of 2.516 reads 2.52
- * as the map's legend shows it, and whole numbers from 100 up, so 18,734 stays 18734.
- */
-export function axisText(value: number): string {
-  if (Math.abs(value) >= 100) return String(Math.round(value));
-  return String(Number(value.toPrecision(3)));
+/** Breaks as a sentence lists them, written as their fields show them: "3, 4 and 5". */
+export function breaksList(values: readonly number[]): string {
+  return andList(values.map(numberText));
 }
 
-/** A count with its noun: "1 place", "17 places". */
+/** A count with its noun: "1 place", "1,700 places". */
 function places(count: number): string {
-  return `${count} ${count === 1 ? 'place' : 'places'}`;
-}
-
-/** Numbers as a sentence lists them: "3", "3 and 4", "3, 4 and 5". */
-export function andList(values: readonly number[]): string {
-  const words = values.map(numberText);
-  if (words.length < 2) return words.join('');
-  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  return `${groupedNumber(count)} ${count === 1 ? 'place' : 'places'}`;
 }
 
 /** What the section's head says the map's color is, for a measure with values. */
@@ -50,8 +44,8 @@ export function scaleSummary(model: ColorScaleModel | undefined, draftPending: b
 function spanSentence(values: readonly number[]): string {
   const lowest = Math.min(...values);
   const highest = Math.max(...values);
-  if (lowest === highest) return `${places(values.length)}, all ${numberText(lowest)}.`;
-  return `${places(values.length)}, ${numberText(lowest)} to ${numberText(highest)}.`;
+  if (lowest === highest) return `${places(values.length)}, all ${groupedNumber(lowest)}.`;
+  return `${places(values.length)}, ${groupedNumber(lowest)} to ${groupedNumber(highest)}.`;
 }
 
 /** The sentence under stepped classes: the count in each, or the two ends of custom breaks. */
@@ -74,29 +68,31 @@ function stepsSentence(
       : uneven
         ? ' Ties keep the counts from being equal.'
         : '';
-  return `Places per step: ${counts.join(', ')}.${note}`;
+  return `Places per step: ${counts.map(groupedNumber).join(', ')}.${note}`;
 }
 
 /**
- * The sentence for a scale OpenChart draws in another number of steps than it asks for, the one
- * place the drawn count shows (the field and the summary keep the count asked for): an older map's
- * equal ranges it rounds, with Cut exact ranges beside it, or equal counts it splits at a midpoint.
+ * The sentence for a map drawn in another number of steps than its scale asks for, the one place
+ * the drawn count shows (the field and the summary keep the count asked for): an older map's equal
+ * ranges drawn rounded, with Cut exact ranges beside it, or equal counts split at a midpoint.
  */
 function drawnStepsSentence(method: 'equal' | 'quantile', drawn: number, asked: number): string {
-  if (method === 'equal')
-    return `OpenChart rounds this map's equal ranges, so it draws ${drawn} steps where the scale asks for ${asked}.`;
-  return `OpenChart splits equal counts at the midpoint, so it draws ${drawn} steps where the scale asks for ${asked}.`;
+  const because =
+    method === 'equal'
+      ? "this older map's equal ranges are rounded"
+      : 'equal counts split at the midpoint';
+  return `The map draws ${drawn} steps where the scale asks for ${asked}, because ${because}.`;
 }
 
 /** The sentence about the dashed midpoint line: how many places fall on each side. */
 function midpointSentence(values: readonly number[], midpoint: number): string {
   const below = values.filter((value) => value < midpoint).length;
-  return `The dashed line is the midpoint: ${places(below)} below ${numberText(midpoint)}, ${values.length - below} at or above.`;
+  return `The dashed line is the midpoint: ${places(below)} below ${numberText(midpoint)}, ${groupedNumber(values.length - below)} at or above.`;
 }
 
 /**
  * The sentences under the histogram for `model` (as the spec writes it) over `values`, cut at
- * `breaks`; one per line. `drawnSteps` is the step count OpenChart draws, when it is not the count
+ * `breaks`; one per line. `drawnSteps` is the step count the map draws, when it is not the count
  * asked for. A midpoint within the values takes the place of the span on a continuous scale and
  * follows the counts on a stepped one; a midpoint outside them gets no line, since its check says so.
  */

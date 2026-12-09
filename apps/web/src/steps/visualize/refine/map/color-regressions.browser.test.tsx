@@ -237,12 +237,12 @@ test('Equal counts with ties count the empty steps and say how many colors the m
       ),
     )
     .toBeVisible();
-  // The two breaks at 1 are one mark on the axis, with one label.
+  // The two breaks at 1 are one mark on the axis, with one label, named as the legend writes them.
   const marks = histogram(studio).getByRole('img', { name: /^Break at / });
   expect(marks.elements().map((mark) => mark.getAttribute('aria-label'))).toEqual([
     'Break at 1',
-    'Break at 1.4',
-    'Break at 2.2',
+    'Break at 1.40',
+    'Break at 2.20',
   ]);
 });
 
@@ -269,7 +269,7 @@ test('An older equal-range scale OpenChart rounds keeps the steps asked for, and
   await expectSummary(studio, '4 steps, equal ranges');
   await expectFieldValue(steps(studio), '4');
   const rounded = histogram(studio).getByText(
-    "OpenChart rounds this map's equal ranges, so it draws 3 steps where the scale asks for 4.",
+    "The map draws 3 steps where the scale asks for 4, because this older map's equal ranges are rounded.",
     { exact: true },
   );
   const cut = studio.getByRole('button', { name: 'Cut exact ranges', exact: true });
@@ -306,7 +306,7 @@ test('Typing 5 steps on equal counts split at a midpoint reads 5, the caption sa
   await expect
     .element(
       histogram(studio).getByText(
-        'OpenChart splits equal counts at the midpoint, so it draws 6 steps where the scale asks for 5.',
+        'The map draws 6 steps where the scale asks for 5, because equal counts split at the midpoint.',
         { exact: true },
       ),
     )

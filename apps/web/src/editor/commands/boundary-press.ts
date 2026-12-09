@@ -80,8 +80,18 @@ export type BoundaryRun =
   | { status: 'refused'; message: string }
   /** A set would not load; show `message` with Try again where the press was made. */
   | { status: 'not-loaded'; message: string }
-  /** The chart changed or closed while the set loaded, or the same press was already waiting: nothing to show. */
-  | { status: 'dropped' };
+  /**
+   * Nothing applied, for `reason`; only `chart-changed` asks the author to press again. A caller
+   * that drops a press without running it, because it would change nothing, gives no reason.
+   */
+  | { status: 'dropped'; reason?: DropReason };
+
+/**
+ * Why a press was dropped: `cancelled` when its signal aborted while it waited, `superseded` when
+ * the same press on the same chart was already waiting, and `chart-changed` when the chart was
+ * edited, closed or swapped for another while the set loaded, including by another press.
+ */
+export type DropReason = 'cancelled' | 'chart-changed' | 'superseded';
 
 /**
  * The presses waiting for boundaries, by the chart they were made on (null off a chart route),
@@ -129,9 +139,10 @@ function failedLoad(
  * Applies `call` from a control once the map boundaries it cannot run without have loaded (a set
  * its input names, or the set the map waits for when the call reads its regions); any other call
  * applies at once on the map as it is. While the returned promise is pending the control shows
- * its pending state; the same press on the same chart meanwhile resolves `dropped`. The result
- * applies through `applyOperationResult` as one undo step, and is dropped when the author opened
- * another chart, closed it or edited it while the set loaded. A failed load is logged here, once,
+ * its pending state; the same press on the same chart meanwhile resolves `dropped` as
+ * `superseded`. The result applies through `applyOperationResult` as one undo step, and is dropped
+ * as `chart-changed` when the author opened another chart, closed it or edited it (another press
+ * included) while the set loaded, or as `cancelled` when `options.signal` aborts first. A failed load is logged here, once,
  * and comes back as `not-loaded`, or as `refused` with the fixed sentence when it is a bug.
  * `options` can forget the press while it waits and add calls to the same undo step.
  * @throws Never.
@@ -145,7 +156,7 @@ export async function runOperationWithBoundaries(
   const chartId = routedChartId();
   const presses = waitingOn(chartId);
   const key = JSON.stringify(alsoApply.length ? [call, ...alsoApply] : call);
-  if (presses.has(key)) return { status: 'dropped' };
+  if (presses.has(key)) return { status: 'dropped', reason: 'superseded' };
   const started = { chartId, project: deps.getState().history.present };
   presses.add(key);
   const load = loadNeededSet(started.project, call);
@@ -153,7 +164,7 @@ export async function runOperationWithBoundaries(
     if ((await loadedOrAborted(load, signal)) === 'aborted') {
       // Nobody waits for this load any more, but a failure is still logged once.
       load.catch((error: unknown) => failedLoad(error, call));
-      return { status: 'dropped' };
+      return { status: 'dropped', reason: 'cancelled' };
     }
   } catch (error) {
     const failed = failedLoad(error, call);
@@ -164,7 +175,7 @@ export async function runOperationWithBoundaries(
     presses.delete(key);
   }
   const open = { chartId: routedChartId(), project: deps.getState().history.present };
-  if (!loadStillApplies(started, open)) return { status: 'dropped' };
+  if (!loadStillApplies(started, open)) return { status: 'dropped', reason: 'chart-changed' };
   const result = alsoApply.length
     ? applyBatchResult(deps, [call, ...alsoApply])
     : applyOperationResult(deps, call);

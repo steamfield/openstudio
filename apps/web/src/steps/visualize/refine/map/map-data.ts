@@ -43,9 +43,14 @@ function fieldTypesOf(project: StudioProject): FieldTypes {
   );
 }
 
+/** Readings already worked out, per project and then per loaded set (`NO_SET` for none). */
+const readings = new WeakMap<StudioProject, WeakMap<object, MapDataReading>>();
+const NO_SET = {};
+
 /**
  * The match report and data checks for `project`'s map against `geography`, the set it names once
- * loaded. Matching reads the prepared rows, so it agrees with what the map draws. Without a set
+ * loaded, worked out once per project and set: Refine's Match and Color sections both read it on
+ * every press, and a match over thousands of places is too slow to run twice. Matching reads the prepared rows, so it agrees with what the map draws. Without a set
  * there is no report and only the checks that need none run; a project that is not a map has
  * neither. Other sets are not passed, so `other-geography` never fires here.
  * @throws {Error} When OpenChart cannot run the map's authored transforms, from `profileColumns`.
@@ -53,6 +58,20 @@ function fieldTypesOf(project: StudioProject): FieldTypes {
  * to reach the error boundary.
  */
 export function mapDataOf(
+  project: StudioProject,
+  geography: LoadedGeography | undefined,
+): MapDataReading {
+  const bySet = readings.get(project) ?? new WeakMap<object, MapDataReading>();
+  readings.set(project, bySet);
+  const known = bySet.get(geography ?? NO_SET);
+  if (known) return known;
+  const reading = readMapData(project, geography);
+  bySet.set(geography ?? NO_SET, reading);
+  return reading;
+}
+
+/** {@link mapDataOf} worked out afresh. */
+function readMapData(
   project: StudioProject,
   geography: LoadedGeography | undefined,
 ): MapDataReading {
