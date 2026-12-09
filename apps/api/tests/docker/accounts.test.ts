@@ -208,9 +208,15 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   });
   const meta = await saved.json();
   const pretty = JSON.stringify(JSON.parse(chart.body), null, 2);
+  // The thumbnail is drawn by the OpenChart the 0.1.0 image shipped, which this build's need not
+  // match; the upgrade below must hand it back unchanged.
   expect([saved.status, meta]).toEqual([
     200,
-    { ...deriveMeta('upgrade-chart', pretty, null, meta.updatedAt), revision: 1 },
+    {
+      ...deriveMeta('upgrade-chart', pretty, null, meta.updatedAt),
+      revision: 1,
+      thumbnail: expect.stringMatching(/^<svg[^>]* viewBox="0 0 128 80"/),
+    },
   ]);
   const before = await old.send('/_studio/v1/charts', { headers: { 'x-openstudio-token': token } });
   expect(before.status).toBe(200);
