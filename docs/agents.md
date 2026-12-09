@@ -253,7 +253,7 @@ Geography: us-states (bundled boundaries, not stored in the file). Match columns
 
 ## What the agent sees after a write
 
-Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false` or the chart can't be drawn; the change is saved either way. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
+Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
 
 ```text
 Set the title to “Revenue grew in every region”

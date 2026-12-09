@@ -14,6 +14,7 @@ import { OperationInputError } from '@openstudio/core/operations/types';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { readLiveChart, resolveChartId } from './chart-target';
+import { renderRefusal } from './map-weight';
 import { measuredReport, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
@@ -89,6 +90,9 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
   const project = await attachedChart(context, id);
   const { size, format, dark = false } = renderInput.parse(input);
+  const tooHeavy = renderRefusal(project);
+  if (tooHeavy)
+    return operationFailure({ ok: false, reason: 'refused', message: tooHeavy }, context.logger);
   const chartSize = reportSizes(project)[0];
   const preset = typeof size === 'string' ? SIZE_PRESETS.find(({ id }) => id === size) : undefined;
   const dimensions =
