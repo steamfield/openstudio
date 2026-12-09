@@ -48,8 +48,8 @@ function evidenceOf(name: string | undefined, data: Record<string, unknown>) {
 }
 
 /** Whether `target` is the region OpenChart is showing as hovered. */
-function isHoveredRegion(target: EventTarget | null): boolean {
-  return target instanceof Element && target.classList.contains('oc-map-feature--hover');
+function isHoveredRegion(target: EventTarget | null): target is SVGElement {
+  return target instanceof SVGElement && target.classList.contains('oc-map-feature--hover');
 }
 
 /**
@@ -75,7 +75,7 @@ function holdHoveredRegion(container: HTMLElement): () => void {
     // Focus on a raised region ends its hover, which puts it back in its place and so blurs it.
     // Ending the hover first leaves the region where it is when it takes focus.
     region.dispatchEvent(new MouseEvent('mouseleave'));
-    (region as SVGElement).focus({ preventScroll: true });
+    region.focus({ preventScroll: true });
   };
   container.addEventListener('mouseenter', reentry, true);
   container.addEventListener('mousedown', press, true);

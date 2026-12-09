@@ -4,7 +4,11 @@
  * layout and wording are the `MapUpload` board's; refusal sentences come from
  * `@openstudio/geography/uploaded`, whose own tests pin them against every fixture.
  */
-import { wardGridOfSize } from '@openstudio/geography/test/generated-uploads';
+import {
+  detailedWards,
+  nestedWards,
+  wardGridOfSize,
+} from '@openstudio/geography/test/generated-uploads';
 import { UPLOAD_TEXTS, type UploadFileName } from '@openstudio/geography/test/upload-files';
 import { readUploadedBoundaries, UploadRefusedError } from '@openstudio/geography/uploaded';
 import { describe, expect, test } from 'vitest';
@@ -19,6 +23,7 @@ import {
   openUploadFor,
   uploadDialog,
 } from '../../../test/upload-boundaries';
+import { preview } from '../../../test/visualize-step';
 
 const WARD_TABLE = [
   'Ward,Rate',
@@ -253,4 +258,52 @@ describe('the upload dialog', () => {
         `wards-big.geojson is ${(big.size / 1_000_000).toFixed(1)} MB. The limit is 10 MB.Simplify the shapes or keep fewer regions, then upload it again.`,
       );
   });
+});
+
+describe('the upload dialog with files that are hard to read', () => {
+  test('a TopoJSON object named __proto__ is offered and used like any other', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, 'Region,Rate\nP1,4\nP2,5');
+    await chooseFile(studio, 'proto-object.topojson');
+    expect(await choiceRows(studio, 'Region names are in')).toEqual([
+      'name | P1, P2. 2 of 2 places match (checked)',
+    ]);
+    await useButton(studio).click();
+    await expect.element(uploadDialog(studio)).not.toBeInTheDocument();
+    await expect
+      .element(preview(studio).getByRole('listitem', { name: /^P1/ }))
+      .toBeInTheDocument();
+  });
+
+  test('a shape whose outline has 200,000 points is read', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, 'Ward,Rate\nRiverside,4\nLakeshore,5');
+    await chooseFile(studio, new File([detailedWards(200_000)], 'coast.geojson'));
+    expect(await choiceRows(studio, 'Region names are in')).toEqual([
+      'name | Riverside, Lakeshore. 2 of 2 places match (checked)',
+    ]);
+  });
+
+  test('a shape nested too deep is refused with what to export, not the fixed sentence', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await openUploadFor(studio, WARD_TABLE);
+    await chooseFile(studio, new File([nestedWards(10_000)], 'nested.geojson'));
+    await expect
+      .element(uploadDialog(studio).getByRole('alert'))
+      .toHaveTextContent(
+        'nested.geojson nests a shape 10,000 collections deep.A map can draw shapes nested up to 16 deep. Export the boundaries again as plain polygons, for example with mapshaper, and upload them again.',
+      );
+  });
+});
+
+test('after a file is read, focus is on the checked field and a status says what was read', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openUploadFor(studio, WARD_TABLE);
+  await chooseFile(studio, 'wards.geojson');
+  await expect
+    .element(choiceList(studio, 'Region names are in').getByRole('radio', { name: 'name' }))
+    .toHaveFocus();
+  await expect
+    .element(uploadDialog(studio).getByRole('status').filter({ hasText: 'wards.geojson:' }))
+    .toHaveTextContent('wards.geojson: 5 shapes, 2 KB.');
 });

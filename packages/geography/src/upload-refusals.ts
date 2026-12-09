@@ -6,17 +6,21 @@
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { counted, groupedCount, groupedValue } from '@openstudio/core/geography/wording';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
+import { MAX_SHAPE_NESTING } from './upload-shapes';
 
 /** Every reason an upload is refused, in the order the reader checks them. */
 export const UPLOAD_REFUSAL_KINDS = [
   'too-large',
   'not-json',
+  'damaged',
   'not-boundaries',
+  'too-nested',
   'empty',
   'no-polygons',
   'too-many-shapes',
   'projected',
   'no-region-names',
+  'unreadable',
 ] as const;
 
 /** One reason an upload is refused. */
@@ -54,9 +58,18 @@ export const UPLOAD_REFUSALS = {
     title: `${fileName} is not a JSON file.`,
     detail: 'Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
   }),
+  damaged: (fileName: string): UploadRefusalText => ({
+    title: `${fileName} ends early or is damaged.`,
+    detail:
+      'It starts as JSON but cannot be read to the end. Export the boundaries again and upload the new file.',
+  }),
   'not-boundaries': (fileName: string, topLevel: TopLevelKind): UploadRefusalText => ({
     title: `${fileName} is not GeoJSON or TopoJSON.`,
     detail: `It is JSON, but its top level is ${topLevel}, not a FeatureCollection or a Topology. Export the boundaries as GeoJSON and upload them again.`,
+  }),
+  'too-nested': (fileName: string, depth: number): UploadRefusalText => ({
+    title: `${fileName} nests a shape ${groupedCount(depth)} collections deep.`,
+    detail: `A map can draw shapes nested up to ${MAX_SHAPE_NESTING} deep. Export the boundaries again as plain polygons, for example with mapshaper, and upload them again.`,
   }),
   empty: (fileName: string): UploadRefusalText => ({
     title: `${fileName} has no shapes.`,
@@ -87,6 +100,11 @@ export const UPLOAD_REFUSALS = {
         ? 'Its shape has no name or code, so no row can match it. Add a name or code to it and upload it again.'
         : `Its ${counted(shapes, 'shape')} have no names or codes, so no row can match them. Add a name or code to each shape and upload it again.`,
   }),
+  unreadable: (fileName: string): UploadRefusalText => ({
+    title: `${fileName} could not be read as boundaries.`,
+    detail:
+      'Something in it is shaped in a way the reader does not handle. Export the boundaries again as GeoJSON, for example with mapshaper, and upload them again.',
+  }),
 } as const satisfies Record<UploadRefusalKind, (...args: never[]) => UploadRefusalText>;
 
 /** A boundary file that cannot make a map, with the reason's kind and its two lines. */
@@ -96,8 +114,9 @@ export class UploadRefusedError extends ImportRefusedError {
   constructor(
     readonly kind: UploadRefusalKind,
     readonly text: UploadRefusalText,
+    options?: ErrorOptions,
   ) {
-    super(`${text.title} ${text.detail}`);
+    super(`${text.title} ${text.detail}`, options);
   }
 }
 

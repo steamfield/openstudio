@@ -4,7 +4,7 @@
  * counts, and the notes on what is left out, what is kept and which names repeat.
  */
 import type { UploadedBoundaries } from '@openstudio/geography/uploaded';
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { Button, Notice } from '../../../ui';
 import { type ChoiceRow, UploadChoiceList } from './UploadChoiceList';
@@ -91,13 +91,26 @@ function fieldRows(entry: MatchedSet): ChoiceRow[] {
   });
 }
 
-/** The read file: what it holds and the choices it offers. */
+/**
+ * The read file: what it holds and the choices it offers. When a file has been read, focus moves to
+ * its checked choice (the first list's), or to Change file when nothing is checked, since the drop
+ * zone that held focus is gone.
+ */
 export function UploadedFileBody({
   boundaries,
   choice,
   onFile,
 }: UploadedFileBodyProps): JSX.Element {
   const [showAll, setShowAll] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const focusedFor = useRef<UploadedBoundaries>(undefined);
+  useEffect(() => {
+    if (focusedFor.current === boundaries) return;
+    focusedFor.current = boundaries;
+    const checked = body.current?.querySelector<HTMLElement>('input[type=radio]:checked');
+    const target = checked ?? body.current?.querySelector<HTMLElement>('button');
+    target?.focus();
+  });
   const entry = choice.chosenSet;
   const rows = entry ? fieldRows(entry) : [];
   const chosenAt = rows.findIndex(({ value }) => value === choice.field);
@@ -109,7 +122,7 @@ export function UploadedFileBody({
     choice.field === undefined ? undefined : entry?.matches.get(choice.field),
   );
   return (
-    <>
+    <div ref={body} className="contents">
       <FileRow boundaries={boundaries} onFile={onFile} />
       {choice.sets.length > 1 && (
         <UploadChoiceList
@@ -140,6 +153,6 @@ export function UploadedFileBody({
           {shared.detail}
         </Notice>
       )}
-    </>
+    </div>
   );
 }

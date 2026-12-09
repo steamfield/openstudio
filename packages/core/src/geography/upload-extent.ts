@@ -68,7 +68,7 @@ function growGeoJson(bounds: Bounds, geometry: unknown): void {
   while (pending.length > 0) {
     const next = pending.pop();
     if (!isPlainObject(next)) continue;
-    if (Array.isArray(next.geometries)) pending.push(...next.geometries);
+    if (Array.isArray(next.geometries)) for (const member of next.geometries) pending.push(member);
     if (Array.isArray(next.coordinates)) growPositions(bounds, next.coordinates);
   }
 }
@@ -80,7 +80,8 @@ function growPositions(bounds: Bounds, coordinates: unknown[]): void {
     const next = pending.pop();
     if (!Array.isArray(next)) continue;
     if (typeof next[0] === 'number') grow(bounds, next[0], next[1]);
-    else pending.push(...next);
+    // One push per item: spreading a ring of 200,000 points overflows the call's arguments.
+    else for (const item of next) pending.push(item);
   }
 }
 

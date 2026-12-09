@@ -24,8 +24,11 @@ export interface UploadReadRequest {
   type: UploadMapType;
 }
 
-/** Each set's field matches, by the set's key ("" for GeoJSON), as `[field, match]` pairs. */
-export type SetMatches = Record<string, [string, FieldMatch][]>;
+/**
+ * Each set's field matches, by the set's key ("" for GeoJSON), as `[field, match]` pairs. A Map,
+ * since a set's key is the file's own object name and may be "__proto__".
+ */
+export type SetMatches = Map<string, [string, FieldMatch][]>;
 
 /** What reading a file came to. `failed` is a bug, already logged where it happened. */
 export type UploadReadResult =
@@ -38,9 +41,30 @@ export function setKey(objectKey: string | undefined): string {
   return objectKey ?? '';
 }
 
+/** The `unreadable` refusal for `fileName`, with what was thrown logged once here. */
+function unreadable(fileName: string, cause: unknown): UploadReadResult {
+  console.error(`Reading the boundary file ${fileName} failed unexpectedly.`, cause);
+  return { kind: 'refused', text: UPLOAD_REFUSALS.unreadable(fileName) };
+}
+
+/** Each set's field matches for the chart `project` of `type`. */
+function setMatches(
+  project: StudioProject,
+  type: UploadMapType,
+  boundaries: UploadedBoundaries,
+): SetMatches {
+  return new Map(
+    boundaries.sets.map((set) => [
+      setKey(set.objectKey),
+      [...fieldMatches({ project, type, boundaries }, set)],
+    ]),
+  );
+}
+
 /**
- * Reads `request.file` and counts each field's matches.
- * @throws {Error} When the file cannot be read or the reader or matcher fails unexpectedly.
+ * Reads `request.file` and counts each field's matches. Whatever reading or matching the file
+ * throws becomes the `unreadable` refusal naming it, logged once.
+ * @throws {Error} When the file's text cannot be read.
  */
 export async function readUpload({
   file,
@@ -51,13 +75,18 @@ export async function readUpload({
     return { kind: 'refused', text: UPLOAD_REFUSALS['too-large'](file.name, file.size) };
   const result = readUploadedBoundaries(await file.text(), file.name);
   if (!result.ok) {
-    if (result.cause instanceof UploadRefusedError)
-      return { kind: 'refused', text: result.cause.text };
-    throw result.cause;
+    const { cause } = result;
+    if (!(cause instanceof UploadRefusedError)) return unreadable(file.name, cause);
+    if (cause.kind === 'unreadable') return unreadable(file.name, cause.cause);
+    return { kind: 'refused', text: cause.text };
   }
-  const boundaries = result.value;
-  const matches: SetMatches = {};
-  for (const set of boundaries.sets)
-    matches[setKey(set.objectKey)] = [...fieldMatches({ project, type, boundaries }, set)];
-  return { kind: 'read', boundaries, matches };
+  try {
+    return {
+      kind: 'read',
+      boundaries: result.value,
+      matches: setMatches(project, type, result.value),
+    };
+  } catch (cause) {
+    return unreadable(file.name, cause);
+  }
 }

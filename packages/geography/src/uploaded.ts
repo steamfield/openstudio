@@ -16,8 +16,13 @@ import {
 } from '@openstudio/core/geography/upload-extent';
 import { idCandidates, SAMPLE_COUNT } from './upload-candidates';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
-import { refuseUpload, type TopLevelKind, UploadRefusedError } from './upload-refusals';
-import { type FoundShapes, findShapes } from './upload-shapes';
+import {
+  refuseUpload,
+  type TopLevelKind,
+  UPLOAD_REFUSALS,
+  UploadRefusedError,
+} from './upload-refusals';
+import { type FoundShapes, findShapes, MAX_SHAPE_NESTING } from './upload-shapes';
 
 export { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
 export {
@@ -127,16 +132,25 @@ function setNameOf(fileName: string): string {
   return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
+/** File names that say JSON, so text that does not parse is a damaged file, not another format. */
+const JSON_NAME = /\.(geo|topo)?json$/i;
+
 /**
  * The parsed JSON of `text`, a leading byte order mark dropped.
- * @throws {UploadRefusedError} `not-json` when it does not parse.
+ * @throws {UploadRefusedError} `damaged` when it does not parse but starts as JSON or is named as
+ * JSON, else `not-json`.
  */
 function parsedJson(text: string, fileName: string): unknown {
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   try {
-    return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+    return JSON.parse(body);
   } catch (cause) {
     if (!(cause instanceof SyntaxError)) throw cause;
-    return refuseUpload('not-json', fileName);
+    const startsAsJson = /^\s*[[{]/.test(body);
+    return refuseUpload(
+      startsAsJson || JSON_NAME.test(fileName) ? 'damaged' : 'not-json',
+      fileName,
+    );
   }
 }
 
@@ -178,6 +192,8 @@ function boundariesOf(text: string, fileName: string): UploadedBoundaries {
   const value = parsedJson(text, fileName);
   const found = findShapes(value);
   if (!found) return refuseUpload('not-boundaries', fileName, topLevelOf(value));
+  const deepest = Math.max(...found.sets.map((set) => set.deepest));
+  if (deepest > MAX_SHAPE_NESTING) refuseUpload('too-nested', fileName, deepest);
   const sets = uploadedSets(found);
   if (sets.length === 0) refuseWithoutAreas(found, fileName);
   const largest = Math.max(...sets.map(({ shapes }) => shapes));
@@ -202,13 +218,20 @@ function boundariesOf(text: string, fileName: string): UploadedBoundaries {
  * Reads an uploaded file's text into boundaries the map can use, or the refusal that says why it
  * cannot. The refusal is `{ ok: false, message, cause }` with `cause` an `UploadRefusedError`
  * carrying its kind and two lines; `message` is both lines joined. The size is checked before the
- * text is parsed, so an oversized file is never parsed.
+ * text is parsed, so an oversized file is never parsed. Anything else the reader throws on a file
+ * is the `unreadable` refusal naming the file, with what was thrown as its `cause` for the caller
+ * to log: an author's file never ends in an error the editor cannot explain.
  */
 export function readUploadedBoundaries(text: string, fileName: string): Result<UploadedBoundaries> {
   try {
     return { ok: true, value: boundariesOf(text, fileName) };
-  } catch (cause) {
-    if (!(cause instanceof UploadRefusedError)) throw cause;
+  } catch (thrown) {
+    const cause =
+      thrown instanceof UploadRefusedError
+        ? thrown
+        : new UploadRefusedError('unreadable', UPLOAD_REFUSALS.unreadable(fileName), {
+            cause: thrown,
+          });
     return { ok: false, message: cause.message, cause };
   }
 }

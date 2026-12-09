@@ -59,3 +59,56 @@ export function wardGridOfSize(bytes: number, shapes = 5_000): string {
   }
   return text;
 }
+
+/** One ward's square as a GeoJSON Feature named `name`, at column `column` of a row of wards. */
+function squareWard(name: string, column: number) {
+  const x = -87.7 + column * 0.01;
+  const ring = [
+    [x, 41.8],
+    [x + 0.01, 41.8],
+    [x + 0.01, 41.81],
+    [x, 41.81],
+    [x, 41.8],
+  ];
+  return {
+    type: 'Feature',
+    properties: { name },
+    geometry: { type: 'Polygon', coordinates: [ring] },
+  };
+}
+
+/**
+ * The text of a file of two wards, Riverside and Lakeshore, the second a coastline-like ring of
+ * `points` positions, as a detailed national or coastal boundary is exported.
+ */
+export function detailedWards(points: number): string {
+  const ring: number[][] = [];
+  for (let step = 0; step < points - 1; step += 1) {
+    const angle = (step / (points - 1)) * 2 * Math.PI;
+    ring.push([-87.6 + 0.004 * Math.cos(angle), 41.85 + 0.004 * Math.sin(angle)]);
+  }
+  ring.push(ring[0] ?? [-87.6, 41.85]);
+  const detailed = {
+    type: 'Feature',
+    properties: { name: 'Lakeshore' },
+    geometry: { type: 'Polygon', coordinates: [ring] },
+  };
+  return JSON.stringify({
+    type: 'FeatureCollection',
+    features: [squareWard('Riverside', 0), detailed],
+  });
+}
+
+/**
+ * The text of a file of two wards, Riverside and Lakeshore, the second's square wrapped in
+ * `depth` GeometryCollections, one inside the next. Written as text, since `JSON.stringify`
+ * recurses and cannot write thousands of levels.
+ */
+export function nestedWards(depth: number): string {
+  const square = JSON.stringify(squareWard('Lakeshore', 1).geometry);
+  const opening = '{"type":"GeometryCollection","geometries":['.repeat(depth);
+  const geometry = `${opening}${square}${']}'.repeat(depth)}`;
+  const riverside = JSON.stringify(squareWard('Riverside', 0));
+  const lakeshore = `{"type":"Feature","properties":{"name":"Lakeshore"},"geometry":${geometry}}`;
+  return `{"type":"FeatureCollection","features":[${riverside},${lakeshore}]}`;
+}
