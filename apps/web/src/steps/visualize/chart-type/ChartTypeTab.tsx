@@ -51,7 +51,9 @@ export function ChartTypeTab(): JSX.Element {
         onClose={() => setChoosingMap(false)}
         project={project}
         current={choroplethSet(project)}
-        onChosen={(id, columns) => chooseGeography(commands.commandDeps, id, columns)}
+        onChosen={(id, columns, signal) =>
+          chooseGeography(commands.commandDeps, id, columns, signal)
+        }
       />
       <CommitAlert
         failure={commit.failure}
@@ -70,29 +72,32 @@ function choroplethSet(project: StudioProject): BundledGeographyId | undefined {
 }
 
 /**
- * Makes the chart a choropleth on set `id`, or moves a choropleth to `id`, then matches places by
- * `columns` when the author chose them in the picker. Each step loads what it needs first.
- * A choropleth already on `id` with no columns chosen changes nothing and resolves `dropped`.
+ * Makes the chart a choropleth on set `id`, or moves a choropleth to `id`, matching places by
+ * `columns` in the same undo step when the author chose them in the picker; the set loads first.
+ * A choropleth already on `id` only rematches, and with no new columns changes nothing and
+ * resolves `dropped`. Aborting `signal` while the set loads drops the press.
  * @throws Never.
  */
-async function chooseGeography(
+function chooseGeography(
   deps: CommandDeps,
   id: BundledGeographyId,
   columns: string[] | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<BoundaryRun> {
   const current = choroplethSet(deps.getState().history.present);
-  const call: OperationCall | undefined =
-    current === undefined
-      ? { name: 'chartType.choose', input: { type: 'choropleth', geography: id } }
-      : current === id
-        ? undefined
+  const rematch: OperationCall[] = columns
+    ? [{ name: 'map.setMatchColumns', input: { columns } }]
+    : [];
+  if (current !== id) {
+    const call: OperationCall =
+      current === undefined
+        ? { name: 'chartType.choose', input: { type: 'choropleth', geography: id } }
         : { name: 'map.setGeography', input: { id } };
-  if (call) {
-    const run = await runOperationWithBoundaries(deps, call);
-    if (run.status !== 'applied' || columns === undefined) return run;
+    return runOperationWithBoundaries(deps, call, { signal, alsoApply: rematch });
   }
-  if (columns === undefined) return { status: 'dropped' };
   const matched = deps.getState().history.present.geography?.match?.columns;
-  if (matched?.join('\n') === columns.join('\n')) return { status: 'applied' };
-  return runOperationWithBoundaries(deps, { name: 'map.setMatchColumns', input: { columns } });
+  const [call] = rematch;
+  if (!call || matched?.join('\n') === columns?.join('\n'))
+    return Promise.resolve({ status: 'dropped' });
+  return runOperationWithBoundaries(deps, call, { signal });
 }

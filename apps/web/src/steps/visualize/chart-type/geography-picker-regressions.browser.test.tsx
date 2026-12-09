@@ -1,6 +1,7 @@
 /**
  * The geography picker beyond the board's screens: a second press while a set loads, the tile on a
- * map that already has a geography, the place column chosen in the dialog, a table with no place
+ * map that already has a geography, the place column chosen in the dialog as part of the one undo
+ * step, a table with no place
  * column, which check gives way to which, and Try again after a failed load.
  *
  * A loaded set stays loaded for the rest of the file and a failed one stays failed, so only the
@@ -23,13 +24,14 @@ const COUNTY_STATE_TABLE = [
   'Los Angeles,California,5.4',
 ].join('\n');
 const COUNTRY_TABLE = ['Country,GDP', 'Japan,4.2', 'Brazil,2.1', 'India,3.7'].join('\n');
+// Name comes first, so the place column the author chooses is not the one the map would guess.
 const HALF_STATE_TABLE = [
-  'Place,Rate',
-  'Alabama,4.2',
-  'Atlantis,3.1',
-  'Narnia,5.4',
-  'Mordor,4.6',
-  'Gondor,2.9',
+  'Name,Place,Rate',
+  'Ann Lee,Alabama,4.2',
+  'Bo Diaz,Atlantis,3.1',
+  'Cy Park,Narnia,5.4',
+  'Di Moss,Mordor,4.6',
+  'Ed Fox,Gondor,2.9',
 ].join('\n');
 const NUMBERS_TABLE = ['Score,Rate', '0.5,4.2', '0.7,3.1', '0.9,5.4'].join('\n');
 
@@ -129,7 +131,7 @@ describe('the geography picker', () => {
       .toHaveAccessibleDescription('Change chart type to Choropleth map');
   });
 
-  test('choosing the place column turns Use on and draws the map from that column', async () => {
+  test('choosing the place column turns Use on and draws the map from it in one undo step', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openPickerFor(studio, HALF_STATE_TABLE);
     const noPlace = picker(studio).getByText(
@@ -156,6 +158,9 @@ describe('the geography picker', () => {
     await expect
       .element(undoButton(studio))
       .toHaveAccessibleDescription('Change chart type to Choropleth map');
+    await undoButton(studio).click();
+    await expect.element(tableHeader(studio, 'Name')).toBeVisible();
+    await expect.element(undoButton(studio)).toBeDisabled();
   });
 
   test('a table of two number columns finds no place column and keeps Use off with its reason', async () => {
