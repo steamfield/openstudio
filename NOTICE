@@ -37,4 +37,39 @@ notice in apps/web/public/<Name>-LICENSE.txt (for example Roboto-LICENSE.txt).
 Vite copies each font license to the deployed static artifact under the same
 file name.
 
+Map boundaries
+The bundled map boundary sets are loaded from two npm packages, both
+Copyright 2013-2019 Michael Bostock and distributed under the ISC License
+(version numbers from this repository's lockfile):
+
+us-atlas 3.0.1: TopoJSON of the US Census Bureau cartographic boundary files,
+2017 edition (states-10m.json and counties-10m.json). They draw the US states
+and US counties sets. The Census Bureau's boundary files are a US government
+work and carry no copyright.
+
+world-atlas 2.0.2: TopoJSON of Natural Earth 4.1.0 Admin 0 country boundaries
+(countries-110m.json for the sample maps, countries-50m.json for the world
+countries and Europe countries sets). Natural Earth is in the public domain
+(https://www.naturalearthdata.com/about/terms-of-use/). The maps draw Natural
+Earth's de facto borders.
+
+ISC License text for both packages:
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+Place names and codes
+The country, state and county name tables in packages/geography/src/names/ are
+written for this project from the ISO 3166-1 country codes and the US Census
+Bureau's FIPS codes and names. The county table lists the names us-atlas
+carries. A boundary file an author uploads stays in that author's project and
+is theirs to license.
+
 Other third-party package licenses remain with their respective packages.
