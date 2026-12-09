@@ -80,6 +80,21 @@ async function sampleHeights(page: Page) {
 /** Waits for the island's visible live result while the height sampler keeps running. */
 async function finishSection(page: Page, section: Locator, id: string, reduced: boolean) {
   if (id === 'run' || id === 'start') return;
+  if (id === 'maps') {
+    // The map has no script: it is done once the live map, whose regions take focus, has
+    // replaced the still, whose regions don't.
+    const alabama = section.getByRole('listitem', { name: 'Alabama: 3.5' });
+    await expect
+      .poll(
+        async () => {
+          await advanceFrames(page, 4);
+          return alabama.getAttribute('tabindex');
+        },
+        { intervals: [0] },
+      )
+      .toBe('0');
+    return;
+  }
   if (id === 'themes') {
     const names = ['Broadsheet', 'Quarterly', 'Loud'];
     if (reduced) {
@@ -288,7 +303,17 @@ for (const width of [1440, 1448]) {
 
 // gap-8 is the largest spacing between adjacent boxes in a stacked demo.
 const MAX_DEMO_GAP_PX = 32;
-const DEMO_IDS = ['top', 'data', 'refine', 'annotate', 'tables', 'agents', 'themes', 'publish'];
+const DEMO_IDS = [
+  'top',
+  'data',
+  'refine',
+  'annotate',
+  'tables',
+  'maps',
+  'agents',
+  'themes',
+  'publish',
+];
 
 /** Waits for finite native entrances while leaving paused and looping clocks alone. */
 async function waitForEntrances(root: Locator) {

@@ -1,0 +1,67 @@
+/**
+ * The maps section: the map in the first eight columns with the facts and links in the last
+ * four from 1024px, under the lede's column; stacked below that. The map's box is a fixed
+ * height (from map-sizes.ts, through MapsDemo's custom properties), the same for the still and
+ * the live map, so nothing moves when the live map replaces the still. Nothing here styles what
+ * OpenChart draws; the stills' shared rules are demo/styles/demo-still.css.
+ */
+@reference "../../../styles/global.css";
+
+@layer components {
+  .maps-body {
+    @apply grid lg:grid-cols-12 lg:gap-8;
+  }
+
+  .maps-figure {
+    @apply lg:col-span-8;
+  }
+
+  .maps-host,
+  .maps-stage .demo-fallback {
+    @apply w-full;
+    height: var(--map-height-narrow);
+  }
+
+  @media (min-width: 40rem) {
+    .maps-host,
+    .maps-stage .demo-fallback {
+      height: var(--map-height-wide);
+    }
+  }
+
+  /* OpenChart's map writes position: relative on its host as it mounts, which would put the
+     undrawn live map in the flow beside the still for the frames before it has drawn. */
+  .maps-host:not([data-drawn]) {
+    @apply absolute!;
+  }
+
+  /* The still fills the box the live map will fill, scaled to fit as the live map is. Its SVG
+     carries only a viewBox, so sized by itself it would draw at the browser's 300 by 150. */
+  .maps-stage .demo-fallback {
+    @apply overflow-hidden;
+  }
+
+  .maps-stage .demo-fallback svg {
+    @apply h-full! w-full!;
+  }
+
+  .maps-aside {
+    @apply mt-8 max-w-[34rem] lg:col-span-4 lg:mt-14;
+  }
+
+  .maps-facts {
+    @apply text-ink-2 grid gap-4 text-base leading-relaxed;
+  }
+
+  .maps-facts > li {
+    @apply border-line border-t pt-4;
+  }
+
+  .maps-actions {
+    @apply mt-8 flex flex-wrap items-center gap-6;
+  }
+
+  .maps-docs {
+    @apply text-ink-2 hover:text-ink text-ui underline;
+  }
+}
