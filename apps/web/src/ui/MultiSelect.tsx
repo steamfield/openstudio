@@ -22,6 +22,8 @@ export interface MultiSelectProps {
   selected: readonly string[];
   onChange(ids: string[]): void;
   description?: string;
+  /** What the trigger reads with nothing chosen; "None" unless an empty choice means a default. */
+  emptyText?: string;
 }
 
 /**
@@ -46,14 +48,20 @@ const OPTION_CLASSES =
   'data-selected:type-body-strong data-selected:text-ink';
 
 /** A short summary in selection order, with the full selection available on hover. */
-function selectionText(names: string[]): string {
-  if (!names.length) return 'None';
+function selectionText(names: string[], emptyText: string): string {
+  if (!names.length) return emptyText;
   const first = names.slice(0, 2).join(', ');
   return names.length > 2 ? `${first} and ${names.length - 2} more` : first;
 }
 
 /** Reads the field context so its help and error describe the trigger. */
-function MultiSelectControl({ label, options, selected, onChange }: MultiSelectProps) {
+function MultiSelectControl({
+  label,
+  options,
+  selected,
+  onChange,
+  emptyText = 'None',
+}: MultiSelectProps) {
   const field = useFieldContext();
   const names = selected.flatMap((id) => options.find((option) => option.id === id)?.name ?? []);
   const describedBy = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
@@ -69,7 +77,7 @@ function MultiSelectControl({ label, options, selected, onChange }: MultiSelectP
       }
       className="group min-w-0 w-full"
     >
-      <MultiSelectTrigger names={names} />
+      <MultiSelectTrigger names={names} emptyText={emptyText} />
       <Popover className="min-w-(--trigger-width) overflow-y-auto overlay-frame">
         <ListBox className="grid py-1 outline-none">
           {options.map((option) => (
@@ -82,11 +90,11 @@ function MultiSelectControl({ label, options, selected, onChange }: MultiSelectP
 }
 
 /** The trigger truncates the summary while retaining every chosen name on hover. */
-function MultiSelectTrigger({ names }: { names: string[] }) {
+function MultiSelectTrigger({ names, emptyText }: { names: string[]; emptyText: string }) {
   return (
     <Button className={TRIGGER_CLASSES}>
-      <SelectValue className="min-w-0 truncate" title={names.join(', ') || 'None'}>
-        {selectionText(names)}
+      <SelectValue className="min-w-0 truncate" title={names.join(', ') || emptyText}>
+        {selectionText(names, emptyText)}
       </SelectValue>
       <span className="flex shrink-0 text-muted">
         <Icon name="caret-down" />

@@ -64,7 +64,11 @@ async function savedMap(studio: Studio): Promise<GeoMapSpec> {
 test('A symbol map’s tooltip lists its columns, not Region id, and shows them in list order', async () => {
   const studio = await openReaders(symbolMapProject());
   await expect.element(readersHead(studio)).toHaveTextContent('ReadersTooltips and keys');
-  await expect.element(readers(studio).getByText(TOOLTIP_HELP, { exact: true })).toBeVisible();
+  await expect
+    .element(
+      readers(studio).getByText(`Default shows City and Visits. ${TOOLTIP_HELP}`, { exact: true }),
+    )
+    .toBeVisible();
   expect(await tooltipOptions(studio)).toEqual(['City', 'State', 'Region', 'Lat', 'Lon', 'Visits']);
   await studio.getByRole('listbox').getByRole('option', { name: 'Visits', exact: true }).click();
   await expectUndo(studio, 'Show Visits in map tooltips');
@@ -130,7 +134,7 @@ test('A choropleth’s Readers has its legend switch and a tooltip without Regio
   await expectUndo(studio, 'Show Rate in map tooltips');
 
   await press(studio, 'Legend');
-  await expectUndo(studio, 'Hide the color key');
+  await expectUndo(studio, 'Hide the legend');
   const map = await savedMap(studio);
   expect([map.legend, map.encoding.tooltip]).toEqual([
     { show: false },
@@ -145,9 +149,12 @@ test.each([
   const studio = await openReaders(project());
   await expect.element(toggle(studio, 'Let readers zoom')).not.toBeChecked();
   await press(studio, 'Let readers zoom');
-  await expectUndo(studio, 'Allow map readers to zoom and pan');
+  await expectUndo(studio, 'Let readers zoom the map');
   await expect.element(toggle(studio, 'Let readers zoom')).toBeChecked();
   expect((await savedMap(studio)).geo.zoom).toBe(true);
+  await press(studio, 'Let readers zoom');
+  await expectUndo(studio, 'Stop readers zooming the map');
+  await undo(studio).click();
   await undo(studio).click();
   await expect.element(toggle(studio, 'Let readers zoom')).not.toBeChecked();
 });
@@ -160,4 +167,24 @@ test('Renaming a tooltip column in Data keeps it in the tooltip under its new na
     ),
   );
   await expect.element(tooltipTrigger(studio)).toHaveTextContent('Province, Visits');
+});
+
+test('With no tooltip columns chosen, Tooltip reads Default and names what the default shows', async () => {
+  const studio = await openReaders(symbolMapProject());
+  await expect.element(tooltipTrigger(studio)).toHaveTextContent('Default');
+  await expect
+    .element(tooltipTrigger(studio))
+    .toHaveAccessibleDescription(`Default shows City and Visits. ${TOOLTIP_HELP}`);
+  await tooltipOptions(studio);
+  await toggleTooltip(studio, 'State');
+  await expect.element(tooltipTrigger(studio)).toHaveTextContent('State');
+  await expect.element(tooltipTrigger(studio)).toHaveAccessibleDescription(TOOLTIP_HELP);
+});
+
+test('A choropleth’s default tooltip is named as each region’s name and its color column', async () => {
+  const studio = await openReaders(colorMapProject());
+  await expect.element(tooltipTrigger(studio)).toHaveTextContent('Default');
+  await expect
+    .element(tooltipTrigger(studio))
+    .toHaveAccessibleDescription(`Default shows each region’s name and Rate. ${TOOLTIP_HELP}`);
 });

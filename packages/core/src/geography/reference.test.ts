@@ -478,7 +478,7 @@ describe('editing an unattached map', () => {
     );
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.label).toBe('Allow map readers to zoom and pan');
+    expect(result.label).toBe('Let readers zoom the map');
     expect((result.project.spec as GeoMapSpec).geo).toEqual({
       ...(project.spec as GeoMapSpec).geo,
       zoom: true,

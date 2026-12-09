@@ -100,6 +100,22 @@ export function mapKeys(map: GeoMapSpec): MapKeys {
 }
 
 /**
+ * What OpenChart's default tooltip shows on `map`, as one line: a choropleth's region name and its
+ * color column; a symbol's label column (or its name) and its color and size columns.
+ */
+export function defaultTooltipLine(map: GeoMapSpec): string {
+  const parts = isSymbolMap(map)
+    ? [
+        map.points?.key?.field ?? 'each symbol’s name',
+        map.points?.color?.field,
+        map.points?.size?.field,
+      ]
+    : ['each region’s name', map.encoding.color?.field];
+  const shown = parts.filter((part): part is string => typeof part === 'string');
+  return `Default shows ${namesText(shown)}.`;
+}
+
+/**
  * The list of columns, each named once.
  * @throws {OperationInputError} Naming “fields” when it is not a list of text or names a column twice.
  */
@@ -193,8 +209,11 @@ function setKeys(project: StudioProject, call: SetMapKeysCall): StudioProject {
 }
 
 /** The undo label for `map.setKeys`: both keys together, else the first field in the order size, color. */
-function keysLabel({ size, color }: SetMapKeysCall): string {
+function keysLabel({ size, color }: SetMapKeysCall, before: StudioProject): string {
   const verb = (shown: boolean | undefined) => (shown ? 'Show' : 'Hide');
+  const map = mapOf(before.spec);
+  // A choropleth's only key is the switch named Legend.
+  if (map && !isSymbolMap(map)) return `${verb(color)} the legend`;
   if (size !== undefined && size === color) return `${verb(size)} the size and color keys`;
   return size !== undefined ? `${verb(size)} the size key` : `${verb(color)} the color key`;
 }
@@ -216,7 +235,8 @@ export const setMapTooltipOperation = defineOperation({
 
 /**
  * `map.setKeys`. Labels: "Show the size key", "Hide the size key", "Show the color key", "Hide the
- * color key", and "Show the size and color keys" or "Hide the size and color keys" for both.
+ * color key", and "Show the size and color keys" or "Hide the size and color keys" for both; on a
+ * choropleth, "Show the legend" or "Hide the legend", as its switch is named.
  * @throws {OperationInputError} When neither key is given, or one is not true or false.
  * @throws {OperationRefusedError} When a key does not exist on the map, or the keys would part.
  */
