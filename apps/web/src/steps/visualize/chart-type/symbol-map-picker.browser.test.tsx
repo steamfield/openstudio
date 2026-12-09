@@ -5,6 +5,7 @@
  */
 import { expect, test } from 'vitest';
 import { goToTab, importData, importTable } from '../../../test/data-step';
+import { pressChoice } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { type Studio, sectionHead } from '../../../test/visualize-step';
 import { choroplethFrom } from '../refine/map/fixtures/color-map-project';
@@ -128,7 +129,14 @@ test('A choropleth matched on City becomes a coordinates symbol map in one step 
   await expect.element(undo(studio)).toHaveAccessibleDescription('Change chart type to Symbol map');
   await goToTab(studio, 'Refine');
   const places = studio.getByRole('tabpanel').getByRole('button', { name: /Places$/ });
+  await expect
+    .element(studio.getByText('Symbols are placed by latitude and longitude.'))
+    .toBeVisible();
+  await expect.element(places).not.toBeInTheDocument();
+  // The kept match is what Region centers reads.
+  await pressChoice(studio, 'Place symbols at', 'Region centers');
   await expect.element(places).toHaveTextContent('City');
+  await undo(studio).click();
 
   await undo(studio).click();
   await expect.element(undo(studio)).toBeDisabled();

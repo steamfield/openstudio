@@ -1,11 +1,14 @@
 /**
  * Refine's Geography section for a map: which set it draws ("Map of"), its place columns
- * ("Places") and, on uploaded boundaries, which of their fields names each region.
+ * ("Places") and, on uploaded boundaries, which of their fields names each region. Symbols placed
+ * by latitude and longitude match no places, so that map shows a line saying so instead.
  */
 
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
+import { coordinatesOf } from '@openstudio/core/operations/map-coordinates';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -177,6 +180,9 @@ function PlaceColumns({
   );
 }
 
+/** Shown in place of Places on a symbol map placed by coordinates. */
+const BY_COORDINATES = 'Symbols are placed by latitude and longitude.';
+
 /** The help under "Map of" for uploaded boundaries. */
 const UPLOADED_HELP = 'Your file. Its boundaries are saved in the chart.';
 
@@ -199,6 +205,8 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
   const uploaded = set.id === undefined;
   const help = uploaded ? UPLOADED_HELP : set.source && <SourceLine source={set.source} />;
   const type = uploadTypeOf(project);
+  const byCoordinates =
+    type === 'symbolMap' && coordinatesOf(project.spec as GeoMapSpec) !== undefined;
   return (
     <Section title="Geography" meta={uploaded ? 'Uploaded' : set.name}>
       <Field label="Map of" help={help}>
@@ -210,7 +218,11 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
         </span>
         <Button onPress={() => setDialog('picker')}>Change</Button>
       </Field>
-      <PlaceColumns project={project} set={set} mapPress={mapPress} />
+      {byCoordinates ? (
+        <p className="type-caption text-muted">{BY_COORDINATES}</p>
+      ) : (
+        <PlaceColumns project={project} set={set} mapPress={mapPress} />
+      )}
       {uploaded && <RegionNamesField project={project} mapPress={mapPress} />}
       <GeographyPicker
         isOpen={dialog === 'picker'}

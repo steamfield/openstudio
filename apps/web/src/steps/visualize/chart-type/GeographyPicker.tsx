@@ -16,20 +16,22 @@ import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
+import { GEOGRAPHIES } from '@openstudio/geography/catalog';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
 import type { BoundaryRun } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Dialog, Notice, Working } from '../../../ui';
-import { coordinateFit, coordinateQuestion, tableCoordinates } from './coordinate-fit';
+import { coordinateFit } from './coordinate-fit';
 import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
 import { NO_PLACE_CODES, pickerChecks, rankSets } from './geography-ranking';
-import { type PickedCoordinates, PickerCoordinateFields } from './PickerCoordinateFields';
+import { PickerCoordinateFields } from './PickerCoordinateFields';
 import { CoordinatesIntro, CountedColumns } from './PickerIntro';
 import { PlaceFields } from './PlaceFields';
 import { UploadBoundariesRow } from './UploadBoundariesRow';
 import { UploadedSetRow } from './UploadedSetRow';
+import { usePickerCoordinates } from './use-picker-coordinates';
 import { usePickerSets } from './use-picker-sets';
 import { usePlaceChoice } from './use-place-choice';
 
@@ -73,6 +75,9 @@ const TITLES: Record<UploadMapType, string> = {
   choropleth: 'Choose a geography for the map',
   symbolMap: 'Choose a map for the symbols',
 };
+
+/** The bundled sets as the list shows them before their name tables load. */
+const LISTED = GEOGRAPHIES.map(({ id, name }) => ({ id, name }));
 
 /** Shown when the sets' name tables would not load, so nothing can be ranked or chosen. */
 const LIST_FAILED =
@@ -127,30 +132,21 @@ function PickerDialog({
     () => sets && rankSets(input.data, columns, sets),
     [input, columns, sets],
   );
-  const question = useMemo(
-    () => (type === 'symbolMap' ? coordinateQuestion(fields) : undefined),
-    [type, fields],
-  );
-  const [columnsPicked, setColumnsPicked] = useState<PickedCoordinates>(() => ({
-    latitude: question?.guess?.latitude,
-    longitude: question?.guess?.longitude,
-  }));
-  const coordinates = useMemo((): Coordinates | undefined => {
-    if (type !== 'symbolMap') return undefined;
-    if (!question?.ask) return tableCoordinates(fields);
-    const { latitude, longitude } = columnsPicked;
-    return latitude && longitude ? { latitude, longitude } : undefined;
-  }, [type, fields, question, columnsPicked]);
+  const {
+    asking,
+    picked: columnsPicked,
+    setPicked: setColumnsPicked,
+    coordinates,
+  } = usePickerCoordinates(project, type, fields);
   const fit = useMemo(
     () =>
       coordinates &&
-      sets &&
       coordinateFit(
         input.data,
         coordinates,
-        sets.map(({ id }) => id),
+        LISTED.map(({ id }) => id),
       ),
-    [coordinates, sets, input],
+    [coordinates, input],
   );
   const places = usePlaceChoice({
     rows: input.data,
@@ -177,7 +173,7 @@ function PickerDialog({
     });
   }, [chosen, sets, input, fields, chosenMatch, type, coordinates]);
   // Until both coordinate columns are chosen nothing places the rows, so nothing is checked.
-  const awaitingColumns = question?.ask === true && coordinates === undefined;
+  const awaitingColumns = asking !== undefined && coordinates === undefined;
   const checks =
     chosen && !awaitingColumns ? pickerChecks(issues, chosen, places.counts[chosen.id]) : undefined;
   // With no place column for the chosen set, the counts read a column that is not one.
@@ -188,7 +184,7 @@ function PickerDialog({
   const choose = async (id: BundledGeographyId) => {
     // Coordinates place the symbols, so the choose sends no place columns beside it.
     const columnsToSend = fit ? undefined : places.toSend(id);
-    const coordinatesToSend = fit && question?.ask ? fit.coordinates : undefined;
+    const coordinatesToSend = fit && asking ? fit.coordinates : undefined;
     if (id === current && columnsToSend === undefined && coordinatesToSend === undefined)
       return onClose();
     const controller = new AbortController();
@@ -243,7 +239,7 @@ function PickerDialog({
         </>
       }
     >
-      {fit && !question?.ask && <CoordinatesIntro coordinates={fit.coordinates} />}
+      {fit && !asking && <CoordinatesIntro coordinates={fit.coordinates} />}
       {countedColumns.length > 0 && <CountedColumns columns={countedColumns} />}
       {!sets && !listFailed && <Working label="Matching your places" />}
       {listFailed && (
@@ -266,9 +262,9 @@ function PickerDialog({
           }}
         />
       ))}
-      {question?.ask && (
+      {asking && (
         <PickerCoordinateFields
-          columns={question.columns}
+          columns={asking}
           value={columnsPicked}
           onChange={setColumnsPicked}
         />
@@ -283,7 +279,7 @@ function PickerDialog({
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
       </SearchField>
       <GeographySetList
-        sets={sets}
+        sets={sets ?? LISTED}
         query={query}
         selected={selected}
         pending={pending}

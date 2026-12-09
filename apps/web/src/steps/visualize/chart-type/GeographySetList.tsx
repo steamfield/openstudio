@@ -12,8 +12,8 @@ import type { PickerSet } from './geography-ranking';
 
 /** Props for {@link GeographySetList}. */
 export interface GeographySetListProps {
-  /** The sets to list, or undefined while their name tables load. */
-  sets: readonly PickerSet[] | undefined;
+  /** The sets to list by id and name, which show before their name tables load. */
+  sets: readonly Pick<PickerSet, 'id' | 'name'>[];
   /** The search text; rows whose name does not contain it are hidden. */
   query: string;
   selected: BundledGeographyId | undefined;
@@ -63,7 +63,7 @@ export function GeographySetList({
   onSelect,
 }: GeographySetListProps): JSX.Element {
   const needle = query.trim().toLowerCase();
-  const shown = (sets ?? []).filter(({ name }) => name.toLowerCase().includes(needle));
+  const shown = sets.filter(({ name }) => name.toLowerCase().includes(needle));
   return (
     <ListBox
       aria-label="Geographies"
@@ -76,7 +76,7 @@ export function GeographySetList({
       }}
       className="-mx-2 grid border-y border-line py-1 outline-none"
       renderEmptyState={() => (
-        <p className="type-body px-2 py-2 text-muted">{sets ? 'No geography matches.' : ''}</p>
+        <p className="type-body px-2 py-2 text-muted">No geography matches.</p>
       )}
     >
       {shown.map((set) => {
