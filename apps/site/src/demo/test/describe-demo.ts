@@ -233,20 +233,31 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       expect(view.read()).toEqual(harness.server());
       if (endChart) expect(readChart(view)).toEqual(endChart);
     });
+    /**
+     * The project and live chart (with geometry) after playing the script through chapter
+     * `index` on a held clock, read from an island of its own that is gone again on return.
+     */
+    const playedThrough = async (chartHarness: ChapterHarness<State>, index: number) => {
+      holdClock({ script: harness.script, timing: FAST_TIMING });
+      const prefix = await chartHarness.render({
+        autoplay: false,
+        label: `${entry.id} prefix`,
+        timing: FAST_TIMING,
+        script: harness.script.slice(0, index + 1),
+      });
+      await finish(prefix);
+      const played = prefix.read();
+      const chart = readChart(prefix, true);
+      await prefix.unmount();
+      return { played, chart };
+    };
+    // Each chapter's seeks get two cases, with motion and under reduced motion, each against its
+    // own played prefix: a walkthrough whose every redraw is costly (a map) would otherwise spend
+    // one case's whole budget on three islands and nine landings under a loaded CI runner.
     if (guided)
-      for (const [index] of chapters.entries())
-        it(`case 3: seek(${index}) shows the same live chart and project as playing through that chapter`, async () => {
-          holdClock({ script: harness.script, timing: FAST_TIMING });
-          const prefix = await guided.render({
-            autoplay: false,
-            label: `${entry.id} prefix`,
-            timing: FAST_TIMING,
-            script: harness.script.slice(0, index + 1),
-          });
-          await finish(prefix);
-          const played = prefix.read();
-          const chart = readChart(prefix, true);
-          await prefix.unmount();
+      for (const [index] of chapters.entries()) {
+        it(`case 3: seek(${index}) from each neighbor shows the same live chart and project as playing through that chapter`, async () => {
+          const { played, chart } = await playedThrough(guided, index);
           const view = await guided.render({ autoplay: false, timing: FAST_TIMING });
           for (const neighbor of [index - 1, index + 1].filter(
             (i) => i >= 0 && i < chapters.length,
@@ -257,7 +268,9 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
             await expect.poll(() => readChart(view, true)).toEqual(chart);
             await expect.element(control(view, 'Play')).toBeVisible();
           }
-          await view.unmount();
+        });
+        it(`case 3: seek(${index}) under reduced motion, by its chapter button and by Next and Back, shows the same live chart and project as playing through that chapter`, async () => {
+          const { played, chart } = await playedThrough(guided, index);
           // Reduced motion has no Play: its chapter button, and Next and Back from the neighbors,
           // must land on the same played result.
           preferReducedMotion();
@@ -281,6 +294,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
             await landed();
           }
         });
+      }
     it('case 4: reduced motion shows the live end state with no pointer and no Play', async () => {
       let played: State | undefined;
       if (guided) {
