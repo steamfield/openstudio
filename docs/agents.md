@@ -145,7 +145,7 @@ The measured report above it repeats the same problems in OpenChart's words (`Ma
 
 Each fix is an operation sent through `change_chart`, and a batch lands as one undo step:
 
-- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id (the FIPS code for a state or county, the ISO numeric code for a country). An assignment wins over automatic matching.
+- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id (the FIPS code for a state or county, the ISO numeric code for a country; Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
 - `map.ignorePlace` with `places` and `ignored: true` leaves them off the map. `ignored: false` puts them back.
 - `data.setSummary` gives a region one row when several share it. Group by the place column, as in "Save derived data". Two different spellings of one place (“Texas” and “Texs” assigned to it) are two groups, so fix the spelling first or ignore one.
 - `map.setGeography` moves the map to another set and clears the assignments and left-off places, because they named the old set's regions.
@@ -154,13 +154,21 @@ A table whose shape cannot make a map, such as places across the column headers,
 
 ### Color
 
-`map.setMeasure` picks the column that colors the regions, `map.setPalette` the palette, and `map.setColorScale` the scale: `{"mode":"continuous"}` or `{"mode":"stepped","method":"quantile","classes":4}` (also `equal`, and `custom` with `breaks`). The undo label says what was drawn, such as "Color the map in 4 steps with equal counts". A midpoint needs a diverging palette (`redBlue` or `brownTeal`) and a continuous or quantile scale.
+`map.setMeasure` picks the column that colors the regions, `map.setPalette` the palette, and `map.setColorScale` the scale: `{"mode":"continuous"}` or `{"mode":"stepped","method":"quantile","classes":4}` (also `equal`, and `custom` with `breaks`; 2 to 9 classes, or 2 to 8 breaks). The undo label says what was drawn, such as "Color the map in 4 steps with equal counts". A midpoint needs a diverging palette (`redBlue` or `brownTeal`) and a continuous or quantile scale.
 
 ### Symbol maps
 
-A symbol map is placed one of two ways. `create_chart` takes the way the data suggests: columns named Latitude and Longitude (or Lat and Lon) place symbols by coordinates, and a place column puts them at the center of the matched regions. `map.setSymbols` with `{"place":"coordinates"}` or `{"place":"regions"}` changes it, and the same call sets `sizeField`, `radius`, `color`, `opacity` and `shape`. The `geography` is still required with coordinates, since it is the base map.
+A symbol map is placed one of two ways. `create_chart` takes the way the data suggests: columns named Latitude and Longitude (or Lat and Lon, Lng, Long) place symbols by coordinates, and a place column puts them at the center of the matched regions. `map.setSymbols` with `{"place":"coordinates"}` or `{"place":"regions"}` changes it, and the same call sets `sizeField`, `radius`, `color`, `opacity` and `shape`. The `geography` is still required with coordinates, since it is the base map.
 
-Coordinates need no matching, so a map placed by coordinates has no match line. On regions the match line appears as for a choropleth. Moving the coordinate map below onto regions took its City column as the places, and no state matches a city:
+By coordinates, `latitude` and `longitude` name the number columns the symbols read. Naming one places the symbols by coordinates with it (“Read latitude from Y”, “Read longitude from X”), and naming both the other way round swaps them (“Swap latitude and longitude”). A table whose coordinate columns have other names, such as Y and X, gets them through `chartType.choose` on an existing chart: `{"type":"symbolMap","geography":"us-states","coordinates":{"latitude":"Y","longitude":"X"}}`. `create_chart` has no `coordinates` input and would put that table's symbols on regions.
+
+Coordinates need no matching, so a map placed by coordinates has no match line. Moving it onto regions picks the place column from the table, and is refused when no column's places match half the rows, as with the City column of a coordinate map of two cities:
+
+```text
+No column’s places match half the rows. Choose the column that holds each row’s place.
+```
+
+Naming the column with `placeColumn` overrides that. Naming City anyway puts the symbols on regions, and the match line appears as for a choropleth, here with nothing matched because no state is named Houston:
 
 ```text
 Place symbols on regions
@@ -169,7 +177,11 @@ Map warning: 2 places match no region and are not drawn: Houston, Columbus.
 Matched 0 of 2 places; 2 not matched (“Houston”, “Columbus”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.
 ```
 
-Set `map.setMatchColumns` to a column of regions first, or put the symbols back with `{"place":"coordinates"}`.
+Name a column of regions with `placeColumn`, or put the symbols back with `{"place":"coordinates"}`.
+
+### Readers
+
+`map.setTooltip` lists the columns a reader sees on hover, in order; an empty list restores the default, `Region id` is refused, and a listed column is published with the data. `map.setKeys` shows or hides the size and color keys, and on a choropleth its undo label is “Show the legend” or “Hide the legend”. `map.setZoom` lets readers zoom and pan (“Let readers zoom the map”, “Stop readers zooming the map”). Symbols with no label column are named “Symbol 1 of 3” in pictures and tooltips, and a sized symbol map draws its size key at the bottom right unless the legend has been placed.
 
 ### Not offered to agents
 
@@ -185,9 +197,10 @@ Run against the in-process server with the real boundaries, `open: false` and `i
 
 ```text
 Created Choropleth map "What does your data show?"
+...
 Chart: chart-1
 Revision: 1
-
+...
 chart (768 x 480 px)
 Map: 51 regions
 Map warning: 1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.
@@ -232,7 +245,7 @@ Color the map in 4 steps with equal counts
 Map showing 56 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
 ```
 
-`read_chart` now ends with the geography line:
+`read_chart` now carries the geography line, after the rows and before the revision:
 
 ```text
 Geography: us-states (bundled boundaries, not stored in the file). Match columns: State. Assigned by hand: “Texs” to 48. Left off the map: “Atlantis”.
@@ -285,6 +298,8 @@ PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, b
 | --- | --- |
 | "No chart is open in the editor. Name one with id." | No visible editor tab has a chart open. Open one, or have the agent pass an id from `list_charts`. |
 | "No editor tab is open to show it; the Editor link below opens it." after `create_chart` | The chart was made, but there was no visible tab to open it in. Follow the Editor link in the result. |
+| "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." | A map's boundary set did not load on the server, so the call did nothing. Call it again. |
+| "The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again." | The write landed and only its report or picture is missing. Call `check_chart`. |
 | 403 on `/mcp` | Token mode is enabled and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |
 | 404 on `/mcp` in Docker | The container started without a public URL, `OPENSTUDIO_TOKEN` or `--token`. |
 | "OpenStudio could not finish that. The server log has the details." | An unexpected failure. Look in `.openstudio/logs/errors.log` in the chart folder. |
