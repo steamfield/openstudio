@@ -771,8 +771,8 @@ describe('assistant reply loop', () => {
       [done(2)],
     ]);
     const apply = s.options.apply;
-    s.options.apply = (operation) => {
-      const outcome = apply(operation);
+    s.options.apply = async (operation) => {
+      const outcome = await apply(operation);
       return outcome.ok ? { ...outcome, notice: 'Fields were refreshed.' } : outcome;
     };
     const label = 'Set the title to “Annual revenue”';
@@ -1283,8 +1283,8 @@ describe('assistant reply loop', () => {
       [done(2)],
     ]);
     const apply = s.options.apply;
-    s.options.apply = (operation) => {
-      const outcome = apply(operation);
+    s.options.apply = async (operation) => {
+      const outcome = await apply(operation);
       return outcome.ok ? { ...outcome, ref: 'series:Amazon' } : outcome;
     };
     const result = await runReply(s.options);

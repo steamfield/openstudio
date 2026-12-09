@@ -101,8 +101,11 @@ export interface ReplyOptions {
   tools: readonly AssistantTool[];
   /** Reads the present project before each tool call; in candidates mode, the open candidate's. */
   project(): StudioProject;
-  /** Executes one chart operation against the open project, or the open candidate's copy. */
-  apply(call: OperationCall): ApplyOutcome;
+  /**
+   * Executes one chart operation against the open project, or the open candidate's copy. A host
+   * that must fetch something first (a map's boundaries) returns a promise; the loop waits for it.
+   */
+  apply(call: OperationCall): ApplyOutcome | Promise<ApplyOutcome>;
   /** Chart rows switch forwarded to `computeRows`. */
   sendRows: boolean;
   signal: AbortSignal;

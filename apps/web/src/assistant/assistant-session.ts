@@ -46,6 +46,7 @@ import {
   applyAssistantCall,
   applyOperationResult,
   applyWithNotice,
+  loadBoundariesForAssistant,
   runOperations,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
@@ -1083,8 +1084,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         interrupted();
         return deps.commands.getState().history.present;
       },
-      apply(call) {
+      async apply(call) {
         if (interrupted()) return { ok: false, message: 'Stopped.' };
+        const unloaded = await loadBoundariesForAssistant(deps.commands, call);
+        if (unloaded) return unloaded;
+        if (interrupted()) return { ok: false, message: 'Stopped.' };
+        // Apply and record in one synchronous step: anything that checks for an interruption
+        // while the edit renders must already see this reply's project as its own.
         const outcome = applyAssistantCall(deps.commands, call, reply);
         lastProducedProject = deps.commands.getState().history.present;
         return outcome;

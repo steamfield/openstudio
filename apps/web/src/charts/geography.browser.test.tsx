@@ -101,7 +101,9 @@ function chartTitle(studio: Studio, title: string) {
 }
 
 function undoButton(studio: Studio) {
-  return studio.getByRole('button', { name: 'Undo', exact: true });
+  return studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
 }
 
 function openedChartId(): string {
@@ -142,8 +144,8 @@ test('Opening a chart that is not a map requests no geography module', async () 
 
 test('Opening a saved bundled map from the library draws its regions and shows no notice', async () => {
   const studio = await renderStudio({ project: await attachedStates('Rates by state') });
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
-  await expect.element(region(studio, 'Ohio: 3.1')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'Ohio: 3.10')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
   await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
 });
@@ -155,7 +157,7 @@ test('Importing a saved project with a bundled geography attaches its boundaries
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expect.element(chartTitle(studio, 'Imported rates')).toBeVisible();
   await goToStep(studio, 'Visualize');
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
   await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
 });
@@ -175,7 +177,7 @@ test('Importing a saved project with an unknown geography id is refused with its
 test('Autosave of an attached bundled map writes the placeholder topology, not the boundaries', async () => {
   const project = await attachedStates('Rates by state');
   const studio = await renderStudio({ project });
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await renameDocument(studio, 'Renamed rates');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   const { store } = await openStore();
@@ -194,7 +196,7 @@ test('A local file changed outside the editor attaches before it replaces the ma
     project: await attachedStates('Rates by state'),
   });
   if (!studio.local) throw new Error('Expected a local server.');
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   const outside = await attachedStates('Outside rates', [
     { State: 'Texas', Rate: 9 },
@@ -211,8 +213,8 @@ test('A local file changed outside the editor attaches before it replaces the ma
 
   await undoButton(studio).click();
   await expect.element(chartTitle(studio, 'Rates by state')).toBeVisible();
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
-  await expect.element(region(studio, 'California: 5.4')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'California: 5.40')).toBeVisible();
   await expect.element(undoButton(studio)).toBeDisabled();
 });
 
@@ -238,14 +240,14 @@ test('Choosing a choropleth for a table loads the set first and applies as one u
   await request.fill('Map the rates by state');
   await studio.userEvent.keyboard('{Enter}');
 
-  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
   await expect
     .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveAttribute('aria-busy', 'false');
   await undoButton(studio).click();
   await expect.element(preview(studio).getByRole('columnheader', { name: /^State/ })).toBeVisible();
-  await expect.element(region(studio, 'Texas: 4.2')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Texas: 4.20')).not.toBeInTheDocument();
   await expect.element(undoButton(studio)).toBeDisabled();
 });
 
@@ -281,7 +283,13 @@ test('Export image of an unattached map is refused with its sentence and writes 
     .getByRole('group', { name: 'Image', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
-  await expect.element(studio.getByText(EXPORT_REFUSED, { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText(EXPORT_REFUSED, { exact: true }),
+    )
+    .toBeVisible();
   expect(files).toEqual([]);
 });
 

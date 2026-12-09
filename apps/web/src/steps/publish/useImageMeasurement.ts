@@ -1,4 +1,5 @@
 /** Measures the latest image options while retaining the last completed layout. */
+import { ProjectFormatError } from '@openstudio/core/errors';
 import type { ImageOptions } from '@openstudio/core/export-options';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { exportDarkMode } from '@openstudio/core/theme/dark-mode';
@@ -68,6 +69,9 @@ export function useImageMeasurement(
           darkMode,
           fonts: themeFonts,
         }));
+        // A refusal (a map whose boundaries are not attached) leaves the image unmeasured and the
+        // button on: pressing it shows the sentence, so it is not announced twice on open.
+        if (error instanceof ProjectFormatError) return;
         console.error('Image measurement failed.', error);
         dispatch({ type: 'exportFailed', message: 'The image could not be made. Try again.' });
       },

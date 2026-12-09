@@ -4,6 +4,7 @@
  */
 
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { needsGeography } from '@openstudio/core/geography/reference';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartTitle } from '@openstudio/library/chart-record';
@@ -20,6 +21,12 @@ import { installLeaveGuard } from '../app/leave-guard';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
+import {
+  attachOpened,
+  ensureGeography,
+  onBoundaryRetry,
+  onGeographyLoaded,
+} from '../charts/geography';
 import { type AgentChange, onStoreReconnect } from '../charts/library-events';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
@@ -103,6 +110,42 @@ export function onOutsideReload(listener: OutsideReloadListener): () => void {
   return () => {
     outsideReloadListeners.delete(listener);
   };
+}
+
+/**
+ * Attaches a bundled set to the open chart's whole history when it loads, whether Try again, a
+ * press that needed it or another chart loaded it, and answers the canvas's Try again by loading
+ * the set the open map waits for. Attached and unattached save the same text, so the saved
+ * snapshot moves with the attach and autosave writes nothing because of it.
+ */
+function useBoundaryAttach(
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  dispatch: Dispatch<EditorAction>,
+  savedProject: RefObject<StudioProject | null>,
+): void {
+  useEffect(() => {
+    if (!session) return;
+    const stopLoaded = onGeographyLoaded((loaded) => {
+      const before = latestState.current.history.present;
+      dispatch({ type: 'boundariesAttached', loaded });
+      const after = latestState.current.history.present;
+      if (savedProject.current === before) savedProject.current = after;
+      if (loaded.id !== undefined && needsGeography(after) === loaded.id)
+        console.error(`Could not attach the ${loaded.name} boundaries to the open map.`);
+    });
+    const stopRetry = onBoundaryRetry(() => {
+      const id = needsGeography(latestState.current.history.present);
+      if (!id) return;
+      ensureGeography(id).catch((error: unknown) =>
+        console.warn(`Could not load the ${id} boundaries again.`, error),
+      );
+    });
+    return () => {
+      stopLoaded();
+      stopRetry();
+    };
+  }, [session, latestState, dispatch, savedProject]);
 }
 
 function useChartSave(
@@ -202,7 +245,11 @@ function useChartSave(
     if (!session) return;
     return session.followChanges({
       hasUnsavedEdits,
-      reload(project, change) {
+      async reload(outsideProject, change) {
+        // The file holds a bundled map without its boundaries; attach them before it replaces
+        // the open project, so the outside change stays one undo step that draws.
+        const project = await attachOpened(outsideProject);
+        if (currentSession.current !== session) return false;
         const base = latestState.current.history.present;
         const attempt = { session, project, change, completion: Promise.withResolvers<boolean>() };
         pendingReload.current = attempt;
@@ -225,6 +272,7 @@ function useChartSave(
       }),
     [latestState, write, hasUnsavedEdits, dispatch],
   );
+  useBoundaryAttach(session, latestState, dispatch, savedProject);
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
   return { write, hasUnsavedEdits, pendingWrite };
 }

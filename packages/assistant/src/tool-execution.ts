@@ -182,15 +182,15 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
   };
 }
 
-function runOperationTool(
+async function runOperationTool(
   call: OperationCall,
   options: ReplyOptions,
   computed: readonly ComputeResult[],
   changes: ReplyChange[],
-): ToolExecution {
+): Promise<ToolExecution> {
   const figureCheck = checkDraftingCall(call, { project: options.project(), computed });
   if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
-  const outcome = options.apply(call);
+  const outcome = await options.apply(call);
   if (!outcome.ok) return { ok: false, message: outcome.message };
   const change: ReplyChange = {
     operation: call.name,
@@ -208,7 +208,7 @@ function executeChartToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
-): ToolExecution {
+): ToolExecution | Promise<ToolExecution> {
   const candidates = isCandidates(options);
   if (toolCall.name === COMPUTE_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
@@ -284,7 +284,7 @@ export async function executeToolCall(
   }
   const outcome = isFindData(options)
     ? await runHostToolCall(toolCall, options)
-    : executeChartToolCall(toolCall, options, state);
+    : await executeChartToolCall(toolCall, options, state);
   if (key !== undefined && !('stopped' in outcome) && outcome.ok) {
     recordSuccess(state, project, key);
     // Operations return a new project even when nothing changed, so a call that left the

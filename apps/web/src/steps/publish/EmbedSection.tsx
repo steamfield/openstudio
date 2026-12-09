@@ -1,6 +1,7 @@
 /** The portable folder, local preview and paste-in embed code. */
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
@@ -37,7 +38,10 @@ export function EmbedSection(): JSX.Element {
     try {
       return embedDocument(project, { runtime: '', width: state.width });
     } catch (error) {
-      if (error instanceof EmbedRefusedError) return error.message;
+      // A refusal the author can fix (an unpublished column, a map whose boundaries are not
+      // attached) stands in for the embed code until they do.
+      if (error instanceof EmbedRefusedError || error instanceof ProjectFormatError)
+        return error.message;
       throw error;
     }
   }, [project, state.width]);
@@ -77,7 +81,17 @@ export function EmbedSection(): JSX.Element {
       : undefined;
   const refusal =
     standingRefusal ?? (feedback?.project === project ? feedback.download : undefined);
-  const testMessage = feedback?.project === project ? feedback.test : undefined;
+  const testFeedback = feedback?.project === project ? feedback.test : undefined;
+  // The standing refusal is already said once under the buttons; Test locally points at it.
+  const testMessage = testFeedback === refusal ? undefined : testFeedback;
+  const testDescription =
+    state.renderError !== null
+      ? renderId
+      : testMessage
+        ? testMessageId
+        : testFeedback
+          ? refusalId
+          : undefined;
   const measurementError =
     measurement?.chart === chart && measurement.fonts === themeFonts
       ? measurement.error
@@ -119,9 +133,7 @@ export function EmbedSection(): JSX.Element {
         <Button
           variant="text"
           isDisabled={disabled}
-          aria-describedby={
-            state.renderError !== null ? renderId : testMessage ? testMessageId : undefined
-          }
+          aria-describedby={testDescription}
           onPress={() => void run('test')}
         >
           Test locally
@@ -168,9 +180,7 @@ export function EmbedSection(): JSX.Element {
           onChange={setCode}
         />
       </Field>
-      {refusal ? (
-        <p className="type-body text-danger">{refusal}</p>
-      ) : snippets && (code === 'responsive' || height !== undefined) ? (
+      {refusal ? null : snippets && (code === 'responsive' || height !== undefined) ? (
         <CodeBlock title="Embed code" code={snippets[code]} language="xml" />
       ) : (
         !measurementError && <p className="type-caption text-muted">Measuring iframe height…</p>

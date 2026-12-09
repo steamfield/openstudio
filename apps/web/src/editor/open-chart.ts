@@ -6,6 +6,7 @@ import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
+import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
 import type { EditorAction, EditorState } from './state/state';
@@ -54,9 +55,13 @@ export function useOpenChart(
         openLibrary({ message }, true);
         return;
       }
+      // A bundled map's boundaries load before the chart shows, so the canvas never draws the
+      // saved placeholder; a load that ends after the author left this chart is dropped here.
+      const project = await attachOpened(opened.project);
+      if (!isCurrent()) return;
       dispatch({
         type: 'chartOpened',
-        project: opened.project,
+        project,
         revision: opened.revision,
         unavailableReason,
         assistant: opened.assistant ?? null,
