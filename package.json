@@ -83,7 +83,7 @@
     "use-stick-to-bottom": "1.1.6",
     "read-excel-file": "9.3.17",
     "world-atlas": "2.0.2",
-    "@biomejs/biome": "2.4.4",
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-dsv": "3.0.7",
