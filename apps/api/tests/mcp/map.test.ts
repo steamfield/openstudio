@@ -557,6 +557,21 @@ test('the chart routes return the stripped text of a bundled map unchanged and w
   }
 });
 
+test('the PUT route stores a map an earlier build sent at version 2 at version 3, and nothing else changes', async () => {
+  const stripped = serializeProject(await attachedChoropleth(FULL_CSV));
+  const earlier = stripped.replace('"version":3', '"version":2');
+  expect(earlier).not.toBe(stripped);
+  const { app } = testApp();
+  const put = await app.request('/_studio/v1/charts/chart-1', {
+    method: 'PUT',
+    headers: { 'If-None-Match': '*', 'Content-Type': 'application/json' },
+    body: earlier,
+  });
+  expect(put.status).toBe(200);
+  const read = await app.request('/_studio/v1/charts/chart-1');
+  expect((await read.json()).body).toBe(stripped);
+});
+
 test('deriveMeta over a saved bundled map gives its type label and title without loading boundaries', () => {
   const project = placeholderChoropleth();
   const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
