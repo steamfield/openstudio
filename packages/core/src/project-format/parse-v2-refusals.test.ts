@@ -67,6 +67,16 @@ describe('project format: version 2 field refusals', () => {
     expect(() => parseEnvelope(value)).toThrowError(new ProjectFormatError(RECIPE));
   });
 
+  it('refuses a spec carrying CSS in a color, in OpenChart’s words', () => {
+    const file = savedFile();
+    const spec = file.spec as Record<string, unknown>;
+    const value = { ...file, spec: { ...spec, theme: { colors: { background: 'red;x:url(a)' } } } };
+    expect(() => parseEnvelope(value)).toThrowError(ProjectFormatError);
+    expect(refusalOf(value)).toBe(
+      'theme.colors.background "red;x:url(a)" is not allowed: colors may not contain CSS declarations or resource references.',
+    );
+  });
+
   it('names an unknown kind saved by this build', () => {
     const value = withFields({ recipe: [{ ...summarizeStep, kind: 'pivot' }] });
     expect(() => parseEnvelope(value)).toThrowError(ProjectFormatError);
