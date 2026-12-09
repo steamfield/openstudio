@@ -2,6 +2,11 @@
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
+import {
+  pastedTable,
+  STATE_VISITS,
+  symbolMapOf,
+} from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { describe, expect, it } from 'vitest';
 import { changeSection } from './change-section';
 
@@ -102,6 +107,7 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'map.assignRegion': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.ignorePlace': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.setColorScale': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setSymbols': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'tableColumn.setAlign': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'tableColumn.setWidth': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'table.setSort': { route: { name: 'visualize', tab: 'refine' }, section: 'table' },
@@ -157,6 +163,24 @@ describe('assistant operation destinations', () => {
       { route: refine, section: 'color' },
       { route: refine, section: 'color' },
       { route: refine, section: 'color' },
+    ]);
+  });
+  it('lands each map operation on a symbol map placed on regions on the section that holds its control', () => {
+    const operations = [
+      'map.setGeography',
+      'map.setMatchColumns',
+      'map.assignRegion',
+      'map.ignorePlace',
+      'map.setSymbols',
+    ] as const;
+    const spec = symbolMapOf(pastedTable(STATE_VISITS)).spec;
+    const refine = { name: 'visualize', tab: 'refine' } as const;
+    expect(operations.map((name) => changeSection(name, spec))).toEqual([
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'symbols' },
     ]);
   });
   it('keeps a legacy map, keyed on its own ids, on its one map section', () => {

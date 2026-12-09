@@ -2,16 +2,48 @@
 
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
-import type { OperationName } from '@openstudio/core/operations/types';
+import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
 import { type JSX, useState } from 'react';
-import { runOperationWithBoundaries } from '../../../../editor/commands/run-operation';
+import type { CommandDeps } from '../../../../editor/commands/commands';
+import {
+  type BoundaryRun,
+  runOperationWithBoundaries,
+} from '../../../../editor/commands/run-operation';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Button, Field, Section, Select, type SelectOption } from '../../../../ui';
 import { fromOption, toOption, withNone } from '../../../field-options';
 import { GeographyPicker } from '../../chart-type/GeographyPicker';
 import { type MapPress, useMapPress } from './match/use-map-press';
+
+/**
+ * Applies a set chosen from Change: `map.setGeography`, with `map.setMatchColumns` in the same undo
+ * step when the author picked a place column in the dialog. Choosing the set the map already draws
+ * only rematches, and is dropped when the columns are the same too.
+ */
+function changeSet(
+  deps: CommandDeps,
+  id: BundledGeographyId,
+  columns: string[] | undefined,
+  signal: AbortSignal | undefined,
+): Promise<BoundaryRun> {
+  const present = deps.getState().history.present.geography;
+  const rematch: OperationCall[] = columns
+    ? [{ name: 'map.setMatchColumns', input: { columns } }]
+    : [];
+  const current = present?.source.kind === 'bundled' ? present.source.id : undefined;
+  if (current !== id)
+    return runOperationWithBoundaries(
+      deps,
+      { name: 'map.setGeography', input: { id } },
+      { signal, alsoApply: rematch },
+    );
+  const [call] = rematch;
+  if (!call || present?.match?.columns?.join('\n') === columns?.join('\n'))
+    return Promise.resolve({ status: 'dropped' });
+  return runOperationWithBoundaries(deps, call, { signal });
+}
 
 /** Props for {@link GeographySection}. */
 export interface GeographySectionProps {
@@ -135,9 +167,7 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
           onClose={() => setPicking(false)}
           project={project}
           current={set.id}
-          onChosen={(id) =>
-            runOperationWithBoundaries(commandDeps, { name: 'map.setGeography', input: { id } })
-          }
+          onChosen={(id, columns, signal) => changeSet(commandDeps, id, columns, signal)}
         />
       )}
     </Section>

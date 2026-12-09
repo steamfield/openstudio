@@ -62,6 +62,41 @@ test('Redo matches a place again after Undo, and the report follows each step', 
   await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
 });
 
+test('Change to a set with the place column chosen in the picker is one undo step for both', async () => {
+  // FIPS matches US counties, and no column matches US states well, so the picker asks for the
+  // place column. The world boundaries stay unloaded for the file's last case.
+  const table = [
+    'FIPS,Where,Rate',
+    '48201,Alabama,4.2',
+    '39049,Atlantis,3.1',
+    '17031,Narnia,5.4',
+    '48113,Mordor,4.6',
+    '53033,Gondor,2.9',
+  ].join('\n');
+  const studio = await renderStudio({ project: await countiesMap(table, ['FIPS']) });
+  const refine = inspector(studio);
+  await expect.element(refine.getByRole('button', { name: 'FIPS County' })).toBeVisible();
+  await button(studio, 'Change').click();
+  const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+  await picker.getByRole('option', { name: /^US states/ }).click();
+  await picker.getByRole('button', { name: /Places are in/ }).click();
+  await studio
+    .getByRole('listbox', { name: /Places are in/ })
+    .getByRole('option', { name: 'Where', exact: true })
+    .click();
+  await picker.getByRole('button', { name: 'Use US states', exact: true }).click();
+  await expect.element(picker).not.toBeInTheDocument();
+  await expectUndo(studio, 'Change the map to US states');
+  await expect.element(refine.getByRole('button', { name: 'Where Places' })).toBeVisible();
+  await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+
+  await button(studio, 'Undo').click();
+
+  await expect.element(refine.getByRole('button', { name: 'FIPS County' })).toBeVisible();
+  await expect.element(refine.getByRole('button', { name: /Places$/ })).not.toBeInTheDocument();
+  await expect.element(button(studio, 'Undo')).toBeDisabled();
+});
+
 test('A local file changed outside the editor rematches its places in the report', async () => {
   const project = await statesMap(TABLES.unmatched);
   const studio = await renderStudio({ store: 'local', project });
@@ -99,7 +134,8 @@ test('The caption under Sum and Average names the one place that is not colored'
 });
 
 test('The caption under Sum and Average speaks of several places when several have two rows', async () => {
-  const table = 'State,Rate\nTexas,4.1\nTexas,4.3\nOhio,3.1\nOhio,3.3\nCalifornia,5.4\nGeorgia,3.5\nFlorida,3\nNarnia,2';
+  const table =
+    'State,Rate\nTexas,4.1\nTexas,4.3\nOhio,3.1\nOhio,3.3\nCalifornia,5.4\nGeorgia,3.5\nFlorida,3\nNarnia,2';
   const studio = await renderStudio({ project: await statesMap(table) });
   const refine = inspector(studio);
   await expect.element(refine.getByText('2 rows for Texas', { exact: true })).toBeVisible();
