@@ -92,6 +92,7 @@ const mapColor = {
   section: 'color',
   operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
 } as const;
+const symbols = { section: 'symbols', operations: ['map.setSymbols'] } as const;
 const legend = { section: 'legend', operations: LEGEND } as const;
 
 const labels: RoleDef = {
@@ -331,11 +332,22 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     smallMultiples: false,
     refine: [geography, match, mapColor],
   },
+  {
+    id: 'symbolMap',
+    name: 'Symbol map',
+    plural: 'Symbol maps',
+    group: 'Tables and maps',
+    roles: [],
+    channels: {},
+    smallMultiples: false,
+    // Match applies only while symbols stand on regions; the interface hides it otherwise.
+    refine: [geography, match, symbols],
+  },
 ];
 
 /**
- * The seven gallery groups in display order, with each tile listed once. Choropleth map has no
- * tile until its geography picker exists.
+ * The seven gallery groups in display order, with each tile listed once. Choropleth map and
+ * Symbol map have no tile until their interface exists.
  */
 export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   {

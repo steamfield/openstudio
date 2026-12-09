@@ -46,6 +46,7 @@ const EXPECTED_REFINE_OPERATIONS = [
   'map.setMeasure',
   'map.setPalette',
   'map.setPlaceIdentifier',
+  'map.setSymbols',
   'map.setZoom',
   'mark.setSmallMultiples',
   'mark.setStack',
@@ -53,7 +54,7 @@ const EXPECTED_REFINE_OPERATIONS = [
 ] as const;
 
 describe('refine tool specs', () => {
-  it('exposes the exact allowlist of 47 refine operations', () => {
+  it('exposes the exact allowlist of 48 refine operations', () => {
     expect(Object.keys(REFINE_GROUP).sort()).toEqual([...EXPECTED_REFINE_OPERATIONS]);
   });
 

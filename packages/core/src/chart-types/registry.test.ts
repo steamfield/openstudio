@@ -18,10 +18,10 @@ const groups: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
 ];
 
 describe('gallery registry', () => {
-  it('lists 20 unique types, each with a tile in the seven ordered groups exactly once', () => {
+  it('lists 21 unique types, the 20 with tiles in the seven ordered groups exactly once each', () => {
     const ids = CHART_TYPES.map((def) => def.id);
-    expect(ids).toEqual(groups.flatMap((group) => group.types));
-    expect(new Set(ids).size).toBe(20);
+    expect(ids).toEqual([...groups.flatMap((group) => group.types), 'symbolMap']);
+    expect(new Set(ids).size).toBe(21);
     expect(GALLERY_GROUPS).toEqual(groups);
   });
 
@@ -41,6 +41,20 @@ describe('gallery registry', () => {
       'table',
       'choropleth',
     ]);
+  });
+
+  it('has Symbol map in Tables and maps with no roles, its map Refine sections and no tile', () => {
+    expect(chartTypeDef('symbolMap')).toMatchObject({
+      id: 'symbolMap',
+      name: 'Symbol map',
+      plural: 'Symbol maps',
+      group: 'Tables and maps',
+      roles: [],
+      channels: {},
+      smallMultiples: false,
+      refine: expectedRefine.symbolMap,
+    });
+    expect(GALLERY_GROUPS.flatMap((group) => group.types)).not.toContain('symbolMap');
   });
 
   it('has no gallery definition for map or custom charts', () => {
@@ -238,6 +252,11 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
     { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
     { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
+  ],
+  symbolMap: [
+    { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+    { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+    { section: 'symbols', operations: ['map.setSymbols'] },
   ],
 };
 

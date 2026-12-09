@@ -73,6 +73,7 @@ describe('chart type', () => {
       table: 'Table',
       map: 'Map',
       choropleth: 'Choropleth map',
+      symbolMap: 'Symbol map',
       custom: 'Custom chart',
     });
   });

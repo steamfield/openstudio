@@ -180,6 +180,30 @@ const places: EmbedDocument['spec'] = {
   },
 };
 
+test('draws a symbol on each region of an embedded symbol map', async () => {
+  // The shape `embedDocument` gives a symbol map placed on regions: rows only on the points.
+  const symbols: EmbedDocument['spec'] = {
+    ...places,
+    data: [],
+    encoding: {},
+    points: {
+      data: [
+        { 'Region id': 'A', Visits: 120 },
+        { 'Region id': 'B', Visits: 80 },
+      ],
+      feature: { field: 'Region id', type: 'nominal' },
+      size: { field: 'Visits', type: 'quantitative' },
+      opacity: 0.85,
+    },
+  };
+  const { fallback } = inline(symbols);
+  await boot();
+  expect(fallback.isConnected).toBe(false);
+  await expect
+    .element(page.getByLabelText('Map showing 2 regions with 2 point markers', { exact: true }))
+    .toBeInTheDocument();
+});
+
 test('draws every map feature with its observation label', async () => {
   const { host, fallback } = inline(places);
   const messages = heights();
