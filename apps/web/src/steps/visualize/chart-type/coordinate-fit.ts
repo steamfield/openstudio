@@ -7,6 +7,7 @@
 import type { SymbolColumn } from '@openstudio/core/chart-types/symbol-map';
 import { type Coordinates, numericCoordinates } from '@openstudio/core/chart-types/symbol-map';
 import type { FieldTypes } from '@openstudio/core/geography/data-checks';
+import { coordinateGuess } from '@openstudio/core/geography/data-checks/coordinate-checks';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 
@@ -65,6 +66,24 @@ export function tableCoordinates(fields: FieldTypes): Coordinates | undefined {
     numeric: type === 'number',
   }));
   return numericCoordinates(columns);
+}
+
+/**
+ * Whether the picker asks which columns hold the coordinates, and what it offers: it asks when the
+ * table has two number columns or more and their names give no latitude and longitude, or give
+ * two of either ("Lat" and "Latitude"). `guess` is the pair the names give, if any, which the
+ * selects start from when the names are ambiguous.
+ */
+export function coordinateQuestion(fields: FieldTypes): {
+  ask: boolean;
+  columns: string[];
+  guess: Coordinates | undefined;
+} {
+  const columns = Object.entries(fields)
+    .filter(([, type]) => type === 'number')
+    .map(([field]) => field);
+  const { pair, ambiguous } = coordinateGuess(columns);
+  return { ask: columns.length >= 2 && (!pair || ambiguous), columns, guess: pair };
 }
 
 /** How `rows` placed by `coordinates` fit each of `ids`, in the order given. */

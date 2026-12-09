@@ -79,9 +79,8 @@ test('A coordinates map reads By coordinates, names its Lat and Lon columns, and
         .getByRole('radio', { name: 'Coordinates', exact: true }),
     )
     .toBeChecked();
-  await expect.element(symbolsBody(studio).getByText('Latitude', { exact: true })).toBeVisible();
-  await expect.element(symbolsBody(studio).getByText('Lat', { exact: true })).toBeVisible();
-  await expect.element(symbolsBody(studio).getByText('Lon', { exact: true })).toBeVisible();
+  await expect.element(selectNamed(studio, 'Latitude')).toHaveTextContent('Lat');
+  await expect.element(selectNamed(studio, 'Longitude')).toHaveTextContent('Lon');
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('Visits');
   await expectValue(studio, 'Smallest radius', '3');
   await expectValue(studio, 'Largest radius', '20');
@@ -106,7 +105,7 @@ test('Region centers places symbols on regions, hides the coordinate columns, an
   ]);
 
   await undo(studio).click();
-  await expect.element(symbolsBody(studio).getByText('Lat', { exact: true })).toBeVisible();
+  await expect.element(selectNamed(studio, 'Latitude')).toHaveTextContent('Lat');
   await expect
     .element(
       studio

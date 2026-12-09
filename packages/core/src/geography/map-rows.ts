@@ -11,13 +11,13 @@ import type { RecipeStep } from '../recipe/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { readColorScale } from './color-scale';
 import {
-  hasRegion,
   isUnattached,
   namesEveryRow,
   pointKeyOnlyLabels,
   pointsOnRegions,
   pointsShareMapRows,
   regionKeyMatch,
+  standingRows,
 } from './predicates';
 import { withRegionKeys } from './prepare';
 import { roundedRangeSettings, rowScaleSettings } from './scale-rows';
@@ -52,14 +52,16 @@ function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
 /**
  * `points` drawing `rows`, without a key that only labels points once its column no longer names
  * every row (a cell edit repeated a name, or the column was hidden or deleted). Labels then fall
- * back to the point's position, and the column is free to change. Points on regions draw only the
- * rows that matched one: the others have nowhere to stand, and OpenChart would still size and
- * color the rest by their values. While the boundaries are not attached no row has a region yet,
- * and the points keep every row, as the map's colors do (`coloredRows`).
+ * back to the point's position, and the column is free to change. Points draw only the rows they
+ * can stand on (`standingRows`): on regions the rows that matched one, by coordinates the rows
+ * whose coordinates are on the map, and none while they look swapped. The others have nowhere to
+ * stand, and OpenChart would pile them at the poles or still size and color the rest by their
+ * values. While the boundaries are not attached no row has a region yet, and points on regions
+ * keep every row, as the map's colors do (`coloredRows`).
  */
 function pointsOnRows(map: GeoMapSpec, points: GeoMapPointsLayer, rows: DataRow[]) {
-  const placed = pointsOnRegions(map) && !isUnattached(map.geo.features);
-  const drawn = placed ? rows.filter(hasRegion) : rows;
+  const unplaced = pointsOnRegions(map) && isUnattached(map.geo.features);
+  const drawn = unplaced ? rows : standingRows({ ...map, points }, rows);
   const label = points.key?.field;
   if (label === undefined || !pointKeyOnlyLabels(map) || namesEveryRow(drawn, label))
     return { ...points, data: drawn };

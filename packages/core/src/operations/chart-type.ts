@@ -7,6 +7,7 @@ import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-t
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
+import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
 import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '../geography/types';
@@ -21,7 +22,9 @@ import {
   readObject,
   readOneOf,
   readOptional,
+  readString,
 } from './define';
+import { checkedCoordinates } from './map-coordinates';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const ROLE_IDS: readonly RoleId[] = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'];
@@ -33,6 +36,33 @@ interface ChooseRequest {
   assignment?: ColumnAssignment;
   /** The bundled set a map type is drawn on; ignored for any other type. */
   geography?: BundledGeographyId;
+  /**
+   * The latitude and longitude columns a symbol map is placed by, for a table whose columns are
+   * not named for them or name two pairs; ignored for any other type.
+   */
+  coordinates?: Coordinates;
+}
+
+function readCoordinates(input: unknown): Coordinates {
+  return {
+    latitude: readString(input, ['coordinates', 'latitude']),
+    longitude: readString(input, ['coordinates', 'longitude']),
+  };
+}
+
+/**
+ * The symbol map type built on `coordinates`, checked against the table: it fits whatever names
+ * the columns have, and its build places the symbols by them.
+ * @throws {OperationRefusedError} When a column is missing, read as text, or given for both.
+ */
+function placedOn(def: ChartTypeDef, project: StudioProject, coordinates: Coordinates) {
+  const chosen = checkedCoordinates(symbolColumns(columnInputSpec(project)), coordinates);
+  return {
+    ...def,
+    fits: () => undefined,
+    build: (spec, assignment, built) =>
+      def.build(spec, assignment, { ...built, coordinates: chosen }),
+  } satisfies ChartTypeDef;
 }
 
 function readColumnAssignment(input: unknown): ColumnAssignment {
@@ -98,11 +128,18 @@ function choose(
   const isMap = MAP_TYPE_IDS.includes(request.type);
   const asked = isMap
     ? { ...request, assignment: undefined }
-    : { ...request, geography: undefined };
-  if (asked.assignment === undefined && alreadyChosen(project, asked)) return project;
+    : { ...request, geography: undefined, coordinates: undefined };
+  const rebuilds = asked.assignment !== undefined || asked.coordinates !== undefined;
+  if (!rebuilds && alreadyChosen(project, asked)) return project;
   if (isMap)
     return buildMap(project, request.type, context, asked.geography, (named) =>
-      build(named, def, context),
+      build(
+        named,
+        request.type === 'symbolMap' && asked.coordinates
+          ? placedOn(def, named, asked.coordinates)
+          : def,
+        context,
+      ),
     );
   return build(withoutMatchedRegions(project), def, context, asked.assignment);
 }
@@ -142,6 +179,7 @@ export const chartTypeOperations = [
       type: readOneOf(input, 'type', TYPE_IDS),
       assignment: readOptional(input, 'assignment', readColumnAssignment),
       geography: readOptional(input, 'geography', readGeographyId),
+      coordinates: readOptional(input, 'coordinates', readCoordinates),
     }),
     label: ({ type }) =>
       `Change chart type to ${chartTypeDef(type)?.name ?? CHART_TYPE_LABELS[type]}`,

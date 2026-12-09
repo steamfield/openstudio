@@ -363,7 +363,7 @@ describe('mapDataChecks', () => {
           code: 'no-coordinates',
           severity: 'blocks',
           message:
-            'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.',
+            'A symbol map needs two number columns to read as latitude and longitude, or a column of places.',
           columns: [],
           fixes: [{ kind: 'choose-columns' }],
         },
@@ -414,7 +414,7 @@ describe('mapDataChecks', () => {
           code: 'coordinates-swapped',
           severity: 'blocks',
           message:
-            'Latitude and Longitude look swapped: 3 of 4 rows have a Latitude beyond ±90. Swap the two columns.',
+            'Latitude and Longitude look swapped: 3 of 4 rows have a Latitude beyond ±90. Swap them to place the symbols.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'swap-coordinates' }],
         },

@@ -12,7 +12,7 @@ import { cityTable } from '../refine/map/fixtures/symbol-map-project';
 
 const PICKER_NAME = 'Choose a map for the symbols';
 const NO_COORDINATES =
-  'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.';
+  'A symbol map needs two number columns to read as latitude and longitude, or a column of places.';
 const STATE_VISITS = ['State,Visits', 'Texas,120', 'Ohio,80', 'Kentucky,45', 'Oregon,30'].join(
   '\n',
 );
@@ -35,9 +35,9 @@ async function openPickerFor(studio: Studio, csv: string) {
   await expect.element(picker(studio)).toBeVisible();
 }
 
-test('The Symbol map tile is dimmed with core’s sentence for a table of numbers only', async () => {
+test('The Symbol map tile is dimmed with core’s sentence for a table of one number column', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, ['Rate,Share', '4.2,10', '3.1,12'].join('\n'));
+  await importData(studio, ['Rate', '4.2', '3.1'].join('\n'));
   await goToTab(studio, 'Chart type');
   await expect.element(tile(studio)).toHaveAttribute('aria-disabled', 'true');
   await expect.element(tile(studio)).toHaveAccessibleDescription(NO_COORDINATES);
@@ -132,4 +132,55 @@ test('A choropleth matched on City becomes a coordinates symbol map in one step 
 
   await undo(studio).click();
   await expect.element(undo(studio)).toBeDisabled();
+});
+
+/** Opens the picker's select labelled `label` and picks `option`. */
+async function chooseColumn(studio: Studio, label: string, option: string) {
+  await picker(studio)
+    .getByRole('button', { name: new RegExp(`^(.*\\s)?${label}$`) })
+    .click();
+  const list = studio.getByRole('listbox', { name: label });
+  await list.getByRole('option', { name: option, exact: true }).click();
+  await expect.element(list).not.toBeInTheDocument();
+}
+
+test('A table of Y and X asks for the coordinate columns, then counts the rows inside and places by them', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openPickerFor(studio, cityTable({ noState: true }).replace('Lat,Lon', 'Y,X'));
+  const use = picker(studio).getByRole('button', { name: /^Use / });
+  await expect
+    .element(picker(studio).getByText('Choose the coordinate columns first.'))
+    .toBeVisible();
+  await expect.element(use).toBeDisabled();
+
+  await chooseColumn(studio, 'Latitude', 'Y');
+  await expect.element(use).toBeDisabled();
+  await chooseColumn(studio, 'Longitude', 'X');
+  await expect
+    .poll(() =>
+      setRows(studio)
+        .elements()
+        .map((row) => row.textContent),
+    )
+    .toEqual([
+      'World countriesAll 30 rows insideCountry names or codes. Source: Natural Earth',
+      'US statesAll 30 rows insideState names, postal codes or Census codes. Source: US Census Bureau',
+      'US countiesAll 30 rows insideCensus codes, or county and state names. Source: US Census Bureau',
+      'Europe countriesNo rows insideCountry names or codes. Source: Natural Earth',
+    ]);
+  await expect
+    .element(picker(studio).getByText('Choose the coordinate columns first.'))
+    .not.toBeInTheDocument();
+
+  await picker(studio).getByRole('button', { name: 'Use US states', exact: true }).click();
+  await expect.element(picker(studio)).not.toBeInTheDocument();
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Change chart type to Symbol map');
+  await goToTab(studio, 'Refine');
+  const panel = studio.getByRole('tabpanel');
+  await expect
+    .element(panel.getByRole('button', { name: /^(.*\s)?Latitude$/ }))
+    .toHaveTextContent('Y');
+  await expect
+    .element(panel.getByRole('button', { name: /^(.*\s)?Longitude$/ }))
+    .toHaveTextContent('X');
 });

@@ -13,12 +13,16 @@ import { OperationInputError } from './types';
 
 /**
  * What a control sends to `map.setSymbols`. Every field is optional and one call is one undo
- * step, labelled by the first field present in this order: place, sizeField, radius, color,
- * opacity, shape.
+ * step, labelled by the first field present in this order: place, latitude and longitude, sizeField,
+ * radius, color, opacity, shape.
  */
 export interface SetSymbolsInput {
   /** Place symbols by the latitude and longitude columns, or at the centers of matched regions. */
   place?: 'coordinates' | 'regions';
+  /** The number column that holds each row's latitude; places symbols by coordinates. */
+  latitude?: string;
+  /** The number column that holds each row's longitude; places symbols by coordinates. */
+  longitude?: string;
   /** The symbol shape for every point. */
   shape?: GeoMapPointShape;
   /** The numeric column that sizes symbols, or null for one size. */
@@ -52,7 +56,16 @@ const MAX_RADIUS = 60;
 const MIN_OPACITY = 0.05;
 const MAX_OPACITY = 1;
 /** The settings a `map.setSymbols` call can change, in label order; a call names at least one. */
-export const SYMBOL_FIELDS = ['place', 'sizeField', 'radius', 'color', 'opacity', 'shape'] as const;
+export const SYMBOL_FIELDS = [
+  'place',
+  'latitude',
+  'longitude',
+  'sizeField',
+  'radius',
+  'color',
+  'opacity',
+  'shape',
+] as const;
 /** How much of a received value a refusal echoes. */
 const ECHOED_LENGTH = 40;
 
@@ -116,6 +129,8 @@ export function readSymbolsInput(input: unknown): SetSymbolsInput {
     place: readOptional(input, 'place', (value, path) =>
       readOneOf(value, path, ['coordinates', 'regions']),
     ),
+    latitude: readOptional(input, 'latitude', readString),
+    longitude: readOptional(input, 'longitude', readString),
     sizeField: readOptional(input, 'sizeField', (value, path) =>
       readNullable(value, path, readString),
     ),

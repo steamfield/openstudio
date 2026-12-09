@@ -95,7 +95,7 @@ test('Coordinates off the map name their rows and the ranges', async () => {
 test('Swapped coordinates block the map and say to swap the columns', async () => {
   const studio = await openTable({ swapped: EVERY_ROW });
   await expectNotices(studio, [
-    'Lat and Lon look swapped: 17 of 30 rows have a Lat beyond ±90.Swap the two columns.Go to Data',
+    'Lat and Lon look swapped: 17 of 30 rows have a Lat beyond ±90.Swap them to place the symbols.Swap latitude and longitude',
   ]);
   await expectHead(studio, 'SymbolsNot placed');
 });

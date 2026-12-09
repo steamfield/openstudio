@@ -98,6 +98,11 @@ export interface MapDataCheckInput {
   measure?: string;
   /** The diverging midpoint, for `midpoint-outside-data`; that check runs only when it is set. */
   midpoint?: number;
+  /**
+   * The columns a symbol map places its symbols by, read from the map. Without them (before a
+   * map is built) a symbol map's checks find the columns by name.
+   */
+  coordinates?: { latitude: string; longitude: string };
 }
 
 /** What every check reads, worked out once from the input. For the modules in `data-checks/`. */
@@ -122,7 +127,8 @@ function checkContext(input: MapDataCheckInput): CheckContext {
   const placeColumns =
     input.match?.columns ??
     (geography ? suggestMatchColumns(input.rows, columns, geography.index) : []);
-  const coordinates = input.kind === 'symbolMap' ? coordinateColumns(columns) : undefined;
+  const coordinates =
+    input.kind === 'symbolMap' ? (input.coordinates ?? coordinateColumns(columns)) : undefined;
   const placedByCoordinates = coordinates !== undefined && input.match === undefined;
   return {
     input,

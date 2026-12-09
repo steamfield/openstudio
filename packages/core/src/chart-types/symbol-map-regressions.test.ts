@@ -63,7 +63,10 @@ describe('the other map operations on a symbol map', () => {
 
 describe('map.setSymbols inputs', () => {
   it.each([
-    [{}, 'Set at least one of “place”, “sizeField”, “radius”, “color”, “opacity”, “shape”.'],
+    [
+      {},
+      'Set at least one of “place”, “latitude”, “longitude”, “sizeField”, “radius”, “color”, “opacity”, “shape”.',
+    ],
     [
       { radius: [20, 3] },
       '“radius” must be [min, max] in px, each from 1 to 60 with min below max; received [20,3].',

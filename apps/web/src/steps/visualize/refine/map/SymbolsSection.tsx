@@ -43,8 +43,8 @@ export function SymbolsSection({ project }: SymbolsSectionProps): JSX.Element {
   );
   return (
     <Section title="Symbols" meta={symbolsSummary(reading, !blocked)}>
-      <SymbolPlaceFields reading={reading} mapPress={mapPress} />
-      <SymbolChecks issues={issues} />
+      <SymbolPlaceFields map={map} reading={reading} mapPress={mapPress} />
+      <SymbolChecks issues={issues} reading={reading} mapPress={mapPress} />
       <SymbolSizeFields map={map} reading={reading} mapPress={mapPress} />
       <SymbolColorFields map={map} reading={reading} mapPress={mapPress} />
       <SymbolStyleFields reading={reading} mapPress={mapPress} />

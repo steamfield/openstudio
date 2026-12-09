@@ -145,7 +145,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'map.assignRegion': [undefined, undefined],
   'map.ignorePlace': [undefined, undefined],
   'map.setColorScale': [undefined, undefined, undefined],
-  'map.setSymbols': [undefined, undefined, undefined, undefined],
+  'map.setSymbols': [undefined, undefined, undefined, undefined, undefined],
   'map.setTooltip': [undefined, undefined],
   'map.setKeys': [undefined, undefined, undefined],
   'tableColumn.setAlign': [REF.column_Rate, REF.column_Rate],

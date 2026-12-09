@@ -15,6 +15,7 @@ import { matchRegions } from '@openstudio/core/geography/match';
 import { withNearMatches } from '@openstudio/core/geography/near-matches';
 import { regionKeyMatch } from '@openstudio/core/geography/predicates';
 import type { FeatureIndex, LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
+import { coordinatesOf } from '@openstudio/core/operations/map-coordinates';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 
@@ -100,6 +101,7 @@ function readMapData(
     match,
     measure: measureOf(map),
     midpoint: midpointOf(map),
+    coordinates: coordinatesOf(map),
   });
   const matched = index && match ? matchRegions(map.data, match, index).report : undefined;
   const report =

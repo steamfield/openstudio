@@ -43,7 +43,7 @@ import { profileColumns } from './assign';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 
 const NO_COORDINATES =
-  'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.';
+  'A symbol map needs two number columns to read as latitude and longitude, or a column of places.';
 const BAR = { type: 'bar' };
 /** OpenChart refuses a map whose rows have no `encoding.key`, so a symbol map keys them on their row id. */
 const ROW_KEY = { key: { field: '_rowId', type: 'nominal' } };
@@ -72,7 +72,7 @@ describe('Symbol map in the registry', () => {
     ]);
   });
 
-  it('fits a table with coordinates or with places, and refuses one with neither', () => {
+  it('fits a table with two number columns or with places, and refuses one with neither', () => {
     const def = chartTypeDef(SYMBOL_MAP);
     if (!def) throw new Error('Symbol map is not registered');
     const fits = (rows: DataRow[]) => def.fits(profileColumns(columnInputSpec(pastedTable(rows))));
@@ -80,10 +80,11 @@ describe('Symbol map in the registry', () => {
     expect(fits(STATE_VISITS)).toBeUndefined();
     expect(
       fits([
-        { Visits: 120, Share: 0.4 },
-        { Visits: 80, Share: 0.3 },
+        { Y: 41.9, X: -87.6 },
+        { Y: 40.7, X: -74 },
       ]),
-    ).toBe(NO_COORDINATES);
+    ).toBeUndefined();
+    expect(fits([{ Visits: 120 }, { Visits: 80 }])).toBe(NO_COORDINATES);
   });
 });
 
@@ -506,7 +507,7 @@ describe('map.setSymbols', () => {
         ok: false,
         reason: 'refused',
         message:
-          'This table has no Latitude and Longitude columns (or Lat and Lon). Add them in Data to place symbols by coordinates.',
+          'This table has no columns named Latitude and Longitude (or Lat and Lon). Choose the two number columns that hold them to place symbols by coordinates.',
       });
     });
   });

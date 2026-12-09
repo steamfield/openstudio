@@ -218,7 +218,7 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
         project={project}
         type={type}
         current={set.id}
-        onChosen={(id, columns, signal) => changeSet(commandDeps, id, columns, signal)}
+        onChosen={(id, { columns }, signal) => changeSet(commandDeps, id, columns, signal)}
         onUpload={() => setDialog('upload')}
       />
       <UploadBoundaries

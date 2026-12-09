@@ -7,6 +7,7 @@
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { mapOf, type SupportedSpec } from '../spec-kind';
+import { placedRows } from './data-checks/coordinate-checks';
 import {
   type GeographyMatch,
   type GeographyRef,
@@ -85,10 +86,23 @@ function sameRows(pointRows: readonly DataRow[], rows: readonly DataRow[]): bool
 }
 
 /**
+ * The map's rows its points can stand on: those that matched a region for points on regions, those
+ * with both coordinates on the map for points by coordinates (none while the coordinates look
+ * swapped), every row otherwise.
+ */
+export function standingRows(map: GeoMapSpec, rows: DataRow[]): DataRow[] {
+  if (pointsOnRegions(map)) return rows.filter(hasRegion);
+  const latitude = map.points?.latitude?.field;
+  const longitude = map.points?.longitude?.field;
+  return latitude && longitude ? placedRows(rows, { latitude, longitude }) : rows;
+}
+
+/**
  * True when a symbol map's points draw the map's own rows, so preparing writes the same rows to
  * both and saving writes them once: every point row equals the map row at its position,
- * `Region id` aside, or every map row that matched a region (prepare leaves the others off points
- * on regions, which have nowhere to stand them and must not size or color the rest).
+ * `Region id` aside, or every map row its points can stand on (prepare leaves the others off:
+ * a row with no region or with coordinates off the map has nowhere to stand, and must not size or
+ * color the rest).
  * An empty points layer beside map rows is the saved form of shared rows only
  * when the project names a `geography`: only OpenStudio's map builds write one, and it survives
  * saving and parsing, while the spec cannot carry a marker OpenChart would accept and `chartType`
@@ -103,7 +117,11 @@ export function pointsShareMapRows(spec: SupportedSpec, geography?: GeographyRef
   if (pointRows === data) return true;
   if (pointRows.length === 0) return data.length === 0 || geography !== undefined;
   // Matched rows alone also while an edit has just moved the points off regions, before prepare.
-  return sameRows(pointRows, data) || sameRows(pointRows, data.filter(hasRegion));
+  return (
+    sameRows(pointRows, data) ||
+    sameRows(pointRows, data.filter(hasRegion)) ||
+    sameRows(pointRows, standingRows(map, data))
+  );
 }
 
 /**
