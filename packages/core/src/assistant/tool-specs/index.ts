@@ -15,6 +15,7 @@ import { linesToolSpecs } from './lines';
 import { mapToolSpecs } from './map';
 import { mapMatchToolSpecs } from './map-match';
 import { mapScaleToolSpecs } from './map-scale';
+import { mapSymbolsToolSpecs } from './map-symbols';
 import { markToolSpecs } from './mark';
 import { recipeToolSpecs } from './recipe';
 import { sortingToolSpecs } from './sorting';
@@ -64,6 +65,7 @@ export const REFINE_GROUP: ToolSpecs = mergeToolSpecs(
   mapToolSpecs,
   mapMatchToolSpecs,
   mapScaleToolSpecs,
+  mapSymbolsToolSpecs,
 );
 
 /** Tool specifications for the structure group of operations. */

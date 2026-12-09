@@ -58,7 +58,12 @@ for (const { id } of CHART_TYPE_METADATA) {
       expect(refineOf(project.spec)).toEqual([
         { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
         { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
-        { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
+        id === 'symbolMap'
+          ? { section: 'symbols', operations: ['map.setSymbols'] }
+          : {
+              section: 'color',
+              operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
+            },
       ]);
       expect(project.geography).toEqual({
         source: { kind: 'bundled', id: 'us-states' },

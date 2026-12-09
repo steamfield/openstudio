@@ -44,6 +44,8 @@ import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 const NO_COORDINATES =
   'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.';
 const BAR = { type: 'bar' };
+/** OpenChart refuses a map whose rows have no `encoding.key`, so a symbol map keys them on their row id. */
+const ROW_KEY = { key: { field: '_rowId', type: 'nominal' } };
 
 /** The rows of `rows` with each row's matched region id, in order. */
 function keyed(rows: DataRow[], keys: (string | null)[]): DataRow[] {
@@ -92,7 +94,7 @@ describe('chartType.choose with symbolMap', () => {
       data: table.source,
       fields: pastedFields(CITY_VISIT_TYPES),
       geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
-      encoding: {},
+      encoding: ROW_KEY,
       points: {
         data: table.source,
         longitude: { field: 'Lon', type: 'quantitative' },
@@ -141,7 +143,7 @@ describe('chartType.choose with symbolMap', () => {
       data: rows,
       fields: pastedFields({ State: 'text', Visits: 'number' }),
       geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
-      encoding: {},
+      encoding: ROW_KEY,
       points: {
         data: rows,
         feature: { field: REGION_KEY_FIELD, type: 'nominal' },
@@ -464,16 +466,22 @@ describe('map.setSymbols', () => {
       const numbers = symbolMapOf(
         pastedTable(CITY_VISITS.map(({ Lat, Lon, Visits }) => ({ Lat, Lon, Visits }))),
       );
-      const result = run(numbers, 'map.setSymbols', { place: 'regions' });
-      expect(result).toMatchObject({ ok: false, reason: 'refused' });
-      expect(result.ok ? '' : result.message).not.toBe('');
+      expect(run(numbers, 'map.setSymbols', { place: 'regions' })).toEqual({
+        ok: false,
+        reason: 'refused',
+        message:
+          'This table has no column of places to put symbols on regions. Add a column of place names or codes in Data.',
+      });
     });
 
     it('refuses coordinates for a table with no latitude and longitude', () => {
       const regions = symbolMapOf(pastedTable(STATE_VISITS));
-      const result = run(regions, 'map.setSymbols', { place: 'coordinates' });
-      expect(result).toMatchObject({ ok: false, reason: 'refused' });
-      expect(result.ok ? '' : result.message).not.toBe('');
+      expect(run(regions, 'map.setSymbols', { place: 'coordinates' })).toEqual({
+        ok: false,
+        reason: 'refused',
+        message:
+          'This table has no Latitude and Longitude columns (or Lat and Lon). Add them in Data to place symbols by coordinates.',
+      });
     });
   });
 
@@ -490,10 +498,11 @@ describe('map.setSymbols', () => {
     });
 
     it('refuses a shape OpenChart does not draw, naming shape', () => {
-      expect(run(coordinateMap(), 'map.setSymbols', { shape: 'star' })).toMatchObject({
+      expect(run(coordinateMap(), 'map.setSymbols', { shape: 'star' })).toEqual({
         ok: false,
         reason: 'input',
-        message: expect.stringContaining('“shape”'),
+        message:
+          '“shape” must be one of circle, square, diamond, triangle, spike; received "star".',
       });
     });
   });

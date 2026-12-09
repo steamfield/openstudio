@@ -38,14 +38,17 @@ function rowList(rows: number[]): string {
   return rest > 0 ? `${listed} and ${rest} more` : listed;
 }
 
+/** Why a table makes no symbol map; `symbolMapBehavior.fits` and `no-coordinates` both say it. */
+export const NO_COORDINATES =
+  'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.';
+
 /** `no-coordinates`: a symbol map with neither coordinate columns nor a place column. */
 export const noCoordinates: Check = ({ input, coordinates, placeColumns }) => {
   if (input.kind !== 'symbolMap' || coordinates || placeColumns.length > 0) return undefined;
   return {
     code: 'no-coordinates',
     severity: 'blocks',
-    message:
-      'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.',
+    message: NO_COORDINATES,
     columns: [],
     fixes: [{ kind: 'choose-columns' }],
   };

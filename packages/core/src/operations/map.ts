@@ -1,15 +1,16 @@
 /**
  * Operations that change a map's geography, how its places match regions, and its color scale
  * (RFC 08): `map.setGeography`, `map.setMatchColumns`, `map.assignRegion`, `map.ignorePlace` and
- * `map.setColorScale`. The registry imports this list; add an operation here and nowhere else.
- * Every match change prepares the rows again, so the `Region id` keys always follow the settings.
+ * `map.setColorScale`, then `map.setSymbols` from its own module. The registry imports this list;
+ * add an operation here and nowhere else. Every match change prepares the rows again, so the
+ * `Region id` keys always follow the settings.
  */
 import { DIVERGING_PALETTES, type GeoMapSpec } from '@opendata-ai/openchart-core';
 import { moveToGeography } from '../geography/attach';
 import { type ColorScaleModel, writeColorScale } from '../geography/color-scale';
 import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
-import { keyedOnRegions } from '../geography/predicates';
+import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import { needsGeography } from '../geography/reference';
 import {
   BUNDLED_GEOGRAPHY_IDS,
@@ -25,6 +26,7 @@ import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
 import {
   type ColorScaleCall,
+  noSuchColumn,
   notAMap,
   notLoaded,
   placeColumns,
@@ -32,12 +34,11 @@ import {
   readMatchColumns,
   readPlaces,
 } from './map-input';
+import { setSymbolsOperation } from './map-symbols';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const NO_GEOGRAPHY =
   'This map has no geography to match places to. Choose Choropleth map to give it one.';
-/** How many column names a refusal lists before counting the rest. */
-const LISTED_COLUMNS = 8;
 
 function requireMap(project: StudioProject): GeoMapSpec {
   const map = mapOf(project.spec);
@@ -108,12 +109,16 @@ function setGeography(
   context: OperationContext,
 ): StudioProject {
   const map = requireMap(project);
-  if (!keyedOnRegions(map))
+  const matched = keyedOnRegions(map);
+  if (!matched && !isSymbolMap(map))
     throw new OperationRefusedError('Choose Choropleth map first to give this map a geography.');
   const loaded = context.geography?.(id);
   if (!loaded) throw new OperationRefusedError(notLoaded(id));
-  const columns = matchColumnsFor(project, map, loaded);
-  const geography: GeographyRef = { source: { kind: 'bundled', id }, match: { columns } };
+  const source = { kind: 'bundled', id } as const;
+  // Symbols placed by coordinates match no places, so the new set needs no match.
+  const geography: GeographyRef = matched
+    ? { source, match: { columns: matchColumnsFor(project, map, loaded) } }
+    : { source };
   return moveToGeography({ ...project, geography }, loaded);
 }
 
@@ -124,12 +129,14 @@ function setMatchColumns(
 ): StudioProject {
   const geography = requireGeography(project);
   const map = requireMap(project);
+  const { latitude, longitude } = map.points ?? {};
+  if (isSymbolMap(map) && !keyedOnRegions(map) && latitude && longitude)
+    throw new OperationRefusedError(
+      `Symbols are placed by ${latitude.field} and ${longitude.field}, so the map matches no places. Place symbols on regions first.`,
+    );
   const available = placeColumns(map);
   const missing = columns.find((column) => !available.includes(column));
-  if (missing !== undefined)
-    throw new OperationRefusedError(
-      `There is no “${cut(missing, 40)}” column in the map data. Choose one of ${columnList(available)}.`,
-    );
+  if (missing !== undefined) throw new OperationRefusedError(noSuchColumn(missing, available));
   const keyParts =
     geography.source.kind === 'embedded' ? 1 : loadedSet(geography, context)?.keyParts;
   if (columns.length > 1 && keyParts === 1)
@@ -177,13 +184,6 @@ function ignorePlaces(
     ? [...current, ...places.filter((place) => !current.includes(place))]
     : current.filter((place) => !places.includes(place));
   return rematched(project, withIgnored(match, ignore));
-}
-
-/** `columns` as a refusal lists them: the first eight, then how many more there are. */
-function columnList(columns: readonly string[]): string {
-  const listed = columns.slice(0, LISTED_COLUMNS).join(', ');
-  const rest = columns.length - LISTED_COLUMNS;
-  return rest > 0 ? `${listed} and ${rest} more` : listed;
 }
 
 /** The first break that is not above the one before it, with that one, or undefined. */
@@ -290,4 +290,5 @@ export const mapOperations = [
     label: colorScaleLabel,
     run: setColorScale,
   }),
+  setSymbolsOperation,
 ] as const satisfies readonly AnyOperationDef[];

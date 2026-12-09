@@ -89,6 +89,17 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
     { d: 'M14 34L42 32L40 48L16 46Z', paint: 'fill', step: 'middle' },
     { d: 'M44 10L76 14L74 30L46 28Z', paint: 'fill' },
   ],
+  symbolMap: [
+    {
+      d: 'M12 12L40 10L42 28L14 30Z M44 10L76 14L74 30L46 28Z M14 34L42 32L40 48L16 46Z M46 32L72 34L68 48L44 48Z',
+      paint: 'fill',
+      step: 'low',
+    },
+    {
+      d: 'M28 20a5 5 0 1 0 .01 0z M60 18a3 3 0 1 0 .01 0z M30 40a3 3 0 1 0 .01 0z M58 40a4 4 0 1 0 .01 0z',
+      paint: 'fill',
+    },
+  ],
   arc: [{ d: 'M44 14a14 14 0 1 0 .01 0', paint: 'stroke' }],
 };
 
@@ -120,6 +131,7 @@ const FAMILY: Record<ThumbnailKind, Family> = {
   'stacked-area': 'area',
   map: 'area',
   choropleth: 'area',
+  symbolMap: 'point',
   table: 'none',
 };
 

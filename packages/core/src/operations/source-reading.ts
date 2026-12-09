@@ -11,7 +11,7 @@ import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { encodingRows } from '../composition';
-import { keyedOnRegions } from '../geography/predicates';
+import { keyedOnRegions, pointsShareMapRows } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { DEFAULT_READING, dataColumns, rereadSource } from '../import/reading';
 import type { ImportedData } from '../import/types';
@@ -170,13 +170,26 @@ function preparedTable(project: StudioProject): StudioProject {
 }
 
 /**
- * The columns the chart reads from the source: its encoded fields and a map's match columns, but
+ * The columns the chart reads from the source: its encoded fields, a symbol map's point columns
+ * and a map's match columns, but
  * not a matched map's `Region id`, which preparing writes again from the match.
  */
 function chartReads(project: StudioProject): string[] {
   const written = keyedOnRegions(project.spec) ? [REGION_KEY_FIELD] : [];
-  return [...chartColumns(project.spec), ...(project.geography?.match?.columns ?? [])].filter(
-    (column) => !written.includes(column),
+  return [
+    ...chartColumns(project.spec),
+    ...symbolReads(project),
+    ...(project.geography?.match?.columns ?? []),
+  ].filter((column) => !written.includes(column));
+}
+
+/** The columns a symbol map's points read from the map's rows: where they stand, size and color. */
+function symbolReads(project: StudioProject): string[] {
+  const points = mapOf(project.spec)?.points;
+  if (!points || !pointsShareMapRows(project.spec)) return [];
+  const shape = typeof points.shape === 'object' ? points.shape : undefined;
+  return [points.longitude, points.latitude, points.size, points.color, shape].flatMap((channel) =>
+    channel ? [channel.field] : [],
   );
 }
 
