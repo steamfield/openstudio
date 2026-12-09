@@ -233,16 +233,16 @@ describe('project format: version 2 files', () => {
 });
 
 describe('project format: versions this build does not read', () => {
-  it('refuses version 3 with the version that wrote it', () => {
-    const error = refusal({ ...fullV2, version: 3, writtenBy: '0.4.0' });
+  it('refuses version 4 with the version that wrote it', () => {
+    const error = refusal({ ...fullV2, version: 4, writtenBy: '0.4.0' });
     expect(error).toBeInstanceOf(NewerProjectError);
     expect(error.message).toBe('Saved by OpenStudio 0.4.0. Update this install to open it.');
     expect((error as NewerProjectError).writtenBy).toBe('0.4.0');
   });
 
-  it('refuses version 3 without a writer as a newer OpenStudio', () => {
+  it('refuses version 4 without a writer as a newer OpenStudio', () => {
     const { writtenBy: _omitted, ...unsigned } = fullV2;
-    const error = refusal({ ...unsigned, version: 3 });
+    const error = refusal({ ...unsigned, version: 4 });
     expect(error).toBeInstanceOf(NewerProjectError);
     expect(error.message).toBe('Saved by a newer OpenStudio. Update this install to open it.');
     expect((error as NewerProjectError).writtenBy).toBeUndefined();

@@ -39,7 +39,7 @@ describe('format refusals are typed', () => {
 
   it('a newer project and a failed upgrade are ProjectFormatErrors', () => {
     const newer = thrownBy(() =>
-      parseProject(JSON.stringify({ format: 'openchart-studio', version: 3 })),
+      parseProject(JSON.stringify({ format: 'openchart-studio', version: 4 })),
     );
     expect(newer).toBeInstanceOf(NewerProjectError);
     expect(newer).toBeInstanceOf(ProjectFormatError);

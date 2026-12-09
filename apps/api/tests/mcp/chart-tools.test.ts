@@ -350,7 +350,7 @@ test('a newer saved chart is refused with its version message', async () => {
     const record = await store.get('chart-1');
     if (!record) throw new Error('Missing chart');
     const envelope = JSON.parse(record.body);
-    envelope.version = 3;
+    envelope.version = 4;
     const body = JSON.stringify(envelope);
     await store.put({ ...record, body });
     let message = '';

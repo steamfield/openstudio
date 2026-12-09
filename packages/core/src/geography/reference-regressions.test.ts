@@ -71,7 +71,11 @@ describe('saving a map that does not name a bundled geography', () => {
 
     const text = serializeProject(project);
 
-    expect(JSON.parse(text)).toEqual({ ...project, writtenBy: APP_VERSION });
+    expect(JSON.parse(text)).toEqual({
+      ...project,
+      version: geography ? 3 : 2,
+      writtenBy: APP_VERSION,
+    });
     expect((JSON.parse(text).spec as GeoMapSpec).geo.features).toEqual(TOPOLOGY);
     expect(needsGeography(parseProject(text))).toBeUndefined();
   });
@@ -84,7 +88,8 @@ describe('reading a saved bundled map', () => {
     );
     expect(saved.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
 
-    expect(parseEnvelope(structuredClone(saved))).toEqual(saved);
+    // Read into memory at version 2, the shape every reader of a project works with.
+    expect(parseEnvelope(structuredClone(saved))).toEqual({ ...saved, version: 2 });
   });
 });
 

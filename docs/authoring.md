@@ -72,7 +72,7 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 
 | Output | Preserves |
 | --- | --- |
-| Document menu → **Download project** | A version 2 `.studio.json` with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
+| Document menu → **Download project** | A version 2 `.studio.json` (version 3 for a map) with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
 | Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
 | Data step → **Download** → **Source data as CSV** or **as JSON** | Complete source rows |
 | Publish step → **Download data** | The published columns from all prepared rows, independent of the year preview and table pagination |

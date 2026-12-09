@@ -47,7 +47,7 @@ it.each([
   [
     'a newer version',
     'newer',
-    JSON.stringify({ ...titledChart('Future chart'), version: 3, writtenBy: '3.0.0' }),
+    JSON.stringify({ ...titledChart('Future chart'), version: 4, writtenBy: '3.0.0' }),
   ],
 ] as const)('returns the original body without opening %s', async (_case, status, body) => {
   const store = createMemoryStore();
@@ -479,7 +479,7 @@ it.each([
   const raw =
     status === 'damaged'
       ? '{broken'
-      : JSON.stringify({ ...titledChart('Future chart'), version: 3, writtenBy: '3.0.0' });
+      : JSON.stringify({ ...titledChart('Future chart'), version: 4, writtenBy: '3.0.0' });
   const meta = await store.put(
     chartFixture(id, { status, formatVersion: status === 'damaged' ? null : 3 }, raw),
   );

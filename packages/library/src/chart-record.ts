@@ -1,7 +1,7 @@
 /** Builds the stored metadata of readable charts: titles, sizes and thumbnails. */
 
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
-import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import { type StudioProject, savedFormatVersion, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import { thumbnailFor } from './thumbnail';
@@ -31,7 +31,7 @@ export function recordFor(
     updatedAt: now,
     revision: previous?.revision ?? 0,
     bytes: new TextEncoder().encode(serializeProject(project)).length,
-    formatVersion: project.version,
+    formatVersion: savedFormatVersion(project),
     status: 'ok',
     themeId: chartTheme(project).ref?.id,
   };
