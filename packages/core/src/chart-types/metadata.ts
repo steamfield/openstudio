@@ -93,6 +93,7 @@ const mapColor = {
   operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
 } as const;
 const symbols = { section: 'symbols', operations: ['map.setSymbols'] } as const;
+const readers = { section: 'readers', operations: ['map.setZoom'] } as const;
 const legend = { section: 'legend', operations: LEGEND } as const;
 
 const labels: RoleDef = {
@@ -330,7 +331,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [],
     channels: {},
     smallMultiples: false,
-    refine: [geography, match, mapColor],
+    refine: [geography, match, mapColor, readers],
   },
   {
     id: 'symbolMap',
@@ -341,14 +342,11 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     channels: {},
     smallMultiples: false,
     // Match applies only while symbols stand on regions; the interface hides it otherwise.
-    refine: [geography, match, symbols],
+    refine: [geography, match, symbols, readers],
   },
 ];
 
-/**
- * The seven gallery groups in display order, with each tile listed once. Choropleth map and
- * Symbol map have no tile until their interface exists.
- */
+/** The seven gallery groups in display order, with each tile listed once. */
 export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   {
     name: 'Bars',
@@ -359,7 +357,7 @@ export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = 
   { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
-  { name: 'Tables and maps', types: ['table', 'choropleth'] },
+  { name: 'Tables and maps', types: ['table', 'choropleth', 'symbolMap'] },
 ];
 
 /** Returns a gallery type's metadata, or undefined for map and custom charts. */

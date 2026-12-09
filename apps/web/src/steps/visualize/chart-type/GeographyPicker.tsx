@@ -9,6 +9,7 @@ import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { mapDataChecks } from '@openstudio/core/geography/data-checks';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
+import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
@@ -19,6 +20,8 @@ import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
 import { NO_PLACE_CODES, pickerChecks, rankSets } from './geography-ranking';
 import { PlaceFields } from './PlaceFields';
+import { UploadBoundariesRow } from './UploadBoundariesRow';
+import { UploadedSetRow } from './UploadedSetRow';
 import { usePickerSets } from './use-picker-sets';
 import { usePlaceChoice } from './use-place-choice';
 
@@ -30,6 +33,10 @@ export interface GeographyPickerProps {
   onClose: () => void;
   /** The chart the map is for: its rows rank the sets and feed the data checks. */
   project: StudioProject;
+  /** The map type the choice makes or keeps, which names the dialog. Defaults to choropleth. */
+  type?: UploadMapType;
+  /** Opens the upload dialog from the "Upload boundaries" row; without it the row is not drawn. */
+  onUpload?: () => void;
   /**
    * The set the map draws now, selected when the dialog opens instead of the best-matching one,
    * with its place fields filled from the map's match. Absent when the chart is not a map yet.
@@ -52,8 +59,11 @@ export interface GeographyPickerProps {
   ) => Promise<BoundaryRun>;
 }
 
-/** The dialog's title, which is also its accessible name. */
-const TITLE = 'Choose a geography for the map';
+/** The dialog's title for each map type, which is also its accessible name. */
+const TITLES: Record<UploadMapType, string> = {
+  choropleth: 'Choose a geography for the map',
+  symbolMap: 'Choose a map for the symbols',
+};
 
 /** Shown when the sets' name tables would not load, so nothing can be ranked or chosen. */
 const LIST_FAILED =
@@ -82,15 +92,23 @@ function CountedColumns({ columns }: { columns: readonly string[] }): JSX.Elemen
 }
 
 /**
- * The geography picker dialog, named "Choose a geography for the map". It mounts only while open,
- * so each opening starts from the ranking, and closing returns focus to what opened it.
+ * The geography picker dialog, named for its map type ("Choose a geography for the map", "Choose a
+ * map for the symbols"). It mounts only while open, so each opening starts from the ranking, and
+ * closing returns focus to what opened it.
  */
 export function GeographyPicker(props: GeographyPickerProps): JSX.Element | null {
   return props.isOpen ? <PickerDialog {...props} /> : null;
 }
 
 /** The open dialog: the ranked list, the checks for the selected set and the foot's buttons. */
-function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerProps): JSX.Element {
+function PickerDialog({
+  project,
+  type = 'choropleth',
+  current,
+  onChosen,
+  onClose,
+  onUpload,
+}: GeographyPickerProps): JSX.Element {
   const { navigate } = useEditor();
   const { sets, listFailed, retryList } = usePickerSets();
   const [picked, setPicked] = useState<BundledGeographyId | undefined>();
@@ -126,12 +144,12 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
     return mapDataChecks({
       rows: input.data,
       fields,
-      kind: 'choropleth',
+      kind: type,
       geography: chosen,
       match: chosenMatch,
       others: sets.filter(({ id }) => id !== chosen.id),
     });
-  }, [chosen, sets, input, fields, chosenMatch]);
+  }, [chosen, sets, input, fields, chosenMatch, type]);
   const checks = chosen && pickerChecks(issues, chosen, places.counts[chosen.id]);
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
@@ -171,7 +189,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
   );
   return (
     <Dialog
-      title={TITLE}
+      title={TITLES[type]}
       isOpen
       onOpenChange={(open) => !open && onClose()}
       actions={
@@ -211,6 +229,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
         />
       ))}
       {chosen && (askingColumns || places.fieldsShown(chosen.id)) && placeFields}
+      <UploadedSetRow project={project} />
       <SearchField aria-label="Search geographies" value={query} onChange={setQuery}>
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
       </SearchField>
@@ -223,6 +242,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
         rows={input.data.length}
         onSelect={select}
       />
+      {onUpload && <UploadBoundariesRow onPress={onUpload} />}
       {changed && <output className="type-body block text-ink-2">{CHART_CHANGED}</output>}
     </Dialog>
   );

@@ -97,7 +97,8 @@ export type RefineSection =
   | 'geography'
   | 'match'
   | 'color'
-  | 'symbols';
+  | 'symbols'
+  | 'readers';
 
 /**
  * What a build may need beyond the spec and the assigned columns. Only map types read it; every

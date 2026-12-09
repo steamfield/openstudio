@@ -7,6 +7,8 @@ import { dataOperations } from './data';
 import { documentOperations } from './document';
 import { layoutOperations } from './layout';
 import { mapOperations } from './map';
+import { mapReaderOperations } from './map-readers';
+import { mapUploadOperations } from './map-upload';
 import { publishOperations } from './publish';
 import { recipeDeriveOperations } from './recipe-derive';
 import { recipeFilterOperations } from './recipe-filter';
@@ -56,6 +58,8 @@ const AREA_OPERATIONS = [
   refineAxisScaleOperations,
   refineTableMapOperations,
   mapOperations,
+  mapUploadOperations,
+  mapReaderOperations,
   tableColumnLayoutOperations,
   tableSettingsOperations,
   tableColumnOrderOperations,

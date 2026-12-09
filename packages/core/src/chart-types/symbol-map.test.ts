@@ -61,13 +61,15 @@ function pointsOf(project: Parameters<typeof mapWithoutFeatures>[0]) {
 }
 
 describe('Symbol map in the registry', () => {
-  it('is a Tables and maps type with no roles that no gallery group lists yet', () => {
+  it('is a Tables and maps type with no roles, listed in that gallery group', () => {
     const def = chartTypeDef(SYMBOL_MAP);
     expect(def).toMatchObject({ id: SYMBOL_MAP, name: 'Symbol map', group: 'Tables and maps' });
     expect(def?.roles).toEqual([]);
     expect(CHART_TYPES.filter((type) => type.id === SYMBOL_MAP)).toHaveLength(1);
     expect(CHART_TYPES).toHaveLength(21);
-    expect(GALLERY_GROUPS.flatMap((group) => group.types)).not.toContain(SYMBOL_MAP);
+    expect(GALLERY_GROUPS.filter((group) => group.types.includes(SYMBOL_MAP))).toEqual([
+      { name: 'Tables and maps', types: ['table', 'choropleth', SYMBOL_MAP] },
+    ]);
   });
 
   it('fits a table with coordinates or with places, and refuses one with neither', () => {
