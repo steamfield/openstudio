@@ -257,7 +257,7 @@ test('one change_chart batch makes a map and matches a place on the set an earli
       'Chart: chart-1',
       'Revision: 2',
       EDITOR_LINK,
-      'Map showing 56 regions with quantitative data. Color ramp from 3 to 12.50.',
+      'Map showing 51 regions with quantitative data. Color ramp from 3 to 12.50.',
       mapSizes,
       'Matched 4 of 4 places; 0 not matched; 0 matching more than one region.',
     ].join('\n\n'),
@@ -674,7 +674,7 @@ test('create_chart matches a county table on its County and State columns, so sa
       'Chart: chart-1',
       'Revision: 1',
       EDITOR_LINK,
-      'Map showing 3231 regions with quantitative data. Color ramp from 2.20 to 6.10.',
+      'Map showing 3142 regions with quantitative data. Color ramp from 2.20 to 6.10.',
       countySize('chart (768 x 480 px)'),
       countySize('phone (320 x 400 px)'),
       matchLine,
@@ -784,7 +784,7 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
       'Chart: chart-1',
       'Revision: 1',
       EDITOR_LINK,
-      'Map showing 56 regions with 2 point markers',
+      'Map showing 51 regions with 2 point markers',
       symbolSizes,
     ].join('\n\n'),
   });
@@ -859,7 +859,7 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
       'Chart: chart-1',
       'Revision: 3',
       EDITOR_LINK,
-      'Map showing 56 regions with 2 point markers',
+      'Map showing 51 regions with 2 point markers',
       symbolSizes,
     ].join('\n\n'),
   });
@@ -894,7 +894,7 @@ test('check_chart and read_chart on a coordinate symbol map report no match line
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
   expect(outcome(checked)).toEqual({
     isError: undefined,
-    text: ['Map showing 56 regions with 2 point markers', symbolSizes].join('\n\n'),
+    text: ['Map showing 51 regions with 2 point markers', symbolSizes].join('\n\n'),
   });
   const read = textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }));
   expect(read.split('\n\n').slice(-3)).toEqual([

@@ -244,7 +244,7 @@ The remaining no-key warning is the Atlantis row, left off on purpose. Then a st
 ```text
 Color the map in 4 steps with equal counts
 ...
-Map showing 56 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
+Map showing 51 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
 ```
 
 `read_chart` now carries the geography line, after the rows and before the revision:
