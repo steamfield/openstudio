@@ -5,6 +5,7 @@
  * ranked from their name tables (`loadNamesIndex`), never by loading boundaries.
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
+import { placeHeaders } from '@openstudio/core/geography/data-checks/place-checks';
 import {
   matchRegions,
   type PlaceCount,
@@ -114,8 +115,26 @@ function outranks(a: SetFit, b: SetFit, columns: readonly string[]): boolean {
 }
 
 /**
+ * The set whose places the most column headers name, when no row names a place: a table with a
+ * column per state is a US states table whose places need stacking, so the picker opens on US
+ * states and its places-in-headers notice, not on the first set saying nothing matches.
+ */
+function headerSet(
+  columns: readonly string[],
+  sets: readonly PickerSet[],
+): BundledGeographyId | undefined {
+  let best: { id: BundledGeographyId; named: number } | undefined;
+  for (const set of sets) {
+    const named = placeHeaders(columns, set.index).length;
+    if (named > 0 && (!best || named > best.named)) best = { id: set.id, named };
+  }
+  return best?.id;
+}
+
+/**
  * Each set's fit on its own place columns, and the best set: the one that ranks above every other
- * (see `outranks`), the earlier set when neither does. With no row matched anywhere there is none.
+ * (see `outranks`), the earlier set when neither does. With no row matched anywhere it is the set
+ * the column headers name, if they name one; else there is none.
  */
 export function rankSets(
   rows: Rows,
@@ -131,7 +150,7 @@ export function rankSets(
     (best, entry) => (best && !outranks(entry.fit, best.fit, columns) ? best : entry),
     undefined,
   );
-  return { fits, best: top?.id };
+  return { fits, best: top?.id ?? headerSet(columns, sets) };
 }
 
 /**
@@ -145,10 +164,14 @@ export function pickerChecks(
   matched: number | undefined,
 ): PickerChecks {
   const codes = new Set(issues.map(({ code }) => code));
-  const shown = issues.filter(
-    ({ code }) =>
-      PICKER_CHECKS.includes(code) && !(code === 'no-place-column' && codes.has('other-geography')),
-  );
+  // Places in the headers explain everything else the picker could say, so that notice leads.
+  const shown = issues
+    .filter(
+      ({ code }) =>
+        PICKER_CHECKS.includes(code) &&
+        !(code === 'no-place-column' && codes.has('other-geography')),
+    )
+    .sort((a, b) => Number(b.code === 'places-in-headers') - Number(a.code === 'places-in-headers'));
   if (codes.has('places-in-headers')) return { shown, blocked: 'Stack the place columns first.' };
   if (codes.has('coordinates-text'))
     return { shown, blocked: 'Fix the coordinates in Data first.' };

@@ -171,18 +171,28 @@ export const otherGeography: Check = (context) => {
   };
 };
 
+/**
+ * The column headers that name places of `index`, when there are enough of them (three) to say the
+ * table holds its places across its headers; `[]` otherwise. The picker reads it for every set to
+ * preselect the one the headers name.
+ */
+export function placeHeaders(columns: readonly string[], index: FeatureIndex): string[] {
+  const named = columns.filter((column) => index.lookup(column).length > 0);
+  return named.length < HEADER_PLACES_NEEDED ? [] : named;
+}
+
 /** `places-in-headers`: three or more column names are places in the chosen set. */
 export const placesInHeaders: Check = ({ geography, columns }) => {
   if (!geography) return undefined;
-  const placeHeaders = columns.filter((column) => geography.index.lookup(column).length > 0);
-  if (placeHeaders.length < HEADER_PLACES_NEEDED) return undefined;
-  const [first, second] = placeHeaders.map((header) => cut(header, QUOTED_LENGTH));
+  const headers = placeHeaders(columns, geography.index);
+  if (headers.length === 0) return undefined;
+  const [first, second] = headers.map((header) => cut(header, QUOTED_LENGTH));
   return {
     code: 'places-in-headers',
     severity: 'blocks',
-    message: `${groupedCount(placeHeaders.length)} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
-    columns: placeHeaders,
-    fixes: [{ kind: 'go-to-data', column: placeHeaders[0] }],
+    message: `${groupedCount(headers.length)} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
+    columns: headers,
+    fixes: [{ kind: 'go-to-data', column: headers[0] }],
   };
 };
 
