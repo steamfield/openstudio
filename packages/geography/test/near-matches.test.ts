@@ -1,7 +1,7 @@
 /**
  * Near matches on the real bundled sets: the places an author types wrong get the region they
  * meant, a place that is a real name in another set gets none, and a county table with thousands
- * of misspelled rows is searched fast enough to run on every edit.
+ * of misspelled rows is searched with work that does not grow with places times names.
  */
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { matchRegions } from '@openstudio/core/geography/match';
@@ -11,6 +11,7 @@ import {
   type BundledGeographyId,
   type FeatureIndex,
 } from '@openstudio/core/geography/types';
+import { countingNameReads } from '@openstudio/core/test/name-reads';
 import { describe, expect, it } from 'vitest';
 import { loadGeography } from '../src/load';
 import { loadNamesIndex } from '../src/names-index';
@@ -79,7 +80,7 @@ describe('near matches on the bundled sets', () => {
     });
   });
 
-  it('searches 3,000 misspelled counties, named without their state, fast enough for every edit', async () => {
+  it('searches 3,000 misspelled counties, named without their state, reading each county name list a fixed number of times', async () => {
     const { index } = await setAndOthers('us-counties');
     const rows = index.features.slice(0, 3000).map((feature) => ({ County: `${feature.name}q` }));
     const match = { columns: ['County'] };
@@ -87,12 +88,11 @@ describe('near matches on the bundled sets', () => {
     // Without a state many county names repeat, so the 3,000 rows are 1,864 distinct places.
     expect(report.unmatched).toHaveLength(1864);
 
-    const started = performance.now();
-    withNearMatches(report, match, index);
-    const took = performance.now() - started;
-
-    // About 50 ms on a laptop, where the search inside matchRegions took 415 ms; the bound leaves
-    // room for a slow CI runner but not for that search.
-    expect(took).toBeLessThan(250);
+    const counted = countingNameReads(index);
+    const near = withNearMatches(report, match, counted.index);
+    expect(near).toEqual(withNearMatches(report, match, index));
+    // Filed once, every county's names are read once for all 1,864 places; comparing each place
+    // with every name would read them 1,864 times. A bound on work, not time, holds on any host.
+    expect(counted.reads()).toBeLessThanOrEqual(2 * index.named().length);
   });
 });
