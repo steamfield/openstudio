@@ -3,8 +3,10 @@
  * flushes, and once more when the author leaves the chart.
  */
 
-import { ImportRefusedError } from '@openstudio/core/errors';
+import { GeographyLoadError, ImportRefusedError } from '@openstudio/core/errors';
+import { attachHistory } from '@openstudio/core/geography/attach';
 import { needsGeography } from '@openstudio/core/geography/reference';
+import type { LoadedGeography } from '@openstudio/core/geography/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartTitle } from '@openstudio/library/chart-record';
@@ -14,6 +16,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -24,8 +27,10 @@ import type { ChartSession, SaveResult } from '../charts/chart-session';
 import {
   attachOpened,
   ensureGeography,
+  loadedGeography,
   onBoundaryRetry,
   onGeographyLoaded,
+  recordAttach,
 } from '../charts/geography';
 import { type AgentChange, onStoreReconnect } from '../charts/library-events';
 import { openLibrary } from './open-chart';
@@ -113,39 +118,81 @@ export function onOutsideReload(listener: OutsideReloadListener): () => void {
 }
 
 /**
- * Attaches a bundled set to the open chart's whole history when it loads, whether Try again, a
- * press that needed it or another chart loaded it, and answers the canvas's Try again by loading
- * the set the open map waits for. Attached and unattached save the same text, so the saved
- * snapshot moves with the attach and autosave writes nothing because of it.
+ * Logs once why `loaded` did not attach to `project`, the open map that still waits for it: the
+ * recipe's refusal with its cause, found by attaching the present alone again.
+ */
+function logAttachFailure(project: StudioProject, loaded: LoadedGeography): void {
+  const lookup = (id: string) => (id === loaded.id ? loaded : undefined);
+  const { failure } = attachHistory({ past: [], present: project, future: [] }, lookup);
+  console.error(`Could not attach the ${loaded.name} boundaries to the open map.`, failure);
+}
+
+/** What autosave remembers as saved: the snapshot, and the write in flight with its project. */
+export interface SavedRefs {
+  project: RefObject<StudioProject | null>;
+  writing: RefObject<{ project: StudioProject } | null>;
+}
+
+/**
+ * Attaches `loaded` to the open chart's whole history through `boundariesAttached`, which is no
+ * edit. Attached and unattached save the same text, so the saved snapshot and a write in flight
+ * of the pre-attach present move to the attached present: autosave writes nothing because of
+ * the attach and a write that lands after it still marks the chart saved. Records whether the
+ * open map attached, for the canvas, and logs once with the cause when it did not.
+ */
+export function attachLoadedBoundaries(
+  loaded: LoadedGeography,
+  latestState: RefObject<EditorState>,
+  dispatch: Dispatch<EditorAction>,
+  saved: SavedRefs,
+): void {
+  const before = latestState.current.history.present;
+  dispatch({ type: 'boundariesAttached', loaded });
+  const after = latestState.current.history.present;
+  if (saved.project.current === before) saved.project.current = after;
+  const inFlight = saved.writing.current;
+  if (inFlight?.project === before) saved.writing.current = { ...inFlight, project: after };
+  if (loaded.id === undefined || needsGeography(before) !== loaded.id) return;
+  const attached = needsGeography(after) !== loaded.id;
+  recordAttach(loaded.id, attached);
+  if (!attached) logAttachFailure(after, loaded);
+}
+
+/**
+ * Attaches a bundled set to the open chart when it loads, whether Try again, a press that needed
+ * it or another chart loaded it, and answers the canvas's Try again: it loads the set the open map
+ * waits for, or, when that set has loaded and would not attach, tries the attach again.
  */
 function useBoundaryAttach(
   session: ChartSession | null,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,
-  savedProject: RefObject<StudioProject | null>,
+  saved: SavedRefs,
 ): void {
   useEffect(() => {
     if (!session) return;
-    const stopLoaded = onGeographyLoaded((loaded) => {
-      const before = latestState.current.history.present;
-      dispatch({ type: 'boundariesAttached', loaded });
-      const after = latestState.current.history.present;
-      if (savedProject.current === before) savedProject.current = after;
-      if (loaded.id !== undefined && needsGeography(after) === loaded.id)
-        console.error(`Could not attach the ${loaded.name} boundaries to the open map.`);
-    });
+    const attach = (loaded: LoadedGeography) =>
+      attachLoadedBoundaries(loaded, latestState, dispatch, saved);
+    const stopLoaded = onGeographyLoaded(attach);
     const stopRetry = onBoundaryRetry(() => {
       const id = needsGeography(latestState.current.history.present);
       if (!id) return;
-      ensureGeography(id).catch((error: unknown) =>
-        console.warn(`Could not load the ${id} boundaries again.`, error),
-      );
+      const loaded = loadedGeography(id);
+      if (loaded) {
+        attach(loaded);
+        return;
+      }
+      ensureGeography(id).catch((error: unknown) => {
+        if (error instanceof GeographyLoadError)
+          console.warn(`Could not load the ${error.setName} boundaries again.`, error);
+        else console.error(`Loading the ${id} boundaries again failed unexpectedly.`, error);
+      });
     });
     return () => {
       stopLoaded();
       stopRetry();
     };
-  }, [session, latestState, dispatch, savedProject]);
+  }, [session, latestState, dispatch, saved]);
 }
 
 function useChartSave(
@@ -206,6 +253,9 @@ function useChartSave(
       const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
         (saved) => {
           const latest = writing.current?.completion === completion;
+          // An attach that landed during the write moved it onto the attached project, which
+          // saves the same text: that is the project now saved.
+          const written = (latest && writing.current?.project) || project;
           if (latest) {
             writing.current = null;
             stoppedOverwrite.current = saved.status === 'stopped' && overwrite;
@@ -214,10 +264,10 @@ function useChartSave(
             if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
             if (saved.status !== 'saved') reportSave(dispatch, saved, session);
             else if (latest) {
-              savedProject.current = project;
+              savedProject.current = written;
               savedAssistant.current = assistant;
               if (
-                latestState.current.history.present === project &&
+                latestState.current.history.present === written &&
                 latestState.current.assistant === assistant
               )
                 reportSave(dispatch, saved, session);
@@ -272,7 +322,8 @@ function useChartSave(
       }),
     [latestState, write, hasUnsavedEdits, dispatch],
   );
-  useBoundaryAttach(session, latestState, dispatch, savedProject);
+  const saved = useMemo<SavedRefs>(() => ({ project: savedProject, writing }), []);
+  useBoundaryAttach(session, latestState, dispatch, saved);
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
   return { write, hasUnsavedEdits, pendingWrite };
 }

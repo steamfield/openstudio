@@ -1,7 +1,7 @@
 /** Gallery projects with authored extras to exercise surgical Refine edits. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { GalleryTypeId, ColumnAssignment } from '../../src/chart-types/types';
-import { LOADED_SETS } from '../../src/geography/fixtures/map-geographies';
+import { LOADED_SETS } from './map-geographies';
 import { newChartFromText } from '../../src/new-chart';
 import { applyOperation } from '../../src/operations/apply';
 import { type StudioProject, updateSpec } from '../../src/project';

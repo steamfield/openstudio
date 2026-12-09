@@ -1,9 +1,9 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { choroplethProject } from '../../test/fixtures/map-geographies';
 import { mapOf } from '../spec-kind';
 import { type ColorScaleModel, readColorScale, writeColorScale } from './color-scale';
-import { choroplethProject } from './fixtures/map-geographies';
 
 /** The attached choropleth the model is written onto, colored by `Rate` in the named palette. */
 function rateMap(scheme: string): GeoMapSpec {

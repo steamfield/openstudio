@@ -1,25 +1,39 @@
 /**
- * The editor's bundled map boundaries: loads a set once through `@openstudio/geography`, remembers
- * it for operations, tells the open editor when a set loads, and attaches it to a saved map
- * wherever a project enters the editor. A map whose set will not load stays unattached, which is a
- * valid state the author can keep editing; a failed load is never remembered, so the next request
- * (Try again, or the press that needed it) loads it again.
+ * The editor's bundled map boundaries: loads a set once through `@openstudio/geography` (behind a
+ * dynamic import, so the loader and its tables stay out of the entry chunk), remembers it for
+ * operations, tells the open editor when a set loads, and attaches it to a saved map wherever a
+ * project enters the editor. A map whose set will not load stays unattached, which is a valid
+ * state the author can keep editing; a failed load is never remembered as loaded, so the next
+ * request (Try again, or the press that needed it) loads it again.
  */
+import { GeographyLoadError, geographyLoadMessage } from '@openstudio/core/errors';
 import { attachGeography } from '@openstudio/core/geography/attach';
-import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
+import { needsGeography, sameSavedForm } from '@openstudio/core/geography/reference';
 import {
-  BUNDLED_GEOGRAPHY_IDS,
+  BUNDLED_GEOGRAPHY_NAMES,
   type BundledGeographyId,
   type LoadedGeography,
 } from '@openstudio/core/geography/types';
-import type { HistoryEntry, NamedHistory } from '@openstudio/core/history';
+import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
+import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { loadGeography } from '@openstudio/geography/load';
+
+/** Why a set the open map waits for is not drawn: the connection, or a failure that is a bug. */
+type BoundaryFailure = 'connection' | 'unexpected';
 
 const loadedSets = new Map<BundledGeographyId, LoadedGeography>();
+const loadingSets = new Map<BundledGeographyId, Promise<LoadedGeography>>();
+const failedSets = new Map<BundledGeographyId, BoundaryFailure>();
+/** Sets that loaded but would not attach to the open map, until the next attach succeeds. */
+const unattachableSets = new Set<BundledGeographyId>();
 const loadedListeners = new Set<(loaded: LoadedGeography) => void>();
 const retryListeners = new Set<() => void>();
+const noticeListeners = new Set<() => void>();
+
+function noticeChanged(): void {
+  for (const listener of noticeListeners) listener();
+}
 
 /**
  * The set `id` when it has already loaded, or undefined while it has not. This is the
@@ -30,27 +44,75 @@ export function loadedGeography(id: BundledGeographyId): LoadedGeography | undef
 }
 
 /**
- * The set `id`, loaded once and then remembered for `loadedGeography`. The first time it loads,
- * every `onGeographyLoaded` listener hears of it before this resolves.
- * @throws {TypeError} When `id` is not a bundled geography id, as `loadGeography` refuses it.
- * @throws {GeographyLoadError} When the set's module fails to load, with the failure as its cause;
- * nothing is remembered, so the next call tries again.
+ * Loads `id` through the geography package, imported on first use.
+ * @throws {GeographyLoadError} When the loader's own chunk or the set's atlas fails to load.
  */
-export async function ensureGeography(id: BundledGeographyId): Promise<LoadedGeography> {
-  const ready = loadedSets.get(id);
-  if (ready) return ready;
-  const loaded = await loadGeography(id);
-  if (!loadedSets.has(id)) {
-    loadedSets.set(id, loaded);
-    for (const listener of loadedListeners) listener(loaded);
+async function loadSet(id: BundledGeographyId): Promise<LoadedGeography> {
+  let load: typeof import('@openstudio/geography/load');
+  try {
+    load = await import('@openstudio/geography/load');
+  } catch (cause) {
+    throw new GeographyLoadError(BUNDLED_GEOGRAPHY_NAMES[id], { cause });
   }
-  return loaded;
+  return load.loadGeography(id);
+}
+
+/**
+ * The set `id`, loaded once and then remembered for `loadedGeography`; a call while it loads
+ * shares that load. The first time it loads, every `onGeographyLoaded` listener hears of it
+ * before this resolves. A failure is remembered only to say why on the canvas.
+ * @throws {GeographyLoadError} When the set's module fails to load, with the failure as its cause;
+ * nothing is remembered as loaded, so the next call tries again.
+ * @throws {TypeError} When `id` is not a bundled geography id, as `loadGeography` refuses it.
+ */
+export function ensureGeography(id: BundledGeographyId): Promise<LoadedGeography> {
+  const ready = loadedSets.get(id);
+  if (ready) return Promise.resolve(ready);
+  const pending = loadingSets.get(id);
+  if (pending) return pending;
+  const loading = loadSet(id).then(
+    (loaded) => {
+      loadingSets.delete(id);
+      failedSets.delete(id);
+      if (!loadedSets.has(id)) {
+        loadedSets.set(id, loaded);
+        for (const listener of loadedListeners) listener(loaded);
+      }
+      noticeChanged();
+      return loaded;
+    },
+    (error: unknown) => {
+      loadingSets.delete(id);
+      failedSets.set(id, error instanceof GeographyLoadError ? 'connection' : 'unexpected');
+      noticeChanged();
+      throw error;
+    },
+  );
+  loadingSets.set(id, loading);
+  return loading;
+}
+
+/** Logs a failed load once: a connection failure as a warning, anything else as an error. */
+function logLoadFailure(error: unknown, doing: string): void {
+  if (error instanceof GeographyLoadError) console.warn(`${doing} failed.`, error);
+  else console.error(`${doing} failed unexpectedly.`, error);
+}
+
+/**
+ * Starts loading `id` without waiting, unless it has loaded, is loading or last failed: a set
+ * that failed loads again only from Try again or a press that needs it. A failure is logged here.
+ */
+export function loadInBackground(id: BundledGeographyId): void {
+  if (loadedSets.has(id) || loadingSets.has(id) || failedSets.has(id)) return;
+  ensureGeography(id).catch((error: unknown) =>
+    logLoadFailure(error, `Loading the ${BUNDLED_GEOGRAPHY_NAMES[id]} boundaries`),
+  );
 }
 
 /**
  * `project` with its bundled boundaries attached, or the same project when it needs none or its
- * set fails to load (the failure is logged and left for the canvas to show). Never rejects for a
- * load failure.
+ * set fails to load. A connection failure is logged as a warning and an unexpected one as an
+ * error, once, with its cause; either way the chart opens unattached and the canvas says which.
  * @throws {ProjectFormatError} When the project's recipe no longer prepares, from `attachGeography`.
  */
 export async function attachOpened(project: StudioProject): Promise<StudioProject> {
@@ -60,10 +122,12 @@ export async function attachOpened(project: StudioProject): Promise<StudioProjec
   try {
     loaded = await ensureGeography(id);
   } catch (error) {
-    console.warn(`Could not load the ${id} boundaries; the map opens without them.`, error);
+    logLoadFailure(error, `Loading the ${BUNDLED_GEOGRAPHY_NAMES[id]} boundaries to open the map`);
     return project;
   }
-  return attachGeography(project, loaded);
+  const attached = attachGeography(project, loaded);
+  recordAttach(id, true);
+  return attached;
 }
 
 /**
@@ -78,38 +142,33 @@ export function attachIfLoaded(project: StudioProject): StudioProject {
 }
 
 /**
- * `project` with `loaded` attached when it waits for that set, else `project`. A project whose
- * rows no longer prepare stays unattached, a valid state; the caller that dispatched the attach
- * reports it once for the present.
+ * Records whether the set `id` attached to the open map, so the canvas says the right thing: a
+ * loaded set that would not attach is a failure that is a bug, not the connection.
  */
-function attachedTo(project: StudioProject, loaded: LoadedGeography): StudioProject {
-  if (loaded.id === undefined || needsGeography(project) !== loaded.id) return project;
-  try {
-    return attachGeography(project, loaded);
-  } catch {
-    return project;
-  }
-}
-
-function attachedEntry(entry: HistoryEntry, loaded: LoadedGeography): HistoryEntry {
-  const project = attachedTo(entry.project, loaded);
-  return project === entry.project ? entry : { ...entry, project };
+export function recordAttach(id: BundledGeographyId, attached: boolean): void {
+  const had = unattachableSets.has(id);
+  if (attached) unattachableSets.delete(id);
+  else unattachableSets.add(id);
+  if (had !== !attached) noticeChanged();
 }
 
 /**
- * `history` with `loaded` attached to the present and to every past and future project waiting
- * for that set, keeping labels and the open edit group; `history` itself when none waits for it.
- * Pure: an undo or redo after it never lands on a project waiting for a set that has loaded.
+ * The sentence the canvas shows in place of a map waiting for `id`: the connection sentence while
+ * the set has not loaded, and the editor's fixed sentence for a failure that is a bug (the
+ * loader failed some other way, or the set loaded but would not attach).
  */
-export function attachHistory(history: NamedHistory, loaded: LoadedGeography): NamedHistory {
-  const present = attachedTo(history.present, loaded);
-  const past = history.past.map((entry) => attachedEntry(entry, loaded));
-  const future = history.future.map((entry) => attachedEntry(entry, loaded));
-  const changed =
-    present !== history.present ||
-    past.some((entry, index) => entry !== history.past[index]) ||
-    future.some((entry, index) => entry !== history.future[index]);
-  return changed ? { ...history, past, present, future } : history;
+export function boundaryNotice(id: BundledGeographyId): string {
+  if (unattachableSets.has(id) || failedSets.get(id) === 'unexpected')
+    return UNEXPECTED_FAILURE_MESSAGE;
+  return geographyLoadMessage(BUNDLED_GEOGRAPHY_NAMES[id]);
+}
+
+/** Calls `listener` whenever {@link boundaryNotice} may have changed, until the returned stop is called. */
+export function onBoundaryNoticeChanged(listener: () => void): () => void {
+  noticeListeners.add(listener);
+  return () => {
+    noticeListeners.delete(listener);
+  };
 }
 
 /**
@@ -123,42 +182,19 @@ export function loadStillApplies(
   open: { chartId: string | null; project: StudioProject },
 ): boolean {
   if (started.chartId === null || started.chartId !== open.chartId) return false;
-  if (started.project === open.project) return true;
-  return (
-    JSON.stringify(withoutBundledGeometry(started.project)) ===
-    JSON.stringify(withoutBundledGeometry(open.project))
-  );
-}
-
-function isBundledId(value: unknown): value is BundledGeographyId {
-  return BUNDLED_GEOGRAPHY_IDS.some((id) => id === value);
+  return sameSavedForm(started.project, open.project);
 }
 
 /**
- * The bundled sets `calls` name in their input: `chartType.choose`'s `geography` and
- * `map.setGeography`'s `id`. An id that is not a bundled set is left for the operation to refuse.
+ * The set `call` on `project` cannot run without and that has not loaded, or undefined. Core's
+ * `geographyNeededBy` says which calls need a set; every other call runs on an unattached map.
  */
-export function geographiesNamedBy(calls: readonly OperationCall[]): BundledGeographyId[] {
-  const named = calls.map((call) => {
-    const input = call.input as Record<string, unknown> | undefined;
-    if (call.name === 'chartType.choose') return input?.geography;
-    if (call.name === 'map.setGeography') return input?.id;
-    return undefined;
-  });
-  return [...new Set(named.filter(isBundledId))];
-}
-
-/**
- * The sets `calls` on `project` need that have not loaded: those the calls name, and the set the
- * project waits for.
- */
-export function unloadedSetsFor(
+export function unloadedSetFor(
   project: StudioProject,
-  calls: readonly OperationCall[],
-): BundledGeographyId[] {
-  const waiting = needsGeography(project);
-  const needed = [...geographiesNamedBy(calls), ...(waiting ? [waiting] : [])];
-  return [...new Set(needed)].filter((id) => !loadedSets.has(id));
+  call: OperationCall,
+): BundledGeographyId | undefined {
+  const needed = geographyNeededBy(project, call);
+  return needed === undefined || loadedSets.has(needed) ? undefined : needed;
 }
 
 /** Calls `listener` with each set the first time it loads, until the returned stop is called. */

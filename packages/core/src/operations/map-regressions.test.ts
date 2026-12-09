@@ -5,15 +5,15 @@
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { attachGeography } from '../geography/attach';
-import { readColorScale } from '../geography/color-scale';
 import {
   choroplethProject,
   LOADED_SETS,
   US_COUNTIES,
   US_STATES,
   WORLD_COUNTRIES,
-} from '../geography/fixtures/map-geographies';
+} from '../../test/fixtures/map-geographies';
+import { attachGeography } from '../geography/attach';
+import { readColorScale } from '../geography/color-scale';
 import type { GeographyLookup } from '../geography/types';
 import { newProject, parseProject, type StudioProject, serializeProject } from '../project';
 import { mapOf } from '../spec-kind';

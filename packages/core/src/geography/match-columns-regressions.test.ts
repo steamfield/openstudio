@@ -5,10 +5,10 @@
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { choroplethProject, LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { applyOperation } from '../operations/apply';
 import type { OperationName, OperationResult } from '../operations/types';
 import type { StudioProject } from '../project';
-import { choroplethProject, LOADED_SETS } from './fixtures/map-geographies';
 
 function run(project: StudioProject, name: OperationName, input: unknown): OperationResult {
   return applyOperation(

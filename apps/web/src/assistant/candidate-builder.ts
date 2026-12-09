@@ -6,7 +6,11 @@ import { formatRef } from '@openstudio/core/chart-ref';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { OPERATION_CONTEXT } from '../editor/commands/run-operation';
+import {
+  applyWithBoundaries,
+  loadBoundariesFor,
+  OPERATION_CONTEXT,
+} from '../editor/commands/run-operation';
 
 /** One candidate: its title and caption, the calls that built it, and the project they produced. */
 export interface ChartCandidate {
@@ -24,8 +28,12 @@ export interface CandidateBuilder {
   project(): StudioProject;
   /** Finishes the open candidate and opens a new one on a fresh copy of the request-time project. */
   open(title: string, caption: string): void;
-  /** Applies `call` to the open candidate's project and records it. @throws {Error} When no candidate is open, which the loop never allows. */
-  apply(call: OperationCall): ApplyOutcome;
+  /**
+   * Applies `call` to the open candidate's project and records it, once the map boundaries it
+   * cannot run without have loaded, as the editor's own apply path does.
+   * @throws {Error} When no candidate is open, which the loop never allows.
+   */
+  apply(call: OperationCall): Promise<ApplyOutcome>;
   /** Finishes the open candidate when the reply ends done; any other ending leaves it unfinished. */
   finish(): void;
 }
@@ -58,9 +66,15 @@ export function createCandidateBuilder(
       closeOpen();
       open = { title, caption, calls: [], project: requestProject };
     },
-    apply(call) {
+    async apply(call) {
       if (!open) throw new Error(`${call.name} ran before any candidate opened.`);
-      const applied = applyOperation(open.project, call, OPERATION_CONTEXT);
+      // The loop awaits each call before the next event, so the open candidate stays this one.
+      const target = open;
+      const unloaded = await loadBoundariesFor(target.project, call);
+      if (unloaded) return unloaded;
+      const applied = applyWithBoundaries(target.project, () =>
+        applyOperation(target.project, call, OPERATION_CONTEXT),
+      );
       if (!applied.ok) {
         if (applied.reason === 'unexpected')
           console.error(
@@ -69,7 +83,7 @@ export function createCandidateBuilder(
           );
         return { ok: false, message: applied.message };
       }
-      open = { ...open, calls: [...open.calls, call], project: applied.project };
+      open = { ...target, calls: [...target.calls, call], project: applied.project };
       const ref = callRef(call, applied.project);
       return {
         ok: true,

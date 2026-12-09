@@ -1,13 +1,24 @@
 /** React callbacks, selection and design review around the shared visualization mount. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { elementFromEdit } from '@openstudio/core/edit';
-import { geographyLoadMessage } from '@openstudio/core/errors';
 import { isUnattached } from '@openstudio/core/geography/predicates';
-import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { chartOf, mapOf } from '@openstudio/core/spec-kind';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
-import { forwardRef, type JSX, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { requestBoundaryRetry } from '../../charts/geography';
+import {
+  forwardRef,
+  type JSX,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  boundaryNotice,
+  onBoundaryNoticeChanged,
+  requestBoundaryRetry,
+} from '../../charts/geography';
 import { Button, Notice } from '../../ui';
 import { designReview } from './design-review';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
@@ -21,11 +32,12 @@ export type { PreviewHandle } from './preview-contract';
 
 /** In place of a bundled map whose boundaries did not load: which set, and Try again. */
 function BoundariesNotice({ set }: { set: BundledGeographyId }): JSX.Element {
+  const title = useSyncExternalStore(onBoundaryNoticeChanged, () => boundaryNotice(set));
   return (
     <div className="p-6">
       <Notice
         tone="warning"
-        title={geographyLoadMessage(BUNDLED_GEOGRAPHY_NAMES[set])}
+        title={title}
         actions={<Button onPress={requestBoundaryRetry}>Try again</Button>}
       >
         <p>Your data and settings are kept, and edits still save. The map draws once they load.</p>

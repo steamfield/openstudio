@@ -5,6 +5,7 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { attachGeography } from '@openstudio/core/geography/attach';
 import {
+  BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
@@ -30,6 +31,7 @@ import {
 } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
+import { loadedGeography } from './geography';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 type Row = Record<string, string | number>;
@@ -50,6 +52,12 @@ const STATE_ROWS: Row[] = [
   { State: 'California', Rate: 5.4 },
   { State: 'Washington', Rate: 4.6 },
 ];
+const COUNTY_ROWS: Row[] = [
+  { FIPS: '48453', Rate: 4.2 },
+  { FIPS: '48201', Rate: 3.1 },
+];
+const COUNTIES_NOT_LOADED_REFUSAL =
+  'The US counties boundaries are not loaded, so this change cannot run. Try again.';
 const COUNTRY_ROWS: Row[] = [
   { Country: 'Japan', Rate: 2.6 },
   { Country: 'Brazil', Rate: 7.9 },
@@ -126,25 +134,33 @@ function failWorldAtlas() {
 }
 
 /** A table project, the starting point for choosing a map. */
-function stateTable(): StudioProject {
+function countyTable(): StudioProject {
   const table: TableSpec = {
     type: 'table',
-    data: STATE_ROWS,
-    columns: [{ key: 'State' }, { key: 'Rate' }],
+    data: COUNTY_ROWS,
+    columns: [{ key: 'FIPS' }, { key: 'Rate' }],
     search: false,
-    chrome: { title: 'Rates by state' },
+    chrome: { title: 'Rates by county' },
   };
   return newProject(table);
 }
 
-// This test runs first on purpose: the page keeps a loaded atlas for the rest of the file.
+/** Which bundled sets the editor holds loaded. */
+function loadedSets(): BundledGeographyId[] {
+  return BUNDLED_GEOGRAPHY_IDS.filter((id) => loadedGeography(id) !== undefined);
+}
+
 test('Opening a chart that is not a map requests no geography module', async () => {
+  performance.clearResourceTimings();
+  const loadedBefore = loadedSets();
   await renderStudio();
   const requested = performance
     .getEntriesByType('resource')
     .map(({ name }) => name)
     .filter((name) => ATLAS_LOADS.test(name));
   expect(requested).toEqual([]);
+  // Opening it loaded no set: when this runs first, the editor holds none at all.
+  expect(loadedSets()).toEqual(loadedBefore);
 });
 
 test('Opening a saved bundled map from the library draws its regions and shows no notice', async () => {
@@ -229,11 +245,13 @@ test('A local file changed outside the editor attaches before it replaces the ma
   await expect.element(undoButton(studio)).toBeDisabled();
 });
 
-test('Choosing a choropleth for a table loads the set first and applies as one undo step', async () => {
+test('The assistant chooses a choropleth on a set not yet loaded: it loads, applies in one tool call, and undo returns the table', async () => {
+  // No test in this file loads the counties, so the reply's call waits for them.
+  expect(loadedGeography('us-counties')).toBeUndefined();
   const original = globalThis.fetch;
   const responses = recordedReply({
     name: 'chartType.choose',
-    input: { type: 'choropleth', geography: 'us-states' },
+    input: { type: 'choropleth', geography: 'us-counties' },
   } satisfies OperationCall);
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -243,22 +261,31 @@ test('Choosing a choropleth for a table loads the set first and applies as one u
     if (!next) throw new Error('Missing recorded response.');
     return next();
   });
-  const studio = await renderStudio({ project: stateTable() });
-  await expect.element(preview(studio).getByRole('columnheader', { name: /^State/ })).toBeVisible();
+  const studio = await renderStudio({ project: countyTable() });
+  const placeHeader = preview(studio).getByRole('columnheader', { name: /^FIPS/ });
+  await expect.element(placeHeader).toBeVisible();
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
-  await request.fill('Map the rates by state');
+  await request.fill('Map the rates by county');
   await studio.userEvent.keyboard('{Enter}');
 
-  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
-  await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
+  await expect.element(region(studio, 'Travis: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'Harris: 3.10')).toBeVisible();
+  await expect.element(region(studio, 'Los Angeles: no data')).toBeVisible();
   await expect
     .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Assistant: Change chart type to Choropleth map');
+  await expect
+    .element(studio.getByText(COUNTIES_NOT_LOADED_REFUSAL, { exact: true }))
+    .not.toBeInTheDocument();
+
   await undoButton(studio).click();
-  await expect.element(preview(studio).getByRole('columnheader', { name: /^State/ })).toBeVisible();
-  await expect.element(region(studio, 'Texas: 4.20')).not.toBeInTheDocument();
+  await expect.element(placeHeader).toBeVisible();
+  await expect.element(region(studio, 'Travis: 4.20')).not.toBeInTheDocument();
   await expect.element(undoButton(studio)).toBeDisabled();
 });
 

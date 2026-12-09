@@ -6,8 +6,7 @@
  * small square at a real longitude and latitude, so the engine projects and draws it.
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
-import { newProject, type StudioProject } from '../../project';
-import { attachGeography } from '../attach';
+import { attachGeography } from '../../src/geography/attach';
 import {
   type BundledGeographyId,
   type GeographyLookup,
@@ -15,7 +14,8 @@ import {
   type LoadedGeography,
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
-} from '../types';
+} from '../../src/geography/types';
+import { newProject, type StudioProject } from '../../src/project';
 
 /** A loaded set that names its bundled id, as every set the catalog loads does. */
 export type BundledSet = LoadedGeography & { id: BundledGeographyId };
@@ -77,11 +77,13 @@ const STATE_FEATURES: FixtureFeature[] = [
     at: [-77.1, 38.8],
   },
   { id: '13', name: 'Georgia', codes: ['13', 'GA'], aliases: ['Ga.'], at: [-83.9, 32.2] },
+  { id: '39', name: 'Ohio', codes: ['39', 'OH'], aliases: [], at: [-83.5, 39.8] },
   { id: '48', name: 'Texas', codes: ['48', 'TX'], aliases: ['Tex.'], at: [-99.8, 30.8] },
 ];
 
 const COUNTRY_FEATURES: FixtureFeature[] = [
   { id: '076', name: 'Brazil', codes: ['BR', 'BRA', '076'], at: [-52.5, -10.5] },
+  { id: '124', name: 'Canada', codes: ['CA', 'CAN', '124'], at: [-100, 55] },
   { id: '250', name: 'France', codes: ['FR', 'FRA', '250'], at: [2, 46] },
   { id: '276', name: 'Germany', codes: ['DE', 'DEU', '276'], at: [10, 50.5] },
   { id: '380', name: 'Italy', codes: ['IT', 'ITA', '380'], at: [12, 42] },
@@ -115,7 +117,7 @@ const COUNTY_FEATURES: FixtureFeature[] = [
   },
 ];
 
-/** Five states (Alabama, California, DC, Georgia, Texas) as `us-states` loads them, one key part. */
+/** Six states (Alabama, California, DC, Georgia, Ohio, Texas) as `us-states` loads them, one key part. */
 export const US_STATES: BundledSet = {
   id: 'us-states',
   name: 'US states',
@@ -128,7 +130,7 @@ export const US_STATES: BundledSet = {
   keyParts: 1,
 };
 
-/** Five countries as `world-countries` loads them, one key part. */
+/** Six countries as `world-countries` loads them, one key part; Canada's code CA is also California's. */
 export const WORLD_COUNTRIES: BundledSet = {
   id: 'world-countries',
   name: 'World countries',

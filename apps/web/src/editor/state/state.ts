@@ -11,6 +11,7 @@ import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
 import { DEFAULT_IMAGE_OPTIONS, type ImageOptions } from '@openstudio/core/export-options';
+import { attachHistory } from '@openstudio/core/geography/attach';
 import type { LoadedGeography } from '@openstudio/core/geography/types';
 import {
   closeGroup,
@@ -28,7 +29,7 @@ import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import { attachHistory } from '../../charts/geography';
+
 import type { AgentChange } from '../../charts/library-events';
 import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
@@ -425,9 +426,12 @@ const documentReducers = {
   },
   // A set finished loading: every project in the history waiting for it gets its boundaries.
   // Attached and unattached save the same text, so this is no edit: no undo step, nothing to
-  // save, and the selection, dialogs and tools stay. Viewer tabs attach too, for display.
+  // save, and the selection, dialogs and tools stay. Viewer tabs attach too, for display. A
+  // project whose recipe no longer prepares stays unattached; the dispatching listener logs why.
   boundariesAttached: (state, { loaded }) => {
-    const history = attachHistory(state.history, loaded);
+    const { history } = attachHistory(state.history, (id) =>
+      id === loaded.id ? loaded : undefined,
+    );
     return history === state.history ? state : { ...state, history };
   },
   assistantRecordChanged: (state, { record }) => {
