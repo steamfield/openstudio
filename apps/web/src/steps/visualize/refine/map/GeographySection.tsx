@@ -24,6 +24,7 @@ import { Button, Field, Section, Select, type SelectOption } from '../../../../u
 import { fromOption, toOption, withNone } from '../../../field-options';
 import { GeographyPicker } from '../../chart-type/GeographyPicker';
 import { UploadBoundaries } from '../../chart-type/UploadBoundaries';
+import { usePickerMemory } from '../../chart-type/use-picker-memory';
 import { type MapPress, useMapPress } from './match/use-map-press';
 import { RegionNamesField } from './RegionNamesField';
 
@@ -199,7 +200,11 @@ function uploadTypeOf(project: StudioProject): UploadMapType {
 export function GeographySection({ project }: GeographySectionProps): JSX.Element {
   const { commandDeps } = useEditor();
   const [dialog, setDialog] = useState<'picker' | 'upload'>();
-  const close = () => setDialog(undefined);
+  const memory = usePickerMemory();
+  const close = () => {
+    setDialog(undefined);
+    memory.forget();
+  };
   const mapPress = useMapPress();
   const set = mapSetOf(project);
   const uploaded = set.id === undefined;
@@ -232,6 +237,7 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
         current={set.id}
         onChosen={(id, { columns }, signal) => changeSet(commandDeps, id, columns, signal)}
         onUpload={() => setDialog('upload')}
+        memory={memory}
       />
       <UploadBoundaries
         isOpen={dialog === 'upload'}

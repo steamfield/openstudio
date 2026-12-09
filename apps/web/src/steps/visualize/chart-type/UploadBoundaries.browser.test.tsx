@@ -8,6 +8,7 @@ import { wardGridOfSize } from '@openstudio/geography/test/generated-uploads';
 import { UPLOAD_TEXTS, type UploadFileName } from '@openstudio/geography/test/upload-files';
 import { readUploadedBoundaries, UploadRefusedError } from '@openstudio/geography/uploaded';
 import { describe, expect, test } from 'vitest';
+import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import {
   choiceList,
@@ -70,6 +71,34 @@ describe('the upload dialog', () => {
     await expect.element(uploadDialog(studio)).not.toBeInTheDocument();
     await expect.element(geographyPicker(studio)).toBeVisible();
     await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  });
+
+  test('Back from Upload returns to the picker with its search text and selection as left', async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await importTable(studio, WARD_TABLE);
+    await goToTab(studio, 'Chart type');
+    await studio
+      .getByRole('tabpanel')
+      .getByRole('grid', { name: 'Tables and maps', exact: true })
+      .getByRole('row', { name: 'Choropleth map', exact: true })
+      .click();
+    const picker = geographyPicker(studio);
+    const search = picker.getByRole('searchbox', { name: 'Search geographies' });
+    await search.fill('count');
+    await picker.getByRole('option', { name: /^US counties/ }).click();
+    await expect
+      .element(picker.getByRole('option', { name: /^US counties/ }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    await picker.getByRole('button', { name: 'Upload boundaries' }).click();
+    await uploadDialog(studio).getByRole('button', { name: 'Back', exact: true }).click();
+    await expect.element(search).toHaveValue('count');
+    await expect
+      .element(picker.getByRole('option', { name: /^US counties/ }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect
+      .element(picker.getByRole('option', { name: /^US states/ }))
+      .not.toBeInTheDocument();
   });
 
   test('a chosen file shows its name, size and shapes, and each field with samples and matches, the best checked', async () => {

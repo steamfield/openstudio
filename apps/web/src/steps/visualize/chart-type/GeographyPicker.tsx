@@ -32,6 +32,7 @@ import { PlaceFields } from './PlaceFields';
 import { UploadBoundariesRow } from './UploadBoundariesRow';
 import { UploadedSetRow } from './UploadedSetRow';
 import { usePickerCoordinates } from './use-picker-coordinates';
+import type { PickerMemory } from './use-picker-memory';
 import { usePickerSets } from './use-picker-sets';
 import { usePlaceChoice } from './use-place-choice';
 
@@ -45,6 +46,11 @@ export interface GeographyPickerProps {
   project: StudioProject;
   /** The map type the choice makes or keeps, which names the dialog. Defaults to choropleth. */
   type?: UploadMapType;
+  /**
+   * The search text and selection, held by the owner so they survive the upload dialog's Back.
+   * The owner forgets them when the dialogs close.
+   */
+  memory: PickerMemory;
   /** Opens the upload dialog from the "Upload boundaries" row; without it the row is not drawn. */
   onUpload?: () => void;
   /**
@@ -111,11 +117,11 @@ function PickerDialog({
   onChosen,
   onClose,
   onUpload,
+  memory,
 }: GeographyPickerProps): JSX.Element {
   const { navigate } = useEditor();
   const { sets, listFailed, retryList } = usePickerSets();
-  const [picked, setPicked] = useState<BundledGeographyId | undefined>();
-  const [query, setQuery] = useState('');
+  const { picked, setPicked, query, setQuery } = memory;
   const [pending, setPending] = useState<BundledGeographyId | undefined>();
   const [outcome, setOutcome] = useState<Outcome | undefined>();
   const [changed, setChanged] = useState(false);

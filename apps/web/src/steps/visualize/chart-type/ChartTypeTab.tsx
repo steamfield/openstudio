@@ -25,6 +25,7 @@ import { GeographyPicker } from './GeographyPicker';
 import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
 import { UploadBoundaries } from './UploadBoundaries';
+import { usePickerMemory } from './use-picker-memory';
 import { useCommitFailure } from './useCommitFailure';
 
 /**
@@ -41,7 +42,11 @@ export function ChartTypeTab(): JSX.Element {
   const commit = useCommitFailure(spec);
   const [mapType, setMapType] = useState<UploadMapType>('choropleth');
   const [dialog, setDialog] = useState<'picker' | 'upload' | undefined>();
-  const close = () => setDialog(undefined);
+  const memory = usePickerMemory();
+  const close = () => {
+    setDialog(undefined);
+    memory.forget();
+  };
   const props = { spec, profile, commands, commit };
   return (
     <div className="grid">
@@ -70,6 +75,7 @@ export function ChartTypeTab(): JSX.Element {
           chooseGeography(commands.commandDeps, mapType, id, choice, signal)
         }
         onUpload={() => setDialog('upload')}
+        memory={memory}
       />
       <UploadBoundaries
         isOpen={dialog === 'upload'}
