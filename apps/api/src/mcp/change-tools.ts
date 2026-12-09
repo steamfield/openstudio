@@ -3,8 +3,8 @@ import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
 import { importDelimited } from '@openstudio/core/document';
-import { ProjectFormatError } from '@openstudio/core/errors';
-import { needsGeography } from '@openstudio/core/geography/reference';
+import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
+import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import {
   readBoolean,
@@ -38,7 +38,8 @@ type AppliedBatch =
   | { ok: true; project: StudioProject; changes: AppliedChange[] }
   | {
       ok: false;
-      failure: Extract<OperationResult, { ok: false }>;
+      /** The call's refusal, or the set it needed failing to load before it ran. */
+      failure: Extract<OperationResult, { ok: false }> | GeographyLoadError;
       call: { index: number; name: string };
     };
 
@@ -61,13 +62,16 @@ async function withNeededSet(
   const needed = geographyNeededBy(project, call);
   if (needed === undefined) return project;
   await context.boundaries.ensure(needed);
-  return needsGeography(project) === needed ? context.boundaries.attachedCopy(project) : project;
+  return needsGeography(withoutBundledGeometry(project)) === needed
+    ? context.boundaries.attachedCopy(project)
+    : project;
 }
 
 /**
  * The calls applied in order to `project`, each one after the boundary set it needs has loaded;
- * stops at the first refusal. Nothing is saved here, so a failed load leaves the chart as it was.
- * @throws {GeographyLoadError} When a set a call needs fails to load.
+ * stops at the first refusal or failed load, naming that call. Nothing is saved here, so either
+ * leaves the chart as it was.
+ * @throws {ProjectFormatError} When the project's recipe no longer prepares on attach.
  */
 async function applyCalls(
   project: StudioProject,
@@ -81,7 +85,12 @@ async function applyCalls(
   };
   const changes: AppliedChange[] = [];
   for (const [index, call] of calls.entries()) {
-    project = await withNeededSet(project, call, context);
+    try {
+      project = await withNeededSet(project, call, context);
+    } catch (error) {
+      if (!(error instanceof GeographyLoadError)) throw error;
+      return { ok: false, failure: error, call: { index, name: call.name } };
+    }
     const applied = applyOperation(project, call, operationContext);
     if (!applied.ok) return { ok: false, failure: applied, call: { index, name: call.name } };
     project = applied.project;

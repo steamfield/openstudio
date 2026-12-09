@@ -191,7 +191,7 @@ test('a failed boundary load leaves the chart a change would have turned into a 
   });
   expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
     isError: true,
-    text: LOAD_FAILURE,
+    text: `Call 2 (chartType.choose): ${LOAD_FAILURE}`,
   });
   expect(await stored(folder, 'chart-1')).toBe(before);
 });
@@ -232,7 +232,7 @@ test('with the set unloadable, map.setColorScale still applies while map.setGeog
   });
   expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
     isError: true,
-    text: LOAD_FAILURE,
+    text: `Call 1 (map.setGeography): ${LOAD_FAILURE}`,
   });
   expect(await stored(folder, 'chart-1')).toBe(afterScale);
 });
@@ -454,7 +454,7 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   expect(fullReport).toBe(
     [
       formatReport(measuredReport(full, render)),
-      'Matched 3 of 3 places; 0 not matched; 0 matching two regions.',
+      'Matched 3 of 3 places; 0 not matched; 0 matching more than one region.',
     ].join('\n\n'),
   );
   expect(
@@ -470,7 +470,7 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   expect(partialReport).toBe(
     [
       formatReport(measuredReport(partial, render)),
-      'Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching two regions. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+      'Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
     ].join('\n\n'),
   );
   expect(partialReport).toContain('Map warning: 1 data row(s) have no map key.');

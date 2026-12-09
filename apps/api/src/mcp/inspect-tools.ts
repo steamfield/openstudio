@@ -9,7 +9,6 @@ import {
   MAX_IMAGE_DIMENSION,
   SIZE_PRESETS,
 } from '@openstudio/core/export-options';
-import { needsGeography } from '@openstudio/core/geography/reference';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
@@ -31,7 +30,6 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
  */
 async function attachedChart(context: ToolContext, id: string) {
   const { project } = await readLiveChart(context, id);
-  if (needsGeography(project) === undefined) return project;
   return context.boundaries.attachedCopy(project);
 }
 

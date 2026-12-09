@@ -6,7 +6,7 @@
  * `@openstudio/geography`.
  */
 import { attachGeography } from '@openstudio/core/geography/attach';
-import { needsGeography } from '@openstudio/core/geography/reference';
+import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import type {
   BundledGeographyId,
   GeographyLookup,
@@ -35,8 +35,9 @@ export interface ServerGeography {
    */
   ensure(id: BundledGeographyId): Promise<LoadedGeography>;
   /**
-   * A copy of `project` with its bundled boundaries attached, for a picture or a report; the same
-   * project when it names no bundled geography or is already attached. The caller never saves it.
+   * A copy of `project` with the bundled set it names attached in place of whatever geometry it
+   * carries, for a picture, a report or a call that reads regions; the same project when it names
+   * no bundled set. The caller never saves it attached.
    * @throws {GeographyLoadError} When the project's set fails to load.
    * @throws {ProjectFormatError} When the project's recipe no longer prepares, from `attachGeography`.
    */
@@ -70,9 +71,12 @@ export function createServerGeography(load: GeographyLoader = loadGeography): Se
     lookup: (id) => loaded.get(id),
     ensure,
     async attachedCopy(project) {
-      const id = needsGeography(project);
+      // From the saved form, so a file carrying other geometry under a bundled id is drawn and
+      // matched on the set it names, never on what it carried.
+      const saved = withoutBundledGeometry(project);
+      const id = needsGeography(saved);
       if (id === undefined) return project;
-      return attachGeography(project, await ensure(id));
+      return attachGeography(saved, await ensure(id));
     },
   };
 }

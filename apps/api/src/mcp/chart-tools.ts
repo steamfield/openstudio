@@ -12,21 +12,14 @@ import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project'
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from '@openstudio/library/chart-id';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
+import { geographySummary } from './geography-summary';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
-/** A table a probe asks core about: only its chart type matters to `geographyNeededBy`. */
-const PROBE_TABLE = newChartFromText('Place,Value\nA,1');
-
-/** True when `chartType.choose` builds `type` on a bundled boundary set, as core decides for loads. */
-function isBuiltOnGeography(type: string): boolean {
-  const call: OperationCall = {
-    name: 'chartType.choose',
-    input: { type, geography: BUNDLED_GEOGRAPHY_IDS[0] },
-  };
-  return geographyNeededBy(PROBE_TABLE, call) !== undefined;
-}
+/** True when a chart type is drawn on a boundary set: core lists a geography section to refine it. */
+const isBuiltOnGeography = (item: (typeof CHART_TYPE_METADATA)[number]) =>
+  item.refine.some(({ section }) => section === 'geography');
 
 /** The types listed under a gallery group: its tiles, then its types that have no tile yet. */
 function groupTypes(group: (typeof GALLERY_GROUPS)[number]): string[] {
@@ -43,7 +36,7 @@ function typeLine(id: string): string {
   if (!item) throw new Error(`Missing chart type metadata: ${id}`);
   const roles = item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ');
   const line = `- ${id}: ${item.name}. Roles: `;
-  if (!isBuiltOnGeography(id)) return `${line}${roles}`;
+  if (!isBuiltOnGeography(item)) return `${line}${roles}`;
   return `${line}${roles || 'none'}. Needs geography: ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
 }
 
@@ -92,6 +85,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
     const { project, revision } = await readLiveChart(context, target);
     return textResult(
       renderContext(buildAssistantContext(project, { sendRows: true })),
+      geographySummary(project) ?? '',
       `Revision: ${revision}`,
       chartLinkLine(context.origin, target),
     );
@@ -141,6 +135,22 @@ async function chooseInitialType(
   });
 }
 
+/** The notes a new chart's result carries about how it was made, before the editor note. */
+function createdNotes(
+  input: Record<string, unknown>,
+  made: { fromJson: boolean; noSuggestion: boolean },
+): string[] {
+  return [
+    ...(made.fromJson
+      ? []
+      : ['Theme: Clarity, as new charts start. Change it with the theme operations.']),
+    ...(made.noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
+    ...(input.type === undefined && input.geography !== undefined
+      ? ['geography was ignored: set type to choropleth to make a map.']
+      : []),
+  ];
+}
+
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const input = createInput(raw);
@@ -167,10 +177,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     const id = context.newId();
     if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
     const meta = await saveChart(context, id, project, { expectedRevision: null });
-    const notes = fromJson
-      ? []
-      : ['Theme: Clarity, as new charts start. Change it with the theme operations.'];
-    if (noSuggestion) notes.push('No chart type fits these columns, so it stays a table.');
+    const notes = createdNotes(input, { fromJson, noSuggestion });
     if (input.open !== false && !context.requestOpen(id))
       notes.push('No editor tab is open to show it; the Editor link below opens it.');
     return await writeResult(context, {
