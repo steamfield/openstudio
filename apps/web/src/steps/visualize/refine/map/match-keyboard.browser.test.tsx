@@ -31,11 +31,16 @@ function focused(): string {
 test('Tab walks three unmatched places without opening a region list', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
   const refine = inspector(studio);
+  // Near matches arrive after the other sets' names load, and "Use Pennsylvania" is part of the
+  // tab order, so the walk starts once it is there.
+  await expect
+    .element(refine.getByRole('button', { name: 'Use Pennsylvania', exact: true }))
+    .toBeInTheDocument();
   const first = refine.getByRole('combobox', { name: 'Region for United States', exact: true });
   (await first.findElement()).focus();
   const stops = [focused()];
 
-  for (let step = 0; step < 6; step += 1) {
+  for (let step = 0; step < 7; step += 1) {
     await studio.userEvent.keyboard('{Tab}');
     stops.push(focused());
   }
@@ -48,10 +53,26 @@ test('Tab walks three unmatched places without opening a region list', async () 
     'Leave Pennsylvnia off the map',
     'Region for Narnia',
     'Leave Narnia off the map',
+    'Leave all 3 off the map',
   ]);
   await expect.element(studio.getByRole('listbox')).not.toBeInTheDocument();
   for (const combobox of refine.getByRole('combobox').all())
     await expect.element(combobox).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('A near match that arrives while a row’s region list has focus leaves focus where it was', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
+  const refine = inspector(studio);
+  const region = refine.getByRole('combobox', { name: 'Region for Pennsylvnia', exact: true });
+  (await region.findElement()).focus();
+
+  await expect
+    .element(refine.getByRole('button', { name: 'Use Pennsylvania', exact: true }))
+    .toBeInTheDocument();
+
+  await expect.element(region).toHaveFocus();
+  await studio.userEvent.keyboard('{Tab}');
+  expect(focused()).toBe('Leave Pennsylvnia off the map');
 });
 
 test('Use moves focus to the next place’s first control', async () => {

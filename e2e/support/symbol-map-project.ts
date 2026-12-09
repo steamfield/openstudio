@@ -6,7 +6,7 @@
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { serializeProject } from '@openstudio/core/project';
-import { loadGeography } from '../../packages/geography/src/load';
+import { loadGeography } from '@openstudio/geography/load';
 
 const [title, csv] = process.argv.slice(2);
 if (title === undefined || csv === undefined) throw new Error('Usage: symbol-map-project.ts TITLE CSV');

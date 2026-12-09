@@ -4,11 +4,7 @@
  * layout and wording are the `MapUpload` board's; refusal sentences come from
  * `@openstudio/geography/uploaded`, whose own tests pin them against every fixture.
  */
-import {
-  detailedWards,
-  nestedWards,
-  wardGridOfSize,
-} from '@openstudio/geography/test/generated-uploads';
+import { detailedWards, nestedWards } from '@openstudio/geography/test/generated-uploads';
 import { UPLOAD_TEXTS, type UploadFileName } from '@openstudio/geography/test/upload-files';
 import { readUploadedBoundaries, UploadRefusedError } from '@openstudio/geography/uploaded';
 import { describe, expect, test } from 'vitest';
@@ -246,12 +242,9 @@ describe('the upload dialog', () => {
   test('a file over 10 MB is refused by its size', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openUploadFor(studio, WARD_TABLE);
-    // 10.5 MB of shapes, then text a JSON reader would refuse: only the size is read.
-    const big = new File(
-      [wardGridOfSize(10_400_000), ' '.repeat(100_000), '{'],
-      'wards-big.geojson',
-    );
-    await chooseFile(studio, big);
+    // The size is checked before the text is read, so the file only has to be over the cap.
+    const big = new File([new Uint8Array(10_500_000)], 'wards-big.geojson');
+    await dropFile(studio, big);
     await expect
       .element(uploadDialog(studio).getByRole('alert'))
       .toHaveTextContent(
@@ -278,7 +271,7 @@ describe('the upload dialog with files that are hard to read', () => {
   test('a shape whose outline has 200,000 points is read', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openUploadFor(studio, 'Ward,Rate\nRiverside,4\nLakeshore,5');
-    await chooseFile(studio, new File([detailedWards(200_000)], 'coast.geojson'));
+    await dropFile(studio, new File([detailedWards(200_000)], 'coast.geojson'));
     expect(await choiceRows(studio, 'Region names are in')).toEqual([
       'name | Riverside, Lakeshore. 2 of 2 places match (checked)',
     ]);
@@ -287,7 +280,7 @@ describe('the upload dialog with files that are hard to read', () => {
   test('a shape nested too deep is refused with what to export, not the fixed sentence', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openUploadFor(studio, WARD_TABLE);
-    await chooseFile(studio, new File([nestedWards(10_000)], 'nested.geojson'));
+    await dropFile(studio, new File([nestedWards(10_000)], 'nested.geojson'));
     await expect
       .element(uploadDialog(studio).getByRole('alert'))
       .toHaveTextContent(

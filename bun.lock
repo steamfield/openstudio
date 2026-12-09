@@ -8,6 +8,7 @@
         "@biomejs/biome": "catalog:",
         "@modelcontextprotocol/client": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/geography": "workspace:*",
         "@playwright/test": "catalog:",
         "@tailwindcss/vite": "catalog:",
         "@types/d3-dsv": "catalog:",
