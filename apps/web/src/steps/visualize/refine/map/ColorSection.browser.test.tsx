@@ -163,10 +163,8 @@ test('A Value read as text names the cell that keeps it text and sends the autho
 test('Steps starts at five steps and Undo returns the control to Continuous', async () => {
   const studio = await openColor();
   await pressChoice(studio, 'Scale', 'Steps');
-  await expect
-    .element(undoButton(studio))
-    .toHaveAccessibleDescription(/^Color the map in 5 steps with equal (ranges|counts)$/);
-  await expectSummary(studio, /^Color\s*5 steps, equal (ranges|counts)$/);
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  await expectSummary(studio, /^Color\s*5 steps, equal counts$/);
   await expectFieldValue(
     studio.getByRole('textbox', { name: 'Number of steps', exact: true }),
     /^5$/,

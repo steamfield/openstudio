@@ -35,21 +35,27 @@ function numbersOf(values: unknown): number[] {
   return Array.isArray(values) ? values.filter((value) => typeof value === 'number') : [];
 }
 
-/** The model behind `map`'s color scale, or undefined when the measure is text (no numeric scale). */
+/** The scale types OpenChart draws a map's color with as a ramp; it classes every other type. */
+const CONTINUOUS_TYPES: readonly unknown[] = ['linear', 'log', 'sqrt', 'pow'];
+
+/**
+ * The model behind `map`'s color scale, or undefined when the measure is text (no numeric scale).
+ * It reads what OpenChart draws: a scale with no type, or a type the engine ignores on a map, is
+ * classed in equal ranges, like `quantize`.
+ */
 export function readColorScale(map: GeoMapSpec): ColorScaleModel | undefined {
   const color = map.encoding.color;
   if (color?.type !== 'quantitative') return undefined;
   const scale: ColorScale = color.scale ?? {};
+  if (CONTINUOUS_TYPES.includes(scale.type)) return { mode: 'continuous', ...midpointOf(scale) };
   if (scale.type === 'threshold')
     return { mode: 'stepped', method: 'custom', breaks: numbersOf(scale.domain) };
-  if (scale.type === 'quantize' || scale.type === 'quantile')
-    return {
-      mode: 'stepped',
-      method: scale.type === 'quantize' ? 'equal' : 'quantile',
-      classes: scale.range?.length ?? ENGINE_DEFAULT_CLASSES,
-      ...midpointOf(scale),
-    };
-  return { mode: 'continuous', ...midpointOf(scale) };
+  return {
+    mode: 'stepped',
+    method: scale.type === 'quantile' ? 'quantile' : 'equal',
+    classes: scale.range?.length ?? ENGINE_DEFAULT_CLASSES,
+    ...midpointOf(scale),
+  };
 }
 
 /** The palette's color stops: the named scheme, or the theme's default sequential ramp. */

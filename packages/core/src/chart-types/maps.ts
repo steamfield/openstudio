@@ -50,13 +50,15 @@ export function choroplethPlaceColumns(spec: SupportedSpec, geography: LoadedGeo
 
 /**
  * The color channel: the first numeric column that is not a place column, or else the first
- * other column as categories.
+ * other column as categories. A numeric channel names its continuous scale, as
+ * `map.setColorScale` writes it, because OpenChart draws a map color with no scale type in five
+ * classes, and the Color section, the legend and the saved file must agree from the first draw.
  * @throws {CompositionError} When every column is a place column.
  */
 function valueChannel(columns: readonly MapColumn[], places: readonly string[]): EncodingChannel {
   const others = columns.filter(({ field }) => !places.includes(field));
   const numeric = others.find((column) => column.numeric);
-  if (numeric) return { field: numeric.field, type: 'quantitative' };
+  if (numeric) return { field: numeric.field, type: 'quantitative', scale: { type: 'linear' } };
   const category = others[0];
   if (!category) throw new CompositionError(TOO_FEW_COLUMNS);
   return { field: category.field, type: 'nominal' };

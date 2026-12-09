@@ -151,8 +151,18 @@ const cases: RefineCase[] = [
     start: map,
     input: { scheme: 'green' },
     invalid: ['scheme', 7],
+    // The sample names no scale type, which OpenChart draws in five equal steps, so the palette
+    // change writes those steps with their colors from the new palette.
     expected: () =>
-      withColor({ ...color, scale: { ...color.scale, scheme: 'green', range: undefined } }),
+      withColor({
+        ...color,
+        scale: {
+          ...color.scale,
+          scheme: 'green',
+          type: 'quantize',
+          range: ['#e5f5e0', '#bee5b7', '#8bcf89', '#42ab5d', '#006d2c'],
+        },
+      }),
   },
   {
     name: 'map.setZoom',

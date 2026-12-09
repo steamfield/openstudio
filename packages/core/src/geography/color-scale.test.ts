@@ -170,6 +170,52 @@ describe('readColorScale', () => {
       }),
     ).toBeUndefined();
   });
+
+  /** `rateMap` with its color scale replaced by `scale`, or with none. */
+  function withScale(scale: Record<string, unknown> | undefined): GeoMapSpec {
+    const map = rateMap('blue');
+    const color = map.encoding.color;
+    if (!color) throw new Error('Expected a color channel.');
+    const { scale: _scale, ...rest } = color;
+    return {
+      ...map,
+      encoding: { ...map.encoding, color: scale ? { ...rest, scale } : rest },
+    } as GeoMapSpec;
+  }
+
+  it('reads a scale with no type as five equal steps, as OpenChart classes it', () => {
+    expect(readColorScale(withScale(undefined))).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 5,
+    });
+    expect(readColorScale(withScale({ scheme: 'redBlue', domainMid: 4 }))).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 5,
+      midpoint: 4,
+    });
+    expect(readColorScale(withScale({ range: ['#ffffff', '#888888', '#000000'] }))).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 3,
+    });
+    const legend = compileGeoMap(withScale(undefined), {
+      width: 640,
+      height: 360,
+    }).continuousLegend;
+    expect([legend?.mode, legend?.bins.length]).toEqual(['binned', 5]);
+  });
+
+  it('reads log, sqrt and pow as continuous, and a type a map ignores as equal steps', () => {
+    for (const type of ['log', 'sqrt', 'pow'])
+      expect(readColorScale(withScale({ type }))).toEqual({ mode: 'continuous' });
+    expect(readColorScale(withScale({ type: 'ordinal' }))).toEqual({
+      mode: 'stepped',
+      method: 'equal',
+      classes: 5,
+    });
+  });
 });
 
 describe('a written color scale', () => {
