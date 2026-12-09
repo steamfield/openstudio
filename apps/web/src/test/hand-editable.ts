@@ -71,7 +71,7 @@ async function collapseDestination(studio: Studio, call: OperationCall, project:
 }
 
 async function reply(operation: OperationName) {
-  const project = seed(operation);
+  const project = await seed(operation);
   const input = TOOL_SPECS[operation]?.examples.accepted[0];
   if (!input) throw new Error(`Missing accepted example for ${operation}.`);
   const call = { name: operation, input };

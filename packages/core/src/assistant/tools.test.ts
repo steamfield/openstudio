@@ -100,7 +100,6 @@ describe('assistant tools', () => {
     expect(held.map((tool) => tool.operation).sort()).toEqual([
       'map.assignRegion',
       'map.ignorePlace',
-      'map.setColorScale',
       'map.setGeography',
       'map.setMatchColumns',
     ]);

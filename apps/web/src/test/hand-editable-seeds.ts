@@ -7,6 +7,7 @@ import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { rates, ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { loadGeography } from '@openstudio/geography/load';
 
 const seedTypes: Partial<
   Record<
@@ -50,6 +51,29 @@ function mapSeed(): StudioProject {
     },
   });
 }
+
+/**
+ * A states choropleth on a diverging palette, built the way a user would: pasted rows, then the
+ * real choose and palette operations over the loaded US states.
+ */
+async function choroplethSeed(): Promise<StudioProject> {
+  const states = await loadGeography('us-states');
+  const context = { now: () => 0, newId: () => 'seed', geography: () => states };
+  let project = newChartFromText('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9\nIowa,3.3\nMaine,3.8');
+  const calls: OperationCall[] = [
+    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
+    { name: 'map.setPalette', input: { scheme: 'redBlue' } },
+  ];
+  for (const call of calls) {
+    const outcome = applyOperation(project, call, context);
+    if (!outcome.ok) throw new Error(outcome.message);
+    project = outcome.project;
+  }
+  return project;
+}
+
+/** Operations whose control lives only on a choropleth built over a loaded geography. */
+const CHOROPLETH_OPERATIONS: ReadonlySet<OperationName> = new Set(['map.setColorScale']);
 
 function dataSeed(operation: OperationName): StudioProject {
   const project = newProject({
@@ -137,7 +161,8 @@ const SETUP_CALLS: Partial<Record<OperationName, OperationCall>> = {
 };
 
 /** Builds a project where the accepted example produces an observable transition. */
-export function seed(operation: OperationName): StudioProject {
+export async function seed(operation: OperationName): Promise<StudioProject> {
+  if (CHOROPLETH_OPERATIONS.has(operation)) return choroplethSeed();
   const type = seedTypes[operation] ?? 'line';
   const lineRows =
     'year,company,revenue,region,Region,Year\n2023-01-01,Acme,20,North,North,2023-01-01\n2023-01-01,Other,30,South,South,2023-01-01\n2024-01-01,Acme,25,North,North,2024-01-01\n2024-01-01,Other,35,South,South,2024-01-01';

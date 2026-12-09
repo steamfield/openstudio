@@ -27,7 +27,23 @@ export const refineChecks: Partial<Record<OperationName, Check[]>> = {
     { role: 'button', name: 'Custom · ,.1f Number format', value: 'Custom · ,.1f' },
   ],
   'map.setPalette': [{ role: 'button', name: 'blue Map palette', value: 'blue' }],
-  'map.setZoom': [{ role: 'checkbox', name: 'Allow reader zoom & pan', value: true }],
+  'map.setColorScale': [
+    {
+      role: 'radio',
+      name: 'Steps',
+      scope: { role: 'radiogroup', name: 'Scale' },
+      value: true,
+    },
+    {
+      role: 'radio',
+      name: 'Equal counts',
+      scope: { role: 'radiogroup', name: 'Split by' },
+      value: true,
+    },
+    { role: 'textbox', name: 'Number of steps', value: '5' },
+    { role: 'textbox', name: 'Midpoint', value: '0' },
+  ],
+  'map.setZoom':[{ role: 'checkbox', name: 'Allow reader zoom & pan', value: true }],
   'axis.setTitle': [{ role: 'textbox', name: 'Y axis title', value: 'Revenue ($)' }],
   'axis.setShown': [
     {

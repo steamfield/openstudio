@@ -99,7 +99,6 @@ export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationNam
   'map.setMatchColumns',
   'map.assignRegion',
   'map.ignorePlace',
-  'map.setColorScale',
 ]);
 
 /**
