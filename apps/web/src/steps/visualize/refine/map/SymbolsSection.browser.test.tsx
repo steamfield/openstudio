@@ -265,3 +265,28 @@ test('Sizing by a column again after One size restores the radius the author set
     scale: { range: [4, 24] },
   });
 });
+
+test('Coloring by a column of more than 12 values warns that colors repeat and offers One color', async () => {
+  const studio = await openSymbols({ name: 'map.setSymbols', input: { color: { field: 'City' } } });
+  const warning = symbolsBody(studio).getByRole('status').filter({ hasText: 'Colors repeat' });
+  await expect
+    .element(warning)
+    .toHaveTextContent('City has 30 values, more than a key can show. Colors repeat.One color');
+  await warning.getByRole('button', { name: 'One color', exact: true }).click();
+  await expectUndo(studio, 'Give symbols one color');
+  await expect.element(warning).not.toBeInTheDocument();
+  expect((await savedPoints(studio))?.color).toBeUndefined();
+});
+
+test('Coloring by a column of 12 values or fewer gives no warning', async () => {
+  const studio = await openSymbols({
+    name: 'map.setSymbols',
+    input: { color: { field: 'Region' } },
+  });
+  await expect.element(selectNamed(studio, 'Color by')).toHaveTextContent('Region');
+  expect(
+    symbolsBody(studio)
+      .getByText(/Colors repeat/)
+      .elements(),
+  ).toEqual([]);
+});

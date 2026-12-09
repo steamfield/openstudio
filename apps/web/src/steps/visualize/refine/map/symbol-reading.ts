@@ -104,6 +104,25 @@ export function colorOptions(map: GeoMapSpec, reading: SymbolReading) {
   return fieldOptions(map.data, map.fields, names);
 }
 
+/** The most category colors a key tells apart; past it, colors repeat. */
+export const KEY_COLORS = 12;
+
+/**
+ * How many different values a category color column holds past what a key can show, or undefined
+ * when it holds {@link KEY_COLORS} or fewer, or colors by numbers.
+ */
+export function repeatedColors(map: GeoMapSpec, reading: SymbolReading): number | undefined {
+  const field = reading.colorField;
+  if (field === undefined || reading.colorNumeric) return undefined;
+  const values = new Set(
+    (map.points?.data ?? map.data).flatMap((row) => {
+      const value = row[field];
+      return value === null || value === undefined || value === '' ? [] : [String(value)];
+    }),
+  );
+  return values.size > KEY_COLORS ? values.size : undefined;
+}
+
 /** The palettes a number color column can take, read against the points' own scheme. */
 export function symbolPaletteOptions(map: GeoMapSpec): PaletteOption[] {
   return paletteOptions({ ...map, encoding: { ...map.encoding, color: map.points?.color } });

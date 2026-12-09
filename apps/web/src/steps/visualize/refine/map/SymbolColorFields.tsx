@@ -2,15 +2,21 @@
  * The Symbols section's color controls: One color or By column, the column, and a number
  * column's palette. One color is the theme's first color: the map has no way to give symbols a
  * color of the author's own yet (tryopendata/openchart#195), so the choice says so instead of
- * showing a picker. Choosing By column asks for the column before anything changes.
+ * showing a picker. Choosing By column asks for the column before anything changes. A category
+ * column with more values than a key can show warns that colors repeat and offers One color.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
-import { Field, PalettePicker, Segmented, Select } from '../../../../ui';
+import { Button, Field, Notice, PalettePicker, Segmented, Select } from '../../../../ui';
 import { THEME_PALETTE } from './color-options';
 import type { MapPress } from './match/use-map-press';
-import { colorOptions, type SymbolReading, symbolPaletteOptions } from './symbol-reading';
+import {
+  colorOptions,
+  repeatedColors,
+  type SymbolReading,
+  symbolPaletteOptions,
+} from './symbol-reading';
 
 /** Props for {@link SymbolColorFields}. */
 export interface SymbolColorFieldsProps {
@@ -39,6 +45,7 @@ export function SymbolColorFields({ map, reading, mapPress }: SymbolColorFieldsP
   const color = (input: 'one' | { field: string; palette?: string }) =>
     void mapPress.press(COLOR_CONTROL, { name: 'map.setSymbols', input: { color: input } });
   const field = reading.colorField;
+  const values = repeatedColors(map, reading);
   return (
     <>
       <Field
@@ -71,6 +78,13 @@ export function SymbolColorFields({ map, reading, mapPress }: SymbolColorFieldsP
             onChange={(next) => color({ field: next })}
           />
         </Field>
+      )}
+      {field !== undefined && values !== undefined && (
+        <Notice
+          tone="warning"
+          title={`${field} has ${values} values, more than a key can show. Colors repeat.`}
+          actions={<Button onPress={() => color('one')}>One color</Button>}
+        />
       )}
       {field !== undefined && reading.colorNumeric && (
         <Field label="Palette">
