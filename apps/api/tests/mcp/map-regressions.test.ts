@@ -991,3 +991,25 @@ test('change_chart swaps a symbol map’s coordinate columns and refuses a text 
   });
   expect(await stored(folder, 'chart-1')).toBe(before);
 });
+
+test('render_chart names symbols no column labels Symbol N of M, and saves no such names', async () => {
+  const { folder, store } = await folderStore();
+  const client = await clientWithLoader(store, loadGeography);
+  await client.callTool({
+    name: 'create_chart',
+    arguments: {
+      csv: 'Lat,Lon,Visits\n30.27,-97.74,5\n42.36,-71.06,9',
+      type: 'symbolMap',
+      geography: 'us-states',
+      image: false,
+    },
+  });
+  const svg = textOf(
+    await client.callTool({ name: 'render_chart', arguments: { id: 'chart-1', format: 'svg' } }),
+  );
+  const labels = [...svg.matchAll(/<circle class="oc-map-point"[^>]*>/g)].map(
+    ([tag]) => /aria-label="([^"]*)"/.exec(tag)?.[1],
+  );
+  expect(labels).toEqual(['Symbol 2 of 2', 'Symbol 1 of 2']);
+  expect(await stored(folder, 'chart-1')).not.toContain('Symbol 1 of 2');
+});
