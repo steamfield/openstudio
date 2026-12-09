@@ -50,7 +50,6 @@ function uploadCall(
       name: boundaries.name,
       features: boundaries.features,
       idField: field,
-      projection: boundaries.projection,
       ...(objectKey === undefined ? {} : { objectKey }),
     },
   };

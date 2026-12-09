@@ -7,10 +7,14 @@
  * The limits are in `upload-limits.ts` and the refusals in `upload-refusals.ts`, both re-exported
  * here; finding shapes, naming candidates and reading coordinates each have their own module.
  */
-import type { GeoMapProjection } from '@opendata-ai/openchart-core';
 import type { Result } from '@openstudio/core/errors';
+import {
+  extentOf,
+  projectedSample,
+  type UploadProjection,
+  uploadProjection,
+} from '@openstudio/core/geography/upload-extent';
 import { idCandidates, SAMPLE_COUNT } from './upload-candidates';
-import { extentOf, projectedSample, projectionFor } from './upload-extent';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SHAPES } from './upload-limits';
 import { refuseUpload, type TopLevelKind, UploadRefusedError } from './upload-refusals';
 import { type FoundShapes, findShapes } from './upload-shapes';
@@ -61,15 +65,13 @@ export interface UploadedSet {
 }
 
 /**
- * The projection the map draws the upload in, as OpenChart would infer it from the shapes'
- * longitude and latitude: `equalEarth` for a near-global span, `albersUsa` inside the area that
- * projection draws, `conicEqualArea` for any other region. A file in projected coordinates is
- * refused, never guessed.
+ * The projection the map draws the upload in, chosen by `uploadProjection` in core from the
+ * shapes' extent so they fill the map: `equalEarth` for the world, `albersUsa` only for the
+ * United States with Alaska or Hawaii beside the lower 48, `mercator` for a city or county, and
+ * `conicEqualArea` for a country or region. A file in projected coordinates is refused, never
+ * guessed. `map.uploadGeography` chooses the same projection from the shapes it stores.
  */
-export type ProjectionGuess = Extract<
-  GeoMapProjection,
-  'equalEarth' | 'albersUsa' | 'conicEqualArea'
->;
+export type ProjectionGuess = UploadProjection;
 
 /** A boundary file that can make a map. */
 export interface UploadedBoundaries {
@@ -192,7 +194,7 @@ function boundariesOf(text: string, fileName: string): UploadedBoundaries {
     format: found.format,
     features: found.features,
     sets,
-    projection: extent ? projectionFor(extent) : 'equalEarth',
+    projection: uploadProjection(found.features),
   };
 }
 

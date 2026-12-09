@@ -5,9 +5,9 @@
  * `mapUploadOperations`. Neither is an assistant or MCP tool: an agent has no file to upload, and
  * region names are chosen against the file in the dialog.
  */
-import type { GeoMapProjection } from '@opendata-ai/openchart-core';
 import { CHART_TYPE_LABELS } from '../chart-type';
 import { ImportRefusedError } from '../errors';
+import { uploadProjection } from '../geography/upload-extent';
 import {
   displayNameField,
   isConstantField,
@@ -38,16 +38,14 @@ import {
 
 export { type UploadMapType, uploadPlaceColumns } from './map-upload-build';
 
-/** The projections the upload dialog guesses, one of which it sends. */
-const UPLOAD_PROJECTIONS = ['equalEarth', 'albersUsa', 'conicEqualArea'] as const;
-
 /**
  * What the upload dialog sends to `map.uploadGeography`.
  *
  * The project it leaves: `spec.geo.features` is `features` with each shape's `id` written from
  * `idField` and only `idField` and one display-name field kept of its properties (a TopoJSON
  * keeps only `objectKey`'s object); `geo.objectKey` is `objectKey` (absent for GeoJSON),
- * `geo.idField` is `idField`, and `geo.projection` is `projection`; `geography.source` is
+ * `geo.idField` is `idField`, and `geo.projection` is the one `uploadProjection` chooses from
+ * the stored shapes' extent, so they fill the map; `geography.source` is
  * `{ kind: 'embedded', name }`, which `withoutBundledGeometry` never strips, so the shapes are
  * saved in the project. A chart that is not a map of `type` becomes one, built as
  * `chartType.choose` builds it, in one undo step. A map of `type` keeps the hand matches
@@ -65,8 +63,6 @@ export interface UploadGeographyCall {
   objectKey?: string;
   /** The property that names each region, which rows match by name or code. */
   idField: string;
-  /** The projection the reader guessed from the coordinates. */
-  projection?: Extract<GeoMapProjection, (typeof UPLOAD_PROJECTIONS)[number]>;
 }
 
 /** What the Geography section's "Region names" select sends to `map.setRegionNames`. */
@@ -84,16 +80,12 @@ function readUploadCall(input: unknown): UploadGeographyCall {
   if (!isPlainObject(features))
     throw new OperationInputError('“features” must be GeoJSON or TopoJSON boundaries.');
   const objectKey = readOptional(input, 'objectKey', readString);
-  const projection = readOptional(input, 'projection', (value, field) =>
-    readOneOf(value, field, UPLOAD_PROJECTIONS),
-  );
   return {
     type: readOneOf(input, 'type', ['choropleth', 'symbolMap']),
     name: readString(input, 'name'),
     features,
     idField: readString(input, 'idField'),
     ...(objectKey === undefined ? {} : { objectKey }),
-    ...(projection === undefined ? {} : { projection }),
   };
 }
 
@@ -103,7 +95,7 @@ function readUploadCall(input: unknown): UploadGeographyCall {
  * shape gives it the same value.
  */
 function storedGeo(call: UploadGeographyCall): UploadedGeo {
-  const { features, objectKey, idField, projection } = call;
+  const { features, objectKey, idField } = call;
   const items = shapeItems(features, objectKey);
   if (items.length === 0)
     throw new OperationRefusedError(
@@ -119,11 +111,12 @@ function storedGeo(call: UploadGeographyCall): UploadedGeo {
     throw new OperationRefusedError(sameEverywhere(idField, regionFields(items)));
   const name = displayNameField(items, idField);
   const kept = name === undefined ? [idField] : [idField, name];
+  const stored = withRegionIds(features, objectKey, idField, kept);
   return {
-    features: withRegionIds(features, objectKey, idField, kept),
+    features: stored,
     idField,
     ...(objectKey === undefined ? {} : { objectKey }),
-    ...(projection === undefined ? {} : { projection }),
+    projection: uploadProjection(stored),
   };
 }
 

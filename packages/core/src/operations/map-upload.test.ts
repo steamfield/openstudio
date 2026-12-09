@@ -116,7 +116,6 @@ function uploadedWards(idField = 'ward_id') {
     name: 'wards-extra',
     features: wardsExtra(),
     idField,
-    projection: 'albersUsa',
   });
 }
 
@@ -135,7 +134,7 @@ describe('map.uploadGeography on a table', () => {
         })),
       },
       idField: 'ward_id',
-      projection: 'albersUsa',
+      projection: 'mercator',
     });
     expect(project.geography).toEqual({
       source: { kind: 'embedded', name: 'wards-extra' },

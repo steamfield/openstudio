@@ -67,7 +67,7 @@ describe('a GeoJSON file that can make a map', () => {
       format: 'geojson',
       features: fixture('wards.geojson'),
       sets: [{ shapes: 5, leftOut: 0, candidates: WARD_CANDIDATES }],
-      projection: 'albersUsa',
+      projection: 'mercator',
     });
   });
 
@@ -174,7 +174,7 @@ describe('a TopoJSON file that can make a map', () => {
       format: 'topojson',
       features: fixture('wards.topojson'),
       sets: [{ objectKey: 'wards', shapes: 5, leftOut: 0, candidates: WARD_CANDIDATES }],
-      projection: 'albersUsa',
+      projection: 'mercator',
     });
   });
 
