@@ -74,10 +74,10 @@ async function projectOf(kind: MapKind): Promise<StudioProject> {
     { name: 'chartType.choose', input: { type: kind.type, geography: 'us-states' } },
     { name: 'published.setGetTheData', input: { columns: kind.columns } },
     ...(kind.published
-      ? [{ name: 'published.setColumns', input: { columns: kind.published } }]
+      ? [{ name: 'published.setColumns', input: { columns: kind.published } } as const]
       : []),
     ...(kind.leftOff
-      ? [{ name: 'map.ignorePlace', input: { places: kind.leftOff, ignored: true } }]
+      ? [{ name: 'map.ignorePlace', input: { places: kind.leftOff, ignored: true } } as const]
       : []),
   ];
   const result = applyOperations(newChartFromText(kind.csv), calls, {
