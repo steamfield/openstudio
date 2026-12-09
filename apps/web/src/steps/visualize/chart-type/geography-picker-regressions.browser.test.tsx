@@ -134,6 +134,8 @@ describe('the geography picker', () => {
   test('choosing the place column turns Use on and draws the map from it in one undo step', async () => {
     const studio = await renderStudio({ hash: '#/data' });
     await openPickerFor(studio, HALF_STATE_TABLE);
+    // No set matches more than half the rows, so none is preselected over World countries.
+    await setRow(studio, 'US states').click();
     const noPlace = picker(studio).getByText(
       'No column matches US states. The closest is Place, with 1 of 5 rows matched.',
       { exact: true },

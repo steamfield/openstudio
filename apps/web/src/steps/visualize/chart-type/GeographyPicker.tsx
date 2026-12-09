@@ -1,8 +1,9 @@
 /**
  * The geography picker: a modal dialog that lists the bundled sets with their source lines and
- * how many of the table's rows each matches, preselects the best one, names the place column it
- * found, shows the data checks for the selected set, and applies the choice through the caller.
- * Ranking and the checks' rules live in `geography-ranking.ts`, the list in `GeographySetList`.
+ * how many of the table's rows each matches, preselects the best one, names the place columns it
+ * reads, shows the data checks for the selected set, and applies the choice through the caller.
+ * Ranking and the checks' rules live in `geography-ranking.ts`, the columns per set in
+ * `use-place-choice.ts`, the list in `GeographySetList` and the column fields in `PlaceFields`.
  */
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { mapDataChecks } from '@openstudio/core/geography/data-checks';
@@ -17,7 +18,9 @@ import { Button, Dialog, Notice, Working } from '../../../ui';
 import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
 import { NO_PLACE_CODES, pickerChecks, rankSets } from './geography-ranking';
+import { PlaceFields } from './PlaceFields';
 import { usePickerSets } from './use-picker-sets';
+import { usePlaceChoice } from './use-place-choice';
 
 /** Props for {@link GeographyPicker}. */
 export interface GeographyPickerProps {
@@ -28,21 +31,22 @@ export interface GeographyPickerProps {
   /** The chart the map is for: its rows rank the sets and feed the data checks. */
   project: StudioProject;
   /**
-   * The set the map draws now, selected when the dialog opens instead of the best-matching one.
-   * Set from Refine's Change; absent from the gallery tile.
+   * The set the map draws now, selected when the dialog opens instead of the best-matching one,
+   * with its place fields filled from the map's match. Absent when the chart is not a map yet.
    */
   current?: BundledGeographyId;
   /**
    * Applies the chosen set: the tile runs `chartType.choose` and Refine runs `map.setGeography`,
-   * each through `runOperationWithBoundaries`. `columns` is the place column the author chose in
-   * the dialog, when the picker found none. `signal` aborts when the dialog closes before the
-   * press settles, so the press is dropped. While it is pending the primary button shows the set
-   * loading; `applied` and `dropped` close the dialog, `not-loaded` shows its sentence with Try
-   * again, and `refused` shows its sentence.
+   * each through `runOperationWithBoundaries`. `columns` are the place columns, sent only when the
+   * author chose ones the map would not choose itself. `signal` aborts when the dialog closes
+   * before the press settles, so the press is dropped. While it is pending the primary button
+   * shows the set loading; `applied` closes the dialog, `dropped` keeps it open with a line saying
+   * the chart changed, `not-loaded` shows its sentence with Try again, and `refused` its sentence.
+   * Use on the set the map draws, with its own columns, closes without calling this.
    */
   onChosen: (
     id: BundledGeographyId,
-    columns?: string[],
+    columns: string[] | undefined,
     signal?: AbortSignal,
   ) => Promise<BoundaryRun>;
 }
@@ -54,10 +58,27 @@ const TITLE = 'Choose a geography for the map';
 const LIST_FAILED =
   'The list of geographies could not be loaded. Check the connection and try again.';
 
+/** Shown when a press was dropped because the chart changed while its boundaries loaded. */
+const CHART_CHANGED = 'The chart changed while the boundaries loaded. Press Use again.';
+
 const SEARCH_CLASSES =
   'type-body h-control w-full rounded-xs border border-line-control bg-canvas px-2 text-ink ' +
   'placeholder:text-muted transition-chrome data-hovered:border-line-strong ' +
   'data-focus-visible:focus-ring [&::-webkit-search-cancel-button]:hidden';
+
+/** "your State column" or "your County and State columns", the names set strong. */
+function CountedColumns({ columns }: { columns: readonly string[] }): JSX.Element {
+  const [first, second] = columns;
+  const strong = (column: string | undefined) => (
+    <strong className="font-semibold text-ink">{column}</strong>
+  );
+  return (
+    <p>
+      Counts are places matched from your {strong(first)}
+      {second === undefined ? ' column.' : <> and {strong(second)} columns.</>}
+    </p>
+  );
+}
 
 /**
  * The geography picker dialog, named "Choose a geography for the map". It mounts only while open,
@@ -72,10 +93,10 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
   const { navigate } = useEditor();
   const { sets, listFailed, retryList } = usePickerSets();
   const [picked, setPicked] = useState<BundledGeographyId | undefined>();
-  const [placeColumn, setPlaceColumn] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [pending, setPending] = useState<BundledGeographyId | undefined>();
   const [outcome, setOutcome] = useState<Outcome | undefined>();
+  const [changed, setChanged] = useState(false);
   const press = useRef<AbortController | undefined>(undefined);
   // Closing the dialog in any way while a press waits forgets that press.
   useEffect(() => () => press.current?.abort(), []);
@@ -84,12 +105,21 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
     () => Object.fromEntries(profileColumns(input).columns.map(({ field, type }) => [field, type])),
     [input],
   );
+  const columns = useMemo(() => Object.keys(fields), [fields]);
   const ranking = useMemo(
-    () => sets && rankSets(input.data, Object.keys(fields), sets),
-    [input, fields, sets],
+    () => sets && rankSets(input.data, columns, sets),
+    [input, columns, sets],
   );
+  const places = usePlaceChoice({
+    rows: input.data,
+    sets,
+    ranking,
+    current,
+    seed: current === undefined ? undefined : project.geography?.match,
+  });
   const selected = picked ?? current ?? ranking?.best ?? (sets ? 'world-countries' : undefined);
   const chosen = sets?.find(({ id }) => id === selected);
+  const chosenMatch = chosen && places.matchOf(chosen.id);
   const issues = useMemo(() => {
     if (!chosen || !sets) return [];
     return mapDataChecks({
@@ -97,34 +127,47 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
       fields,
       kind: 'choropleth',
       geography: chosen,
-      match: placeColumn === null ? undefined : { columns: [placeColumn] },
+      match: chosenMatch,
       others: sets.filter(({ id }) => id !== chosen.id),
     });
-  }, [chosen, sets, input, fields, placeColumn]);
-  const checks = chosen && pickerChecks(issues, chosen, ranking?.matched[chosen.id]);
+  }, [chosen, sets, input, fields, chosenMatch]);
+  const checks = chosen && pickerChecks(issues, chosen, places.counts[chosen.id]);
   // With no place column for the chosen set, the counts read a column that is not one.
-  const countedColumn = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code))
-    ? undefined
-    : ranking?.placeColumn;
+  const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
+  const askingColumns = checks?.shown.some(({ code }) => code === 'no-place-column') ?? false;
+  const countedColumns = chosen && !noPlace ? places.columnsOf(chosen.id) : [];
   const choose = async (id: BundledGeographyId) => {
+    const columnsToSend = places.toSend(id);
+    if (id === current && columnsToSend === undefined) return onClose();
     const controller = new AbortController();
     press.current = controller;
     setPending(id);
     setOutcome(undefined);
-    const columns = placeColumn === null ? undefined : [placeColumn];
-    const run = await onChosen(id, columns, controller.signal);
+    setChanged(false);
+    const run = await onChosen(id, columnsToSend, controller.signal);
+    // The author closed the dialog while the press waited: it is gone, so nothing is shown.
     if (controller.signal.aborted) return;
     setPending(undefined);
-    if (run.status === 'applied' || run.status === 'dropped') onClose();
+    if (run.status === 'applied') onClose();
+    else if (run.status === 'dropped') setChanged(true);
     else setOutcome({ kind: run.status, id, message: run.message });
   };
   const select = (id: BundledGeographyId) => {
     if (pending) return;
     setPicked(id);
     setOutcome(undefined);
+    setChanged(false);
   };
   const name = chosen?.name;
   const reason = sets ? checks?.blocked : undefined;
+  const placeFields = chosen && (
+    <PlaceFields
+      keyParts={chosen.keyParts}
+      columns={columns}
+      value={places.columnsOf(chosen.id)}
+      onChange={(next) => places.edit(chosen.id, next)}
+    />
+  );
   return (
     <Dialog
       title={TITLE}
@@ -144,12 +187,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
         </>
       }
     >
-      {countedColumn && (
-        <p>
-          Counts are places matched from your{' '}
-          <strong className="font-semibold text-ink">{countedColumn}</strong> column.
-        </p>
-      )}
+      {countedColumns.length > 0 && <CountedColumns columns={countedColumns} />}
       {!sets && !listFailed && <Working label="Matching your places" />}
       {listFailed && (
         <Notice
@@ -163,10 +201,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
         <CheckNotice
           key={issue.code}
           issue={issue}
-          columns={Object.keys(fields)}
           sets={sets ?? []}
-          placeColumn={placeColumn}
-          onPlaceColumn={setPlaceColumn}
           onUseSet={select}
           onGoToData={() => {
             onClose();
@@ -174,6 +209,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
           }}
         />
       ))}
+      {chosen && (askingColumns || places.fieldsShown(chosen.id)) && placeFields}
       <SearchField aria-label="Search geographies" value={query} onChange={setQuery}>
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
       </SearchField>
@@ -182,10 +218,11 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
         query={query}
         selected={selected}
         pending={pending}
-        counts={countedColumn ? ranking?.matched : undefined}
+        counts={noPlace ? undefined : places.counts}
         rows={input.data.length}
         onSelect={select}
       />
+      {changed && <output className="type-body block text-ink-2">{CHART_CHANGED}</output>}
     </Dialog>
   );
 }
