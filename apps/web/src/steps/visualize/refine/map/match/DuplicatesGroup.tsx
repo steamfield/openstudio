@@ -42,7 +42,12 @@ export function DuplicatesGroup({
   return (
     <MatchGroup title="Several rows" count={duplicates.length}>
       {duplicates.map(({ featureId, name, rows }) => (
-        <PlaceRow key={featureId} title={`${rows} rows for ${name}`} note={values.get(featureId)} />
+        <PlaceRow
+          key={featureId}
+          title={`${rows} rows for ${name}`}
+          note={values.get(featureId)}
+          divided={false}
+        />
       ))}
       {actions.length > 0 && (
         <div className="grid gap-1">

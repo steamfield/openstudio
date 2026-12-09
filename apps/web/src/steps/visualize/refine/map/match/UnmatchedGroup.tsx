@@ -100,11 +100,13 @@ export function UnmatchedGroup({ places, regions, mapPress }: UnmatchedGroupProp
         <UnmatchedRow key={place.place} {...place} regions={regions} mapPress={mapPress} />
       ))}
       {hidden > 0 && (
-        <Button variant="ghost" onPress={() => setPages(pages + 1)}>
-          {`Show ${formatCount(hidden)} more`}
-        </Button>
+        <div className="flex">
+          <Button variant="ghost" onPress={() => setPages(pages + 1)}>
+            {`Show ${formatCount(hidden)} more`}
+          </Button>
+        </div>
       )}
-      <div className="grid gap-1">
+      <div className="grid justify-items-start gap-1">
         <Button
           onPress={() =>
             mapPress.press(LEAVE_ALL, {

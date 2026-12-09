@@ -64,9 +64,11 @@ export function AmbiguousGroup({ places, names, mapPress }: AmbiguousGroupProps)
         );
       })}
       {hidden > 0 && (
-        <Button variant="ghost" onPress={() => setPages(pages + 1)}>
-          {`Show ${formatCount(hidden)} more`}
-        </Button>
+        <div className="flex">
+          <Button variant="ghost" onPress={() => setPages(pages + 1)}>
+            {`Show ${formatCount(hidden)} more`}
+          </Button>
+        </div>
       )}
     </MatchGroup>
   );
