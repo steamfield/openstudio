@@ -140,10 +140,13 @@ export function matchRegions(
   return { keys, report };
 }
 
-/** How one column fits a set: rows that find exactly one feature, and how its cells are written. */
+/** How one column fits a set, read from its cells. */
 interface ColumnFit {
   column: string;
+  /** Rows whose cell finds exactly one feature. */
   matches: number;
+  /** Distinct features those rows find: a column of one repeated year finds one. */
+  regions: number;
   /** Every cell is text or empty. */
   text: boolean;
   /** Every cell with a value is a number, and at least one has a value. */
@@ -152,39 +155,53 @@ interface ColumnFit {
 
 function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex): ColumnFit {
   const values = rows.map((row) => row[column]);
-  const matches = values.filter((value) => {
+  const found = values.flatMap((value) => {
     const text = cellText(value);
-    return text !== '' && index.lookup(text).length === 1;
-  }).length;
+    const ids = text === '' ? [] : index.lookup(text);
+    return ids.length === 1 ? ids : [];
+  });
   const text = values.every(
     (value) => value === null || value === undefined || typeof value === 'string',
   );
   const filled = values.filter((value) => value !== null && value !== undefined && value !== '');
   const numeric = filled.length > 0 && filled.every((value) => typeof value === 'number');
-  return { column, matches, text, numeric };
+  return { column, matches: found.length, regions: new Set(found).size, text, numeric };
 }
 
+/** True when `fit` matches more than half of `rows`, so it could be suggested at all. */
+const qualifies = (fit: ColumnFit, rows: number) => fit.matches * 2 > rows;
+
+/** True when `a` is the better place column than `b` by matches alone, then distinct regions. */
+const outmatches = (a: ColumnFit, b: ColumnFit) =>
+  a.matches > b.matches || (a.matches === b.matches && a.regions > b.regions);
+
 /**
- * True when `fit` is the map's measure once another column takes the place role: a column that
- * matches at all and is text, or numeric codes matching at least as many rows, leaves `fit` as the
- * first numeric column. Whole-number rates can read as state codes and are still the values.
+ * True when `fit` is a numeric column that is the map's measure beside another column that could
+ * itself be suggested: text finding at least as many regions, or numeric codes that outmatch
+ * `fit`, with `fit` the first numeric column besides it. Whole-number rates can read as state
+ * codes and are still the values; a year repeated on every row finds one region and is no place.
  */
-function isMeasureBeside(fit: ColumnFit, fits: readonly ColumnFit[]): boolean {
+function isMeasureBeside(fit: ColumnFit, fits: readonly ColumnFit[], rows: number): boolean {
   const numeric = fits.filter((candidate) => candidate.numeric);
   return fits.some(
     (place) =>
       place !== fit &&
-      place.matches > 0 &&
-      (place.text || place.matches >= fit.matches) &&
+      qualifies(place, rows) &&
+      (place.text ? place.regions >= fit.regions : outmatches(place, fit)) &&
       numeric.find((candidate) => candidate !== place) === fit,
   );
 }
 
+/** How far apart two columns' matches can be, as a share of the rows, and still count as a tie. */
+const NEAR_TIE_SHARE = 0.05;
+
 /**
- * The columns to match on, best first: the one with the most matches, a text column on a tie, or
- * `[]` when no column matches more than half its rows. A numeric column that would be the map's
- * measure beside another matching column is never suggested, so a FIPS column written as numbers
- * still wins and a rate column does not.
+ * The columns to match on, best first: the column matching the most rows (then the most distinct
+ * regions), or a text column within a near-tie of it on both; `[]` when no column matches more
+ * than half the rows. A
+ * numeric column that would be the map's measure beside another column that could be suggested
+ * is left out, so State beats whole-number rates while a FIPS column written as numbers still
+ * beats a name column that matches only a few rows.
  */
 export function suggestMatchColumns(
   rows: readonly DataRow[],
@@ -192,8 +209,15 @@ export function suggestMatchColumns(
   index: FeatureIndex,
 ): string[] {
   const fits = columns.map((column) => columnFit(rows, column, index));
-  const [best] = fits
-    .filter((fit) => fit.matches * 2 > rows.length && !isMeasureBeside(fit, fits))
-    .sort((a, b) => b.matches - a.matches || Number(b.text) - Number(a.text));
-  return best ? [best.column] : [];
+  const candidates = fits
+    .filter((fit) => qualifies(fit, rows.length) && !isMeasureBeside(fit, fits, rows.length))
+    .sort((a, b) => (outmatches(a, b) ? -1 : outmatches(b, a) ? 1 : 0));
+  const [best] = candidates;
+  if (!best) return [];
+  const nearTie = Math.floor(rows.length * NEAR_TIE_SHARE);
+  const text = candidates.find(
+    (fit) =>
+      fit.text && best.matches - fit.matches <= nearTie && best.regions - fit.regions <= nearTie,
+  );
+  return [(text ?? best).column];
 }

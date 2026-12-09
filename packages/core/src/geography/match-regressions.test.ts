@@ -1,6 +1,6 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { LOADED_SETS } from '../../test/fixtures/map-geographies';
+import { LOADED_SETS, US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
 import { profileColumns } from '../chart-types/assign';
 import { ProjectFormatError } from '../errors';
 import { newChartFromText } from '../new-chart';
@@ -323,6 +323,64 @@ function chosenColumns(csv: string, geography: BundledGeographyId) {
   const map = mapOf(chosen.project.spec);
   return { place: chosen.project.geography?.match?.columns, value: map?.encoding.color?.field };
 }
+
+/** Counties as `us-counties` names them, with Anchorage, whose code 02020 reads like the year 2020. */
+const someCounties = countyGeo([
+  { id: '01001', name: 'Autauga County', codes: ['01001'], aliases: [], parent: '01' },
+  { id: '01003', name: 'Baldwin County', codes: ['01003'], aliases: [], parent: '01' },
+  { id: '02020', name: 'Anchorage', codes: ['02020'], aliases: [], parent: '02' },
+  { id: '13303', name: 'Washington County', codes: ['13303'], aliases: [], parent: '13' },
+  { id: '41067', name: 'Washington County', codes: ['41067'], aliases: [], parent: '41' },
+  { id: '48201', name: 'Harris County', codes: ['48201'], aliases: [], parent: '48' },
+]);
+
+/** The column `suggestMatchColumns` picks from a pasted table's prepared rows. */
+function suggestedFor(csv: string, geo: GeoMapSpec['geo']): string[] {
+  const rows = newChartFromText(csv).spec.data;
+  return suggestMatchColumns(rows, csv.split('\n')[0].split(','), featureIndex(geo));
+}
+
+describe('suggested place column among columns that could all be places', () => {
+  it('keeps a numeric FIPS column that matches every row over county names that match one', () => {
+    const csv = [
+      'FIPS,County,Population',
+      '1001,Autauga County,58000',
+      '1003,Baldwin Co.,231000',
+      '48201,Harris Co.,4700000',
+      '13303,Washington County,20000',
+      '41067,Washington County,600000',
+    ].join('\n');
+    expect(suggestedFor(csv, someCounties)).toEqual(['FIPS']);
+  });
+
+  it('keeps FIPS over a Year column whose one value reads as a county code', () => {
+    const csv = [
+      'Year,FIPS,Population',
+      '2020,1001,58000',
+      '2020,1003,231000',
+      '2020,48201,4700000',
+      '2020,13303,20000',
+      '2020,41067,600000',
+    ].join('\n');
+    expect(suggestedFor(csv, someCounties)).toEqual(['FIPS']);
+  });
+
+  it('matches on State, not on a ZIP code column beside it', () => {
+    const csv = 'ZIP,State,Rate\n35004,Alabama,2.9\n90001,California,5.4\n30301,Georgia,3.5';
+    expect(suggestedFor(csv, US_STATES.geo)).toEqual(['State']);
+  });
+
+  it('matches on Country names over numeric ISO codes that match the same rows', () => {
+    const csv = [
+      'ISO,Country,GDP',
+      '76,Brazil,1.9',
+      '124,Canada,2.1',
+      '250,France,2.8',
+      '276,Germany,4.1',
+    ].join('\n');
+    expect(suggestedFor(csv, WORLD_COUNTRIES.geo)).toEqual(['Country']);
+  });
+});
 
 describe('suggested place column beside a numeric measure', () => {
   it('matches on State, not on whole-number rates that happen to be state codes', () => {
