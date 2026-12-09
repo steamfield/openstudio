@@ -16,6 +16,7 @@ import { imageTitle } from './export-options';
 import {
   hasRegion,
   isUnattached,
+  pointColorChannel,
   pointKeyOnlyLabels,
   pointsOnRegions,
   pointsShareMapRows,
@@ -85,7 +86,7 @@ function shippedPoints(
     points.longitude,
     points.latitude,
     points.size,
-    points.color,
+    pointColorChannel(points),
     points.text,
     points.textPriority,
     ...[points.tooltip ?? []].flat(),

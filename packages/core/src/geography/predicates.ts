@@ -1,11 +1,17 @@
 /**
  * Questions about a map that the reference, index, prepare, publish and type modules all ask: is
  * it keyed on matched regions, is it a symbol map, do its points share its rows, does its point
- * key only label points, and are its boundaries the saved placeholder.
+ * key only label points, which column colors its points, and are its boundaries the saved
+ * placeholder.
  * Pure. Kept apart from those modules, and free of `project-format/`, so none of them has to
  * import another to ask.
  */
-import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import type {
+  DataRow,
+  EncodingChannel,
+  GeoMapPointsLayer,
+  GeoMapSpec,
+} from '@opendata-ai/openchart-core';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { placedRows } from './data-checks/coordinate-checks';
 import {
@@ -25,6 +31,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** True when the map's points stand at the centers of the regions their rows matched. */
 export function pointsOnRegions(map: GeoMapSpec): boolean {
   return map.points?.feature?.field === REGION_KEY_FIELD;
+}
+
+/**
+ * The column channel that colors `points`, or undefined when they have no color or one fixed color
+ * (`{ value }`, OpenChart 9.15), which reads no column and draws no color key.
+ */
+export function pointColorChannel(
+  points: GeoMapPointsLayer | undefined,
+): EncodingChannel | undefined {
+  const color: unknown = points?.color;
+  // A field wins over a value, as OpenChart splits the two shapes.
+  return isRecord(color) && 'field' in color ? (color as unknown as EncodingChannel) : undefined;
 }
 
 /** True when a prepared row's place matched a region, so it has a `Region id` to draw at. */

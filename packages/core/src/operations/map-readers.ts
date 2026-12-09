@@ -4,12 +4,14 @@
  * "Let readers zoom" is the existing `map.setZoom`. The registry lists `mapReaderOperations`, and
  * the `readers` section in `chart-types/metadata.ts` names both.
  *
- * OpenChart 9.14 draws a map's keys together: `legend.show` hides or shows every key at once, so a
- * symbol map's size and color keys can only be on or off together while both are drawn.
+ * The keys are written through `legend.show`, which hides or shows every key at once, so a symbol
+ * map's size and color keys are on or off together while both are drawn. OpenChart 9.15 can hide
+ * one point key alone (`legend: null` on the channel, tryopendata/openchart#203); these operations
+ * do not use it yet.
  */
 import type { EncodingChannel, GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { fieldChannel } from '../composition';
-import { isSymbolMap } from '../geography/predicates';
+import { isSymbolMap, pointColorChannel } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { type StudioProject, updateSpec } from '../project';
 import { isPlainObject } from '../project-format/fields';
@@ -95,7 +97,7 @@ export function mapKeys(map: GeoMapSpec): MapKeys {
   const points = map.points;
   return {
     ...(points?.size ? { size: shown } : {}),
-    ...(points?.color ? { color: shown } : {}),
+    ...(pointColorChannel(points) ? { color: shown } : {}),
   };
 }
 
@@ -107,7 +109,7 @@ export function defaultTooltipLine(map: GeoMapSpec): string {
   const parts = isSymbolMap(map)
     ? [
         map.points?.key?.field ?? 'each symbol’s name',
-        map.points?.color?.field,
+        pointColorChannel(map.points)?.field,
         map.points?.size?.field,
       ]
     : ['each region’s name', map.encoding.color?.field];
