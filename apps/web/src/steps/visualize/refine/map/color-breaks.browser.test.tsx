@@ -116,11 +116,14 @@ test('Typing the step count the map draws on a midpoint split keeps it as asked,
 });
 
 test('The axis writes large values as the legend does and leaves out labels that would touch', async () => {
+  // Seven breaks within 1.5 million of each other, out of 38 million, sit within about 12px on the
+  // plot, closer than half of any two labels' widths, so past the first two (one on each row) they
+  // touch a drawn label on both rows at any glyph advance, macOS's 7.2px or Linux's 7px.
   const studio = await renderStudio({
-    project: await choroplethFrom(POPULATION, {
-      name: 'map.setColorScale',
-      input: { mode: 'stepped', method: 'equal', classes: 9 },
-    }),
+    project: await choroplethFrom(
+      POPULATION,
+      customBreaks([5e6, 5.25e6, 5.5e6, 5.75e6, 6e6, 6.25e6, 6.5e6, 20e6]),
+    ),
   });
   const markers = histogram(studio).getByRole('img', { name: /^Break at / });
   await expect.element(markers).toHaveLength(8);
