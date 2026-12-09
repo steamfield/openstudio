@@ -1,6 +1,7 @@
 /** Pins whole inspector destinations for every exposed assistant tool. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
 import { describe, expect, it } from 'vitest';
 import { changeSection } from './change-section';
 
@@ -135,6 +136,41 @@ describe('assistant operation destinations', () => {
       { route: { name: 'visualize', tab: 'layout' }, section: 'theme' },
       { route: { name: 'visualize', tab: 'layout' }, section: 'output' },
       { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
+    ]);
+  });
+  it('lands each map operation on a choropleth on the Refine section that holds its control', () => {
+    const operations = [
+      'map.setGeography',
+      'map.setMatchColumns',
+      'map.assignRegion',
+      'map.ignorePlace',
+      'map.setMeasure',
+      'map.setPalette',
+      'map.setColorScale',
+    ] as const;
+    const refine = { name: 'visualize', tab: 'refine' } as const;
+    expect(operations.map((name) => changeSection(name, choroplethProject().spec))).toEqual([
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'color' },
+      { route: refine, section: 'color' },
+      { route: refine, section: 'color' },
+    ]);
+  });
+  it('keeps a legacy map, keyed on its own ids, on its one map section', () => {
+    const legacy = referencePatterns.find(({ id }) => id === 'map')?.spec;
+    if (!legacy || !('type' in legacy) || legacy.type !== 'map')
+      throw new Error('Missing the map sample.');
+    expect(
+      (['map.setMeasure', 'map.setPalette', 'map.ignorePlace'] as const).map((name) =>
+        changeSection(name, legacy),
+      ),
+    ).toEqual([
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
     ]);
   });
   it('unknown and inherited area names do not navigate', () => {

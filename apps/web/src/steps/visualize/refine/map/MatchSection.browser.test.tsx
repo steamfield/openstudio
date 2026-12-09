@@ -228,7 +228,7 @@ test('A region whose own place was left off the map can still be chosen for anot
   await texas.click();
 
   await expectUndo(studio, 'Match “Narnia” to Texas');
-  await expect.element(region(studio, 'Texas: 2.00')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 2')).toBeVisible();
 });
 
 test('Leave off takes one place off the map, and Undo puts it back', async () => {
@@ -447,8 +447,8 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   await expect.element(refine.getByText('Baltimore, Maryland', { exact: true })).toBeVisible();
   const city = refine.getByRole('button', { name: /^Use Baltimore city\b/ });
   const county = refine.getByRole('button', { name: /^Use Baltimore County\b/ });
-  await expect.element(city).toHaveTextContent('24510');
-  await expect.element(county).toHaveTextContent('24005');
+  await expect.element(city).toMatchTextContent(/24510$/);
+  await expect.element(county).toMatchTextContent(/24005$/);
   await expect.element(region(studio, 'Baltimore: 4.10')).not.toBeInTheDocument();
 
   await city.click();

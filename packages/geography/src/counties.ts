@@ -80,17 +80,20 @@ export function countyNames(atlas: Topology, states: RegionNames): RegionNames {
  * One county's names row from its five-digit FIPS code and the atlas's name for it. The alias is
  * the name with the suffix the Census writes ("Orleans Parish", "Fairfax city"), so a table that
  * writes the suffix and one that leaves it off both match, and a county stays apart from the
- * independent city that shares its name.
+ * independent city that shares its name. That Census name is also the display name, so the match
+ * report, the region list and undo labels name "Baltimore County" and "Baltimore city" apart.
  */
 export function countyRegion(fips: string, name: string, states: RegionNames): RegionProperties {
   const suffix = countySuffix(fips);
   const parent = fips.slice(0, 2);
+  const censusName = suffix === undefined ? undefined : `${name} ${suffix}`;
   const region: RegionProperties = {
     name,
     codes: [fips],
-    aliases: suffix === undefined ? [] : [`${name} ${suffix}`],
+    aliases: censusName === undefined ? [] : [censusName],
     parent,
   };
+  if (censusName !== undefined) region.displayName = censusName;
   const state = states[parent];
   if (state) region.parentTerms = [state.name, ...state.codes, ...state.aliases];
   return region;

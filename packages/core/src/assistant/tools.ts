@@ -95,10 +95,6 @@ export function assistantTools(
  * delete each name in the commit that adds its hand-editable control row.
  */
 export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
-  'map.setGeography',
-  'map.setMatchColumns',
-  'map.assignRegion',
-  'map.ignorePlace',
   'map.setColorScale',
 ]);
 

@@ -97,13 +97,7 @@ describe('assistant tools', () => {
   it('offers the editor every agent tool but the map changes still waiting for their controls', () => {
     const agentTools = assistantTools();
     const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
-    expect(held.map((tool) => tool.operation).sort()).toEqual([
-      'map.assignRegion',
-      'map.ignorePlace',
-      'map.setColorScale',
-      'map.setGeography',
-      'map.setMatchColumns',
-    ]);
+    expect(held.map((tool) => tool.operation).sort()).toEqual(['map.setColorScale']);
     expect(editorAssistantTools()).toEqual(
       agentTools.filter((tool) => !PENDING_CONTROLS.has(tool.operation)),
     );

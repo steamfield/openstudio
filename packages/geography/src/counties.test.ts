@@ -294,7 +294,25 @@ describe('countyNames and countiesGeo', () => {
       aliases: expect.any(Array),
       parent: '41',
       parentTerms: expect.arrayContaining(['Oregon', 'OR', '41']),
+      displayName: 'Washington County',
     });
+  });
+
+  it('gives a county and the city that shares its name display names that tell them apart', () => {
+    const names = countyNames(readCountiesAtlas(), US_STATE_NAMES);
+
+    expect(
+      ['24005', '24510', '11001', '22071', '02020'].map((fips) => [
+        names[fips]?.name,
+        names[fips]?.displayName,
+      ]),
+    ).toEqual([
+      ['Baltimore', 'Baltimore County'],
+      ['Baltimore', 'Baltimore city'],
+      ['District of Columbia', undefined],
+      ['Orleans', 'Orleans Parish'],
+      ['Anchorage', 'Anchorage Municipality'],
+    ]);
   });
 
   it('leaves the atlas it was given as it was', () => {

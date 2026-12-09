@@ -137,6 +137,14 @@ function parentMatches(terms: readonly string[], parent: string): boolean {
   );
 }
 
+/**
+ * The name an author reads for a feature: its display name where its plain name could be two
+ * regions ("Baltimore County", "Baltimore city"), else its name, else its id.
+ */
+function shownName(id: string, properties: Properties): string {
+  return textOf(properties.displayName) ?? textOf(properties.name) ?? id;
+}
+
 function buildIndex(geo: Geo): FeatureIndex {
   const records = featureRecords(geo);
   const idField = geo.idField ?? DEFAULT_ID_FIELD;
@@ -149,7 +157,7 @@ function buildIndex(geo: Geo): FeatureIndex {
     for (const code of codesOf(record, idField)) addTerm(codes, codeKey(code), position);
   });
   return {
-    features: records.map(({ id, properties }) => ({ id, name: textOf(properties.name) ?? id })),
+    features: records.map(({ id, properties }) => ({ id, name: shownName(id, properties) })),
     lookup(place, parent) {
       const found = new Set([
         ...(names.get(nameKey(place)) ?? []),

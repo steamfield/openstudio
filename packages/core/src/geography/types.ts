@@ -68,6 +68,11 @@ export interface RegionProperties {
   parent?: string;
   /** Every name, code and alias the parent answers to, so a row's second place cell can name it. */
   parentTerms?: string[];
+  /**
+   * The name an author reads for this region where `name` alone could be two regions, such as
+   * "Baltimore County" beside "Baltimore city". Absent when `name` already tells it apart.
+   */
+  displayName?: string;
 }
 
 /** A geography ready to draw: OpenChart's geo settings with enriched features. */
