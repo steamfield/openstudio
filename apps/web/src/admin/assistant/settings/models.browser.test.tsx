@@ -142,18 +142,16 @@ test('no search match explains the whole catalog and Clear search restores the f
     .toEqual(openRouterModels(300).data.slice(0, 300).map(entryCells));
 });
 
-/** Reads the full observable model table through row and cell roles. */
+/**
+ * Reads the full observable model table through row and cell roles. One cell query for the
+ * whole table: a locator per row costs about 40 ms each, so 300 rows took 12 s per read.
+ */
 function modelRows(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  return studio
-    .getByRole('table', { name: 'Models', exact: true })
+  const table = studio.getByRole('table', { name: 'Models', exact: true });
+  const cells = table.getByRole('cell').elements();
+  return table
     .getByRole('row')
     .elements()
     .slice(1)
-    .map((row) =>
-      page
-        .elementLocator(row)
-        .getByRole('cell')
-        .elements()
-        .map((cell) => cell.textContent),
-    );
+    .map((row) => cells.filter((cell) => row.contains(cell)).map((cell) => cell.textContent));
 }
