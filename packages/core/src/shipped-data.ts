@@ -9,12 +9,12 @@ import {
   resolveMarkType,
   type TableSpec,
 } from '@opendata-ai/openchart-core';
-import { keyedOnRegions, pointsShareMapRows } from './geography/predicates';
+import { channelColumns, tooltipColumns } from './channel-columns';
 import { REGION_KEY_FIELD } from './geography/types';
 import type { StudioProject } from './project';
-import { isPlainObject } from './project-format/fields';
 import { transformReads, transformWrites } from './recipe/transforms';
-import { mapOf, type SupportedSpec } from './spec-kind';
+import { mapColumns, regionKeysOf } from './shipped-map-columns';
+import type { SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
 export interface ShippedData {
@@ -38,41 +38,6 @@ export interface ShippedData {
 const ANGULAR_MARKS = new Set(['arc', 'waffle', 'parliament']);
 const ENDPOINT_LABEL_MARKS = new Set(['line', 'area', 'bar']);
 const FACET_CHANNELS = new Set(['facet', 'row', 'column']);
-
-function predicateColumns(predicate: unknown): string[] {
-  if (!isPlainObject(predicate)) return [];
-  if (typeof predicate.field === 'string') return [predicate.field];
-  if (Array.isArray(predicate.and)) return predicate.and.flatMap(predicateColumns);
-  if (Array.isArray(predicate.or)) return predicate.or.flatMap(predicateColumns);
-  return predicateColumns(predicate.not);
-}
-
-function conditionColumns(condition: unknown, drawnOnly: boolean): string[] {
-  if (!isPlainObject(condition)) return [];
-  const inputs = predicateColumns(condition.test);
-  const fields = drawnOnly ? [] : inputs;
-  if (inputs.length && typeof condition.field === 'string') fields.push(condition.field);
-  return fields;
-}
-
-function channelColumns(channel: unknown, drawnOnly: boolean): string[] {
-  if (!isPlainObject(channel)) return [];
-  const { condition, field, sort } = channel;
-  if (condition !== undefined)
-    return (Array.isArray(condition) ? condition : [condition]).flatMap((entry) =>
-      conditionColumns(entry, drawnOnly),
-    );
-  if (typeof field !== 'string') return [];
-  return !drawnOnly && isPlainObject(sort) && typeof sort.field === 'string'
-    ? [field, sort.field]
-    : [field];
-}
-
-function tooltipColumns(tooltip: unknown, drawnOnly: boolean): string[] {
-  return (Array.isArray(tooltip) ? tooltip : [tooltip]).flatMap((channel) =>
-    channelColumns(channel, drawnOnly),
-  );
-}
 
 function tableColumns(spec: TableSpec, drawnOnly: boolean): string[] {
   const fields = spec.columns.flatMap(({ key, heatmap, sparkline }) => [
@@ -145,36 +110,9 @@ function chartSourceColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
   return drawnOnly ? columns : [...columns, ...inputs];
 }
 
-/**
- * The columns a symbol map's points read from the map's own rows: where they stand, their size,
- * color, shape, labels, tooltip and the key that names each point. A layer with rows of its own reads none of the map's; points on
- * regions stand on `Region id`, which prepare writes.
- */
-function sharedPointColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
-  const points = mapOf(spec)?.points;
-  if (!points || !pointsShareMapRows(spec)) return [];
-  const { longitude, latitude, size, color, shape, text, tooltip, key } = points;
-  return [
-    ...[longitude, latitude, size, color, shape, text, drawnOnly ? undefined : key].flatMap(
-      (channel) => channelColumns(channel, drawnOnly),
-    ),
-    ...tooltipColumns(tooltip, drawnOnly),
-  ];
-}
-
 function specColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
-  if ('type' in spec) {
-    if (spec.type === 'table') return tableColumns(spec, drawnOnly);
-    // Map joins use the chart's rows, and so do a symbol map's points.
-    const { key, color, text, textPriority, time, tooltip } = spec.encoding;
-    return [
-      ...[drawnOnly ? undefined : key, color, text, textPriority, time].flatMap((channel) =>
-        channelColumns(channel, drawnOnly),
-      ),
-      ...tooltipColumns(tooltip, drawnOnly),
-      ...sharedPointColumns(spec, drawnOnly),
-    ];
-  }
+  if ('type' in spec)
+    return spec.type === 'table' ? tableColumns(spec, drawnOnly) : mapColumns(spec, drawnOnly);
   return chartSourceColumns(spec, drawnOnly);
 }
 
@@ -188,18 +126,6 @@ export function chartColumns(spec: SupportedSpec): string[] {
 function keyColumn(spec: SupportedSpec): string | undefined {
   if (!('type' in spec)) return spec.encoding.key?.field;
   return spec.type === 'table' ? spec.rowKey : undefined;
-}
-
-/**
- * Each prepared row's `Region id`, in row order, for a map keyed on it; undefined for anything
- * else. The keys come from `spec.data`, the same filtered rows that ship.
- */
-function regionKeysOf(spec: SupportedSpec): (string | null)[] | undefined {
-  if (!keyedOnRegions(spec)) return undefined;
-  return spec.data.map((row) => {
-    const key = row[REGION_KEY_FIELD];
-    return typeof key === 'string' ? key : null;
-  });
 }
 
 function projectRows(rows: DataRow[], columns: string[]): DataRow[] {
