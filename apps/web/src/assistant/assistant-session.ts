@@ -23,7 +23,7 @@ import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
-import { assistantTools } from '@openstudio/core/assistant/tools';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import {
   addDivider,
   addReplyChange,
@@ -1079,7 +1079,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       system: SYSTEM_PROMPT,
       messages: nativeMessages,
       request: userMessageText,
-      tools: assistantTools(),
+      tools: editorAssistantTools(),
       project() {
         interrupted();
         return deps.commands.getState().history.present;
@@ -1288,7 +1288,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       system: SYSTEM_PROMPT,
       messages: [],
       request: buildTurnMessage(requestProject, withRows, trimmed).text,
-      tools: assistantTools(),
+      tools: editorAssistantTools(),
       project: builder.project,
       apply: builder.apply,
       sendRows: withRows,

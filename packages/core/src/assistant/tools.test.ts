@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { operations, registryOf } from '../operations/registry';
 import type { ToolSpec, ToolSpecs } from './json-schema';
 import { mergeToolSpecs, TOOL_SPECS } from './tool-specs/index';
-import { assistantTools, toolName, toolOperation, WONT_EXPOSE } from './tools';
+import {
+  assistantTools,
+  editorAssistantTools,
+  PENDING_CONTROLS,
+  toolName,
+  toolOperation,
+  WONT_EXPOSE,
+} from './tools';
 
 const sampleSpec = (description: string): ToolSpec => ({
   description,
@@ -85,6 +92,21 @@ describe('assistant tools', () => {
   it('lists only registered operations in WONT_EXPOSE', () => {
     const unregistered = WONT_EXPOSE.filter((name) => !Object.hasOwn(operations, name));
     expect(unregistered).toEqual([]);
+  });
+
+  it('offers the editor every agent tool but the map changes still waiting for their controls', () => {
+    const agentTools = assistantTools();
+    const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
+    expect(held.map((tool) => tool.operation).sort()).toEqual([
+      'map.assignRegion',
+      'map.ignorePlace',
+      'map.setColorScale',
+      'map.setGeography',
+      'map.setMatchColumns',
+    ]);
+    expect(editorAssistantTools()).toEqual(
+      agentTools.filter((tool) => !PENDING_CONTROLS.has(tool.operation)),
+    );
   });
 
   it('gives no WONT_EXPOSE operation a spec in TOOL_SPECS', () => {
