@@ -8,15 +8,13 @@
 import type { DataRow, EncodingChannel, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { CompositionError, visibleFields } from '../composition';
 import { fieldType } from '../document';
+import { NO_ROWS, TOO_FEW_COLUMNS } from '../geography/data-checks/value-checks';
 import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
 import { chartOf, mapOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
 import type { BuildContext, ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
-
-/** Why a table cannot make a map: it needs a place column and a value column. */
-const TOO_FEW_COLUMNS = 'A map needs a column of places and a column of values.';
 
 /** A column the map can read, with the type its cells were read as. */
 interface MapColumn {
@@ -88,7 +86,7 @@ function carriedSettings(spec: SupportedSpec): Partial<GeoMapSpec> {
  * @throws {CompositionError} When the spec has no rows or no column besides the places.
  */
 function choroplethSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapSpec {
-  if (!spec.data.length) throw new CompositionError(TOO_FEW_COLUMNS);
+  if (!spec.data.length) throw new CompositionError(NO_ROWS);
   const color = valueChannel(mapColumns(spec), choroplethPlaceColumns(spec, geography));
   const tooltip = keptTooltip(spec, spec.data);
   return {
@@ -117,10 +115,13 @@ export const choroplethBehavior: ChartTypeBehavior = {
    * A map spec on `context.geography`'s `geo`, with `encoding.key` on `Region id` and
    * `encoding.color` on the value column. The match settings live on the project, not the spec,
    * and the `Region id` values are written when the project's rows are prepared.
-   * @throws {CompositionError} When the spec has no rows or `context.geography` is missing.
+   * @throws {CompositionError} When the spec has no rows or no column besides the places.
+   * @throws {Error} When `context.geography` is missing, which `chartType.choose` rules out
+   * before it builds, so it is a bug rather than a refusal.
    */
   build(spec: SupportedSpec, _assignment: ColumnAssignment, context?: BuildContext): SupportedSpec {
-    if (!context?.geography) throw new CompositionError('Choose a geography for the map.');
+    if (!context?.geography)
+      throw new Error('The choropleth build needs the loaded geography in its build context.');
     return choroplethSpec(spec, context.geography);
   },
 };

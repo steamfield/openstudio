@@ -63,16 +63,31 @@ const bars = newProject({
 });
 
 describe('map operation refusals', () => {
-  it('names maps on a chart', () => {
+  it('names what the chart is when a map setting is sent to it, from either map module', () => {
     expect(run(bars, 'map.setMatchColumns', { columns: ['Place'] })).toEqual(
-      refused('This setting applies to maps.'),
+      refused(
+        'This setting applies to maps, and this chart is a Column chart. Choose a map type first.',
+      ),
+    );
+    expect(run(bars, 'map.setPalette', { scheme: 'blue' })).toEqual(
+      refused(
+        'This setting applies to maps, and this chart is a Column chart. Choose a map type first.',
+      ),
+    );
+    const area = newProject({ ...bars.spec, mark: 'area' } as typeof bars.spec);
+    expect(run(area, 'map.setColorScale', { mode: 'continuous' })).toEqual(
+      refused(
+        'This setting applies to maps, and this chart is an Area chart. Choose a map type first.',
+      ),
     );
   });
 
   it('asks for a geography on a map that names none, and for a place column on one with no match', () => {
     const { geography: _geography, ...plain } = choroplethProject();
     expect(run(plain, 'map.ignorePlace', { places: ['Texas'], ignored: true })).toEqual(
-      refused('Choose a geography for the map.'),
+      refused(
+        'This map has no geography to match places to. Choose Choropleth map to give it one.',
+      ),
     );
     const unmatched = choroplethProject();
     const noMatch = { ...unmatched, geography: { source: { kind: 'bundled', id: 'us-states' } } };
@@ -81,9 +96,23 @@ describe('map operation refusals', () => {
     ).toEqual(refused('Choose the column of places first.'));
   });
 
-  it('names an unknown match column', () => {
+  it('names an unknown match column and lists the columns there are', () => {
     expect(run(choroplethProject(), 'map.setMatchColumns', { columns: ['Nowhere'] })).toEqual(
-      refused('There is no “Nowhere” column in the map data. Choose a column of places.'),
+      refused('There is no “Nowhere” column in the map data. Choose one of State, Rate.'),
+    );
+  });
+
+  it('lists the first eight columns and counts the rest when a wide table has no such column', () => {
+    const row = Object.fromEntries(
+      ['State', ...Array.from({ length: 10 }, (_, index) => `Year ${2015 + index}`)].map(
+        (column, index) => [column, index === 0 ? 'Texas' : index],
+      ),
+    );
+    const wide = choroplethProject({ rows: [row], measure: 'Year 2015' });
+    expect(run(wide, 'map.setMatchColumns', { columns: ['Nowhere'] })).toEqual(
+      refused(
+        'There is no “Nowhere” column in the map data. Choose one of State, Year 2015, Year 2016, Year 2017, Year 2018, Year 2019, Year 2020, Year 2021 and 3 more.',
+      ),
     );
   });
 
@@ -143,24 +172,30 @@ describe('map operation refusals', () => {
     for (const scale of [{ scheme: 'blue' }, undefined])
       expect(
         run(choroplethProject({ scale }), 'map.setColorScale', { mode: 'continuous', midpoint: 4 }),
-      ).toEqual(refused('Choose a diverging palette before setting a midpoint.'));
+      ).toEqual(
+        refused(
+          `The ${scale?.scheme ?? 'automatic'} palette has no midpoint. Choose redBlue or brownTeal first.`,
+        ),
+      );
   });
 });
 
 describe('map operation labels', () => {
   const project = choroplethProject({ scale: { scheme: 'blue' } });
 
-  it('names continuous, equal and custom scales', () => {
+  it('names continuous, equal-range, equal-count and custom scales in the control words', () => {
     expect(
       [
         { mode: 'continuous' },
         { mode: 'stepped', method: 'equal', classes: 4 },
+        { mode: 'stepped', method: 'quantile', classes: 5 },
         { mode: 'stepped', method: 'custom', breaks: [3, 4, 5] },
       ].map((input) => applied(project, 'map.setColorScale', input).label),
     ).toEqual([
       'Color the map on a continuous scale',
-      'Color the map in 4 equal steps',
-      'Color the map in 4 steps at custom breaks',
+      'Color the map in 4 steps with equal ranges',
+      'Color the map in 5 steps with equal counts',
+      'Color the map in 4 custom steps',
     ]);
   });
 
@@ -211,7 +246,7 @@ describe('map operations found while building', () => {
       { mode: 'continuous', midpoint: 4 },
     );
     expect(run(centered.project, 'map.setPalette', { scheme: 'blue' })).toEqual(
-      refused('Clear the map’s midpoint before choosing this palette.'),
+      refused("The blue palette has no midpoint, and this map's is 4. Clear the midpoint first."),
     );
     expect(applied(centered.project, 'map.setPalette', { scheme: 'brownTeal' }).label).toBe(
       'Set the map palette to brownTeal',

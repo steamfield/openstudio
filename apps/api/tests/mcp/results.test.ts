@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { CellReadError, ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import {
+  CellReadError,
+  GeographyLoadError,
+  ImportRefusedError,
+  ProjectFormatError,
+} from '@openstudio/core/errors';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
@@ -33,6 +38,28 @@ test.each([
     isError: true,
   });
   expect(records).toEqual([]);
+});
+
+test('a boundary set that failed to load says so in the server words and logs one warning', () => {
+  const { context, records } = mcpTestApp();
+  const cause = new Error('Cannot find module us-atlas/states-10m.json');
+  expect(thrownFailure(new GeographyLoadError('US states', { cause }), context.logger)).toEqual({
+    content: [
+      {
+        type: 'text',
+        text: 'The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed.',
+      },
+    ],
+    isError: true,
+  });
+  expect(records).toEqual([
+    {
+      level: 'warn',
+      time: expect.any(String),
+      msg: 'MCP geography load failed',
+      cause: { type: 'Error', message: cause.message, stack: cause.stack },
+    },
+  ]);
 });
 
 test.each([

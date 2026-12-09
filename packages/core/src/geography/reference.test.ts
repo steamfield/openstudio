@@ -349,14 +349,22 @@ describe('attachGeography', () => {
   it('refuses a loaded set that is a different geography from the one the map names', () => {
     const world: LoadedGeography = { ...LOADED, id: 'world-countries', name: 'World countries' };
 
-    expect(() => attachGeography(unattachedProject(), world)).toThrow(ProjectFormatError);
+    expect(() => attachGeography(unattachedProject(), world)).toThrow(
+      new Error(
+        'attachGeography was given the world-countries set for a map that names us-states.',
+      ),
+    );
+    expect(() => attachGeography(unattachedProject(), world)).not.toThrow(ProjectFormatError);
   });
 
   it.each([
-    ['a chart', chartProject],
-    ['a table', tableProject],
-  ])('refuses to attach boundaries to %s', (_kind, project) => {
-    expect(() => attachGeography(project, LOADED)).toThrow(ProjectFormatError);
+    ['a chart', chartProject, 'chart'],
+    ['a table', tableProject, 'table'],
+  ])('refuses to attach boundaries to %s', (_kind, project, kind) => {
+    expect(() => attachGeography(project, LOADED)).toThrow(
+      new Error(`attachGeography was given a ${kind} project; it attaches only to a map.`),
+    );
+    expect(() => attachGeography(project, LOADED)).not.toThrow(ProjectFormatError);
   });
 });
 
@@ -399,7 +407,17 @@ describe('checkGeography', () => {
     [
       'an unknown bundled id',
       { source: { kind: 'bundled', id: 'moon-craters' } },
-      'This map uses a geography this version does not have.',
+      'This map uses the geography “moon-craters”, which this version does not have. Update OpenStudio to open it.',
+    ],
+    [
+      'an unknown bundled id longer than 40 characters, cut',
+      { source: { kind: 'bundled', id: `regions-${'x'.repeat(40)}` } },
+      `This map uses the geography “regions-${'x'.repeat(32)}…”, which this version does not have. Update OpenStudio to open it.`,
+    ],
+    [
+      'a bundled id that is not text',
+      { source: { kind: 'bundled', id: 7 } },
+      'The project\'s "geography.source.id" field must be text.',
     ],
     ['no match columns', { source, match: { columns: [] } }, columnsRefusal],
     [
@@ -438,7 +456,9 @@ describe('checkGeography', () => {
     });
 
     expect(() => parseProject(text)).toThrow(
-      new ProjectFormatError('This map uses a geography this version does not have.'),
+      new ProjectFormatError(
+        'This map uses the geography “moon-craters”, which this version does not have. Update OpenStudio to open it.',
+      ),
     );
   });
 });

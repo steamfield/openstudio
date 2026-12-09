@@ -6,7 +6,8 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
 import { matchRegions } from '../match';
-import type { FeatureIndex } from '../types';
+import type { FeatureIndex, MatchReport } from '../types';
+import { counted, cut } from '../wording';
 import { isMost } from './value-checks';
 
 const HEADER_PLACES_NEEDED = 3;
@@ -22,8 +23,11 @@ const isTextCell = (value: unknown) =>
 const cellKey = (value: unknown) =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? 'undefined');
 
-/** A count of places with the noun agreeing: "1 place", "6 places". */
-const placeCount = (total: number) => `${total} ${total === 1 ? 'place' : 'places'}`;
+/** How much of a header or place a sentence quotes. */
+const QUOTED_LENGTH = 30;
+
+/** "match" or "matches", agreeing with a count of rows. */
+const matchVerb = (total: number) => (total === 1 ? 'matches' : 'match');
 
 /** How many rows of `columns` find exactly one feature, through the matcher itself. */
 function matchedRows(rows: readonly DataRow[], columns: string[], index: FeatureIndex): number {
@@ -62,7 +66,10 @@ function matchedPlaces({ input, placeColumns }: CheckContext, index: FeatureInde
   return matchRegions(input.rows, { ...input.match, columns: placeColumns }, index);
 }
 
-/** `no-place-column`: no column matches more than half its rows; names the closest one. */
+/**
+ * `no-place-column`: no column matches more than half its rows. Names the closest column only when
+ * it matches some rows, since a column that matches none is no lead.
+ */
 export const noPlaceColumn: Check = (context) => {
   const { geography, placeColumns, placedByRegions, input } = context;
   if (!geography || !placedByRegions || placeColumns.length > 0) return undefined;
@@ -71,8 +78,11 @@ export const noPlaceColumn: Check = (context) => {
   return {
     code: 'no-place-column',
     severity: 'blocks',
-    message: `No column matches ${geography.name}. The closest is ${closest.column}, with ${closest.matched} of ${placeCount(input.rows.length)}.`,
-    columns: [closest.column],
+    message:
+      closest.matched > 0
+        ? `No column matches ${geography.name}. The closest is ${closest.column}, with ${closest.matched} of ${counted(input.rows.length, 'row')} matched.`
+        : `No column matches ${geography.name}. Choose the column with your places, or another map.`,
+    columns: closest.matched > 0 ? [closest.column] : [],
     fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
   };
 };
@@ -89,10 +99,11 @@ export const otherGeography: Check = (context) => {
     .filter(({ matched }) => matched > chosen && matched >= chosen * 2)
     .sort((a, b) => b.matched - a.matched)[0];
   if (!better) return undefined;
+  const counts = `${better.matched} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${chosen} ${matchVerb(chosen)} ${geography.name}`;
   return {
     code: 'other-geography',
     severity: 'warns',
-    message: `${columns.join(', ')} looks like ${better.other.name}, not ${geography.name}.`,
+    message: `${columns.join(', ')} looks like ${better.other.name}, not ${geography.name}: ${counts}.`,
     columns,
     fixes: [{ kind: 'change-geography', geography: better.other.id }],
   };
@@ -103,12 +114,13 @@ export const placesInHeaders: Check = ({ geography, columns }) => {
   if (!geography) return undefined;
   const placeHeaders = columns.filter((column) => geography.index.lookup(column).length > 0);
   if (placeHeaders.length < HEADER_PLACES_NEEDED) return undefined;
+  const [first, second] = placeHeaders.map((header) => cut(header, QUOTED_LENGTH));
   return {
     code: 'places-in-headers',
     severity: 'blocks',
-    message: 'Your places are in the column headers. A map needs one row for each place.',
+    message: `${placeHeaders.length} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
     columns: placeHeaders,
-    fixes: [{ kind: 'go-to-data' }],
+    fixes: [{ kind: 'go-to-data', column: placeHeaders[0] }],
   };
 };
 
@@ -141,7 +153,7 @@ function combineAdvice(column: string | undefined): Pick<MapDataIssue, 'message'
       ],
     };
   return {
-    message: `Each place has several rows, one for each ${column}. Keep one ${column.toLowerCase()} or combine them.`,
+    message: `Each place has several rows, one for each ${column}. Keep one ${column} or combine them.`,
     fixes: [
       { kind: 'keep-one-value', column },
       { kind: 'combine-rows', column, summary: 'sum' },
@@ -167,6 +179,32 @@ export const severalRowsPerPlace: Check = (context) => {
   };
 };
 
+/**
+ * How many states a county's candidates lie in. The only two-part set is US counties, whose ids
+ * are five-digit FIPS codes that start with the state's two digits.
+ */
+const statesOf = (candidates: readonly string[]) =>
+  new Set(candidates.map((id) => id.slice(0, 2))).size;
+
+/**
+ * The sentence for ambiguous county names, shown with the place that spans the most states. When
+ * every ambiguous name repeats within one state (Baltimore city and county), a state column cannot
+ * tell them apart, so only the codes are offered.
+ */
+function countyAdvice(ambiguous: MatchReport['ambiguous']): string {
+  const widest = ambiguous
+    .map(({ place, candidates }) => ({ place, candidates, states: statesOf(candidates) }))
+    .sort((a, b) => b.states - a.states)[0] as {
+    place: string;
+    candidates: string[];
+    states: number;
+  };
+  const place = cut(widest.place, QUOTED_LENGTH);
+  if (widest.states > 1)
+    return `Counties like “${place}” are in ${widest.states} states. Add a state column, or use 5-digit county codes (FIPS).`;
+  return `“${place}” matches ${widest.candidates.length} counties in one state. Use 5-digit county codes (FIPS).`;
+}
+
 /** `county-needs-state`: a two-part set matched on one column whose names repeat across states. */
 export const countyNeedsState: Check = (context) => {
   const { geography, placedByRegions } = context;
@@ -178,7 +216,7 @@ export const countyNeedsState: Check = (context) => {
   return {
     code: 'county-needs-state',
     severity: 'blocks',
-    message: 'County names repeat across states. Add a state column or use FIPS codes.',
+    message: countyAdvice(report.ambiguous),
     columns,
     fixes: [{ kind: 'choose-columns' }],
   };
@@ -194,7 +232,7 @@ export const partlyMatched: Check = (context) => {
   return {
     code: 'partly-matched',
     severity: 'warns',
-    message: `${report.matched.length} of ${placeCount(report.matched.length + missed)} matched.`,
+    message: `${report.matched.length} of ${counted(report.matched.length + missed, 'place')} matched.`,
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
   };

@@ -88,27 +88,56 @@ describe('reading a saved bundled map', () => {
   });
 });
 
-describe('attachGeography refusals', () => {
+describe('attachGeography programming errors', () => {
+  /** What `attachGeography` threw: its class and message, so a typed refusal cannot pass for it. */
+  function thrownBy(attach: () => unknown) {
+    try {
+      attach();
+    } catch (error) {
+      return {
+        plainError: error instanceof Error && !(error instanceof ProjectFormatError),
+        message: (error as Error).message,
+      };
+    }
+    return undefined;
+  }
+
   it.each([
-    ['names no geography', undefined],
-    ['names an embedded geography', { source: { kind: 'embedded' } } as const],
-  ])('refuses bundled boundaries for a map that %s', (_name, geography) => {
-    expect(() => attachGeography(mapProject(geography), LOADED)).toThrow(
-      new ProjectFormatError(
-        'These boundaries are US states, which is not the geography this map uses.',
-      ),
-    );
+    ['names no geography', undefined, 'no bundled set'],
+    ['names an embedded geography', { source: { kind: 'embedded' } } as const, 'no bundled set'],
+    [
+      'names another bundled set',
+      { source: { kind: 'bundled', id: 'world-countries' } } as const,
+      'world-countries',
+    ],
+  ])('throws a plain Error for US states boundaries on a map that %s', (_name, geography, named) => {
+    expect(thrownBy(() => attachGeography(mapProject(geography), LOADED))).toEqual({
+      plainError: true,
+      message: `attachGeography was given the us-states set for a map that names ${named}.`,
+    });
   });
 
-  it('refuses boundaries with no bundled id, even for a bundled map', () => {
+  it('throws a plain Error for boundaries with no bundled id, even for a bundled map', () => {
     const { id: _id, ...upload } = LOADED;
     const project = mapProject({ source: { kind: 'bundled', id: 'us-states' } });
 
-    expect(() => attachGeography(project, upload)).toThrow(
-      new ProjectFormatError(
-        'These boundaries are US states, which is not the geography this map uses.',
-      ),
-    );
+    expect(thrownBy(() => attachGeography(project, upload))).toEqual({
+      plainError: true,
+      message: 'attachGeography was given the uploaded set for a map that names us-states.',
+    });
+  });
+
+  it('throws a plain Error for a project that is not a map', () => {
+    const table = newProject({
+      type: 'table',
+      data: [{ State: 'Texas', Rate: 4.2 }],
+      columns: [{ key: 'State' }, { key: 'Rate' }],
+    });
+
+    expect(thrownBy(() => attachGeography(table, LOADED))).toEqual({
+      plainError: true,
+      message: 'attachGeography was given a table project; it attaches only to a map.',
+    });
   });
 });
 

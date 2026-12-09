@@ -49,7 +49,7 @@ describe('operation input', () => {
       'an imported field of an unknown type',
       'data.replaceData',
       { imported, mapping: {} },
-      '“imported.fields.Year” must be one of text, number, date.',
+      '“imported.fields.Year” must be one of text, number, date; received "currency".',
     ],
     [
       'a mapping to a number',

@@ -181,7 +181,7 @@ describe('a source column named Region id', () => {
     const error = thrown(() => prepareSpec(mapProject({ rows }), []));
     expect(error).toBeInstanceOf(ProjectFormatError);
     expect((error as ProjectFormatError).message).toBe(
-      'Rename the Region id column before matching places.',
+      '“Region id” is the name the map gives its matched regions. Use another column name.',
     );
   });
 

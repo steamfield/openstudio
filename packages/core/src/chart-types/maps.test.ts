@@ -8,6 +8,7 @@ import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-c
 import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
 import { deriveChartType } from '../chart-type';
+import { CompositionError } from '../composition';
 import {
   type BundledGeographyId,
   type LoadedGeography,
@@ -239,12 +240,23 @@ describe('chartType.choose with a map type', () => {
     });
   });
 
-  it('refuses without a geography in the input or the project', () => {
+  it('refuses without a geography in the input or the project, listing the ids to send', () => {
     expect(run(pastedTable(STATE_RATES), 'chartType.choose', { type: CHOROPLETH })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Choose a geography for the map.',
+      message:
+        'Choose a geography for the map: set “geography” to world-countries, us-states, us-counties or europe-countries.',
     });
+  });
+
+  it('throws a plain Error, not a refusal, when the build is reached without the loaded set', () => {
+    const def = chartTypeDef(CHOROPLETH);
+    if (!def) throw new Error('Choropleth map is not registered');
+    const build = () => def.build(columnInputSpec(pastedTable(STATE_RATES)), {}, {});
+    expect(build).toThrow(
+      new Error('The choropleth build needs the loaded geography in its build context.'),
+    );
+    expect(build).not.toThrow(CompositionError);
   });
 
   it('records nothing when the type is already in use and the choose names no geography', () => {
@@ -261,7 +273,7 @@ describe('chartType.choose with a map type', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'refused',
-      message: "Load the map's boundaries first.",
+      message: 'The US states boundaries are not loaded, so this change cannot run. Try again.',
     });
   });
 
@@ -275,7 +287,7 @@ describe('chartType.choose with a map type', () => {
       ok: false,
       reason: 'input',
       message:
-        '“geography” must be one of world-countries, us-states, us-counties, europe-countries.',
+        '“geography” must be one of world-countries, us-states, us-counties, europe-countries; received "atlantis".',
     });
   });
 
@@ -288,7 +300,7 @@ describe('chartType.choose with a map type', () => {
     expect(named.project.chartType).toBe('bar');
   });
 
-  it('refuses a map type chosen on a project with no rows', () => {
+  it('refuses a map type chosen on a project with columns and no rows, saying it has no rows', () => {
     const noRows = newProject({
       type: 'table',
       data: [],
@@ -297,7 +309,7 @@ describe('chartType.choose with a map type', () => {
     expect(run(noRows, 'chartType.choose', CHOOSE_US_STATES)).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'A map needs a column of places and a column of values.',
+      message: 'This table has no rows. A map needs a row for each place and its value.',
     });
   });
 

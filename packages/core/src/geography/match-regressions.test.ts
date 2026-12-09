@@ -151,7 +151,9 @@ it('refuses a derive step that writes Region id on a matched map', () => {
     transform: { calculate: { op: '+', field: 'Rate', field2: 'Rate' }, as: REGION_KEY_FIELD },
   };
   expect(() => prepareSpec(project, [writesRegionId])).toThrow(
-    new ProjectFormatError('Rename the Region id column before matching places.'),
+    new ProjectFormatError(
+      '“Region id” is the name the map gives its matched regions. Use another column name.',
+    ),
   );
 });
 

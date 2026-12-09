@@ -41,13 +41,25 @@ test.each([
   expect(operation.label(parsed, project, project)).toBe(label);
 });
 test.each([
-  ['axis.setScaleType', { axis: 'z', type: 'log' }, '“axis” must be one of x, y.'],
-  ['axis.setScaleType', { axis: 'y', type: 'sqrt' }, '“type” must be one of linear, log.'],
+  ['axis.setScaleType', { axis: 'z', type: 'log' }, '“axis” must be one of x, y; received "z".'],
+  [
+    'axis.setScaleType',
+    { axis: 'y', type: 'sqrt' },
+    '“type” must be one of linear, log; received "sqrt".',
+  ],
   ['axis.setTickStep', { axis: 'y', step: 0 }, '“step” must be above 0.'],
   ['axis.setTickStep', { axis: 'y', step: -1 }, '“step” must be above 0.'],
   ['axis.setTickStep', { axis: 'y', step: Infinity }, '“step” must be a finite number.'],
-  ['lines.setInterpolation', { curve: 'basis' }, '“curve” must be one of monotone, linear, step.'],
-  ['lines.setPoints', { choice: 'some' }, '“choice” must be one of none, all, endpoints.'],
+  [
+    'lines.setInterpolation',
+    { curve: 'basis' },
+    '“curve” must be one of monotone, linear, step; received "basis".',
+  ],
+  [
+    'lines.setPoints',
+    { choice: 'some' },
+    '“choice” must be one of none, all, endpoints; received "some".',
+  ],
   ['labels.setHighlightedOnly', { on: 1 }, '“on” must be true or false.'],
   ['labels.setEndpointAffixes', { prefix: '$' }, '“suffix” must be text.'],
   [

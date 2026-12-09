@@ -130,7 +130,7 @@ it.each([
   [
     'an unknown imported field type',
     { ...input, imported: { ...imported, fields: { Rent: 'currency' } } },
-    '“imported.fields.Rent” must be one of text, number, date.',
+    '“imported.fields.Rent” must be one of text, number, date; received "currency".',
   ],
 ])('refuses %s before running', (_name, invalid, message) => {
   expect(run(pendingTableProject('Rent'), 'data.importOpenData', invalid)).toEqual({

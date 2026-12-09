@@ -4,6 +4,7 @@
  * atlas in its own chunk.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { GeographyLoadError } from '@openstudio/core/errors';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import type { Topology } from 'topojson-specification';
 import { GEOGRAPHIES, type GeographyEntry } from './catalog';
@@ -16,8 +17,14 @@ import { ASSIGNED_WORLD_IDS, WORLD_NAMES } from './names/world';
 /** The geo settings one set draws with, everything but the enriched features. */
 type DrawSettings = Omit<GeoMapSpec['geo'], 'features' | 'objectKey'> & { objectKey: string };
 
-/** Reads one atlas file and turns it into the set's draw settings with enriched features. */
-type GeoLoader = () => Promise<GeoMapSpec['geo']>;
+/**
+ * How one set loads: `atlas` reads its atlas file, the step that can fail in transit, and `draw`
+ * turns the atlas into the set's draw settings with enriched features.
+ */
+interface GeoLoader {
+  atlas: () => Promise<{ default: unknown }>;
+  draw: (atlas: Topology) => GeoMapSpec['geo'];
+}
 
 /** `albersUsa` does not draw Puerto Rico; its rows still match, there is just no shape for them. */
 const US_STATES: DrawSettings = { objectKey: 'states', projection: 'albersUsa' };
@@ -26,21 +33,21 @@ const WORLD_COUNTRIES: DrawSettings = { objectKey: 'countries', projection: 'equ
 
 /** How each bundled set loads. */
 const LOADERS: Record<BundledGeographyId, GeoLoader> = {
-  'us-states': async () => {
-    const atlas = await import('us-atlas/states-10m.json');
-    return drawable(atlas.default as unknown as Topology, US_STATES, US_STATE_NAMES);
+  'us-states': {
+    atlas: () => import('us-atlas/states-10m.json'),
+    draw: (atlas) => drawable(atlas, US_STATES, US_STATE_NAMES),
   },
-  'world-countries': async () => {
-    const atlas = await import('world-atlas/countries-50m.json');
-    return drawable(identified(atlas.default as unknown as Topology), WORLD_COUNTRIES, WORLD_NAMES);
+  'world-countries': {
+    atlas: () => import('world-atlas/countries-50m.json'),
+    draw: (atlas) => drawable(identified(atlas), WORLD_COUNTRIES, WORLD_NAMES),
   },
-  'us-counties': async () => {
-    const atlas = await import('us-atlas/counties-10m.json');
-    return countiesGeo(atlas.default as unknown as Topology, US_STATE_NAMES);
+  'us-counties': {
+    atlas: () => import('us-atlas/counties-10m.json'),
+    draw: (atlas) => countiesGeo(atlas, US_STATE_NAMES),
   },
-  'europe-countries': async () => {
-    const atlas = await import('world-atlas/countries-50m.json');
-    return europeGeo(identified(atlas.default as unknown as Topology), WORLD_NAMES);
+  'europe-countries': {
+    atlas: () => import('world-atlas/countries-50m.json'),
+    draw: (atlas) => europeGeo(identified(atlas), WORLD_NAMES),
   },
 };
 
@@ -51,7 +58,9 @@ const loads = new Map<BundledGeographyId, Promise<LoadedGeography>>();
  * The bundled set `id`, ready to draw; the same object on every later call once it has loaded,
  * and the same promise for calls that overlap. A load that fails is forgotten, so the next call
  * tries again.
- * @throws {TypeError} When `id` is not a bundled geography id.
+ * @throws {TypeError} When `id` is not a bundled geography id, a developer error.
+ * @throws {GeographyLoadError} When the set's atlas fails to load, such as offline or from a
+ * stale chunk; its message names the set and says to try again.
  */
 export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> {
   const started = loads.get(id);
@@ -66,10 +75,17 @@ export function loadGeography(id: BundledGeographyId): Promise<LoadedGeography> 
 /**
  * Reads, enriches and describes the set `id`.
  * @throws {TypeError} When `id` is not a bundled geography id.
+ * @throws {GeographyLoadError} When the set's atlas module fails to load, with that failure as its
+ * `cause`. A failure turning a loaded atlas into features is a bug and propagates as it is.
  */
 async function startLoad(id: BundledGeographyId): Promise<LoadedGeography> {
   const entry = catalogEntry(id);
-  return { id, name: entry.name, keyParts: entry.keyParts, geo: await LOADERS[id]() };
+  const loader = LOADERS[id];
+  const atlas = await loader.atlas().catch((cause: unknown) => {
+    throw new GeographyLoadError(entry.name, { cause });
+  });
+  const geo = loader.draw(atlas.default as Topology);
+  return { id, name: entry.name, keyParts: entry.keyParts, geo };
 }
 
 /**

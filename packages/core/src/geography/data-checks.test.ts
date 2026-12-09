@@ -136,7 +136,7 @@ describe('mapDataChecks', () => {
         {
           code: 'no-place-column',
           severity: 'blocks',
-          message: 'No column matches US states. The closest is Name, with 2 of 6 places.',
+          message: 'No column matches US states. The closest is Name, with 2 of 6 rows matched.',
           columns: ['Name'],
           fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
         },
@@ -155,14 +155,16 @@ describe('mapDataChecks', () => {
         {
           code: 'no-place-column',
           severity: 'blocks',
-          message: 'No column matches World countries. The closest is State, with 1 of 6 places.',
+          message:
+            'No column matches World countries. The closest is State, with 1 of 6 rows matched.',
           columns: ['State'],
           fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
         },
         {
           code: 'other-geography',
           severity: 'warns',
-          message: 'State looks like US states, not World countries.',
+          message:
+            'State looks like US states, not World countries: 6 of 6 rows match US states and 1 matches World countries.',
           columns: ['State'],
           fixes: [{ kind: 'change-geography', geography: 'us-states' }],
         },
@@ -183,9 +185,10 @@ describe('mapDataChecks', () => {
         {
           code: 'places-in-headers',
           severity: 'blocks',
-          message: 'Your places are in the column headers. A map needs one row for each place.',
+          message:
+            '3 column headers are places, like Texas and Ohio. Stack those columns to give each place a row.',
           columns: ['Texas', 'Ohio', 'Utah'],
-          fixes: [{ kind: 'go-to-data' }],
+          fixes: [{ kind: 'go-to-data', column: 'Texas' }],
         },
       ]);
     });
@@ -209,7 +212,7 @@ describe('mapDataChecks', () => {
         {
           code: 'several-rows-per-place',
           severity: 'warns',
-          message: 'Each place has several rows, one for each Year. Keep one year or combine them.',
+          message: 'Each place has several rows, one for each Year. Keep one Year or combine them.',
           columns: ['State', 'Year'],
           fixes: [
             { kind: 'keep-one-value', column: 'Year' },
@@ -237,9 +240,64 @@ describe('mapDataChecks', () => {
         {
           code: 'county-needs-state',
           severity: 'blocks',
-          message: 'County names repeat across states. Add a state column or use FIPS codes.',
+          message:
+            'Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).',
           columns: ['County'],
           fixes: [{ kind: 'choose-columns' }],
+        },
+      ]);
+    });
+
+    it('county-needs-state offers only county codes when a name repeats within one state', () => {
+      const maryland = { parent: '24', parentTerms: ['Maryland', 'MD', '24'] };
+      const baltimore = featureIndex(
+        geoOf([
+          { id: '24005', name: 'Baltimore', codes: ['24005'], ...maryland },
+          { id: '24510', name: 'Baltimore', codes: ['24510'], ...maryland },
+          { id: '24003', name: 'Anne Arundel', codes: ['24003'], ...maryland },
+        ]),
+      );
+      const issues = mapDataChecks({
+        rows: [
+          { County: 'Baltimore', Rate: 1 },
+          { County: 'Anne Arundel', Rate: 2 },
+        ],
+        fields: { County: 'text', Rate: 'number' },
+        kind: 'choropleth',
+        geography: { name: 'US counties', index: baltimore, keyParts: 2 },
+        match: { columns: ['County'] },
+      });
+      expect(issues.filter(({ code }) => code === 'county-needs-state')).toEqual([
+        {
+          code: 'county-needs-state',
+          severity: 'blocks',
+          message: '“Baltimore” matches 2 counties in one state. Use 5-digit county codes (FIPS).',
+          columns: ['County'],
+          fixes: [{ kind: 'choose-columns' }],
+        },
+      ]);
+    });
+
+    it('value-is-text on a symbol map says to read the size column as a number to size by it', () => {
+      const issues = mapDataChecks({
+        rows: [
+          { City: 'Austin', Lat: 30.3, Lon: -97.7, Visits: '1,204' },
+          { City: 'Dayton', Lat: 39.8, Lon: -84.2, Visits: '880' },
+          { City: 'Provo', Lat: 40.2, Lon: -111.7, Visits: '312*' },
+        ],
+        fields: { City: 'text', Lat: 'number', Lon: 'number', Visits: 'text' },
+        kind: 'symbolMap',
+        geography: usStates,
+        measure: 'Visits',
+      });
+      expect(issues).toEqual([
+        {
+          code: 'value-is-text',
+          severity: 'blocks',
+          message:
+            'Visits is read as text, with cells like “312*”. Read it as a number to size by it.',
+          columns: ['Visits'],
+          fixes: [{ kind: 'go-to-data', column: 'Visits' }],
         },
       ]);
     });
@@ -261,7 +319,8 @@ describe('mapDataChecks', () => {
         {
           code: 'value-is-text',
           severity: 'blocks',
-          message: 'Rate is read as text. Read it as a number to color by it.',
+          message:
+            'Rate is read as text, with cells like “n/a”. Read it as a number to color by it.',
           columns: ['Rate'],
           fixes: [{ kind: 'go-to-data', column: 'Rate' }],
         },
@@ -303,7 +362,8 @@ describe('mapDataChecks', () => {
         {
           code: 'no-coordinates',
           severity: 'blocks',
-          message: 'A symbol map needs latitude and longitude columns, or a column of places.',
+          message:
+            'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.',
           columns: [],
           fixes: [{ kind: 'choose-columns' }],
         },
@@ -329,7 +389,8 @@ describe('mapDataChecks', () => {
         {
           code: 'coordinates-out-of-range',
           severity: 'warns',
-          message: '4 rows have coordinates off the map: rows 3, 4, 6, 7.',
+          message:
+            '4 rows have coordinates off the map: rows 3, 4, 6, 7. Latitude must be within ±90 and Longitude within ±180.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'go-to-data' }],
         },
@@ -352,7 +413,8 @@ describe('mapDataChecks', () => {
         {
           code: 'coordinates-swapped',
           severity: 'blocks',
-          message: 'Latitude and longitude look swapped.',
+          message:
+            'Latitude and Longitude look swapped: 3 of 4 rows have a Latitude beyond ±90. Swap the two columns.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'swap-coordinates' }],
         },
@@ -391,7 +453,8 @@ describe('mapDataChecks', () => {
         {
           code: 'midpoint-outside-data',
           severity: 'warns',
-          message: '8.0 is above every value.',
+          message:
+            'The midpoint 8 is above every Rate value (1 to 5). Use the median, or a midpoint in that range.',
           columns: ['Rate'],
           fixes: [{ kind: 'use-median', column: 'Rate' }],
         },
@@ -411,7 +474,8 @@ describe('mapDataChecks', () => {
         {
           code: 'midpoint-outside-data',
           severity: 'warns',
-          message: '0.5 is below every value.',
+          message:
+            'The midpoint 0.5 is below every Rate value (1 to 5). Use the median, or a midpoint in that range.',
           columns: ['Rate'],
           fixes: [{ kind: 'use-median', column: 'Rate' }],
         },
@@ -534,7 +598,7 @@ describe('mapDataChecks', () => {
     const noPlaceColumn = {
       code: 'no-place-column',
       severity: 'blocks',
-      message: 'No column matches Chosen set. The closest is Place, with 2 of 6 places.',
+      message: 'No column matches Chosen set. The closest is Place, with 2 of 6 rows matched.',
       columns: ['Place'],
       fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
     };
@@ -561,7 +625,8 @@ describe('mapDataChecks', () => {
         {
           code: 'other-geography',
           severity: 'warns',
-          message: 'Place looks like Other set, not Chosen set.',
+          message:
+            'Place looks like Other set, not Chosen set: 4 of 6 rows match Other set and 2 match Chosen set.',
           columns: ['Place'],
           fixes: [{ kind: 'change-geography', geography: 'us-states' }],
         },
@@ -631,7 +696,8 @@ describe('mapDataChecks', () => {
         {
           code: 'coordinates-out-of-range',
           severity: 'warns',
-          message: '2 rows have coordinates off the map: rows 2, 4.',
+          message:
+            '2 rows have coordinates off the map: rows 2, 4. Latitude must be within ±90 and Longitude within ±180.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'go-to-data' }],
         },
@@ -705,24 +771,40 @@ describe('mapDataChecks', () => {
   describe('invalid inputs never throw', () => {
     const noThrow = (input: MapDataCheckInput) => mapDataChecks(input);
 
-    it('no rows give nothing for a two-column table', () => {
+    it('no rows in a two-column table give too-few-columns saying the table has no rows', () => {
       const issues = noThrow({
         rows: [],
         fields: stateFields,
         kind: 'choropleth',
         geography: usStates,
       });
-      expect(issues).toEqual([]);
+      expect(issues).toEqual([
+        {
+          code: 'too-few-columns',
+          severity: 'blocks',
+          message: 'This table has no rows. A map needs a row for each place and its value.',
+          columns: [],
+          fixes: [{ kind: 'go-to-data' }],
+        },
+      ]);
     });
 
-    it('no rows and one column give only too-few-columns', () => {
+    it('no rows and one column give only too-few-columns, asking for columns', () => {
       const issues = noThrow({
         rows: [],
         fields: { State: 'text' },
         kind: 'choropleth',
         geography: usStates,
       });
-      expect(issues.map(({ code }) => code)).toEqual(['too-few-columns']);
+      expect(issues).toEqual([
+        {
+          code: 'too-few-columns',
+          severity: 'blocks',
+          message: 'A map needs a column of places and a column of values.',
+          columns: [],
+          fixes: [{ kind: 'go-to-data' }],
+        },
+      ]);
     });
 
     it('a match naming a column the table lacks reports no place matched', () => {
@@ -744,7 +826,7 @@ describe('mapDataChecks', () => {
       ]);
     });
 
-    it('rows whose every place is empty report that no column matches', () => {
+    it('rows whose every place is empty report that no column matches, naming none', () => {
       const issues = noThrow({
         rows: [
           { State: '', Rate: 1 },
@@ -759,8 +841,9 @@ describe('mapDataChecks', () => {
         {
           code: 'no-place-column',
           severity: 'blocks',
-          message: 'No column matches US states. The closest is State, with 0 of 3 places.',
-          columns: ['State'],
+          message:
+            'No column matches US states. Choose the column with your places, or another map.',
+          columns: [],
           fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
         },
       ]);

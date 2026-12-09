@@ -97,21 +97,22 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'no-place-column',
         severity: 'blocks',
-        message: 'No column matches US counties. The closest is County, with 1 of 3 places.',
+        message: 'No column matches US counties. The closest is County, with 1 of 3 rows matched.',
         columns: ['County'],
         fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
       },
       {
         code: 'county-needs-state',
         severity: 'blocks',
-        message: 'County names repeat across states. Add a state column or use FIPS codes.',
+        message:
+          'Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).',
         columns: ['County'],
         fixes: [{ kind: 'choose-columns' }],
       },
     ]);
   });
 
-  it('no-place-column over one row counts it as one place', () => {
+  it('no-place-column names no column when the closest matches no row', () => {
     const issues = mapDataChecks({
       rows: [{ Name: 'Narnia', Rate: 7 }],
       fields: { Name: 'text', Rate: 'number' },
@@ -122,8 +123,8 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'no-place-column',
         severity: 'blocks',
-        message: 'No column matches US states. The closest is Name, with 0 of 1 place.',
-        columns: ['Name'],
+        message: 'No column matches US states. Choose the column with your places, or another map.',
+        columns: [],
         fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
       },
     ]);
@@ -144,14 +145,15 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'coordinates-out-of-range',
         severity: 'warns',
-        message: '1 row has coordinates off the map: row 2.',
+        message:
+          '1 row has coordinates off the map: row 2. Latitude must be within ±90 and Longitude within ±180.',
         columns: ['Latitude', 'Longitude'],
         fixes: [{ kind: 'go-to-data' }],
       },
     ]);
   });
 
-  it('a long list of rows off the map names the first ten and counts the rest', () => {
+  it('a long list of rows off the map names the first five and counts the rest', () => {
     const offMap: [number, number][] = Array.from({ length: 12 }, () => [40, 190]);
     const issues = mapDataChecks({
       rows: pointRows([...offMap, [40, -100], [41, -101], [42, -102], [43, -103], [44, -104]]),
@@ -164,7 +166,7 @@ describe('mapDataChecks regressions', () => {
         code: 'coordinates-out-of-range',
         severity: 'warns',
         message:
-          '12 rows have coordinates off the map: rows 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more.',
+          '12 rows have coordinates off the map: rows 1, 2, 3, 4, 5 and 7 more. Latitude must be within ±90 and Longitude within ±180.',
         columns: ['Latitude', 'Longitude'],
         fixes: [{ kind: 'go-to-data' }],
       },
@@ -264,7 +266,8 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'midpoint-outside-data',
         severity: 'warns',
-        message: '9.0 is above every value.',
+        message:
+          'The midpoint 9 is above every Rate value (1 to 3). Use the median, or a midpoint in that range.',
         columns: ['Rate'],
         fixes: [{ kind: 'use-median', column: 'Rate' }],
       },
@@ -290,7 +293,7 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'several-rows-per-place',
         severity: 'warns',
-        message: 'Each place has several rows, one for each Note. Keep one note or combine them.',
+        message: 'Each place has several rows, one for each Note. Keep one Note or combine them.',
         columns: ['State', 'Note'],
         fixes: [
           { kind: 'keep-one-value', column: 'Note' },
@@ -301,7 +304,8 @@ describe('mapDataChecks regressions', () => {
       {
         code: 'value-is-text',
         severity: 'blocks',
-        message: 'Rate is read as text. Read it as a number to color by it.',
+        message:
+          'Rate is read as text, with cells like “{"toString":1}”. Read it as a number to color by it.',
         columns: ['Rate'],
         fixes: [{ kind: 'go-to-data', column: 'Rate' }],
       },

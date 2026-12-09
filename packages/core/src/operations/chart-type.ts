@@ -10,12 +10,14 @@ import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
+import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { keyedOnRegions } from '../geography/predicates';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
   REGION_KEY_FIELD,
 } from '../geography/types';
+import { orList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { buildColumnAssignment, columnInputSpec } from './columns';
@@ -28,12 +30,15 @@ import {
   readOneOf,
   readOptional,
 } from './define';
+import { notLoaded } from './map-input';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const ROLE_IDS: readonly RoleId[] = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'];
 const TYPE_IDS: readonly ChartTypeId[] = [...CHART_TYPES.map((def) => def.id), 'map', 'custom'];
 /** The gallery types drawn on a geography, which `chartType.choose` builds from a loaded set. */
 const MAP_TYPE_IDS: readonly ChartTypeId[] = ['choropleth'];
+/** The refusal for a map type chosen with no geography, listing the ids a caller can send. */
+const CHOOSE_GEOGRAPHY = `Choose a geography for the map: set “geography” to ${orList(BUNDLED_GEOGRAPHY_IDS)}.`;
 
 /** What `chartType.choose` was asked for. */
 interface ChooseRequest {
@@ -105,7 +110,7 @@ function build(
  * match recorded on the project and the rows keyed to their regions. `choose` never gets here for
  * a choropleth on the geography it already names, so the author's match is never reset.
  * @throws {OperationRefusedError} When no geography is named, the operation context has not
- * loaded it, or the columns cannot make a map.
+ * loaded it, the table has no rows, or the columns cannot make a map.
  */
 function buildMap(
   project: StudioProject,
@@ -114,11 +119,13 @@ function buildMap(
   geography: BundledGeographyId | undefined,
 ): StudioProject {
   const id = geography ?? bundledIdOf(project);
-  if (!id) throw new OperationRefusedError('Choose a geography for the map.');
+  if (!id) throw new OperationRefusedError(CHOOSE_GEOGRAPHY);
   const loaded = context.geography?.(id);
-  if (!loaded) throw new OperationRefusedError("Load the map's boundaries first.");
+  if (!loaded) throw new OperationRefusedError(notLoaded(id));
   const source = { kind: 'bundled', id } as const;
   const named = { ...withoutMatchedRegions(project), geography: { source } };
+  // A table's columns are read from its rows, so with none `fits` would wrongly say it lacks columns.
+  if (columnInputSpec(named).data.length === 0) throw new OperationRefusedError(NO_ROWS);
   const built = build(named, def, context);
   const match = { columns: choroplethPlaceColumns(columnInputSpec(named), loaded) };
   return prepareProject({ ...built, geography: { source, match } }, built.recipe);
