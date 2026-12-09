@@ -1,14 +1,23 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { profileColumns } from '../chart-types/assign';
 import { ProjectFormatError } from '../errors';
+import { newChartFromText } from '../new-chart';
+import { applyOperation } from '../operations/apply';
 import { prepareSpec } from '../prepare-spec';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
+import { mapOf } from '../spec-kind';
 import { featureIndex } from './feature-index';
 import { matchRegions, suggestMatchColumns } from './match';
-import { type GeographyMatch, REGION_KEY_FIELD, type RegionProperties } from './types';
+import {
+  type BundledGeographyId,
+  type GeographyMatch,
+  REGION_KEY_FIELD,
+  type RegionProperties,
+} from './types';
 
 /** A hand-written topology whose features carry the enriched properties the matcher reads. */
 const statesGeo: GeoMapSpec['geo'] = {
@@ -298,4 +307,61 @@ it('keys the other rows of a matched map when one place cell is an object', () =
     { State: objectCell, Rate: 5, [REGION_KEY_FIELD]: null },
     { State: 'Texas', Rate: 3, [REGION_KEY_FIELD]: '48' },
   ]);
+});
+
+/**
+ * The place and value columns `chartType.choose` picks for a choropleth over a pasted table, with
+ * the set loaded: what `suggestMatchColumns` decides, read where an author sees it.
+ */
+function chosenColumns(csv: string, geography: BundledGeographyId) {
+  const chosen = applyOperation(
+    newChartFromText(csv),
+    { name: 'chartType.choose', input: { type: 'choropleth', geography } },
+    { now: () => 0, newId: () => 'id', geography: LOADED_SETS },
+  );
+  if (!chosen.ok) throw new Error(chosen.message);
+  const map = mapOf(chosen.project.spec);
+  return { place: chosen.project.geography?.match?.columns, value: map?.encoding.color?.field };
+}
+
+describe('suggested place column beside a numeric measure', () => {
+  it('matches on State, not on whole-number rates that happen to be state codes', () => {
+    const csv = [
+      'State,Rate',
+      'Alabama,6',
+      'California,1',
+      'Georgia,6',
+      'Ohio,1',
+      'Texas,1',
+      'Puerto Rico,6',
+      'Guam,6',
+      'Narnia,0',
+    ].join('\n');
+    expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['State'], value: 'Rate' });
+  });
+
+  it('matches on a FIPS column written as numbers and colors by the rate', () => {
+    const csv = 'FIPS,Rate\n1,2.9\n6,5.4\n13,3.5\n48,4.2\n39,3.9';
+    expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
+  });
+
+  it('keeps the FIPS column when a few whole-number rates also look like codes', () => {
+    const csv = 'FIPS,Rate\n1,1\n6,6\n13,0\n48,7\n39,2';
+    expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
+  });
+
+  it('matches counties on the County column, never on the rate', () => {
+    const csv = [
+      'County,State,Rate',
+      'Washington County,Oregon,1',
+      'Multnomah County,Oregon,2',
+      'Washington County,Georgia,3',
+    ].join('\n');
+    expect(chosenColumns(csv, 'us-counties')).toEqual({ place: ['County'], value: 'Rate' });
+  });
+
+  it('matches on the only numeric column when it is the only column that matches', () => {
+    const csv = 'Note,FIPS\nfirst,1\nsecond,6\nthird,48';
+    expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Note' });
+  });
 });

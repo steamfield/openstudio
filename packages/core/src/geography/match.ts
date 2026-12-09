@@ -140,8 +140,17 @@ export function matchRegions(
   return { keys, report };
 }
 
-/** How many of a column's rows find exactly one feature, and whether every value is text. */
-function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex) {
+/** How one column fits a set: rows that find exactly one feature, and how its cells are written. */
+interface ColumnFit {
+  column: string;
+  matches: number;
+  /** Every cell is text or empty. */
+  text: boolean;
+  /** Every cell with a value is a number, and at least one has a value. */
+  numeric: boolean;
+}
+
+function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex): ColumnFit {
   const values = rows.map((row) => row[column]);
   const matches = values.filter((value) => {
     const text = cellText(value);
@@ -150,21 +159,41 @@ function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex
   const text = values.every(
     (value) => value === null || value === undefined || typeof value === 'string',
   );
-  return { column, matches, text };
+  const filled = values.filter((value) => value !== null && value !== undefined && value !== '');
+  const numeric = filled.length > 0 && filled.every((value) => typeof value === 'number');
+  return { column, matches, text, numeric };
+}
+
+/**
+ * True when `fit` is the map's measure once another column takes the place role: a column that
+ * matches at all and is text, or numeric codes matching at least as many rows, leaves `fit` as the
+ * first numeric column. Whole-number rates can read as state codes and are still the values.
+ */
+function isMeasureBeside(fit: ColumnFit, fits: readonly ColumnFit[]): boolean {
+  const numeric = fits.filter((candidate) => candidate.numeric);
+  return fits.some(
+    (place) =>
+      place !== fit &&
+      place.matches > 0 &&
+      (place.text || place.matches >= fit.matches) &&
+      numeric.find((candidate) => candidate !== place) === fit,
+  );
 }
 
 /**
  * The columns to match on, best first: the one with the most matches, a text column on a tie, or
- * `[]` when no column matches more than half its rows.
+ * `[]` when no column matches more than half its rows. A numeric column that would be the map's
+ * measure beside another matching column is never suggested, so a FIPS column written as numbers
+ * still wins and a rate column does not.
  */
 export function suggestMatchColumns(
   rows: readonly DataRow[],
   columns: readonly string[],
   index: FeatureIndex,
 ): string[] {
-  const [best] = columns
-    .map((column) => columnFit(rows, column, index))
-    .filter(({ matches }) => matches * 2 > rows.length)
+  const fits = columns.map((column) => columnFit(rows, column, index));
+  const [best] = fits
+    .filter((fit) => fit.matches * 2 > rows.length && !isMeasureBeside(fit, fits))
     .sort((a, b) => b.matches - a.matches || Number(b.text) - Number(a.text));
   return best ? [best.column] : [];
 }
