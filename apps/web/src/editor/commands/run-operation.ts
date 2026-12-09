@@ -10,6 +10,12 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import {
+  attachIfLoaded,
+  geographiesNamedBy,
+  loadedGeography,
+  startLoading,
+} from '../../charts/geography';
 import type { CommandDeps } from './commands';
 
 /**
@@ -35,8 +41,37 @@ const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edi
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
 
-/** The browser's clock and id source that every editor operation runs with. */
-export const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
+/** The browser's clock, id source and loaded map boundaries that every editor operation runs with. */
+export const OPERATION_CONTEXT = {
+  now: Date.now,
+  newId: () => crypto.randomUUID(),
+  geography: loadedGeography,
+};
+
+/**
+ * Applies `calls` to `project` with the editor's context and returns a changed map's project with
+ * its boundaries attached when its set has loaded, so the attach lands in the same undo step.
+ * Starts loading any set the calls name that has not loaded: the operation refuses with "Load the
+ * map's boundaries first." until it has, and succeeds when asked again.
+ * @throws Never.
+ */
+function applyWithBoundaries(
+  project: StudioProject,
+  calls: readonly OperationCall[],
+  apply: () => OperationResult,
+): OperationResult {
+  startLoading(geographiesNamedBy(calls));
+  const applied = apply();
+  if (!applied.ok || applied.project === project) return applied;
+  try {
+    const attached = attachIfLoaded(applied.project);
+    return attached === applied.project ? applied : { ...applied, project: attached };
+  } catch (cause) {
+    // Unattached is a valid state the author can keep editing; the canvas says so.
+    console.error('Could not attach the map boundaries after an edit.', cause);
+    return applied;
+  }
+}
 
 /** The open edit group id shared by every call in one assistant reply. */
 function assistantGroup(replyId: string): string {
@@ -96,7 +131,9 @@ export function applyOperationResult(
   const project = history.present;
   const labelBefore =
     group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
-  const applied = applyOperation(project, call, OPERATION_CONTEXT, labelBefore);
+  const applied = applyWithBoundaries(project, [call], () =>
+    applyOperation(project, call, OPERATION_CONTEXT, labelBefore),
+  );
   logUnexpected(call.name, applied);
   commit(deps, applied, project, group);
   return applied;
@@ -119,7 +156,9 @@ export function applyAssistantCall(
   if (refusal) return { ok: false, message: refusal.message };
   const history = deps.getState().history;
   const project = history.present;
-  const applied = applyOperation(project, call, OPERATION_CONTEXT);
+  const applied = applyWithBoundaries(project, [call], () =>
+    applyOperation(project, call, OPERATION_CONTEXT),
+  );
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
   const baseGroup = assistantGroup(reply.id);
@@ -187,7 +226,11 @@ export function runOperations(
 ): boolean {
   const refusal = viewerRefusal(deps);
   const project = deps.getState().history.present;
-  const applied = refusal ?? applyOperations(project, calls, OPERATION_CONTEXT, label);
+  const applied =
+    refusal ??
+    applyWithBoundaries(project, calls, () =>
+      applyOperations(project, calls, OPERATION_CONTEXT, label),
+    );
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
   commit(deps, applied, project);
   if (!applied.ok) report(applied.message);

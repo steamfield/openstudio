@@ -20,6 +20,7 @@ import { installLeaveGuard } from '../app/leave-guard';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
+import { attachOpened } from '../charts/geography';
 import { type AgentChange, onStoreReconnect } from '../charts/library-events';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
@@ -202,7 +203,11 @@ function useChartSave(
     if (!session) return;
     return session.followChanges({
       hasUnsavedEdits,
-      reload(project, change) {
+      async reload(outsideProject, change) {
+        // The file holds a bundled map without its boundaries; attach them before it replaces
+        // the open project, so the outside change stays one undo step that draws.
+        const project = await attachOpened(outsideProject);
+        if (currentSession.current !== session) return false;
         const base = latestState.current.history.present;
         const attempt = { session, project, change, completion: Promise.withResolvers<boolean>() };
         pendingReload.current = attempt;

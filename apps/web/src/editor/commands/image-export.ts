@@ -1,4 +1,6 @@
 /** Images are drawn by their own off-screen mount at the requested size. */
+
+import { ProjectFormatError } from '@openstudio/core/errors';
 import {
   type ImageOptions,
   imageFileName,
@@ -6,8 +8,9 @@ import {
   imageSpec,
   largestScale,
 } from '@openstudio/core/export-options';
+import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
@@ -161,7 +164,19 @@ export class ImageTooLargeError extends Error {
 }
 
 /**
+ * Refuses an image of a bundled map whose boundaries are not attached, which would draw the saved
+ * placeholder. `imageSpec` leaves this to its callers, since the embed runtime also calls it.
+ * @throws {ProjectFormatError} "Load the map's boundaries before exporting." for such a map.
+ */
+function refuseUnattached(spec: SupportedSpec): void {
+  if (isUnattached(mapOf(spec)?.geo.features))
+    throw new ProjectFormatError("Load the map's boundaries before exporting.");
+}
+
+/**
  * Downloads an image drawn at the requested size. The caller reports failures.
+ * @throws {ProjectFormatError} "Load the map's boundaries before exporting." for a bundled map
+ * whose boundaries are not attached; nothing is drawn or downloaded.
  * @throws {ImageTooLargeError} When the requested raster scale exceeds the canvas limit.
  * @throws {DOMException} On cancellation or timeout.
  * @throws {Error} When drawing, measuring or exporting fails.
@@ -174,6 +189,7 @@ export async function downloadImageFile(
   signal: AbortSignal,
   themes: ThemeStore,
 ): Promise<void> {
+  refuseUnattached(spec);
   const { fonts } = await themeAssets(themes, project);
   await withImage(
     spec,
