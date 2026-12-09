@@ -13,7 +13,7 @@ import {
 } from '../project';
 import { APP_VERSION } from './version';
 
-const bar = newProject({ ...revenueSpec, mark: 'bar' });
+const bar = newProject({ ...revenueSpec, mark: 'bar' } as typeof revenueSpec);
 
 /** A choropleth on uploaded square wards, `shapes` of them with `points` positions each. */
 function uploadedMap(shapes: number, points = 5): StudioProject {

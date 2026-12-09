@@ -27,6 +27,7 @@ import {
   STATE_VISIT_KEYS,
   STATE_VISITS,
   SYMBOL_MAP,
+  sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { deriveChartType } from '../chart-type';
@@ -103,7 +104,7 @@ describe('chartType.choose with symbolMap', () => {
         data: table.source,
         longitude: { field: 'Lon', type: 'quantitative' },
         latitude: { field: 'Lat', type: 'quantitative' },
-        size: { field: 'Visits', type: 'quantitative' },
+        size: sizedBy('Visits', 120),
         key: { field: 'City', type: 'nominal' },
         opacity: 0.85,
       },
@@ -134,7 +135,7 @@ describe('chartType.choose with symbolMap', () => {
     const points = pointsOf(symbolMapOf(table));
     expect(points.longitude).toEqual({ field: lon, type: 'quantitative' });
     expect(points.latitude).toEqual({ field: lat, type: 'quantitative' });
-    expect(points.size).toEqual({ field: 'Visits', type: 'quantitative' });
+    expect(points.size).toEqual(sizedBy('Visits', 120));
     expect(points.feature).toBeUndefined();
   });
 
@@ -152,7 +153,7 @@ describe('chartType.choose with symbolMap', () => {
       points: {
         data: rows,
         feature: { field: REGION_KEY_FIELD, type: 'nominal' },
-        size: { field: 'Visits', type: 'quantitative' },
+        size: sizedBy('Visits', 120),
         key: { field: 'State', type: 'nominal' },
         opacity: 0.85,
       },
@@ -177,7 +178,7 @@ describe('chartType.choose with symbolMap', () => {
       { field: 'Lat', type: 'quantitative' },
       { field: 'Lon', type: 'quantitative' },
       undefined,
-      { field: 'Visits', type: 'quantitative' },
+      sizedBy('Visits', 95),
     ]);
   });
 
@@ -188,7 +189,7 @@ describe('chartType.choose with symbolMap', () => {
     expect(points.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
     expect(points.longitude).toBeUndefined();
     expect(points.latitude).toBeUndefined();
-    expect(points.size).toEqual({ field: 'Visits', type: 'quantitative' });
+    expect(points.size).toEqual(sizedBy('Visits', 1));
     expect(project.geography?.match).toEqual({ columns: ['City'] });
   });
 
@@ -455,14 +456,16 @@ describe('the value-is-text check on a symbol map', () => {
 describe('map.setSymbols', () => {
   const details = pastedWithTextColumn(CITY_DETAILS, 'Population');
   const coordinateMap = lazy(() => symbolMapOf(details));
-  const sizedBy = (field: string) => ({ field, type: 'quantitative' });
+  /** CITY_DETAILS's largest Visits is 120 and largest Share 0.4. */
+  const detailSize = (field: 'Visits' | 'Share', range?: [number, number]) =>
+    sizedBy(field, field === 'Share' ? 0.4 : 120, range);
 
   it('starts from a coordinate map sized by Visits', () => {
     expect(pointsOf(coordinateMap())).toEqual({
       data: details.source,
       longitude: { field: 'Lon', type: 'quantitative' },
       latitude: { field: 'Lat', type: 'quantitative' },
-      size: sizedBy('Visits'),
+      size: detailSize('Visits'),
       key: { field: 'City', type: 'nominal' },
       opacity: 0.85,
     });
@@ -480,7 +483,7 @@ describe('map.setSymbols', () => {
         points: {
           data: rows,
           feature: { field: REGION_KEY_FIELD, type: 'nominal' },
-          size: sizedBy('Visits'),
+          size: detailSize('Visits'),
           key: { field: 'City', type: 'nominal' },
           opacity: 0.85,
         },
@@ -582,7 +585,7 @@ describe('map.setSymbols', () => {
       expect(result.label).toBe('Size symbols by Share');
       expect(pointsOf(result.project)).toEqual({
         ...pointsOf(coordinateMap()),
-        size: sizedBy('Share'),
+        size: detailSize('Share'),
       });
     });
 
@@ -591,7 +594,7 @@ describe('map.setSymbols', () => {
       expect(one.label).toBe('Give symbols one size');
       expect(pointsOf(one.project).size).toBeUndefined();
       const again = applied(run(one.project, 'map.setSymbols', { sizeField: 'Visits' }));
-      expect(pointsOf(again.project).size).toEqual(sizedBy('Visits'));
+      expect(pointsOf(again.project).size).toEqual(detailSize('Visits'));
     });
 
     it('refuses a text column with the sentence naming it', () => {
@@ -607,15 +610,11 @@ describe('map.setSymbols', () => {
     it('sets the smallest and largest symbol in pixels on the size scale', () => {
       const result = applied(run(coordinateMap(), 'map.setSymbols', { radius: [3, 20] }));
       expect(result.label).toBe('Set symbol radius to 3 to 20 px');
-      expect(pointsOf(result.project).size).toEqual({
-        field: 'Visits',
-        type: 'quantitative',
-        scale: { range: [3, 20] },
-      });
+      expect(pointsOf(result.project).size).toEqual(detailSize('Visits', [3, 20]));
     });
 
     it.each([
-      ['a minimum of zero', [0, 20]],
+      ['a minimum below zero', [-1, 20]],
       ['a maximum past 60', [3, 61]],
       ['a minimum that is not below the maximum', [20, 20]],
       ['a minimum above the maximum', [20, 3]],
@@ -623,13 +622,13 @@ describe('map.setSymbols', () => {
       expect(run(coordinateMap(), 'map.setSymbols', { radius })).toMatchObject({
         ok: false,
         reason: 'input',
-        message: 'The smallest radius must be below the largest. Both are 1 to 60 px.',
+        message: 'The smallest radius must be below the largest. Both are 0 to 60 px.',
       });
     });
 
-    it('accepts the limits 1 and 60', () => {
-      const { project } = applied(run(coordinateMap(), 'map.setSymbols', { radius: [1, 60] }));
-      expect(pointsOf(project).size).toMatchObject({ scale: { range: [1, 60] } });
+    it('accepts the limits 0 and 60', () => {
+      const { project } = applied(run(coordinateMap(), 'map.setSymbols', { radius: [0, 60] }));
+      expect(pointsOf(project).size).toEqual(detailSize('Visits', [0, 60]));
     });
   });
 
@@ -712,7 +711,7 @@ describe('map.setSymbols', () => {
         data: details.source,
         longitude: { field: 'Lon', type: 'quantitative' },
         latitude: { field: 'Lat', type: 'quantitative' },
-        size: { field: 'Share', type: 'quantitative', scale: { range: [2, 30] } },
+        size: detailSize('Share', [2, 30]),
         color: { field: 'Region', type: 'nominal' },
         shape: 'diamond',
         key: { field: 'City', type: 'nominal' },

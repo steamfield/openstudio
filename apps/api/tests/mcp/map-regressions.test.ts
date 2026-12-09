@@ -760,7 +760,7 @@ const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
     [
       size,
       'title: "What does your data show?"; 1 line',
-      'Legend: "Visits", "9", "5"',
+      'Legend: "Visits", "9", "2"',
       'Map: 51 regions',
       'Checks: none',
     ].join('\n'),
@@ -863,9 +863,11 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
       symbolSizes,
     ].join('\n\n'),
   });
+  // Area proportional to value: 0 to the largest Visits, at 0 to 20 px.
   expect(JSON.parse(await stored(folder, 'chart-1')).spec.points.size).toEqual({
     field: 'Visits',
     type: 'quantitative',
+    scale: { domain: [0, 9], range: [0, 20] },
   });
 
   const svg = textOf(
@@ -877,7 +879,8 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
   }));
   expect(markers).toEqual([
     { radius: '20', label: 'Boston' },
-    { radius: '3', label: 'Austin' },
+    // 20 × √(5 / 9): Austin's area is 5/9 of Boston's.
+    { radius: '14.907', label: 'Austin' },
   ]);
   expect(svg).toContain('<g class="oc-map-points">');
 });

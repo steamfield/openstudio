@@ -22,6 +22,14 @@ export const CHOROPLETH = 'choropleth' as GalleryTypeId;
 /** The `chartType.choose` input that builds a symbol map on the US states. */
 export const CHOOSE_SYMBOLS_ON_STATES = { type: SYMBOL_MAP, geography: 'us-states' };
 
+/**
+ * The size channel a symbol map writes for `field`: area proportional to value, from 0 to the
+ * `largest` value among the drawn rows, at radii `range` (0 to 20 px unless the author set one).
+ */
+export function sizedBy(field: string, largest: number, range: [number, number] = [0, 20]) {
+  return { field, type: 'quantitative', scale: { domain: [0, largest], range } };
+}
+
 type LoadedSets = Partial<Record<BundledGeographyId, LoadedGeography>>;
 const BOTH_SETS: LoadedSets = { 'us-states': US_STATES, 'world-countries': WORLD_COUNTRIES };
 

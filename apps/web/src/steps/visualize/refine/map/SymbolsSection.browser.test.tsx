@@ -62,6 +62,12 @@ async function savedPoints(studio: Studio) {
   return map.points;
 }
 
+const PROPORTIONAL = 'With the smallest at 0, twice the value draws twice the area.';
+const FLOORED =
+  'A smallest radius above 0 keeps small values visible, and areas are no longer proportional.';
+/** The largest Visits among the 30 cities (New York's), which the size domain runs to. */
+const VISITS_LARGEST = 48000;
+
 const field = (studio: Studio, name: string) =>
   inspector(studio).getByRole('textbox', { name, exact: true });
 
@@ -82,8 +88,9 @@ test('A coordinates map reads By coordinates, names its Lat and Lon columns, and
   await expect.element(selectNamed(studio, 'Latitude')).toHaveTextContent('Lat');
   await expect.element(selectNamed(studio, 'Longitude')).toHaveTextContent('Lon');
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('Visits');
-  await expectValue(studio, 'Smallest radius', '3');
-  await expectValue(studio, 'Largest radius', '20');
+  await expectValue(studio, 'Smallest', '0');
+  await expectValue(studio, 'Largest', '20');
+  await expect.element(symbolsBody(studio).getByText(PROPORTIONAL, { exact: true })).toBeVisible();
   await expect.element(selectNamed(studio, 'Shape')).toHaveTextContent('Circle');
   await expectValue(studio, 'Opacity', '85');
 });
@@ -124,12 +131,12 @@ test('Size by lists One size and the number columns; One size hides the radius a
   await choose(studio, 'Size by', 'One size');
 
   await expectUndo(studio, 'Give symbols one size');
-  await expect.element(field(studio, 'Smallest radius')).not.toBeInTheDocument();
+  await expect.element(field(studio, 'Smallest')).not.toBeInTheDocument();
   expect((await savedPoints(studio))?.size).toBeUndefined();
 
   await undo(studio).click();
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('Visits');
-  await expectValue(studio, 'Largest radius', '20');
+  await expectValue(studio, 'Largest', '20');
   await choose(studio, 'Size by', 'One size');
   await choose(studio, 'Size by', 'Visits');
   await expectUndo(studio, 'Size symbols by Visits');
@@ -137,34 +144,38 @@ test('Size by lists One size and the number columns; One size hides the radius a
 
 test('The radius commits on Enter and blur, and a reversed range shows core’s refusal until fixed', async () => {
   const studio = await openSymbols();
-  await typeNumber(studio, 'Smallest radius', '4');
+  const caption = (text: string) => symbolsBody(studio).getByText(text, { exact: true });
+  await expect.element(caption(PROPORTIONAL)).toBeVisible();
+  await typeNumber(studio, 'Smallest', '4');
   await expectUndo(studio, 'Set symbol radius to 4 to 20 px');
-  await field(studio, 'Largest radius').fill('24');
-  await field(studio, 'Smallest radius').click();
+  await expect.element(caption(FLOORED)).toBeVisible();
+  await expect.element(caption(PROPORTIONAL)).not.toBeInTheDocument();
+  await field(studio, 'Largest').fill('24');
+  await field(studio, 'Smallest').click();
   await expectUndo(studio, 'Set symbol radius to 4 to 24 px');
   expect((await savedPoints(studio))?.size?.scale?.range).toEqual([4, 24]);
 
-  await typeNumber(studio, 'Smallest radius', '30');
+  await typeNumber(studio, 'Smallest', '30');
   const refusal = inspector(studio).getByText(
-    'The smallest radius must be below the largest. Both are 1 to 60 px.',
+    'The smallest radius must be below the largest. Both are 0 to 60 px.',
     { exact: true },
   );
   await expect.element(refusal).toBeVisible();
-  await expectValue(studio, 'Smallest radius', '30');
+  await expectValue(studio, 'Smallest', '30');
   await expectUndo(studio, 'Set symbol radius to 4 to 24 px');
 
-  await typeNumber(studio, 'Largest radius', '40');
+  await typeNumber(studio, 'Largest', '40');
   await expectUndo(studio, 'Set symbol radius to 30 to 40 px');
   await expect.element(refusal).not.toBeInTheDocument();
 });
 
 test('A radius typed as text reverts, and one past 60 is brought to 60', async () => {
   const studio = await openSymbols();
-  await typeNumber(studio, 'Largest radius', 'big');
-  await expectValue(studio, 'Largest radius', '20');
+  await typeNumber(studio, 'Largest', 'big');
+  await expectValue(studio, 'Largest', '20');
   await expect.element(undo(studio)).toBeDisabled();
-  await typeNumber(studio, 'Largest radius', '90');
-  await expectUndo(studio, 'Set symbol radius to 3 to 60 px');
+  await typeNumber(studio, 'Largest', '90');
+  await expectUndo(studio, 'Set symbol radius to 0 to 60 px');
 });
 
 test('Color by a number column offers its palette; a category column says why it has none', async () => {
@@ -252,17 +263,17 @@ test('Every control reads the spec again after Undo and Redo', async () => {
 
 test('Sizing by a column again after One size restores the radius the author set', async () => {
   const studio = await openSymbols({ name: 'map.setSymbols', input: { radius: [4, 24] } });
-  await expectValue(studio, 'Largest radius', '24');
+  await expectValue(studio, 'Largest', '24');
   await choose(studio, 'Size by', 'One size');
   await expectUndo(studio, 'Give symbols one size');
   await choose(studio, 'Size by', 'Visits');
   await expectUndo(studio, 'Size symbols by Visits');
-  await expectValue(studio, 'Smallest radius', '4');
-  await expectValue(studio, 'Largest radius', '24');
+  await expectValue(studio, 'Smallest', '4');
+  await expectValue(studio, 'Largest', '24');
   expect((await savedPoints(studio))?.size).toEqual({
     field: 'Visits',
     type: 'quantitative',
-    scale: { range: [4, 24] },
+    scale: { domain: [0, VISITS_LARGEST], range: [4, 24] },
   });
 });
 

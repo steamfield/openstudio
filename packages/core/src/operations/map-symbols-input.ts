@@ -32,7 +32,7 @@ export interface SetSymbolsInput {
   shape?: GeoMapPointShape;
   /** The numeric column that sizes symbols, or null for one size. */
   sizeField?: string | null;
-  /** The smallest and largest radius in px, each 1 to 60, min below max. */
+  /** The smallest and largest radius in px, each 0 to 60, min below max; 0 keeps areas proportional. */
   radius?: [min: number, max: number];
   /**
    * `'one'` for every symbol in the theme's first color, or a column that colors them with an
@@ -56,7 +56,7 @@ export const SYMBOL_PALETTES = [
   ...Object.keys(SEQUENTIAL_PALETTES),
   ...Object.keys(DIVERGING_PALETTES),
 ] as const;
-const MIN_RADIUS = 1;
+const MIN_RADIUS = 0;
 const MAX_RADIUS = 60;
 const MIN_OPACITY = 0.05;
 const MAX_OPACITY = 1;
