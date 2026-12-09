@@ -167,13 +167,13 @@ const CHECKS: readonly Check[] = [
 ];
 
 /**
- * Issues that say the same thing as a sharper one, keyed by the issue dropped and naming the one
- * that drops it: places in the headers explain why no column holds places, and swapped coordinates
- * explain why they fall off the map.
+ * Issues that say the same thing as a sharper one, keyed by the issue dropped and naming the ones
+ * that drop it: places in the headers, or county names that need a state, explain why no column
+ * holds places, and swapped coordinates explain why they fall off the map.
  */
-const SUPPRESSED_BY: Partial<Record<MapDataIssueCode, MapDataIssueCode>> = {
-  'no-place-column': 'places-in-headers',
-  'coordinates-out-of-range': 'coordinates-swapped',
+const SUPPRESSED_BY: Partial<Record<MapDataIssueCode, readonly MapDataIssueCode[]>> = {
+  'no-place-column': ['places-in-headers', 'county-needs-state'],
+  'coordinates-out-of-range': ['coordinates-swapped'],
 };
 
 /**
@@ -186,7 +186,7 @@ export function mapDataChecks(input: MapDataCheckInput): MapDataIssue[] {
   const issues = CHECKS.flatMap((check) => check(context) ?? []);
   const codes = new Set(issues.map(({ code }) => code));
   return issues.filter(({ code }) => {
-    const sharper = SUPPRESSED_BY[code];
-    return sharper === undefined || !codes.has(sharper);
+    const sharper = SUPPRESSED_BY[code] ?? [];
+    return !sharper.some((other) => codes.has(other));
   });
 }

@@ -45,7 +45,8 @@ export interface CheckNoticeProps {
 
 /**
  * One data check as a warning with its fix: the better set, a symbol map, or Data. A
- * `no-place-column` without the symbol map fix has none here.
+ * `no-place-column` without the symbol map fix, and a `county-needs-state`, have none here: their
+ * fix is the place column fields under the notices.
  */
 export function CheckNotice({
   issue,
@@ -59,7 +60,8 @@ export function CheckNotice({
   const symbolMap = issue.fixes.some(({ kind }) => kind === 'make-symbol-map') && onMakeSymbolMap;
   const fix = symbolMap ? (
     <Button onPress={symbolMap}>Make a symbol map</Button>
-  ) : issue.code === 'no-place-column' ? undefined : issue.code === 'other-geography' && better ? (
+  ) : issue.code === 'no-place-column' || issue.code === 'county-needs-state' ? undefined : issue.code ===
+      'other-geography' && better ? (
     <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
   ) : issue.code === 'coordinates-text' ? (
     <Button onPress={onGoToData}>Go to Data</Button>

@@ -62,6 +62,7 @@ export const NO_PLACE_CODES: readonly MapDataIssue['code'][] = [
 const PICKER_CHECKS: readonly MapDataIssue['code'][] = [
   'no-place-column',
   'has-coordinates',
+  'county-needs-state',
   'other-geography',
   'places-in-headers',
   'coordinates-text',

@@ -198,7 +198,8 @@ function PickerDialog({
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
   // Asked even while the notice names a better set, so the author can still keep this one.
   const askingColumns =
-    checks !== undefined && issues.some(({ code }) => code === 'no-place-column');
+    checks !== undefined &&
+    issues.some(({ code }) => code === 'no-place-column' || code === 'county-needs-state');
   const countedColumns =
     chosen && !noPlace && !fit && !awaitingColumns ? places.columnsOf(chosen.id) : [];
   const choose = async (id: BundledGeographyId) => {
