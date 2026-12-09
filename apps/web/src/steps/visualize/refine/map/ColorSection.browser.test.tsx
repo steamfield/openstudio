@@ -128,7 +128,7 @@ test('Value lists the measures, not the place column, and a text Value hides the
   await expect.element(select(studio, 'Palette')).toBeVisible();
   await expect
     .element(mapImage(studio))
-    .toHaveAccessibleName('Map showing 56 regions with categorical data');
+    .toHaveAccessibleName('Map showing 51 regions with categorical data');
 
   await undoButton(studio).click();
   await expect.element(select(studio, 'Value')).toHaveTextContent('Rate');
@@ -252,7 +252,7 @@ test('Custom breaks at 3, 4 and 5 are marked on the histogram with the places on
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(
-      'Map showing 56 regions with quantitative data. Color ranges: Less than 3; 3 inclusive to 4 exclusive; 4 inclusive to 5 exclusive; 5 or greater.',
+      'Map showing 51 regions with quantitative data. Color ranges: Less than 3; 3 inclusive to 4 exclusive; 4 inclusive to 5 exclusive; 5 or greater.',
     );
 });
 
@@ -294,7 +294,7 @@ test('Breaks out of order show the core sentence under the fields and commit not
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(
-      'Map showing 56 regions with quantitative data. Color ranges: Less than 3; 3 inclusive to 4 exclusive; 4 inclusive to 5 exclusive; 5 or greater.',
+      'Map showing 51 regions with quantitative data. Color ranges: Less than 3; 3 inclusive to 4 exclusive; 4 inclusive to 5 exclusive; 5 or greater.',
     );
 
   await breakFields(studio).nth(2).fill('4.5');
@@ -349,7 +349,7 @@ test('The canvas legend is a ramp for Continuous and one range per step for Step
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(
-      'Map showing 56 regions with quantitative data. Color ramp from 1.80 to 5.40.',
+      'Map showing 51 regions with quantitative data. Color ramp from 1.80 to 5.40.',
     );
   await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 1.80 to 5.40');
 
@@ -375,7 +375,7 @@ test('The Midpoint field appears with a diverging palette and centers the scale 
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(
-      'Map showing 56 regions with quantitative data. Color ramp from 1.80 to 5.40, centered on 4.',
+      'Map showing 51 regions with quantitative data. Color ramp from 1.80 to 5.40, centered on 4.',
     );
 });
 

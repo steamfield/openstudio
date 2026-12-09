@@ -1,7 +1,8 @@
 /**
  * The "Several rows" group: each region more than one row names, with those rows' values, then Sum
- * and Average, which add the Data step's summary as one undo step. OpenChart draws a region two
- * rows name as no data, so the caption says the place is not colored until the author chooses.
+ * and Average, which add the Data step's summary as one undo step, with a line on which suits what.
+ * OpenChart draws a region two rows name as no data, so the caption says the place is not colored
+ * until the author chooses.
  */
 import type { MatchReport } from '@openstudio/core/geography/types';
 import type { JSX } from 'react';
@@ -23,6 +24,9 @@ export interface DuplicatesGroupProps {
   /** The sentence a combine that did not apply left. */
   refusal: string | undefined;
 }
+
+/** What each combine suits, under the two buttons whichever comes first. */
+const COMBINE_HELP = 'Sum adds the rows, which suits counts. Average suits rates and percentages.';
 
 /** The caption under Sum and Average, naming the one place or all of them. */
 function uncoloredCaption(duplicates: MatchReport['duplicates']): string {
@@ -58,6 +62,7 @@ export function DuplicatesGroup({
               </Button>
             ))}
           </div>
+          <p className="type-caption text-muted">{COMBINE_HELP}</p>
           <p className="type-caption text-muted">{uncoloredCaption(duplicates)}</p>
           <RefusalNote message={refusal} />
         </div>

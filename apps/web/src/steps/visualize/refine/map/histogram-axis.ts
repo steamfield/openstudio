@@ -1,6 +1,6 @@
 /**
  * The histogram's axis: where each break, midpoint and end sits, and which of their labels fit
- * along the plot's width without touching. Pure.
+ * along the plot's width without touching, on one row or, where two would touch, a second. Pure.
  */
 
 import { tidyNumber } from '@openstudio/core/geography/equal-ranges';
@@ -21,12 +21,18 @@ export interface AxisLabel {
   text: string;
   /** How the label sits on its mark: centered, or held inside the plot at either end. */
   anchor: 'start' | 'middle' | 'end';
+  /** The row it is drawn on: the first, or the second when it would touch a label on the first. */
+  row: 0 | 1;
 }
 
-/** The advance of one `type-data` character: 12px monospace at 0.6em. */
+/**
+ * The advance of one `type-data` character: IBM Plex Mono at 12px is 0.6em, 7.2px. The browser
+ * test `histogram-labels.browser.test.tsx` checks drawn labels against it at the inspector's width.
+ */
 const CHARACTER_WIDTH = 7.2;
-/** The least room between two labels, in pixels. */
-const LABEL_GAP = 8;
+/** The least room between two labels on a row, in pixels, so two numbers never read as one. */
+const LABEL_GAP = 4;
+const ROWS = [0, 1] as const;
 
 /** The marks for `breaks`, the midpoint within the values, and the two ends when there are no breaks. */
 export function axisMarks(
@@ -64,10 +70,10 @@ function placed(x: number, width: number, plotWidth: number) {
 }
 
 /**
- * The labels that fit along a plot `plotWidth` pixels wide, one row, none touching: the first and
- * last always, then a midpoint, then the rest from the left, each kept only when it clears the
- * labels already kept. A midpoint on a break shares the break's label. `format` writes a value
- * as the map's legend does.
+ * The labels that fit along a plot `plotWidth` pixels wide, none touching: the first and last
+ * always, then a midpoint, then the rest from the left, each on the first row where it clears the
+ * labels already there, and left out only when it touches one on both rows. A midpoint on a break
+ * shares the break's label. `format` writes a value as the map's legend does.
  */
 export function axisLabels(
   marks: readonly AxisMark[],
@@ -93,15 +99,22 @@ export function axisLabels(
     ...candidates.filter((label) => label !== first && label !== last && label.kind === 'midpoint'),
     ...candidates.filter((label) => label !== first && label !== last && label.kind !== 'midpoint'),
   ];
-  const kept: typeof candidates = [];
-  for (const label of order) {
-    const clears = kept.every(
-      (other) => label.left >= other.right + LABEL_GAP || label.right + LABEL_GAP <= other.left,
+  type Candidate = (typeof candidates)[number];
+  const kept: (Candidate & { row: 0 | 1 })[] = [];
+  const clears = (label: Candidate, row: 0 | 1) =>
+    kept.every(
+      (other) =>
+        other.row !== row ||
+        label.left >= other.right + LABEL_GAP ||
+        label.right + LABEL_GAP <= other.left,
     );
+  for (const label of order) {
+    const row = ROWS.find((candidate) => clears(label, candidate));
+    if (row !== undefined) kept.push({ ...label, row });
     // The two ends always show, even on a plot too narrow for both.
-    if (clears || kept.length < 2) kept.push(label);
+    else if (kept.length < 2) kept.push({ ...label, row: 0 });
   }
   return kept
     .sort((a, b) => a.at - b.at)
-    .map(({ value, at, kind, text, anchor }) => ({ value, at, kind, text, anchor }));
+    .map(({ value, at, kind, text, anchor, row }) => ({ value, at, kind, text, anchor, row }));
 }

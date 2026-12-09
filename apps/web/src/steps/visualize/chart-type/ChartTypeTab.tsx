@@ -75,6 +75,7 @@ export function ChartTypeTab(): JSX.Element {
           chooseGeography(commands.commandDeps, mapType, id, choice, signal)
         }
         onUpload={() => setDialog('upload')}
+        onTypeChange={setMapType}
         memory={memory}
       />
       <UploadBoundaries

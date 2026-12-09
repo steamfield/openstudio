@@ -108,7 +108,7 @@ test('Equal counts split at a midpoint mark the breaks the map draws from every 
   await expect
     .element(preview(studio).getByRole('img', { name: /^Map showing / }))
     .toHaveAccessibleName(
-      'Map showing 56 regions with quantitative data. Color ranges: Less than 1.50; 1.50 inclusive to 2 exclusive; 2 inclusive to 4 exclusive; 4 inclusive to 9.67 exclusive; 9.67 inclusive to 18.33 exclusive; 18.33 or greater.',
+      'Map showing 51 regions with quantitative data. Color ranges: Less than 1.50; 1.50 inclusive to 2 exclusive; 2 inclusive to 4 exclusive; 4 inclusive to 9.67 exclusive; 9.67 inclusive to 18.33 exclusive; 18.33 or greater.',
     );
   await expect
     .element(stepsCaption(studio))

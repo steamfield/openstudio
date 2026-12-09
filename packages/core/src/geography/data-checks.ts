@@ -57,7 +57,8 @@ export type FieldTypes = Readonly<Record<string, FieldType>>;
  * One way to resolve an issue, which the interface turns into a button. `geography` names the set
  * a `change-geography` fix moves to; `column` names the column the fix acts on. `keep-one-value`
  * filters `column` to one value; `combine-rows` adds a summary step over `column` with `summary`
- * (Sum or Average); `use-median` sets the diverging midpoint to the measure's median.
+ * (Sum or Average); `use-median` sets the diverging midpoint to the measure's median;
+ * `make-symbol-map` makes the chart a symbol map placed by the table's coordinates instead.
  */
 export interface MapDataFix {
   kind:
@@ -68,7 +69,8 @@ export interface MapDataFix {
     | 'combine-rows'
     | 'swap-coordinates'
     | 'open-match-report'
-    | 'use-median';
+    | 'use-median'
+    | 'make-symbol-map';
   geography?: BundledGeographyId;
   column?: string;
   summary?: 'sum' | 'mean';

@@ -4,12 +4,13 @@ import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import type { OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { isPercentFormat } from '@openstudio/core/reading/numbers';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { type JSX, type Ref, useMemo } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Icon, Notice, Section } from '../../../../ui';
 import { IssueNote } from './match/IssueNote';
-import { type FixAction, type FixContext, fixAction } from './match/issue-fixes';
+import { combineOrder, type FixAction, type FixContext, fixAction } from './match/issue-fixes';
 import { duplicateValues, type MatchView, matchView } from './match/match-view';
 import { COMBINE_CONTROL, ReportLists } from './match/ReportLists';
 import { RowFocusContext, useRowFocusProvider } from './match/row-focus';
@@ -100,7 +101,9 @@ function MatchReportBody({
           if (control === COMBINE_CONTROL && outcome.status === 'applied')
             focus.rowRemoved('Several rows', undefined, []);
         });
-  const combine = (['sum', 'mean'] as const).flatMap(
+  const percent =
+    context.measure !== undefined && isPercentFormat(project.columns?.[context.measure]?.format);
+  const combine = combineOrder(context.measure, percent).flatMap(
     (summary) => fixAction({ kind: 'combine-rows', summary }, context) ?? [],
   );
   return (

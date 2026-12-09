@@ -6,8 +6,10 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
 import { matchRegions } from '../match';
+import { suggestMatchColumns } from '../match-columns';
 import type { FeatureIndex, MatchReport } from '../types';
 import { counted, cut, groupedCount } from '../wording';
+import { coordinateColumns } from './coordinate-checks';
 import { isMost } from './value-checks';
 
 const HEADER_PLACES_NEEDED = 3;
@@ -66,13 +68,28 @@ function matchedPlaces({ input, placeColumns }: CheckContext, index: FeatureInde
   return matchRegions(input.rows, { ...input.match, columns: placeColumns }, index);
 }
 
+/** Why a choropleth of a table with coordinates and no places is better as a symbol map. */
+export const COORDINATES_NOT_PLACES =
+  'This table has latitude and longitude but no column of places. A Symbol map places each row by its coordinates.';
+
 /**
- * `no-place-column`: no column matches more than half its rows. Names the closest column only when
- * it matches some rows, since a column that matches none is no lead.
+ * `no-place-column`: no column matches more than half its rows. A choropleth of a table whose
+ * columns are named for latitude and longitude is pointed at a symbol map, which those columns
+ * place. Otherwise it names the closest column only when it matches some rows, since a column
+ * that matches none is no lead.
  */
 export const noPlaceColumn: Check = (context) => {
   const { geography, placeColumns, placedByRegions, input } = context;
   if (!geography || !placedByRegions || placeColumns.length > 0) return undefined;
+  const coordinates = input.kind === 'choropleth' ? coordinateColumns(context.columns) : undefined;
+  if (coordinates)
+    return {
+      code: 'no-place-column',
+      severity: 'blocks',
+      message: COORDINATES_NOT_PLACES,
+      columns: [coordinates.latitude, coordinates.longitude],
+      fixes: [{ kind: 'make-symbol-map' }, { kind: 'choose-columns' }],
+    };
   const closest = closestColumn(context, geography.index);
   if (!closest) return undefined;
   return {
@@ -87,31 +104,44 @@ export const noPlaceColumn: Check = (context) => {
   };
 };
 
+/** How another set fits the table: the place columns it suggests and the rows they match. */
+function otherFit(
+  context: CheckContext,
+  other: NonNullable<CheckContext['input']['others']>[number],
+) {
+  const { rows } = context.input;
+  const columns = suggestMatchColumns(rows, context.columns, other.index);
+  return {
+    other,
+    columns,
+    matched: columns.length > 0 ? matchedRows(rows, columns, other.index) : 0,
+  };
+}
+
 /**
- * `other-geography`: another set matches at least half the rows, and at least twice as many as the
- * chosen set. A set that matches a handful of rows by chance (one ward named like a county) is no
- * lead, however little the chosen set matches.
+ * `other-geography`: another set matches more than half the rows, and at least twice as many as
+ * the chosen set. The other set is read on the place columns `suggestMatchColumns` gives it (which
+ * match more than half the rows, or there are none), as the geography picker's list counts it, so the notice never names a set the list shows as matching nothing. A set that
+ * matches a handful of rows by chance (one ward named like a county) is no lead, however little the
+ * chosen set matches.
  */
 export const otherGeography: Check = (context) => {
   const { geography, placedByRegions, input } = context;
   if (!geography || !placedByRegions) return undefined;
-  const columns = columnsToCompare(context, geography.index);
-  if (columns.length === 0) return undefined;
-  const chosen = matchedRows(input.rows, columns, geography.index);
+  const compared = columnsToCompare(context, geography.index);
+  if (compared.length === 0) return undefined;
+  const chosen = matchedRows(input.rows, compared, geography.index);
   const better = (input.others ?? [])
-    .map((other) => ({ other, matched: matchedRows(input.rows, columns, other.index) }))
-    .filter(
-      ({ matched }) =>
-        matched > chosen && matched >= chosen * 2 && matched * 2 >= input.rows.length,
-    )
+    .map((other) => otherFit(context, other))
+    .filter(({ matched }) => matched > chosen && matched >= chosen * 2)
     .sort((a, b) => b.matched - a.matched)[0];
   if (!better) return undefined;
   const counts = `${groupedCount(better.matched)} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${groupedCount(chosen)} ${matchVerb(chosen)} ${geography.name}`;
   return {
     code: 'other-geography',
     severity: 'warns',
-    message: `${columns.join(', ')} looks like ${better.other.name}, not ${geography.name}: ${counts}.`,
-    columns,
+    message: `${better.columns.join(', ')} looks like ${better.other.name}, not ${geography.name}: ${counts}.`,
+    columns: better.columns,
     fixes: [{ kind: 'change-geography', geography: better.other.id }],
   };
 };

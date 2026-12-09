@@ -29,12 +29,27 @@ export function CountedColumns({ columns }: { columns: readonly string[] }): JSX
   );
 }
 
-/** "Your Lat and Lon columns place each row. Choose the map to draw them on." */
-export function CoordinatesIntro({ coordinates }: { coordinates: Coordinates }): JSX.Element {
+/** "1 row has no coordinates." or "2 rows have no coordinates.", agreeing with `count`. */
+export function missingCoordinates(count: number): string {
+  return count === 1 ? '1 row has no coordinates.' : `${count} rows have no coordinates.`;
+}
+
+/**
+ * "Your Lat and Lon columns place each row. Choose the map to draw them on.", then how many rows
+ * have no coordinates when `missing` is more than none.
+ */
+export function CoordinatesIntro({
+  coordinates,
+  missing,
+}: {
+  coordinates: Coordinates;
+  missing: number;
+}): JSX.Element {
   return (
     <p>
       Your <Strong column={coordinates.latitude} /> and <Strong column={coordinates.longitude} />{' '}
       columns place each row. Choose the map to draw them on.
+      {missing > 0 && ` ${missingCoordinates(missing)}`}
     </p>
   );
 }
