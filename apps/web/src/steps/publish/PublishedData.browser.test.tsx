@@ -10,6 +10,7 @@ import { csvParseRows } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import { captureProjectDownload } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
+import { openSample } from '../../test/visualize-step';
 
 test('Checks says exactly which columns and filtered rows leave with the chart', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: filteredPublication() });
@@ -121,7 +122,7 @@ async function downloadCsv(
 
 test('the ranking sample publishes its country labels with every population', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await openSample(studio, 'A clear comparison');
   await studio.getByRole('link', { name: /^Publish(, \d+ checks?)?$/ }).click();
 
   const sentence = studio

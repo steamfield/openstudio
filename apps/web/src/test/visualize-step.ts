@@ -36,10 +36,30 @@ export async function goToStep(studio: Studio, step: 'Data' | 'Visualize' | 'Pub
   await expect.element(link).toHaveAttribute('aria-current', 'step');
 }
 
+/**
+ * Presses the sample `name` in Data and waits until the editor shows it, as an author waits to see
+ * the new chart before moving on. The sample opens only once it is saved as a new chart, and a step
+ * link pressed before then keeps the open chart (the product does not move an author who has moved
+ * on), so on a busy host a press that does not wait lands on the old chart.
+ */
+export async function openSample(studio: Studio, name: string) {
+  const before = window.location.hash;
+  await studio.getByRole('button', { name, exact: true }).click();
+  await expect.poll(() => window.location.hash).not.toBe(before);
+  const [, , chart] = window.location.hash.split('/');
+  await expect
+    .element(
+      studio
+        .getByRole('navigation', { name: 'Steps', exact: true })
+        .getByRole('link', { name: 'Data', exact: true }),
+    )
+    .toHaveAttribute('href', `#/chart/${chart}/data`);
+}
+
 /** Opens a sample the same way an author does and returns to Visualize. */
 export async function chooseSample(studio: Studio, name: string) {
   await goToStep(studio, 'Data');
-  await studio.getByRole('button', { name, exact: true }).click();
+  await openSample(studio, name);
   await goToStep(studio, 'Visualize');
 }
 
