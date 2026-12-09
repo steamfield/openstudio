@@ -120,7 +120,7 @@ function checkVisualization(
   if (!('transform' in spec) || !spec.transform?.length) {
     const referenced = new Set<string>();
     referencedFields(spec.encoding, referenced);
-    referencedFields(sharedPointChannels(spec), referenced);
+    referencedFields(sharedPointChannels(spec, project.geography), referenced);
     const missing = [...referenced].filter(
       (field) => !available.has(field) && field !== summary?.groupKey,
     );

@@ -5,22 +5,25 @@
 
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { channelColumns, tooltipColumns } from './channel-columns';
-import { keyedOnRegions, pointsShareMapRows } from './geography/predicates';
+import { keyedOnRegions, pointKeyOnlyLabels, pointsShareMapRows } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
-import { mapOf, type SupportedSpec } from './spec-kind';
+import type { SupportedSpec } from './spec-kind';
 
 /**
  * The columns a symbol map's points read from the map's own rows: where they stand, their size,
- * color, shape, labels, tooltip and the key that names each point. A layer with rows of its own reads none of the map's; points on
- * regions stand on `Region id`, which prepare writes.
+ * color, shape, labels and tooltip, and a key that callouts, insets, labels or time look points up
+ * by. A key that only names points for their accessible labels is not read: the embed drops it
+ * when its column does not ship, and prepare drops it when the column goes. A layer with rows of
+ * its own reads none of the map's; points on regions stand on `Region id`, which prepare writes.
  */
-function sharedPointColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
-  const points = mapOf(spec)?.points;
-  if (!points || !pointsShareMapRows(spec)) return [];
-  const { longitude, latitude, size, color, shape, text, tooltip, key } = points;
+function sharedPointColumns(map: GeoMapSpec, drawnOnly: boolean): string[] {
+  const { points } = map;
+  if (!points || !pointsShareMapRows(map)) return [];
+  const { longitude, latitude, size, color, shape, text, tooltip } = points;
+  const key = drawnOnly || pointKeyOnlyLabels(map) ? undefined : points.key;
   return [
-    ...[longitude, latitude, size, color, shape, text, drawnOnly ? undefined : key].flatMap(
-      (channel) => channelColumns(channel, drawnOnly),
+    ...[longitude, latitude, size, color, shape, text, key].flatMap((channel) =>
+      channelColumns(channel, drawnOnly),
     ),
     ...tooltipColumns(tooltip, drawnOnly),
   ];

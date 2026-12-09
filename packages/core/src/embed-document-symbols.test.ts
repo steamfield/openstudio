@@ -36,7 +36,6 @@ it('embeds symbols on regions with their region ids, drawing every one', () => {
   expect(spec.points?.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
   expect(spec.points?.data).toEqual(
     ['48', '39', '13', '06'].map((id, index) => ({
-      City: CITY_DETAILS[index]?.City,
       Visits: CITY_DETAILS[index]?.Visits,
       [REGION_KEY_FIELD]: id,
     })),
@@ -50,7 +49,7 @@ it('embeds symbols placed by coordinates with only the columns they read', () =>
   const { spec, points, warnings } = embedded(coordinateMap);
   expect(spec.data).toEqual([]);
   expect(spec.points?.data).toEqual(
-    CITY_DETAILS.map(({ City, Lat, Lon, Visits }) => ({ Lon, Lat, Visits, City })),
+    CITY_DETAILS.map(({ Lat, Lon, Visits }) => ({ Lon, Lat, Visits })),
   );
   expect(points).toBe(4);
   expect(warnings).toEqual([]);

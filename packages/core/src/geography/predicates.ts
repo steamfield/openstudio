@@ -1,12 +1,13 @@
 /**
  * Questions about a map that the reference, index, prepare, publish and type modules all ask: is
- * it keyed on matched regions, is it a symbol map, and are its boundaries the saved placeholder.
+ * it keyed on matched regions, is it a symbol map, do its points share its rows, does its point
+ * key only label points, and are its boundaries the saved placeholder.
  * Pure. Kept apart from those modules, and free of `project-format/`, so none of them has to
  * import another to ask.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { mapOf, type SupportedSpec } from '../spec-kind';
-import { REGION_KEY_FIELD, type UNATTACHED_TOPOLOGY } from './types';
+import { type GeographyRef, REGION_KEY_FIELD, type UNATTACHED_TOPOLOGY } from './types';
 
 /** The object `UNATTACHED_TOPOLOGY` holds, which marks a saved map's missing boundaries. */
 const UNATTACHED_OBJECT: keyof typeof UNATTACHED_TOPOLOGY.objects = 'unattached';
@@ -41,23 +42,61 @@ export function isSymbolMap(spec: SupportedSpec): boolean {
   return map.points.latitude !== undefined && map.points.longitude !== undefined;
 }
 
+/** True when two rows hold the same cells, `Region id` aside, which prepare writes on either. */
+function sameRow(a: DataRow, b: DataRow | undefined): boolean {
+  if (b === undefined) return false;
+  const columns = (row: DataRow) => Object.keys(row).filter((key) => key !== REGION_KEY_FIELD);
+  const aColumns = columns(a);
+  if (aColumns.length !== columns(b).length) return false;
+  return aColumns.every(
+    (column) => Object.hasOwn(b, column) && JSON.stringify(a[column]) === JSON.stringify(b[column]),
+  );
+}
+
 /**
- * True when a symbol map's points draw the map's own rows, row for row by the map's key, so
- * preparing writes the same rows to both. A hand-written map whose points carry rows of their own
- * (a basemap with no key, or points from another table) keeps them. Empty point rows on a keyed
- * symbol map are the saved form of shared rows: the file carries the table once, and OpenChart
- * refuses a points layer with no `data` at all.
+ * True when a symbol map's points draw the map's own rows, so preparing writes the same rows to
+ * both and saving writes them once: every point row equals the map row at its position,
+ * `Region id` aside. An empty points layer beside map rows is the saved form of shared rows only
+ * when the project names a `geography`: only OpenStudio's map builds write one, and it survives
+ * saving and parsing, while the spec cannot carry a marker OpenChart would accept and `chartType`
+ * is derived from the spec on every read. A hand-written map whose points layer is empty on
+ * purpose keeps it empty, and one whose points carry rows of their own keeps those.
  */
-export function pointsShareMapRows(spec: SupportedSpec): boolean {
+export function pointsShareMapRows(spec: SupportedSpec, geography?: GeographyRef): boolean {
   const map = mapOf(spec);
-  const key = map?.encoding.key?.field;
-  if (!map?.points || key === undefined || !isSymbolMap(map)) return false;
+  if (!map?.points || !isSymbolMap(map)) return false;
   const { data } = map;
   const pointRows = map.points.data;
-  if (pointRows.length === 0) return true;
+  if (pointRows === data) return true;
+  if (pointRows.length === 0) return data.length === 0 || geography !== undefined;
   return (
     pointRows.length === data.length &&
-    pointRows.every((row, position) => row[key] === data[position]?.[key])
+    pointRows.every((row, position) => sameRow(row, data[position]))
+  );
+}
+
+/**
+ * True when a map's `points.key` only names each point for its accessible label: no point labels,
+ * time, callouts or insets look points up by it. Such a key may be dropped whenever its column is
+ * withheld, hidden or no longer names every row, and the points still draw the same.
+ */
+export function pointKeyOnlyLabels(map: GeoMapSpec): boolean {
+  const points = map.points;
+  if (points?.key === undefined) return false;
+  return !(
+    points.text ||
+    points.time ||
+    map.callouts?.some(({ anchor }) => anchor.kind === 'point') ||
+    map.geo.insets?.some(({ pointIds }) => pointIds?.length)
+  );
+}
+
+/** True when `field` holds a different, non-blank text in every one of `rows`, so it can name them. */
+export function namesEveryRow(rows: readonly DataRow[], field: string): boolean {
+  const names = rows.map((row) => row[field]);
+  return (
+    names.every((name) => typeof name === 'string' && name.trim() !== '') &&
+    new Set(names).size === names.length
   );
 }
 

@@ -10,6 +10,7 @@ import { CompositionError, visibleFields } from '../composition';
 import { fieldType } from '../document';
 import { coordinateColumns, NO_COORDINATES } from '../geography/data-checks/coordinate-checks';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
+import { namesEveryRow } from '../geography/predicates';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
@@ -69,25 +70,45 @@ function rowKey(spec: SupportedSpec, placedBy: string): EncodingChannel {
   return { field: own ?? placedBy, type: 'nominal' };
 }
 
+/** Headers that name places, whole and in any case; a column under one can label symbols. */
+const PLACE_NAME_HEADERS: ReadonlySet<string> = new Set(
+  [
+    ['name', 'names'],
+    ['city', 'cities'],
+    ['town', 'towns'],
+    ['place', 'places'],
+    ['location', 'locations'],
+    ['site', 'sites'],
+    ['station', 'stations'],
+    ['venue', 'venues'],
+    ['address', 'addresses'],
+  ].flat(),
+);
+
+/** True when `field`'s header is a place-name word such as City or Stations. */
+function namesPlaces(field: string): boolean {
+  return PLACE_NAME_HEADERS.has(field.trim().toLowerCase());
+}
+
 /**
  * The channel that names each point, which OpenChart uses as the point's accessible label: the
- * first of `candidates` that is a text column holding a different value in every row, or none
- * (the label is then the row's position, which names nothing). A repeated name cannot tell two
- * points apart, so it is not used.
+ * first of the matched place columns (`placeColumns`), then the columns headed by a place-name
+ * word, that is text holding a different value in every row; or none, and points are labelled by
+ * their position. Any other column (an email, a note) never becomes a label, since a label key
+ * would put its values in every point. A repeated name cannot tell two points apart.
  */
 function nameKey(
   rows: readonly Record<string, unknown>[],
-  candidates: readonly SymbolColumn[],
+  columns: readonly SymbolColumn[],
+  placeColumns: readonly string[],
 ): EncodingChannel | undefined {
-  const unique = ({ field, numeric }: SymbolColumn) => {
-    const names = rows.map((row) => row[field]);
-    return (
-      !numeric &&
-      names.every((name) => typeof name === 'string' && name.trim() !== '') &&
-      new Set(names).size === names.length
-    );
-  };
-  const field = candidates.find(unique)?.field;
+  const candidates = [
+    ...placeColumns.flatMap((place) => columns.filter(({ field }) => field === place)),
+    ...columns.filter(({ field }) => namesPlaces(field)),
+  ];
+  const field = candidates.find(
+    ({ field, numeric }) => !numeric && namesEveryRow(rows, field),
+  )?.field;
   return field === undefined ? undefined : { field, type: 'nominal' };
 }
 
@@ -141,9 +162,7 @@ function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapS
     geo: { ...geography.geo },
     encoding: {},
   };
-  // Place columns name the symbols on regions first; for coordinates they are numbers and skipped.
-  const names = [...columns.filter(({ field }) => taken.includes(field)), ...columns];
-  const key = nameKey(spec.data, names);
+  const key = nameKey(spec.data, columns, coordinates ? [] : taken);
   const points: GeoMapPointsLayer = {
     data: spec.data,
     ...(key ? { key } : {}),
