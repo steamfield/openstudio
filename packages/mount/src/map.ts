@@ -2,6 +2,7 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { createGeoMap, type GeoMapInstance } from '@opendata-ai/openchart-vanilla';
 import { drawnMapDescription } from '@openstudio/core/geography/drawn-description';
+import { withReaderNames } from '@openstudio/core/geography/reader-names';
 import { withSizeKeyClear } from '@openstudio/core/geography/size-key';
 import { withNamedSymbols } from '@openstudio/core/geography/symbol-labels';
 import { REGION_KEY_FIELD } from '@openstudio/core/geography/types';
@@ -32,11 +33,11 @@ function withSafeEntrance(map: GeoMapSpec): GeoMapSpec {
 }
 
 /**
- * `map` as the mount draws it: symbols no column labels named, the size key clear of the map,
- * and a safe entrance.
+ * `map` as the mount draws it: regions named by their display names, symbols no column labels
+ * named, the size key clear of the map, and a safe entrance.
  */
 function drawnMap(map: GeoMapSpec): GeoMapSpec {
-  return withSafeEntrance(withSizeKeyClear(withNamedSymbols(map)));
+  return withSafeEntrance(withSizeKeyClear(withNamedSymbols(withReaderNames(map))));
 }
 
 /**

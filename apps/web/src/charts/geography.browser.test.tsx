@@ -270,9 +270,9 @@ test('The assistant chooses a choropleth on a set not yet loaded: it loads, appl
   await request.fill('Map the rates by county');
   await studio.userEvent.keyboard('{Enter}');
 
-  await expect.element(region(studio, 'Travis: 4.20')).toBeVisible();
-  await expect.element(region(studio, 'Harris: 3.10')).toBeVisible();
-  await expect.element(region(studio, 'Los Angeles: no data')).toBeVisible();
+  await expect.element(region(studio, 'Travis County, TX: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'Harris County, TX: 3.10')).toBeVisible();
+  await expect.element(region(studio, 'Los Angeles County, CA: no data')).toBeVisible();
   await expect
     .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveAttribute('aria-busy', 'false');
@@ -285,7 +285,7 @@ test('The assistant chooses a choropleth on a set not yet loaded: it loads, appl
 
   await undoButton(studio).click();
   await expect.element(placeHeader).toBeVisible();
-  await expect.element(region(studio, 'Travis: 4.20')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Travis County, TX: 4.20')).not.toBeInTheDocument();
   await expect.element(undoButton(studio)).toBeDisabled();
 });
 
