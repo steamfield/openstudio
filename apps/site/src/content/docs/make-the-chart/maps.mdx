@@ -140,8 +140,8 @@ When a file can't be used, the dialog says why:
 | The dialog says | What it means |
 | --- | --- |
 | The limit is 10 MB. | The file is too large. Simplify the shapes or keep fewer regions |
-| is not a JSON file. | The file isn't GeoJSON or TopoJSON, such as a zipped shapefile |
-| ends early or is damaged. | The file was cut off, or its name ends in `.json` or `.geojson` but it holds something else; export it again |
+| is not a JSON file. | The file isn't GeoJSON or TopoJSON, such as a zipped shapefile, or a CSV whose name ends in `.geojson`. For a text file the message quotes how it starts |
+| ends early or is damaged. | The file starts as JSON but was cut off or damaged; export it again |
 | is not GeoJSON or TopoJSON. | It's JSON but not boundaries |
 | nests a shape … collections deep. | Export the shapes again as plain polygons |
 | has no shapes. | The list of shapes is empty |

@@ -314,6 +314,24 @@ describe('a file that cannot make a map is refused with what to change', () => {
     expect(refusal(fixtureText(file), file)).toEqual({ kind, title, detail });
   });
 
+  it('refuses text named .geojson that is not JSON as not JSON, quoting how it starts', () => {
+    const text = 'ward,name,population\nW01,Riverside,12040\nW02,Hilltop,9875\n';
+    expect(refusal(text, 'wards.geojson')).toEqual({
+      kind: 'not-json',
+      title: 'wards.geojson is not a JSON file.',
+      detail:
+        'It starts with “ward,name,population”. Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
+    });
+  });
+
+  it('refuses an empty file named .geojson as not JSON, saying it is empty', () => {
+    expect(refusal('  \n', 'wards.geojson')).toEqual({
+      kind: 'not-json',
+      title: 'wards.geojson is not a JSON file.',
+      detail: 'It is empty. Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
+    });
+  });
+
   it('refuses a file over 10 MB by its size, before reading it as JSON', () => {
     const text = `{"type":"FeatureCollection","features":[${'x'.repeat(12_500_000)}`;
     expect(refusal(text, 'tracts_2023.geojson')).toEqual({
