@@ -15,6 +15,7 @@ import {
   underPath,
 } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
+import { downloadedMapEmbed } from './support/map-embed';
 import { paper } from './support/shell';
 
 for (const host of [
@@ -303,4 +304,31 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   await page.reload();
   await expect(chart).toBeVisible();
   expect(await tracking()).not.toBe('-.022em');
+});
+
+test('A map embed page draws its regions and its CSV download has the author columns and no Region id', async ({
+  page,
+  serve,
+}) => {
+  // Boundary: a real downloaded folder served on its own origin, and a real reader download.
+  const { files, slug } = await downloadedMapEmbed(page);
+  const author = 'State,Rate\nTexas,4.2\nOhio,3.1\nCalifornia,5.4\nWashington,4.6';
+  expect(files.get(`/${slug}/data.csv`)?.toString('utf8')).toBe(author);
+  const origin = await serve(files);
+  const reader = await page.context().newPage();
+  await reader.setViewportSize({ width: 768, height: 900 });
+  await reader.goto(`${origin}/${slug}/index.html`);
+  await expect(reader.locator('svg.oc-map')).toBeVisible();
+  await expect(reader.getByRole('listitem', { name: 'Texas: 4.20', exact: true })).toBeVisible();
+  await expect(reader.getByRole('listitem', { name: 'Ohio: 3.10', exact: true })).toBeVisible();
+  await expect(reader.getByRole('listitem', { name: 'Alabama: no data', exact: true })).toBeVisible();
+  await expect(reader.locator('img')).toHaveCount(0);
+  const download = await downloadOf(reader, () =>
+    reader.getByRole('link', { name: 'Get the data', exact: true }).click(),
+  );
+  expect(await download.failure()).toBeNull();
+  expect(download.suggestedFilename()).toBe('data.csv');
+  const csv = await textOf(download);
+  expect(csv).toBe(author);
+  expect(csv).not.toContain('Region id');
 });
