@@ -4,28 +4,23 @@ import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
-import { GeographyLoadError } from '@openstudio/core/errors';
-import { needsGeography } from '@openstudio/core/geography/reference';
 import { recordOperation } from '@openstudio/core/history';
-import {
-  applyOperation,
-  applyOperations,
-  UNEXPECTED_FAILURE_MESSAGE,
-} from '@openstudio/core/operations/apply';
+import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { parseAppRoute } from '../../app/routes';
-import {
-  attachIfLoaded,
-  ensureGeography,
-  loadedGeography,
-  loadInBackground,
-  loadStillApplies,
-  unloadedSetFor,
-} from '../../charts/geography';
+import { attachIfLoaded, loadedGeography } from '../../charts/geography';
 import type { CommandDeps } from './commands';
+
+export {
+  type BoundaryRun,
+  type BoundaryRunOptions,
+  forgetWaitingPresses,
+  loadBoundariesFor,
+  loadBoundariesForAssistant,
+  runOperationWithBoundaries,
+} from './boundary-press';
 
 /**
  * The editor's one writer: applies an operation to the present project and
@@ -240,7 +235,7 @@ export function runOperations(
  * Applies `calls` as one undo step labeled `label` or the first call's label, and returns the
  * result without showing anything; a refused batch changes nothing. A bug is logged here, once.
  */
-function applyBatchResult(
+export function applyBatchResult(
   deps: CommandDeps,
   calls: readonly OperationCall[],
   label?: string,
@@ -253,191 +248,4 @@ function applyBatchResult(
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
   commit(deps, applied, project);
   return applied;
-}
-
-/** The open chart's id from the route, or null off a chart route. */
-function routedChartId(): string | null {
-  const route = parseAppRoute(location.hash);
-  return route.name === 'chart' ? route.id : null;
-}
-
-/**
- * Loads the set `call` on `project` cannot run without, if it has not loaded. Any other call runs
- * on an unattached map, so the set that map waits for only starts loading in the background.
- * @throws {GeographyLoadError} When the needed set's module fails to load.
- * @throws {TypeError} When the loader refuses the set's id, which is a bug.
- */
-async function loadNeededSet(project: StudioProject, call: OperationCall): Promise<void> {
-  const needed = unloadedSetFor(project, call);
-  const waiting = needsGeography(project);
-  if (waiting !== undefined && waiting !== needed) loadInBackground(waiting);
-  if (needed !== undefined) await ensureGeography(needed);
-}
-
-/** Settles with `load`, or as `aborted` as soon as `signal` aborts, whichever comes first. */
-function loadedOrAborted(
-  load: Promise<void>,
-  signal: AbortSignal | undefined,
-): Promise<'loaded' | 'aborted'> {
-  if (!signal) return load.then(() => 'loaded');
-  if (signal.aborted) return Promise.resolve('aborted');
-  return new Promise((resolve, reject) => {
-    const onAbort = () => resolve('aborted');
-    signal.addEventListener('abort', onAbort, { once: true });
-    load.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve('loaded');
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
-}
-
-/** How {@link runOperationWithBoundaries} runs a press, beyond the call itself. */
-export interface BoundaryRunOptions {
-  /**
-   * Aborting it forgets the press while its set loads: the press resolves `dropped` at once and
-   * changes nothing, the load carries on and the set stays loaded, and the same press can wait again.
-   */
-  signal?: AbortSignal;
-  /** Calls applied after `call` in the same undo step, labeled by `call`; all apply or none. */
-  alsoApply?: readonly OperationCall[];
-}
-
-/** What a press that may wait for map boundaries came to. */
-export type BoundaryRun =
-  /** Applied as one undo step. */
-  | { status: 'applied' }
-  /** The operation refused, or this tab is a viewer, or loading failed unexpectedly; show `message` where the press was made. */
-  | { status: 'refused'; message: string }
-  /** A set would not load; show `message` with Try again where the press was made. */
-  | { status: 'not-loaded'; message: string }
-  /** The chart changed or closed while the set loaded, or the same press was already waiting: nothing to show. */
-  | { status: 'dropped' };
-
-/**
- * The presses waiting for boundaries, by the chart they were made on (null off a chart route),
- * each keyed by its call, so a repeat of the same press on the same chart is ignored.
- */
-const waitingPresses = new Map<string | null, Set<string>>();
-
-/** The waiting presses on `chartId`, created on first use. */
-function waitingOn(chartId: string | null): Set<string> {
-  let presses = waitingPresses.get(chartId);
-  if (!presses) {
-    presses = new Set();
-    waitingPresses.set(chartId, presses);
-  }
-  return presses;
-}
-
-/**
- * Forgets the presses waiting on `chartId`, when the chart closes. A press still loading then
- * resolves `dropped`, since its chart is no longer open.
- */
-export function forgetWaitingPresses(chartId: string): void {
-  waitingPresses.delete(chartId);
-}
-
-/**
- * The outcome for a load that failed: the canvas's sentence for a set that would not load, or
- * the fixed sentence for anything else, which is a bug. Logged here, once.
- */
-function failedLoad(
-  error: unknown,
-  call: OperationCall,
-):
-  | { kind: 'not-loaded'; message: string; setName: string }
-  | { kind: 'unexpected'; message: string } {
-  if (error instanceof GeographyLoadError) {
-    console.warn(`Could not load the ${error.setName} boundaries for ${call.name}.`, error);
-    return { kind: 'not-loaded', message: error.message, setName: error.setName };
-  }
-  console.error(`Loading map boundaries for ${call.name} failed unexpectedly.`, error);
-  return { kind: 'unexpected', message: UNEXPECTED_FAILURE_MESSAGE };
-}
-
-/**
- * Applies `call` from a control once the map boundaries it cannot run without have loaded (a set
- * its input names, or the set the map waits for when the call reads its regions); any other call
- * applies at once on the map as it is. While the returned promise is pending the control shows
- * its pending state; the same press on the same chart meanwhile resolves `dropped`. The result
- * applies through `applyOperationResult` as one undo step, and is dropped when the author opened
- * another chart, closed it or edited it while the set loaded. A failed load is logged here, once,
- * and comes back as `not-loaded`, or as `refused` with the fixed sentence when it is a bug.
- * `options` can forget the press while it waits and add calls to the same undo step.
- * @throws Never.
- */
-export async function runOperationWithBoundaries(
-  deps: CommandDeps,
-  call: OperationCall,
-  options: BoundaryRunOptions = {},
-): Promise<BoundaryRun> {
-  const { signal, alsoApply = [] } = options;
-  const chartId = routedChartId();
-  const presses = waitingOn(chartId);
-  const key = JSON.stringify(alsoApply.length ? [call, ...alsoApply] : call);
-  if (presses.has(key)) return { status: 'dropped' };
-  const started = { chartId, project: deps.getState().history.present };
-  presses.add(key);
-  const load = loadNeededSet(started.project, call);
-  try {
-    if ((await loadedOrAborted(load, signal)) === 'aborted') {
-      // Nobody waits for this load any more, but a failure is still logged once.
-      load.catch((error: unknown) => failedLoad(error, call));
-      return { status: 'dropped' };
-    }
-  } catch (error) {
-    const failed = failedLoad(error, call);
-    return failed.kind === 'not-loaded'
-      ? { status: 'not-loaded', message: failed.message }
-      : { status: 'refused', message: failed.message };
-  } finally {
-    presses.delete(key);
-  }
-  const open = { chartId: routedChartId(), project: deps.getState().history.present };
-  if (!loadStillApplies(started, open)) return { status: 'dropped' };
-  const result = alsoApply.length
-    ? applyBatchResult(deps, [call, ...alsoApply])
-    : applyOperationResult(deps, call);
-  return result.ok ? { status: 'applied' } : { status: 'refused', message: result.message };
-}
-
-/**
- * Loads the map boundaries `call` on `project` cannot run without, before the caller applies it.
- * Resolves undefined once they have loaded (or when none are needed), or the answer the model
- * reads when they will not: what happened and what to tell the author. Logged here, once.
- * @throws Never.
- */
-export async function loadBoundariesFor(
-  project: StudioProject,
-  call: OperationCall,
-): Promise<ApplyOutcome | undefined> {
-  try {
-    await loadNeededSet(project, call);
-    return undefined;
-  } catch (error) {
-    const failed = failedLoad(error, call);
-    if (failed.kind === 'unexpected') return { ok: false, message: failed.message };
-    return {
-      ok: false,
-      message: `The map's boundaries for ${failed.setName} could not be loaded, so nothing changed. Tell the author the map needs a connection, and to ask again once they are online.`,
-    };
-  }
-}
-
-/**
- * Loads the map boundaries an assistant tool call on the present project cannot run without,
- * before the host applies it with `applyAssistantCall`. See {@link loadBoundariesFor}.
- * @throws Never.
- */
-export function loadBoundariesForAssistant(
-  deps: CommandDeps,
-  call: OperationCall,
-): Promise<ApplyOutcome | undefined> {
-  return loadBoundariesFor(deps.getState().history.present, call);
 }
