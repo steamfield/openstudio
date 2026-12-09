@@ -1,15 +1,21 @@
-/** Map Refine controls and the live geographic join report. */
+/**
+ * Routes Refine for a map: the sections its type declares in core (`refineOf`), in their order,
+ * or the legacy controls for a map made outside the map types.
+ */
 
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { visibleFields } from '@openstudio/core/composition';
-import { type JSX, useMemo } from 'react';
+import type { RefineSection } from '@openstudio/core/chart-types/types';
+import type { OperationName } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { refineOf } from '@openstudio/core/refine/controls';
+import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Checkbox, Field, Section, SectionMarkContext, Select } from '../../../ui';
-import { DraftTextField } from '../../DraftTextField';
-import { fieldOptions, fromOption, toOption } from '../../field-options';
+import { SectionMarkContext } from '../../../ui';
 import { useChangeMark } from '../useChangeMark';
-import { NumberFormatSelect } from './NumberFormatSelect';
-import { joinReport, MAP_PALETTE_OPTIONS } from './table-map-options';
+import { LegacyMapRefine } from './LegacyMapRefine';
+import { ColorSection } from './map/ColorSection';
+import { GeographySection } from './map/GeographySection';
+import { MatchSection } from './map/MatchSection';
 
 /** Props for {@link MapRefine}. */
 export interface MapRefineProps {
@@ -17,96 +23,43 @@ export interface MapRefineProps {
   spec: GeoMapSpec;
 }
 
-/** Map field mappings, appearance and reader controls, followed by the geographic join report. */
-export function MapRefine({ spec }: MapRefineProps): JSX.Element {
-  const { apply } = useEditor();
-  const { section, mark } = useChangeMark();
-  const fields = fieldOptions(spec.data, spec.fields, visibleFields(spec));
-  const featureIdentifier = spec.geo.idField ?? 'id';
-  const { color, key } = spec.encoding;
-  const scheme = toOption(color?.scale?.scheme);
-  const palettes = MAP_PALETTE_OPTIONS.some((option) => option.value === scheme)
-    ? MAP_PALETTE_OPTIONS
-    : [...MAP_PALETTE_OPTIONS, { value: scheme, label: scheme }];
-  const report = useMemo(() => joinReport(spec), [spec]);
+/** What every map section receives: the project it edits and the operations its type lists. */
+interface MapSectionProps {
+  project: StudioProject;
+  operations: readonly OperationName[];
+}
 
+/** The section component for each map Refine section; other sections have none on a map. */
+function MapSectionBody({
+  section,
+  ...props
+}: MapSectionProps & { section: RefineSection }): JSX.Element | null {
+  switch (section) {
+    case 'geography':
+      return <GeographySection {...props} />;
+    case 'match':
+      return <MatchSection {...props} />;
+    case 'color':
+      return <ColorSection {...props} />;
+    default:
+      return null;
+  }
+}
+
+/** A choropleth's Geography, Match and Color sections, or the legacy controls for any other map. */
+export function MapRefine({ spec }: MapRefineProps): JSX.Element {
+  const { state } = useEditor();
+  const { section: marked, mark } = useChangeMark();
+  const sections = refineOf(spec);
+  if (sections.length === 0) return <LegacyMapRefine spec={spec} />;
+  const project = state.history.present;
   return (
-    <SectionMarkContext.Provider value={section === 'map' ? mark : null}>
-      <Section title="Map data & appearance">
-        <p className="type-caption text-muted">
-          Use the map’s exact geographic identifiers. Resolve repeated places in Data with a filter
-          or an explicit summary before publishing.
-        </p>
-        <Field label="Place identifier">
-          <Select
-            label="Place identifier"
-            value={key?.field || null}
-            options={fields}
-            placeholder="Choose a field"
-            onChange={(field) => apply({ name: 'map.setPlaceIdentifier', input: { field } })}
-          />
-        </Field>
-        <Field label="Feature identifier">
-          <DraftTextField
-            label="Feature identifier"
-            value={featureIdentifier}
-            onCommit={(idField) => apply({ name: 'map.setFeatureIdentifier', input: { idField } })}
-          />
-        </Field>
-        <Field label="Map measure">
-          <Select
-            label="Map measure"
-            value={color?.field || null}
-            options={fields}
-            placeholder="Choose a field"
-            onChange={(field) => apply({ name: 'map.setMeasure', input: { field } })}
-          />
-        </Field>
-        {color?.type === 'quantitative' && (
-          <>
-            <Field label="Number format">
-              <NumberFormatSelect
-                value={color.format}
-                onChange={(format) => apply({ name: 'map.setFormat', input: { format } })}
-              />
-            </Field>
-            <Field label="Map palette">
-              <Select
-                label="Map palette"
-                value={scheme}
-                options={palettes}
-                onChange={(value) =>
-                  apply({ name: 'map.setPalette', input: { scheme: fromOption(value) } })
-                }
-              />
-            </Field>
-          </>
-        )}
-        <Checkbox
-          label="Allow reader zoom & pan"
-          value={!!spec.geo.zoom}
-          onChange={(zoom) => apply({ name: 'map.setZoom', input: { zoom } })}
-        />
-        <section
-          aria-label="Join report"
-          className="type-caption grid gap-1 border-t border-line pt-2 text-muted"
-        >
-          <h3 className="type-label-strong text-ink">Join report</h3>
-          {'error' in report ? (
-            <p>{report.error}</p>
-          ) : (
-            <>
-              <p>
-                {report.rows} data rows · {report.features} geographic shapes
-              </p>
-              {report.warnings.map((warning) => (
-                <p key={warning}>{warning}</p>
-              ))}
-              {report.warnings.length === 0 && <p>Every data key matched a feature.</p>}
-            </>
-          )}
-        </section>
-      </Section>
-    </SectionMarkContext.Provider>
+    <>
+      {sections.map(({ section, operations }) => (
+        <SectionMarkContext.Provider key={section} value={marked === section ? mark : null}>
+          <MapSectionBody section={section} project={project} operations={operations} />
+        </SectionMarkContext.Provider>
+      ))}
+    </>
   );
 }

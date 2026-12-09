@@ -14,13 +14,28 @@ import {
   type BundledGeographyId,
   type LoadedGeography,
 } from '@openstudio/core/geography/types';
-import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 
 /** Why a set the open map waits for is not drawn: the connection, or a failure that is a bug. */
 type BoundaryFailure = 'connection' | 'unexpected';
+
+/**
+ * Where a bundled set stands for the open map: `ready` once it has loaded and attaches, `loading`
+ * while it has not loaded and has not failed, `failed` when the connection stopped it (Try again
+ * may help), and `unexpected` when it failed some other way or loaded but would not attach, which
+ * is a bug.
+ */
+export type BoundaryStatus = 'ready' | 'loading' | 'failed' | 'unexpected';
+
+/**
+ * The canvas's sentence for a map that could not be drawn because of a bug: a set that failed to
+ * load for a reason other than the connection, or loaded but would not attach. Nothing was
+ * changed, so it does not say a change failed.
+ */
+export const MAP_DRAW_FAILURE_MESSAGE =
+  'The map could not be drawn. Reload the page and try again.';
 
 const loadedSets = new Map<BundledGeographyId, LoadedGeography>();
 const loadingSets = new Map<BundledGeographyId, Promise<LoadedGeography>>();
@@ -153,17 +168,28 @@ export function recordAttach(id: BundledGeographyId, attached: boolean): void {
 }
 
 /**
+ * Where the set `id` stands for the open map. The canvas notice and Refine both read it, and
+ * {@link onBoundaryNoticeChanged} tells them when it may have changed.
+ */
+export function boundaryStatus(id: BundledGeographyId): BoundaryStatus {
+  if (unattachableSets.has(id) || failedSets.get(id) === 'unexpected') return 'unexpected';
+  if (failedSets.get(id) === 'connection') return 'failed';
+  return loadedSets.has(id) ? 'ready' : 'loading';
+}
+
+/**
  * The sentence the canvas shows in place of a map waiting for `id`: the connection sentence while
- * the set has not loaded, and the editor's fixed sentence for a failure that is a bug (the
- * loader failed some other way, or the set loaded but would not attach).
+ * the set has not loaded, and {@link MAP_DRAW_FAILURE_MESSAGE} for a failure that is a bug.
  */
 export function boundaryNotice(id: BundledGeographyId): string {
-  if (unattachableSets.has(id) || failedSets.get(id) === 'unexpected')
-    return UNEXPECTED_FAILURE_MESSAGE;
+  if (boundaryStatus(id) === 'unexpected') return MAP_DRAW_FAILURE_MESSAGE;
   return geographyLoadMessage(BUNDLED_GEOGRAPHY_NAMES[id]);
 }
 
-/** Calls `listener` whenever {@link boundaryNotice} may have changed, until the returned stop is called. */
+/**
+ * Calls `listener` whenever {@link boundaryStatus} or {@link boundaryNotice} may have changed (a
+ * set loaded, failed, or would not attach), until the returned stop is called.
+ */
 export function onBoundaryNoticeChanged(listener: () => void): () => void {
   noticeListeners.add(listener);
   return () => {

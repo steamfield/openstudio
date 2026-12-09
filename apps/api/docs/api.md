@@ -6,6 +6,7 @@
 - `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**`.
 - `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
+- `src/geography.ts` loads bundled map boundaries and attaches a copy of a saved map for pictures and reports. It is the only module that imports `@openstudio/geography`; the Grit plugin refuses the import anywhere else in `src/`.
 
 ## Routes
 

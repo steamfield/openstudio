@@ -14,7 +14,6 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '@openstudio/core/geography/types';
-import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import {
   newProject,
@@ -237,7 +236,7 @@ test('A press waiting on one chart leaves the same press on another chart to run
   });
 });
 
-test('The canvas says the connection while a set has not loaded, and the fixed sentence once a loaded set would not attach', () => {
+test('The canvas says the connection while a set has not loaded, and that the map could not be drawn once a loaded set would not attach', () => {
   // A loaded set fails to attach only for a recipe no saved file can hold (opening prepares it
   // first), so no step reaches it; the canvas reads this sentence.
   const connection = geographyLoadMessage('US counties');
@@ -246,7 +245,8 @@ test('The canvas says the connection while a set has not loaded, and the fixed s
   sentences.push(boundaryNotice('us-counties'));
   recordAttach('us-counties', true);
   sentences.push(boundaryNotice('us-counties'));
-  expect(sentences).toEqual([connection, UNEXPECTED_FAILURE_MESSAGE, connection]);
+  const notDrawn = 'The map could not be drawn. Reload the page and try again.';
+  expect(sentences).toEqual([connection, notDrawn, connection]);
 });
 
 test('Image export of an unattached map refuses with its sentence and downloads nothing', async () => {

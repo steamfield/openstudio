@@ -43,6 +43,7 @@
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
         "@openstudio/fonts": "workspace:*",
+        "@openstudio/geography": "workspace:*",
         "@openstudio/library": "workspace:*",
         "@types/bun": "catalog:",
         "bidi-js": "catalog:",
