@@ -133,4 +133,4 @@ Last updated
 
 ## The docs home
 
-`/docs/` lists the two tracks first, as two short columns, each with one sentence saying who it's for and its first three pages. Reference follows as a single list. No cards, no icons.
+`/docs/` opens with its title, one sentence and two buttons ("Make your first chart", the one primary, and "Choose how to run it"). Under a ticked rule comes the chart "Make your first chart" ends on, drawn at build time, beside the five steps that made it, each linking the page that teaches it. A row of the three areas follows, each with its page count and who it is for, jumping to the area lower down. Use leads with "Make your first chart" and lists every other page with its description; Run is a link index, with the note on the Markdown exports and `llms.txt` under Agents; Reference opens with one chart per gallery group, then Operations and Project format. Every page is linked, every list comes from the pages, and the page hydrates no island. Structure comes from rules: no cards, no icons, and color only in the charts. Its parts live in `apps/site/src/components/docs/home/` and `apps/site/src/styles/docs-home.css`.

@@ -8,7 +8,6 @@ import {
   assertUniqueIds,
   DuplicatePageError,
   docsAreasNav,
-  docsHome,
   docsNav,
   llmsFull,
   llmsIndex,
@@ -104,52 +103,6 @@ describe('docsNav', () => {
     expect(docsAreasNav(onlyUse).map(({ id }) => id)).toEqual(['use']);
     expect(docsNav(onlyUse, 'use').map(({ id }) => id)).toEqual(['get-started', 'assistant']);
     expect(docsNav(onlyUse, 'run')).toEqual([]);
-  });
-});
-
-describe('docsHome', () => {
-  const sitePages = [
-    page('get-started/make-your-first-chart', { order: 2 }),
-    page('get-started/introduction', { order: 1 }),
-    page('get-started/where-your-charts-are-saved', { order: 3 }),
-    page('make-the-chart/choose-a-type'),
-    page('self-hosting/docker'),
-    page('local-mode/overview'),
-    page('agents/connect-an-agent'),
-    page('configuration/environment'),
-    page('operations/highlight'),
-    page('chart-types/bar'),
-  ];
-
-  it('gives each track its first three pages in sidebar order, then every Reference page', () => {
-    const home = docsHome(sitePages);
-    expect(
-      home.tracks.map(({ id, label, first }) => ({ id, label, first: first.map((i) => i.id) })),
-    ).toEqual([
-      {
-        id: 'use',
-        label: 'Use OpenStudio',
-        first: [
-          'get-started/introduction',
-          'get-started/make-your-first-chart',
-          'get-started/where-your-charts-are-saved',
-        ],
-      },
-      {
-        id: 'run',
-        label: 'Run OpenStudio',
-        first: ['self-hosting/docker', 'local-mode/overview', 'agents/connect-an-agent'],
-      },
-    ]);
-    expect(home.tracks.every((track) => track.audience.length > 0)).toBe(true);
-    expect(home.reference.map((item) => item.id)).toEqual([
-      'chart-types/bar',
-      'operations/highlight',
-    ]);
-  });
-
-  it('leaves out a track with no pages', () => {
-    expect(docsHome([page('chart-types/bar')]).tracks).toEqual([]);
   });
 });
 
