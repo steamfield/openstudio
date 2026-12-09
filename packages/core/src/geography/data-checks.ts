@@ -17,6 +17,7 @@ import {
 } from './data-checks/coordinate-checks';
 import {
   countyNeedsState,
+  hasCoordinates,
   noPlaceColumn,
   otherGeography,
   partlyMatched,
@@ -36,6 +37,7 @@ import type { BundledGeographyId, FeatureIndex, GeographyMatch } from './types';
 export type MapDataIssueCode =
   | 'too-few-columns'
   | 'no-place-column'
+  | 'has-coordinates'
   | 'other-geography'
   | 'places-in-headers'
   | 'several-rows-per-place'
@@ -148,6 +150,7 @@ function checkContext(input: MapDataCheckInput): CheckContext {
 const CHECKS: readonly Check[] = [
   tooFewColumns,
   noPlaceColumn,
+  hasCoordinates,
   otherGeography,
   placesInHeaders,
   severalRowsPerPlace,

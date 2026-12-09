@@ -60,6 +60,7 @@ export const NO_PLACE_CODES: readonly MapDataIssue['code'][] = [
 /** The data checks the picker draws; the rest belong to Refine's Match and Color sections. */
 const PICKER_CHECKS: readonly MapDataIssue['code'][] = [
   'no-place-column',
+  'has-coordinates',
   'other-geography',
   'places-in-headers',
   'coordinates-text',

@@ -101,6 +101,32 @@ test('Two cities, one named like a county, get no notice for a set the list says
     ]);
 });
 
+test('Cities that happen to name counties still get the symbol map offered as an alternative', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  // Austin, Columbus and Denver are also county names (in Texas, North Carolina and Colorado).
+  const csv = [
+    'City,Lat,Lon,Visits',
+    'Austin,30.27,-97.74,120',
+    'Columbus,39.96,-83,80',
+    'Denver,39.74,-104.99,95',
+    'Seattle,47.61,-122.33,60',
+  ];
+  await openPicker(studio, csv.join('\n'), 'Choropleth map');
+  await expect
+    .element(setRows(studio).nth(2))
+    .toHaveAccessibleName(/^US counties\s*3 of 4 match\s/);
+  await expect
+    .poll(() => notices(studio))
+    .toEqual([
+      'This table also has latitude and longitude. A Symbol map places each row by its coordinates.Make a symbol map',
+    ]);
+  await expect
+    .element(dialog(studio).getByRole('button', { name: 'Use US counties', exact: true }))
+    .toBeEnabled();
+  await dialog(studio).getByRole('button', { name: 'Make a symbol map', exact: true }).click();
+  await expect.element(dialog(studio)).toHaveAccessibleName(SYMBOL_PICKER);
+});
+
 test('The symbol picker counts rows with no latitude as inside no set and says how many', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await openPicker(studio, cityTable({ noState: true, blankLat: [3, 7] }), 'Symbol map');

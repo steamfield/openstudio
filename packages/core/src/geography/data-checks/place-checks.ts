@@ -72,6 +72,31 @@ function matchedPlaces({ input, placeColumns }: CheckContext, index: FeatureInde
 export const COORDINATES_NOT_PLACES =
   'This table has latitude and longitude but no column of places. A Symbol map places each row by its coordinates.';
 
+/** Why a choropleth of a table with coordinates and a place column could be a symbol map too. */
+export const COORDINATES_TOO =
+  'This table also has latitude and longitude. A Symbol map places each row by its coordinates.';
+
+/**
+ * `has-coordinates`: a choropleth of a table with a place column that also has latitude and
+ * longitude columns, offered a symbol map as an alternative. City names can match counties by
+ * accident (Austin, Columbus, Denver), so the offer does not wait for the places to fail. Without
+ * a place column `no-place-column` makes the offer instead.
+ */
+export const hasCoordinates: Check = (context) => {
+  const { geography, placeColumns, placedByRegions, input } = context;
+  if (!geography || !placedByRegions || placeColumns.length === 0) return undefined;
+  if (input.kind !== 'choropleth') return undefined;
+  const coordinates = coordinateColumns(context.columns);
+  if (!coordinates) return undefined;
+  return {
+    code: 'has-coordinates',
+    severity: 'warns',
+    message: COORDINATES_TOO,
+    columns: [coordinates.latitude, coordinates.longitude],
+    fixes: [{ kind: 'make-symbol-map' }],
+  };
+};
+
 /**
  * `no-place-column`: no column matches more than half its rows. A choropleth of a table whose
  * columns are named for latitude and longitude is pointed at a symbol map, which those columns
