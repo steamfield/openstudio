@@ -13,6 +13,7 @@ import {
   KEPT_FIELDS,
   leftOutLine,
   matchCount,
+  noMatchWarning,
   placesLine,
   SAME_EVERYWHERE,
   samplesLine,
@@ -118,9 +119,11 @@ export function UploadedFileBody({
   const hidden = rows.length - shown.length;
   const candidate = entry?.set.candidates.find(({ property }) => property === choice.field);
   const shared = sharedNames(candidate);
-  const places = placesLine(
-    choice.field === undefined ? undefined : entry?.matches.get(choice.field),
-  );
+  const best = entry?.best === undefined ? undefined : entry.matches.get(entry.best);
+  const noMatch = noMatchWarning(boundaries.fileName, best);
+  const places = noMatch
+    ? undefined
+    : placesLine(choice.field === undefined ? undefined : entry?.matches.get(choice.field));
   return (
     <div ref={body} className="contents">
       <FileRow boundaries={boundaries} onFile={onFile} />
@@ -148,6 +151,11 @@ export function UploadedFileBody({
       )}
       {places && <p className="type-caption text-muted">{places}</p>}
       <p className="type-caption text-muted">{KEPT_FIELDS}</p>
+      {noMatch && (
+        <Notice tone="warning" title={noMatch.title}>
+          {noMatch.detail}
+        </Notice>
+      )}
       {shared && (
         <Notice tone="warning" title={shared.title}>
           {shared.detail}

@@ -307,3 +307,19 @@ test('after a file is read, focus is on the checked field and a status says what
     .element(uploadDialog(studio).getByRole('status').filter({ hasText: 'wards.geojson:' }))
     .toHaveTextContent('wards.geojson: 5 shapes, 2 KB.');
 });
+
+test('a file whose fields match none of the places warns with the place column and some places, and can still be used', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openUploadFor(studio, WARD_TABLE);
+  await chooseFile(studio, 'regions.topojson');
+  const dialog = uploadDialog(studio);
+  await expect
+    .element(dialog.getByRole('status').filter({ hasText: 'No field in' }))
+    .toHaveTextContent(
+      'No field in regions.topojson matches the places in Ward.Places like Riverside, Northgate and Old Town are in none of its fields. You can still use these boundaries and match the places by hand in Refine.',
+    );
+  await expect
+    .element(dialog.getByText(/^Rows in Ward match on the field you choose/))
+    .not.toBeInTheDocument();
+  await expect.element(useButton(studio)).toBeEnabled();
+});

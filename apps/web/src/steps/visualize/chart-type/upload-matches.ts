@@ -19,7 +19,12 @@ export interface FieldMatch {
   column: string | undefined;
   matched: number;
   places: number;
+  /** The first few places the field matches no shape for, in table order. */
+  unmatched: string[];
 }
+
+/** How many unmatched places a field keeps to name in the dialog. */
+const UNMATCHED_SAMPLES = 3;
 
 /** What the dialog reads the table and the upload with. */
 export interface MatchInput {
@@ -37,11 +42,12 @@ export function fieldMatch(input: MatchInput, set: UploadedSet, property: string
     ...(set.objectKey === undefined ? {} : { objectKey: set.objectKey }),
   };
   const [column] = uploadPlaceColumns(project, type, geo);
-  if (column === undefined) return { column, matched: 0, places: 0 };
+  if (column === undefined) return { column, matched: 0, places: 0, unmatched: [] };
   const rows = columnInputSpec(project).data;
   const { report } = matchRegions(rows, { columns: [column] }, featureIndex(geo));
   const places = report.matched.length + report.unmatched.length + report.ambiguous.length;
-  return { column, matched: report.matched.length, places };
+  const unmatched = report.unmatched.slice(0, UNMATCHED_SAMPLES).map(({ place }) => place);
+  return { column, matched: report.matched.length, places, unmatched };
 }
 
 /** Each usable field's match, by property; a field every shape shares is left out. */

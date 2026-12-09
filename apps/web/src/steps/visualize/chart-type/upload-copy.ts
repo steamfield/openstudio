@@ -2,7 +2,7 @@
  * The upload dialog's sentences that are filled from the file: the file row's summary, a field's
  * match count, the left-out and shared-name notes, and the foot's hint. Pure.
  */
-import { counted, groupedCount } from '@openstudio/core/geography/wording';
+import { andList, counted, groupedCount } from '@openstudio/core/geography/wording';
 import {
   fileSizeText,
   type IdPropertyCandidate,
@@ -64,6 +64,22 @@ export function sharedNames(
   return {
     title: `${counted(others.length + 1, 'name')} are shared by more than one shape, such as ${first.value}.`,
     detail,
+  };
+}
+
+/**
+ * The warning for a set none of whose fields matches a place, or undefined when one does: the
+ * place column and a few of its places, and that the boundaries can still be used and matched by
+ * hand. `best` is the set's best-matching field's match.
+ */
+export function noMatchWarning(
+  fileName: string,
+  best: FieldMatch | undefined,
+): { title: string; detail: string } | undefined {
+  if (!best?.column || best.places === 0 || best.matched > 0) return undefined;
+  return {
+    title: `No field in ${fileName} matches the places in ${best.column}.`,
+    detail: `Places like ${andList(best.unmatched)} are in none of its fields. You can still use these boundaries and match the places by hand in Refine.`,
   };
 }
 
