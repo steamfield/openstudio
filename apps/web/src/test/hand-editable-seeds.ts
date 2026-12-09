@@ -1,4 +1,10 @@
 /** Projects used by the hand-editable destination suites. */
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import {
+  type BundledGeographyId,
+  REGION_KEY_FIELD,
+  UNATTACHED_TOPOLOGY,
+} from '@openstudio/core/geography/types';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
@@ -49,6 +55,68 @@ function mapSeed(): StudioProject {
       color: { field: 'GDP', type: 'quantitative' },
     },
   });
+}
+
+/**
+ * Choropleth seeds as a saved file holds them, with placeholder boundaries the editor attaches on
+ * open, so each accepted example has a visible before and after: a world map of states for
+ * `map.setGeography`, states matched by their code for `map.setMatchColumns`, an unmatched
+ * "Washington DC" for `map.assignRegion`, and a matched Puerto Rico for `map.ignorePlace`.
+ */
+const CHOROPLETH_SEEDS: Partial<
+  Record<OperationName, { set: BundledGeographyId; column: string; rows: DataRow[] }>
+> = {
+  'map.setGeography': {
+    set: 'world-countries',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+    ],
+  },
+  'map.setMatchColumns': {
+    set: 'us-states',
+    column: 'Code',
+    rows: [
+      { Code: 'TX', State: 'Texas', Rate: 4.2 },
+      { Code: 'OH', State: 'Ohio', Rate: 3.1 },
+    ],
+  },
+  'map.assignRegion': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+      { State: 'Washington DC', Rate: 5.5 },
+    ],
+  },
+  'map.ignorePlace': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Puerto Rico', Rate: 6.1 },
+    ],
+  },
+};
+
+function choroplethSeed(operation: OperationName): StudioProject | undefined {
+  const seeded = CHOROPLETH_SEEDS[operation];
+  if (!seeded) return undefined;
+  const spec: GeoMapSpec = {
+    type: 'map',
+    data: seeded.rows,
+    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
+    encoding: {
+      key: { field: REGION_KEY_FIELD, type: 'nominal' },
+      color: { field: 'Rate', type: 'quantitative' },
+    },
+  };
+  return {
+    ...newProject(spec),
+    geography: { source: { kind: 'bundled', id: seeded.set }, match: { columns: [seeded.column] } },
+  };
 }
 
 function dataSeed(operation: OperationName): StudioProject {
@@ -160,7 +228,7 @@ export function seed(operation: OperationName): StudioProject {
       project = dataSeed(operation);
       break;
     case 'map':
-      project = mapSeed();
+      project = choroplethSeed(operation) ?? mapSeed();
       break;
     case 'table':
     case 'tableColumn':

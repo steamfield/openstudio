@@ -121,7 +121,10 @@ test('Choosing another place column matches the places again, and Undo matches t
 });
 
 test('Change opens the picker, and the set chosen there replaces the map as one undo step', async () => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.matched) });
+  // Counties with their states, so the rows match both the states and the counties set.
+  const table =
+    'County,State,Rate\nTarrant County,Texas,4.2\nCuyahoga County,Ohio,3.1\nMultnomah County,Oregon,2.9';
+  const studio = await renderStudio({ project: await statesMap(table) });
   const refine = inspector(studio);
   await refine.getByRole('button', { name: 'Change', exact: true }).click();
   const picker = studio.getByRole('dialog', {
@@ -228,7 +231,7 @@ test('A region whose own place was left off the map can still be chosen for anot
   await texas.click();
 
   await expectUndo(studio, 'Match “Narnia” to Texas');
-  await expect.element(region(studio, 'Texas: 2.00')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 2')).toBeVisible();
 });
 
 test('Leave off takes one place off the map, and Undo puts it back', async () => {
@@ -447,13 +450,13 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   await expect.element(refine.getByText('Baltimore, Maryland', { exact: true })).toBeVisible();
   const city = refine.getByRole('button', { name: /^Use Baltimore city\b/ });
   const county = refine.getByRole('button', { name: /^Use Baltimore County\b/ });
-  await expect.element(city).toHaveTextContent('24510');
-  await expect.element(county).toHaveTextContent('24005');
+  await expect.element(city).toMatchTextContent(/24510$/);
+  await expect.element(county).toMatchTextContent(/24005$/);
   await expect.element(region(studio, 'Baltimore: 4.10')).not.toBeInTheDocument();
 
   await city.click();
 
-  await expectUndo(studio, 'Match “Baltimore, Maryland” to Baltimore');
+  await expectUndo(studio, 'Match “Baltimore, Maryland” to Baltimore city');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))

@@ -98,11 +98,7 @@ describe('assistant tools', () => {
     const agentTools = assistantTools();
     const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
     expect(held.map((tool) => tool.operation).sort()).toEqual([
-      'map.assignRegion',
-      'map.ignorePlace',
       'map.setColorScale',
-      'map.setGeography',
-      'map.setMatchColumns',
       'map.setSymbols',
     ]);
     expect(editorAssistantTools()).toEqual(

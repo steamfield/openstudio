@@ -30,8 +30,11 @@ const LEADING_ZEROS = /^0+(?=\d)/;
 /** Indexes built so far, per features object and then per object key and id field. */
 const memo = new WeakMap<object, Map<string, FeatureIndex>>();
 
-/** A name as compared: no diacritics or punctuation, lowercase, single spaces, trimmed. */
-function nameKey(text: string): string {
+/**
+ * A name as the index compares it: no diacritics or punctuation, lowercase, single spaces,
+ * trimmed.
+ */
+export function nameKey(text: string): string {
   return text
     .normalize('NFKD')
     .replace(COMBINING_MARKS, '')
@@ -130,11 +133,70 @@ function parentTermsOf(properties: Properties): string[] {
 
 /** True when one of a feature's parent terms equals `parent` by name or by code. */
 function parentMatches(terms: readonly string[], parent: string): boolean {
-  const name = nameKey(parent);
-  const code = codeKey(parent);
+  return keyedParentMatches(terms.map(parentKeys), parentKeys(parent));
+}
+
+/** A parent term as both comparisons read it, worked out once per feature. */
+interface ParentKeys {
+  name: string;
+  code: string;
+}
+
+function parentKeys(term: string): ParentKeys {
+  return { name: nameKey(term), code: codeKey(term) };
+}
+
+/** {@link parentMatches} over terms already keyed. */
+function keyedParentMatches(terms: readonly ParentKeys[], { name, code }: ParentKeys): boolean {
   return terms.some(
-    (term) => (name !== '' && nameKey(term) === name) || (code !== '' && codeKey(term) === code),
+    (term) => (name !== '' && term.name === name) || (code !== '' && term.code === code),
   );
+}
+
+/**
+ * The name an author reads for a feature: its display name where its plain name could be two
+ * regions ("Baltimore County", "Baltimore city"), else its name, else its id.
+ */
+function shownName(id: string, properties: Properties): string {
+  return textOf(properties.displayName) ?? textOf(properties.name) ?? id;
+}
+
+/** One feature's compared names and the terms its parent answers to. */
+interface NamedRecord {
+  id: string;
+  names: string[];
+  parents: ParentKeys[];
+}
+
+/**
+ * `FeatureIndex.named`, keeping each parent's list once built: a report asks for the same state
+ * for every county row in it.
+ */
+function namedLookup(records: readonly NamedRecord[]): FeatureIndex['named'] {
+  const lists = new Map<string, { id: string; names: readonly string[] }[]>();
+  return (parent) => {
+    const wanted = parent === undefined ? undefined : parentKeys(parent);
+    const key = wanted === undefined ? '' : `${wanted.name}\u0000${wanted.code}`;
+    const built = lists.get(key);
+    if (built) return built;
+    const list = records
+      .filter(({ parents }) => wanted === undefined || keyedParentMatches(parents, wanted))
+      .map(({ id, names }) => ({ id, names }));
+    lists.set(key, list);
+    return list;
+  };
+}
+
+/** A feature's compared names, its codes as written, and its parent terms keyed. */
+function namedRecord(record: FeatureRecord, idField: string): NamedRecord & { codes: string[] } {
+  const { name, aliases } = record.properties;
+  const texts = [textOf(name), ...textsOf(aliases)].map((text) => nameKey(text ?? ''));
+  return {
+    id: record.id,
+    names: [...new Set(texts.filter((key) => key !== ''))],
+    codes: [...new Set(codesOf(record, idField))],
+    parents: parentTermsOf(record.properties).map(parentKeys),
+  };
 }
 
 function buildIndex(geo: Geo): FeatureIndex {
@@ -142,14 +204,14 @@ function buildIndex(geo: Geo): FeatureIndex {
   const idField = geo.idField ?? DEFAULT_ID_FIELD;
   const names = new Map<string, number[]>();
   const codes = new Map<string, number[]>();
-  records.forEach((record, position) => {
-    const { name, aliases } = record.properties;
-    for (const text of [textOf(name), ...textsOf(aliases)])
-      if (text !== undefined) addTerm(names, nameKey(text), position);
-    for (const code of codesOf(record, idField)) addTerm(codes, codeKey(code), position);
+  const named = records.map((record) => namedRecord(record, idField));
+  named.forEach((entry, position) => {
+    for (const key of entry.names) addTerm(names, key, position);
+    for (const code of entry.codes) addTerm(codes, codeKey(code), position);
   });
+  const codesById = new Map(named.map(({ id, codes: written }) => [id, written]));
   return {
-    features: records.map(({ id, properties }) => ({ id, name: textOf(properties.name) ?? id })),
+    features: records.map(({ id, properties }) => ({ id, name: shownName(id, properties) })),
     lookup(place, parent) {
       const found = new Set([
         ...(names.get(nameKey(place)) ?? []),
@@ -165,6 +227,8 @@ function buildIndex(geo: Geo): FeatureIndex {
         )
         .map(({ id }) => id);
     },
+    named: namedLookup(named),
+    codes: (id) => codesById.get(id) ?? [],
   };
 }
 

@@ -67,5 +67,6 @@ function regionPropertiesFrom(row: RegionProperties): RegionProperties {
   };
   if (row.parent !== undefined) properties.parent = row.parent;
   if (row.parentTerms !== undefined) properties.parentTerms = [...row.parentTerms];
+  if (row.displayName !== undefined) properties.displayName = row.displayName;
   return properties;
 }

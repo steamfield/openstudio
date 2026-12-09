@@ -22,6 +22,8 @@ const SECTION_TITLES: Partial<Record<ChangeSection, string>> = {
   table: 'Table columns & reading',
   'table-columns': 'Columns',
   map: 'Map data & appearance',
+  geography: 'Geography',
+  match: 'Match',
   theme: 'Theme',
   appearance: 'Appearance',
   output: 'Output',

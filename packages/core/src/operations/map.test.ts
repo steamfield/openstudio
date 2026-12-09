@@ -330,6 +330,40 @@ describe('map.assignRegion', () => {
   });
 });
 
+describe('map.assignRegion with display names', () => {
+  /** `US_COUNTIES` with Census display names, as `enrich` writes them for the bundled counties. */
+  function countiesWithDisplayNames(): typeof US_COUNTIES {
+    const set = structuredClone(US_COUNTIES);
+    const features = set.geo.features as {
+      objects: { counties: { geometries: { id: string; properties: { displayName?: string } }[] } };
+    };
+    for (const geometry of features.objects.counties.geometries)
+      geometry.properties.displayName = `${geometry.id === '13303' ? 'Georgia' : 'Oregon'} test county`;
+    return set;
+  }
+
+  it('names the region by its display name in the undo label', () => {
+    const set = countiesWithDisplayNames();
+    const project = choroplethProject({
+      set,
+      rows: [{ County: 'Washington County', State: 'Somewhere', Rate: 1 }],
+      match: { columns: ['County', 'State'] },
+    });
+
+    const result = run(
+      project,
+      'map.assignRegion',
+      { place: 'Washington County, Somewhere', featureId: '13303' },
+      (id) => (id === set.id ? set : undefined),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      label: 'Match “Washington County, Somewhere” to Georgia test county',
+    });
+  });
+});
+
 describe('map.ignorePlace', () => {
   it('leaves one place off the map and names it in the label', () => {
     const before = choroplethProject();
