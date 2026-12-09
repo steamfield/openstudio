@@ -44,7 +44,7 @@ test('list_operations offers the map tooltip and keys with their descriptions an
   try {
     const listed = JSON.parse(
       textOf(await client.callTool({ name: 'list_operations', arguments: { area: 'map' } })),
-    ) as { name: string; description: string; inputSchema: unknown }[];
+    ) as { name: string; description?: string; inputSchema: unknown }[];
     const readers = listed.filter(({ name }) => ['map.setTooltip', 'map.setKeys'].includes(name));
     expect(readers).toEqual(
       (['map.setTooltip', 'map.setKeys'] as const).map((name) => ({

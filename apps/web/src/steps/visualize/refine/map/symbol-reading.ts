@@ -1,0 +1,108 @@
+/**
+ * What Refine's Symbols section reads from a symbol map's spec on every render: where the symbols
+ * stand, which columns place, size and color them, the radius range, shape and opacity, and the
+ * columns each select offers. Pure, so Undo, Redo and outside changes always show as they are.
+ */
+import type { GeoMapPointShape, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { symbolColumns } from '@openstudio/core/chart-types/symbol-map';
+import { pointsOnRegions } from '@openstudio/core/geography/predicates';
+import { SYMBOL_SHAPES } from '@openstudio/core/operations/map-symbols-input';
+import type { SelectOption } from '../../../../ui';
+import { fieldOptions } from '../../../field-options';
+import { type PaletteOption, paletteOptions } from './color-options';
+
+/** The radius range OpenChart draws sized symbols with when the map sets none, in px. */
+export const DEFAULT_RADIUS: readonly [number, number] = [3, 20];
+/** The fill opacity OpenChart draws symbols with when the map sets none. */
+const DEFAULT_OPACITY = 0.85;
+
+/** The symbol settings as the section shows them. */
+export interface SymbolReading {
+  place: 'coordinates' | 'regions';
+  latitude: string | undefined;
+  longitude: string | undefined;
+  /** The column that sizes the symbols, or undefined for one size. */
+  sizeField: string | undefined;
+  radius: readonly [number, number];
+  /** The column that colors the symbols, or undefined for one color. */
+  colorField: string | undefined;
+  /** True when the color column is read as numbers, so a palette applies. */
+  colorNumeric: boolean;
+  /** The palette the color column is drawn in, or undefined for the theme's. */
+  palette: string | undefined;
+  shape: GeoMapPointShape;
+  /** Fill opacity as a whole percent, 5 to 100. */
+  opacityPercent: number;
+}
+
+/** The shapes the Shape select lists, in core's order, named for people. */
+export const SHAPE_OPTIONS: readonly SelectOption<GeoMapPointShape>[] = SYMBOL_SHAPES.map(
+  (shape) => ({ value: shape, label: shape[0]?.toUpperCase() + shape.slice(1) }),
+);
+
+/** The field a channel names, when it is one. */
+function fieldOf(channel: unknown): string | undefined {
+  return typeof channel === 'object' && channel !== null && 'field' in channel
+    ? String(channel.field)
+    : undefined;
+}
+
+/** The two numbers of an authored radius range, or the default when the map sets none. */
+function radiusOf(range: unknown): readonly [number, number] {
+  if (!Array.isArray(range) || range.length !== 2) return DEFAULT_RADIUS;
+  const [min, max] = range;
+  return typeof min === 'number' && typeof max === 'number' ? [min, max] : DEFAULT_RADIUS;
+}
+
+/** The symbol settings of `map`, which must have a points layer to read anything but defaults. */
+export function readSymbols(map: GeoMapSpec): SymbolReading {
+  const points = map.points;
+  const colorField = fieldOf(points?.color);
+  const shape = typeof points?.shape === 'string' ? points.shape : 'circle';
+  return {
+    place: pointsOnRegions(map) ? 'regions' : 'coordinates',
+    latitude: fieldOf(points?.latitude),
+    longitude: fieldOf(points?.longitude),
+    sizeField: fieldOf(points?.size),
+    radius: radiusOf(points?.size?.scale?.range),
+    colorField,
+    colorNumeric: points?.color?.type === 'quantitative',
+    palette: points?.color?.scale?.scheme,
+    shape,
+    opacityPercent: Math.round((points?.opacity ?? DEFAULT_OPACITY) * 100),
+  };
+}
+
+/**
+ * The columns Size by lists: the number columns but the two that place the symbols, and the
+ * current size column even when it is now read as text, so the select still shows what it names.
+ */
+export function sizeOptions(map: GeoMapSpec, reading: SymbolReading) {
+  const placing = [reading.latitude, reading.longitude];
+  const names = symbolColumns(map)
+    .filter(
+      ({ field, numeric }) => (numeric && !placing.includes(field)) || field === reading.sizeField,
+    )
+    .map(({ field }) => field);
+  return fieldOptions(map.data, map.fields, names);
+}
+
+/** The columns Color by lists: every column the symbols can read but the two that place them. */
+export function colorOptions(map: GeoMapSpec, reading: SymbolReading) {
+  const placing = [reading.latitude, reading.longitude];
+  const names = symbolColumns(map)
+    .map(({ field }) => field)
+    .filter((field) => !placing.includes(field));
+  return fieldOptions(map.data, map.fields, names);
+}
+
+/** The palettes a number color column can take, read against the points' own scheme. */
+export function symbolPaletteOptions(map: GeoMapSpec): PaletteOption[] {
+  return paletteOptions({ ...map, encoding: { ...map.encoding, color: map.points?.color } });
+}
+
+/** The section head's summary, as the board writes it. */
+export function symbolsSummary(reading: SymbolReading, placed: boolean): string {
+  if (!placed) return 'Not placed';
+  return reading.place === 'regions' ? 'At region centers' : 'By coordinates';
+}

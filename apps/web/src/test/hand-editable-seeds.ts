@@ -13,6 +13,11 @@ import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { rates, ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import {
+  CITY_DETAILS,
+  pastedTable,
+  symbolMapOf,
+} from '@openstudio/core/test/fixtures/symbol-map-tables';
 
 const seedTypes: Partial<
   Record<
@@ -63,7 +68,8 @@ function mapSeed(): StudioProject {
  * `map.setGeography`, states matched by their code for `map.setMatchColumns`, an unmatched
  * "Washington DC" for `map.assignRegion`, a matched Puerto Rico for `map.ignorePlace`, and
  * states on a diverging palette drawn continuous for `map.setColorScale`, so its steps and
- * midpoint both change what the Color section shows.
+ * midpoint both change what the Color section shows, and a plain states map for `map.setTooltip`
+ * and `map.setKeys`, whose default tooltip and shown legend both change.
  */
 /** The color scale a seed's map starts from, as a saved file holds it. */
 type ColorScaleSeed = NonNullable<NonNullable<GeoMapSpec['encoding']['color']>['scale']>;
@@ -105,6 +111,22 @@ const CHOROPLETH_SEEDS: Partial<
     rows: [
       { State: 'Texas', Rate: 4.2 },
       { State: 'Puerto Rico', Rate: 6.1 },
+    ],
+  },
+  'map.setTooltip': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+    ],
+  },
+  'map.setKeys': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
     ],
   },
   'map.setColorScale': {
@@ -252,7 +274,9 @@ export function seed(operation: OperationName): StudioProject {
       project = dataSeed(operation);
       break;
     case 'map':
-      project = choroplethSeed(operation) ?? mapSeed();
+      // A symbol map placed by coordinates, whose State column lets `{ place: 'regions' }` match.
+      if (operation === 'map.setSymbols') project = symbolMapOf(pastedTable(CITY_DETAILS));
+      else project = choroplethSeed(operation) ?? mapSeed();
       break;
     case 'table':
     case 'tableColumn':

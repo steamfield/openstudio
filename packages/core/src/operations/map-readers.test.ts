@@ -39,7 +39,12 @@ function edit(project: StudioProject, name: string, input: unknown, label: strin
 }
 
 /** The refusal sentence for a call that must not apply, asserting the kind of refusal. */
-function refusal(project: StudioProject, name: string, input: unknown, reason: 'input' | 'refused') {
+function refusal(
+  project: StudioProject,
+  name: string,
+  input: unknown,
+  reason: 'input' | 'refused',
+) {
   const result = run(project, name as 'map.setTooltip', input);
   if (result.ok) throw new Error(`${name} applied.`);
   expect(result.reason).toBe(reason);

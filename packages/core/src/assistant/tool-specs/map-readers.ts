@@ -10,13 +10,17 @@ export const mapReaderToolSpecs: ToolSpecs = {
       type: 'object',
       additionalProperties: false,
       properties: {
-        fields: { type: 'array', items: { type: 'string' }, uniqueItems: true },
+        fields: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'The columns in tooltip order, each named once.',
+        },
       },
       required: ['fields'],
     },
     examples: {
       accepted: [{ fields: ['State', 'Rate'] }, { fields: [] }],
-      rejected: [{}, { fields: 'State' }, { fields: [3] }, { fields: ['State', 'State'] }],
+      rejected: [{}, { fields: 'State' }, { fields: [3] }],
     },
   },
   'map.setKeys': {

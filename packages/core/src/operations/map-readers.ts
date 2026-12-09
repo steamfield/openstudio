@@ -116,8 +116,7 @@ function tooltipFor(map: GeoMapSpec, fields: readonly string[]): EncodingChannel
   const available = mapTooltipColumns(map);
   return fields.map((field) => {
     if (field === REGION_KEY_FIELD) throw new OperationRefusedError(REGION_ID_TOOLTIP);
-    if (!available.includes(field))
-      throw new OperationRefusedError(noSuchColumn(field, available));
+    if (!available.includes(field)) throw new OperationRefusedError(noSuchColumn(field, available));
     return fieldChannel(map, field);
   });
 }

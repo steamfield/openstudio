@@ -108,6 +108,8 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'map.ignorePlace': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.setColorScale': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.setSymbols': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setTooltip': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setKeys': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'tableColumn.setAlign': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'tableColumn.setWidth': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'table.setSort': { route: { name: 'visualize', tab: 'refine' }, section: 'table' },
@@ -153,6 +155,9 @@ describe('assistant operation destinations', () => {
       'map.setMeasure',
       'map.setPalette',
       'map.setColorScale',
+      'map.setTooltip',
+      'map.setKeys',
+      'map.setZoom',
     ] as const;
     const refine = { name: 'visualize', tab: 'refine' } as const;
     expect(operations.map((name) => changeSection(name, choroplethProject().spec))).toEqual([
@@ -163,6 +168,9 @@ describe('assistant operation destinations', () => {
       { route: refine, section: 'color' },
       { route: refine, section: 'color' },
       { route: refine, section: 'color' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
     ]);
   });
   it('lands each map operation on a symbol map placed on regions on the section that holds its control', () => {
@@ -172,6 +180,9 @@ describe('assistant operation destinations', () => {
       'map.assignRegion',
       'map.ignorePlace',
       'map.setSymbols',
+      'map.setTooltip',
+      'map.setKeys',
+      'map.setZoom',
     ] as const;
     const spec = symbolMapOf(pastedTable(STATE_VISITS)).spec;
     const refine = { name: 'visualize', tab: 'refine' } as const;
@@ -181,6 +192,9 @@ describe('assistant operation destinations', () => {
       { route: refine, section: 'match' },
       { route: refine, section: 'match' },
       { route: refine, section: 'symbols' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
     ]);
   });
   it('keeps a legacy map, keyed on its own ids, on its one map section', () => {

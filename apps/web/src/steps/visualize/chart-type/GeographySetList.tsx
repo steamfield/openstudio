@@ -1,7 +1,8 @@
 /**
  * The geography picker's list of sets: a single-choice listbox, narrowed by the search text, where
  * each row shows the set's name, how many rows it matches, a check when selected, and a second
- * line naming what the set's names are and where its boundaries come from.
+ * line naming what the set's names are and where its boundaries come from. For symbols placed by
+ * coordinates the count is how many rows fall inside the set.
  */
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import type { JSX } from 'react';
@@ -20,6 +21,8 @@ export interface GeographySetListProps {
   pending: BundledGeographyId | undefined;
   /** Matched rows per set, or undefined when there is no place column to count from. */
   counts: Partial<Record<BundledGeographyId, number>> | undefined;
+  /** What `counts` counts: rows whose place matched (the default) or rows inside the set. */
+  counting?: 'matched' | 'inside';
   /** How many rows the table has, for "3 of 5 match". */
   rows: number;
   onSelect: (id: BundledGeographyId) => void;
@@ -41,9 +44,12 @@ const ROW_CLASSES =
   'data-hovered:bg-panel data-hovered:text-ink data-selected:bg-panel data-selected:text-ink ' +
   'data-focus-visible:focus-ring-inset';
 
-/** A set's match count as its row shows it. */
-const countLine = (matched: number, rows: number) =>
-  matched === 0 ? 'None match' : `${matched} of ${rows} match`;
+/** A set's count as its row shows it: "3 of 5 match", or "All 30 rows inside". */
+function countLine(counted: number, rows: number, counting: 'matched' | 'inside'): string {
+  if (counting === 'matched') return counted === 0 ? 'None match' : `${counted} of ${rows} match`;
+  if (counted === 0) return 'No rows inside';
+  return counted === rows ? `All ${rows} rows inside` : `${counted} of ${rows} rows inside`;
+}
 
 /** The bundled sets as a single-choice list named "Geographies", narrowed by the search text. */
 export function GeographySetList({
@@ -52,6 +58,7 @@ export function GeographySetList({
   selected,
   pending,
   counts,
+  counting = 'matched',
   rows,
   onSelect,
 }: GeographySetListProps): JSX.Element {
@@ -85,7 +92,7 @@ export function GeographySetList({
                     {pending === set.id ? (
                       <Working label="Loading" live={false} />
                     ) : (
-                      matched !== undefined && countLine(matched, rows)
+                      matched !== undefined && countLine(matched, rows, counting)
                     )}
                   </span>
                   <span className="flex w-icon justify-end">

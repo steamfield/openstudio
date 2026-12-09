@@ -4,6 +4,8 @@
  * reads, shows the data checks for the selected set, and applies the choice through the caller.
  * Ranking and the checks' rules live in `geography-ranking.ts`, the columns per set in
  * `use-place-choice.ts`, the list in `GeographySetList` and the column fields in `PlaceFields`.
+ * For a symbol map whose table has latitude and longitude columns, the list counts the rows inside
+ * each set instead (`coordinate-fit.ts`), and no place columns are read, shown or sent.
  */
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { mapDataChecks } from '@openstudio/core/geography/data-checks';
@@ -16,9 +18,11 @@ import { Input, SearchField } from 'react-aria-components';
 import type { BoundaryRun } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Dialog, Notice, Working } from '../../../ui';
+import { coordinateFit, tableCoordinates } from './coordinate-fit';
 import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
 import { NO_PLACE_CODES, pickerChecks, rankSets } from './geography-ranking';
+import { CoordinatesIntro, CountedColumns } from './PickerIntro';
 import { PlaceFields } from './PlaceFields';
 import { UploadBoundariesRow } from './UploadBoundariesRow';
 import { UploadedSetRow } from './UploadedSetRow';
@@ -77,20 +81,6 @@ const SEARCH_CLASSES =
   'placeholder:text-muted transition-chrome data-hovered:border-line-strong ' +
   'data-focus-visible:focus-ring [&::-webkit-search-cancel-button]:hidden';
 
-/** "your State column" or "your County and State columns", the names set strong. */
-function CountedColumns({ columns }: { columns: readonly string[] }): JSX.Element {
-  const [first, second] = columns;
-  const strong = (column: string | undefined) => (
-    <strong className="font-semibold text-ink">{column}</strong>
-  );
-  return (
-    <p>
-      Counts are places matched from your {strong(first)}
-      {second === undefined ? ' column.' : <> and {strong(second)} columns.</>}
-    </p>
-  );
-}
-
 /**
  * The geography picker dialog, named for its map type ("Choose a geography for the map", "Choose a
  * map for the symbols"). It mounts only while open, so each opening starts from the ranking, and
@@ -129,6 +119,21 @@ function PickerDialog({
     () => sets && rankSets(input.data, columns, sets),
     [input, columns, sets],
   );
+  const coordinates = useMemo(
+    () => (type === 'symbolMap' ? tableCoordinates(fields) : undefined),
+    [type, fields],
+  );
+  const fit = useMemo(
+    () =>
+      coordinates &&
+      sets &&
+      coordinateFit(
+        input.data,
+        coordinates,
+        sets.map(({ id }) => id),
+      ),
+    [coordinates, sets, input],
+  );
   const places = usePlaceChoice({
     rows: input.data,
     sets,
@@ -136,9 +141,11 @@ function PickerDialog({
     current,
     seed: current === undefined ? undefined : project.geography?.match,
   });
-  const selected = picked ?? current ?? ranking?.best ?? (sets ? 'world-countries' : undefined);
+  const best = fit ? fit.best : ranking?.best;
+  const selected = picked ?? current ?? best ?? (sets ? 'world-countries' : undefined);
   const chosen = sets?.find(({ id }) => id === selected);
-  const chosenMatch = chosen && places.matchOf(chosen.id);
+  // Symbols placed by coordinates match no places, so the checks read no match.
+  const chosenMatch = chosen && !fit ? places.matchOf(chosen.id) : undefined;
   const issues = useMemo(() => {
     if (!chosen || !sets) return [];
     return mapDataChecks({
@@ -154,9 +161,10 @@ function PickerDialog({
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
   const askingColumns = checks?.shown.some(({ code }) => code === 'no-place-column') ?? false;
-  const countedColumns = chosen && !noPlace ? places.columnsOf(chosen.id) : [];
+  const countedColumns = chosen && !noPlace && !fit ? places.columnsOf(chosen.id) : [];
   const choose = async (id: BundledGeographyId) => {
-    const columnsToSend = places.toSend(id);
+    // Coordinates place the symbols, so the choose sends no place columns beside it.
+    const columnsToSend = fit ? undefined : places.toSend(id);
     if (id === current && columnsToSend === undefined) return onClose();
     const controller = new AbortController();
     press.current = controller;
@@ -206,6 +214,7 @@ function PickerDialog({
         </>
       }
     >
+      {fit && <CoordinatesIntro coordinates={fit.coordinates} />}
       {countedColumns.length > 0 && <CountedColumns columns={countedColumns} />}
       {!sets && !listFailed && <Working label="Matching your places" />}
       {listFailed && (
@@ -228,7 +237,7 @@ function PickerDialog({
           }}
         />
       ))}
-      {chosen && (askingColumns || places.fieldsShown(chosen.id)) && placeFields}
+      {chosen && !fit && (askingColumns || places.fieldsShown(chosen.id)) && placeFields}
       <UploadedSetRow project={project} />
       <SearchField aria-label="Search geographies" value={query} onChange={setQuery}>
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
@@ -238,7 +247,8 @@ function PickerDialog({
         query={query}
         selected={selected}
         pending={pending}
-        counts={noPlace ? undefined : places.counts}
+        counts={fit ? fit.inside : noPlace ? undefined : places.counts}
+        counting={fit ? 'inside' : 'matched'}
         rows={input.data.length}
         onSelect={select}
       />
