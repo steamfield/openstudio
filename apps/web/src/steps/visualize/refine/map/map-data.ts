@@ -12,6 +12,7 @@ import {
 } from '@openstudio/core/geography/data-checks';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { matchRegions } from '@openstudio/core/geography/match';
+import { regionKeyMatch } from '@openstudio/core/geography/predicates';
 import type { LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
@@ -57,7 +58,8 @@ export function mapDataOf(
 ): MapDataReading {
   const map = mapOf(project.spec);
   if (!map) return { report: undefined, issues: [] };
-  const match = project.geography?.match;
+  // A symbol map placed by coordinates keeps its match for a return to regions, unused till then.
+  const match = regionKeyMatch(project);
   const index = geography ? featureIndex(geography.geo) : undefined;
   const issues = mapDataChecks({
     rows: map.data,

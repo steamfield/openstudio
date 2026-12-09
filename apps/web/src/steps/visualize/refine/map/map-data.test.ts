@@ -6,6 +6,13 @@ import {
   STATE_ROWS,
   US_STATES,
 } from '@openstudio/core/test/fixtures/map-geographies';
+import {
+  applied,
+  CITY_DETAILS,
+  pastedTable,
+  run,
+  symbolMapOf,
+} from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { describe, expect, it } from 'vitest';
 import { mapDataOf } from './map-data';
 
@@ -87,6 +94,30 @@ describe('mapDataOf', () => {
     expect(mapDataOf(oneColumn, undefined).issues.map(({ code }) => code)).toEqual([
       'too-few-columns',
     ]);
+  });
+
+  it('drops the match report and place checks once symbols move to coordinates, match kept', () => {
+    // Hawaii is not in the loaded set, so on regions one place matches nothing.
+    const honolulu = {
+      ...CITY_DETAILS[0],
+      City: 'Honolulu',
+      State: 'Hawaii',
+      Lat: 21.31,
+      Lon: -157.86,
+    };
+    const table = pastedTable([...CITY_DETAILS, honolulu]);
+    const regionMap = applied(
+      run(symbolMapOf(table), 'map.setSymbols', { place: 'regions' }),
+    ).project;
+    const onRegions = mapDataOf(regionMap, US_STATES);
+    expect(onRegions.report?.unmatched).toEqual([{ place: 'Hawaii', rows: 1 }]);
+    expect(onRegions.issues.map(({ code }) => code)).toEqual(['partly-matched']);
+
+    const coordinateMap = applied(
+      run(regionMap, 'map.setSymbols', { place: 'coordinates' }),
+    ).project;
+    expect(coordinateMap.geography?.match).toEqual(regionMap.geography?.match);
+    expect(mapDataOf(coordinateMap, US_STATES)).toEqual({ report: undefined, issues: [] });
   });
 
   it('has neither a report nor issues for a chart that is not a map', () => {

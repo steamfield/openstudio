@@ -88,11 +88,21 @@ describe('regions the projection leaves out', () => {
 
   it('keeps the warning when a state the projection draws fails to project too', () => {
     const { map, warnings } = compiledStates();
+    // The engine's real drop of the five territories, with one more: six is more than the set
+    // leaves out on purpose.
     const withTexas = warnings.map((warning) =>
       warning.code === 'NULL_PROJECTION'
-        ? { ...warning, context: { features: ['Puerto Rico', 'Texas'] } }
+        ? { ...warning, context: { features: [...(warning.context?.features as []), 'Texas'] } }
         : warning,
     );
+    expect(withTexas.find(({ code }) => code === 'NULL_PROJECTION')?.context?.features).toEqual([
+      'American Samoa',
+      'Guam',
+      'Commonwealth of the Northern Mariana Islands',
+      'Puerto Rico',
+      'United States Virgin Islands',
+      'Texas',
+    ]);
     const geography = { source: { kind: 'bundled', id: 'us-states' } } as const;
     expect(shownMapWarnings(map, withTexas, geography)).toEqual([
       withTexas.find(({ code }) => code === 'NULL_PROJECTION')?.message,
