@@ -146,7 +146,7 @@ test('The radius commits on Enter and blur, and a reversed range shows core’s 
 
   await typeNumber(studio, 'Smallest radius', '30');
   const refusal = inspector(studio).getByText(
-    '“radius” must be [min, max] in px, each from 1 to 60 with min below max; received [30,24].',
+    'The smallest radius must be below the largest. Both are 1 to 60 px.',
     { exact: true },
   );
   await expect.element(refusal).toBeVisible();

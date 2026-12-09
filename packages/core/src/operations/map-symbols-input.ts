@@ -75,17 +75,29 @@ function received(value: unknown): string {
   return text.length > ECHOED_LENGTH ? `${text.slice(0, ECHOED_LENGTH)}…` : text;
 }
 
-/** @throws {OperationInputError} Naming “radius”, its range and the value received. */
+/**
+ * Why a radius range of two numbers cannot be used, in the author's words: the one sentence the
+ * Symbols section and an agent's call both show.
+ */
+export const RADIUS_RANGE = `The smallest radius must be below the largest. Both are ${MIN_RADIUS} to ${MAX_RADIUS} px.`;
+
+/**
+ * @throws {OperationInputError} With {@link RADIUS_RANGE} for two numbers out of order or out of
+ * range, else naming “radius” and the value received.
+ */
 function readRadius(input: unknown): [number, number] {
   const value = isPlainObject(input) ? input.radius : undefined;
   const pair = Array.isArray(value) && value.length === 2 ? value : [];
   const [min, max] = pair;
-  const inRange = (size: unknown): size is number =>
-    typeof size === 'number' && size >= MIN_RADIUS && size <= MAX_RADIUS;
+  const isNumber = (size: unknown): size is number =>
+    typeof size === 'number' && Number.isFinite(size);
+  if (!isNumber(min) || !isNumber(max))
+    throw new OperationInputError(
+      `“radius” must be [min, max]: two numbers in px; received ${received(value)}.`,
+    );
+  const inRange = (size: number) => size >= MIN_RADIUS && size <= MAX_RADIUS;
   if (inRange(min) && inRange(max) && min < max) return [min, max];
-  throw new OperationInputError(
-    `“radius” must be [min, max] in px, each from ${MIN_RADIUS} to ${MAX_RADIUS} with min below max; received ${received(value)}.`,
-  );
+  throw new OperationInputError(RADIUS_RANGE);
 }
 
 /** @throws {OperationInputError} Naming “opacity”, its range and the value received. */

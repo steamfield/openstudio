@@ -588,11 +588,11 @@ describe('map.setSymbols', () => {
       ['a maximum past 60', [3, 61]],
       ['a minimum that is not below the maximum', [20, 20]],
       ['a minimum above the maximum', [20, 3]],
-    ])('refuses %s, naming radius', (_name, radius) => {
+    ])('refuses %s with the author’s sentence', (_name, radius) => {
       expect(run(coordinateMap(), 'map.setSymbols', { radius })).toMatchObject({
         ok: false,
         reason: 'input',
-        message: expect.stringContaining('“radius”'),
+        message: 'The smallest radius must be below the largest. Both are 1 to 60 px.',
       });
     });
 
