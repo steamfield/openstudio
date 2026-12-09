@@ -2,14 +2,15 @@
  * The Color section's controls for a numeric measure: Scale (Continuous or Steps), how the steps
  * split and how many there are, the midpoint of a diverging palette with its check, the histogram
  * of values with the breaks the map draws, and a custom scale's break fields. Every value shown is
- * read from the spec's scale on each render.
+ * read from the spec's scale on each render; when OpenChart draws another number of steps, only the
+ * caption says so, with Cut exact ranges for an older map's rounded equal ranges.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
 import { paletteName } from '@openstudio/core/refine/palettes';
 import { type JSX, useMemo } from 'react';
-import { Field, NumberField, Segmented } from '../../../../ui';
+import { Button, Field, NumberField, Segmented } from '../../../../ui';
 import { BreakFields } from './BreakFields';
 import { isDiverging, schemeOf } from './color-options';
 import { DataCheckNotice } from './DataCheckNotice';
@@ -33,10 +34,10 @@ import type { ColorEdits } from './use-color-edits';
 /** Props for {@link ScaleControls}. */
 export interface ScaleControlsProps {
   map: GeoMapSpec;
-  /** The scale as the map draws it (`useScaleReading`), which every control shows. */
+  /** The scale as the spec writes it (`useScaleReading`), which every control shows. */
   model: ColorScaleModel;
-  /** The step count the spec asks for, when it is not the count drawn. */
-  asked?: number;
+  /** The step count OpenChart draws, when it is not the count asked for; the caption states it. */
+  drawnSteps?: number;
   /** The measure's values in the rows the map draws. */
   values: readonly number[];
   /** The breaks OpenChart draws, ascending; none for a continuous scale. */
@@ -124,9 +125,11 @@ function MidpointField({ map, model, values, issues, edits }: ScaleControlsProps
 
 /** The scale controls, histogram and break fields for a numeric measure. */
 export function ScaleControls(props: ScaleControlsProps): JSX.Element {
-  const { model, asked, values, breaks, edits } = props;
+  const { model, drawnSteps, values, breaks, edits } = props;
   const bins = useMemo(() => histogramBins(values), [values]);
   const custom = model.mode === 'stepped' && model.method === 'custom' ? model : undefined;
+  // Applying the same equal ranges again writes them as exact breaks, which OpenChart draws in full.
+  const rounded = model.mode === 'stepped' && model.method === 'equal' && drawnSteps !== undefined;
   return (
     <>
       <Field label="Scale">
@@ -144,8 +147,13 @@ export function ScaleControls(props: ScaleControlsProps): JSX.Element {
         bins={bins}
         breaks={breaks}
         midpoint={midpointOf(model)}
-        sentences={histogramSentences(values, model, breaks, asked)}
+        sentences={histogramSentences(values, model, breaks, drawnSteps)}
       />
+      {rounded && (
+        <div>
+          <Button onPress={() => edits.changeScale(model)}>Cut exact ranges</Button>
+        </div>
+      )}
       {custom && (
         <BreakFields
           applied={custom.breaks}

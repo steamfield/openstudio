@@ -92,15 +92,14 @@ function ColorBody({
   edits: ColorEdits;
 }) {
   const { navigate } = useEditor();
-  const { asked, drawn, values, breaks } = reading;
+  const { asked, drawnSteps, values, breaks } = reading;
   const field = map.encoding.color?.field ?? '';
-  if (asked && drawn && values.length > 0) {
-    const askedSteps = stepsOf(asked);
+  if (asked && values.length > 0) {
     return (
       <ScaleControls
         map={map}
-        model={drawn}
-        asked={askedSteps === stepsOf(drawn) ? undefined : askedSteps}
+        model={asked}
+        drawnSteps={drawnSteps === stepsOf(asked) ? undefined : drawnSteps}
         values={values}
         breaks={breaks}
         issues={issues}
@@ -122,15 +121,15 @@ function ColorBody({
 }
 
 /**
- * The head's summary: the scale as the map draws it, Categories for text, or No values when
+ * The head's summary: the scale as the author set it, Categories for text, or No values when
  * nothing is filled in.
  */
 function summaryOf(map: GeoMapSpec, reading: ScaleReading, edits: ColorEdits): string {
   const field = map.encoding.color?.field;
-  const empty = reading.drawn
+  const empty = reading.asked
     ? reading.values.length === 0
     : !field || distinctValues(map, field) === 0;
-  return empty ? 'No values' : scaleSummary(reading.drawn, edits.breakDraft !== undefined);
+  return empty ? 'No values' : scaleSummary(reading.asked, edits.breakDraft !== undefined);
 }
 
 /** The section for a map: its head's summary and every control, from one reading of the scale. */

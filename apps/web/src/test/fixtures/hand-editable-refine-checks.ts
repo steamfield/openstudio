@@ -40,7 +40,7 @@ export const refineChecks: Partial<Record<OperationName, Check[]>> = {
       scope: { role: 'radiogroup', name: 'Split by' },
       value: true,
     },
-    { role: 'textbox', name: 'Number of steps', value: '6' },
+    { role: 'textbox', name: 'Number of steps', value: '5' },
     { role: 'textbox', name: 'Midpoint', value: '0' },
   ],
   'map.setZoom': [{ role: 'checkbox', name: 'Allow reader zoom & pan', value: true }],

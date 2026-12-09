@@ -109,7 +109,9 @@ test('A map whose set fails unexpectedly opens saying it could not be drawn, wit
     .element(refine.getByRole('heading', { name: /^Match/ }))
     .toHaveTextContent('MatchNot loaded');
   await expect
-    .element(refine.getByText('The match report appears once the boundaries load.', { exact: true }))
+    .element(
+      refine.getByText('The match report appears once the boundaries load.', { exact: true }),
+    )
     .toBeVisible();
   expect(boundaryMessages(error)).toEqual([
     'Loading the World countries boundaries to open the map failed unexpectedly.',

@@ -498,7 +498,9 @@ test('A map whose set will not load says the report waits for it, leaving the se
   const refine = inspector(studio);
   const canvas = studio.getByRole('main', { name: 'Canvas', exact: true });
   await expect.element(canvas.getByText(WORLD_NOT_LOADED, { exact: true })).toBeVisible();
-  await expect.element(canvas.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await expect
+    .element(canvas.getByRole('button', { name: 'Try again', exact: true }))
+    .toBeVisible();
   await expect
     .element(refine.getByRole('heading', { name: /^Match/ }))
     .toHaveTextContent('MatchNot loaded');
