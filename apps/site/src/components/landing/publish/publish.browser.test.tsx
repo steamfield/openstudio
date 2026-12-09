@@ -71,6 +71,15 @@ function frame(label = MAIN) {
   };
 }
 
+/**
+ * Waits for the live chart's first draw. The first mount loads OpenChart's modules in
+ * real time, which the held clock does not move, while `playUntil` spends the
+ * player's 5 s settle budget in about ten paints.
+ */
+async function firstDraw(label = MAIN) {
+  await expect.element(frame(label).chart).toBeInTheDocument();
+}
+
 /** The width the live chart was laid out at, from its viewBox. */
 async function chartWidth(label = MAIN): Promise<number> {
   const viewBox = chartSvg(frame(label).chart.element()).getAttribute('viewBox') ?? '';
@@ -430,6 +439,7 @@ describe('the publish frame', () => {
     await expect.element(frame().readout).toHaveTextContent('Phone, 320 px wide');
     const shown = recordReadouts();
     const error = vi.spyOn(console, 'error');
+    await firstDraw();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     expect(error).not.toHaveBeenCalled();
     expect(shown).toEqual(['Phone, 320 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
@@ -455,6 +465,7 @@ describe('the publish frame', () => {
     );
     const { region, readout, edge } = frame();
     const error = vi.spyOn(console, 'error');
+    await firstDraw();
     await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
     await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
     if (from === 1280) await expect.element(edge).toBeVisible();
@@ -503,6 +514,7 @@ describe('the publish frame', () => {
       </div>,
     );
     const { region, edge, readout } = frame();
+    await firstDraw();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     await expect.element(edge).toBeVisible();
     const custom = edgeValues().now - 200;
@@ -534,6 +546,7 @@ describe('the publish frame', () => {
     );
     const { region, edge, readout } = frame();
     const error = vi.spyOn(console, 'error');
+    await firstDraw();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     await expect.element(edge).toBeVisible();
     await page.viewport(375, 812);
@@ -563,6 +576,7 @@ describe('the publish frame', () => {
     );
     const { region, edge, readout } = frame();
     const error = vi.spyOn(console, 'error');
+    await firstDraw();
     await playUntil(region.getByRole('button', { name: 'Replay demo' }));
     await expect.poll(() => widthState()).toEqual(PHONE_STATE);
     await page.viewport(1280, 900);
@@ -596,6 +610,7 @@ describe('the publish frame', () => {
     holdClock();
     await render(<Frame />);
     const { region, readout } = frame();
+    await firstDraw();
     await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
     (region.getByRole('radio', { name: 'Phone' }).element() as HTMLElement).focus();
     await userEvent.keyboard(' ');
@@ -632,6 +647,7 @@ describe('the publish frame', () => {
     holdClock();
     await render(<Frame />);
     const { region, readout } = frame();
+    await firstDraw();
     await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
     await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
     await expect.element(region.getByRole('button', { name: 'Pause demo' })).toBeVisible();
