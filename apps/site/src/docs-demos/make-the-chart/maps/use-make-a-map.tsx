@@ -1,8 +1,9 @@
 /**
  * The maps walkthrough's state, live map and handlers. The US states load when the island
  * hydrates; every way the island shows a state (a chapter's start or result, the end) waits for
- * them first, so the panel and the map it measures and shows are always the real ones. The map
- * draws through `mountVisualization`, as the editor and embeds draw it.
+ * them first, so the panel it measures and the map it shows are always the real ones. The map
+ * draws through `mountVisualization`, as the editor and embeds draw it, and not for the states the
+ * island only measures.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -82,6 +83,17 @@ function useStates(): { states: LoadedGeography | null; failed: boolean } {
   return { states, failed };
 }
 
+/**
+ * The spec the live chart draws: the one it mounted with until the island has measured its panel,
+ * then `spec`. To measure, the island shows chapter 1's start and every chapter's result once,
+ * unseen, and ends on the end state (`measured`); a map draw is the walkthrough's costliest work, so
+ * the chart skips the states nobody sees.
+ */
+function useChartSpec<T>(spec: T, measured: boolean): T {
+  const [mounted] = useState(spec);
+  return measured ? spec : mounted;
+}
+
 /** The picker's count for US states over `project`'s table, from a dry run of the choice. */
 function pickerCount(project: StudioProject, states: LoadedGeography | null): string | null {
   if (!states) return null;
@@ -102,6 +114,7 @@ export function useMakeAMap({
   const host = useRef<HTMLDivElement>(null);
   const { states, failed } = useStates();
   const [ui, setUi] = useState<MapsUi>(END_UI);
+  const [measured, setMeasured] = useState(false);
   const project = useDemoProject({
     start,
     end,
@@ -113,7 +126,10 @@ export function useMakeAMap({
     () => ({ ...specFor(project.project), animation: false }),
     [project.project],
   );
-  const live = useLiveChart(host, spec, { label: 'docs maps', waitForEntrance: false });
+  const live = useLiveChart(host, useChartSpec(spec, measured), {
+    label: 'docs maps',
+    waitForEntrance: false,
+  });
   const restore = (checkpoint: DemoCheckpoint) =>
     withStates(async () => {
       await project.applyCheckpoint(checkpoint);
@@ -123,6 +139,7 @@ export function useMakeAMap({
     withStates(() => {
       project.showEnd();
       setUi(END_UI);
+      setMeasured(true);
     });
   const player = useDemo(
     rootRef,
