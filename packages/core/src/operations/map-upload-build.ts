@@ -16,7 +16,7 @@ import { featureIndex } from '../geography/feature-index';
 import { matchRegions, suggestMatchColumns } from '../geography/match';
 import { keyedOnRegions } from '../geography/predicates';
 import type { GeographyMatch, GeographyRef, LoadedGeography } from '../geography/types';
-import { andList, counted } from '../geography/wording';
+import { andList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { withoutMatchedRegions } from './chart-type-map';
@@ -118,22 +118,34 @@ export function buildUploadedMap(
   return prepareProject({ ...built, geography }, built.recipe);
 }
 
-/** The hand matches of `match` whose region `geo` still has, and the names of the ones it lacks. */
+/** A hand match the new file cannot keep: the place as the author matched it, and its region. */
+interface DroppedMatch {
+  place: string;
+  region: string;
+}
+
+/** The hand matches of `match` whose region `geo` still has, and the ones whose region it lacks. */
 function keptHandMatches(match: GeographyMatch, before: GeoMapSpec, geo: UploadedGeo) {
   const ids = new Set(featureIndex(geo).features.map(({ id }) => id));
   const names = new Map(featureIndex(before.geo).features.map(({ id, name }) => [id, name]));
   const entries = Object.entries(match.assign ?? {});
   const assign = Object.fromEntries(entries.filter(([, id]) => ids.has(id)));
-  const dropped = [
-    ...new Set(entries.filter(([, id]) => !ids.has(id)).map(([, id]) => names.get(id) ?? id)),
-  ];
+  const dropped: DroppedMatch[] = entries
+    .filter(([, id]) => !ids.has(id))
+    .map(([place, id]) => ({ place, region: names.get(id) ?? id }));
   return { assign, dropped };
 }
 
-/** The sentence for hand matches dropped because their regions are not in the new file. */
-function droppedNotice(dropped: readonly string[]): string {
-  const one = dropped.length === 1;
-  return `${counted(dropped.length, 'hand match', 'hand matches')} ${one ? 'was' : 'were'} dropped because ${one ? 'its region is' : 'their regions are'} not in the new file: ${andList(dropped)}.`;
+/**
+ * The sentence for hand matches dropped because their regions are not in the new file `fileName`:
+ * the places the author matched, the regions, and that Undo brings them back.
+ */
+function droppedNotice(dropped: readonly DroppedMatch[], fileName: string): string {
+  const places = andList(dropped.map(({ place }) => place));
+  const regions = andList([...new Set(dropped.map(({ region }) => region))]);
+  if (dropped.length === 1)
+    return `${places} was matched to ${regions}, which is not in ${fileName}, so it is unmatched again. Undo brings it back.`;
+  return `${places} were matched to ${regions}, which are not in ${fileName}, so they are unmatched again. Undo brings them back.`;
 }
 
 /**
@@ -171,5 +183,6 @@ export function movedToUpload(
     ...(previous?.ignore?.length ? { ignore: previous.ignore } : {}),
   };
   const result = prepareProject({ ...moved, geography: { source, match } }, project.recipe);
-  return dropped.length ? { project: result, notice: droppedNotice(dropped) } : result;
+  const fileName = source.kind === 'embedded' && source.name ? source.name : 'the new file';
+  return dropped.length ? { project: result, notice: droppedNotice(dropped, fileName) } : result;
 }

@@ -275,7 +275,8 @@ describe('map.uploadGeography on a map already on uploaded shapes', () => {
     });
     expect(result).toMatchObject({
       label: 'Change the map to wards-2024',
-      notice: '1 hand match was dropped because its region is not in the new file: Harbor.',
+      notice:
+        'Harbour was matched to Harbor, which is not in wards-2024, so it is unmatched again. Undo brings it back.',
     });
     expect(result.project.geography).toEqual({
       source: { kind: 'embedded', name: 'wards-2024' },
