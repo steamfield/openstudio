@@ -45,6 +45,27 @@ function changeSet(
   return runOperationWithBoundaries(deps, call, { signal });
 }
 
+/** A word joined by a hyphen, such as "us-atlas", which the source line never breaks. */
+const HYPHENATED = /(\S+-\S+)/u;
+
+/** "Source: {source}", with each hyphenated word kept on one line. */
+function SourceLine({ source }: { source: string }): JSX.Element {
+  return (
+    <>
+      Source:{' '}
+      {source.split(HYPHENATED).map((part, i) =>
+        HYPHENATED.test(part) ? (
+          <span key={`${i}:${part}`} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 /** Props for {@link GeographySection}. */
 export interface GeographySectionProps {
   /** The map's project, for its `geography` reference and match. */
@@ -156,7 +177,10 @@ export function GeographySection({ project }: GeographySectionProps): JSX.Elemen
   const set = mapSetOf(project);
   return (
     <Section title="Geography" meta={set.name}>
-      <Field label="Map of" help={set.source === undefined ? undefined : `Source: ${set.source}`}>
+      <Field
+        label="Map of"
+        help={set.source === undefined ? undefined : <SourceLine source={set.source} />}
+      >
         <span className="type-body min-w-0 flex-1 truncate text-ink">{set.name}</span>
         {set.id !== undefined && <Button onPress={() => setPicking(true)}>Change</Button>}
       </Field>

@@ -12,15 +12,22 @@ export const FIRST_SHOWN = 3;
 export const PAGE = 50;
 
 /**
- * Every region of `geography` by the name the report shows for it, A to Z. For a set whose places
- * need two parts, each region's code is its meta, so the 30 regions named "Washington County"
- * can be told apart. Regions whose own place was left off the map stay listed and choosable.
+ * Every region of `geography` by the name the report shows for it, A to Z, found by its codes too
+ * ("53" or "WA" finds Washington). For a set whose places need two parts, each region's code is
+ * its meta, so the 30 regions named "Washington County" can be told apart. Regions whose own place
+ * was left off the map stay listed and choosable.
  */
 export function regionOptions(geography: LoadedGeography): ComboboxOption<string>[] {
   const showsCode = geography.keyParts === 2;
-  return [...featureIndex(geography.geo).features]
+  const index = featureIndex(geography.geo);
+  return [...index.features]
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-    .map(({ id, name }) => ({ value: id, label: name, ...(showsCode && { meta: id }) }));
+    .map(({ id, name }) => ({
+      value: id,
+      label: name,
+      keywords: index.codes(id),
+      ...(showsCode && { meta: id }),
+    }));
 }
 
 /** The name the report shows for each region id of `geography`. */

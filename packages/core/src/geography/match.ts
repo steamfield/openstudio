@@ -4,6 +4,7 @@
  * and the second (the parent, such as a county's state) when that is not empty.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { nearMatches } from './near-matches';
 import type { FeatureIndex, GeographyMatch, MatchReport } from './types';
 
 /** One row's place: the text the report and `assign` use, and the parts the index looks up. */
@@ -107,6 +108,24 @@ function duplicatesOf(
 }
 
 /**
+ * The unmatched places, each with the regions it most likely meant (`near`) when there are any.
+ * A region another row already matched is offered only as the one candidate.
+ */
+function withNearMatches(
+  unmatched: Tally['unmatched'],
+  parts: ReadonlyMap<string, Place>,
+  keys: readonly (string | null)[],
+  index: FeatureIndex,
+): MatchReport['unmatched'] {
+  const taken = new Set(keys.filter((key): key is string => key !== null));
+  return [...unmatched.values()].map((entry) => {
+    const place = parts.get(entry.place);
+    const near = place === undefined ? [] : nearMatches(place, index, taken);
+    return near.length === 0 ? entry : { ...entry, near };
+  });
+}
+
+/**
  * Each row's feature id, or null when its place is unmatched, ambiguous or ignored, parallel to
  * `rows`, with the report of what matched. Never guesses and never refuses: a match column the
  * rows lack makes every place the empty place `""`, unmatched.
@@ -123,16 +142,18 @@ export function matchRegions(
     ambiguous: new Map(),
     ignored: new Set(),
   };
+  const parts = new Map<string, Place>();
   const keys = rows.map((row) => {
     const place = placeOf(row, match.columns);
     const outcome = outcomeOf(place, match, index, featureIds);
     tallyPlace(tally, place.label, outcome);
+    if (outcome.kind === 'unmatched' && !parts.has(place.label)) parts.set(place.label, place);
     return outcome.kind === 'matched' ? outcome.featureId : null;
   });
   const report: MatchReport = {
     regions: index.features.length,
     matched: [...tally.matched.values()],
-    unmatched: [...tally.unmatched.values()],
+    unmatched: withNearMatches(tally.unmatched, parts, keys, index),
     ambiguous: [...tally.ambiguous.values()],
     duplicates: duplicatesOf(keys, index),
     ignored: [...tally.ignored],

@@ -1,12 +1,14 @@
 /**
- * The "Not matched" group: each place with a searchable region Combobox (`map.assignRegion`) and
- * Leave off (`map.ignorePlace`), then "Leave all N off the map" as one step. A long list shows
- * three places, then a page at a time, and a search field finds a place in all of them.
+ * The "Not matched" group: each place with a "Use {region}" button per near match the report
+ * found, a searchable region Combobox (`map.assignRegion`) and Leave off (`map.ignorePlace`),
+ * then "Leave all N off the map" as one step. A long list shows three places, then a page at a
+ * time, and a search field finds a place in all of them.
  */
 import type { MatchReport } from '@openstudio/core/geography/types';
 import { type JSX, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
 import { Button, Combobox, type ComboboxOption } from '../../../../../ui';
+import { CandidateButton } from './CandidateButton';
 import { MatchGroup, PlaceRow } from './MatchGroup';
 import { formatCount } from './match-view';
 import { RefusalNote } from './RefusalNote';
@@ -39,17 +41,41 @@ function shownPlace(place: string): string {
 
 const rowsNote = (rows: number) => (rows === 1 ? '1 row' : `${formatCount(rows)} rows`);
 
-/** One unmatched place with its region Combobox and Leave off. */
-function UnmatchedRow({
-  place,
-  rows,
-  regions,
-  mapPress,
-}: UnmatchedGroupProps['places'][number] & Omit<UnmatchedGroupProps, 'places'>): JSX.Element {
+type RowProps = UnmatchedGroupProps['places'][number] & Omit<UnmatchedGroupProps, 'places'>;
+
+/** A "Use {region}" button for each region the place most likely meant. */
+function NearButtons({ place, near = [], regions, mapPress }: RowProps): JSX.Element | null {
+  if (near.length === 0) return null;
+  return (
+    <div className="grid gap-1">
+      {near.map((featureId) => {
+        const region = regions.find(({ value }) => value === featureId);
+        return (
+          <CandidateButton
+            key={featureId}
+            name={region?.label ?? featureId}
+            code={region?.meta}
+            onPress={() =>
+              mapPress.press(`place:${place}`, {
+                name: 'map.assignRegion',
+                input: { place, featureId },
+              })
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** One unmatched place with its near matches, region Combobox and Leave off. */
+function UnmatchedRow(props: RowProps): JSX.Element {
+  const { place, rows, regions, mapPress } = props;
   const name = shownPlace(place);
   const control = `place:${place}`;
   return (
     <PlaceRow title={name} note={rowsNote(rows)}>
+      <NearButtons {...props} />
       <div className="flex items-center gap-2">
         <Combobox
           label={`Region for ${name}`}

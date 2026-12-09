@@ -42,6 +42,81 @@ function openedChartId(): string {
   return route.id;
 }
 
+/** The region list's option names, top to bottom. */
+function regionList(studio: Studio) {
+  return () =>
+    studio
+      .getByRole('listbox')
+      .getByRole('option')
+      .elements()
+      .map((option) => option.textContent);
+}
+
+test('The region list puts names that start with the typed text first, then words, then the rest', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
+  const narnia = inspector(studio).getByRole('combobox', { name: 'Region for Narnia' });
+
+  await narnia.fill('Wa');
+
+  await expect.poll(regionList(studio)).toEqual(['Washington', 'Delaware', 'Hawaii', 'Iowa']);
+  await narnia.fill('is');
+  await expect
+    .poll(regionList(studio))
+    .toEqual([
+      'Commonwealth of the Northern Mariana Islands',
+      'Rhode Island',
+      'United States Virgin Islands',
+      'District of Columbia',
+      'Illinois',
+      'Louisiana',
+      'Mississippi',
+      'Missouri',
+      'Wisconsin',
+    ]);
+});
+
+test('The region list finds a region by its codes', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
+  const narnia = inspector(studio).getByRole('combobox', { name: 'Region for Narnia' });
+
+  await narnia.fill('53');
+  await expect.poll(regionList(studio)).toEqual(['Washington']);
+  await narnia.fill('WA');
+  await expect.poll(regionList(studio)).toEqual(['Washington', 'Delaware', 'Hawaii', 'Iowa']);
+});
+
+test('A place with a near match offers it as a button that matches it as choosing it from the list does', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
+  const refine = inspector(studio);
+  await expect
+    .element(refine.getByRole('button', { name: /^Use / }))
+    .toHaveAccessibleName('Use Pennsylvania');
+  await expect.element(region(studio, 'Pennsylvania: 3.80')).not.toBeInTheDocument();
+
+  await button(studio, 'Use Pennsylvania').click();
+
+  await expectUndo(studio, 'Match “Pennsylvnia” to Pennsylvania');
+  await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(refine.getByRole('button', { name: /^Use / })).not.toBeInTheDocument();
+});
+
+test('A place with two near matches offers both, closest first, and one with none offers no button', async () => {
+  const table = 'State,Rate\nTexas,4.2\nW. Virginia,3.3\nNarnia,2';
+  const studio = await renderStudio({ project: await statesMap(table) });
+  const refine = inspector(studio);
+  await expect.element(refine.getByText('Narnia', { exact: true })).toBeVisible();
+
+  await expect
+    .poll(() =>
+      refine
+        .getByRole('button', { name: /^Use / })
+        .elements()
+        .map((element) => element.textContent),
+    )
+    .toEqual(['Use West Virginia', 'Use Virginia']);
+});
+
 test('Redo matches a place again after Undo, and the report follows each step', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
   const refine = inspector(studio);

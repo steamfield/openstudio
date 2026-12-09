@@ -121,7 +121,10 @@ test('Choosing another place column matches the places again, and Undo matches t
 });
 
 test('Change opens the picker, and the set chosen there replaces the map as one undo step', async () => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.matched) });
+  // Counties with their states, so the rows match both the states and the counties set.
+  const table =
+    'County,State,Rate\nTarrant County,Texas,4.2\nCuyahoga County,Ohio,3.1\nMultnomah County,Oregon,2.9';
+  const studio = await renderStudio({ project: await statesMap(table) });
   const refine = inspector(studio);
   await refine.getByRole('button', { name: 'Change', exact: true }).click();
   const picker = studio.getByRole('dialog', {
@@ -453,7 +456,7 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
 
   await city.click();
 
-  await expectUndo(studio, 'Match “Baltimore, Maryland” to Baltimore');
+  await expectUndo(studio, 'Match “Baltimore, Maryland” to Baltimore city');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))

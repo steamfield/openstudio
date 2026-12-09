@@ -5,6 +5,7 @@
 import type { MatchReport } from '@openstudio/core/geography/types';
 import { type JSX, useState } from 'react';
 import { Button } from '../../../../../ui';
+import { CandidateButton } from './CandidateButton';
 import { MatchGroup, PlaceRow } from './MatchGroup';
 import { formatCount } from './match-view';
 import { RefusalNote } from './RefusalNote';
@@ -19,18 +20,6 @@ export interface AmbiguousGroupProps {
   names: ReadonlyMap<string, string>;
   /** Runs the group's operations and holds their refusals. */
   mapPress: MapPress;
-}
-
-/** One candidate region as a button: "Use Baltimore city" with its code at the end. */
-function CandidateButton({ name, id, onPress }: { name: string; id: string; onPress(): void }) {
-  return (
-    <Button onPress={onPress}>
-      <span className="flex w-full items-baseline gap-2">
-        <span className="min-w-0 truncate">{`Use ${name}`}</span>
-        <span className="type-data ml-auto text-muted">{id}</span>
-      </span>
-    </Button>
-  );
 }
 
 /** The places that match two or more regions, each with a button per region. */
@@ -48,7 +37,7 @@ export function AmbiguousGroup({ places, names, mapPress }: AmbiguousGroupProps)
               {candidates.map((id) => (
                 <CandidateButton
                   key={id}
-                  id={id}
+                  code={id}
                   name={names.get(id) ?? id}
                   onPress={() =>
                     mapPress.press(control, {
