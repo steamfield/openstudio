@@ -7,7 +7,12 @@
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { mapOf, type SupportedSpec } from '../spec-kind';
-import { type GeographyRef, REGION_KEY_FIELD, type UNATTACHED_TOPOLOGY } from './types';
+import {
+  type GeographyMatch,
+  type GeographyRef,
+  REGION_KEY_FIELD,
+  type UNATTACHED_TOPOLOGY,
+} from './types';
 
 /** The object `UNATTACHED_TOPOLOGY` holds, which marks a saved map's missing boundaries. */
 const UNATTACHED_OBJECT: keyof typeof UNATTACHED_TOPOLOGY.objects = 'unattached';
@@ -29,6 +34,19 @@ function pointsOnRegions(map: GeoMapSpec): boolean {
 export function keyedOnRegions(spec: SupportedSpec): boolean {
   const map = mapOf(spec);
   return map !== null && (map.encoding.key?.field === REGION_KEY_FIELD || pointsOnRegions(map));
+}
+
+/**
+ * The match settings that place the map's rows: the project's match while its map is keyed on
+ * `Region id`, the one case its rows get the column; undefined otherwise. A symbol map placed by
+ * coordinates keeps the author's match (columns, assignments, ignored places) for when its
+ * symbols go back on regions, and until then nothing reads it.
+ */
+export function regionKeyMatch(project: {
+  spec: SupportedSpec;
+  geography?: GeographyRef;
+}): GeographyMatch | undefined {
+  return keyedOnRegions(project.spec) ? project.geography?.match : undefined;
 }
 
 /**

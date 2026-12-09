@@ -16,7 +16,7 @@ import { coordinateColumns } from '../geography/data-checks/coordinate-checks';
 import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
-import type { GeographyRef } from '../geography/types';
+import type { GeographyMatch, GeographyRef } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
@@ -91,8 +91,25 @@ function coordinatesRefusal(columns: readonly SymbolColumn[]): string {
 }
 
 /**
- * The project with its symbols placed as asked, its match set for regions or dropped for
- * coordinates; the same project when they already stand there.
+ * The match symbols on regions use: the author's, kept while the symbols stood by coordinates,
+ * when the table still has its place columns; else the columns the set suggests, with the
+ * author's assignments and ignored places kept.
+ * @throws {OperationRefusedError} When the set is not loaded or the table has no place column.
+ */
+function regionMatch(
+  map: GeoMapSpec,
+  geography: GeographyRef,
+  context: OperationContext,
+): GeographyMatch {
+  const kept = geography.match;
+  const available = symbolColumns(map).map(({ field }) => field);
+  if (kept?.columns.every((column) => available.includes(column))) return kept;
+  return { ...kept, columns: regionColumns(map, geography, context) };
+}
+
+/**
+ * The project with its symbols placed as asked; the same project when they already stand there.
+ * Moving to coordinates keeps the match, unread, so moving back to regions reuses it.
  * @throws {OperationRefusedError} When the table lacks what the placement needs, or the set it
  * matches places on is not loaded.
  */
@@ -106,15 +123,13 @@ function placed(
   const geography = project.geography;
   if (!geography) throw new OperationRefusedError(NO_GEOGRAPHY);
   if (place === 'regions') {
-    const columns = regionColumns(map, geography, context);
+    const match = regionMatch(map, geography, context);
     const spec = { ...map, ...placedSymbols(map, points, undefined) };
-    return { ...project, spec, geography: { ...geography, match: { columns } } };
+    return { ...project, spec, geography: { ...geography, match } };
   }
   const coordinates = numericCoordinates(symbolColumns(map));
   if (!coordinates) throw new OperationRefusedError(coordinatesRefusal(symbolColumns(map)));
-  const { match: _match, ...unmatched } = geography;
-  const spec = { ...map, ...placedSymbols(map, points, coordinates) };
-  return { ...project, spec, geography: unmatched };
+  return { ...project, spec: { ...map, ...placedSymbols(map, points, coordinates) } };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   pastedTable,
   pastedWithTextColumn,
   run,
+  STATE_VISITS,
   SYMBOL_MAP,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
@@ -224,13 +225,53 @@ describe('saving a symbol map', () => {
 });
 
 describe('switching map types', () => {
-  it('keeps a region-placed map on regions through a choropleth and back', () => {
-    const choropleth = applied(run(regionMap(), 'chartType.choose', { type: CHOROPLETH }));
+  /** `project` changed to a choropleth and back to a symbol map, with both labels checked. */
+  function throughChoropleth(project: ReturnType<typeof coordinateMap>) {
+    const choropleth = applied(run(project, 'chartType.choose', { type: CHOROPLETH }));
     expect(choropleth.label).toBe('Change chart type to Choropleth map');
     const back = applied(run(choropleth.project, 'chartType.choose', { type: SYMBOL_MAP }));
     expect(back.label).toBe('Change chart type to Symbol map');
-    expect(pointsOf(back.project).feature).toEqual({ field: 'Region id', type: 'nominal' });
-    expect(back.project.geography).toEqual(regionMap().geography);
+    return { choropleth: choropleth.project, back: back.project };
+  }
+
+  it('returns a coordinate-placed map to its coordinates through a choropleth', () => {
+    const { choropleth, back } = throughChoropleth(coordinateMap());
+    expect(back.spec).toEqual(coordinateMap().spec);
+    expect(back.geography).toEqual(choropleth.geography);
+  });
+
+  it('returns symbols to regions through a choropleth when the table has no coordinates', () => {
+    const states = symbolMapOf(pastedTable(STATE_VISITS));
+    const { back } = throughChoropleth(states);
+    expect(back.spec).toEqual(states.spec);
+    expect(back.geography).toEqual(states.geography);
+  });
+
+  it('brings a region-placed table with coordinates back by coordinates, its match kept', () => {
+    const { back } = throughChoropleth(regionMap());
+    expect(back.spec).toEqual(coordinateMap().spec);
+    expect(back.geography).toEqual(regionMap().geography);
+    const onRegions = applied(run(back, 'map.setSymbols', { place: 'regions' })).project;
+    expect(onRegions.spec).toEqual(regionMap().spec);
+  });
+
+  it('keeps the author’s match while symbols stand by coordinates, and reuses it on regions', () => {
+    const ignored = applied(
+      run(regionMap(), 'map.ignorePlace', { places: ['Ohio'], ignored: true }),
+    ).project;
+    const byCoordinates = applied(run(ignored, 'map.setSymbols', { place: 'coordinates' }));
+    expect(byCoordinates.label).toBe('Place symbols by coordinates');
+    expect(byCoordinates.project.geography).toEqual({
+      source: { kind: 'bundled', id: 'us-states' },
+      match: { columns: ['State'], ignore: ['Ohio'] },
+    });
+    expect(byCoordinates.project.spec).toEqual(coordinateMap().spec);
+    const backOnRegions = applied(
+      run(byCoordinates.project, 'map.setSymbols', { place: 'regions' }),
+    );
+    expect(backOnRegions.label).toBe('Place symbols on regions');
+    expect(backOnRegions.project.geography).toEqual(ignored.geography);
+    expect(backOnRegions.project.spec).toEqual(ignored.spec);
   });
 
   it('builds a symbol map from a plain table of places with the chosen set matched', () => {

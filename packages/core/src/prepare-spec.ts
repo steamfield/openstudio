@@ -9,10 +9,10 @@ import { ProjectFormatError } from './errors';
 import {
   checkRegionKeyIsFree,
   refilledPoints,
-  regionKeyMatch,
   sharedPointChannels,
   withMapRows,
 } from './geography/map-rows';
+import { regionKeyMatch } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';

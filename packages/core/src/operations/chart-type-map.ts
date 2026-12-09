@@ -49,9 +49,11 @@ export function withoutMatchedRegions(project: StudioProject): StudioProject {
 }
 
 /**
- * The match a map built on set `id` records: none when it places nothing on regions (a symbol
- * map placed by coordinates), the project's own when it already matches places on that set (so
- * switching between map types keeps the author's fixes), else the place columns the set suggests.
+ * The match a map built on set `id` records: the project's own when it already matches places on
+ * that set, so switching between map types keeps the author's columns, assignments and ignored
+ * places; else, for a map that places anything on regions, the place columns the set suggests.
+ * A symbol map placed by coordinates keeps the author's match unread, for when its symbols go
+ * back on regions, and gets none suggested.
  */
 function matchFor(
   previous: StudioProject,
@@ -59,12 +61,9 @@ function matchFor(
   named: StudioProject,
   loaded: LoadedGeography,
 ): GeographyMatch | undefined {
-  if (!keyedOnRegions(built.spec)) return undefined;
-  return (
-    keptMatch(previous, loaded) ?? {
-      columns: choroplethPlaceColumns(columnInputSpec(named), loaded),
-    }
-  );
+  const kept = keptMatch(previous, loaded);
+  if (kept || !keyedOnRegions(built.spec)) return kept;
+  return { columns: choroplethPlaceColumns(columnInputSpec(named), loaded) };
 }
 
 /** The project's match when it already matches places on `loaded`, else undefined. */
@@ -73,27 +72,29 @@ function keptMatch(project: StudioProject, loaded: LoadedGeography): GeographyMa
   return match && bundledIdOf(project) === loaded.id ? match : undefined;
 }
 
+/** True when `project` is a symbol map whose symbols stand on matched regions. */
+function symbolsOnRegions(project: StudioProject): boolean {
+  return isSymbolMap(project.spec) && keyedOnRegions(project.spec);
+}
+
 /**
  * The built project, with a symbol map's points moved onto regions when the project it replaces
- * already matched places on that set, so the author's match keeps drawing the symbols. A build
- * from a table with coordinates places them by coordinates otherwise.
+ * is a symbol map on regions, so a change of set keeps where symbols stand. Otherwise the build's
+ * placement stands: by coordinates when the table has them (so a symbol map that went to a
+ * choropleth comes back where its coordinates put it), on regions when it does not.
  */
-function onKeptRegions(
-  previous: StudioProject,
-  built: StudioProject,
-  loaded: LoadedGeography,
-): StudioProject {
+function onKeptRegions(previous: StudioProject, built: StudioProject): StudioProject {
   const map = mapOf(built.spec);
-  if (!map?.points || !isSymbolMap(map) || keyedOnRegions(map) || !keptMatch(previous, loaded))
+  if (!map?.points || !isSymbolMap(map) || keyedOnRegions(map) || !symbolsOnRegions(previous))
     return built;
   return { ...built, spec: { ...map, ...placedSymbols(map, map.points, undefined) } };
 }
 
 /**
  * The map type that `buildType` builds, on the named geography or the one the project already
- * names, with the match recorded on the project when it places anything on regions, and the rows
- * keyed to them. `choose` never gets here for a map type on the geography it already names, so
- * the author's match is never reset.
+ * names, with the match recorded on the project (see `matchFor`) and the rows keyed to regions
+ * when it places anything on them. `choose` never gets here for a map type on the geography it
+ * already names, so the author's match is never reset.
  * @throws {OperationRefusedError} When no geography is named, the operation context has not
  * loaded it, the table has no rows, or the columns cannot make a map.
  */
@@ -111,7 +112,7 @@ export function buildMap(
   const named = { ...withoutMatchedRegions(project), geography: { source } };
   // A table's columns are read from its rows, so with none `fits` would wrongly say it lacks columns.
   if (columnInputSpec(named).data.length === 0) throw new OperationRefusedError(NO_ROWS);
-  const built = onKeptRegions(project, buildType(named), loaded);
+  const built = onKeptRegions(project, buildType(named));
   const match = matchFor(project, built, named, loaded);
   const recorded = match ? { source, match } : { source };
   return prepareProject({ ...built, geography: recorded }, built.recipe);

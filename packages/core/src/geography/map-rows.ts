@@ -10,21 +10,13 @@ import type { StudioProjectV2 } from '../project-format/types';
 import type { RecipeStep } from '../recipe/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
 import {
-  keyedOnRegions,
   namesEveryRow,
   pointKeyOnlyLabels,
   pointsShareMapRows,
+  regionKeyMatch,
 } from './predicates';
 import { withRegionKeys } from './prepare';
-import { type GeographyMatch, type GeographyRef, REGION_KEY_FIELD } from './types';
-
-/**
- * The match settings when the project's map is keyed on `Region id` and matches its places, the
- * one case its rows get the column; undefined for anything else.
- */
-export function regionKeyMatch(project: StudioProjectV2): GeographyMatch | undefined {
-  return keyedOnRegions(project.spec) ? project.geography?.match : undefined;
-}
+import { type GeographyRef, REGION_KEY_FIELD } from './types';
 
 /**
  * Refuses a matched map whose source or recipe already has a `Region id` column, which the
