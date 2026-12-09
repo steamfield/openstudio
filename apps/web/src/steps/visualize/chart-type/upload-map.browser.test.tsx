@@ -212,7 +212,7 @@ test('a bundled set chosen from Change replaces the upload as one undo step, and
   await expect
     .element(inChart)
     .toHaveTextContent(
-      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn useSaved in this chart. Source: your file',
+      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn use (selected)Saved in this chart. Source: your file',
     );
   await picker.getByRole('option', { name: /^US states/ }).click();
   await picker.getByRole('button', { name: 'Use US states', exact: true }).click();

@@ -87,7 +87,11 @@ export const noPlaceColumn: Check = (context) => {
   };
 };
 
-/** `other-geography`: another set matches the place column at least twice as well. */
+/**
+ * `other-geography`: another set matches at least half the rows, and at least twice as many as the
+ * chosen set. A set that matches a handful of rows by chance (one ward named like a county) is no
+ * lead, however little the chosen set matches.
+ */
 export const otherGeography: Check = (context) => {
   const { geography, placedByRegions, input } = context;
   if (!geography || !placedByRegions) return undefined;
@@ -96,7 +100,10 @@ export const otherGeography: Check = (context) => {
   const chosen = matchedRows(input.rows, columns, geography.index);
   const better = (input.others ?? [])
     .map((other) => ({ other, matched: matchedRows(input.rows, columns, other.index) }))
-    .filter(({ matched }) => matched > chosen && matched >= chosen * 2)
+    .filter(
+      ({ matched }) =>
+        matched > chosen && matched >= chosen * 2 && matched * 2 >= input.rows.length,
+    )
     .sort((a, b) => b.matched - a.matched)[0];
   if (!better) return undefined;
   const counts = `${groupedCount(better.matched)} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${groupedCount(chosen)} ${matchVerb(chosen)} ${geography.name}`;

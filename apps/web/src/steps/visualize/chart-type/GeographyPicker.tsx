@@ -16,6 +16,7 @@ import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
+import { mapOf } from '@openstudio/core/spec-kind';
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
@@ -91,6 +92,7 @@ const LIST_FAILED =
 
 /** The foot's reason while the picker waits for the author to choose the coordinate columns. */
 const COORDINATES_FIRST = 'Choose the coordinate columns first.';
+const UPLOAD_SELECTED = 'Your boundaries are in use. Choose a set to replace them.';
 
 /** Shown when a press was dropped because the chart changed while its boundaries loaded. */
 const CHART_CHANGED = 'The chart changed while the boundaries loaded. Press Use again.';
@@ -162,7 +164,11 @@ function PickerDialog({
     seed: current === undefined ? undefined : project.geography?.match,
   });
   const best = fit ? fit.best : ranking?.best;
-  const selected = picked ?? current ?? best ?? (sets ? 'world-countries' : undefined);
+  // On uploaded boundaries the upload stays selected until the author picks a set to replace it.
+  const uploaded =
+    project.geography?.source?.kind === 'embedded' && mapOf(project.spec) !== undefined;
+  const fallback = uploaded ? undefined : (best ?? (sets ? 'world-countries' : undefined));
+  const selected = picked ?? current ?? fallback;
   const chosen = sets?.find(({ id }) => id === selected);
   // Symbols placed by coordinates match no places, so the checks read no match.
   const chosenMatch = chosen && !fit ? places.matchOf(chosen.id) : undefined;
@@ -217,7 +223,13 @@ function PickerDialog({
     setChanged(false);
   };
   const name = chosen?.name;
-  const reason = !sets ? undefined : awaitingColumns ? COORDINATES_FIRST : checks?.blocked;
+  const reason = !sets
+    ? undefined
+    : awaitingColumns
+      ? COORDINATES_FIRST
+      : uploaded && !chosen
+        ? UPLOAD_SELECTED
+        : checks?.blocked;
   const placeFields = chosen && (
     <PlaceFields
       keyParts={chosen.keyParts}
@@ -280,7 +292,7 @@ function PickerDialog({
         !awaitingColumns &&
         (askingColumns || places.fieldsShown(chosen.id)) &&
         placeFields}
-      <UploadedSetRow project={project} />
+      <UploadedSetRow project={project} selected={!chosen} />
       <SearchField aria-label="Search geographies" value={query} onChange={setQuery}>
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
       </SearchField>

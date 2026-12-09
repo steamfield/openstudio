@@ -654,6 +654,32 @@ describe('mapDataChecks', () => {
       ]);
     });
 
+    const checkAgainstOne = (otherNames: string[]) =>
+      mapDataChecks({
+        rows: sixPlaces,
+        fields: placeFields,
+        kind: 'choropleth',
+        geography: { ...chosen, index: setNamed(['A']) },
+        others: [{ id: 'us-states', name: 'Other set', index: setNamed(otherNames) }],
+      }).filter(({ code }) => code === 'other-geography');
+
+    it('other-geography stays quiet when another set matches under half the rows, however few the chosen one matches', () => {
+      expect(checkAgainstOne(['B', 'C'])).toEqual([]);
+    });
+
+    it('other-geography fires when another set matches half the rows and twice the chosen one', () => {
+      expect(checkAgainstOne(['A', 'B', 'C'])).toEqual([
+        {
+          code: 'other-geography',
+          severity: 'warns',
+          message:
+            'Place looks like Other set, not Chosen set: 3 of 6 rows match Other set and 1 matches Chosen set.',
+          columns: ['Place'],
+          fixes: [{ kind: 'change-geography', geography: 'us-states' }],
+        },
+      ]);
+    });
+
     it('value-is-text stays quiet for a column of categories', () => {
       const issues = mapDataChecks({
         rows: [

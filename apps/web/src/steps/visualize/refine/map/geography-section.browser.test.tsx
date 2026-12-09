@@ -2,7 +2,8 @@
  * Refine's Geography section on a symbol map and on uploaded boundaries: symbols placed by
  * latitude and longitude show a line instead of Places, and Change opens the symbols picker
  * counting the rows inside each set by the map's own coordinate columns; on an uploaded map,
- * Change lists the bundled sets at once while their names load.
+ * Change lists the bundled sets at once while their names load, keeps the upload selected and
+ * recommends no bundled set.
  */
 import { expect, test } from 'vitest';
 import { goToTab, importTable } from '../../../../test/data-step';
@@ -12,6 +13,7 @@ import { type Studio, sectionHead } from '../../../../test/visualize-step';
 import { cityTable, symbolMapFrom, symbolMapProject } from './fixtures/symbol-map-project';
 
 const BY_COORDINATES = 'Symbols are placed by latitude and longitude.';
+const UPLOAD_SELECTED = 'Your boundaries are in use. Choose a set to replace them.';
 const inspector = (studio: Studio) => studio.getByRole('tabpanel');
 const geographyBody = (studio: Studio) => inspector(studio).getByLabelText(/^Geography/);
 const placesSelect = (studio: Studio) =>
@@ -92,4 +94,42 @@ test('Change on an uploaded map lists the bundled sets at once', async () => {
       (set) => picker.getByRole('option', { name: new RegExp(`^${set}`) }).elements().length,
     ),
   ).toEqual([1, 1, 1, 1]);
+});
+
+test('Change on an uploaded map keeps the upload selected, recommends no bundled set, and asks for one to replace it', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importTable(studio, 'Ward,Rate\nRiverside,4.1\nNorthgate,5.2\nOld Town,3.3\nHarbour,2.5');
+  await openUpload(studio);
+  await chooseFile(studio, 'wards.geojson');
+  await useBoundaries(studio);
+  await goToTab(studio, 'Refine');
+
+  await geographyBody(studio).getByRole('button', { name: 'Change', exact: true }).click();
+  const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+  // Wait for the counts, which load with the sets' names.
+  await expect
+    .poll(() => picker.getByRole('option', { name: /^World countries/ }).element().textContent)
+    .toContain('None match');
+  expect(picker.getByRole('option', { selected: true }).elements()).toEqual([]);
+  await expect
+    .element(picker.getByRole('region', { name: 'In this chart' }))
+    .toHaveTextContent(
+      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn use (selected)Saved in this chart. Source: your file',
+    );
+  expect(picker.getByRole('alert').elements()).toEqual([]);
+  await expect.element(picker.getByText(/looks like/)).not.toBeInTheDocument();
+  await expect.element(picker.getByText(UPLOAD_SELECTED, { exact: true })).toBeVisible();
+  await expect
+    .element(picker.getByRole('button', { name: 'Use a geography', exact: true }))
+    .toBeDisabled();
+
+  await picker.getByRole('option', { name: /^US states/ }).click();
+  await expect
+    .element(picker.getByRole('option', { name: /^US states/ }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect
+    .element(picker.getByRole('region', { name: 'In this chart' }))
+    .toHaveTextContent(
+      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn useSaved in this chart. Source: your file',
+    );
 });
