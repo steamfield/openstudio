@@ -4,7 +4,7 @@ description: Run OpenStudio on your computer, with each chart saved as a file in
 section: local-mode
 slug: overview
 order: 1
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # Local mode
@@ -116,6 +116,12 @@ omitted from tool logs unless `--log-mcp-args` is set. The generated
 `charts/` alone is not a backup of the whole folder. Keep the token private.
 
 You can edit chart files with other tools; the editor notices outside changes.
+A chart file is indented for reading, and at most 20 MB measured without the
+indentation. A map is saved at format version 3. A map on a bundled set (world
+countries, US states, US counties, Europe countries) stores the set's id and how
+its rows match, not the boundaries; an uploaded map stores its boundaries, up to
+the editor's 10 MB upload limit, on one line so the rest of the file stays
+readable.
 One tab owns an open chart. A second tab says “This chart is open in another tab.
 Take over to edit here.” Close that chart in the first tab or press **Take over**
 to edit in the second. This browser lock is separate from the folder lock that

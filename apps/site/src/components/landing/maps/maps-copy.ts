@@ -9,7 +9,7 @@
 export const MAPS_DOCS_URL = '/docs/make-the-chart/maps/';
 
 export const mapsCopy = {
-  lede: 'Pick a geography and the editor matches each place name or code in your table to a region. Places it can’t match are listed, and you assign or ignore each one.',
+  lede: 'Pick a geography and the editor matches each place name or code in your table to a region. Places it can’t match are listed, and you match each one to a region or leave it off the map.',
   /** What else the editor does with maps, each a fact the reader can check. */
   facts: [
     'US states, US counties, world countries and European countries are built in, or upload your own GeoJSON or TopoJSON boundaries.',
