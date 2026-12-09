@@ -4,7 +4,7 @@ import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type DemoStep, demoEntry } from '../../../demo';
 import { performStep } from '../../../demo/player/perform-step';
-import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
+import { type DemoRenderOptions, describeDemo, readChart } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import '../../../styles/global.css';
@@ -173,6 +173,32 @@ describe('maps walkthrough', () => {
       'Color the map in 5 steps with equal counts',
     ]);
     expect(view.read()).toEqual(server());
+  });
+
+  it('the chart comparison ignores a pattern’s id number between mounts, not a region’s paint', async () => {
+    preferReducedMotion();
+    const first = await mount();
+    const second = await mount({ label: `${MAPS_ID} second` });
+    // Chapter 4's result: Pennsylvania matched and colored by its rate.
+    await first.seek(3);
+    await second.seek(3);
+    await expect.poll(() => readChart(first, true).length).toBeGreaterThan(0);
+    await expect.poll(() => readChart(second, true)).toEqual(readChart(first, true));
+    const pennsylvania = (view: typeof first) =>
+      view.root.getByRole('listitem', { name: /^Pennsylvania: / }).element();
+    const paintBoth = (one: string, other: string) => {
+      pennsylvania(first).setAttribute('fill', one);
+      pennsylvania(second).setAttribute('fill', other);
+    };
+    // A value that moves the region to another color is a different chart.
+    paintBoth('rgb(148, 196, 223)', 'rgb(8, 48, 107)');
+    expect(readChart(second, true)).not.toEqual(readChart(first, true));
+    // The same pattern under OpenChart's page-wide id counter is the same chart.
+    paintBoth('url(#oc-pattern-81)', 'url(#oc-pattern-82)');
+    expect(readChart(second, true)).toEqual(readChart(first, true));
+    // Another pattern is not.
+    paintBoth('url(#oc-pattern-81)', 'url(#oc-hatch-81)');
+    expect(readChart(second, true)).not.toEqual(readChart(first, true));
   });
 
   it('counts the places US states matches in the picker, and Cancel leaves the table', async () => {

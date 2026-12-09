@@ -137,8 +137,11 @@ function paint(node: Element, attribute: string): string | null {
   return node.getAttribute(attribute)?.replace(/^url\(#([\w-]+?)-\d+\)$/, 'url(#$1)') ?? null;
 }
 
-/** Rendered text, data and mark colors; chapter comparisons also include SVG geometry. */
-function readChart<State>(view: DemoView<State>, geometry = false) {
+/**
+ * Rendered text, data and mark colors; chapter comparisons also include SVG geometry. Exported so
+ * a demo's own test can check that a real change still reads as one through `paint`.
+ */
+export function readChart<State>(view: DemoView<State>, geometry = false) {
   const chart = view.root.getByRole('region', { name: 'Chart', exact: true }).element();
   return [...chart.querySelectorAll('svg text, svg path, svg rect, table, [role="table"]')].map(
     (node) => ({

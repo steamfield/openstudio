@@ -55,6 +55,11 @@ export interface GeographyPickerProps {
   /** Opens the upload dialog from the "Upload boundaries" row; without it the row is not drawn. */
   onUpload?: () => void;
   /**
+   * Turns the dialog into the picker for another map type, for the "Make a symbol map" fix on a
+   * table of coordinates with no places. Without it that fix has no button.
+   */
+  onTypeChange?: (type: UploadMapType) => void;
+  /**
    * The set the map draws now, selected when the dialog opens instead of the best-matching one,
    * with its place fields filled from the map's match. Absent when the chart is not a map yet.
    */
@@ -119,6 +124,7 @@ function PickerDialog({
   onChosen,
   onClose,
   onUpload,
+  onTypeChange,
   memory,
 }: GeographyPickerProps): JSX.Element {
   const { navigate } = useEditor();
@@ -190,7 +196,9 @@ function PickerDialog({
     chosen && !awaitingColumns ? pickerChecks(issues, chosen, places.counts[chosen.id]) : undefined;
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
-  const askingColumns = checks?.shown.some(({ code }) => code === 'no-place-column') ?? false;
+  // Asked even while the notice names a better set, so the author can still keep this one.
+  const askingColumns =
+    checks !== undefined && issues.some(({ code }) => code === 'no-place-column');
   const countedColumns =
     chosen && !noPlace && !fit && !awaitingColumns ? places.columnsOf(chosen.id) : [];
   const choose = async (id: BundledGeographyId) => {
@@ -257,7 +265,7 @@ function PickerDialog({
         </>
       }
     >
-      {fit && !asking && <CoordinatesIntro coordinates={fit.coordinates} />}
+      {fit && !asking && <CoordinatesIntro coordinates={fit.coordinates} missing={fit.missing} />}
       {countedColumns.length > 0 && <CountedColumns columns={countedColumns} />}
       {!sets && !listFailed && <Working label="Matching your places" />}
       {listFailed && (
@@ -274,6 +282,14 @@ function PickerDialog({
           issue={issue}
           sets={sets ?? []}
           onUseSet={select}
+          onMakeSymbolMap={
+            onTypeChange &&
+            (() => {
+              // The symbol picker preselects by where the rows lie, not by the choropleth's pick.
+              setPicked(undefined);
+              onTypeChange('symbolMap');
+            })
+          }
           onGoToData={() => {
             onClose();
             navigate({ name: 'data' });

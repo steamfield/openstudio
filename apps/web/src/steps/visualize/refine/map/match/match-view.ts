@@ -95,11 +95,15 @@ export function matchView(report: MatchReport | undefined, issues: MapDataIssue[
     partly: showsLists ? partly : undefined,
     showsLists,
     showsDuplicates: !notes.some(({ code }) => code === 'several-rows-per-place'),
-    allMatched:
-      showsLists && settled
-        ? `All ${groupedCount(report.matched.length)} places matched.`
-        : undefined,
+    allMatched: showsLists && settled ? allMatchedLine(report.matched.length) : undefined,
   };
+}
+
+/** "All 51 places matched.", "1 place matched.", or "No places to match." with none to match. */
+function allMatchedLine(matched: number): string {
+  if (matched === 0) return 'No places to match.';
+  if (matched === 1) return '1 place matched.';
+  return `All ${groupedCount(matched)} places matched.`;
 }
 
 function metaOf(report: MatchReport | undefined, hidden: boolean): string {

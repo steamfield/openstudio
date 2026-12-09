@@ -667,13 +667,13 @@ describe('mapDataChecks', () => {
       expect(checkAgainstOne(['B', 'C'])).toEqual([]);
     });
 
-    it('other-geography fires when another set matches half the rows and twice the chosen one', () => {
-      expect(checkAgainstOne(['A', 'B', 'C'])).toEqual([
+    it('other-geography fires when another set matches more than half the rows and twice the chosen one', () => {
+      expect(checkAgainstOne(['A', 'B', 'C', 'D'])).toEqual([
         {
           code: 'other-geography',
           severity: 'warns',
           message:
-            'Place looks like Other set, not Chosen set: 3 of 6 rows match Other set and 1 matches Chosen set.',
+            'Place looks like Other set, not Chosen set: 4 of 6 rows match Other set and 1 matches Chosen set.',
           columns: ['Place'],
           fixes: [{ kind: 'change-geography', geography: 'us-states' }],
         },

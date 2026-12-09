@@ -223,6 +223,45 @@ test('The caption under Sum and Average speaks of several places when several ha
     .toBeVisible();
 });
 
+const COMBINE_HELP = 'Sum adds the rows, which suits counts. Average suits rates and percentages.';
+
+/** The Several rows group's combine buttons, left to right, and the lines under them. */
+async function expectCombine(studio: Studio, order: string[]) {
+  const refine = inspector(studio);
+  await expect.element(refine.getByText(COMBINE_HELP, { exact: true })).toBeVisible();
+  expect(
+    refine
+      .getByRole('button', { name: /^(Sum|Average)$/ })
+      .elements()
+      .map((pressed) => pressed.textContent),
+  ).toEqual(order);
+  await expect
+    .element(
+      refine.getByText(
+        'Texas is not colored until you choose. Either adds a step in Data that you can remove.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+}
+
+test('Several rows of a rate offer Average first, with a line on what each suits', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
+  await expectCombine(studio, ['Average', 'Sum']);
+});
+
+test('Several rows of a column read as percents offer Average first', async () => {
+  const table = 'State,Unemployed\nTexas,4.1%\nTexas,4.3%\nOhio,3.1%\nCalifornia,5.4%';
+  const studio = await renderStudio({ project: await statesMap(table) });
+  await expectCombine(studio, ['Average', 'Sum']);
+});
+
+test('Several rows of counts keep Sum first, though the header has “rate” inside a word', async () => {
+  const table = 'State,Generated\nTexas,410\nTexas,430\nOhio,310\nCalifornia,540';
+  const studio = await renderStudio({ project: await statesMap(table) });
+  await expectCombine(studio, ['Sum', 'Average']);
+});
+
 test('Show more adds the next 50 places, and the count left goes down', async () => {
   const studio = await renderStudio({
     project: await statesMap(tableWithUnmatched(120), [

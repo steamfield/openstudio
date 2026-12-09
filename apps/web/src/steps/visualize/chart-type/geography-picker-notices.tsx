@@ -1,7 +1,7 @@
 /**
  * The geography picker's notices: what the last press came to, and each data check for the chosen
- * set with its fix (the better set, or a trip to Data). The fix for `no-place-column` is the place
- * column fields right under the notices, which the dialog keeps in one place so focus stays on
+ * set with its fix (the better set, a symbol map, or a trip to Data). The fix for `no-place-column`
+ * is otherwise the place column fields right under the notices, which the dialog keeps in one place so focus stays on
  * them once a column is chosen and the notice goes.
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
@@ -38,20 +38,33 @@ export interface CheckNoticeProps {
   issue: MapDataIssue;
   sets: readonly PickerSet[];
   onUseSet: (id: BundledGeographyId) => void;
+  /** Switches the dialog to a symbol map; without it the `make-symbol-map` fix has no button. */
+  onMakeSymbolMap?: () => void;
   onGoToData: () => void;
 }
 
-/** One data check as a warning with its fix: the better set, or Data; none for `no-place-column`. */
-export function CheckNotice({ issue, sets, onUseSet, onGoToData }: CheckNoticeProps): JSX.Element {
+/**
+ * One data check as a warning with its fix: the better set, a symbol map, or Data. A
+ * `no-place-column` without the symbol map fix has none here.
+ */
+export function CheckNotice({
+  issue,
+  sets,
+  onUseSet,
+  onMakeSymbolMap,
+  onGoToData,
+}: CheckNoticeProps): JSX.Element {
   const betterId = issue.fixes.find(({ kind }) => kind === 'change-geography')?.geography;
   const better = sets.find(({ id }) => id === betterId);
-  const fix =
-    issue.code === 'no-place-column' ? undefined : issue.code === 'other-geography' && better ? (
-      <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
-    ) : issue.code === 'coordinates-text' ? (
-      <Button onPress={onGoToData}>Go to Data</Button>
-    ) : (
-      <Button onPress={onGoToData}>Stack the place columns in Data</Button>
-    );
+  const symbolMap = issue.fixes.some(({ kind }) => kind === 'make-symbol-map') && onMakeSymbolMap;
+  const fix = symbolMap ? (
+    <Button onPress={symbolMap}>Make a symbol map</Button>
+  ) : issue.code === 'no-place-column' ? undefined : issue.code === 'other-geography' && better ? (
+    <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
+  ) : issue.code === 'coordinates-text' ? (
+    <Button onPress={onGoToData}>Go to Data</Button>
+  ) : (
+    <Button onPress={onGoToData}>Stack the place columns in Data</Button>
+  );
   return <Notice tone="warning" title={issue.message} actions={fix} />;
 }

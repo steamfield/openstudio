@@ -32,17 +32,26 @@ const EXTENTS: Record<BundledGeographyId, readonly Box[]> = {
 
 type Rows = StudioProject['spec']['data'];
 
-/** How the table's coordinates fit the sets: rows inside each, and the set to preselect. */
+/**
+ * How the table's coordinates fit the sets: rows inside each, the set to preselect, and how many
+ * rows have no number in one of the two columns, which are inside no set.
+ */
 export interface CoordinateFit {
   coordinates: Coordinates;
   inside: Partial<Record<BundledGeographyId, number>>;
   best: BundledGeographyId | undefined;
+  missing: number;
 }
 
-/** A cell as a finite number, or undefined. */
+/**
+ * A cell as a finite number, or undefined for a blank (empty, null, spaces), a boolean or text that
+ * is no number. `Number(null)` and `Number(' ')` are 0, a real place, so blanks are ruled out first.
+ */
 function numberOf(value: unknown): number | undefined {
+  if (value === null || value === undefined || typeof value === 'boolean') return undefined;
+  if (typeof value === 'string' && value.trim() === '') return undefined;
   const number = typeof value === 'number' ? value : Number(value);
-  return typeof value !== 'boolean' && value !== '' && Number.isFinite(number) ? number : undefined;
+  return Number.isFinite(number) ? number : undefined;
 }
 
 /** The area of a box in square degrees, which only orders sets by size. */
@@ -115,5 +124,6 @@ export function coordinateFit(
     coordinates,
     inside: Object.fromEntries(counted.map(({ id, rows: count }) => [id, count])),
     best: best?.id,
+    missing: rows.length - points.length,
   };
 }

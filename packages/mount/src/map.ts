@@ -1,6 +1,6 @@
 /** Map mounting and observation pins. */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { createGeoMap } from '@opendata-ai/openchart-vanilla';
+import { createGeoMap, type GeoMapInstance } from '@opendata-ai/openchart-vanilla';
 import { withSizeKeyClear } from '@openstudio/core/geography/size-key';
 import { withNamedSymbols } from '@openstudio/core/geography/symbol-labels';
 import { REGION_KEY_FIELD } from '@openstudio/core/geography/types';
@@ -36,6 +36,31 @@ function withSafeEntrance(map: GeoMapSpec): GeoMapSpec {
  */
 function drawnMap(map: GeoMapSpec): GeoMapSpec {
   return withSafeEntrance(withSizeKeyClear(withNamedSymbols(map)));
+}
+
+/** The start of OpenChart's own description of a map, which carries its region count. */
+const REGION_COUNT = /^Map showing \d+ regions/;
+
+/**
+ * `map` described by the regions it draws, when OpenChart's own description counts more. OpenChart
+ * 9.14 counts every region in the boundaries, the US territories albersUsa never draws included
+ * ("Map showing 56 regions" on a map of 51), while its drawn regions are its layout's features. The
+ * rest of its sentence (the data and the color ranges) is kept as written, and an author's alt text
+ * is never replaced. Undefined when the description already counts what is drawn.
+ */
+function describedAsDrawn(map: GeoMapSpec, instance: GeoMapInstance): GeoMapSpec | undefined {
+  if (map.a11y?.description?.trim()) return undefined;
+  const { altText } = instance.layout.a11y;
+  const drawn = `Map showing ${instance.layout.features.length} regions`;
+  const description = altText.replace(REGION_COUNT, drawn);
+  if (description === altText) return undefined;
+  return { ...map, a11y: { ...map.a11y, description } };
+}
+
+/** Draws `map` on `instance` again with its description fixed when it counts undrawn regions. */
+function describeDrawnRegions(map: GeoMapSpec, instance: GeoMapInstance): void {
+  const described = describedAsDrawn(map, instance);
+  if (described) instance.update(described);
 }
 
 /**
@@ -93,7 +118,8 @@ function holdHoveredRegion(container: HTMLElement): () => void {
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   const map = mapOf(spec);
   if (!map) throw new Error('The visualization requires a map spec.');
-  const instance = createGeoMap(container, drawnMap(map), {
+  const first = drawnMap(map);
+  const instance = createGeoMap(container, first, {
     darkMode: options.darkMode,
     onMarkClick: (event) => {
       if (!event.data) return;
@@ -107,6 +133,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       });
     },
   });
+  describeDrawnRegions(first, instance);
   const releaseHover = holdHoveredRegion(container);
   return {
     drawn: { kind: 'map', instance },
@@ -114,7 +141,9 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     update(spec) {
       const next = mapOf(spec);
       if (!next) throw new Error('The visualization requires a map spec.');
-      instance.update(drawnMap(next));
+      const drawn = drawnMap(next);
+      instance.update(drawn);
+      describeDrawnRegions(drawn, instance);
     },
     setDarkMode(mode) {
       instance.setTheme({ darkMode: mode });
