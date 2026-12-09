@@ -51,6 +51,8 @@ const visits = (index: number) => Math.round(48000 / (1 + index * 0.55) + ((inde
 export interface CityTableOptions {
   /** Rows (0-based) whose Lat cell is left blank. */
   blankLat?: readonly number[];
+  /** Rows (0-based) whose Lat cell is the text "unknown", which makes the column text. */
+  textLat?: readonly number[];
   /** Rows (0-based) whose Lon is multiplied by ten, off the map. */
   offMap?: readonly number[];
   /** Rows (0-based) whose Lat and Lon trade places. */
@@ -65,7 +67,11 @@ export interface CityTableOptions {
 export function cityTable(options: CityTableOptions = {}): string {
   const rows = CITIES.map(([city, state, region, lat, lon], index) => {
     const [latitude, longitude] = options.swapped?.includes(index) ? [lon, lat] : [lat, lon];
-    const shownLat = options.blankLat?.includes(index) ? '' : latitude;
+    const shownLat = options.blankLat?.includes(index)
+      ? ''
+      : options.textLat?.includes(index)
+        ? 'unknown'
+        : latitude;
     const shownLon = options.offMap?.includes(index) ? longitude * 10 : longitude;
     const shownState = options.unknownState?.includes(index) ? `Not ${state}` : state;
     const stateCell = options.noState ? [] : [shownState];

@@ -2,13 +2,15 @@
  * The Symbols section's size controls: "Size by" (One size or a number column) and, for sized
  * symbols, the radius range as two number fields that commit on blur or Enter, never per
  * keystroke. A range `map.setSymbols` refused stays as typed beside core's sentence until the
- * author fixes it or the chart changes.
+ * author fixes it or the chart changes. Going from One size back to a column restores the range
+ * the author last had, from the undo history.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Field, NumberField, Select } from '../../../../ui';
 import { fromOption, toOption, withNone } from '../../../field-options';
+import { lastRadius } from './last-radius';
 import type { MapPress } from './match/use-map-press';
 import { type SymbolReading, sizeOptions } from './symbol-reading';
 import { useHeldUntilChange } from './use-held-until-change';
@@ -66,6 +68,17 @@ function RadiusFields({ reading, mapPress }: Omit<SymbolSizeFieldsProps, 'map'>)
 
 /** Size by, and the radius range while the symbols are sized by a column. */
 export function SymbolSizeFields({ map, reading, mapPress }: SymbolSizeFieldsProps): JSX.Element {
+  const { state } = useEditor();
+  const sizeBy = (value: string) => {
+    const sizeField = fromOption(value) ?? null;
+    // From One size to a column, the author's last radius range comes back in the same step.
+    const radius =
+      sizeField !== null && reading.sizeField === undefined ? lastRadius(state.history) : undefined;
+    void mapPress.press(SIZE_CONTROL, {
+      name: 'map.setSymbols',
+      input: { sizeField, ...(radius ? { radius } : {}) },
+    });
+  };
   return (
     <>
       <Field label="Size by" error={mapPress.refusalFor(SIZE_CONTROL)}>
@@ -73,12 +86,7 @@ export function SymbolSizeFields({ map, reading, mapPress }: SymbolSizeFieldsPro
           label="Size by"
           options={withNone(sizeOptions(map, reading), 'One size')}
           value={toOption(reading.sizeField)}
-          onChange={(value) =>
-            void mapPress.press(SIZE_CONTROL, {
-              name: 'map.setSymbols',
-              input: { sizeField: fromOption(value) ?? null },
-            })
-          }
+          onChange={sizeBy}
         />
       </Field>
       {reading.sizeField !== undefined && <RadiusFields reading={reading} mapPress={mapPress} />}

@@ -13,12 +13,21 @@ import { OperationInputError } from './types';
 
 /**
  * What a control sends to `map.setSymbols`. Every field is optional and one call is one undo
- * step, labelled by the first field present in this order: place, sizeField, radius, color,
- * opacity, shape.
+ * step, labelled by the first field present in this order: place, latitude and longitude, sizeField,
+ * radius, color, opacity, shape.
  */
 export interface SetSymbolsInput {
   /** Place symbols by the latitude and longitude columns, or at the centers of matched regions. */
   place?: 'coordinates' | 'regions';
+  /**
+   * The column whose places the regions match, with `place: 'regions'`. Without it the move picks
+   * the column itself, and asks for one when no column's places match half the rows.
+   */
+  placeColumn?: string;
+  /** The number column that holds each row's latitude; places symbols by coordinates. */
+  latitude?: string;
+  /** The number column that holds each row's longitude; places symbols by coordinates. */
+  longitude?: string;
   /** The symbol shape for every point. */
   shape?: GeoMapPointShape;
   /** The numeric column that sizes symbols, or null for one size. */
@@ -52,7 +61,16 @@ const MAX_RADIUS = 60;
 const MIN_OPACITY = 0.05;
 const MAX_OPACITY = 1;
 /** The settings a `map.setSymbols` call can change, in label order; a call names at least one. */
-export const SYMBOL_FIELDS = ['place', 'sizeField', 'radius', 'color', 'opacity', 'shape'] as const;
+export const SYMBOL_FIELDS = [
+  'place',
+  'latitude',
+  'longitude',
+  'sizeField',
+  'radius',
+  'color',
+  'opacity',
+  'shape',
+] as const;
 /** How much of a received value a refusal echoes. */
 const ECHOED_LENGTH = 40;
 
@@ -62,17 +80,29 @@ function received(value: unknown): string {
   return text.length > ECHOED_LENGTH ? `${text.slice(0, ECHOED_LENGTH)}…` : text;
 }
 
-/** @throws {OperationInputError} Naming “radius”, its range and the value received. */
+/**
+ * Why a radius range of two numbers cannot be used, in the author's words: the one sentence the
+ * Symbols section and an agent's call both show.
+ */
+export const RADIUS_RANGE = `The smallest radius must be below the largest. Both are ${MIN_RADIUS} to ${MAX_RADIUS} px.`;
+
+/**
+ * @throws {OperationInputError} With {@link RADIUS_RANGE} for two numbers out of order or out of
+ * range, else naming “radius” and the value received.
+ */
 function readRadius(input: unknown): [number, number] {
   const value = isPlainObject(input) ? input.radius : undefined;
   const pair = Array.isArray(value) && value.length === 2 ? value : [];
   const [min, max] = pair;
-  const inRange = (size: unknown): size is number =>
-    typeof size === 'number' && size >= MIN_RADIUS && size <= MAX_RADIUS;
+  const isNumber = (size: unknown): size is number =>
+    typeof size === 'number' && Number.isFinite(size);
+  if (!isNumber(min) || !isNumber(max))
+    throw new OperationInputError(
+      `“radius” must be [min, max]: two numbers in px; received ${received(value)}.`,
+    );
+  const inRange = (size: number) => size >= MIN_RADIUS && size <= MAX_RADIUS;
   if (inRange(min) && inRange(max) && min < max) return [min, max];
-  throw new OperationInputError(
-    `“radius” must be [min, max] in px, each from ${MIN_RADIUS} to ${MAX_RADIUS} with min below max; received ${received(value)}.`,
-  );
+  throw new OperationInputError(RADIUS_RANGE);
 }
 
 /** @throws {OperationInputError} Naming “opacity”, its range and the value received. */
@@ -108,14 +138,20 @@ function readSymbolColor(input: unknown): NonNullable<SetSymbolsInput['color']> 
  * the valid values and the value received.
  */
 export function readSymbolsInput(input: unknown): SetSymbolsInput {
+  if (isPlainObject(input) && input.placeColumn !== undefined && input.place !== 'regions')
+    throw new OperationInputError('“placeColumn” goes with “place”: "regions".');
   if (!isPlainObject(input) || !SYMBOL_FIELDS.some((field) => input[field] !== undefined))
     throw new OperationInputError(
       `Set at least one of ${SYMBOL_FIELDS.map((field) => `“${field}”`).join(', ')}.`,
     );
+  const placeColumn = readOptional(input, 'placeColumn', readString);
   const read: SetSymbolsInput = {
     place: readOptional(input, 'place', (value, path) =>
       readOneOf(value, path, ['coordinates', 'regions']),
     ),
+    placeColumn,
+    latitude: readOptional(input, 'latitude', readString),
+    longitude: readOptional(input, 'longitude', readString),
     sizeField: readOptional(input, 'sizeField', (value, path) =>
       readNullable(value, path, readString),
     ),

@@ -1,7 +1,9 @@
 /**
  * What the map specs share: the pasted tables, the geography chunk addresses, a held or failed
  * request, the editor's chart writes, and a snapshot of what a map draws. Every locator is by role
- * and visible name, as the specs read the page.
+ * and visible name, as the specs read the page, except a symbol's: OpenChart 9.14 gives a symbol
+ * (class `oc-map-point`) an `aria-label` but no role, so `SYMBOL_SELECTOR` here is the one place
+ * the specs find symbols by class.
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -9,6 +11,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { chooseChartType } from './chart-type';
 import { createLibraryChart, openLibrary } from './library';
 import { paper } from './shell';
+
+/** A map symbol, which OpenChart draws with a name but no role to query by. */
+const SYMBOL_SELECTOR = '.oc-map-point';
+
+/** The symbols a map inside `scope` draws. */
+export function symbolMarks(scope: Locator): Locator {
+  return scope.locator(SYMBOL_SELECTOR);
+}
 
 /** The built chunk of each bundled atlas, the only files that hold boundary data. */
 export const STATES_CHUNK = /\/assets\/states-10m-[^/]+\.js$/;
@@ -69,22 +79,26 @@ export function tryAgain(page: Page): Locator {
   return canvas(page).getByRole('button', { name: 'Try again', exact: true });
 }
 
-/** What a map draws, read from the live SVG: each region's and symbol's name and paint, and every text. */
+/**
+ * What a map draws, read from the live SVG: each region's and symbol's name and paint, and every
+ * text. Regions are the paths with role `listitem`; the map's SVG is the one that holds them.
+ */
 export async function drawnMap(page: Page) {
   return paper(page)
-    .locator('svg.oc-map')
-    .evaluate((svg) => ({
-      regions: [...svg.querySelectorAll('[role="listitem"]')].map((mark) => ({
+    .locator('svg')
+    .filter({ has: page.locator('path[role="listitem"]') })
+    .evaluate((svg, symbol) => ({
+      regions: [...svg.querySelectorAll('path[role="listitem"]')].map((mark) => ({
         name: mark.getAttribute('aria-label') ?? '',
         fill: getComputedStyle(mark).fill.replace(/oc-pattern-\d+/, 'oc-pattern'),
       })),
-      symbols: [...svg.querySelectorAll('circle.oc-map-point')].map((mark) => ({
+      symbols: [...svg.querySelectorAll(symbol)].map((mark) => ({
         name: mark.getAttribute('aria-label') ?? '',
         radius: Number(mark.getAttribute('r')),
         fill: getComputedStyle(mark).fill.replace(/oc-pattern-\d+/, 'oc-pattern'),
       })),
       texts: [...svg.querySelectorAll('text')].map((text) => text.textContent ?? ''),
-    }));
+    }), SYMBOL_SELECTOR);
 }
 
 /** Aborts the first request to `pattern` as a dropped connection does, and lets later ones through. */

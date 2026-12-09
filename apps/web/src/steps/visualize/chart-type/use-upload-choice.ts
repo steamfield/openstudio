@@ -47,7 +47,7 @@ export function useUploadChoice(
     () =>
       (boundaries?.sets ?? []).map((set): MatchedSet => {
         const key = setKey(set.objectKey);
-        const byField = new Map(matches?.[key] ?? []);
+        const byField = new Map(matches?.get(key) ?? []);
         return { set, key, matches: byField, best: bestField(set.candidates, byField) };
       }),
     [boundaries, matches],

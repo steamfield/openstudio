@@ -15,9 +15,9 @@ import { runOperationWithBoundaries } from '../../../editor/commands/run-operati
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Dialog, Dropzone, Notice } from '../../../ui';
 import { BOUNDARY_FILE_TYPES, UploadedFileBody } from './UploadedFileBody';
-import { DROP_HINT, INTRO, READING } from './upload-copy';
+import { DROP_HINT, fileSummary, INTRO, READING } from './upload-copy';
 import { useUploadChoice } from './use-upload-choice';
-import { useUploadFile } from './use-upload-file';
+import { type UploadFileState, useUploadFile } from './use-upload-file';
 
 /** Props for {@link UploadBoundaries}. */
 export interface UploadBoundariesProps {
@@ -50,10 +50,20 @@ function uploadCall(
       name: boundaries.name,
       features: boundaries.features,
       idField: field,
-      projection: boundaries.projection,
       ...(objectKey === undefined ? {} : { objectKey }),
     },
   };
+}
+
+/**
+ * What the dialog's status says: the file being read, or what a read file holds, which stays said
+ * while the file is shown. A refusal is announced by its own alert.
+ */
+function readingStatus(state: UploadFileState): string {
+  if (state.kind === 'reading') return `${READING} ${state.fileName}`;
+  if (state.kind === 'read')
+    return `${state.boundaries.fileName}: ${fileSummary(state.boundaries)}.`;
+  return '';
 }
 
 /** The upload dialog, named "Upload boundaries". */
@@ -90,12 +100,8 @@ function OpenUploadBoundaries({ project, type, onBack, onClose }: UploadBoundari
       setRefusal(outcome.message);
   }
 
-  const hint =
-    state.kind === 'refused'
-      ? 'Choose another file first.'
-      : state.kind === 'empty'
-        ? 'Choose a file first.'
-        : undefined;
+  // A refusal already says what to do, so only the empty dialog explains its disabled button.
+  const hint = state.kind === 'empty' ? 'Choose a file first.' : undefined;
   return (
     <Dialog
       title={TITLE}
@@ -118,14 +124,15 @@ function OpenUploadBoundaries({ project, type, onBack, onClose }: UploadBoundari
           {state.text.detail || undefined}
         </Notice>
       )}
-      {state.kind === 'reading' && (
-        <output className="type-body block text-muted">{`${READING} ${state.fileName}`}</output>
-      )}
+      <output className={boundaries ? 'sr-only' : 'type-body block text-muted'}>
+        {readingStatus(state)}
+      </output>
       {boundaries ? (
         <UploadedFileBody boundaries={boundaries} choice={choice} onFile={choose} />
       ) : (
         <Dropzone
           title="Drop a boundary file"
+          dropTitle="Drop the file to upload it"
           chooseLabel={state.kind === 'refused' ? 'Choose another file' : 'Choose a file'}
           accept={BOUNDARY_FILE_TYPES}
           onFile={choose}

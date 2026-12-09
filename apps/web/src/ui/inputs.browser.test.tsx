@@ -286,3 +286,47 @@ test('Button forwards initial focus to the requested action', async () => {
   );
   await expect.element(view.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
 });
+
+/** Drags a file over the element showing `text`, as a browser does before a drop. */
+async function dragOver(view: Awaited<ReturnType<typeof render>>, text: string) {
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(['{}'], 'wards.geojson'));
+  const target = await view.getByText(text, { exact: true }).findElement();
+  for (const type of ['dragenter', 'dragover'])
+    target.dispatchEvent(
+      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }),
+    );
+}
+
+test('Dropzone’s drop target is named by its title alone', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <Dropzone title="Drop a boundary file" accept={['.json']} onFile={() => {}} />,
+  );
+  await expect
+    .element(view.getByRole('button', { name: 'Drop a boundary file', exact: true }))
+    .toBeInTheDocument();
+});
+
+test('Dropzone shows its drop title while a file is over it, and keeps its title without one', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <>
+      <Dropzone
+        title="Drop a boundary file"
+        dropTitle="Drop the file to upload it"
+        accept={['.json']}
+        onFile={() => {}}
+      />
+      <Dropzone title="Fonts" accept={['.woff2']} onFile={() => {}} />
+    </>,
+  );
+  await dragOver(view, 'Drop a boundary file');
+  await expect.element(view.getByText('Drop the file to upload it', { exact: true })).toBeVisible();
+  await expect
+    .element(view.getByText('Drop a boundary file', { exact: true }))
+    .not.toBeInTheDocument();
+
+  await dragOver(view, 'Fonts');
+  await expect.element(view.getByText('Fonts', { exact: true })).toBeVisible();
+});

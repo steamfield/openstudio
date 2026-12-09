@@ -8,7 +8,11 @@
 import type { EncodingChannel, GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { CompositionError, visibleFields } from '../composition';
 import { fieldType } from '../document';
-import { coordinateColumns, NO_COORDINATES } from '../geography/data-checks/coordinate-checks';
+import {
+  coordinateColumns,
+  isCoordinateName,
+  NO_COORDINATES,
+} from '../geography/data-checks/coordinate-checks';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { namesEveryRow } from '../geography/predicates';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
@@ -54,9 +58,14 @@ export function numericCoordinates(columns: readonly SymbolColumn[]): Coordinate
   return found && numeric(found.latitude) && numeric(found.longitude) ? found : undefined;
 }
 
-/** The first number column not in `taken`, which sizes the symbols, or undefined for one size. */
+/**
+ * The first number column not in `taken` and not named as a coordinate, which sizes the symbols,
+ * or undefined for one size.
+ */
 export function sizeColumn(columns: readonly SymbolColumn[], taken: readonly string[]) {
-  return columns.find(({ field, numeric }) => numeric && !taken.includes(field))?.field;
+  return columns.find(
+    ({ field, numeric }) => numeric && !taken.includes(field) && !isCoordinateName(field),
+  )?.field;
 }
 
 /**
@@ -151,14 +160,20 @@ function carriedSettings(spec: SupportedSpec): Partial<GeoMapSpec> {
 }
 
 /**
- * The symbol map over `spec`'s rows and the loaded set: by coordinates when the table has number
- * columns named for them, else on the regions the place column matches.
+ * The symbol map over `spec`'s rows and the loaded set: by the `chosen` coordinate columns, else
+ * by the columns named for them (number or not), else on the regions the place column matches.
  * @throws {CompositionError} When the spec has no rows, or neither coordinates nor a text column.
  */
-function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapSpec {
+function symbolMapSpec(
+  spec: SupportedSpec,
+  geography: LoadedGeography,
+  chosen: Coordinates | undefined,
+): GeoMapSpec {
   if (!spec.data.length) throw new CompositionError(NO_ROWS);
   const columns = symbolColumns(spec);
-  const coordinates = numericCoordinates(columns);
+  // Columns named for coordinates place the symbols even when a stray cell made one text: the
+  // checks block on that text, and the map never moves to region centers without saying so.
+  const coordinates = chosen ?? coordinateColumns(columns.map(({ field }) => field));
   if (!coordinates && !columns.some(({ numeric }) => !numeric))
     throw new CompositionError(NO_COORDINATES);
   const taken = coordinates
@@ -185,19 +200,22 @@ function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapS
 export const symbolMapBehavior: ChartTypeBehavior = {
   /**
    * The reason a profile cannot make a symbol map, or undefined when it fits. A symbol map needs
-   * a latitude and a longitude column read as numbers, or a column of places that is not numbers.
+   * two columns read as numbers, which the author can choose as latitude and longitude when their
+   * names do not say, or a column of places that is not numbers.
    */
   fits(profile: ColumnProfile): string | undefined {
     const columns = profile.columns.map(({ field, type }) => ({
       field,
       numeric: type === 'number',
     }));
-    if (numericCoordinates(columns) || columns.some(({ numeric }) => !numeric)) return undefined;
+    const numbers = columns.filter(({ numeric }) => numeric).length;
+    if (numbers >= 2 || columns.some(({ numeric }) => !numeric)) return undefined;
     return NO_COORDINATES;
   },
   /**
    * A map spec on `context.geography`'s `geo` with no region color, and a points layer placed by
-   * the coordinate columns, or by `Region id` when the table has none, sized by the first numeric
+   * `context.coordinates`, else the coordinate columns found by name, or by `Region id` when the
+   * table has none, sized by the first numeric
    * column that is not a coordinate or a place column. The rows are keyed on their identity.
    * @throws {CompositionError} When the spec has no rows or no column to place symbols by.
    * @throws {Error} When `context.geography` is missing, which `chartType.choose` rules out
@@ -206,6 +224,6 @@ export const symbolMapBehavior: ChartTypeBehavior = {
   build(spec: SupportedSpec, _assignment: ColumnAssignment, context?: BuildContext): SupportedSpec {
     if (!context?.geography)
       throw new Error('The symbol map build needs the loaded geography in its build context.');
-    return symbolMapSpec(spec, context.geography);
+    return symbolMapSpec(spec, context.geography, context.coordinates);
   },
 };

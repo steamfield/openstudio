@@ -175,7 +175,7 @@ export const refineTableMapOperations = [
     name: 'map.setZoom',
     callInput: callInput<{ zoom: boolean }>(),
     parse: (input) => readBoolean(input, 'zoom'),
-    label: (zoom) => `${zoom ? 'Allow' : 'Disable'} map readers to zoom and pan`,
+    label: (zoom) => (zoom ? 'Let readers zoom the map' : 'Stop readers zooming the map'),
     edit: (spec, zoom) => ({ ...spec, geo: { ...spec.geo, zoom } }),
   }),
 ] as const satisfies readonly AnyOperationDef[];

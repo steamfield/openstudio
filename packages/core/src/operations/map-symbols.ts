@@ -6,6 +6,7 @@
  */
 import type { GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import {
+  type Coordinates,
   numericCoordinates,
   placedSymbols,
   type SymbolColumn,
@@ -14,12 +15,13 @@ import {
 import { fieldType } from '../document';
 import { coordinateColumns } from '../geography/data-checks/coordinate-checks';
 import { featureIndex } from '../geography/feature-index';
-import { suggestMatchColumns } from '../geography/match';
+import { matchRegions, suggestMatchColumns } from '../geography/match';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import type { GeographyMatch, GeographyRef } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
+import { checkedCoordinates, coordinatesOf } from './map-coordinates';
 import { noSuchColumn, notASymbolMap, notLoaded } from './map-input';
 import { readSymbolsInput, type SetSymbolsInput } from './map-symbols-input';
 import { withRowIdentity } from './row-identity';
@@ -27,8 +29,13 @@ import { type AnyOperationDef, type OperationContext, OperationRefusedError } fr
 
 const NO_PLACE_COLUMN =
   'This table has no column of places to put symbols on regions. Add a column of place names or codes in Data.';
+/** The refusal when no column's places match half the rows, so the author names the column. */
+export const PLACE_COLUMN_QUESTION =
+  'No column’s places match half the rows. Choose the column that holds each row’s place.';
 const NO_COORDINATE_COLUMNS =
-  'This table has no Latitude and Longitude columns (or Lat and Lon). Add them in Data to place symbols by coordinates.';
+  'This table has no columns named Latitude and Longitude (or Lat and Lon). Choose the two number columns that hold them to place symbols by coordinates.';
+const COORDINATES_ON_REGIONS =
+  'Symbols stand at region centers, which read no latitude or longitude. Place them by coordinates with the two columns.';
 const NO_GEOGRAPHY =
   'This map has no geography to put symbols on. Choose Symbol map to give it one.';
 const SHAPE_PLURALS = {
@@ -53,9 +60,10 @@ function requireSymbols(project: StudioProject): Symbols {
 }
 
 /**
- * The columns symbols on regions match places on: the ones the set suggests, else the first text
- * column that is not a coordinate.
- * @throws {OperationRefusedError} When the set is not loaded or the table has no such column.
+ * The columns symbols on regions match places on: the ones the set suggests, when their places
+ * match at least half the rows.
+ * @throws {OperationRefusedError} When the set is not loaded, the table has no text column, or no
+ * column's places match half the rows (then the author names the column).
  */
 function regionColumns(map: GeoMapSpec, geography: GeographyRef, context: OperationContext) {
   const { source } = geography;
@@ -73,10 +81,12 @@ function regionColumns(map: GeoMapSpec, geography: GeographyRef, context: Operat
     candidates.map(({ field }) => field),
     featureIndex(geo),
   );
-  const text = candidates.find(({ numeric }) => !numeric);
-  if (suggested.length) return suggested;
-  if (text) return [text.field];
-  throw new OperationRefusedError(NO_PLACE_COLUMN);
+  if (!candidates.some(({ numeric }) => !numeric)) throw new OperationRefusedError(NO_PLACE_COLUMN);
+  const { keys } = matchRegions(map.data, { columns: suggested }, featureIndex(geo));
+  const matched = keys.filter((key) => key !== null).length;
+  if (suggested.length === 0 || matched * 2 < map.data.length)
+    throw new OperationRefusedError(PLACE_COLUMN_QUESTION);
+  return suggested;
 }
 
 /** The refusal for symbols placed by coordinates the table lacks or reads as text. */
@@ -92,46 +102,77 @@ function coordinatesRefusal(columns: readonly SymbolColumn[]): string {
 }
 
 /**
- * The match symbols on regions use: the author's, kept while the symbols stood by coordinates,
- * when the table still has its place columns; else the columns the set suggests, with the
- * author's assignments and ignored places kept.
- * @throws {OperationRefusedError} When the set is not loaded or the table has no place column.
+ * The match symbols on regions use: on `placeColumn` when the author named one; else the author's,
+ * kept while the symbols stood by coordinates, when the table still has its place columns; else
+ * the columns the set suggests. The author's assignments and ignored places are kept.
+ * @throws {OperationRefusedError} When the named column is missing, the set is not loaded, or no
+ * column fits.
  */
 function regionMatch(
   map: GeoMapSpec,
   geography: GeographyRef,
   context: OperationContext,
+  placeColumn: string | undefined,
 ): GeographyMatch {
   const kept = geography.match;
+  if (placeColumn !== undefined) return { ...kept, columns: [columnOf(map, placeColumn).field] };
   const available = symbolColumns(map).map(({ field }) => field);
   if (kept?.columns.every((column) => available.includes(column))) return kept;
   return { ...kept, columns: regionColumns(map, geography, context) };
 }
 
 /**
+ * The latitude and longitude columns the call names, each one it leaves out taken from where the
+ * symbols stand now (or the columns named like them); undefined when it names neither.
+ * @throws {OperationRefusedError} When the symbols stay on regions, a column is left unknown, or a
+ * named column is missing, text or given for both.
+ */
+function askedCoordinates(map: GeoMapSpec, input: SetSymbolsInput): Coordinates | undefined {
+  const { latitude, longitude } = input;
+  if (latitude === undefined && longitude === undefined) return undefined;
+  const toRegions = input.place === 'regions' || (input.place === undefined && keyedOnRegions(map));
+  if (toRegions) throw new OperationRefusedError(COORDINATES_ON_REGIONS);
+  const columns = symbolColumns(map);
+  const current = coordinatesOf(map) ?? numericCoordinates(columns);
+  const pair = {
+    latitude: latitude ?? current?.latitude,
+    longitude: longitude ?? current?.longitude,
+  };
+  if (pair.latitude === undefined || pair.longitude === undefined)
+    throw new OperationRefusedError(NO_COORDINATE_COLUMNS);
+  return checkedCoordinates(columns, { latitude: pair.latitude, longitude: pair.longitude });
+}
+
+/**
  * The project with its symbols placed as asked; the same project when they already stand there.
- * Moving to coordinates keeps the match, unread, so moving back to regions reuses it.
+ * By coordinates the symbols read `asked`, else the columns they stand on, else the ones named
+ * like latitude and longitude. Moving to coordinates keeps the match, unread, so moving back to
+ * regions reuses it.
  * @throws {OperationRefusedError} When the table lacks what the placement needs, or the set it
  * matches places on is not loaded.
  */
 function placed(
   project: StudioProject,
   place: 'coordinates' | 'regions',
+  asked: Coordinates | undefined,
   context: OperationContext,
+  placeColumn?: string,
 ): StudioProject {
   const { map, points } = requireSymbols(project);
-  if (keyedOnRegions(map) === (place === 'regions')) return project;
+  const onRegions = keyedOnRegions(map);
+  if (onRegions === (place === 'regions') && asked === undefined && placeColumn === undefined)
+    return project;
   const geography = project.geography;
   if (!geography) throw new OperationRefusedError(NO_GEOGRAPHY);
   if (place === 'regions') {
-    const match = regionMatch(map, geography, context);
+    const match = regionMatch(map, geography, context, placeColumn);
     const spec = { ...map, ...placedSymbols(map, points, undefined) };
     return { ...project, spec, geography: { ...geography, match } };
   }
-  const coordinates = numericCoordinates(symbolColumns(map));
+  const coordinates = asked ?? numericCoordinates(symbolColumns(map));
   if (!coordinates) throw new OperationRefusedError(coordinatesRefusal(symbolColumns(map)));
   // Off regions the rows lose `Region id` as their key, so they need an identity of their own.
-  const keyed = withRowIdentity(project, context);
+  const keyed = onRegions ? withRowIdentity(project, context) : project;
   const symbols = requireSymbols(keyed);
   const spec = { ...symbols.map, ...placedSymbols(symbols.map, symbols.points, coordinates) };
   return { ...keyed, spec };
@@ -224,18 +265,34 @@ function setSymbols(
   input: SetSymbolsInput,
   context: OperationContext,
 ): StudioProject {
-  requireSymbols(project);
-  const placedProject = input.place ? placed(project, input.place, context) : project;
+  const { map: before } = requireSymbols(project);
+  const asked = askedCoordinates(before, input);
+  const place = input.place ?? (asked ? 'coordinates' : undefined);
+  const placedProject = place ? placed(project, place, asked, context, input.placeColumn) : project;
   const { map, points } = requireSymbols(placedProject);
   const spec = { ...map, points: restyled(map, points, input) };
   return prepareProject({ ...placedProject, spec }, placedProject.recipe);
 }
 
+/** True when the call swaps the two columns the symbols stand on. */
+function swapsCoordinates(input: SetSymbolsInput, before: StudioProject): boolean {
+  const map = mapOf(before.spec);
+  const current = map ? coordinatesOf(map) : undefined;
+  return (
+    current !== undefined &&
+    input.latitude === current.longitude &&
+    input.longitude === current.latitude
+  );
+}
+
 /** The undo label: the first setting the call names, in the order the controls list them. */
-function symbolsLabel(input: SetSymbolsInput): string {
-  const { place, sizeField, radius, color, opacity, shape } = input;
+function symbolsLabel(input: SetSymbolsInput, before: StudioProject): string {
+  const { place, latitude, longitude, sizeField, radius, color, opacity, shape } = input;
   if (place)
     return place === 'regions' ? 'Place symbols on regions' : 'Place symbols by coordinates';
+  if (swapsCoordinates(input, before)) return 'Swap latitude and longitude';
+  if (latitude !== undefined) return `Read latitude from ${latitude}`;
+  if (longitude !== undefined) return `Read longitude from ${longitude}`;
   if (sizeField !== undefined)
     return sizeField === null ? 'Give symbols one size' : `Size symbols by ${sizeField}`;
   if (radius) return `Set symbol radius to ${radius[0]} to ${radius[1]} px`;

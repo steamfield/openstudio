@@ -192,9 +192,10 @@ test('Match fixes a place by hand on uploaded shapes, and a new file keeps the h
   await uploadFromChange(studio);
   await useFile(studio, wardsWithout('wards-2024.geojson', ['Harbor']), 'name');
   await expectUndo(studio, 'Change the map to wards-2024');
-  const dropped = '1 hand match was dropped because its region is not in the new file: Harbor.';
+  const dropped =
+    'Harbour was matched to Harbor, which is not in wards-2024, so it is unmatched again. Undo brings it back.';
   await expect
-    .element(studio.getByRole('status').filter({ hasText: 'hand match' }))
+    .element(studio.getByRole('status').filter({ hasText: 'unmatched again' }))
     .toHaveTextContent(dropped);
   await expect.element(refine.getByText('wards-2024', { exact: true })).toBeVisible();
   await expect.element(region(studio, 'Harbor: 2.50')).not.toBeInTheDocument();
@@ -212,7 +213,7 @@ test('a bundled set chosen from Change replaces the upload as one undo step, and
   await expect
     .element(inChart)
     .toHaveTextContent(
-      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn useSaved in this chart. Source: your file',
+      'These boundaries are your ownChoosing a bundled set removes the uploaded boundaries and the places matched by hand. Undo brings both back.wardsIn use (selected)Saved in this chart. Source: your file',
     );
   await picker.getByRole('option', { name: /^US states/ }).click();
   await picker.getByRole('button', { name: 'Use US states', exact: true }).click();

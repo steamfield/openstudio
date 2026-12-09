@@ -5,6 +5,7 @@
 
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { profileColumns, readAssignment } from '@openstudio/core/chart-types/assign';
+import type { Coordinates } from '@openstudio/core/chart-types/symbol-map';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
@@ -24,6 +25,7 @@ import { GeographyPicker } from './GeographyPicker';
 import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
 import { UploadBoundaries } from './UploadBoundaries';
+import { usePickerMemory } from './use-picker-memory';
 import { useCommitFailure } from './useCommitFailure';
 
 /**
@@ -40,7 +42,11 @@ export function ChartTypeTab(): JSX.Element {
   const commit = useCommitFailure(spec);
   const [mapType, setMapType] = useState<UploadMapType>('choropleth');
   const [dialog, setDialog] = useState<'picker' | 'upload' | undefined>();
-  const close = () => setDialog(undefined);
+  const memory = usePickerMemory();
+  const close = () => {
+    setDialog(undefined);
+    memory.forget();
+  };
   const props = { spec, profile, commands, commit };
   return (
     <div className="grid">
@@ -65,10 +71,11 @@ export function ChartTypeTab(): JSX.Element {
         project={project}
         type={mapType}
         current={mapSet(project, mapType)}
-        onChosen={(id, columns, signal) =>
-          chooseGeography(commands.commandDeps, mapType, id, columns, signal)
+        onChosen={(id, choice, signal) =>
+          chooseGeography(commands.commandDeps, mapType, id, choice, signal)
         }
         onUpload={() => setDialog('upload')}
+        memory={memory}
       />
       <UploadBoundaries
         isOpen={dialog === 'upload'}
@@ -95,32 +102,38 @@ function mapSet(project: StudioProject, type: UploadMapType): BundledGeographyId
 
 /**
  * Makes the chart a map of `type` on set `id`, or moves a map of that type to `id`, matching
- * places by `columns` in the same undo step when the author chose them in the picker; the set
- * loads first. A map of `type` already on `id` only rematches, and with no new columns changes
- * nothing and resolves `dropped`. Aborting `signal` while the set loads drops the press.
+ * places by `choice.columns`, or placing symbols by `choice.coordinates`, in the same undo step
+ * when the author chose them in the picker; the set loads first. A map of `type` already on `id`
+ * only rematches or replaces its symbols, and with nothing new changes nothing and resolves
+ * `dropped`. Aborting `signal` while the set loads drops the press.
  * @throws Never.
  */
 function chooseGeography(
   deps: CommandDeps,
   type: UploadMapType,
   id: BundledGeographyId,
-  columns: string[] | undefined,
+  { columns, coordinates }: { columns?: string[]; coordinates?: Coordinates },
   signal: AbortSignal | undefined,
 ): Promise<BoundaryRun> {
   const current = mapSet(deps.getState().history.present, type);
   const rematch: OperationCall[] = columns
     ? [{ name: 'map.setMatchColumns', input: { columns } }]
-    : [];
+    : coordinates && current !== undefined
+      ? [{ name: 'map.setSymbols', input: { place: 'coordinates', ...coordinates } }]
+      : [];
   if (current !== id) {
     const call: OperationCall =
       current === undefined
-        ? { name: 'chartType.choose', input: { type, geography: id } }
+        ? {
+            name: 'chartType.choose',
+            input: { type, geography: id, ...(coordinates ? { coordinates } : {}) },
+          }
         : { name: 'map.setGeography', input: { id } };
     return runOperationWithBoundaries(deps, call, { signal, alsoApply: rematch });
   }
   const matched = deps.getState().history.present.geography?.match?.columns;
   const [call] = rematch;
-  if (!call || matched?.join('\n') === columns?.join('\n'))
+  if (!call || (!coordinates && matched?.join('\n') === columns?.join('\n')))
     return Promise.resolve({ status: 'dropped' });
   return runOperationWithBoundaries(deps, call, { signal });
 }

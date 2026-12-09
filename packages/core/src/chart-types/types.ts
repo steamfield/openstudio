@@ -110,6 +110,11 @@ export interface BuildContext {
    * and undefined for an uploaded one.
    */
   geography?: LoadedGeography;
+  /**
+   * The latitude and longitude columns a symbol map is placed by, when the author chose them;
+   * without them the build finds them by name.
+   */
+  coordinates?: { latitude: string; longitude: string };
 }
 
 /** The behavior each chart family's module implements. */

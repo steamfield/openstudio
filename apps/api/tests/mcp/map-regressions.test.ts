@@ -954,3 +954,62 @@ test('a symbol map moved onto regions with a set that will not load names the ca
   });
   expect(await stored(folder, 'chart-1')).toBe(before);
 });
+
+test('change_chart swaps a symbol map’s coordinate columns and refuses a text column for latitude', async () => {
+  const { folder, store } = await folderStore();
+  const client = await clientWithLoader(store, loadGeography);
+  await client.callTool({
+    name: 'create_chart',
+    arguments: { csv: SYMBOLS_CSV, type: 'symbolMap', geography: 'us-states', image: false },
+  });
+  const swapped = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [{ name: 'map.setSymbols', input: { latitude: 'Lon', longitude: 'Lat' } }],
+      image: false,
+    },
+  });
+  expect(outcome(swapped).text.split('\n\n')[0]).toBe('Swap latitude and longitude');
+  const points = JSON.parse(await stored(folder, 'chart-1')).spec.points;
+  expect([points.latitude, points.longitude]).toEqual([
+    { field: 'Lon', type: 'quantitative' },
+    { field: 'Lat', type: 'quantitative' },
+  ]);
+
+  const before = await stored(folder, 'chart-1');
+  const refused = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [{ name: 'map.setSymbols', input: { latitude: 'City' } }],
+    },
+  });
+  expect(outcome(refused)).toEqual({
+    isError: true,
+    text: 'Call 1 (map.setSymbols): City is read as text, so it cannot hold the latitude. Choose a number column.',
+  });
+  expect(await stored(folder, 'chart-1')).toBe(before);
+});
+
+test('render_chart names symbols no column labels Symbol N of M, and saves no such names', async () => {
+  const { folder, store } = await folderStore();
+  const client = await clientWithLoader(store, loadGeography);
+  await client.callTool({
+    name: 'create_chart',
+    arguments: {
+      csv: 'Lat,Lon,Visits\n30.27,-97.74,5\n42.36,-71.06,9',
+      type: 'symbolMap',
+      geography: 'us-states',
+      image: false,
+    },
+  });
+  const svg = textOf(
+    await client.callTool({ name: 'render_chart', arguments: { id: 'chart-1', format: 'svg' } }),
+  );
+  const labels = [...svg.matchAll(/<circle class="oc-map-point"[^>]*>/g)].map(
+    ([tag]) => /aria-label="([^"]*)"/.exec(tag)?.[1],
+  );
+  expect(labels).toEqual(['Symbol 2 of 2', 'Symbol 1 of 2']);
+  expect(await stored(folder, 'chart-1')).not.toContain('Symbol 1 of 2');
+});

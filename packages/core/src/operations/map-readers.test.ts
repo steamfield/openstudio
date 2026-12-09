@@ -155,9 +155,9 @@ describe('map.setKeys', () => {
     expect(mapKeys(mapIn(before))).toEqual({ color: true });
     const positioned = { ...mapIn(before), legend: { position: 'bottom' as const } };
     const project = { ...before, spec: positioned };
-    const hidden = edit(project, 'map.setKeys', { color: false }, 'Hide the color key');
+    const hidden = edit(project, 'map.setKeys', { color: false }, 'Hide the legend');
     expect(mapIn(hidden)).toEqual({ ...positioned, legend: { position: 'bottom', show: false } });
-    const shown = edit(hidden, 'map.setKeys', { color: true }, 'Show the color key');
+    const shown = edit(hidden, 'map.setKeys', { color: true }, 'Show the legend');
     expect(mapIn(shown)).toEqual(positioned);
   });
 

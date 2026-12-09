@@ -1,6 +1,9 @@
 /** Map mounting and observation pins. */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { createGeoMap } from '@opendata-ai/openchart-vanilla';
+import { withSizeKeyClear } from '@openstudio/core/geography/size-key';
+import { withNamedSymbols } from '@openstudio/core/geography/symbol-labels';
+import { REGION_KEY_FIELD } from '@openstudio/core/geography/types';
 import { mapOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
@@ -27,19 +30,37 @@ function withSafeEntrance(map: GeoMapSpec): GeoMapSpec {
   return drawsInViews(map) ? { ...map, animation: false } : map;
 }
 
-/** Whether `target` is the region OpenChart is showing as hovered. */
-function isHoveredRegion(target: EventTarget | null): boolean {
-  return target instanceof Element && target.classList.contains('oc-map-feature--hover');
+/**
+ * `map` as the mount draws it: symbols no column labels named, the size key clear of the map,
+ * and a safe entrance.
+ */
+function drawnMap(map: GeoMapSpec): GeoMapSpec {
+  return withSafeEntrance(withSizeKeyClear(withNamedSymbols(map)));
 }
 
 /**
- * Keeps the hovered region in place so a click or tap reaches it. OpenChart 9.14 raises a hovered
- * region by moving it to the end of its group, and moves it back whenever that region is entered
- * again or takes focus. The browser sends a moved region another mouseenter, so it moved every
- * frame, and the press itself focused it and moved it once more. A press and release around a move
- * never make a click on the region, so a region could only be pinned from the keyboard. In the
- * capture phase this stops the repeat mouseenter and keeps the press from moving focus. Returns
- * the function that stops listening.
+ * A clicked mark's row as pinned evidence: a region's name first unless a column of the row
+ * already says it, and without the internal `Region id`, which names nothing a reader knows.
+ */
+function evidenceOf(name: string | undefined, data: Record<string, unknown>) {
+  const { [REGION_KEY_FIELD]: _regionId, ...shown } = data;
+  return name && !Object.values(shown).includes(name) ? { Region: name, ...shown } : shown;
+}
+
+/** Whether `target` is the region OpenChart is showing as hovered. */
+function isHoveredRegion(target: EventTarget | null): target is SVGElement {
+  return target instanceof SVGElement && target.classList.contains('oc-map-feature--hover');
+}
+
+/**
+ * Keeps the hovered region in place so a click or tap reaches it, and gives it focus once the
+ * click has landed. OpenChart 9.14 raises a hovered region by moving it to the end of its group,
+ * and moves it back whenever that region is entered again or takes focus. The browser sends a
+ * moved region another mouseenter, so it moved every frame, and the press itself focused it and
+ * moved it once more. A press and release around a move never make a click on the region, so a
+ * region could only be pinned from the keyboard. In the capture phase this stops the repeat
+ * mouseenter and keeps the press from moving focus. Focus given after the click lets the reader's
+ * next arrow key or Shift+Tab carry on from that region. Returns the function that stops listening.
  */
 function holdHoveredRegion(container: HTMLElement): () => void {
   const reentry = (event: Event) => {
@@ -48,11 +69,21 @@ function holdHoveredRegion(container: HTMLElement): () => void {
   const press = (event: Event) => {
     if (isHoveredRegion(event.target)) event.preventDefault();
   };
+  const landed = (event: Event) => {
+    const region = event.target;
+    if (!isHoveredRegion(region)) return;
+    // Focus on a raised region ends its hover, which puts it back in its place and so blurs it.
+    // Ending the hover first leaves the region where it is when it takes focus.
+    region.dispatchEvent(new MouseEvent('mouseleave'));
+    region.focus({ preventScroll: true });
+  };
   container.addEventListener('mouseenter', reentry, true);
   container.addEventListener('mousedown', press, true);
+  container.addEventListener('click', landed);
   return () => {
     container.removeEventListener('mouseenter', reentry, true);
     container.removeEventListener('mousedown', press, true);
+    container.removeEventListener('click', landed);
   };
 }
 
@@ -62,11 +93,11 @@ function holdHoveredRegion(container: HTMLElement): () => void {
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   const map = mapOf(spec);
   if (!map) throw new Error('The visualization requires a map spec.');
-  const instance = createGeoMap(container, withSafeEntrance(map), {
+  const instance = createGeoMap(container, drawnMap(map), {
     darkMode: options.darkMode,
     onMarkClick: (event) => {
       if (!event.data) return;
-      const datum = event.name ? { Region: event.name, ...event.data } : event.data;
+      const datum = evidenceOf(event.name, event.data);
       options.onInspect?.({
         preview: null,
         pinned: [
@@ -83,7 +114,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     update(spec) {
       const next = mapOf(spec);
       if (!next) throw new Error('The visualization requires a map spec.');
-      instance.update(withSafeEntrance(next));
+      instance.update(drawnMap(next));
     },
     setDarkMode(mode) {
       instance.setTheme({ darkMode: mode });

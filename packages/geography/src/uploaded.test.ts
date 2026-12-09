@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { wardGrid, wardGridOfSize } from '../test/generated-uploads';
+import { detailedWards, nestedWards, wardGrid, wardGridOfSize } from '../test/generated-uploads';
 import {
   fileSizeText,
   MAX_UPLOAD_BYTES,
@@ -67,7 +67,7 @@ describe('a GeoJSON file that can make a map', () => {
       format: 'geojson',
       features: fixture('wards.geojson'),
       sets: [{ shapes: 5, leftOut: 0, candidates: WARD_CANDIDATES }],
-      projection: 'albersUsa',
+      projection: 'mercator',
     });
   });
 
@@ -163,6 +163,20 @@ describe('a GeoJSON file that can make a map', () => {
     const result = readUploadedBoundaries(wardGrid({ shapes: 10_000 }), 'wards.geojson');
     expect(result.ok && result.value.sets[0]?.shapes).toBe(10_000);
   });
+
+  it('reads a shape whose outline has 200,000 points, as a detailed coastline is exported', () => {
+    const text = detailedWards(200_000);
+    const result = readUploadedBoundaries(text, 'coast.geojson');
+    if (!result.ok) throw new Error(result.message);
+    expect(result.value.sets).toEqual([
+      {
+        shapes: 2,
+        leftOut: 0,
+        candidates: [unique('name', ['Riverside', 'Lakeshore'], 2)],
+      },
+    ]);
+    expect(result.value.features).toEqual(JSON.parse(text));
+  });
 });
 
 describe('a TopoJSON file that can make a map', () => {
@@ -174,8 +188,23 @@ describe('a TopoJSON file that can make a map', () => {
       format: 'topojson',
       features: fixture('wards.topojson'),
       sets: [{ objectKey: 'wards', shapes: 5, leftOut: 0, candidates: WARD_CANDIDATES }],
-      projection: 'albersUsa',
+      projection: 'mercator',
     });
+  });
+
+  it('reads an object named __proto__ as a set like any other, and keeps it in the file', () => {
+    const boundaries = read('proto-object.topojson');
+    expect(boundaries.sets).toEqual([
+      {
+        objectKey: '__proto__',
+        shapes: 2,
+        leftOut: 0,
+        candidates: [unique('name', ['P1', 'P2'], 2)],
+      },
+    ]);
+    expect(JSON.stringify(boundaries.features)).toBe(
+      JSON.stringify(fixture('proto-object.topojson')),
+    );
   });
 
   it('reads each object with areas as a set to choose from, leaving out an object of points', () => {
@@ -219,9 +248,10 @@ describe('a file that cannot make a map is refused with what to change', () => {
     },
     {
       file: 'wards-truncated.geojson',
-      kind: 'not-json',
-      title: 'wards-truncated.geojson is not a JSON file.',
-      detail: 'Upload GeoJSON or TopoJSON. Convert a shapefile to GeoJSON first.',
+      kind: 'damaged',
+      title: 'wards-truncated.geojson ends early or is damaged.',
+      detail:
+        'It starts as JSON but cannot be read to the end. Export the boundaries again and upload the new file.',
     },
     {
       file: 'ward-list.json',
@@ -299,6 +329,20 @@ describe('a file that cannot make a map is refused with what to change', () => {
       title: 'parcels.geojson has 20,000 shapes. The limit is 10,000.',
       detail: 'Keep fewer regions, or merge the small ones, then upload it again.',
     });
+  });
+
+  it('refuses a shape nested in GeometryCollections too deep to draw, saying what to export', () => {
+    expect(refusal(nestedWards(10_000), 'nested.geojson')).toEqual({
+      kind: 'too-nested',
+      title: 'nested.geojson nests a shape 10,000 collections deep.',
+      detail:
+        'A map can draw shapes nested up to 16 deep. Export the boundaries again as plain polygons, for example with mapshaper, and upload them again.',
+    });
+  });
+
+  it('reads a shape nested as deep as a map can draw', () => {
+    const result = readUploadedBoundaries(nestedWards(16), 'nested.geojson');
+    expect(result.ok && result.value.sets[0]?.shapes).toBe(2);
   });
 
   it('refuses a single shape with nothing naming it in the singular', () => {

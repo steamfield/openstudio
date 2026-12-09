@@ -5,11 +5,13 @@
  * board's Readers screen; every control reads the spec on every render.
  *
  * OpenChart draws a symbol map's size and color keys together, so while both exist one switch
- * shows them both. A tooltip column ships with the map's data, which the Tooltip's help says.
+ * shows them both. A tooltip column ships with the map's data, which the Tooltip's help says. With
+ * no column chosen the Tooltip reads "Default" and its help names what OpenChart's default shows.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { isSymbolMap } from '@openstudio/core/geography/predicates';
 import {
+  defaultTooltipLine,
   mapKeys,
   mapTooltipColumns,
   mapTooltipFields,
@@ -108,6 +110,7 @@ function Keys({ map, press }: { map: GeoMapSpec; press(call: OperationCall): voi
 /** The section's controls for `map`. */
 function ReaderControls({ map, mapPress }: { map: GeoMapSpec; mapPress: MapPress }) {
   const available = mapTooltipColumns(map);
+  const chosen = mapTooltipFields(map);
   const press = (control: string) => (call: OperationCall) => void mapPress.press(control, call);
   const refusal = ['tooltip', 'keys', 'zoom']
     .map((control) => mapPress.refusalFor(control))
@@ -117,8 +120,9 @@ function ReaderControls({ map, mapPress }: { map: GeoMapSpec; mapPress: MapPress
       <MultiSelect
         label="Tooltip"
         options={available.map((field) => ({ id: field, name: field }))}
-        selected={mapTooltipFields(map)}
-        description={TOOLTIP_HELP}
+        selected={chosen}
+        emptyText="Default"
+        description={chosen.length ? TOOLTIP_HELP : `${defaultTooltipLine(map)} ${TOOLTIP_HELP}`}
         onChange={(next) => press('tooltip')({ name: 'map.setTooltip', input: { fields: next } })}
       />
       <Keys map={map} press={press('keys')} />

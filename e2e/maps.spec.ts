@@ -25,6 +25,7 @@ import {
   STATES_CHUNK,
   STATES_NOT_LOADED,
   symbolMapProjectText,
+  symbolMarks,
   tryAgain,
 } from './support/maps';
 import { inspector } from './support/sheet';
@@ -225,7 +226,7 @@ test('A symbol map placed by coordinates survives a real reload with its symbol 
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Visits by city, document menu' })).toBeVisible();
   await page.getByRole('link', { name: 'Visualize', exact: true }).click();
-  await expect(paper(page).locator('circle.oc-map-point')).toHaveCount(3);
+  await expect(symbolMarks(paper(page))).toHaveCount(3);
   await expect(saveState(page)).toHaveText('Saved');
   const drawn = await drawnMap(page);
   const radius = Object.fromEntries(drawn.symbols.map(({ name, radius }) => [name, radius]));

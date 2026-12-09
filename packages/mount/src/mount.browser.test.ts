@@ -5,6 +5,7 @@ import { referencePatterns } from '@openstudio/core/samples/patterns';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { regionMarks } from '../test/map-marks';
 import { type MountOptions, mountVisualization } from './index';
 
 const bars: ChartSpec = {
@@ -583,9 +584,7 @@ function rgb(hex: string): string {
  * every entrance is held on its last frame, which it keeps until OpenChart ends the entrance.
  */
 function wrongEndColors(container: HTMLElement) {
-  const regions = [
-    ...container.querySelectorAll<SVGPathElement>('path.oc-map-feature:not([data-nodata])'),
-  ];
+  const regions = regionMarks(container, { withData: true });
   expect(regions.length).toBeGreaterThan(20);
   for (const animation of container.querySelector('svg')?.getAnimations({ subtree: true }) ?? []) {
     animation.pause();
@@ -612,7 +611,7 @@ async function wrongColorsWhileDrawing(container: HTMLElement, drawn: Promise<vo
   void drawn.then(settle, settle);
   while (!settled) {
     const svg = container.querySelector('svg');
-    if (svg?.querySelector('path.oc-map-feature') && svg.getAnimations({ subtree: true }).length)
+    if (svg && regionMarks(svg).length && svg.getAnimations({ subtree: true }).length)
       return wrongEndColors(container);
     await new Promise((frame) => requestAnimationFrame(frame));
   }

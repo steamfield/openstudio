@@ -21,6 +21,7 @@ import { loadGeography } from '@openstudio/geography/load';
 import { mountVisualization } from '@openstudio/mount';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { regionMarks, symbolMarks } from '../../test/map-marks';
 
 /** One kind of map: the table pasted, how it is chosen, the columns shipped and the symbols drawn. */
 interface MapKind {
@@ -136,11 +137,11 @@ function observed(container: Element) {
   const { width, height } = svg.getBoundingClientRect();
   return {
     size: [Math.round(width), Math.round(height)],
-    regions: [...svg.querySelectorAll('path.oc-map-feature')].map((region) => [
+    regions: regionMarks(svg).map((region) => [
       region.getAttribute('aria-label'),
       getComputedStyle(region).fill.replace(/oc-pattern-\d+/, 'oc-pattern'),
     ]),
-    symbols: [...svg.querySelectorAll('circle.oc-map-point')].map((symbol) => [
+    symbols: symbolMarks(svg).map((symbol) => [
       symbol.getAttribute('aria-label'),
       symbol.getAttribute('r'),
     ]),
@@ -206,3 +207,34 @@ for (const kind of KINDS) {
     ).toEqual([['data.csv', 'data.csv']]);
   });
 }
+
+/** The names of the symbols drawn in `host`. */
+function symbolNamesIn(host: Element): (string | null)[] {
+  return symbolMarks(host).map((symbol) => symbol.getAttribute('aria-label'));
+}
+
+test('an embed names symbols no shipped column labels Symbol N of M, and shows no Region id', async () => {
+  const project = await projectOf({
+    name: 'symbol map on regions, State withheld',
+    csv: 'State,Visits\nTexas,120\nOhio,80\nCalifornia,60',
+    type: 'symbolMap',
+    columns: ['Visits'],
+    symbols: 3,
+  });
+  const { chart, host } = await embedPage(project, 640);
+  const stop = await startEmbed();
+  onTestFinished(stop);
+  expect(symbolNamesIn(host)).toEqual(['Symbol 1 of 3', 'Symbol 2 of 3', 'Symbol 3 of 3']);
+  expect(JSON.stringify(chart)).not.toContain('Symbol 1 of 3');
+
+  const [symbol] = symbolMarks(host);
+  if (!symbol) throw new Error('The embed drew no symbol.');
+  const tooltip = page.getByRole('tooltip');
+  await expect
+    .poll(async () => {
+      await page.elementLocator(symbol).hover();
+      return tooltip.elements().map((element) => element.textContent);
+    })
+    .toEqual([expect.stringContaining('Symbol 1 of 3')]);
+  expect(tooltip.element().textContent).not.toContain('Region id');
+});

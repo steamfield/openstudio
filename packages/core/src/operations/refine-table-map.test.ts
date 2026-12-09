@@ -168,7 +168,7 @@ const cases: RefineCase[] = [
   },
   {
     name: 'map.setZoom',
-    label: 'Allow map readers to zoom and pan',
+    label: 'Let readers zoom the map',
     start: map,
     input: { zoom: true },
     invalid: ['zoom', 'yes'],

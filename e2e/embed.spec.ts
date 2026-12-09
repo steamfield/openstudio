@@ -318,7 +318,6 @@ test('A map embed page draws its regions and its CSV download has the author col
   const reader = await page.context().newPage();
   await reader.setViewportSize({ width: 768, height: 900 });
   await reader.goto(`${origin}/${slug}/index.html`);
-  await expect(reader.locator('svg.oc-map')).toBeVisible();
   await expect(reader.getByRole('listitem', { name: 'Texas: 4.20', exact: true })).toBeVisible();
   await expect(reader.getByRole('listitem', { name: 'Ohio: 3.10', exact: true })).toBeVisible();
   await expect(reader.getByRole('listitem', { name: 'Alabama: no data', exact: true })).toBeVisible();

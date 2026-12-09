@@ -1,7 +1,9 @@
 /**
  * The upload dialog's file state: nothing chosen, reading, refused with its two lines, or read
  * into boundaries with each field's matches. The reading happens in the upload worker, one per
- * open dialog; only the latest choice's answer is kept, and closing the dialog stops the worker.
+ * open dialog; only the latest choice's answer is kept. A file chosen while another is still being
+ * read stops that worker and starts a new one, so the new file never waits for the old one's
+ * parse. Closing the dialog stops the worker.
  */
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
@@ -41,24 +43,30 @@ function stateOf(result: UploadReadResult, fileName: string): UploadFileState {
 export function useUploadFile(project: StudioProject, type: UploadMapType): UploadFile {
   const [state, setState] = useState<UploadFileState>({ kind: 'empty' });
   const worker = useRef<Worker>(undefined);
-  const latest = useRef({ id: 0, fileName: '' });
+  const latest = useRef({ id: 0, fileName: '', answered: true });
   useEffect(() => () => worker.current?.terminate(), []);
   const choose = useCallback(
     (file: File) => {
+      if (!latest.current.answered) {
+        worker.current?.terminate();
+        worker.current = undefined;
+      }
       const id = latest.current.id + 1;
-      latest.current = { id, fileName: file.name };
+      latest.current = { id, fileName: file.name, answered: false };
       setState({ kind: 'reading', fileName: file.name });
       if (!worker.current) {
         const reader = new Worker(new URL('./upload-reader.worker.ts', import.meta.url), {
           type: 'module',
         });
         reader.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
-          if (data.id === latest.current.id)
-            setState(stateOf(data.result, latest.current.fileName));
+          if (data.id !== latest.current.id) return;
+          latest.current.answered = true;
+          setState(stateOf(data.result, latest.current.fileName));
         });
         // A worker that cannot start or throws outside a read: the fixed sentence, logged here.
         reader.addEventListener('error', (event) => {
           console.error('The boundary file reader stopped.', event.message);
+          latest.current.answered = true;
           setState(stateOf({ kind: 'failed' }, latest.current.fileName));
         });
         worker.current = reader;

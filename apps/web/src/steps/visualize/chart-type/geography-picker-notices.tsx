@@ -48,6 +48,8 @@ export function CheckNotice({ issue, sets, onUseSet, onGoToData }: CheckNoticePr
   const fix =
     issue.code === 'no-place-column' ? undefined : issue.code === 'other-geography' && better ? (
       <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
+    ) : issue.code === 'coordinates-text' ? (
+      <Button onPress={onGoToData}>Go to Data</Button>
     ) : (
       <Button onPress={onGoToData}>Stack the place columns in Data</Button>
     );

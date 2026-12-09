@@ -2,8 +2,10 @@
  * Finds the shapes in a parsed boundary file: GeoJSON (a FeatureCollection, one Feature, a bare
  * GeometryCollection or geometry) or TopoJSON (each object a set of boundaries). Areas are kept;
  * points, lines, shapes with no geometry and malformed ones are counted as left out, and the file
- * handed back holds only the areas. Pure; reads geometry by its type, never by open recursion, so
- * a deeply nested file cannot exhaust the stack.
+ * handed back holds only the areas. Pure; reads geometry by its type and walks nested
+ * GeometryCollections with a list rather than recursion, so a deeply nested file cannot exhaust
+ * the stack. Each set records how deep its collections nest, for the reader to refuse past
+ * {@link MAX_SHAPE_NESTING}.
  */
 
 /** One area as the reader sees it: the id it carries and its properties. */
@@ -20,7 +22,12 @@ export interface ShapeSet {
   lines: number;
   /** Shapes with no geometry or with coordinates that are not a polygon's. */
   unusable: number;
+  /** The most GeometryCollections any shape nests one inside another; 0 when none does. */
+  deepest: number;
 }
+
+/** The most GeometryCollections a map draws nested one inside another. */
+export const MAX_SHAPE_NESTING = 16;
 
 /** A file whose top level is boundaries, read into sets, with the file holding only areas. */
 export interface FoundShapes {
@@ -65,8 +72,8 @@ function isPolygonCoordinates(value: unknown): boolean {
   return Array.isArray(value) && value.length > 0 && value.every(isRing);
 }
 
-/** What a GeoJSON geometry is to a map: an area, points, lines, or nothing usable. */
-function geoJsonKind(geometry: unknown): ShapeKind {
+/** What a GeoJSON geometry that is not a collection is to a map. */
+function simpleKind(geometry: unknown): ShapeKind {
   if (!isObject(geometry)) return 'unusable';
   const { type, coordinates } = geometry;
   if (type === 'Polygon') return isPolygonCoordinates(coordinates) ? 'area' : 'unusable';
@@ -78,11 +85,34 @@ function geoJsonKind(geometry: unknown): ShapeKind {
       : 'unusable';
   if (type === 'Point' || type === 'MultiPoint') return 'points';
   if (type === 'LineString' || type === 'MultiLineString') return 'lines';
-  if (type === 'GeometryCollection' && Array.isArray(geometry.geometries))
-    return geometry.geometries.some((member) => geoJsonKind(member) === 'area')
-      ? 'area'
-      : 'unusable';
   return 'unusable';
+}
+
+/** A GeoJSON geometry read for a map: what it is, and how deep its collections nest. */
+interface ReadGeometry {
+  kind: ShapeKind;
+  depth: number;
+}
+
+/**
+ * What a GeoJSON geometry is to a map: an area, points, lines, or nothing usable. A collection is
+ * an area when any member at any depth is one; its members are walked from a list.
+ */
+function geoJsonKind(geometry: unknown): ReadGeometry {
+  if (!isObject(geometry) || geometry.type !== 'GeometryCollection')
+    return { kind: simpleKind(geometry), depth: 0 };
+  const pending: { member: unknown; depth: number }[] = [{ member: geometry, depth: 0 }];
+  let area = false;
+  let deepest = 0;
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { member, depth } = next;
+    if (isObject(member) && member.type === 'GeometryCollection') {
+      deepest = Math.max(deepest, depth + 1);
+      if (Array.isArray(member.geometries))
+        for (const inner of member.geometries) pending.push({ member: inner, depth: depth + 1 });
+    } else if (simpleKind(member) === 'area') area = true;
+  }
+  return { kind: area ? 'area' : 'unusable', depth: deepest };
 }
 
 /** True for an index into `arcCount` arcs, where a negative index `~i` reverses arc `i`. */
@@ -120,11 +150,19 @@ function topologyKind(geometry: unknown, arcCount: number): ShapeKind {
 /** Sorts `items` into a set by `kindOf`, keeping the areas themselves. */
 function shapeSet(
   items: readonly unknown[],
-  kindOf: (item: unknown) => ShapeKind,
+  kindOf: (item: unknown) => ReadGeometry,
 ): ShapeSet & { kept: unknown[] } {
-  const set = { areas: [] as AreaShape[], kept: [] as unknown[], points: 0, lines: 0, unusable: 0 };
+  const set = {
+    areas: [] as AreaShape[],
+    kept: [] as unknown[],
+    points: 0,
+    lines: 0,
+    unusable: 0,
+    deepest: 0,
+  };
   for (const item of items) {
-    const kind = kindOf(item);
+    const { kind, depth } = kindOf(item);
+    set.deepest = Math.max(set.deepest, depth);
     if (kind === 'points') set.points += 1;
     else if (kind === 'lines') set.lines += 1;
     else if (kind === 'unusable') set.unusable += 1;
@@ -152,7 +190,7 @@ function readGeoJson(value: Json): FoundShapes | undefined {
   const items = geoJsonItems(value);
   if (!items) return undefined;
   const { kept, ...set } = shapeSet(items, (item) =>
-    isObject(item) ? geoJsonKind(item.geometry) : 'unusable',
+    isObject(item) ? geoJsonKind(item.geometry) : { kind: 'unusable', depth: 0 },
   );
   const asGiven = value.type === 'FeatureCollection' && kept.length === items.length;
   const features = asGiven ? value : { type: 'FeatureCollection', features: kept };
@@ -171,14 +209,23 @@ function readTopology(value: Json): FoundShapes | undefined {
   const { objects, arcs } = value;
   if (!isObject(objects) || !Array.isArray(arcs)) return undefined;
   const sets: ShapeSet[] = [];
-  const keptObjects: Json = {};
+  // Built from entries, so an object named "__proto__" stays an object of the file.
+  const keptObjects: [string, Json][] = [];
   for (const [objectKey, object] of Object.entries(objects)) {
     const geometries = objectGeometries(object);
-    const { kept, ...set } = shapeSet(geometries, (item) => topologyKind(item, arcs.length));
+    const { kept, ...set } = shapeSet(geometries, (item) => ({
+      kind: topologyKind(item, arcs.length),
+      depth: 0,
+    }));
     sets.push({ objectKey, ...set });
-    if (kept.length > 0) keptObjects[objectKey] = { type: 'GeometryCollection', geometries: kept };
+    if (kept.length > 0)
+      keptObjects.push([objectKey, { type: 'GeometryCollection', geometries: kept }]);
   }
-  return { format: 'topojson', sets, features: { ...value, objects: keptObjects } };
+  return {
+    format: 'topojson',
+    sets,
+    features: { ...value, objects: Object.fromEntries(keptObjects) },
+  };
 }
 
 /**

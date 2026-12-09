@@ -2,6 +2,8 @@
  * Image export options and the pure spec changes they make: size presets, chart only, transparent
  * background, file names and the largest scale a browser canvas can hold (RFC 11).
  */
+import { withSizeKeyClear } from './geography/size-key';
+import { withNamedSymbols } from './geography/symbol-labels';
 import type { StudioProject } from './project';
 import type { SupportedSpec } from './spec-kind';
 
@@ -78,10 +80,12 @@ export function imageFileName(project: StudioProject, extension: string): string
 
 /**
  * The spec to draw for an export: fixed sizes with `chromeLayout: 'subtract'`, chrome removed for
- * chart only, a transparent background. Leaves everything else equal. @throws Never.
+ * chart only, a transparent background, symbols no column labels named "Symbol N of M", and a
+ * size key placed clear of the map.
+ * Leaves everything else equal. @throws Never.
  */
 export function imageSpec(spec: SupportedSpec, options: ImageOptions): SupportedSpec {
-  const next = structuredClone(spec);
+  const next = withSizeKeyClear(withNamedSymbols(structuredClone(spec)));
   if (options.chartOnly) {
     if (next.chrome) {
       const { eyebrow, title, subtitle, source, byline, footer, ...rest } = next.chrome;

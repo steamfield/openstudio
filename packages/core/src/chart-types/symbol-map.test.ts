@@ -43,7 +43,7 @@ import { profileColumns } from './assign';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 
 const NO_COORDINATES =
-  'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.';
+  'A symbol map needs two number columns to read as latitude and longitude, or a column of places.';
 const BAR = { type: 'bar' };
 /** OpenChart refuses a map whose rows have no `encoding.key`, so a symbol map keys them on their row id. */
 const ROW_KEY = { key: { field: '_rowId', type: 'nominal' } };
@@ -72,7 +72,7 @@ describe('Symbol map in the registry', () => {
     ]);
   });
 
-  it('fits a table with coordinates or with places, and refuses one with neither', () => {
+  it('fits a table with two number columns or with places, and refuses one with neither', () => {
     const def = chartTypeDef(SYMBOL_MAP);
     if (!def) throw new Error('Symbol map is not registered');
     const fits = (rows: DataRow[]) => def.fits(profileColumns(columnInputSpec(pastedTable(rows))));
@@ -80,10 +80,11 @@ describe('Symbol map in the registry', () => {
     expect(fits(STATE_VISITS)).toBeUndefined();
     expect(
       fits([
-        { Visits: 120, Share: 0.4 },
-        { Visits: 80, Share: 0.3 },
+        { Y: 41.9, X: -87.6 },
+        { Y: 40.7, X: -74 },
       ]),
-    ).toBe(NO_COORDINATES);
+    ).toBeUndefined();
+    expect(fits([{ Visits: 120 }, { Visits: 80 }])).toBe(NO_COORDINATES);
   });
 });
 
@@ -165,19 +166,30 @@ describe('chartType.choose with symbolMap', () => {
     expect(project.sourceKey).toBe('_rowId');
   });
 
-  it('places symbols on regions when the latitude or longitude is text or only one is there', () => {
-    const textCoordinates = pastedTable(
-      CITY_VISITS.map((row) => ({ ...row, Lat: `${row.Lat} N`, Lon: `${row.Lon} W` })),
+  it('places symbols by Lat and Lon even when a cell makes one text, and never sizes them by a coordinate', () => {
+    const oneTextCell = pastedTable(
+      CITY_VISITS.map((row, index) => (index === 0 ? { ...row, Lat: 'abc' } : row)),
     );
+    const points = pointsOf(
+      applied(run(oneTextCell, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES)).project,
+    );
+    expect([points.latitude, points.longitude, points.feature, points.size]).toEqual([
+      { field: 'Lat', type: 'quantitative' },
+      { field: 'Lon', type: 'quantitative' },
+      undefined,
+      { field: 'Visits', type: 'quantitative' },
+    ]);
+  });
+
+  it('places symbols on regions when only one coordinate is there, and never sizes them by it', () => {
     const oneCoordinate = pastedTable(CITY_VISITS.map(({ Lon: _lon, ...row }) => row));
-    for (const table of [textCoordinates, oneCoordinate]) {
-      const { project } = applied(run(table, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES));
-      const points = pointsOf(project);
-      expect(points.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
-      expect(points.longitude).toBeUndefined();
-      expect(points.latitude).toBeUndefined();
-      expect(project.geography?.match).toEqual({ columns: ['City'] });
-    }
+    const { project } = applied(run(oneCoordinate, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES));
+    const points = pointsOf(project);
+    expect(points.feature).toEqual({ field: REGION_KEY_FIELD, type: 'nominal' });
+    expect(points.longitude).toBeUndefined();
+    expect(points.latitude).toBeUndefined();
+    expect(points.size).toEqual({ field: 'Visits', type: 'quantitative' });
+    expect(project.geography?.match).toEqual({ columns: ['City'] });
   });
 
   it('names each symbol by the first text column only when every row has its own name', () => {
@@ -500,13 +512,44 @@ describe('map.setSymbols', () => {
       });
     });
 
+    it('asks for the place column when no column’s places match half the rows, and moves on the one named', () => {
+      const cities = symbolMapOf(pastedTable(CITY_VISITS));
+      expect(run(cities, 'map.setSymbols', { place: 'regions' })).toEqual({
+        ok: false,
+        reason: 'refused',
+        message:
+          'No column’s places match half the rows. Choose the column that holds each row’s place.',
+      });
+      const toRegions = applied(
+        run(cities, 'map.setSymbols', { place: 'regions', placeColumn: 'City' }),
+      );
+      expect(toRegions.label).toBe('Place symbols on regions');
+      expect(toRegions.project.geography?.match).toEqual({ columns: ['City'] });
+      expect(pointsOf(toRegions.project).feature).toEqual({
+        field: REGION_KEY_FIELD,
+        type: 'nominal',
+      });
+    });
+
+    it('refuses a place column the table lacks, or one sent without moving to regions', () => {
+      const cities = symbolMapOf(pastedTable(CITY_VISITS));
+      expect(
+        run(cities, 'map.setSymbols', { place: 'regions', placeColumn: 'Town' }),
+      ).toMatchObject({ ok: false, reason: 'refused', message: expect.stringContaining('Town') });
+      expect(run(cities, 'map.setSymbols', { placeColumn: 'City' })).toEqual({
+        ok: false,
+        reason: 'input',
+        message: '“placeColumn” goes with “place”: "regions".',
+      });
+    });
+
     it('refuses coordinates for a table with no latitude and longitude', () => {
       const regions = symbolMapOf(pastedTable(STATE_VISITS));
       expect(run(regions, 'map.setSymbols', { place: 'coordinates' })).toEqual({
         ok: false,
         reason: 'refused',
         message:
-          'This table has no Latitude and Longitude columns (or Lat and Lon). Add them in Data to place symbols by coordinates.',
+          'This table has no columns named Latitude and Longitude (or Lat and Lon). Choose the two number columns that hold them to place symbols by coordinates.',
       });
     });
   });
@@ -576,11 +619,11 @@ describe('map.setSymbols', () => {
       ['a maximum past 60', [3, 61]],
       ['a minimum that is not below the maximum', [20, 20]],
       ['a minimum above the maximum', [20, 3]],
-    ])('refuses %s, naming radius', (_name, radius) => {
+    ])('refuses %s with the author’s sentence', (_name, radius) => {
       expect(run(coordinateMap(), 'map.setSymbols', { radius })).toMatchObject({
         ok: false,
         reason: 'input',
-        message: expect.stringContaining('“radius”'),
+        message: 'The smallest radius must be below the largest. Both are 1 to 60 px.',
       });
     });
 

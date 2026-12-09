@@ -31,13 +31,23 @@ const color: JsonSchema = {
 export const mapSymbolsToolSpecs: ToolSpecs = {
   'map.setSymbols': {
     description:
-      'Change a symbol map’s symbols in one step; give at least one field. place: coordinates (the Latitude and Longitude columns) or regions (the centers of the regions the place column matches). sizeField: a number column, or null for one size. opacity: 0.05 to 1. Refused on any other chart type.',
+      'Change a symbol map’s symbols in one step; give at least one field. place: coordinates (latitude and longitude columns) or regions (the centers of the regions the place column matches). latitude, longitude: the number columns symbols are placed by; naming either places symbols by coordinates, and naming both the other way round swaps them. sizeField: a number column, or null for one size. opacity: 0.05 to 1. Refused on any other chart type.',
     input: {
       type: 'object',
       additionalProperties: false,
       anyOf: SYMBOL_FIELDS.map((field) => ({ properties: { [field]: {} }, required: [field] })),
       properties: {
         place: { type: 'string', enum: ['coordinates', 'regions'] },
+        placeColumn: {
+          type: 'string',
+          description:
+            'With place: regions, the column whose places the regions match. Without it the column is picked, and the call is refused when no column’s places match half the rows.',
+        },
+        latitude: { type: 'string', description: 'The number column holding each row’s latitude.' },
+        longitude: {
+          type: 'string',
+          description: 'The number column holding each row’s longitude.',
+        },
         sizeField: {
           type: ['string', 'null'],
           description: 'The number column that sizes the symbols, or null to draw them one size.',
@@ -54,6 +64,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
         { sizeField: 'Population', radius: [3, 20] },
         { sizeField: null, color: 'one', opacity: 0.85, shape: 'square' },
         { color: { field: 'Rate', palette: 'blue' } },
+        { latitude: 'Y', longitude: 'X' },
       ],
       rejected: [
         {},
@@ -64,6 +75,7 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
         { place: 'map' },
         { color: { fill: 'blue' } },
         { color: 'many' },
+        { latitude: 41.9 },
       ],
     },
   },

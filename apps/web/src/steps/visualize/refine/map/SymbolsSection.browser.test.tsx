@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
-import { symbolMapProject } from './fixtures/symbol-map-project';
+import { cityTable, symbolMapFrom, symbolMapProject } from './fixtures/symbol-map-project';
 
 /** The editor opened on Refine over the cities symbol map after `steps`, with Symbols in view. */
 async function openSymbols(...steps: Parameters<typeof symbolMapProject>) {
@@ -79,9 +79,8 @@ test('A coordinates map reads By coordinates, names its Lat and Lon columns, and
         .getByRole('radio', { name: 'Coordinates', exact: true }),
     )
     .toBeChecked();
-  await expect.element(symbolsBody(studio).getByText('Latitude', { exact: true })).toBeVisible();
-  await expect.element(symbolsBody(studio).getByText('Lat', { exact: true })).toBeVisible();
-  await expect.element(symbolsBody(studio).getByText('Lon', { exact: true })).toBeVisible();
+  await expect.element(selectNamed(studio, 'Latitude')).toHaveTextContent('Lat');
+  await expect.element(selectNamed(studio, 'Longitude')).toHaveTextContent('Lon');
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('Visits');
   await expectValue(studio, 'Smallest radius', '3');
   await expectValue(studio, 'Largest radius', '20');
@@ -106,7 +105,7 @@ test('Region centers places symbols on regions, hides the coordinate columns, an
   ]);
 
   await undo(studio).click();
-  await expect.element(symbolsBody(studio).getByText('Lat', { exact: true })).toBeVisible();
+  await expect.element(selectNamed(studio, 'Latitude')).toHaveTextContent('Lat');
   await expect
     .element(
       studio
@@ -147,7 +146,7 @@ test('The radius commits on Enter and blur, and a reversed range shows core’s 
 
   await typeNumber(studio, 'Smallest radius', '30');
   const refusal = inspector(studio).getByText(
-    '“radius” must be [min, max] in px, each from 1 to 60 with min below max; received [30,24].',
+    'The smallest radius must be below the largest. Both are 1 to 60 px.',
     { exact: true },
   );
   await expect.element(refusal).toBeVisible();
@@ -249,4 +248,69 @@ test('Every control reads the spec again after Undo and Redo', async () => {
   await expectValue(studio, 'Opacity', '40');
   await expect.element(selectNamed(studio, 'Size by')).toHaveTextContent('One size');
   await expect.element(selectNamed(studio, 'Color by')).toHaveTextContent('Region');
+});
+
+test('Sizing by a column again after One size restores the radius the author set', async () => {
+  const studio = await openSymbols({ name: 'map.setSymbols', input: { radius: [4, 24] } });
+  await expectValue(studio, 'Largest radius', '24');
+  await choose(studio, 'Size by', 'One size');
+  await expectUndo(studio, 'Give symbols one size');
+  await choose(studio, 'Size by', 'Visits');
+  await expectUndo(studio, 'Size symbols by Visits');
+  await expectValue(studio, 'Smallest radius', '4');
+  await expectValue(studio, 'Largest radius', '24');
+  expect((await savedPoints(studio))?.size).toEqual({
+    field: 'Visits',
+    type: 'quantitative',
+    scale: { range: [4, 24] },
+  });
+});
+
+test('Coloring by a column of more than 12 values warns that colors repeat and offers One color', async () => {
+  const studio = await openSymbols({ name: 'map.setSymbols', input: { color: { field: 'City' } } });
+  const warning = symbolsBody(studio).getByRole('status').filter({ hasText: 'Colors repeat' });
+  await expect
+    .element(warning)
+    .toHaveTextContent('City has 30 values, more than a key can show. Colors repeat.One color');
+  await warning.getByRole('button', { name: 'One color', exact: true }).click();
+  await expectUndo(studio, 'Give symbols one color');
+  await expect.element(warning).not.toBeInTheDocument();
+  expect((await savedPoints(studio))?.color).toBeUndefined();
+});
+
+test('Coloring by a column of 12 values or fewer gives no warning', async () => {
+  const studio = await openSymbols({
+    name: 'map.setSymbols',
+    input: { color: { field: 'Region' } },
+  });
+  await expect.element(selectNamed(studio, 'Color by')).toHaveTextContent('Region');
+  expect(
+    symbolsBody(studio)
+      .getByText(/Colors repeat/)
+      .elements(),
+  ).toEqual([]);
+});
+
+test('Region centers on a table whose places match under half the rows asks for the place column, and moves on the one chosen', async () => {
+  const studio = await renderStudio({ project: await symbolMapFrom(cityTable({ noState: true })) });
+  await expect.element(symbolsHead(studio)).toBeVisible();
+  // The press is refused until a column is chosen, so the radio stays on Coordinates.
+  await studio
+    .getByRole('radiogroup', { name: 'Place symbols at', exact: true })
+    .getByText('Region centers', { exact: true })
+    .click();
+
+  await expect
+    .element(symbolsBody(studio).getByText(/^No column’s places match half the rows/))
+    .toHaveTextContent(
+      'No column’s places match half the rows. Choose the column that holds each row’s place.',
+    );
+  await expectHead(studio, 'SymbolsBy coordinates');
+  expect(await optionsOf(studio, 'Place column')).toEqual(['City', 'Region']);
+  await choose(studio, 'Place column', 'City');
+
+  await expectUndo(studio, 'Place symbols on regions');
+  await expectHead(studio, 'SymbolsAt region centers');
+  await expect.element(selectNamed(studio, 'Place column')).not.toBeInTheDocument();
+  expect((await savedPoints(studio))?.feature).toEqual({ field: 'Region id', type: 'nominal' });
 });

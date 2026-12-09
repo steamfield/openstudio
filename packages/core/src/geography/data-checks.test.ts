@@ -363,7 +363,7 @@ describe('mapDataChecks', () => {
           code: 'no-coordinates',
           severity: 'blocks',
           message:
-            'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.',
+            'A symbol map needs two number columns to read as latitude and longitude, or a column of places.',
           columns: [],
           fixes: [{ kind: 'choose-columns' }],
         },
@@ -414,7 +414,7 @@ describe('mapDataChecks', () => {
           code: 'coordinates-swapped',
           severity: 'blocks',
           message:
-            'Latitude and Longitude look swapped: 3 of 4 rows have a Latitude beyond ±90. Swap the two columns.',
+            'Latitude and Longitude look swapped: 3 of 4 rows have a Latitude beyond ±90. Swap them to place the symbols.',
           columns: ['Latitude', 'Longitude'],
           fixes: [{ kind: 'swap-coordinates' }],
         },
@@ -648,6 +648,32 @@ describe('mapDataChecks', () => {
           severity: 'warns',
           message:
             'Place looks like Other set, not Chosen set: 4 of 6 rows match Other set and 2 match Chosen set.',
+          columns: ['Place'],
+          fixes: [{ kind: 'change-geography', geography: 'us-states' }],
+        },
+      ]);
+    });
+
+    const checkAgainstOne = (otherNames: string[]) =>
+      mapDataChecks({
+        rows: sixPlaces,
+        fields: placeFields,
+        kind: 'choropleth',
+        geography: { ...chosen, index: setNamed(['A']) },
+        others: [{ id: 'us-states', name: 'Other set', index: setNamed(otherNames) }],
+      }).filter(({ code }) => code === 'other-geography');
+
+    it('other-geography stays quiet when another set matches under half the rows, however few the chosen one matches', () => {
+      expect(checkAgainstOne(['B', 'C'])).toEqual([]);
+    });
+
+    it('other-geography fires when another set matches half the rows and twice the chosen one', () => {
+      expect(checkAgainstOne(['A', 'B', 'C'])).toEqual([
+        {
+          code: 'other-geography',
+          severity: 'warns',
+          message:
+            'Place looks like Other set, not Chosen set: 3 of 6 rows match Other set and 1 matches Chosen set.',
           columns: ['Place'],
           fixes: [{ kind: 'change-geography', geography: 'us-states' }],
         },

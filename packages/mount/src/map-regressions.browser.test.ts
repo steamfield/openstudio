@@ -18,6 +18,7 @@ import {
 } from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { expect, onTestFinished, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { regionMarks, symbolMarks, tooltipOf } from '../test/map-marks';
 import { type MountOptions, mountVisualization } from './index';
 
 /** One kind of map: how to build its spec from a table, and the column its marks are sized or colored by. */
@@ -29,8 +30,8 @@ interface MapKind {
   build: (rows: DataRow[]) => SupportedSpec;
   /** What an update to the changed table must change: the regions' paint or the symbols' sizes. */
   drawsChange: (shown: ReturnType<typeof observed>) => unknown;
-  /** A selector for a mark whose click pins an observation. */
-  pinnable: string;
+  /** A mark whose click pins an observation, found in the drawn map. */
+  pinnable: (root: ParentNode) => SVGElement | undefined;
 }
 
 const measured = (rows: DataRow[], column: string): DataRow[] =>
@@ -43,7 +44,7 @@ const KINDS: MapKind[] = [
     changed: measured(STATE_ROWS, 'Rate'),
     build: (rows) => choroplethProject({ rows }).spec as SupportedSpec,
     drawsChange: ({ regions }) => regions.map(({ fill }) => fill),
-    pinnable: 'path.oc-map-feature:not([data-nodata])',
+    pinnable: (root) => regionMarks(root, { withData: true })[0],
   },
   {
     name: 'symbol map by coordinates',
@@ -51,7 +52,7 @@ const KINDS: MapKind[] = [
     changed: measured(CITY_VISITS, 'Visits'),
     build: (rows) => symbolMapOf(pastedTable(rows)).spec as SupportedSpec,
     drawsChange: ({ symbols }) => symbols.map(({ radius }) => radius),
-    pinnable: 'circle.oc-map-point',
+    pinnable: (root) => symbolMarks(root)[0],
   },
   {
     name: 'symbol map on regions',
@@ -59,7 +60,7 @@ const KINDS: MapKind[] = [
     changed: measured(STATE_VISITS, 'Visits'),
     build: (rows) => symbolMapOf(pastedTable(rows)).spec as SupportedSpec,
     drawsChange: ({ symbols }) => symbols.map(({ radius }) => radius),
-    pinnable: 'circle.oc-map-point',
+    pinnable: (root) => symbolMarks(root)[0],
   },
 ];
 
@@ -110,7 +111,7 @@ function paint(mark: Element, property: 'fill' | 'stroke' = 'fill'): string {
  * its tooltip element for as long as the same renderer lives, and removes it when it is destroyed.
  */
 function renderer(container: HTMLElement): Element {
-  const tooltip = container.querySelector('.oc-tooltip');
+  const tooltip = tooltipOf(container);
   if (!tooltip) throw new Error('No renderer is mounted.');
   return tooltip;
 }
@@ -121,12 +122,12 @@ function observed(container: HTMLElement) {
   if (!svg) throw new Error('Nothing is drawn.');
   return {
     background: svg.querySelector(':scope > rect')?.getAttribute('fill'),
-    regions: [...svg.querySelectorAll('path.oc-map-feature')].map((region) => ({
+    regions: regionMarks(svg).map((region) => ({
       name: region.getAttribute('aria-label'),
       fill: paint(region),
     })),
     textFills: [...svg.querySelectorAll('text')].map((text) => getComputedStyle(text).fill),
-    symbols: [...svg.querySelectorAll('circle.oc-map-point')].map((symbol) => ({
+    symbols: symbolMarks(svg).map((symbol) => ({
       name: symbol.getAttribute('aria-label'),
       radius: symbol.getAttribute('r'),
       fill: paint(symbol),
@@ -185,8 +186,8 @@ for (const kind of KINDS) {
         onInspect: (pin) => inspections.push(pin),
       });
       await mounted.whenDrawn();
-      const mark = container.querySelector<SVGElement>(kind.pinnable);
-      if (!mark) throw new Error(`Nothing matches ${kind.pinnable}.`);
+      const mark = kind.pinnable(container);
+      if (!mark) throw new Error(`The ${kind.name} drew no mark to pin.`);
       const before = inspections.length;
       await press.pin(mark);
       await expect.poll(() => inspections.length).toBe(before + 1);

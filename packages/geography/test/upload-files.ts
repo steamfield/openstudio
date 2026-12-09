@@ -5,6 +5,7 @@
  */
 import divisionsParts from './fixtures/uploads/divisions-parts.geojson?raw';
 import empty from './fixtures/uploads/empty.geojson?raw';
+import protoObject from './fixtures/uploads/proto-object.topojson?raw';
 import regions from './fixtures/uploads/regions.topojson?raw';
 import routes from './fixtures/uploads/routes.geojson?raw';
 import shapesOnly from './fixtures/uploads/shapes-only.geojson?raw';
@@ -22,6 +23,7 @@ import wardsMercator from './fixtures/uploads/wards-web-mercator.geojson?raw';
 export const UPLOAD_TEXTS = {
   'divisions-parts.geojson': divisionsParts,
   'empty.geojson': empty,
+  'proto-object.topojson': protoObject,
   'regions.topojson': regions,
   'routes.geojson': routes,
   'shapes-only.geojson': shapesOnly,
