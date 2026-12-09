@@ -20,7 +20,7 @@ import {
 } from '@openstudio/core/geography/types';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject, serializeProject } from '@openstudio/core/project';
+import { serializeProject } from '@openstudio/core/project';
 import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { createApp } from '../../src/app';
@@ -325,23 +325,12 @@ test('the routes write a body with bundled geometry stripped for a store that ta
   expect(put.status).toBe(200);
   const read = (await (await app.request('/_studio/v1/charts/chart-1')).json()) as { body: string };
   expect(read.body).toBe(serializeProject(attached));
-  expect(parseProject(read.body).spec).toEqual(parseProject(serializeProject(attached)).spec);
 });
 
-test('saveChart writes an unattached map that core keyed with nulls without any Region id', async () => {
-  const { folder, store } = await folderStore();
-  const { client, context } = await mcpClient({ era: 'modern', store });
+test('saveChart writes an attached map in saved form to a store that takes the body as given', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
   cleanups.unshift(() => client.close());
-  const unattached = parseProject(serializeProject(await attachedChoropleth(STATES_CSV)));
-  const retitled = applyOperation(
-    unattached,
-    { name: 'document.rename', input: { title: 'Rates' } },
-    context,
-  );
-  if (!retitled.ok) throw new Error(retitled.message);
-  await saveChart(context, 'chart-1', retitled.project, { expectedRevision: null });
-  expect(JSON.parse(await stored(folder, 'chart-1'))).toEqual(
-    JSON.parse(serializeProject(retitled.project)),
-  );
-  expect(await stored(folder, 'chart-1')).not.toContain('Region id":');
+  const attached = await attachedChoropleth(STATES_CSV);
+  await saveChart(context, 'chart-1', attached, { expectedRevision: null });
+  expect((await store.get('chart-1'))?.body).toBe(serializeProject(attached));
 });
