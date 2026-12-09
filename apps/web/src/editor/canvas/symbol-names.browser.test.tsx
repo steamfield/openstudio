@@ -1,9 +1,10 @@
 /**
  * What the editor's preview tells a reader about each symbol: its accessible name is its label
  * column's value, or "Symbol N of M" when no column labels it, and a pinned symbol or region shows
- * the place's name and never the internal `Region id`.
+ * the place's name, once, and never the internal `Region id`.
  */
 import { expect, test } from 'vitest';
+import { choroplethFrom } from '../../steps/visualize/refine/map/fixtures/color-map-project';
 import {
   symbolMapFrom,
   symbolMapProject,
@@ -47,5 +48,36 @@ test('A pinned symbol at a region center shows its place and no Region id', asyn
   expect(pinnedPairs(studio)).toEqual([
     ['State', 'Texas'],
     ['Visits', '120'],
+  ]);
+});
+
+test('A pinned region whose row already names it shows the name once', async () => {
+  const studio = await renderStudio({
+    project: await choroplethFrom('State,Rate\nTexas,4\nOhio,3'),
+  });
+  await preview(studio)
+    .getByRole('listitem', { name: /^Texas/ })
+    .click();
+  await expect
+    .element(details(studio).getByRole('heading', { name: 'Pinned evidence' }))
+    .toBeVisible();
+  expect(pinnedPairs(studio)).toEqual([
+    ['State', 'Texas'],
+    ['Rate', '4'],
+  ]);
+});
+
+test('A pinned region whose row names it by code shows the region’s name first', async () => {
+  const studio = await renderStudio({ project: await choroplethFrom('State,Rate\nTX,4\nOH,3') });
+  await preview(studio)
+    .getByRole('listitem', { name: /^Texas/ })
+    .click();
+  await expect
+    .element(details(studio).getByRole('heading', { name: 'Pinned evidence' }))
+    .toBeVisible();
+  expect(pinnedPairs(studio)).toEqual([
+    ['Region', 'Texas'],
+    ['State', 'TX'],
+    ['Rate', '4'],
   ]);
 });

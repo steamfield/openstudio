@@ -39,12 +39,12 @@ function drawnMap(map: GeoMapSpec): GeoMapSpec {
 }
 
 /**
- * A clicked mark's row as pinned evidence: a region's name first, and without the internal
- * `Region id`, which names nothing a reader knows.
+ * A clicked mark's row as pinned evidence: a region's name first unless a column of the row
+ * already says it, and without the internal `Region id`, which names nothing a reader knows.
  */
 function evidenceOf(name: string | undefined, data: Record<string, unknown>) {
   const { [REGION_KEY_FIELD]: _regionId, ...shown } = data;
-  return name ? { Region: name, ...shown } : shown;
+  return name && !Object.values(shown).includes(name) ? { Region: name, ...shown } : shown;
 }
 
 /** Whether `target` is the region OpenChart is showing as hovered. */
@@ -53,13 +53,14 @@ function isHoveredRegion(target: EventTarget | null): boolean {
 }
 
 /**
- * Keeps the hovered region in place so a click or tap reaches it. OpenChart 9.14 raises a hovered
- * region by moving it to the end of its group, and moves it back whenever that region is entered
- * again or takes focus. The browser sends a moved region another mouseenter, so it moved every
- * frame, and the press itself focused it and moved it once more. A press and release around a move
- * never make a click on the region, so a region could only be pinned from the keyboard. In the
- * capture phase this stops the repeat mouseenter and keeps the press from moving focus. Returns
- * the function that stops listening.
+ * Keeps the hovered region in place so a click or tap reaches it, and gives it focus once the
+ * click has landed. OpenChart 9.14 raises a hovered region by moving it to the end of its group,
+ * and moves it back whenever that region is entered again or takes focus. The browser sends a
+ * moved region another mouseenter, so it moved every frame, and the press itself focused it and
+ * moved it once more. A press and release around a move never make a click on the region, so a
+ * region could only be pinned from the keyboard. In the capture phase this stops the repeat
+ * mouseenter and keeps the press from moving focus. Focus given after the click lets the reader's
+ * next arrow key or Shift+Tab carry on from that region. Returns the function that stops listening.
  */
 function holdHoveredRegion(container: HTMLElement): () => void {
   const reentry = (event: Event) => {
@@ -68,11 +69,21 @@ function holdHoveredRegion(container: HTMLElement): () => void {
   const press = (event: Event) => {
     if (isHoveredRegion(event.target)) event.preventDefault();
   };
+  const landed = (event: Event) => {
+    const region = event.target;
+    if (!isHoveredRegion(region)) return;
+    // Focus on a raised region ends its hover, which puts it back in its place and so blurs it.
+    // Ending the hover first leaves the region where it is when it takes focus.
+    region.dispatchEvent(new MouseEvent('mouseleave'));
+    (region as SVGElement).focus({ preventScroll: true });
+  };
   container.addEventListener('mouseenter', reentry, true);
   container.addEventListener('mousedown', press, true);
+  container.addEventListener('click', landed);
   return () => {
     container.removeEventListener('mouseenter', reentry, true);
     container.removeEventListener('mousedown', press, true);
+    container.removeEventListener('click', landed);
   };
 }
 
