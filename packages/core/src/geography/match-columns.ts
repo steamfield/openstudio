@@ -3,6 +3,7 @@
  * by what the index finds in its cells, never by its field type alone.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { placeParentPair } from './county-pair';
 import { cellText } from './place-cell';
 import type { FeatureIndex } from './types';
 
@@ -124,18 +125,18 @@ function isMeasureBeside(fit: ColumnFit, fits: readonly ColumnFit[], rows: numbe
 const NEAR_TIE_SHARE = 0.05;
 
 /**
- * The columns to match on, best first: the column matching the most rows (then the most distinct
- * regions), or a text column within a near-tie of it on both; `[]` when no column matches more
- * than half the rows. A number column is a candidate only when `mayHoldCodes` allows it. A
- * numeric column that would be the map's measure beside another column that could be suggested
- * is left out, so State beats whole-number rates while a FIPS column written as numbers still
- * beats a name column that matches only a few rows.
+ * The one column to match on: the column matching the most rows (then the most distinct regions),
+ * or a text column within a near-tie of it on both; undefined when no column matches more than
+ * half the rows. A number column is a candidate only when `mayHoldCodes` allows it. A numeric
+ * column that would be the map's measure beside another column that could be suggested is left
+ * out, so State beats whole-number rates while a FIPS column written as numbers still beats a name
+ * column that matches only a few rows.
  */
-export function suggestMatchColumns(
+function bestColumn(
   rows: readonly DataRow[],
   columns: readonly string[],
   index: FeatureIndex,
-): string[] {
+): ColumnFit | undefined {
   const fits = columns.map((column) => columnFit(rows, column, index));
   const candidates = fits
     .filter(
@@ -146,11 +147,29 @@ export function suggestMatchColumns(
     )
     .sort((a, b) => (outmatches(a, b) ? -1 : outmatches(b, a) ? 1 : 0));
   const [best] = candidates;
-  if (!best) return [];
+  if (!best) return undefined;
   const nearTie = Math.floor(rows.length * NEAR_TIE_SHARE);
   const text = candidates.find(
     (fit) =>
       fit.text && best.matches - fit.matches <= nearTie && best.regions - fit.regions <= nearTie,
   );
-  return [(text ?? best).column];
+  return text ?? best;
+}
+
+/**
+ * The columns to match on: `bestColumn`, or for a set whose regions sit inside parents (counties
+ * in states) a place and parent pair (`placeParentPair`) when it matches more than half the rows
+ * and more rows than that column. A FIPS column alone, matching at least as many, stays the match.
+ * `[]` when neither qualifies.
+ */
+export function suggestMatchColumns(
+  rows: readonly DataRow[],
+  columns: readonly string[],
+  index: FeatureIndex,
+): string[] {
+  const single = bestColumn(rows, columns, index);
+  const pair = placeParentPair(rows, columns, index);
+  const pairWins = pair && pair.matches * 2 > rows.length && pair.matches > (single?.matches ?? 0);
+  if (pairWins) return [...pair.columns];
+  return single ? [single.column] : [];
 }

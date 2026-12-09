@@ -128,6 +128,23 @@ describe('map.setGeography', () => {
     expect(mapOf(result.project.spec)?.geo.projection).toBe('equalEarth');
   });
 
+  it('matches counties by their name and state when it moves to a set with two key parts', () => {
+    const rows: DataRow[] = [
+      { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
+      { County: 'Washington County', State: 'GA', Rate: 2.2 },
+      { County: 'Multnomah County', State: 'Oregon', Rate: 5.5 },
+    ];
+    const before = choroplethProject({ rows, match: { columns: ['State'] } });
+
+    const result = applied(before, 'map.setGeography', { id: 'us-counties' });
+
+    expect(result.project.geography).toEqual({
+      source: { kind: 'bundled', id: 'us-counties' },
+      match: { columns: ['County', 'State'] },
+    });
+    expect(regionKeys(result.project)).toEqual(['41067', '13303', '41051']);
+  });
+
   it('gives keys to rows that matched nothing under the old set when the new set fits them', () => {
     const before = choroplethProject({ set: WORLD_COUNTRIES });
     expect(regionKeys(before)).toEqual([null, null, null, null, null, null]);
