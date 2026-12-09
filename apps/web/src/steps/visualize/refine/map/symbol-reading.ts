@@ -6,7 +6,7 @@
 import type { GeoMapPointShape, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { symbolColumns } from '@openstudio/core/chart-types/symbol-map';
 import { isCoordinateName } from '@openstudio/core/geography/data-checks/coordinate-checks';
-import { pointsOnRegions } from '@openstudio/core/geography/predicates';
+import { pointColorChannel, pointsOnRegions } from '@openstudio/core/geography/predicates';
 import { SYMBOL_SHAPES } from '@openstudio/core/operations/map-symbols-input';
 import type { SelectOption } from '../../../../ui';
 import { fieldOptions } from '../../../field-options';
@@ -58,7 +58,8 @@ function radiusOf(range: unknown): readonly [number, number] {
 /** The symbol settings of `map`, which must have a points layer to read anything but defaults. */
 export function readSymbols(map: GeoMapSpec): SymbolReading {
   const points = map.points;
-  const colorField = fieldOf(points?.color);
+  const color = pointColorChannel(points);
+  const colorField = fieldOf(color);
   const shape = typeof points?.shape === 'string' ? points.shape : 'circle';
   return {
     place: pointsOnRegions(map) ? 'regions' : 'coordinates',
@@ -67,8 +68,8 @@ export function readSymbols(map: GeoMapSpec): SymbolReading {
     sizeField: fieldOf(points?.size),
     radius: radiusOf(points?.size?.scale?.range),
     colorField,
-    colorNumeric: points?.color?.type === 'quantitative',
-    palette: points?.color?.scale?.scheme,
+    colorNumeric: color?.type === 'quantitative',
+    palette: color?.scale?.scheme,
     shape,
     opacityPercent: Math.round((points?.opacity ?? DEFAULT_OPACITY) * 100),
   };
@@ -125,7 +126,10 @@ export function repeatedColors(map: GeoMapSpec, reading: SymbolReading): number 
 
 /** The palettes a number color column can take, read against the points' own scheme. */
 export function symbolPaletteOptions(map: GeoMapSpec): PaletteOption[] {
-  return paletteOptions({ ...map, encoding: { ...map.encoding, color: map.points?.color } });
+  return paletteOptions({
+    ...map,
+    encoding: { ...map.encoding, color: pointColorChannel(map.points) },
+  });
 }
 
 /** The section head's summary, as the board writes it. */

@@ -92,7 +92,7 @@ function ColorBody({
   edits: ColorEdits;
 }) {
   const { navigate } = useEditor();
-  const { asked, drawnSteps, values, breaks, offMapRows } = reading;
+  const { asked, drawnSteps, values, breaks } = reading;
   const field = map.encoding.color?.field ?? '';
   if (asked && values.length > 0) {
     return (
@@ -102,7 +102,6 @@ function ColorBody({
         drawnSteps={drawnSteps === stepsOf(asked) ? undefined : drawnSteps}
         values={values}
         breaks={breaks}
-        offMapRows={offMapRows}
         issues={issues}
         edits={edits}
       />

@@ -45,6 +45,21 @@ it('embeds symbols on regions with their region ids, drawing every one', () => {
   expect(shippedData(regionMap).columns).not.toContain(REGION_KEY_FIELD);
 });
 
+it('embeds symbols in one fixed color with that color and no column for it', () => {
+  const map = coordinateMap.spec as GeoMapSpec;
+  if (!map.points) throw new Error('Expected points.');
+  // A file an agent or a hand edit wrote: OpenChart 9.15 paints every point `{ value }`.
+  const color = { value: '#cc0000' };
+  const fixed = { ...coordinateMap, spec: { ...map, points: { ...map.points, color } } };
+  const { spec, points, warnings } = embedded(fixed);
+  expect(spec.points?.color).toEqual(color);
+  expect(spec.points?.data).toEqual(
+    CITY_DETAILS.map(({ Lat, Lon, Visits }) => ({ Lon, Lat, Visits })),
+  );
+  expect(points).toBe(4);
+  expect(warnings).toEqual([]);
+});
+
 it('embeds symbols placed by coordinates with only the columns they read', () => {
   const { spec, points, warnings } = embedded(coordinateMap);
   expect(spec.data).toEqual([]);

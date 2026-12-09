@@ -148,52 +148,12 @@ function withoutLeftOffRows(
 }
 
 /**
- * The regions OpenChart's `DUPLICATE_DATA_KEYS` names: keys of more than one row that are a region
- * of `map`'s boundaries.
- */
-function duplicateRegions(map: GeoMapSpec, warnings: readonly MapWarning[]): Set<string> {
-  const keys = warnings.find(({ code }) => code === 'DUPLICATE_DATA_KEYS')?.context?.keys;
-  if (!Array.isArray(keys) || keys.length === 0) return new Set();
-  const regions = new Set(featureIndex(map.geo).features.map(({ id }) => id));
-  return new Set(keys.map(String).filter((key) => regions.has(key)));
-}
-
-/**
- * `warning` without the regions that have more than one row, which `DUPLICATE_DATA_KEYS` already
- * reports. OpenChart 9.14 leaves a duplicated key unjoined, then also lists it among the data keys
- * that matched no feature and counts its region among the features with no data, though its rows
- * name that region. An `UNMATCHED_DATA_KEYS` whose keys are all duplicates is dropped, and
- * `UNMATCHED_FEATURES` counts the rest in OpenChart's words. Any other warning as given.
- */
-function withoutDuplicates(
-  warning: MapWarning,
-  duplicates: ReadonlySet<string>,
-): MapWarning | undefined {
-  if (duplicates.size === 0) return warning;
-  if (warning.code === 'UNMATCHED_DATA_KEYS') {
-    const keys = warning.context?.keys;
-    const all = Array.isArray(keys) && keys.every((key) => duplicates.has(String(key)));
-    return all ? undefined : warning;
-  }
-  if (warning.code !== 'UNMATCHED_FEATURES') return warning;
-  const count = warning.context?.count;
-  if (typeof count !== 'number') return warning;
-  const left = count - duplicates.size;
-  if (left <= 0) return undefined;
-  return {
-    ...warning,
-    message: `${left} geo feature(s) have no matching data and will use neutral fill.`,
-    context: { ...warning.context, count: left },
-  };
-}
-
-/**
  * The messages of `warnings` worth showing for `map`, then a sentence for symbols on regions that
  * are not drawn: every warning except the row-join warnings of a symbol map not keyed on
  * `Region id`, and the `NULL_PROJECTION` and `UNMATCHED_FEATURES` that are only about regions a
  * bundled set's projection leaves out on purpose (the US territories under albersUsa). Rows the
- * author left off the map are not counted as rows with no key, and a region with several rows
- * only as ambiguous. With `joinOnly`, only the join warnings.
+ * author left off the map are not counted as rows with no key. With `joinOnly`, only the join
+ * warnings.
  */
 export function shownMapWarnings(
   map: GeoMapSpec,
@@ -202,10 +162,8 @@ export function shownMapWarnings(
   { joinOnly = false }: MapWarningOptions = {},
 ): string[] {
   const joinsRowIds = isSymbolMap(map) && map.encoding.key?.field !== REGION_KEY_FIELD;
-  const duplicates = duplicateRegions(map, warnings);
   return [...warnings, ...unplacedSymbols(map, geography)]
     .flatMap((warning) => withoutLeftOffRows(warning, map, geography) ?? [])
-    .flatMap((warning) => withoutDuplicates(warning, duplicates) ?? [])
     .filter(({ code }) => !joinOnly || JOIN_WARNINGS.has(code))
     .filter(({ code }) => !(joinsRowIds && ROW_JOIN_WARNINGS.has(code)))
     .filter((warning) => !projectsAsDesigned(warning, map, geography))

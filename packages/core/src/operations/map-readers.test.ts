@@ -9,7 +9,7 @@ import { refineProject } from '../../test/fixtures/refine-projects';
 import { applied, pastedTable, run, symbolMapOf } from '../../test/fixtures/symbol-map-tables';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
-import { mapKeys, mapTooltipColumns, mapTooltipFields } from './map-readers';
+import { defaultTooltipLine, mapKeys, mapTooltipColumns, mapTooltipFields } from './map-readers';
 
 const CITIES = [
   { City: 'Austin', Region: 'South', Lat: 30.27, Lon: -97.74, Visits: 120 },
@@ -148,6 +148,22 @@ describe('map.setKeys', () => {
     expect(refusal(refineProject('choropleth'), 'map.setKeys', { size: true }, 'refused')).toBe(
       'A choropleth has no size key; its key is the color key. Set the color key instead.',
     );
+  });
+
+  it('reads symbols in one fixed color as having no color key and no color column', () => {
+    const sized = cities();
+    const map = mapIn(sized);
+    if (!map.points) throw new Error('Expected points.');
+    // A file an agent or a hand edit wrote: OpenChart 9.15 paints every point `{ value }`.
+    const fixed = { ...map, points: { ...map.points, color: { value: '#cc0000' } } };
+    const project = { ...sized, spec: fixed };
+    expect(mapKeys(fixed)).toEqual({ size: true });
+    expect(defaultTooltipLine(fixed)).toBe('Default shows City and Visits.');
+    expect(refusal(project, 'map.setKeys', { color: false }, 'refused')).toBe(
+      'Symbols are all one color, so there is no color key. Color them by a column first.',
+    );
+    const hidden = edit(project, 'map.setKeys', { size: false }, 'Hide the size key');
+    expect(mapIn(hidden)).toEqual({ ...fixed, legend: { show: false } });
   });
 
   it('hides a choropleth’s legend as its color key, keeping its other legend settings', () => {

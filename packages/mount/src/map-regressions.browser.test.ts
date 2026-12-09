@@ -78,6 +78,14 @@ const PRESSES: { name: string; pin: (mark: SVGElement) => Promise<void> }[] = [
 
 const pairedTheme = { colors: { background: { light: '#ffffff', dark: '#111111' } } };
 
+/**
+ * `spec` without motion: no entrance on a fresh draw and no color tween on an update, so a test
+ * reads the drawing it asserts at once.
+ */
+function still(spec: SupportedSpec): SupportedSpec {
+  return { ...spec, animation: false } as SupportedSpec;
+}
+
 /** `spec` drawn without an entrance, in a fixed-size host that is removed when the test ends. */
 function mount(
   spec: SupportedSpec,
@@ -88,7 +96,7 @@ function mount(
   container.style.width = `${width}px`;
   container.style.height = `${height}px`;
   document.body.append(container);
-  const mounted = mountVisualization(container, { ...spec, animation: false } as SupportedSpec, {
+  const mounted = mountVisualization(container, still(spec), {
     darkMode: 'off',
     interaction: 'read',
     reader: false,
@@ -143,7 +151,7 @@ for (const kind of KINDS) {
     const before = observed(container);
 
     const next = kind.build(kind.changed);
-    mounted.update(next);
+    mounted.update(still(next));
     await mounted.whenDrawn();
 
     const fresh = mount(next);
@@ -221,7 +229,7 @@ for (const kind of KINDS) {
     expect(messages.at(-1)).toEqual(expect.stringContaining('missing'));
     expect(root?.isConnected).toBe(false);
 
-    mounted.update(good);
+    mounted.update(still(good));
     await mounted.whenDrawn();
     expect(messages.at(-1)).toBeNull();
     expect(renderer(container)).not.toBe(root);
@@ -258,3 +266,21 @@ for (const kind of KINDS) {
     }
   });
 }
+
+test('a region pinned by a click holds focus, and an arrow key moves on from it', async () => {
+  const { container, mounted } = mount(
+    choroplethProject({ rows: STATE_ROWS }).spec as SupportedSpec,
+  );
+  await mounted.whenDrawn();
+  const [mark] = regionMarks(container, { withData: true });
+  if (!mark) throw new Error('The choropleth drew no region to pin.');
+  const name = mark.getAttribute('aria-label');
+
+  await userEvent.click(mark);
+  await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe(name);
+
+  await userEvent.keyboard('{ArrowRight}');
+  const focused = document.activeElement;
+  expect(regionMarks(container)).toContain(focused);
+  expect(focused?.getAttribute('aria-label')).not.toBe(name);
+});

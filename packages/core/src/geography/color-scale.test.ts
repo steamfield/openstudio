@@ -206,7 +206,7 @@ describe('readColorScale', () => {
     } as GeoMapSpec;
   }
 
-  it('reads a scale with no type as five equal steps, as OpenChart classes it', () => {
+  it('reads a scale with no type as the five equal steps OpenChart asks for, which its round breaks may not draw', () => {
     expect(readColorScale(withScale(undefined))).toEqual({
       mode: 'stepped',
       method: 'equal',
@@ -223,11 +223,13 @@ describe('readColorScale', () => {
       method: 'equal',
       classes: 3,
     });
+    // Over the four states alone (2.9 to 5.4) OpenChart's round breaks are 3, 4 and 5: four steps.
+    // Refine's caption states the drawn count beside the five asked for.
     const legend = compileGeoMap(withScale(undefined), {
       width: 640,
       height: 360,
     }).continuousLegend;
-    expect([legend?.mode, legend?.bins.length]).toEqual(['binned', 5]);
+    expect([legend?.mode, legend?.ticks.map(({ value }) => value)]).toEqual(['binned', [3, 4, 5]]);
   });
 
   it('reads log, sqrt and pow as continuous, and a type a map ignores as equal steps', () => {

@@ -1,7 +1,7 @@
 /**
  * The map's accessible description on the canvas counts the regions it draws. The US states set
- * holds 56 regions, and its albersUsa projection draws the 50 states and DC; OpenChart 9.14 counts
- * all 56, so the mount describes the map itself. An author's alt text is left as written.
+ * holds 56 regions, and its albersUsa projection draws the 50 states and DC; OpenChart counts the
+ * 51 it draws (since 9.15, tryopendata/openchart#204). An author's alt text is left as written.
  */
 import { expect, test } from 'vitest';
 import { pressChoice } from '../../../../test/refine-controls';

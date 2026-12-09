@@ -48,8 +48,15 @@ describe('a Use press the chart changed under', () => {
     if (!studio.local) throw new Error('Expected a local server.');
     const local = studio.local;
     await importData(studio, COUNTRY_TABLE);
-    await expect.poll(async () => (await local.readFile(chartFile())).includes('Japan')).toBe(true);
     await goToTab(studio, 'Chart type');
+    // Visualize opens the import as a bar chart, saved 350 ms later. The outside write below must
+    // land after that save: one that meets an unsaved edit is a conflict, not a change to follow.
+    await expect
+      .poll(async () => {
+        const { spec } = parseProject(await local.readFile(chartFile()));
+        return 'mark' in spec ? spec.mark : spec.type;
+      })
+      .toBe('bar');
     await studio
       .getByRole('tabpanel')
       .getByRole('grid', { name: 'Tables and maps', exact: true })

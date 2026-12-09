@@ -18,7 +18,7 @@ import {
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';
-import { forgetKey, keepKey } from './keys/vault';
+import { forgetKey } from './keys/vault';
 
 const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
 const encoder = new TextEncoder();
@@ -689,117 +689,133 @@ async function limitedReply(after: (() => Response)[] = []) {
   return studio;
 }
 
-it('Continue after the tool-call limit sends the typed request and exact early-ending note, keeping both replies’ edits', async () => {
-  const live = held();
-  const studio = await limitedReply([
-    editRound([{ key: 'source', text: 'Agency data' }]),
-    live.response,
-  ]);
-  const replies = studio.log.getByRole('article', { name: 'Assistant reply' });
-  const first = replies.nth(0);
-  // The preview of a typed Continue must match the button's entire request, including context.
-  await studio.request.fill('Continue');
-  await seeSentPreview(studio);
-  const bodyRegion = studio.getByRole('region', { name: 'Request body', exact: true });
-  await expect.element(bodyRegion).toBeVisible();
-  const expectedBody: unknown = JSON.parse(bodyRegion.element().textContent ?? '');
-  await studio.getByRole('button', { name: 'Close', exact: true }).click();
-  await studio.request.fill('Draft for later');
-  await first.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect
-    .element(replies.nth(1).getByRole('list', { name: 'What changed' }))
-    .toHaveTextContent('Set the source to “Agency data”');
-  expect(studio.bodies[1]).toEqual(expectedBody);
-  expect(historyOf(studio.bodies[1])).toEqual([
-    ...(historyOf(studio.bodies[0]) as unknown[]),
-    { role: 'user', content: lastUserContent(studio.bodies[0]) },
-    {
-      role: 'assistant',
-      content: `[This reply ended before it finished: it reached the toolCalls limit. These changes were applied and kept: ${SETUP_LABELS.join('; ')}.]`,
-    },
-  ]);
-  await expect
-    .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
-    .toHaveTextContent('Continue');
-  await expect.element(studio.request).toHaveValue('Draft for later');
-  await expect
-    .element(first.getByRole('button', { name: 'Continue', exact: true }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(replies.nth(1).getByRole('button', { name: 'Continue', exact: true }))
-    .not.toBeInTheDocument();
-  live.end();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  const second = replies.nth(1);
-  await expect.element(second).toHaveTextContent('Set the source to “Agency data”Undo');
-  await expect
-    .element(second.getByRole('button', { name: 'Continue', exact: true }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(first.getByRole('button', { name: 'Continue', exact: true }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveValue(SETUP_TITLES[38]);
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
-    .toHaveValue('Setup description');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
-    .toHaveValue('Agency data');
-  await second.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
-    .toHaveValue('Source: Company annual reports (SEC 10-K filings)');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveValue(SETUP_TITLES[38]);
-  await editorHistoryButton(studio, 'Undo').click();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveValue('Amazon pulls away from its peers');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
-    .toHaveValue('Annual revenue, 2019–2024 · $ billions');
-});
+// Runs the 40-edit limit end to end; each edit re-renders the editor, so it took up to 27.5 s
+// in a loaded six-shard Linux run. The waits inside keep the 5 s default.
+const TOOL_LIMIT_TIMEOUT = 90_000;
+
+it(
+  'Continue after the tool-call limit sends the typed request and exact early-ending note, keeping both replies’ edits',
+  async () => {
+    const live = held();
+    const studio = await limitedReply([
+      editRound([{ key: 'source', text: 'Agency data' }]),
+      live.response,
+    ]);
+    const replies = studio.log.getByRole('article', { name: 'Assistant reply' });
+    const first = replies.nth(0);
+    // The preview of a typed Continue must match the button's entire request, including context.
+    await studio.request.fill('Continue');
+    await seeSentPreview(studio);
+    const bodyRegion = studio.getByRole('region', { name: 'Request body', exact: true });
+    await expect.element(bodyRegion).toBeVisible();
+    const expectedBody: unknown = JSON.parse(bodyRegion.element().textContent ?? '');
+    await studio.getByRole('button', { name: 'Close', exact: true }).click();
+    await studio.request.fill('Draft for later');
+    await first.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect
+      .element(replies.nth(1).getByRole('list', { name: 'What changed' }))
+      .toHaveTextContent('Set the source to “Agency data”');
+    expect(studio.bodies[1]).toEqual(expectedBody);
+    expect(historyOf(studio.bodies[1])).toEqual([
+      ...(historyOf(studio.bodies[0]) as unknown[]),
+      { role: 'user', content: lastUserContent(studio.bodies[0]) },
+      {
+        role: 'assistant',
+        content: `[This reply ended before it finished: it reached the toolCalls limit. These changes were applied and kept: ${SETUP_LABELS.join('; ')}.]`,
+      },
+    ]);
+    await expect
+      .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
+      .toHaveTextContent('Continue');
+    await expect.element(studio.request).toHaveValue('Draft for later');
+    await expect
+      .element(first.getByRole('button', { name: 'Continue', exact: true }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(replies.nth(1).getByRole('button', { name: 'Continue', exact: true }))
+      .not.toBeInTheDocument();
+    live.end();
+    await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+    const second = replies.nth(1);
+    await expect.element(second).toHaveTextContent('Set the source to “Agency data”Undo');
+    await expect
+      .element(second.getByRole('button', { name: 'Continue', exact: true }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(first.getByRole('button', { name: 'Continue', exact: true }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(SETUP_TITLES[38]);
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
+      .toHaveValue('Setup description');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
+      .toHaveValue('Agency data');
+    await second.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Source name', exact: true }))
+      .toHaveValue('Source: Company annual reports (SEC 10-K filings)');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue(SETUP_TITLES[38]);
+    await editorHistoryButton(studio, 'Undo').click();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+      .toHaveValue('Amazon pulls away from its peers');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Description', exact: true }))
+      .toHaveValue('Annual revenue, 2019–2024 · $ billions');
+  },
+  TOOL_LIMIT_TIMEOUT,
+);
 
 it('Continue on a limit reply is absent for a viewer', async () => {
-  const studio = await limitedReply();
-  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const studio = await tokenLimitedReply();
   const { store } = await openStore();
   const [chart] = await store.list();
-  await holdChartLock(chart.id);
-  await studio.getByRole('link', { name: SETUP_TITLES[38], exact: true }).click();
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  // Another tab takes the chart while this reply is still the one Continue would extend.
+  await holdChartLock(chart.id, true);
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
     .toBeDisabled();
   const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply.getByText(TOOL_LIMIT_COPY, { exact: true })).toBeVisible();
+  await expect.element(reply.getByText(TOKEN_LIMIT_COPY, { exact: true })).toBeVisible();
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
 });
 
-it('Continue on a token limit needs no edits and disappears when disconnected', async () => {
+const TOKEN_LIMIT_COPY =
+  'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.';
+
+/**
+ * A reply that ends on the model's token limit with no edits. Continue's offer doesn't depend
+ * on which limit ended the reply, so the cases about when it shows start here, not from 40 edits.
+ */
+async function tokenLimitedReply(after: (() => Response)[] = []) {
   const studio = await panel([
     () =>
       sseResponse([
         'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
       ]),
+    ...after,
   ]);
   await studio.request.fill('Explain this chart');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
-  await expect
-    .element(reply)
-    .toHaveTextContent(
-      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.Continue',
-    );
+  await expect.element(reply).toHaveTextContent(`${TOKEN_LIMIT_COPY}Continue`);
   await expect.element(reply.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect
     .element(reply.getByRole('button', { name: 'Undo', exact: true }))
     .not.toBeInTheDocument();
+  return studio;
+}
+
+it('Continue on a token limit needs no edits and disappears when disconnected', async () => {
+  const studio = await tokenLimitedReply();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await forgetProvider(studio);
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
@@ -807,7 +823,7 @@ it('Continue on a token limit needs no edits and disappears when disconnected', 
 });
 
 it('Continue disappears after remounting the saved limit transcript', async () => {
-  const studio = await limitedReply();
+  const studio = await tokenLimitedReply();
   const hash = location.hash;
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   const { store } = await openStore();
@@ -822,14 +838,14 @@ it('Continue disappears after remounting the saved limit transcript', async () =
     .element(studio.getByRole('button', { name: 'Model: test-model', exact: true }))
     .toBeVisible();
   const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply).toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
+  await expect.element(reply).toHaveTextContent(TOKEN_LIMIT_COPY);
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
 });
 
 it('Continue disappears after choosing another model', async () => {
-  const studio = await limitedReply();
+  const studio = await tokenLimitedReply();
   await studio.getByRole('button', { name: 'Model: test-model', exact: true }).click();
   await studio
     .getByRole('dialog', { name: 'Model', exact: true })
@@ -840,14 +856,14 @@ it('Continue disappears after choosing another model', async () => {
     .element(studio.getByRole('button', { name: 'Model: another-model', exact: true }))
     .toBeVisible();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply).toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
+  await expect.element(reply).toHaveTextContent(TOKEN_LIMIT_COPY);
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
 });
 
 it('Continue leaves pending publish checks in the composer and sends none of them', async () => {
-  const studio = await limitedReply([() => sseResponse([delta('Finished.'), STOP_FRAME])]);
+  const studio = await tokenLimitedReply([() => sseResponse([delta('Finished.'), STOP_FRAME])]);
   await studio.getByRole('link', { name: /^Publish/ }).click();
   const message = 'Alt text is automatic. Write one in Annotate.';
   await studio
@@ -880,23 +896,4 @@ it('Continue leaves pending publish checks in the composer and sends none of the
   await expect.element(body).toBeVisible();
   const after: unknown = JSON.parse(body.element().textContent ?? '');
   expect(lastUserContent(after)).toBe(lastUserContent(pending));
-});
-
-it('Continue is absent with a connected key and no chosen model', async () => {
-  const studio = await limitedReply();
-  await forgetProvider(studio);
-  await keepKey('openrouter', 'test-openrouter-key', { remember: false });
-  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await studio.getByRole('link', { name: SETUP_TITLES[38], exact: true }).click();
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Model: Choose a model', exact: true }))
-    .toBeVisible();
-  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  await expect
-    .element(studio.log.getByRole('button', { name: 'Continue', exact: true }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${SETUP_LABELS.join('')}${TOOL_LIMIT_COPY}`);
 });

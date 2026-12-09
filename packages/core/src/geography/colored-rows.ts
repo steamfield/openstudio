@@ -39,8 +39,8 @@ export function colorMeasureValues(map: GeoMapSpec): number[] {
 }
 
 /**
- * True when a row the map does not color holds a value of its measure, so OpenChart, which scales
- * on every row of `map.data`, would draw a different scale than `colorMeasureValues` gives.
+ * True when a row the map does not color holds a value of its measure, so a scale cut from every
+ * row of `map.data` would differ from one cut from `colorMeasureValues`.
  */
 export function hasUncoloredValues(map: GeoMapSpec): boolean {
   const field = map.encoding.color?.field;

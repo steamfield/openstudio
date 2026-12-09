@@ -222,9 +222,10 @@ function withRadius(points: GeoMapPointsLayer, range: [number, number]): GeoMapP
 }
 
 /**
- * `points` colored as asked: one color, or by a column, a number column on a palette. OpenChart
- * 9.14 has no constant point color: with no color column every point takes the theme's first
- * categorical color, so one color is the column cleared.
+ * `points` colored as asked: one color, or by a column, a number column on a palette. One color is
+ * the column cleared: with no color column every point takes the theme's first categorical color.
+ * OpenChart 9.15 also takes one chosen color (`{ value }`, tryopendata/openchart#195), which no
+ * control writes yet.
  * @throws {OperationRefusedError} When the column is missing, or a palette is given for text.
  */
 function colored(

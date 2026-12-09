@@ -43,8 +43,6 @@ export interface ScaleControlsProps {
   values: readonly number[];
   /** The breaks OpenChart draws, ascending; none for a continuous scale. */
   breaks: readonly number[];
-  /** Rows off the map OpenChart still cuts the steps from; the caption names them. */
-  offMapRows: number;
   /** The map's data checks; the midpoint check shows under the Midpoint field. */
   issues: readonly MapDataIssue[];
   edits: ColorEdits;
@@ -143,7 +141,7 @@ function MidpointField({ map, model, values, issues, edits }: ScaleControlsProps
 
 /** The scale controls, histogram and break fields for a numeric measure. */
 export function ScaleControls(props: ScaleControlsProps): JSX.Element {
-  const { map, model, drawnSteps, values, breaks, offMapRows, edits } = props;
+  const { map, model, drawnSteps, values, breaks, edits } = props;
   const bins = useMemo(() => histogramBins(values), [values]);
   const format = map.encoding.color?.format;
   const formatValue = useMemo(() => legendFormatter(values, format), [values, format]);
@@ -167,7 +165,7 @@ export function ScaleControls(props: ScaleControlsProps): JSX.Element {
         bins={bins}
         breaks={breaks}
         midpoint={midpointOf(model)}
-        sentences={histogramSentences(values, model, breaks, { drawnSteps, offMapRows })}
+        sentences={histogramSentences(values, model, breaks, { drawnSteps })}
         format={formatValue}
       />
       {rounded && (

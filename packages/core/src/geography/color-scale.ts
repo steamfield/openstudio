@@ -32,7 +32,10 @@ export type ColorScaleModel =
 type ColorChannel = NonNullable<GeoMapSpec['encoding']['color']>;
 type ColorScale = NonNullable<ColorChannel['scale']>;
 
-/** OpenChart's class count for a stepped scale that names no colors of its own. */
+/**
+ * The class count OpenChart asks for on a stepped scale that names no colors of its own. Its round
+ * breaks may draw one more or fewer; Refine's caption says when they do.
+ */
 const ENGINE_DEFAULT_CLASSES = 5;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;

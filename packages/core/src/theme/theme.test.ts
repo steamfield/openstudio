@@ -236,6 +236,27 @@ describe('theme bodies and files', () => {
     );
   });
 
+  it('refuses CSS smuggled into a color or a font stack, naming the field', () => {
+    const refusal = (config: Record<string, unknown>) => {
+      try {
+        parseTheme({ ...herald, config });
+      } catch (error) {
+        return [error instanceof ThemeFormatError, (error as Error).message];
+      }
+      return 'parsed';
+    };
+    expect(refusal({ colors: { background: 'red;background:url(https://x.test/a.png)' } })).toEqual(
+      [
+        true,
+        'The theme\'s "config.colors.background" field "red;background:url(https://x.test/a.png)" is not allowed: colors may not contain CSS declarations or resource references.',
+      ],
+    );
+    expect(refusal({ fonts: { family: 'Inter} body{display:none' } })).toEqual([
+      true,
+      'The theme\'s "config.fonts.family" field "Inter} body{display:none" is not allowed: font stacks may not contain CSS declarations or resource references.',
+    ]);
+  });
+
   it('names the body when the theme is not an object', () => {
     expect(() => parseTheme(null)).toThrow(
       new ThemeFormatError('This is not a theme file: it must be a JSON object.'),
