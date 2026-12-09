@@ -2,9 +2,11 @@
  * One group of the match report, such as "Not matched": a heading with its count at the right on a
  * `line` hairline, then its rows. Each row is a place with its row count and its fix.
  */
+
+import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX, ReactNode } from 'react';
 import { classes } from '../../../../../ui';
-import { formatCount } from './match-view';
+import { useRowFocus } from './row-focus';
 
 /** Props for {@link MatchGroup}. */
 export interface MatchGroupProps {
@@ -16,13 +18,21 @@ export interface MatchGroupProps {
   children: ReactNode;
 }
 
-/** A titled, counted group of places in the Match section. */
+/**
+ * A titled, counted group of places in the Match section. Its heading takes focus (`tabIndex`
+ * -1, never in the tab order) when a press empties the group of the row that held focus.
+ */
 export function MatchGroup({ title, count, children }: MatchGroupProps): JSX.Element {
+  const { headingRef } = useRowFocus();
   return (
     <section className="grid gap-2 pt-3">
-      <h3 className="type-body-strong flex items-baseline border-b border-line pb-2 text-ink">
+      <h3
+        ref={headingRef(title)}
+        tabIndex={-1}
+        className="type-body-strong flex items-baseline border-b border-line pb-2 text-ink outline-none focus-visible:focus-ring-inset"
+      >
         {title}
-        <span className="type-caption ml-auto text-muted">{formatCount(count)}</span>
+        <span className="type-caption ml-auto text-muted">{groupedCount(count)}</span>
       </h3>
       {children}
     </section>
@@ -39,12 +49,24 @@ export interface PlaceRowProps {
   children?: ReactNode;
   /** Whether a hairline closes the row; off where the group's own actions follow it. */
   divided?: boolean;
+  /** The group and key focus finds the row by once a press removes the row before it. */
+  focusKey?: { group: string; key: string };
 }
 
 /** One place in a group: its name and note, then its fixes, over a hairline. */
-export function PlaceRow({ title, note, children, divided = true }: PlaceRowProps): JSX.Element {
+export function PlaceRow({
+  title,
+  note,
+  children,
+  divided = true,
+  focusKey,
+}: PlaceRowProps): JSX.Element {
+  const { rowRef } = useRowFocus();
   return (
-    <div className={classes('grid gap-2', divided && 'border-b border-line pb-3')}>
+    <div
+      ref={focusKey && rowRef(focusKey.group, focusKey.key)}
+      className={classes('grid gap-2', divided && 'border-b border-line pb-3')}
+    >
       <p className="type-body flex items-baseline gap-2 text-ink">
         <span className="min-w-0 break-words">{title}</span>
         {note !== undefined && (

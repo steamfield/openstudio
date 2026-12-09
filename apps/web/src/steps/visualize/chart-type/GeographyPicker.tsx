@@ -40,8 +40,9 @@ export interface GeographyPickerProps {
    * each through `runOperationWithBoundaries`. `columns` are the place columns, sent only when the
    * author chose ones the map would not choose itself. `signal` aborts when the dialog closes
    * before the press settles, so the press is dropped. While it is pending the primary button
-   * shows the set loading; `applied` closes the dialog, `dropped` keeps it open with a line saying
-   * the chart changed, `not-loaded` shows its sentence with Try again, and `refused` its sentence.
+   * shows the set loading; `applied` closes the dialog, `dropped` keeps it open (with a line saying
+   * the chart changed only for the `chart-changed` reason), `not-loaded` shows its sentence with
+   * Try again, and `refused` its sentence.
    * Use on the set the map draws, with its own columns, closes without calling this.
    */
   onChosen: (
@@ -149,7 +150,7 @@ function PickerDialog({ project, current, onChosen, onClose }: GeographyPickerPr
     if (controller.signal.aborted) return;
     setPending(undefined);
     if (run.status === 'applied') onClose();
-    else if (run.status === 'dropped') setChanged(true);
+    else if (run.status === 'dropped') setChanged(run.reason === 'chart-changed');
     else setOutcome({ kind: run.status, id, message: run.message });
   };
   const select = (id: BundledGeographyId) => {

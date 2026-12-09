@@ -1,13 +1,14 @@
 /**
  * ScaleHistogram: the distribution of a map's values as `line-control` bars on a `line-strong`
  * baseline, with each class break as an `ink` line and a diverging midpoint as a dashed one, their
- * values under them in `type-data`, and the sentences that read it in `type-caption`. A group
- * named by its visible "Values" label; each marker is an image named for its value.
+ * values under them in `type-data` as the map's legend writes them, and the sentences that read it
+ * in `type-caption`. Labels that would touch at the plot's width are left out, the ends kept; every
+ * marker is still an image named for its value. A group named by its visible "Values" label.
  */
-import { type JSX, useId } from 'react';
+import { type JSX, useCallback, useId, useState } from 'react';
 import { classes } from '../../../../ui';
-import { type HistogramBin, tidy } from './scale-reading';
-import { axisText } from './scale-wording';
+import { type AxisLabel, type AxisMark, axisLabels, axisMarks } from './histogram-axis';
+import type { HistogramBin } from './scale-reading';
 
 /** Props for {@link ScaleHistogram}. */
 export interface ScaleHistogramProps {
@@ -19,56 +20,32 @@ export interface ScaleHistogramProps {
   midpoint?: number;
   /** What the histogram shows, one sentence per line. */
   sentences: readonly string[];
+  /** Writes a value as the map's legend does ("67.3M", "4.60"). */
+  format?: (value: number) => string;
 }
 
-/** A value's place along the axis, as a share of the way from the lowest to the highest value. */
-interface Mark {
-  value: number;
-  at: number;
-  kind: 'break' | 'midpoint' | 'end';
-}
+/** The narrowest the Refine panel draws the plot, until the first measure. */
+const NARROWEST_PLOT = 280;
 
-/** Two labels closer than this share of the width go on separate rows so they never overlap. */
-const LABEL_GAP = 0.08;
+const ANCHORS: Record<AxisLabel['anchor'], string> = {
+  start: 'translate-x-0',
+  middle: '-translate-x-1/2',
+  end: '-translate-x-full',
+};
 
-function axisMarks(bins: readonly HistogramBin[], breaks: readonly number[], midpoint?: number) {
-  const lowest = bins[0]?.lower ?? 0;
-  const highest = bins.at(-1)?.upper ?? 0;
-  const span = highest - lowest;
-  const at = (value: number) =>
-    span > 0 ? Math.min(1, Math.max(0, (value - lowest) / span)) : 0.5;
-  // Equal counts over tied values can put two breaks at one value; that is one place on the axis.
-  const marks: Mark[] = [...new Set(breaks)].map((value) => ({
-    value,
-    at: at(value),
-    kind: 'break',
-  }));
-  if (midpoint !== undefined && midpoint >= lowest && midpoint <= highest)
-    marks.push({ value: midpoint, at: at(midpoint), kind: 'midpoint' });
-  if (breaks.length === 0 && bins.length > 0)
-    marks.push(
-      { value: tidy(lowest), at: 0, kind: 'end' },
-      ...(span > 0 ? [{ value: tidy(highest), at: 1, kind: 'end' as const }] : []),
-    );
-  return marks.sort((a, b) => a.at - b.at);
-}
-
-/** The row each label sits on: the first row whose last label is far enough to the left. */
-function labelRows(marks: readonly Mark[]): number[] {
-  const rowEnds: number[] = [];
-  return marks.map(({ at }) => {
-    const free = rowEnds.findIndex((end) => at - end >= LABEL_GAP);
-    const row = free === -1 ? rowEnds.length : free;
-    rowEnds[row] = at;
-    return row;
-  });
-}
-
-/** Where a label sits along the axis: centered on its mark, or held inside at either end. */
-function labelPlacement(at: number): string {
-  if (at < LABEL_GAP / 2) return 'translate-x-0';
-  if (at > 1 - LABEL_GAP / 2) return '-translate-x-full';
-  return '-translate-x-1/2';
+/** The plot's width in pixels, followed as the panel resizes, and a ref for the plot. */
+function usePlotWidth() {
+  const [width, setWidth] = useState(NARROWEST_PLOT);
+  const plot = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    setWidth(element.clientWidth || NARROWEST_PLOT);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { plot, width };
 }
 
 function Bars({ bins }: { bins: readonly HistogramBin[] }) {
@@ -86,14 +63,20 @@ function Bars({ bins }: { bins: readonly HistogramBin[] }) {
   );
 }
 
-function Markers({ marks }: { marks: readonly Mark[] }) {
+function Markers({
+  marks,
+  format,
+}: {
+  marks: readonly AxisMark[];
+  format: (value: number) => string;
+}) {
   return marks
     .filter(({ kind }) => kind !== 'end')
     .map(({ value, at, kind }) => (
       <span
         key={`${kind}-${value}`}
         role="img"
-        aria-label={`${kind === 'midpoint' ? 'Midpoint' : 'Break'} at ${axisText(value)}`}
+        aria-label={`${kind === 'midpoint' ? 'Midpoint' : 'Break'} at ${format(value)}`}
         className={classes(
           'absolute -top-1 -bottom-1 w-0 border-l border-ink',
           kind === 'midpoint' && 'border-dashed',
@@ -103,23 +86,20 @@ function Markers({ marks }: { marks: readonly Mark[] }) {
     ));
 }
 
-function Labels({ marks }: { marks: readonly Mark[] }) {
-  const rows = labelRows(marks);
-  const height = Math.max(1, ...rows.map((row) => row + 1));
+function Labels({ labels }: { labels: readonly AxisLabel[] }) {
   return (
-    <div aria-hidden="true" className={classes('relative', height > 1 ? 'h-8' : 'h-4')}>
-      {marks.map(({ value, at, kind }, index) => (
+    <div aria-hidden="true" className="relative h-4">
+      {labels.map(({ value, at, kind, text, anchor }) => (
         <span
           key={`${kind}-${value}`}
           className={classes(
-            'type-data absolute whitespace-nowrap',
+            'type-data absolute top-0 whitespace-nowrap',
             kind === 'end' ? 'text-muted' : 'text-ink-2',
-            rows[index] === 1 ? 'top-4' : 'top-0',
-            labelPlacement(at),
+            ANCHORS[anchor],
           )}
           style={{ left: `${at * 100}%` }}
         >
-          {axisText(value)}
+          {text}
         </span>
       ))}
     </div>
@@ -135,8 +115,10 @@ export function ScaleHistogram({
   breaks,
   midpoint,
   sentences,
+  format = String,
 }: ScaleHistogramProps): JSX.Element {
   const labelId = useId();
+  const { plot, width } = usePlotWidth();
   const marks = axisMarks(bins, breaks, midpoint);
   return (
     <fieldset aria-labelledby={labelId} className="grid min-w-0 gap-1">
@@ -145,11 +127,11 @@ export function ScaleHistogram({
       </span>
       {bins.length > 0 && (
         <>
-          <div className="relative mt-2 h-12 border-b border-line-strong">
+          <div ref={plot} className="relative mt-2 h-12 border-b border-line-strong">
             <Bars bins={bins} />
-            <Markers marks={marks} />
+            <Markers marks={marks} format={format} />
           </div>
-          <Labels marks={marks} />
+          <Labels labels={axisLabels(marks, width, format)} />
         </>
       )}
       {sentences.map((sentence) => (

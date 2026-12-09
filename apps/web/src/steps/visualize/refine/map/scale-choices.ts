@@ -6,6 +6,11 @@
  * have at least two breaks. Pure.
  */
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
+import {
+  areEqualCountBreaks,
+  areEqualRangeBreaks,
+  tidyNumber,
+} from '@openstudio/core/geography/equal-ranges';
 import type { ColorScaleCall } from '@openstudio/core/operations/map-input';
 import { roundBreaks } from './scale-reading';
 
@@ -56,10 +61,40 @@ export function inMode(model: ColorScaleModel, mode: 'continuous' | 'stepped'): 
   return { mode, method: 'quantile', classes: DEFAULT_STEPS, ...midpoint };
 }
 
+/** `value` to three significant digits, as a break field shows it short. */
+function threeDigits(value: number): number {
+  return value === 0 ? 0 : Number(value.toPrecision(3));
+}
+
+/** One step of `value`'s third significant digit: 0.01 for 2.52, 1,000 for 580,000. */
+function lastDigitStep(value: number): number {
+  const magnitude = value === 0 ? 0 : Math.floor(Math.log10(Math.abs(value)));
+  return 10 ** (magnitude - 2);
+}
+
+/**
+ * `breaks` to three significant digits, still strictly ascending: a break that rounds onto the one
+ * before it moves up by that one's last digit, so 2.516 and 2.519 read 2.52 and 2.53.
+ */
+export function roundedAscending(breaks: readonly number[]): number[] {
+  const rounded: number[] = [];
+  for (const value of breaks) {
+    const previous = rounded.at(-1);
+    const next = threeDigits(value);
+    rounded.push(
+      previous !== undefined && next <= previous
+        ? tidyNumber(previous + lastDigitStep(previous))
+        : next,
+    );
+  }
+  return rounded;
+}
+
 /**
  * The stepped scale split by `method`, keeping the step count. Custom starts from the equal-count
- * breaks the map draws when there are as many as the steps need, else from round breaks over
- * `values`; never from the equal ranges themselves, which would read back as equal ranges.
+ * breaks the map draws when there are as many as the steps need, rounded to three significant
+ * digits so each field reads short, else from round breaks over `values`; never from the equal
+ * ranges themselves, which would read back as equal ranges.
  */
 export function splitBy(
   model: ColorScaleModel,
@@ -73,23 +108,47 @@ export function splitBy(
   if (method === 'equal') return { mode: 'stepped', method, classes: steps };
   const count = Math.max(steps, MIN_CUSTOM_STEPS);
   const fromCounts = model.mode === 'stepped' && model.method === 'quantile';
-  const breaks =
+  const rounded =
     fromCounts && drawn.length === count - 1 && new Set(drawn).size === drawn.length
-      ? [...drawn]
-      : roundBreaks(values, count);
+      ? roundedAscending(drawn)
+      : undefined;
+  // Breaks that round onto the equal ranges or counts would read back as those, not as Custom.
+  const readsBack =
+    rounded && (areEqualRangeBreaks(values, rounded) || areEqualCountBreaks(values, rounded));
+  const breaks = rounded && !readsBack ? rounded : roundBreaks(values, count);
   return { mode: 'stepped', method: 'custom', breaks };
 }
 
-/** The stepped scale with `steps` steps, custom breaks set again at round numbers over `values`. */
+/**
+ * A break above `breaks` (ascending, at least one): the last one plus the interval below it,
+ * rounded as a field shows it. When that passes the highest value it goes halfway from the last
+ * break to the highest value instead, so the new step still holds places where it can.
+ */
+function breakAbove(breaks: readonly number[], values: readonly number[]): number {
+  const last = breaks.at(-1) as number;
+  const highest = values.length ? Math.max(...values) : last;
+  const below = breaks.at(-2);
+  const interval = below === undefined ? Math.abs(last) || 1 : last - below;
+  const beyond = last + interval;
+  const next = beyond > highest && highest > last ? (last + highest) / 2 : beyond;
+  return roundedAscending([last, next])[1] as number;
+}
+
+/**
+ * The stepped scale with `steps` steps. Custom breaks are kept: fewer steps drop breaks from the
+ * top, more add breaks above the last at its last interval ({@link breakAbove}).
+ */
 export function withSteps(
   model: ColorScaleModel,
   steps: number,
   values: readonly number[],
 ): ColorScaleModel {
   if (model.mode === 'continuous') return model;
-  if (model.method === 'custom')
-    return { ...model, breaks: roundBreaks(values, Math.max(steps, MIN_CUSTOM_STEPS)) };
-  return { ...model, classes: steps };
+  if (model.method !== 'custom') return { ...model, classes: steps };
+  const wanted = Math.max(steps, MIN_CUSTOM_STEPS) - 1;
+  const breaks = model.breaks.slice(0, wanted);
+  while (breaks.length < wanted) breaks.push(breakAbove(breaks, values));
+  return { ...model, breaks };
 }
 
 /** The scale centered on `midpoint`, or with no midpoint for null, where it takes one. */

@@ -578,28 +578,41 @@ function rgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-test("a map drawn in views never ends its entrance on a color other than each region's own", async () => {
-  // A named topology object makes OpenChart draw the map in views, as every choropleth here is.
-  const { container, mounted } = mount({
-    ...map,
-    geo: { ...map.geo, objectKey: 'countries' },
-    animation: { enter: { trigger: 'mount' } },
-  });
-  await mounted.whenDrawn();
+/**
+ * The regions of the map in `container` whose color at the end of the entrance is not their own:
+ * every entrance is held on its last frame, which it keeps until OpenChart ends the entrance.
+ */
+function wrongEndColors(container: HTMLElement) {
   const regions = [
     ...container.querySelectorAll<SVGPathElement>('path.oc-map-feature:not([data-nodata])'),
   ];
   expect(regions.length).toBeGreaterThan(20);
-  // Hold every entrance on its last frame, which it keeps until OpenChart ends the entrance.
   for (const animation of container.querySelector('svg')?.getAnimations({ subtree: true }) ?? []) {
     animation.pause();
     animation.currentTime = Number(animation.effect?.getComputedTiming().endTime ?? 0);
   }
-  const wrong = regions
+  return regions
     .map((region) => ({
       drawn: getComputedStyle(region).fill,
       own: rgb(region.getAttribute('fill') ?? ''),
     }))
     .filter(({ drawn, own }) => drawn !== own);
-  expect(wrong).toEqual([]);
+}
+
+const ENTRANCE = { enter: { trigger: 'mount' } } as const;
+// A named topology object makes OpenChart draw the map in views, as every choropleth here is.
+const inViews = { ...map, geo: { ...map.geo, objectKey: 'countries' }, animation: ENTRANCE };
+
+test("a map drawn in views never ends its entrance on a color other than each region's own", async () => {
+  const { container, mounted } = mount(inViews);
+  await mounted.whenDrawn();
+  expect(wrongEndColors(container)).toEqual([]);
+});
+
+test("a map updated from one not drawn in views to one drawn in views ends on each region's own color", async () => {
+  const { container, mounted } = mount({ ...map, animation: ENTRANCE });
+  await mounted.whenDrawn();
+  mounted.update(inViews);
+  await mounted.whenDrawn();
+  expect(wrongEndColors(container)).toEqual([]);
 });

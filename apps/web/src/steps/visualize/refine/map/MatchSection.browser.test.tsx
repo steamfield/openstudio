@@ -6,11 +6,10 @@
  *
  * Wording comes from core where core writes it (`data-checks/place-checks.ts`,
  * `operations/map-regressions.test.ts`) and from `plans/design/mocks/MapMatch.dc.html` otherwise.
- * The US counties set is large, so the cases that load it sit together. The last case makes the
- * world boundaries fail to load, which stays failed for the rest of the file.
+ * A map whose boundaries will not load is in `match-load-failure.browser.test.tsx`.
  */
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { editCell } from '../../../../test/grid';
 import { expectUndo } from '../../../../test/refine-controls';
@@ -19,7 +18,6 @@ import { goToStep, preview, type Studio } from '../../../../test/visualize-step'
 import {
   countiesMap,
   leaveOff,
-  savedWorldMap,
   statesMap,
   TABLES,
   tableWithUnmatched,
@@ -32,9 +30,6 @@ const COUNTY_NEEDS_STATE =
   'Counties like “Washington County” are in 30 states. Add a state column, or use 5-digit county codes (FIPS).';
 const TEXT_RATES =
   'Rate is read as text, with cells like “312*”. Read it as a number to color by it.';
-const WORLD_NOT_LOADED =
-  'The World countries boundaries could not be loaded. Check the connection and try again.';
-const NOT_LOADED_LINE = 'The match report appears once the boundaries load.';
 
 /** Refine's inspector, where the Geography and Match sections are. */
 function inspector(studio: Studio) {
@@ -376,8 +371,10 @@ test('A place cell left empty is one unmatched place, and the section still draw
   await expect.element(refine.getByText('2 of 3 places matched.', { exact: true })).toBeVisible();
   await expect.element(group(refine, 'Not matched', '1')).toBeVisible();
   await expect
-    .element(refine.getByRole('button', { name: 'Leave all 1 off the map', exact: true }))
+    .element(refine.getByRole('button', { name: 'Leave No place off the map', exact: true }))
     .toBeVisible();
+  // "Leave all" is for two places or more; one place has its own Leave off.
+  await expect.element(refine.getByRole('button', { name: /^Leave all/ })).not.toBeInTheDocument();
 });
 
 test('The report follows a data edit', async () => {
@@ -400,7 +397,7 @@ test('A long list of unmatched places shows the first three, counts the rest and
   });
   const refine = inspector(studio);
   await expect
-    .element(refine.getByText('3 of 3003 places matched.', { exact: true }))
+    .element(refine.getByText('3 of 3,003 places matched.', { exact: true }))
     .toBeVisible();
   await expect.element(group(refine, 'Not matched', '3,?000')).toBeVisible();
   await expect.element(refine.getByRole('combobox')).toHaveLength(3);
@@ -485,33 +482,4 @@ test('Counties matched by name alone show the sentence with a fix that matches b
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
   await expect.element(region(studio, 'Washington: 3.30')).toBeVisible();
   await expect.element(region(studio, 'Washington: 3.50')).toBeVisible();
-});
-
-// The tests below fail the world boundaries' module, which stays failed for the rest of the file,
-// so they run last. No earlier test loads that set.
-test('A map whose set will not load says the report waits for it, leaving the sentence and Try again to the canvas', async () => {
-  vi.doMock('world-atlas/countries-50m.json', () => {
-    throw new Error('Failed to fetch dynamically imported module.');
-  });
-  onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
-  const studio = await renderStudio({ project: savedWorldMap() });
-  const refine = inspector(studio);
-  const canvas = studio.getByRole('main', { name: 'Canvas', exact: true });
-  await expect.element(canvas.getByText(WORLD_NOT_LOADED, { exact: true })).toBeVisible();
-  await expect
-    .element(canvas.getByRole('button', { name: 'Try again', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(refine.getByRole('heading', { name: /^Match/ }))
-    .toHaveTextContent('MatchNot loaded');
-  await expect.element(refine.getByText(NOT_LOADED_LINE, { exact: true })).toBeVisible();
-  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).not.toBeInTheDocument();
-  await expect
-    .element(refine.getByRole('button', { name: 'Try again', exact: true }))
-    .not.toBeInTheDocument();
-  await expect.element(refine.getByText(/places matched/)).not.toBeInTheDocument();
-  await expect
-    .element(refine.getByRole('heading', { name: /^Not matched/ }))
-    .not.toBeInTheDocument();
-  await expect.element(refine.getByRole('combobox')).not.toBeInTheDocument();
 });

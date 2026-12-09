@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import {
   Button as AriaButton,
   ComboBox as AriaComboBox,
+  ComboBoxStateContext,
   Group,
   Input,
   type Key,
@@ -17,10 +18,11 @@ import type { SelectOption } from './Select';
 
 /**
  * Combobox: React Aria's ComboBox, a text input with a caret whose listbox
- * opens on click or focus and narrows as the author types, best match first
- * (`rankOptions`). With no match the list reads "No matches". Only a listed
- * option can be chosen. Inside a {@link Field} it takes the Field's help and
- * error.
+ * opens on a click, on typing or on ArrowDown, never merely because the input
+ * took focus, so tabbing through a column of them opens nothing. It narrows as
+ * the author types, best match first (`rankOptions`). With no match the list
+ * reads "No matches". Only a listed option can be chosen. Inside a
+ * {@link Field} it takes the Field's help and error.
  */
 
 /**
@@ -45,6 +47,12 @@ export interface ComboboxProps<T extends string> {
   placeholder?: string;
   /** Disables the input. */
   isDisabled?: boolean;
+  /**
+   * How typed text and options are folded before they are compared; lowercase without accents
+   * unless given, such as core's `nameKey` for place names. Keep it the same function across
+   * renders.
+   */
+  fold?: (text: string) => string;
 }
 
 const EMPTY_TEXT = 'No matches';
@@ -125,6 +133,20 @@ function ComboboxOptionRow<T extends string>({ option }: { option: ComboboxOptio
   );
 }
 
+/** The input, which opens the whole list when pressed, as the caret does. */
+function PressToOpenInput({ placeholder }: { placeholder?: string }) {
+  const state = useContext(ComboBoxStateContext);
+  return (
+    <Input
+      placeholder={placeholder}
+      className={INPUT_CLASSES}
+      onClick={() => {
+        if (state && !state.isOpen) state.open(null, 'manual');
+      }}
+    />
+  );
+}
+
 /** Joins the Field's help and error ids for `aria-describedby`, or undefined when there are none. */
 function describedBy(ids: (string | undefined)[]): string | undefined {
   const present = ids.filter(Boolean);
@@ -139,11 +161,12 @@ export function Combobox<T extends string>({
   onChange,
   placeholder,
   isDisabled,
+  fold,
 }: ComboboxProps<T>) {
   const field = useFieldContext();
-  // The text typed since the list opened; opening by click or focus shows every option.
+  // The text typed since the list opened; opening by a press or ArrowDown shows every option.
   const [query, setQuery] = useState('');
-  const shown = useMemo(() => rankOptions(options, query), [options, query]);
+  const shown = useMemo(() => rankOptions(options, query, fold), [options, query, fold]);
   // React Aria reports a generic Key; mapping it back through the options keeps `T`.
   const choose = (key: Key | null) => {
     const option = options.find((candidate) => candidate.value === key);
@@ -158,7 +181,7 @@ export function Combobox<T extends string>({
       value={value}
       onChange={choose}
       isDisabled={isDisabled}
-      menuTrigger="focus"
+      menuTrigger="input"
       onInputChange={setQuery}
       onOpenChange={(isOpen, trigger) => {
         if (isOpen && trigger !== 'input') setQuery('');
@@ -168,7 +191,7 @@ export function Combobox<T extends string>({
       className="group w-full"
     >
       <Group className="relative block w-full">
-        <Input placeholder={placeholder} className={INPUT_CLASSES} />
+        <PressToOpenInput placeholder={placeholder} />
         <AriaButton className={CARET_CLASSES}>
           <Icon name="caret-down" />
         </AriaButton>

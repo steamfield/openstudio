@@ -176,7 +176,7 @@ test('Clearing the midpoint takes it off the scale', async () => {
   await expectSummary(studio, 'Diverging at 4');
   await midpointField(studio).fill('');
   await studio.userEvent.keyboard('{Enter}');
-  await expectUndo(studio, 'Color the map on a continuous scale');
+  await expectUndo(studio, 'Stop centering the map colors');
   await expectSummary(studio, 'Continuous');
   await expect
     .element(histogram(studio).getByRole('img', { name: /^Midpoint at / }))
@@ -200,7 +200,7 @@ test('A palette refused for its midpoint shows core’s sentence until the next 
   await expect.element(refusal).toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await pressChoice(studio, 'Scale', 'Steps');
-  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts centered on 4');
   await expect.element(refusal).not.toBeInTheDocument();
 });
 
@@ -237,12 +237,12 @@ test('Equal counts with ties count the empty steps and say how many colors the m
       ),
     )
     .toBeVisible();
-  // The two breaks at 1 are one mark on the axis, with one label.
+  // The two breaks at 1 are one mark on the axis, with one label, named as the legend writes them.
   const marks = histogram(studio).getByRole('img', { name: /^Break at / });
   expect(marks.elements().map((mark) => mark.getAttribute('aria-label'))).toEqual([
     'Break at 1',
-    'Break at 1.4',
-    'Break at 2.2',
+    'Break at 1.40',
+    'Break at 2.20',
   ]);
 });
 
@@ -269,7 +269,7 @@ test('An older equal-range scale OpenChart rounds keeps the steps asked for, and
   await expectSummary(studio, '4 steps, equal ranges');
   await expectFieldValue(steps(studio), '4');
   const rounded = histogram(studio).getByText(
-    "OpenChart rounds this map's equal ranges, so it draws 3 steps where the scale asks for 4.",
+    "The map draws 3 steps where the scale asks for 4, because this older map's equal ranges are rounded.",
     { exact: true },
   );
   const cut = studio.getByRole('button', { name: 'Cut exact ranges', exact: true });
@@ -299,14 +299,14 @@ test('Typing 5 steps on equal counts split at a midpoint reads 5, the caption sa
 
   await typeNumber(studio, 'Number of steps', '5');
 
-  await expectUndo(studio, 'Color the map in 5 steps with equal counts');
+  await expectUndo(studio, 'Color the map in 5 steps with equal counts centered on 4');
   // OpenChart splits five equal counts at the midpoint into six; only the caption says so.
   await expectSummary(studio, '5 steps, equal counts');
   await expectFieldValue(steps(studio), '5');
   await expect
     .element(
       histogram(studio).getByText(
-        'OpenChart splits equal counts at the midpoint, so it draws 6 steps where the scale asks for 5.',
+        'The map draws 6 steps where the scale asks for 5, because equal counts split at the midpoint.',
         { exact: true },
       ),
     )

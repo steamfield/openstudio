@@ -12,8 +12,9 @@ import {
 } from '@openstudio/core/geography/data-checks';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { matchRegions } from '@openstudio/core/geography/match';
+import { withNearMatches } from '@openstudio/core/geography/near-matches';
 import { regionKeyMatch } from '@openstudio/core/geography/predicates';
-import type { LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
+import type { FeatureIndex, LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 
@@ -43,11 +44,20 @@ function fieldTypesOf(project: StudioProject): FieldTypes {
   );
 }
 
+/** Readings already worked out, per project, then loaded set (`NO_SET` for none), then others. */
+const readings = new WeakMap<StudioProject, WeakMap<object, WeakMap<object, MapDataReading>>>();
+const NO_SET = {};
+/** The others key while the other sets' names load: the report has no near matches yet. */
+const NO_OTHERS: readonly FeatureIndex[] = [];
+
 /**
  * The match report and data checks for `project`'s map against `geography`, the set it names once
- * loaded. Matching reads the prepared rows, so it agrees with what the map draws. Without a set
+ * loaded, worked out once per project and set: Refine's Match and Color sections both read it on
+ * every press, and a match over thousands of places is too slow to run twice. Matching reads the prepared rows, so it agrees with what the map draws. Without a set
  * there is no report and only the checks that need none run; a project that is not a map has
- * neither. Other sets are not passed, so `other-geography` never fires here.
+ * neither. Other sets are not passed to the checks, so `other-geography` never fires here.
+ * `others` are the other bundled sets' names indexes, which near matches need; without them the
+ * report has none yet.
  * @throws {Error} When OpenChart cannot run the map's authored transforms, from `profileColumns`.
  * The matcher and the checks never throw for any table, so a throw from them is a bug and is left
  * to reach the error boundary.
@@ -55,6 +65,24 @@ function fieldTypesOf(project: StudioProject): FieldTypes {
 export function mapDataOf(
   project: StudioProject,
   geography: LoadedGeography | undefined,
+  others?: readonly FeatureIndex[],
+): MapDataReading {
+  const bySet = readings.get(project) ?? new WeakMap();
+  readings.set(project, bySet);
+  const byOthers = bySet.get(geography ?? NO_SET) ?? new WeakMap<object, MapDataReading>();
+  bySet.set(geography ?? NO_SET, byOthers);
+  const known = byOthers.get(others ?? NO_OTHERS);
+  if (known) return known;
+  const reading = readMapData(project, geography, others);
+  byOthers.set(others ?? NO_OTHERS, reading);
+  return reading;
+}
+
+/** {@link mapDataOf} worked out afresh. */
+function readMapData(
+  project: StudioProject,
+  geography: LoadedGeography | undefined,
+  others: readonly FeatureIndex[] | undefined,
 ): MapDataReading {
   const map = mapOf(project.spec);
   if (!map) return { report: undefined, issues: [] };
@@ -73,6 +101,8 @@ export function mapDataOf(
     measure: measureOf(map),
     midpoint: midpointOf(map),
   });
-  const report = index && match ? matchRegions(map.data, match, index).report : undefined;
+  const matched = index && match ? matchRegions(map.data, match, index).report : undefined;
+  const report =
+    matched && index && match && others ? withNearMatches(matched, match, index, others) : matched;
   return { report, issues };
 }

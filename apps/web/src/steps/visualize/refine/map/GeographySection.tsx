@@ -126,6 +126,8 @@ function PlaceColumns({
   const columns = project.geography?.match?.columns ?? [];
   const options = columnOptions(project);
   const refusal = mapPress.refusalFor(COLUMNS_CONTROL);
+  // While a column change waits for the boundaries, the selects read "Loading {set}".
+  const pending = mapPress.pendingFor(COLUMNS_CONTROL);
   const matchBy = (next: string[]) =>
     void mapPress.press(COLUMNS_CONTROL, { name: 'map.setMatchColumns', input: { columns: next } });
   const [first = null, second] = columns;
@@ -133,9 +135,10 @@ function PlaceColumns({
     return (
       <Field label="Places" error={refusal}>
         <Select
-          label="Places"
+          label={pending ?? 'Places'}
           options={options}
           value={first}
+          isDisabled={pending !== undefined}
           onChange={(column) => matchBy([column])}
         />
       </Field>
@@ -144,18 +147,19 @@ function PlaceColumns({
     <>
       <Field label="County">
         <Select
-          label="County"
+          label={pending ?? 'County'}
           options={options}
           value={first}
+          isDisabled={pending !== undefined}
           onChange={(county) => matchBy(second === undefined ? [county] : [county, second])}
         />
       </Field>
       <Field label="State" error={refusal}>
         <Select
-          label="State"
+          label={pending ?? 'State'}
           options={withNone(options, 'None')}
           value={toOption(second)}
-          isDisabled={first === null}
+          isDisabled={first === null || pending !== undefined}
           onChange={(option) => {
             const state = fromOption(option);
             if (first !== null) matchBy(state === undefined ? [first] : [first, state]);

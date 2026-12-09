@@ -1,7 +1,8 @@
 /**
  * The hook Refine's map sections and the picker read a map's match report, data checks, loaded set
  * and load status through. It follows the editor's boundary store, so it re-reads when the map's
- * set finishes loading or fails, and rematches only when the project or the loaded set changes.
+ * set finishes loading or fails, and rematches only when the project or the loaded set changes. The
+ * report's near matches arrive once the other sets' names have loaded (`other-sets.ts`).
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
 import type {
@@ -18,6 +19,7 @@ import {
   onBoundaryNoticeChanged,
 } from '../../../../charts/geography';
 import { mapDataOf } from './map-data';
+import { onOtherSetsLoaded, otherSets } from './other-sets';
 
 /** What {@link useMapData} returns. */
 export interface MapData {
@@ -50,6 +52,12 @@ export function useMapData(project: StudioProject): MapData {
   const geography = useSyncExternalStore(onBoundaryNoticeChanged, () =>
     id === undefined ? undefined : loadedGeography(id),
   );
-  const reading = useMemo(() => mapDataOf(project, geography), [project, geography]);
+  const others = useSyncExternalStore(onOtherSetsLoaded, () =>
+    id === undefined ? undefined : otherSets(id),
+  );
+  const reading = useMemo(
+    () => mapDataOf(project, geography, others),
+    [project, geography, others],
+  );
   return { ...reading, geography, status };
 }

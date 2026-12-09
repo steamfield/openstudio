@@ -1,29 +1,26 @@
 /**
  * Refine's Geography and Match sections past the given cases: the report after redo and after a
  * local file changes outside the editor, the caption under Sum and Average, a long list a page at
- * a time, a place whose cell is empty, county display names in the region list, the ambiguous
- * buttons and undo labels, and a refusal shown under the control that caused it. Maps are built
- * the way the product builds them (`fixtures/match-projects.ts`). The last case makes the world
- * boundaries fail to load, which stays failed for the rest of the file.
+ * a time, a place whose cell is empty, county display names and states in the region list, regions
+ * another row has, accents in a search, the ambiguous buttons and undo labels. Maps are built
+ * the way the product builds them (`fixtures/match-projects.ts`). A map whose boundaries will not
+ * load is in `match-load-failure.browser.test.tsx`.
  */
 
 import { serializeProject } from '@openstudio/core/project';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { parseAppRoute } from '../../../../app/routes';
 import { expectUndo } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio } from '../../../../test/visualize-step';
 import {
+  choroplethOf,
   countiesMap,
-  savedWorldMap,
+  leaveOff,
   statesMap,
   TABLES,
   tableWithUnmatched,
 } from './fixtures/match-projects';
-
-const WORLD_NOT_LOADED =
-  'The World countries boundaries could not be loaded. Check the connection and try again.';
-const NOT_LOADED_LINE = 'The match report appears once the boundaries load.';
 
 function inspector(studio: Studio) {
   return studio.getByRole('tabpanel');
@@ -140,7 +137,7 @@ test('Redo matches a place again after Undo, and the report follows each step', 
 
 test('Change to a set with the place column chosen in the picker is one undo step for both', async () => {
   // FIPS matches US counties, and no column matches US states well, so the picker asks for the
-  // place column. The world boundaries stay unloaded for the file's last case.
+  // place column.
   const table = [
     'FIPS,Where,Rate',
     '48201,Alabama,4.2',
@@ -257,7 +254,7 @@ test('A place whose cell is empty is named "No place" and can be left off the ma
   await expect.element(refine.getByText('All 2 places matched.', { exact: true })).toBeVisible();
 });
 
-test('Choosing a county for a place lists it by its Census name and code, and names it so in the undo label', async () => {
+test('Choosing a county for a place lists it by its Census name, state and code, and names it so in the undo label', async () => {
   const table = 'County,State,Rate\nMultnomah County,Oregon,2.9\nWashingtn County,Oregon,3.3';
   const studio = await renderStudio({ project: await countiesMap(table, ['County', 'State']) });
   const refine = inspector(studio);
@@ -267,13 +264,99 @@ test('Choosing a county for a place lists it by its Census name and code, and na
   const option = studio
     .getByRole('listbox')
     .getByRole('option', { name: 'Washington County', exact: true })
-    .filter({ hasText: '41067' });
+    .filter({ hasText: 'OR · 41067' });
   await expect.element(option).toBeVisible();
 
   await option.click();
 
   await expectUndo(studio, 'Match “Washingtn County, Oregon” to Washington County');
   await expect.element(refine.getByText('All 2 places matched.', { exact: true })).toBeVisible();
+});
+
+test('The county list puts the row’s own state first and finds a county by its state’s name or code', async () => {
+  const table = 'County,State,Rate\nMultnomah County,Oregon,2.9\nWashingtn County,Oregon,3.3';
+  const studio = await renderStudio({ project: await countiesMap(table, ['County', 'State']) });
+  const list = inspector(studio).getByRole('combobox', {
+    name: 'Region for Washingtn County, Oregon',
+    exact: true,
+  });
+  const firstFive = async () => (await regionList(studio)()).slice(0, 5);
+
+  await list.fill('Washington');
+  await expect
+    .poll(firstFive)
+    .toEqual([
+      'Washington CountyOR · 41067',
+      'Washington CountyAL · 01129',
+      'Washington CountyAR · 05143',
+      'Washington CountyCO · 08121',
+      'Washington CountyFL · 12133',
+    ]);
+  await list.fill('Washington OR');
+  // Pend Oreille is in Washington, and its name has a word that starts with "or".
+  await expect
+    .poll(regionList(studio))
+    .toEqual(['Washington CountyOR · 41067', 'Pend Oreille CountyWA · 53051']);
+  await list.fill('Washington Oregon');
+  await expect.poll(regionList(studio)).toEqual(['Washington CountyOR · 41067']);
+});
+
+test('A region another row has reads "has a row", and choosing it makes two rows for it', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
+  const refine = inspector(studio);
+  await refine.getByRole('combobox', { name: 'Region for Narnia', exact: true }).fill('Te');
+  await expect
+    .poll(regionList(studio))
+    .toEqual(['Tennessee', 'Texashas a row', 'United States Virgin Islands']);
+
+  await studio.getByRole('listbox').getByRole('option', { name: 'Texas', exact: true }).click();
+
+  await expectUndo(studio, 'Match “Narnia” to Texas');
+  await expect.element(refine.getByText('2 rows for Texas', { exact: true })).toBeVisible();
+});
+
+test('A near match another row has reads "has a row" on its button', async () => {
+  const studio = await renderStudio({ project: await statesMap('State,Rate\nTexas,4.2\nTexs,4') });
+  await expect
+    .element(inspector(studio).getByRole('button', { name: /^Use Texas/ }))
+    .toHaveTextContent('Use Texashas a row');
+});
+
+test('The region list finds a name with accents typed without them, in any case', async () => {
+  const project = await choroplethOf('Country,Rate\nJapan,2.6\nAtlantis,1', 'world-countries');
+  const studio = await renderStudio({ project });
+  const atlantis = inspector(studio).getByRole('combobox', {
+    name: 'Region for Atlantis',
+    exact: true,
+  });
+  await atlantis.fill('COTE');
+  await expect.poll(regionList(studio)).toEqual(["Côte d'Ivoire"]);
+});
+
+test('Left off the map shows the first places, then the next 50 on each Show more', async () => {
+  const places = Array.from({ length: 3000 }, (_, index) => `Place ${index}`);
+  const studio = await renderStudio({
+    project: await statesMap(tableWithUnmatched(3000), [leaveOff(...places)]),
+  });
+  const refine = inspector(studio);
+  await refine.getByRole('button', { name: /^Left off the map/ }).click();
+  const putBack = () => refine.getByRole('button', { name: /^Put .* back on the map$/ });
+  await expect.element(putBack()).toHaveLength(3);
+  await expect
+    .poll(() =>
+      putBack()
+        .elements()
+        .map((element) => element.getAttribute('aria-label')),
+    )
+    .toEqual([
+      'Put Place 0 back on the map',
+      'Put Place 1 back on the map',
+      'Put Place 2 back on the map',
+    ]);
+
+  await button(studio, 'Show 2,997 more').click();
+  await expect.element(putBack()).toHaveLength(53);
+  await expect.element(button(studio, 'Show 2,947 more')).toBeVisible();
 });
 
 test('Using one region for an ambiguous place matches it and the map colors it', async () => {
@@ -291,27 +374,4 @@ test('Using one region for an ambiguous place matches it and the map colors it',
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
   await expect.element(region(studio, 'Baltimore: 4.10')).toBeVisible();
-});
-
-// The world boundaries fail from here to the end of the file, so these cases run last.
-test('A place column change that needs boundaries that will not load says so under Places', async () => {
-  vi.doMock('world-atlas/countries-50m.json', () => {
-    throw new Error('Failed to fetch dynamically imported module.');
-  });
-  onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
-  const studio = await renderStudio({ project: savedWorldMap() });
-  const refine = inspector(studio);
-  await expect.element(refine.getByText(NOT_LOADED_LINE, { exact: true })).toBeVisible();
-  await expect
-    .element(refine.getByRole('heading', { name: /^Match/ }))
-    .toHaveTextContent('MatchNot loaded');
-  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).not.toBeInTheDocument();
-
-  await refine.getByRole('button', { name: /^Country Places$/ }).click();
-  await studio.getByRole('listbox').getByRole('option', { name: 'Rate', exact: true }).click();
-
-  await expect
-    .element(refine.getByRole('alert').filter({ hasText: WORLD_NOT_LOADED }))
-    .toBeVisible();
-  await expect.element(button(studio, 'Undo')).toBeDisabled();
 });
