@@ -134,20 +134,45 @@ describe('map.setGeography', () => {
     expect(run(before, 'map.setGeography', { id: 'us-states' }, NO_SETS)).toEqual({
       ok: false,
       reason: 'refused',
-      message: "Load the map's boundaries first.",
+      message: 'The US states boundaries are not loaded, so this change cannot run. Try again.',
     });
   });
 
   it('refuses on a map whose own boundaries are not loaded', () => {
     expect(
       run(unattached(choroplethProject()), 'map.setGeography', { id: 'world-countries' }, NO_SETS),
-    ).toEqual({ ok: false, reason: 'refused', message: "Load the map's boundaries first." });
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message:
+        'The World countries boundaries are not loaded, so this change cannot run. Try again.',
+    });
   });
 
-  it('rejects an id that is not a bundled geography, naming the field', () => {
-    const result = run(choroplethProject(), 'map.setGeography', { id: 'atlantis' });
-    rejectedAs(result, 'input');
-    expect(!result.ok && result.message).toContain('id');
+  it('rejects an id that is not a bundled geography, naming the field, the ids and the value', () => {
+    expect(run(choroplethProject(), 'map.setGeography', { id: 'atlantis' })).toEqual({
+      ok: false,
+      reason: 'input',
+      message:
+        '“id” must be one of world-countries, us-states, us-counties, europe-countries; received "atlantis".',
+    });
+  });
+
+  it('says the id is missing when the input has none', () => {
+    expect(run(choroplethProject(), 'map.setGeography', {})).toEqual({
+      ok: false,
+      reason: 'input',
+      message:
+        '“id” is missing. It must be one of world-countries, us-states, us-counties, europe-countries.',
+    });
+  });
+
+  it('cuts a long received value to 40 characters', () => {
+    expect(run(choroplethProject(), 'map.setGeography', { id: 'x'.repeat(60) })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: `“id” must be one of world-countries, us-states, us-counties, europe-countries; received "${'x'.repeat(39)}….`,
+    });
   });
 });
 
@@ -208,9 +233,11 @@ describe('map.setMatchColumns', () => {
   });
 
   it('rejects columns that are not a list of names, naming the field', () => {
-    const result = run(choroplethProject(), 'map.setMatchColumns', { columns: 'State' });
-    rejectedAs(result, 'input');
-    expect(!result.ok && result.message).toContain('columns');
+    expect(run(choroplethProject(), 'map.setMatchColumns', { columns: 'State' })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“columns” must be a list of text.',
+    });
   });
 });
 
@@ -271,14 +298,18 @@ describe('map.assignRegion', () => {
     ).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'That region is not in US states.',
+      message: `US states has no region “99”. Use an id from the match report's candidates.`,
     });
     expect(
       run(choroplethProject({ set: WORLD_COUNTRIES }), 'map.assignRegion', {
         place: 'Narnia',
         featureId: '11',
       }),
-    ).toEqual({ ok: false, reason: 'refused', message: 'That region is not in World countries.' });
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: `World countries has no region “11”. Use an id from the match report's candidates.`,
+    });
   });
 
   it('refuses while the map boundaries are not loaded', () => {
@@ -289,7 +320,11 @@ describe('map.assignRegion', () => {
         { place: 'Washington DC', featureId: '11' },
         NO_SETS,
       ),
-    ).toEqual({ ok: false, reason: 'refused', message: "Load the map's boundaries first." });
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'The US states boundaries are not loaded, so this change cannot run. Try again.',
+    });
   });
 });
 
@@ -351,12 +386,16 @@ describe('map.ignorePlace', () => {
 
   it('rejects places that are not a list of text and an ignored flag that is not a boolean', () => {
     const project = choroplethProject();
-    const places = run(project, 'map.ignorePlace', { places: 'Texas', ignored: true });
-    rejectedAs(places, 'input');
-    expect(!places.ok && places.message).toContain('places');
-    const flag = run(project, 'map.ignorePlace', { places: ['Texas'], ignored: 'yes' });
-    rejectedAs(flag, 'input');
-    expect(!flag.ok && flag.message).toContain('ignored');
+    expect(run(project, 'map.ignorePlace', { places: 'Texas', ignored: true })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“places” must be a list of text.',
+    });
+    expect(run(project, 'map.ignorePlace', { places: ['Texas'], ignored: 'yes' })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“ignored” must be true or false.',
+    });
   });
 });
 
@@ -382,7 +421,7 @@ describe('map.setColorScale', () => {
       classes: 5,
     });
 
-    expect(result.label).toBe('Color the map in 5 quantile steps');
+    expect(result.label).toBe('Color the map in 5 steps with equal counts');
     const { rest, range } = splitRange(scaleOf(result.project));
     expect(rest).toEqual({ type: 'quantile', scheme: 'blue' });
     expect(range).toHaveLength(5);
@@ -459,7 +498,8 @@ describe('map.setColorScale', () => {
     ).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Choose a numeric map measure to set its color scale.',
+      message:
+        'Trend is not a column of numbers, so it has no color scale. Choose a numeric measure first.',
     });
   });
 
@@ -485,18 +525,22 @@ describe('map.setColorScale', () => {
   });
 
   it('refuses breaks that are not strictly ascending, or a single break', () => {
-    for (const breaks of [
-      [5, 4, 3],
-      [3, 4, 4],
-      [3, 5, 4],
-    ]) {
+    for (const [breaks, pair] of [
+      [[5, 4, 3], 'The break 4 comes after 5.'],
+      [[3, 4, 4], 'The break 4 comes after 4.'],
+      [[3, 5, 4], 'The break 4 comes after 5.'],
+    ] as const) {
       expect(
         run(choroplethProject(), 'map.setColorScale', {
           mode: 'stepped',
           method: 'custom',
           breaks,
         }),
-      ).toEqual({ ok: false, reason: 'refused', message: 'Put the breaks in ascending order.' });
+      ).toEqual({
+        ok: false,
+        reason: 'refused',
+        message: `${pair} Put the breaks in ascending order.`,
+      });
     }
     rejected(
       run(choroplethProject(), 'map.setColorScale', {
@@ -567,7 +611,7 @@ describe('map operations on a map whose boundaries are not loaded', () => {
       { mode: 'stepped', method: 'quantile', classes: 6 },
       NO_SETS,
     );
-    expect(scaled).toMatchObject({ ok: true, label: 'Color the map in 6 quantile steps' });
+    expect(scaled).toMatchObject({ ok: true, label: 'Color the map in 6 steps with equal counts' });
     if (!scaled.ok) return;
     expect(splitRange(scaleOf(scaled.project)).range).toHaveLength(6);
     expect(needsGeography(scaled.project)).toBe('us-states');

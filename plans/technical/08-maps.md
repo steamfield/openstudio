@@ -72,9 +72,9 @@ A map with no `geography` is what it is today: geometry embedded, joined on exac
 
 So a project can be unattached, and that is a valid state, not a bug: `parseProject` stays synchronous, the chart list and `deriveMeta` read it, operations run on it, and saving it again writes the same text. `needsGeography(project)` returns the bundled id while the placeholder is in place, and `attachGeography(project, loaded)` in `attach.ts` puts the catalog's `geo` back (keeping the project's own `zoom` and `focus`) and prepares the rows again. What each surface does while unattached:
 
-- The editor loads and attaches before `chartOpened`, on import, and when `editor/autosave.ts` takes an outside change. If the load fails the chart opens unattached, the canvas shows "The map's boundaries could not be loaded." with Try again in place of the preview, and editing and autosave keep working.
-- Image export, the embed document and the embed download refuse with "Load the map's boundaries before exporting."
-- The server never keeps an attached project. Its MCP render and report attach a copy for the picture; a failed load is the tool error "The map's boundaries could not be loaded." The file store writes parsed bodies with `JSON.stringify` (`apps/api/src/file-store/file-store.ts:500`), which is correct for the stripped text clients send; `saveChart` strips before it writes.
+- The editor loads and attaches before `chartOpened`, on import, and when `editor/autosave.ts` takes an outside change. If the load fails the chart opens unattached, the canvas shows the `GeographyLoadError` message ("The US states boundaries could not be loaded. Check the connection and try again.") with Try again in place of the preview, and editing and autosave keep working.
+- Image export, the embed document and the embed download refuse with "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export."
+- The server never keeps an attached project. Its MCP render and report attach a copy for the picture; a failed load is the tool error "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." The file store writes parsed bodies with `JSON.stringify` (`apps/api/src/file-store/file-store.ts:500`), which is correct for the stripped text clients send; `saveChart` strips before it writes.
 
 Rows match at prepare time, so a data edit can never leave a stale join. `withPreparedRows` calls `prepare.ts`, which writes the matched feature id of each row into the column `Region id` (the constant `REGION_KEY_FIELD`), and `encoding.key` or `points.feature` reads it. The saved `spec.data` carries those values; they are recomputed on every prepare and never read back. `Region id` is an internal column with one rule: it is in the rows an embed draws from and nowhere else. `rowKeyOf` (`chart-types/build-base.ts:77`) returns it for a map keyed on it, which keeps it out of `profileColumns`, Columns, suggestions and a switch to another type. `shippedData` keeps treating it as the key, so it is not a published column, not in the CSV, the Get the data picker or the publish sentence, and returns the keys beside the rows as `regionKeys`; `embedDocument` writes them back onto the embed's rows. A source column already called `Region id` is refused at match time with a sentence.
 
@@ -82,13 +82,13 @@ Rows match at prepare time, so a data edit can never leave a stale join. `withPr
 
 | Operation | Input | Refuses | Label |
 | --- | --- | --- | --- |
-| `chartType.choose` (changed) | adds `geography?` | a map type with no geography in the input or the project: "Choose a geography for the map." | "Change chart type to Choropleth map" |
+| `chartType.choose` (changed) | adds `geography?` | a map type with no geography in the input or the project: "Choose a geography for the map: set “geography” to world-countries, us-states, us-counties or europe-countries."; a table with no rows: "This table has no rows. A map needs a row for each place and its value." | "Change chart type to Choropleth map" |
 | `map.setGeography` | `{ id }` or `{ upload: LoadedGeography }` | not a map; a set the context has not loaded | "Change the map to US states" |
 | `map.setMatchColumns` | `{ columns }` | a column not in the data; two columns on a set without two-part keys | "Match map places by State" |
 | `map.assignRegion` | `{ place, featureId }` | a feature id not in the geography | "Match “Washington DC” to District of Columbia" |
 | `map.ignorePlace` | `{ places, ignored }` | none | "Leave “Puerto Rico” off the map", or "Leave 46 places off the map" |
 | `map.setMeasure` (exists) | `{ field }` | the match column or `Region id` | "Set the map measure to Rate" |
-| `map.setColorScale` | `{ mode, classes?, method?, breaks?, midpoint? }` | a non-numeric measure; breaks out of order; a midpoint on a sequential palette | "Color the map in 5 quantile steps" |
+| `map.setColorScale` | `{ mode, classes?, method?, breaks?, midpoint? }` | a non-numeric measure; breaks out of order; a midpoint on a sequential palette | "Color the map in 5 steps with equal counts" (quantile), "Color the map in 4 steps with equal ranges" (equal), "Color the map in 4 custom steps" (breaks plus one), "Color the map on a continuous scale" |
 | `map.setSymbols` | `{ place: 'coordinates' \| 'regions', shape? }` | not a symbol map | "Place symbols on regions" |
 
 `map.setPlaceIdentifier` and `map.setFeatureIdentifier` stay for maps with no `geography`. Two rows for one region are listed by the match report, and its Sum and Average buttons add a summary step through the existing recipe operation (`SummaryOp`, `recipe/types.ts:43`).
@@ -101,19 +101,19 @@ An author whose table is the wrong shape for a map is told what to change, befor
 
 | Code | When | Sentence | Fix |
 | --- | --- | --- | --- |
-| `too-few-columns` | Fewer than two columns | "A map needs a column of places and a column of values." | Go to Data |
-| `no-place-column` | No column matches more than half its rows in the chosen set | "No column matches US states. The closest is Name, with 3 of 51 places." | Choose the column, or choose another geography |
-| `other-geography` | A column matches another bundled set better than the chosen one | "State looks like US states, not World countries." | Change geography |
-| `places-in-headers` | Three or more column names match places | "Your places are in the column headers. A map needs one row for each place." | Go to Data, with the stack step named |
-| `several-rows-per-place` | More than half the matched places have more than one row | "Each place has several rows, one for each Year. Keep one year or combine them." | Filter to one value, Sum or Average |
-| `county-needs-state` | County names with no state column and no FIPS codes | "County names repeat across states. Add a state column or use FIPS codes." | Choose a state column |
-| `value-is-text` | The value column is text and most cells parse as numbers | "Rate is read as text. Read it as a number to color by it." | Go to Data, on that column |
+| `too-few-columns` | Fewer than two columns, or columns and no rows | "A map needs a column of places and a column of values.", or "This table has no rows. A map needs a row for each place and its value." | Go to Data |
+| `no-place-column` | No column matches more than half its rows in the chosen set | "No column matches US states. The closest is Name, with 3 of 51 rows matched.", or, when the closest matches no row, "No column matches US states. Choose the column with your places, or another map." | Choose the column, or choose another geography |
+| `other-geography` | A column matches another bundled set better than the chosen one | "State looks like US states, not World countries: 50 of 51 rows match US states and 2 match World countries." | Change geography |
+| `places-in-headers` | Three or more column names match places | "12 column headers are places, like Texas and Ohio. Stack those columns to give each place a row." | Go to Data on the first such column, with the stack step named |
+| `several-rows-per-place` | More than half the matched places have more than one row | "Each place has several rows, one for each Year. Keep one Year or combine them." | Filter to one value, Sum or Average |
+| `county-needs-state` | County names with no state column and no FIPS codes | "Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).", or, when every repeated name is within one state, "“Baltimore” matches 2 counties in one state. Use 5-digit county codes (FIPS)." | Choose a state column |
+| `value-is-text` | The value column is text and most cells parse as numbers | "Rate is read as text, with cells like “n/a”. Read it as a number to color by it." ("to size by it" on a symbol map) | Go to Data, on that column |
 | `no-value-column` | No numeric or category column besides the place column | "Add a column of values to color the map by." | Go to Data |
-| `no-coordinates` | Symbol map with neither two coordinate columns nor a place column | "A symbol map needs latitude and longitude columns, or a column of places." | Choose columns |
-| `coordinates-out-of-range` | Latitude beyond 90 or longitude beyond 180 in some rows | "4 rows have coordinates off the map." with the rows | Go to Data |
-| `coordinates-swapped` | Latitude out of range while longitude would fit as latitude, in most rows | "Latitude and longitude look swapped." | Swap them |
+| `no-coordinates` | Symbol map with neither two coordinate columns nor a place column | "A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places." | Choose columns |
+| `coordinates-out-of-range` | Latitude beyond 90 or longitude beyond 180 in some rows | "4 rows have coordinates off the map: rows 3, 4, 6, 7. Latitude must be within ±90 and Longitude within ±180." (five rows listed, then a count) | Go to Data |
+| `coordinates-swapped` | Latitude out of range while longitude would fit as latitude, in most rows | "Lat and Lon look swapped: 3 of 4 rows have a Lat beyond ±90. Swap the two columns." | Swap them |
 | `partly-matched` | Some places unmatched or ambiguous | "48 of 50 places matched." | Open the match report |
-| `midpoint-outside-data` | A diverging midpoint above or below every value | "8.0 is above every value." | Use the median |
+| `midpoint-outside-data` | A diverging midpoint above or below every value | "The midpoint 8 is above every Rate value (1 to 5). Use the median, or a midpoint in that range." | Use the median |
 
 The boards settle four things the table alone does not. Post-pick guidance shows inside the picker dialog before it closes, since the pick is not applied yet and Cancel is an honest way out. A place that matches two regions lists each candidate with its kind and code ("Baltimore city, 24510"). A long report groups by kind (matches two regions, not matched), shows a few rows with "Show N more" and a Find a place field, and `map.ignorePlace` takes a list so the rest can be ignored at once. A column of numbers can be a place column (FIPS codes), so no check reads a column's type to decide that.
 
@@ -133,13 +133,13 @@ Follows DESIGN.md and the three boards, drawn and rendered 2026-12-08 (`plans/de
 
 | Failure | Kind | Surface |
 | --- | --- | --- |
-| A bundled set fails to load (offline, stale chunk) | Standing condition | A notice in the picker or on the canvas with Try again; the chart stays open with its rows |
+| A bundled set fails to load (offline, stale chunk) | Standing condition, `GeographyLoadError` from `loadGeography`, never cached | A notice in the picker, on the canvas and in the Match section with Try again: "The US states boundaries could not be loaded. Check the connection and try again."; the chart stays open with its rows. On the server, the tool error "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." |
 | An operation names a set the context lacks | Unexpected | The fixed sentence, logged |
-| A drawing or export path is given an unattached project | Expected refusal | The canvas notice with Try again; "Load the map's boundaries before exporting." on export and embed; the tool error on the server |
-| `attachGeography` is given a set whose id is not the project's | Unexpected | The fixed sentence, logged; the chart stays unattached |
-| A saved `geography` with an unknown id or a wrong shape | Expected refusal, `ProjectFormatError` | The open or import message: "This map uses a geography this version does not have." |
+| A drawing or export path is given an unattached project | Expected refusal | The canvas notice with Try again; "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export." on export and embed; the tool error on the server |
+| `attachGeography` is given a set whose id is not the project's, or a project that is not a map | Unexpected, a plain `Error` | The fixed sentence, logged; the chart stays unattached |
+| A saved `geography` with an unknown id or a wrong shape | Expected refusal, `ProjectFormatError` | The open or import message: "This map uses the geography “moon-craters”, which this version does not have. Update OpenStudio to open it." (the id cut to 40 characters) |
 | Rows match no region, or match two | Standing condition | The match report, never a refusal |
-| A county name with no state column | Expected refusal, `OperationRefusedError` | "County names repeat across states. Add a state column or use FIPS codes." |
+| A county name with no state column | Standing condition (the `county-needs-state` data check), never an `OperationRefusedError` | "Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS)." |
 | An upload that is not GeoJSON or TopoJSON, has no polygons, or is over 10 MB | Expected refusal, `ImportRefusedError` | The upload dialog, with the size and limit when that is the cause |
 | Latitude or longitude out of range | Standing condition | The match report lists the rows |
 

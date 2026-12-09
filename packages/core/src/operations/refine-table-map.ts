@@ -13,6 +13,7 @@ import { REGION_KEY_FIELD } from '../geography/types';
 import { type StudioProject, updateSpec } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOptional, readString } from './define';
+import { notAMap } from './map-input';
 import { tableRefineOperations } from './refine-table';
 import {
   type AnyOperationDef,
@@ -33,7 +34,7 @@ function mapOperation<const N extends OperationName, Input, Call>({
     ...definition,
     run(project, input) {
       const spec = mapOf(project.spec);
-      if (!spec) throw new OperationRefusedError('This setting applies to maps.');
+      if (!spec) throw new OperationRefusedError(notAMap(project));
       const next = edit(spec, input, project);
       return next === spec ? project : updateSpec(project, next);
     },
@@ -94,8 +95,12 @@ function refusePlaceMeasure(project: StudioProject, field: string): void {
 function inPalette(spec: GeoMapSpec, scheme: string | undefined): GeoMapSpec {
   const { range: _range, ...scale } = mapMeasure(spec).scale ?? {};
   const diverging = scheme !== undefined && Object.hasOwn(DIVERGING_PALETTES, scheme);
-  if (scale.domainMid !== undefined && !diverging)
-    throw new OperationRefusedError('Clear the map’s midpoint before choosing this palette.');
+  if (scale.domainMid !== undefined && !diverging) {
+    const palette = scheme === undefined ? 'The automatic palette' : `The ${scheme} palette`;
+    throw new OperationRefusedError(
+      `${palette} has no midpoint, and this map's is ${scale.domainMid}. Clear the midpoint first.`,
+    );
+  }
   const recolored = withMapColor(spec, { ...mapMeasure(spec), scale: { ...scale, scheme } });
   const model = readColorScale(spec);
   return model?.mode === 'stepped' ? writeColorScale(recolored, model) : recolored;

@@ -145,7 +145,7 @@ test('value palettes reject diverging schemes', () => {
   expect(run(refineProject('bar'), 'colors.setByValue', { scheme: 'redBlue' })).toEqual({
     ok: false,
     reason: 'input',
-    message: `“scheme” must be one of ${Object.keys(SEQUENTIAL_PALETTES).join(', ')}.`,
+    message: `“scheme” must be one of ${Object.keys(SEQUENTIAL_PALETTES).join(', ')}; received "redBlue".`,
   });
 });
 test('highlight color freezes unmuted category colors while keeping the highlight', () => {

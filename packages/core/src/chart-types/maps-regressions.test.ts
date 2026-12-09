@@ -177,7 +177,8 @@ describe('choosing a choropleth', () => {
     expect(run(table, 'chartType.choose', { type: 'choropleth', geography: 'us-states' })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Rename the Region id column before matching places.',
+      message:
+        '“Region id” is the name the map gives its matched regions. Use another column name.',
     });
   });
 
@@ -188,7 +189,7 @@ describe('choosing a choropleth', () => {
       ok: false,
       reason: 'input',
       message:
-        '“geography” must be one of world-countries, us-states, us-counties, europe-countries.',
+        '“geography” must be one of world-countries, us-states, us-counties, europe-countries; received "mars".',
     });
   });
 });

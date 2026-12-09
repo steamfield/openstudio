@@ -446,7 +446,9 @@ it('refuses to embed a map whose boundaries are not attached', () => {
 
   expect(() => embedDocument(project, input)).toThrow(ProjectFormatError);
   expect(() => embedDocument(project, input)).toThrow(
-    new ProjectFormatError("Load the map's boundaries before exporting."),
+    new ProjectFormatError(
+      "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.",
+    ),
   );
 });
 

@@ -81,7 +81,9 @@ function checkRegionKeyIsFree(project: StudioProjectV2, recipe: readonly RecipeS
     ...writtenColumns(project.source, recipe),
   ]);
   if (columns.has(REGION_KEY_FIELD))
-    throw new ProjectFormatError('Rename the Region id column before matching places.');
+    throw new ProjectFormatError(
+      '“Region id” is the name the map gives its matched regions. Use another column name.',
+    );
 }
 
 /** `rows` with each row's matched feature id when `regionKeyMatch` holds, else `rows`. */

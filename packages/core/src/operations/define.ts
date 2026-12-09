@@ -62,9 +62,25 @@ export function readString(input: unknown, field: FieldPath): string {
   throw new OperationInputError(`“${nameOf(field)}” must be text.`);
 }
 
+/** How much of a received value a refusal echoes. */
+const RECEIVED_LENGTH = 40;
+
+/**
+ * A received value as a refusal echoes it, cut to 40 characters: JSON for text and objects, which
+ * never calls an object's own string conversion, and `String` for the rest.
+ */
+function receivedValue(value: unknown): string {
+  const text =
+    value !== null && (typeof value === 'object' || typeof value === 'string')
+      ? JSON.stringify(value)
+      : String(value);
+  return text.length > RECEIVED_LENGTH ? `${text.slice(0, RECEIVED_LENGTH)}…` : text;
+}
+
 /**
  * The value at `field` when it is one of `values`.
- * @throws {OperationInputError} Naming `field` and the allowed values otherwise.
+ * @throws {OperationInputError} Naming `field` and the allowed values otherwise, with the value
+ * received ("; received "x".") or saying it is missing, as `data.ts`'s period refusals do.
  */
 export function readOneOf<const T extends string>(
   input: unknown,
@@ -74,7 +90,12 @@ export function readOneOf<const T extends string>(
   const value = fieldValue(input, field);
   const choice = values.find((allowed) => allowed === value);
   if (choice !== undefined) return choice;
-  throw new OperationInputError(`“${nameOf(field)}” must be one of ${values.join(', ')}.`);
+  const allowed = `must be one of ${values.join(', ')}`;
+  throw new OperationInputError(
+    value === undefined
+      ? `“${nameOf(field)}” is missing. It ${allowed}.`
+      : `“${nameOf(field)}” ${allowed}; received ${receivedValue(value)}.`,
+  );
 }
 
 /**

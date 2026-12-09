@@ -27,6 +27,25 @@ export class ImportRefusedError extends Error {
   override name = 'ImportRefusedError';
 }
 
+/**
+ * A bundled boundary set that failed to load, offline or from a stale chunk. The message is safe to
+ * show beside Try again; `cause` keeps the loader's own failure for the log.
+ */
+export class GeographyLoadError extends Error {
+  override name = 'GeographyLoadError';
+
+  /** @param setName The set as authors know it, such as "US states". */
+  constructor(
+    readonly setName: string,
+    options?: ErrorOptions,
+  ) {
+    super(
+      `The ${setName} boundaries could not be loaded. Check the connection and try again.`,
+      options,
+    );
+  }
+}
+
 /** A failure a caller branches on: the message is safe to show, `cause` is for developers. */
 export type Result<T = void> =
   | { ok: true; value: T }

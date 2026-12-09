@@ -1,12 +1,18 @@
 /**
  * Reading the map operations' inputs (`map.setMatchColumns`, `map.ignorePlace`,
- * `map.setColorScale`) and the columns a map can match places on. Each reader throws
- * `OperationInputError` naming the field.
+ * `map.setColorScale`), the columns a map can match places on, and the refusal sentences the map
+ * operations in several modules share. Each reader throws `OperationInputError` naming the field.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { CHART_TYPE_LABELS, deriveChartType } from '../chart-type';
 import { visibleFields } from '../composition';
 import type { ColorScaleModel } from '../geography/color-scale';
-import { REGION_KEY_FIELD } from '../geography/types';
+import {
+  BUNDLED_GEOGRAPHY_NAMES,
+  type BundledGeographyId,
+  REGION_KEY_FIELD,
+} from '../geography/types';
+import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { readNumber, readOneOf, readOptional, readStringList } from './define';
 import { OperationInputError } from './types';
@@ -101,4 +107,19 @@ export function readColorScaleInput(input: unknown): ColorScaleModel {
 /** The columns a map's places can be matched on: every visible column but `Region id`. */
 export function placeColumns(map: GeoMapSpec): string[] {
   return visibleFields(map).filter((field) => field !== REGION_KEY_FIELD);
+}
+
+/** The refusal for a change that needs the bundled set `id`, which the context has not loaded. */
+export function notLoaded(id: BundledGeographyId): string {
+  return `The ${BUNDLED_GEOGRAPHY_NAMES[id]} boundaries are not loaded, so this change cannot run. Try again.`;
+}
+
+/**
+ * The refusal for a map setting on a project that is not a map, naming what it is: "This setting
+ * applies to maps, and this chart is a Bar chart. Choose a map type first."
+ */
+export function notAMap(project: StudioProject): string {
+  const label = CHART_TYPE_LABELS[deriveChartType(project.spec)];
+  const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
+  return `This setting applies to maps, and this chart is ${article} ${label}. Choose a map type first.`;
 }

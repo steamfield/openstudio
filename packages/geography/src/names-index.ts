@@ -31,12 +31,13 @@ const NAMED_FEATURES: Record<BundledGeographyId, () => Promise<NamedFeatures>> =
   },
 };
 
-/** Each set's index, built on the first call for its id. */
+/** Each set's index, built on the first call for its id. A failed build leaves the map. */
 const indexes = new Map<BundledGeographyId, Promise<FeatureIndex>>();
 
 /**
  * An index over set `id`'s names, codes and aliases whose lookups equal those of `featureIndex`
- * over the loaded set.
+ * over the loaded set; the same promise for every call once started. A build that fails (the
+ * counties table's chunk did not load) is forgotten, so the next call tries again.
  * @throws {TypeError} When `id` is not a bundled geography id.
  */
 export async function loadNamesIndex(id: BundledGeographyId): Promise<FeatureIndex> {
@@ -44,9 +45,13 @@ export async function loadNamesIndex(id: BundledGeographyId): Promise<FeatureInd
     const known = BUNDLED_GEOGRAPHY_IDS.join(', ');
     throw new TypeError(`"${String(id)}" is not a bundled geography. Use one of: ${known}.`);
   }
-  const started = indexes.get(id) ?? NAMED_FEATURES[id]().then(indexOver);
-  indexes.set(id, started);
-  return started;
+  const started = indexes.get(id);
+  if (started) return started;
+  const building = NAMED_FEATURES[id]().then(indexOver);
+  indexes.set(id, building);
+  // Only the map's copy of the promise is handled here; the caller still sees the rejection.
+  building.catch(() => indexes.delete(id));
+  return building;
 }
 
 /** `featureIndex` over features with no geometry, carrying each names row as its properties. */

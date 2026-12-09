@@ -15,6 +15,7 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from './types';
+import { cut } from './wording';
 
 const GEOGRAPHY_KEYS = ['source', 'match'];
 const BUNDLED_SOURCE_KEYS = ['kind', 'id'];
@@ -39,20 +40,26 @@ function checkKnownKeys(value: Record<string, unknown>, known: string[], path: s
     throw new ProjectFormatError(`The project's "${path}" field has an unknown key "${unknown}".`);
 }
 
+/** The refusal for a saved bundled id this version does not ship, naming it as the file has it. */
+function unknownGeography(id: string): string {
+  return `This map uses the geography “${cut(id, 40)}”, which this version does not have. Update OpenStudio to open it.`;
+}
+
 function isBundledId(value: unknown): value is BundledGeographyId {
   return BUNDLED_GEOGRAPHY_IDS.some((id) => id === value);
 }
 
 /**
  * Checks `geography.source`: a bundled id this version ships, or an embedded set with an optional name.
- * @throws {ProjectFormatError} Naming the source field that is wrong, or saying the bundled id is unknown.
+ * @throws {ProjectFormatError} Naming the source field that is wrong, or naming the bundled id this
+ * version does not have.
  */
 function checkSource(source: unknown): void {
   if (!isPlainObject(source)) throw fieldRefusal('geography.source', 'be an object');
   if (source.kind === 'bundled') {
     checkKnownKeys(source, BUNDLED_SOURCE_KEYS, 'geography.source');
-    if (!isBundledId(source.id))
-      throw new ProjectFormatError('This map uses a geography this version does not have.');
+    if (typeof source.id !== 'string') throw fieldRefusal('geography.source.id', 'be text');
+    if (!isBundledId(source.id)) throw new ProjectFormatError(unknownGeography(source.id));
     return;
   }
   if (source.kind !== 'embedded')
@@ -84,8 +91,9 @@ function checkMatch(match: unknown): void {
 
 /**
  * Checks a saved `geography` value and returns it typed.
- * @throws {ProjectFormatError} With a sentence naming the field that is wrong, or "This map uses a
- * geography this version does not have." for an unknown bundled id.
+ * @throws {ProjectFormatError} With a sentence naming the field that is wrong, or, for an unknown
+ * bundled id, "This map uses the geography “<id>”, which this version does not have. Update
+ * OpenStudio to open it."
  */
 export function checkGeography(value: unknown): GeographyRef {
   if (!isPlainObject(value)) throw fieldRefusal('geography', 'be an object');

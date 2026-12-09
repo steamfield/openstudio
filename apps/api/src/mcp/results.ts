@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
+import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -45,11 +46,21 @@ export function operationFailure(
   return failure(call ? `Call ${call.index + 1} (${call.name}): ${message}` : message);
 }
 
-/** Log unexpected failures once; never expose their messages to the client. */
+/**
+ * Log unexpected failures once; never expose their messages to the client. A boundary set that
+ * failed to load is said in the server's words, since the editor's "check the connection" does
+ * not apply here, and logged as a warning with its cause.
+ */
 export function thrownFailure(error: unknown, logger: Logger): CallToolResult {
   const refusal = statusFor(error, { conditional: false });
   if (refusal) return failure(refusal.message);
   if (error instanceof SyntaxError) return failure(error.message);
+  if (error instanceof GeographyLoadError) {
+    logger.warn({ cause: loggedCause(error.cause) }, 'MCP geography load failed');
+    return failure(
+      `The ${error.setName} boundaries could not be loaded on the server. Retry the call; the chart was not changed.`,
+    );
+  }
   logger.error({ cause: loggedCause(error) }, 'MCP tool failed');
   return failure(UNEXPECTED);
 }

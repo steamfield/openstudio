@@ -136,13 +136,14 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
 /**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
- * @throws {ProjectFormatError} "Load the map's boundaries before exporting." for a map whose
- * boundaries are not attached.
+ * @throws {ProjectFormatError} "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export." for a map whose boundaries are not attached.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
   const map = mapOf(project.spec);
   if (map && isUnattached(map.geo.features))
-    throw new ProjectFormatError("Load the map's boundaries before exporting.");
+    throw new ProjectFormatError(
+      "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.",
+    );
   const shipped = shippedData(project);
   const columns = embedColumns(shipped);
   if (Array.isArray(project.published?.columns)) {

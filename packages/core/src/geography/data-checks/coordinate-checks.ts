@@ -3,13 +3,15 @@
  * off the map, and latitude and longitude swapped. Also finds the coordinate columns by name.
  */
 import type { Check, CheckContext } from '../data-checks';
+import { counted } from '../wording';
 import { isMost, numberIn } from './value-checks';
 
 const LATITUDE_NAME = /^(lat|latitude)$/i;
 const LONGITUDE_NAME = /^(lon|lng|long|longitude)$/i;
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
-const LISTED_ROWS = 10;
+/** Five row numbers keep the sentence under its length ceiling even at 20,000 rows. */
+const LISTED_ROWS = 5;
 
 /** The two coordinate columns, found by name, or undefined unless both are there. */
 export function coordinateColumns(columns: string[]): CheckContext['coordinates'] {
@@ -42,7 +44,8 @@ export const noCoordinates: Check = ({ input, coordinates, placeColumns }) => {
   return {
     code: 'no-coordinates',
     severity: 'blocks',
-    message: 'A symbol map needs latitude and longitude columns, or a column of places.',
+    message:
+      'A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.',
     columns: [],
     fixes: [{ kind: 'choose-columns' }],
   };
@@ -61,10 +64,11 @@ export const coordinatesOutOfRange: Check = (context) => {
   if (offMap.length === 0) return undefined;
   const [count, noun] =
     offMap.length === 1 ? ['1 row has', 'row'] : [`${offMap.length} rows have`, 'rows'];
+  const { latitude, longitude } = coordinates;
   return {
     code: 'coordinates-out-of-range',
     severity: 'warns',
-    message: `${count} coordinates off the map: ${noun} ${rowList(offMap)}.`,
+    message: `${count} coordinates off the map: ${noun} ${rowList(offMap)}. ${latitude} must be within ±90 and ${longitude} within ±180.`,
     columns: [coordinates.latitude, coordinates.longitude],
     fixes: [{ kind: 'go-to-data' }],
   };
@@ -80,10 +84,12 @@ export const coordinatesSwapped: Check = (context) => {
       Math.abs(latitude) > MAX_LATITUDE && Math.abs(longitude) <= MAX_LATITUDE,
   );
   if (!isMost(swapped.length, pairs.length)) return undefined;
+  const { latitude, longitude } = coordinates;
+  const past = `${swapped.length} of ${counted(pairs.length, 'row')} ${swapped.length === 1 ? 'has' : 'have'}`;
   return {
     code: 'coordinates-swapped',
     severity: 'blocks',
-    message: 'Latitude and longitude look swapped.',
+    message: `${latitude} and ${longitude} look swapped: ${past} a ${latitude} beyond ±90. Swap the two columns.`,
     columns: [coordinates.latitude, coordinates.longitude],
     fixes: [{ kind: 'swap-coordinates' }],
   };

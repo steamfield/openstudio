@@ -1,15 +1,17 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import type { GeographyLoadError } from '@openstudio/core/errors';
 import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '@openstudio/core/geography/types';
 import type { Topology } from 'topojson-specification';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GEOGRAPHIES } from './catalog';
 import { enrich } from './enrich';
 import { loadGeography } from './load';
 
 /**
  * Cases the load and enrich tests leave open: a rejected load is not kept, every catalog entry
- * loads, and `enrich` on a topology it cannot read.
+ * loads, and `enrich` on a topology it cannot read. A failed chunk is faked by mocking the module
+ * that chunk holds to throw, the one way a node test can produce the network failure.
  */
 
 /** A two-feature topology: one feature the names table knows, one it does not. */
@@ -36,6 +38,20 @@ const TWO_REGIONS: Topology = {
 
 const ALPHA_NAMES = { a: { name: 'Alpha Land', codes: ['A'], aliases: ['Alphaland'] } };
 
+const CHUNK_FAILURE = 'Failed to fetch dynamically imported module.';
+
+/**
+ * Makes `specifier`'s module fail to load, as a chunk does offline or when stale, for the modules
+ * imported fresh after this call. The mock is lifted when the test ends.
+ */
+function failModule(specifier: string) {
+  vi.resetModules();
+  vi.doMock(specifier, () => {
+    throw new Error(CHUNK_FAILURE);
+  });
+  onTestFinished(() => vi.doUnmock(specifier));
+}
+
 describe('loadGeography refusals', () => {
   it('does not keep a rejected load, so the next call tries again', async () => {
     const unknown = 'atlantis' as BundledGeographyId;
@@ -46,6 +62,44 @@ describe('loadGeography refusals', () => {
 
     expect(second).not.toBe(first);
     await expect(second).rejects.toThrow(TypeError);
+  });
+
+  it('rejects a failed atlas load with a GeographyLoadError and loads on the next call', async () => {
+    failModule('us-atlas/states-10m.json');
+    const { loadGeography: freshLoad } = await import('./load');
+    // The fresh `load` module reads a fresh copy of the errors module, so compare against that one.
+    const { GeographyLoadError: LoadError } = await import('@openstudio/core/errors');
+
+    const failure = await freshLoad('us-states').then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    vi.doUnmock('us-atlas/states-10m.json');
+    const retried = await freshLoad('us-states');
+
+    expect(failure).toBeInstanceOf(LoadError);
+    const { name, message, setName, cause } = failure as GeographyLoadError;
+    expect({ name, message, setName, cause }).toEqual({
+      name: 'GeographyLoadError',
+      message: 'The US states boundaries could not be loaded. Check the connection and try again.',
+      setName: 'US states',
+      // Vitest wraps the throwing factory's error, so the cause is an Error but not that one.
+      cause: expect.any(Error),
+    });
+    expect({ id: retried.id, name: retried.name }).toEqual({ id: 'us-states', name: 'US states' });
+  });
+
+  it('does not keep a names index whose table failed to load, so the next call builds it', async () => {
+    failModule('./names/us-counties');
+    const { loadNamesIndex: freshIndex } = await import('./names-index');
+
+    const first = freshIndex('us-counties');
+    await expect(first).rejects.toBeInstanceOf(Error);
+    vi.doUnmock('./names/us-counties');
+    const second = freshIndex('us-counties');
+
+    expect(second).not.toBe(first);
+    expect((await second).lookup('Washington County', 'Oregon')).toEqual(['41067']);
   });
 
   it('loads every catalog entry under its own id, name and key parts', async () => {
