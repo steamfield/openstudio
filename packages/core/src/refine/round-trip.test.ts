@@ -64,6 +64,7 @@ for (const { id } of CHART_TYPE_METADATA) {
               section: 'color',
               operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
             },
+        { section: 'readers', operations: ['map.setZoom'] },
       ]);
       expect(project.geography).toEqual({
         source: { kind: 'bundled', id: 'us-states' },

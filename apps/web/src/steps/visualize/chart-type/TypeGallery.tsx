@@ -2,6 +2,7 @@
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { chartTypeDef, GALLERY_GROUPS } from '@openstudio/core/chart-types/registry';
 import type { ColumnProfile, GalleryTypeId } from '@openstudio/core/chart-types/types';
+import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
@@ -18,12 +19,16 @@ export interface GalleryProps {
   profile: ColumnProfile;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
-  /** Opens the geography picker, which a map tile does instead of applying anything itself. */
-  onChooseMap: () => void;
+  /** Opens the geography picker for `type`, which a map tile does instead of applying anything itself. */
+  onChooseMap: (type: UploadMapType) => void;
 }
 
 /** The tiles whose type needs a geography, so pressing one opens the picker. */
-const MAP_TILES: readonly GalleryTypeId[] = ['choropleth'];
+const MAP_TILES: readonly UploadMapType[] = ['choropleth', 'symbolMap'];
+
+function isMapTile(type: GalleryTypeId): type is UploadMapType {
+  return MAP_TILES.some((tile) => tile === type);
+}
 
 /**
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
@@ -41,7 +46,7 @@ export function Gallery({ spec, profile, commands, commit, onChooseMap }: Galler
             tiles={galleryTiles(group.types, profile)}
             selected={group.types.find((type) => type === current) ?? null}
             onSelect={(type) => {
-              if (MAP_TILES.includes(type)) return onChooseMap();
+              if (isMapTile(type)) return onChooseMap(type);
               const call = {
                 name: 'chartType.choose',
                 input: { type },
@@ -69,7 +74,7 @@ function galleryTiles(types: readonly GalleryTypeId[], profile: ColumnProfile) {
             name: def.name,
             thumbnail: <ChartThumbnail kind={type} colored />,
             disabledReason: def.fits(profile),
-            opensDialog: MAP_TILES.includes(type),
+            opensDialog: isMapTile(type),
           },
         ]
       : [];

@@ -94,6 +94,38 @@ Signatures stubbed in the scaffold: `checkGeography(value: unknown): GeographyRe
 
 The scaffold also holds: the bump to 9.14.0 with the one type fix; `us-atlas` and `topojson-client` in the catalog and lockfile; the new workspace's `package.json`, its Vitest project and its row in `docs/architecture.md` and the boundary tests; and `packages/geography/test/choropleth-end-to-end.test.ts`, owned by no lane, which passes only when all three lanes have landed.
 
+Phase 5 scaffold (types and signatures; the uploaded source is phase 1's `embedded` kind, unchanged):
+
+```ts
+// packages/geography/src/uploaded.ts
+export const MAX_UPLOAD_BYTES = 10_000_000; export const MAX_UPLOAD_SHAPES = 10_000; export const PROPERTY_SAMPLES = 3;
+export interface IdPropertyCandidate { property: string; samples: string[]; shapes: number; distinct: number; constant: boolean; unique: boolean; repeated: { value: string; shapes: number }[] }
+export interface UploadedSet { objectKey?: string; shapes: number; candidates: IdPropertyCandidate[] }
+export type ProjectionGuess = 'equalEarth' | 'albersUsa' | 'conicEqualArea';
+export interface UploadedBoundaries { fileName: string; name: string; bytes: number; format: 'geojson' | 'topojson'; features: unknown; sets: UploadedSet[]; projection: ProjectionGuess }
+export const UPLOAD_REFUSAL_KINDS = ['not-built', 'too-large', 'not-json', 'not-boundaries', 'empty', 'no-polygons', 'too-many-shapes', 'projected', 'no-region-names'] as const;
+export const UPLOAD_REFUSALS: Record<UploadRefusalKind, (...details) => { title: string; detail: string }>; // final sentences
+export class UploadRefusedError extends ImportRefusedError { kind: UploadRefusalKind; text: { title; detail } }
+export function fileSizeText(bytes: number): string;                          // "860 KB", "46.2 MB"
+export function readUploadedBoundaries(text: string, fileName: string): Result<UploadedBoundaries>; // stub: 'not-built'
+// packages/core/src/operations/map-upload.ts (stubs; `mapUploadOperations` registered, empty)
+export interface UploadGeographyCall { type: 'choropleth' | 'symbolMap'; name: string; features: unknown; objectKey?: string; idField: string }
+export interface SetRegionNamesCall { field: string }
+uploadGeographyOperation  // 'map.uploadGeography': "Change the map to {name}" | "Change chart type to Choropleth map"
+setRegionNamesOperation   // 'map.setRegionNames': "Match regions by their {field} field"
+// packages/core/src/operations/map-readers.ts (stubs; `mapReaderOperations` registered, empty)
+export interface SetMapTooltipCall { fields: string[] }        // 'map.setTooltip': "Show A, B and C in map tooltips" | "Use the default map tooltip"
+export interface SetMapKeysCall { size?: boolean; color?: boolean } // 'map.setKeys': "Show the size key" … "Hide the color key"
+// apps/web/src/steps/visualize/chart-type/
+GeographyPickerProps += { type?: 'choropleth' | 'symbolMap'; onUpload?: () => void }  // title per type; Upload row drawn when onUpload is given
+UploadBoundariesProps { isOpen; project; type; onBack(); onClose() }                  // UploadBoundaries.tsx, stub
+UploadedSetRowProps { project }                                                         // UploadedSetRow.tsx, stub ("In this chart" row and replace warning)
+// apps/web/src/steps/visualize/refine/map/
+SymbolsSectionProps, ReadersSectionProps { project; operations }                        // stubs
+```
+
+An uploaded map saves `spec.geo` as `{ features: <file as given>, idField: <picked field>, objectKey?: <TopoJSON object> }` and `geography: { source: { kind: 'embedded', name: <file name without extension> }, match }`; `withoutBundledGeometry` keeps its shapes and drops only `Region id`; `needsGeography` is undefined, so prepare, the editor and `createServerGeography().attachedCopy` load nothing. `featureIndex` matches a custom `geo.idField` value as a name as well as a code. Refine section `readers` (`map.setZoom`) follows `symbols` on both map types; Match shows on a symbol map only while it is keyed on regions.
+
 ## Phases
 
 ### Phase 1: a map's geography, matching and saved form (MVP)

@@ -95,7 +95,7 @@ describe('Choropleth map in the registry', () => {
     expect(def?.roles).toEqual([]);
     expect(CHART_TYPES.filter((type) => type.id === CHOROPLETH)).toHaveLength(1);
     expect(GALLERY_GROUPS.filter((group) => group.types.includes(CHOROPLETH))).toEqual([
-      { name: 'Tables and maps', types: ['table', CHOROPLETH] },
+      { name: 'Tables and maps', types: ['table', CHOROPLETH, 'symbolMap'] },
     ]);
   });
 

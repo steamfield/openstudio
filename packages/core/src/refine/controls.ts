@@ -34,6 +34,7 @@ export const SECTION_ORDER: readonly RefineSection[] = [
   'match',
   'color',
   'symbols',
+  'readers',
 ];
 /** Refusal sentence subjects for every Refine operation. @throws Never. */
 export const SETTING_NAMES: Readonly<Record<string, string>> = {
@@ -77,6 +78,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   'map.setPalette': 'Map palette',
   'map.setColorScale': 'Color scale',
   'map.setSymbols': 'Symbols',
+  'map.setZoom': 'Reader zoom',
 };
 /** Every listed operation's read-back control. @throws Never. */
 export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {

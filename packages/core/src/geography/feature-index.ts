@@ -123,11 +123,20 @@ function shownName(id: string, properties: Properties): string {
   return textOf(properties.displayName) ?? textOf(properties.name) ?? id;
 }
 
+/**
+ * The value of a custom id field, which rows also match as a name. An uploaded set is never
+ * enriched, and its id field is the property the author picked as its region names, so a row
+ * matches it with names folded ("Old  Town", "W-02") and not only as an exact code.
+ */
+function idFieldName(record: FeatureRecord, idField: string): string[] {
+  return idField === DEFAULT_ID_FIELD ? [] : [nameKey(record.id)];
+}
+
 /** A feature's compared names, its codes as written, and its parent terms keyed. */
 function namedRecord(record: FeatureRecord, idField: string): NamedRecord & { codes: string[] } {
   const { name, aliases } = record.properties;
   const own = nameKey(textOf(name) ?? '');
-  const texts = [own, ...textsOf(aliases).map(nameKey)];
+  const texts = [own, ...idFieldName(record, idField), ...textsOf(aliases).map(nameKey)];
   return {
     id: record.id,
     name: own,
