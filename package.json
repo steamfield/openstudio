@@ -86,7 +86,7 @@
     "world-atlas": "2.0.2",
     "us-atlas": "3.0.1",
     "topojson-client": "3.1.0",
-    "@biomejs/biome": "2.4.4",
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-dsv": "3.0.7",
