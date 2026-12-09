@@ -1,8 +1,9 @@
 /**
  * The three kinds of map (a choropleth, a symbol map placed by coordinates and a symbol map on
  * regions) through the host-facing mount contract and real OpenChart: an update changes the
- * drawing in place, dark mode changes colors in place, a pinned mark is retired by an update, and
- * a failed update reports and recovers with a fresh renderer. The specs are the ones core's own
+ * drawing in place, dark mode changes colors in place, a mark pinned by a click or from the
+ * keyboard is retired by an update, a failed update reports and recovers with a fresh renderer,
+ * and every mark draws in a host down to 320 by 240. The specs are the ones core's own
  * operations build on its hand-made sets, as the editor builds them.
  */
 import '@opendata-ai/openchart-core/styles.css';
@@ -62,13 +63,29 @@ const KINDS: MapKind[] = [
   },
 ];
 
+/** The two ways a reader pins a mark: a pointer click on it, or keyboard focus and Enter. */
+const PRESSES: { name: string; pin: (mark: SVGElement) => Promise<void> }[] = [
+  { name: 'by a click', pin: (mark) => userEvent.click(mark) },
+  {
+    name: 'from the keyboard',
+    pin: async (mark) => {
+      mark.focus();
+      await userEvent.keyboard('{Enter}');
+    },
+  },
+];
+
 const pairedTheme = { colors: { background: { light: '#ffffff', dark: '#111111' } } };
 
 /** `spec` drawn without an entrance, in a fixed-size host that is removed when the test ends. */
-function mount(spec: SupportedSpec, options: Partial<MountOptions> = {}) {
+function mount(
+  spec: SupportedSpec,
+  options: Partial<MountOptions> = {},
+  { width, height } = { width: 480, height: 320 },
+) {
   const container = document.createElement('div');
-  container.style.width = '480px';
-  container.style.height = '320px';
+  container.style.width = `${width}px`;
+  container.style.height = `${height}px`;
   document.body.append(container);
   const mounted = mountVisualization(container, { ...spec, animation: false } as SupportedSpec, {
     darkMode: 'off',
@@ -161,27 +178,33 @@ for (const kind of KINDS) {
     expect(renderer(container)).toBe(root);
   });
 
-  test(`a ${kind.name} update retires a pinned mark and says so`, async () => {
-    const inspections: ReaderSelection[] = [];
-    const { container, mounted } = mount(kind.build(kind.rows), {
-      onInspect: (pin) => inspections.push(pin),
-    });
-    await mounted.whenDrawn();
-    // A real pointer press on a region lands on its group and never reaches the region, so the
-    // mark is reached the way the keyboard reader does: focus it and press Enter.
-    container.querySelector<SVGElement>(kind.pinnable)?.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect.poll(() => inspections.at(-1)?.pinned.length).toBe(1);
-    expect(inspections.at(-1)?.announcement).toBe('Observation pinned.');
+  for (const press of PRESSES) {
+    test(`a ${kind.name} mark pinned ${press.name} is retired by an update that says so`, async () => {
+      const inspections: ReaderSelection[] = [];
+      const { container, mounted } = mount(kind.build(kind.rows), {
+        onInspect: (pin) => inspections.push(pin),
+      });
+      await mounted.whenDrawn();
+      const mark = container.querySelector<SVGElement>(kind.pinnable);
+      if (!mark) throw new Error(`Nothing matches ${kind.pinnable}.`);
+      const before = inspections.length;
+      await press.pin(mark);
+      await expect.poll(() => inspections.length).toBe(before + 1);
+      expect(inspections.at(-1)).toEqual({
+        preview: null,
+        pinned: [expect.objectContaining({ persistent: false, state: 'visible' })],
+        announcement: 'Observation pinned.',
+      });
 
-    mounted.update(kind.build(kind.changed));
-    expect(inspections.at(-1)).toEqual({
-      preview: null,
-      pinned: [],
-      announcement:
-        'The visualization changed. Select an observation to inspect its current values.',
+      mounted.update(kind.build(kind.changed));
+      expect(inspections.at(-1)).toEqual({
+        preview: null,
+        pinned: [],
+        announcement:
+          'The visualization changed. Select an observation to inspect its current values.',
+      });
     });
-  });
+  }
 
   test(`a ${kind.name} failed update reports, never throws, and the next good spec mounts fresh`, async () => {
     const good = kind.build(kind.rows);
@@ -202,5 +225,35 @@ for (const kind of KINDS) {
     expect(messages.at(-1)).toBeNull();
     expect(renderer(container)).not.toBe(root);
     expect(observed(container)).toEqual(drawn);
+  });
+
+  test(`a ${kind.name} fills a phone-sized host with every region and symbol, from 320 by 240 up`, async () => {
+    const spec = kind.build(kind.rows);
+    const reference = mount(spec);
+    await reference.mounted.whenDrawn();
+    const names = (shown: ReturnType<typeof observed>) => ({
+      regions: shown.regions.map(({ name }) => name),
+      symbols: shown.symbols.map(({ name }) => name),
+    });
+    const expected = names(observed(reference.container));
+    for (const size of [
+      { width: 320, height: 240 },
+      { width: 375, height: 240 },
+      { width: 480, height: 300 },
+    ]) {
+      const messages: (string | null)[] = [];
+      const { container, mounted } = mount(
+        spec,
+        { onError: (message) => messages.push(message) },
+        size,
+      );
+      await mounted.whenDrawn();
+      const svg = container.querySelector('svg')?.getBoundingClientRect();
+      expect({ size: [svg?.width, svg?.height], errors: messages.filter(Boolean) }).toEqual({
+        size: [size.width, size.height],
+        errors: [],
+      });
+      expect(names(observed(container))).toEqual(expected);
+    }
   });
 }

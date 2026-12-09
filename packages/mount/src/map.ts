@@ -27,6 +27,35 @@ function withSafeEntrance(map: GeoMapSpec): GeoMapSpec {
   return drawsInViews(map) ? { ...map, animation: false } : map;
 }
 
+/** Whether `target` is the region OpenChart is showing as hovered. */
+function isHoveredRegion(target: EventTarget | null): boolean {
+  return target instanceof Element && target.classList.contains('oc-map-feature--hover');
+}
+
+/**
+ * Keeps the hovered region in place so a click or tap reaches it. OpenChart 9.14 raises a hovered
+ * region by moving it to the end of its group, and moves it back whenever that region is entered
+ * again or takes focus. The browser sends a moved region another mouseenter, so it moved every
+ * frame, and the press itself focused it and moved it once more. A press and release around a move
+ * never make a click on the region, so a region could only be pinned from the keyboard. In the
+ * capture phase this stops the repeat mouseenter and keeps the press from moving focus. Returns
+ * the function that stops listening.
+ */
+function holdHoveredRegion(container: HTMLElement): () => void {
+  const reentry = (event: Event) => {
+    if (isHoveredRegion(event.target)) event.stopPropagation();
+  };
+  const press = (event: Event) => {
+    if (isHoveredRegion(event.target)) event.preventDefault();
+  };
+  container.addEventListener('mouseenter', reentry, true);
+  container.addEventListener('mousedown', press, true);
+  return () => {
+    container.removeEventListener('mouseenter', reentry, true);
+    container.removeEventListener('mousedown', press, true);
+  };
+}
+
 /** Creates the map renderer and its interaction lifecycle.
  * @throws {Error} When the spec has the wrong kind or OpenChart cannot draw it.
  */
@@ -47,6 +76,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       });
     },
   });
+  const releaseHover = holdHoveredRegion(container);
   return {
     drawn: { kind: 'map', instance },
     layout: null,
@@ -59,6 +89,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       instance.setTheme({ darkMode: mode });
     },
     destroy() {
+      releaseHover();
       instance.destroy();
     },
   };
