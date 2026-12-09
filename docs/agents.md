@@ -22,12 +22,18 @@ bun apps/api/dist/main.js local ./charts
 claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp
 ```
 
-Use the printed line rather than typing it, since it carries the port you chose. Under `--token` it also carries `--header "Authorization: Bearer <token>"`; the token comes from `OPENSTUDIO_TOKEN` when set, or `.openstudio/token` inside the chart folder otherwise. In Docker, `/mcp` answers when the container has a public URL, `OPENSTUDIO_TOKEN` or `--token`.
+Use the printed line rather than typing it, since it carries the port you chose. Under `--token` it also carries `--header "Authorization: Bearer <token>"`; the token comes from `OPENSTUDIO_TOKEN` when set, or `.openstudio/token` inside the chart folder otherwise. In Docker, `/mcp` answers when the container uses accounts mode, a public URL, `OPENSTUDIO_TOKEN` or `--token`.
 
-For a public URL, connect with the shared token:
+For a public URL, connect with a shared token or a member's agent token in accounts mode:
 
 ```sh
 claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
+```
+
+In accounts mode, create a token under **Agent tokens** in the account menu. It starts with `os_` and is shown once. For example:
+
+```sh
+claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer os_…"
 ```
 
 Replace the host and token with your own. Anyone with the token can read and change every chart. [Docker](https://studio.steamfield.io/docs/self-hosting/docker/) covers public setup and token rotation.

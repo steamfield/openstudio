@@ -1,3 +1,4 @@
+/** Verifies chart opening, saving and outside changes. */
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import {
@@ -6,12 +7,14 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
+import { createHttpStore } from '@openstudio/library/http-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createChartSession, type OpenedChart, openChart } from './chart-session';
-import { announceLibraryChange, onLibraryChange } from './library-events';
+import type { AgentChange } from './library-events';
+import { announceLibraryChange, announceStoreReconnect, onLibraryChange } from './library-events';
 
 const id = 'chart-1';
 const deletedMessage = 'This chart was deleted in another tab.';
@@ -675,4 +678,169 @@ it('adopts an already-landed identical project without making another revision',
     meta: saved.status === 'saved' && saved.meta,
     body: serializeProject(next),
   });
+});
+
+it('a signed-out server save keeps the edit in the stopped path', async () => {
+  const { opened } = await readyChart();
+  const store = createHttpStore('https://studio.example.org', {
+    fetch: async () => new Response('any body', { status: 401 }),
+    token: { currentToken: () => 'csrf', refreshToken: async () => null },
+  });
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, thumbnail: () => null },
+    {
+      kind: 'server',
+      host: 'studio.example.org',
+    },
+  );
+  expect(await session.save(opened.project)).toEqual({
+    status: 'stopped',
+    message: 'Signed out. Sign in again to save.',
+    signedOut: true,
+  });
+});
+
+it('a forbidden server save preserves the role refusal', async () => {
+  const { opened } = await readyChart();
+  const store = createHttpStore('https://studio.example.org', {
+    fetch: async () =>
+      Response.json(
+        { error: { code: 'forbidden', message: 'Only admins can do this.' } },
+        { status: 403 },
+      ),
+    token: { currentToken: () => 'csrf', refreshToken: async () => null },
+  });
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, thumbnail: () => null },
+    {
+      kind: 'server',
+      host: 'studio.example.org',
+    },
+  );
+  expect(await session.save(opened.project)).toEqual({
+    status: 'failed',
+    message: 'Only admins can do this.',
+  });
+});
+
+const bea = { id: 'bea', name: 'Bea' };
+const luis = { id: 'luis', name: 'Luis' };
+
+it.each([
+  {
+    scenario: 'one editor across two revisions',
+    editors: [bea, bea],
+    reconnect: false,
+    expected: bea,
+  },
+  {
+    scenario: 'a renamed editor with the same id',
+    editors: [bea, { id: 'bea', name: 'Bea Reyes' }],
+    reconnect: false,
+    expected: { id: 'bea', name: 'Bea Reyes' },
+  },
+  {
+    scenario: 'two editors across two revisions',
+    editors: [bea, luis],
+    reconnect: false,
+    expected: undefined,
+  },
+  {
+    scenario: 'a revision with no event',
+    editors: [undefined, bea],
+    reconnect: false,
+    expected: undefined,
+  },
+  {
+    scenario: 'a reconnect after attributed events',
+    editors: [bea, bea],
+    reconnect: true,
+    expected: undefined,
+  },
+])('reloads with the shared editor only for $scenario', async ({
+  editors,
+  reconnect,
+  expected,
+}) => {
+  const { store, opened } = await readyChart();
+  const project = titledChart('Latest outside edit');
+  const first = await store.put(
+    chartFixture(id, {}, serializeProject(titledChart('Earlier outside edit'))),
+  );
+  const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 300, thumbnail: () => null },
+    { kind: 'server', host: 'studio.example.org' },
+  );
+  const reloaded: unknown[] = [];
+  onTestFinished(
+    session.followChanges({
+      hasUnsavedEdits: () => false,
+      reload(project, change, editor) {
+        reloaded.push({ project, change, editor });
+        return true;
+      },
+    }),
+  );
+  // The subscription's initial read is pending while both revision events arrive.
+  if (editors[0]) announceLibraryChange(id, first.revision, undefined, editors[0]);
+  announceLibraryChange(id, latest.revision, undefined, editors[1]);
+  if (reconnect) announceStoreReconnect();
+  await vi.waitFor(() =>
+    expect(reloaded).toEqual([{ project, change: undefined, editor: expected }]),
+  );
+});
+
+it.each([
+  { scenario: 'different members', editors: [bea, luis], attributed: false },
+  {
+    scenario: 'one member renamed',
+    editors: [bea, { id: 'bea', name: 'Bea Reyes' }],
+    attributed: true,
+  },
+  { scenario: 'local agents without members', editors: [undefined, undefined], attributed: true },
+])('merges same-named agent batches only for $scenario', async ({ editors, attributed }) => {
+  const { store, opened } = await readyChart();
+  const project = titledChart('Latest agent edit');
+  const first = await store.put(
+    chartFixture(id, {}, serializeProject(titledChart('Earlier agent edit'))),
+  );
+  const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 300, thumbnail: () => null },
+    { kind: 'server', host: 'studio.example.org' },
+  );
+  const batch: AgentChange = {
+    by: 'Claude Code',
+    changes: [{ label: 'Set title', operation: 'text.set' }],
+  };
+  const reloaded: unknown[] = [];
+  onTestFinished(
+    session.followChanges({
+      hasUnsavedEdits: () => false,
+      reload(...args) {
+        reloaded.push(args);
+        return true;
+      },
+    }),
+  );
+  announceLibraryChange(id, first.revision, batch, editors[0]);
+  announceLibraryChange(id, latest.revision, batch, editors[1]);
+  await vi.waitFor(() =>
+    expect(reloaded).toEqual([
+      [
+        project,
+        attributed ? { by: batch.by, changes: [...batch.changes, ...batch.changes] } : undefined,
+        attributed ? editors[1] : undefined,
+      ],
+    ]),
+  );
 });

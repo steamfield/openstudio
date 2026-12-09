@@ -1,0 +1,255 @@
+/** Declares the signed-in member's profile, password and agent-token endpoints. */
+import { createRoute, z } from '@hono/zod-openapi';
+import { SignedOutError } from '@openstudio/library/errors';
+import { createAgentToken, listAgentTokens, revokeAgentToken } from '../accounts/agent-tokens';
+import type { AccountsDeps } from '../accounts/deps';
+import { AccountInputError, checkPassword } from '../accounts/input';
+import { workspaceName } from '../accounts/setup';
+import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
+import { AppError, errorResponse, NotFoundError } from '../errors';
+import { createRouter } from '../router';
+
+const json = <T>(schema: T) => ({ 'application/json': { schema } });
+const query = z.strictObject({});
+const profile = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    role: z.enum(['admin', 'member']),
+    workspace: z.string().nullable(),
+  })
+  .openapi('AccountProfile');
+const tokenInfo = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.number(),
+    lastUsedAt: z.number().nullable(),
+    expiresAt: z.number().nullable(),
+  })
+  .openapi('AgentTokenInfo');
+const failure = {
+  400: errorResponse('Invalid input or query'),
+  401: errorResponse('signed_out: sign in again'),
+  503: errorResponse('setup_required: complete server setup'),
+  500: errorResponse('Unexpected account failure'),
+};
+const writeFailure = { ...failure, 403: errorResponse('csrf: refresh the page and retry') };
+const bodyFailure = { ...writeFailure, 415: errorResponse('Expected application/json') };
+const get = createRoute({
+  method: 'get',
+  path: '/me',
+  operationId: 'getMe',
+  request: { query },
+  responses: {
+    200: { description: 'Current profile', content: json(profile) },
+    ...failure,
+    404: errorResponse('Member no longer exists'),
+  },
+});
+const rename = createRoute({
+  method: 'put',
+  path: '/me',
+  operationId: 'renameMe',
+  request: { query, body: { required: true, content: json(z.strictObject({ name: z.string() })) } },
+  responses: {
+    200: { description: 'Renamed profile', content: json(profile) },
+    ...bodyFailure,
+    404: errorResponse('Member no longer exists'),
+  },
+});
+const password = createRoute({
+  method: 'post',
+  path: '/me/password',
+  operationId: 'changeMyPassword',
+  request: {
+    query,
+    body: {
+      required: true,
+      content: json(
+        z.strictObject({
+          current: z.string(),
+          next: z.string(),
+        }),
+      ),
+    },
+  },
+  responses: {
+    204: { description: 'Password changed; replacement session cookie returned' },
+    ...bodyFailure,
+    404: errorResponse('Member no longer exists'),
+    429: errorResponse('Wait before checking the current password again'),
+  },
+});
+const listTokens = createRoute({
+  method: 'get',
+  path: '/me/tokens',
+  operationId: 'listMyTokens',
+  request: { query },
+  responses: {
+    200: { description: 'Tokens without their secrets', content: json(z.array(tokenInfo)) },
+    ...failure,
+  },
+});
+const createToken = createRoute({
+  method: 'post',
+  path: '/me/tokens',
+  operationId: 'createMyToken',
+  request: {
+    query,
+    body: {
+      required: true,
+      content: json(
+        z.strictObject({
+          name: z.string(),
+          expiresAt: z.number().finite().nullable(),
+        }),
+      ),
+    },
+  },
+  responses: {
+    201: {
+      description: 'The token secret, shown once',
+      content: json(z.object({ token: z.string(), info: tokenInfo })),
+    },
+    ...bodyFailure,
+  },
+});
+const deleteToken = createRoute({
+  method: 'delete',
+  path: '/me/tokens/{id}',
+  operationId: 'revokeMyToken',
+  request: { query, params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }) },
+  responses: {
+    204: { description: 'Token revoked' },
+    ...writeFailure,
+    404: errorResponse('No token with this id belongs to the member'),
+  },
+});
+
+/**
+ * Builds account endpoints; the accounts guard supplies the request member.
+ * @throws Typed account, input and not-found refusals, or database and authentication failures.
+ */
+export function accountRoutes(deps: AccountsDeps) {
+  const router = createRouter();
+  router.route('/', profileRoutes(deps));
+  router.route('/', passwordRoutes(deps));
+  router.route('/', tokenRoutes(deps));
+  return router;
+}
+
+/** Builds current-profile reads and renames.
+ * @throws Typed account refusals or database and authentication failures.
+ */
+function profileRoutes(deps: AccountsDeps) {
+  const router = createRouter();
+  router.openapi(get, (c) =>
+    c.json({ ...currentMember(deps, c.get('member')?.id), workspace: workspaceName(deps.db) }, 200),
+  );
+  router.openapi(rename, (c) => {
+    const member = currentMember(deps, c.get('member')?.id);
+    return c.json(
+      {
+        ...renameMember(deps.db, member.id, c.req.valid('json').name),
+        workspace: workspaceName(deps.db),
+      },
+      200,
+    );
+  });
+  return router;
+}
+
+/** Builds password replacement with current-password verification.
+ * @throws Typed account refusals or database and authentication failures.
+ */
+function passwordRoutes(deps: AccountsDeps) {
+  const router = createRouter();
+  router.openapi(password, async (c) => {
+    const member = currentMember(deps, c.get('member')?.id);
+    const input = c.req.valid('json');
+    checkNextPassword(input.next);
+    const checked = await deps.sessions.signIn({ email: member.email, password: input.current });
+    if (checked.kind === 'wait') {
+      c.header('Retry-After', String(checked.retryAfterSeconds));
+      throw new AppError('too_many_requests');
+    }
+    if (checked.kind === 'mismatch')
+      throw invalidField('current', "That isn't your current password.");
+    await setPassword(
+      { ...deps, accessChanged: deps.sessions.accessChanged },
+      member.id,
+      input.next,
+    );
+    const signedIn = await deps.sessions.signIn({ email: member.email, password: input.next });
+    if (signedIn.kind !== 'signed-in') throw new AppError('internal');
+    for (const cookie of signedIn.headers.getSetCookie())
+      c.header('Set-Cookie', cookie, { append: true });
+    return c.body(null, 204);
+  });
+  return router;
+}
+
+/** Builds owner-scoped agent-token endpoints.
+ * @throws Typed account refusals or database and authentication failures.
+ */
+function tokenRoutes(deps: AccountsDeps) {
+  const router = createRouter();
+  router.openapi(listTokens, (c) => {
+    const id = memberId(c.get('member')?.id);
+    return c.json(listAgentTokens(deps.db, id), 200);
+  });
+  router.openapi(createToken, (c) => {
+    const id = memberId(c.get('member')?.id);
+    const input = c.req.valid('json');
+    if (input.expiresAt !== null && input.expiresAt <= deps.clock.now())
+      throw invalidField('expiresAt', 'Choose a time in the future.');
+    return c.json(createAgentToken(deps.db, { ...input, userId: id }, deps.clock), 201);
+  });
+  router.openapi(deleteToken, (c) => {
+    const id = memberId(c.get('member')?.id);
+    if (!revokeAgentToken(deps.db, id, c.req.valid('param').id)) throw new NotFoundError();
+    return c.body(null, 204);
+  });
+  return router;
+}
+
+/** Requires the member supplied by the guard.
+ * @throws {SignedOutError} When no member is on the request.
+ */
+function memberId(id: string | undefined): string {
+  if (!id) throw new SignedOutError('Signed out. Sign in again to save.');
+  return id;
+}
+
+/** Reads the latest profile rather than a cached session name.
+ * @throws {SignedOutError} When no member is on the request.
+ * @throws {MemberNotFoundError} When the member was removed.
+ * @throws Database errors when the profile cannot be read.
+ */
+function currentMember(deps: AccountsDeps, id: string | undefined) {
+  const key = memberId(id);
+  const member = findMember(deps.db, key);
+  if (!member) throw new MemberNotFoundError(key);
+  return member;
+}
+
+/** Builds a field refusal for inputs outside the shared form fields. */
+function invalidField(path: string, message: string): AppError {
+  return new AppError('invalid_input', [{ path, message }], message);
+}
+
+/** Validates the replacement password using its request field name.
+ * @throws {AppError} When the replacement password is outside the allowed length.
+ */
+function checkNextPassword(next: string): void {
+  try {
+    checkPassword(next);
+  } catch (error) {
+    if (!(error instanceof AccountInputError)) throw error;
+    const refusal = invalidField('next', error.message);
+    refusal.cause = error;
+    throw refusal;
+  }
+}

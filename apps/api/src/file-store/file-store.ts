@@ -39,13 +39,31 @@ export type FileStoreFs = Pick<
 export type FileStore = ChartStore & {
   kind: 'file';
   readonly derivesMeta: true;
+  /** Saves a chart and its shared assistant sidecar unless explicitly disabled.
+   * @throws Project, stale-write and filesystem errors when the chart cannot be saved.
+   */
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    options?: PutOptions,
+    options?: PutOptions & { assistant?: false },
   ): Promise<ChartMeta>;
+  /** Reads a chart, optionally leaving the shared assistant sidecar unopened.
+   * @throws Filesystem errors when the chart cannot be read.
+   */
+  get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
+  /** Purges trash and reports chart ids removed entirely, excluding live shadow files.
+   * @throws Filesystem errors when trash cannot be removed.
+   */
+  purgeRemoved(
+    before: number,
+    options?: { keep?: readonly string[] },
+  ): Promise<{ purged: number; removed: string[] }>;
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
+  /** Runs work while writes are held.
+   * @throws Errors from the held work or a pending index write.
+   */
+  hold<T>(work: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 };
 
@@ -59,6 +77,8 @@ export async function createFileStore(
   options: {
     now: () => number;
     fs?: FileStoreFs;
+    /** Supplies a recorded chart creation time when rebuilding a missing index. */
+    createdAtFor?: (id: string) => number | undefined;
     seed?: (store: ChartStore) => Promise<void>;
     logger?: Logger;
   },
@@ -118,6 +138,9 @@ class DiskStore implements FileStore {
   private dirty = false;
   private writing = false;
   private closed = false;
+  private barrier: Promise<void> = Promise.resolve();
+  private holds = 0;
+  private readonly drains: Promise<void>[] = [];
 
   private readonly index: FileIndex;
   private readonly logger: Logger;
@@ -137,10 +160,20 @@ class DiskStore implements FileStore {
     return () => this.listeners.delete(listener);
   }
 
-  private emit(id: string, revision: number, origin?: PutOptions['origin']): void {
+  private emit(
+    id: string,
+    revision: number,
+    origin?: PutOptions['origin'],
+    editor?: PutOptions['editor'],
+  ): void {
     for (const listener of this.listeners) {
       try {
-        listener({ id, revision, ...(origin === undefined ? {} : { change: origin }) });
+        listener({
+          id,
+          revision,
+          ...(origin === undefined ? {} : { change: origin }),
+          ...(editor === undefined ? {} : { editor }),
+        });
       } catch (error) {
         this.logger.error(
           {
@@ -203,10 +236,12 @@ class DiskStore implements FileStore {
   private queued<T>(id: string, work: () => Promise<T>): Promise<T> {
     const key = id.toLowerCase();
     const previous = this.queues.get(key) ?? Promise.resolve();
-    const next = previous.then(
-      () => withSpaceError(work),
-      () => withSpaceError(work),
-    );
+    const barrier = this.barrier;
+    const run = async () => {
+      await barrier;
+      return withSpaceError(work);
+    };
+    const next = previous.then(run, run);
     this.queues.set(key, next);
     const finished = () => {
       if (this.queues.get(key) === next) this.queues.delete(key);
@@ -417,6 +452,17 @@ class DiskStore implements FileStore {
   }
 
   async list({ includeDeleted = false } = {}): Promise<ChartMeta[]> {
+    if (this.drains.length) {
+      return this.heldRead(() =>
+        Object.keys(this.index.charts)
+          .map((id) => this.meta(id))
+          .filter(
+            (meta): meta is ChartMeta =>
+              meta !== null && (includeDeleted || meta.deletedAt === undefined),
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt),
+      );
+    }
     return this.scan(includeDeleted);
   }
 
@@ -461,14 +507,16 @@ class DiskStore implements FileStore {
 
   getMeta(id: string): Promise<ChartMeta | null> {
     if (!isChartId(id)) return Promise.resolve(null);
+    if (this.drains.length) return this.heldRead(() => this.meta(id));
     return this.queued(id, () => this.refresh(id));
   }
 
-  get(id: string): Promise<ChartRecord | null> {
+  get(id: string, options?: { assistant: false }): Promise<ChartRecord | null> {
     if (!isChartId(id)) return Promise.resolve(null);
+    if (this.drains.length) return this.heldRead(() => this.heldRecord(id, options));
     return this.queued(id, async () => {
       try {
-        return await this.readRecord(id);
+        return await this.readRecord(id, false, options);
       } catch (error) {
         if (hasCode(error, 'ENOENT')) return this.forget(id);
         throw error;
@@ -476,22 +524,60 @@ class DiskStore implements FileStore {
     });
   }
 
-  private async readRecord(id: string, force = false): Promise<ChartRecord | null> {
+  /** Orders reads after the current drain without waiting for held work.
+   * @throws Pending index and read errors when a consistent read cannot complete.
+   */
+  private async heldRead<T>(read: () => T | Promise<T>): Promise<T> {
+    if (!this.holds) await this.drains[0];
+    return read();
+  }
+
+  /** Reads the stable held chart without refreshing the index.
+   * @throws Filesystem errors when reading fails.
+   */
+  private async heldRecord(
+    id: string,
+    options?: { assistant: false },
+  ): Promise<ChartRecord | null> {
+    const meta = this.meta(id);
+    if (!meta) return null;
+    const body = await readProjectText(this.path(id, meta.deletedAt !== undefined), this.fs);
+    if (body === null) return null;
+    const assistant =
+      options?.assistant === false
+        ? undefined
+        : await readAssistant(this.folder, id, this.fs, this.logger);
+    return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
+  }
+
+  private async readRecord(
+    id: string,
+    force = false,
+    options?: { assistant: false },
+  ): Promise<ChartRecord | null> {
     const meta = await this.refresh(id, force);
     if (!meta) return null;
     const path = await this.exactPath(id, meta.deletedAt !== undefined);
     if (!path) return null;
     const body = await readProjectText(path, this.fs);
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
-      const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
+      const assistant =
+        options?.assistant === false
+          ? undefined
+          : await readAssistant(this.folder, id, this.fs, this.logger);
       return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
     }
-    return force ? null : this.readRecord(id, true);
+    return force ? null : this.readRecord(id, true, options);
   }
 
   put(
     record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
-    { expectedRevision, origin }: PutOptions = {},
+    {
+      expectedRevision,
+      origin,
+      editor,
+      assistant: sidecarOption,
+    }: PutOptions & { assistant?: false } = {},
   ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
@@ -516,7 +602,8 @@ class DiskStore implements FileStore {
       };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      return this.writeRecord(meta, body, previous ? assistant : (assistant ?? null), origin);
+      const sidecar = previous ? assistant : (assistant ?? null);
+      return this.writeRecord(meta, body, sidecar, { origin, editor, assistant: sidecarOption });
     });
   }
 
@@ -524,10 +611,15 @@ class DiskStore implements FileStore {
     meta: ChartMeta,
     body: string,
     assistant?: AssistantRecord | null,
-    origin?: PutOptions['origin'],
+    {
+      origin,
+      editor,
+      assistant: sidecarOption,
+    }: Pick<PutOptions, 'origin' | 'editor'> & { assistant?: false } = {},
   ): Promise<ChartMeta> {
     const { id } = meta;
-    if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
+    if (assistant !== undefined && sidecarOption !== false)
+      await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
     const { thumbnail, ...indexedMeta } = meta;
@@ -543,7 +635,7 @@ class DiskStore implements FileStore {
       thumbnail,
     );
     this.removedRevisions.delete(id);
-    this.emit(id, meta.revision, origin);
+    this.emit(id, meta.revision, origin, editor);
     return this.meta(id) ?? meta;
   }
 
@@ -554,6 +646,11 @@ class DiskStore implements FileStore {
    */
   getAssistant(id: string): Promise<AssistantRecord | null> {
     if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    if (this.drains.length)
+      return this.heldRead(async () => {
+        if (!this.meta(id)) throw new ChartNotFoundError(id);
+        return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+      });
     return this.queued(id, async () => {
       if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true)))
         throw new ChartNotFoundError(id);
@@ -616,9 +713,20 @@ class DiskStore implements FileStore {
   }
 
   async purge(before: number, { keep = [] }: { keep?: readonly string[] } = {}): Promise<number> {
+    return (await this.purgeRemoved(before, { keep })).purged;
+  }
+
+  /** Purges trash and identifies charts removed entirely.
+   * @throws Filesystem errors when trash cannot be removed.
+   */
+  async purgeRemoved(
+    before: number,
+    { keep = [] }: { keep?: readonly string[] } = {},
+  ): Promise<{ purged: number; removed: string[] }> {
     const retained = new Set(keep);
+    const removed: string[] = [];
     const trash = await chartNames(join(this.folder, '.openstudio/trash'), this.fs);
-    if (this.closed) return 0;
+    if (this.closed) return { purged: 0, removed };
     const ids = new Set([
       ...Object.keys(this.index.charts),
       ...trash.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
@@ -633,11 +741,12 @@ class DiskStore implements FileStore {
           if (meta.deletedAt >= before) return 0;
           await remove(this.path(id, true), this.fs);
           await this.forget(id);
+          removed.push(id);
           return 1;
         }),
       ),
     );
-    return purged.reduce<number>((sum, value) => sum + value, 0);
+    return { purged: purged.reduce<number>((sum, value) => sum + value, 0), removed };
   }
 
   private async purgeShadow(id: string, before: number): Promise<number> {
@@ -650,6 +759,37 @@ class DiskStore implements FileStore {
     } catch (error) {
       if (hasCode(error, 'ENOENT')) return 0;
       throw error;
+    }
+  }
+
+  /** Runs work while writes are held.
+   * @throws Errors from the held work or a pending index write.
+   */
+  async hold<T>(work: () => Promise<T>): Promise<T> {
+    if (this.closed) return work();
+    const previous = this.barrier;
+    const pending = [...this.queues.values()];
+    let release = () => {};
+    this.barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const drain = previous.then(async () => {
+      await Promise.allSettled(pending);
+      const [write] = await Promise.allSettled([this.indexWrite]);
+      if (write.status === 'rejected') await this.persist();
+    });
+    this.drains.push(drain);
+    try {
+      await drain;
+      this.holds++;
+      try {
+        return await work();
+      } finally {
+        this.holds--;
+      }
+    } finally {
+      this.drains.shift();
+      release();
     }
   }
 

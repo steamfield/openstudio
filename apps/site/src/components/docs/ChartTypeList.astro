@@ -5,10 +5,9 @@
  * studio-chart-types.ts. src/content/docs/chart-types/list.mdx renders it, and
  * `chartTypeListMarkdown` writes the same list into the page's .md export.
  */
-import { chartTypeCountSentence, chartTypeGroups } from '../../lib/studio-chart-types';
+import { chartTypeCountSentence, chartTypeGroups, groupAnchor } from '../../lib/studio-chart-types';
 
 const groups = chartTypeGroups();
-const slug = (name: string) => name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-');
 ---
 
 <p>{chartTypeCountSentence(groups)}</p>
@@ -16,7 +15,7 @@ const slug = (name: string) => name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')
 {
   groups.map(({ name, types }) => (
     <>
-      <h3 id={`group-${slug(name)}`}>{name}</h3>
+      <h3 id={groupAnchor(name)}>{name}</h3>
       <div class="table-scroll" tabindex="0" role="region" aria-label={`${name} chart types`}>
         <table>
           <thead>

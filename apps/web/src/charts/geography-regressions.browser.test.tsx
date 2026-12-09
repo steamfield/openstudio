@@ -23,6 +23,7 @@ import {
 } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
+import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { forgetKey } from '../assistant/keys/vault';
@@ -30,7 +31,6 @@ import { downloadCurrentEmbed } from '../editor/commands/downloads';
 import { downloadImageFile } from '../editor/commands/image-export';
 import { runOperation, runOperationWithBoundaries } from '../editor/commands/run-operation';
 import { type EditorAction, editorReducer, initialEditorState } from '../editor/state/state';
-import { createMemoryThemeStore } from '../store/open-theme-store';
 import {
   connectEndpoint,
   recordedReply,

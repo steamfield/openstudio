@@ -33,7 +33,7 @@ export async function withSpaceError<T>(work: () => Promise<T>): Promise<T> {
 export async function atomicWrite(
   folder: string,
   path: string,
-  text: string,
+  text: string | Uint8Array,
   fs: FileStoreFs = nodeFs,
 ): Promise<Stats> {
   return withSpaceError(async () => {

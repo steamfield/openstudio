@@ -43,7 +43,7 @@ export default function AssistantPanel({
   isOpen = true,
   inspectorShown = false,
 }: AssistantPanelProps) {
-  const { view, session } = useAssistant();
+  const { view, session } = useAssistant(isOpen);
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const editor = useEditor();
   const openData = useConnectOpenData({
@@ -440,6 +440,7 @@ export default function AssistantPanel({
           running={view.running}
           refocusAfterRun={!findingData && !view.candidates}
           sendRows={view.sendRows}
+          rowsBlocked={view.organization?.rows === false}
           onSend={send}
           onStop={session.stop}
           onRows={session.setSendRows}

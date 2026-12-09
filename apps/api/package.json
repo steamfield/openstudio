@@ -28,6 +28,7 @@
     "zod": "catalog:",
     "pino": "catalog:",
     "@openstudio/library": "workspace:*",
+    "@openstudio/assistant": "workspace:*",
     "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
     "@openstudio/geography": "workspace:*",
@@ -35,7 +36,9 @@
     "fontkit": "catalog:",
     "bidi-js": "catalog:",
     "unicode-properties": "catalog:",
-    "buffer": "catalog:"
+    "buffer": "catalog:",
+    "better-auth": "catalog:",
+    "kysely": "catalog:"
   },
   "bin": {
     "openstudio": "dist/main.js"

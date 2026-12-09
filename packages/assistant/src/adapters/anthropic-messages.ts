@@ -14,6 +14,7 @@ import type { ProviderProfile } from '../providers';
 import {
   anthropicAssistantMessage,
   anthropicRequestBody,
+  anthropicToolResults,
   anthropicUserMessage,
 } from './anthropic-request';
 
@@ -319,17 +320,6 @@ export function createAnthropicClient(
     streamTurn: (request, signal) => streamTurn(sdk, request, signal),
     userMessage: anthropicUserMessage,
     assistantMessage: anthropicAssistantMessage,
-    toolResults: (results) => ({
-      provider: 'anthropic',
-      message: {
-        role: 'user',
-        content: results.map(({ id, content, isError }) => ({
-          type: 'tool_result',
-          tool_use_id: id,
-          content,
-          is_error: isError,
-        })),
-      },
-    }),
+    toolResults: (results) => anthropicToolResults(results),
   };
 }

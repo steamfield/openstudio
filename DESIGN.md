@@ -175,11 +175,12 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states. The assistant uses one canvas-filled framed box at the foot: a borderless request field with focus on the box, then a compact model trigger and tooltip-labelled What is sent, Suggest charts and Send icon actions. Send takes accent when enabled. Row sharing and the exact preview live in What is sent; provider, key and cost live in a header popover. Suggested charts are thumbnail-and-text rows above the box |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
+| Meter | An 8px bar with a `line-control` edge on `canvas` and an `ink` fill for a share of a known whole (disk used, a weekly limit). Always beside the numbers it shows; never the only place they appear. |
 | Slider | A 2px rule with a square `ink` thumb, paired with a number input |
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
 | Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
-| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill. An account menu may open with a read-only header (name, email, role) above its items |
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |
@@ -273,7 +274,7 @@ Reviewers check a diff against this list. Items marked `design-rules` are checke
 | Hard-code a pixel font size outside the tokens | `design-rules` |
 | Use a Tailwind arbitrary color or font size (`bg-[#…]`, `text-[13px]`), or an opacity modifier on a color (`bg-ink/40`) | `design-rules`. Add a token instead |
 | Read a token or `calc` in an arbitrary class value (`grid-cols-[…var(--…)]`) | `design-rules`. Use the theme's utility, `--spacing()` or a shared `@utility` |
-| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color, the paper's width, the author-set panel widths and the editor grid's columns, and the scale histogram's bar heights and marker positions |
+| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color, the paper's width, the meter's fill, the author-set panel widths and the editor grid's columns, and the scale histogram's bar heights and marker positions |
 | Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
 | Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
 | Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |

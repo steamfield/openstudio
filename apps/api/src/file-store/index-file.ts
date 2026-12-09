@@ -1,3 +1,4 @@
+/** Reads, rebuilds and persists chart metadata and thumbnail indexes. */
 import { createHash } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
@@ -10,6 +11,7 @@ import type { ChartMeta } from '@openstudio/library/types';
 import type { FileStoreFs } from './file-store';
 import { atomicWrite, hasCode, readProjectText, remove } from './io';
 
+/** One indexed chart with the file identity used to detect external edits. */
 export interface IndexEntry {
   meta: Omit<ChartMeta, 'thumbnail'>;
   mtimeMs: number;
@@ -18,6 +20,7 @@ export interface IndexEntry {
   sha256: string;
 }
 
+/** The persisted chart index and first-run seed state. */
 export interface FileIndex {
   seeded: boolean;
   charts: Record<string, IndexEntry>;
@@ -51,7 +54,9 @@ const indexSchema = z.object({
   ),
 });
 
-/** Missing or corrupt indexes return null, prompting a rebuild. */
+/** Reads a saved index, returning null for missing or corrupt contents.
+ * @throws Filesystem errors when the index cannot be read.
+ */
 export async function readIndex(
   folder: string,
   { fs = nodeFs }: { fs?: FileStoreFs } = {},
@@ -69,6 +74,9 @@ export async function readIndex(
   return parsed.data;
 }
 
+/** Atomically persists the chart index.
+ * @throws Filesystem and store-space errors when the index cannot be written.
+ */
 export async function writeIndex(
   folder: string,
   index: FileIndex,
@@ -82,20 +90,26 @@ export async function writeIndex(
   );
 }
 
+/** Hashes chart contents to detect edits independent of file timestamps. */
 export function hashText(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
+/** The filename suffix for a saved chart project. */
 export const SUFFIX = '.studio.json';
 
-/** Exact directory names are the authority, including on case-insensitive disks. */
+/** Lists exact chart filenames, including on case-insensitive disks.
+ * @throws Filesystem errors when the directory cannot be read.
+ */
 export async function chartNames(directory: string, fs: FileStoreFs): Promise<string[]> {
   return (await fs.readdir(directory))
     .filter((name) => !name.startsWith('.') && name.endsWith(SUFFIX))
     .sort();
 }
 
-/** Thumbnails are disposable: invalidate a stale sidecar when replacement fails. */
+/** Saves disposable thumbnails, invalidating stale sidecars when replacement fails.
+ * @throws Filesystem errors when a failed thumbnail cannot be removed.
+ */
 export async function saveThumbnail(
   folder: string,
   id: string,
@@ -126,6 +140,9 @@ function digest(body: string | null, stat: Stats): string {
   return hashText(body ?? `linked:${stat.mtimeMs}:${stat.ino}:${stat.size}`);
 }
 
+/** Derives indexed metadata from a chart file and its previous entry.
+ * @throws Filesystem errors when chart contents cannot be read.
+ */
 export async function entryFromFile(
   path: string,
   previous: IndexEntry | null,
@@ -181,9 +198,20 @@ function derivedEntry(
   };
 }
 
+/** Rebuilds chart metadata from files, retaining recorded creation times when available.
+ * @throws Filesystem, parsing and creation-time lookup errors when rebuilding fails.
+ */
 export async function rebuildIndex(
   folder: string,
-  { now, fs = nodeFs }: { now: () => number; fs?: FileStoreFs },
+  {
+    now,
+    fs = nodeFs,
+    createdAtFor,
+  }: {
+    now: () => number;
+    fs?: FileStoreFs;
+    createdAtFor?: (id: string) => number | undefined;
+  },
 ): Promise<FileIndex> {
   const index: FileIndex = { seeded: false, charts: {} };
   const paths = new Map<string, string>();
@@ -197,6 +225,8 @@ export async function rebuildIndex(
     [...paths].map(async ([id, path]) => {
       try {
         const result = await entryFromFile(path, null, { id, now, fs });
+        const createdAt = createdAtFor?.(id);
+        if (createdAt !== undefined) result.entry.meta.createdAt = createdAt;
         if (path !== join(folder, 'charts', `${id}${SUFFIX}`))
           result.entry.meta.deletedAt = result.entry.meta.updatedAt;
         index.charts[id] = result.entry;

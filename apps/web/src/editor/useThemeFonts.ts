@@ -2,8 +2,8 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { themeFamilies } from '@openstudio/core/theme/files';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ThemeStore } from '../store/theme-types';
 import { type FontRegistration, registerFonts } from '../themes/fonts';
 import { onThemeChange } from '../themes/theme-events';
 import { type ThemeAssets, themeAssets } from '../themes/theme-library';

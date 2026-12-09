@@ -32,6 +32,9 @@ const routes: [string, AppRoute][] = [
     { name: 'new', view: 'find', q: 'rent & wages #? 年' },
   ],
   ['#/specimen', { name: 'specimen' }],
+  ['#/admin/members', { name: 'admin', tab: 'members' }],
+  ['#/admin/assistant', { name: 'admin', tab: 'assistant' }],
+  ['#/admin/system', { name: 'admin', tab: 'system' }],
   ['#/data', { name: 'legacy', route: { name: 'data' } }],
   ['#/publish', { name: 'legacy', route: { name: 'publish' } }],
   ['#/chart/annual-01/data', { name: 'chart', id: 'annual-01', route: { name: 'data' } }],
@@ -49,6 +52,11 @@ describe('routes', () => {
   });
 
   it.each([
+    ['#/admin', { name: 'admin', tab: 'members' }],
+    ['#/admin/unknown', { name: 'library' }],
+    ['#/admin/', { name: 'library' }],
+    ['#/admin/members/extra', { name: 'library' }],
+    ['#/admin/members?other=1', { name: 'library' }],
     ['#/new/find?q=', { name: 'new', view: 'find' }],
     ['#/new/find?q=%20%20', { name: 'new', view: 'find' }],
     ['#/new/find?q=%20rent%20', { name: 'new', view: 'find', q: 'rent' }],

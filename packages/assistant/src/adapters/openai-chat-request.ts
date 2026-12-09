@@ -1,6 +1,6 @@
 /** SDK-free request body builder for OpenAI-compatible Chat Completions endpoints. */
 
-import type { NativeMessage, ProviderId, TurnRequest } from '../model-client';
+import type { NativeMessage, ProviderId, ToolResult, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 /**
@@ -38,4 +38,15 @@ export function openAIChatUserMessage(provider: ProviderId, text: string): Nativ
 /** Builds an OpenAI-compatible assistant text message. */
 export function openAIChatAssistantMessage(provider: ProviderId, text: string): NativeMessage {
   return { provider, message: { role: 'assistant', content: text } };
+}
+
+/** Builds the native message answering a turn’s tool calls in order. */
+export function openAIChatToolResults(
+  provider: ProviderId,
+  results: readonly ToolResult[],
+): NativeMessage {
+  return {
+    provider: provider,
+    message: results.map(({ id, content }) => ({ role: 'tool', tool_call_id: id, content })),
+  };
 }

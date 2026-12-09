@@ -1,6 +1,7 @@
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from './chart-id';
+import { type ChartPerson, isChartPerson } from './chart-person';
 
 export type ChartEvent =
   | {
@@ -8,6 +9,7 @@ export type ChartEvent =
       id: string;
       revision: number;
       change?: { by: string; changes: ReplyChange[] };
+      editor?: ChartPerson;
     }
   | { type: 'open'; id: string; tab: string };
 
@@ -37,10 +39,13 @@ function chartEvent(data: string): ChartEvent | null {
     return null;
   const change = value.change;
   if (change !== undefined && !isChange(change)) return null;
+  const editor = value.editor;
+  if (editor !== undefined && !isChartPerson(editor)) return null;
   return {
     ...(value.type === 'changed' ? { type: value.type } : {}),
     id: value.id,
     revision: value.revision,
+    ...(editor === undefined ? {} : { editor }),
     ...(change === undefined ? {} : { change: { by: change.by, changes: change.changes } }),
   };
 }

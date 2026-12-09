@@ -2,11 +2,11 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { recordFor } from '@openstudio/library/chart-record';
+import type { ThemeRecord } from '@openstudio/library/theme-types';
 import { openDB, wrap } from 'idb';
 import { onTestFinished } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
-import type { ThemeRecord } from '../store/theme-types';
 
 const originalPut = IDBObjectStore.prototype.put;
 

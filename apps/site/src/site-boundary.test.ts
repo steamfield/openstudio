@@ -136,7 +136,10 @@ function isMetadata(file: string): boolean {
  * Metadata entries that run the real operations, so they reach `@openstudio/mount` through the
  * seam's `studio-demo.ts` re-export; a mount import anywhere else on their path still fails.
  */
-const RUNS_OPERATIONS = ['src/test/docs-demo-project.ts'];
+const RUNS_OPERATIONS = [
+  'src/test/docs-demo-project.ts',
+  'src/docs-demos/make-the-chart/maps/maps-project.ts',
+];
 
 /** Runtime imports only: erased type imports cannot introduce a renderer dependency. */
 function runtimeImports(file: string, text: string): string[] {

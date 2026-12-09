@@ -9,8 +9,8 @@ import {
   ThemeAssetMissingError,
   ThemeNotAllowedError,
   ThemeNotFoundError,
-} from '../store/theme-errors';
-import type { ThemeStore } from '../store/theme-types';
+} from '@openstudio/library/theme-errors';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import {
   exportThemeFile,
   importTheme,
@@ -116,7 +116,7 @@ function reason(cause: unknown, action = 'imported'): string {
   return `This theme file could not be ${action}. Try again.`;
 }
 
-/** Reads theme entries through the theme service, copies collisions, and adopts a default only when absent. */
+/** Reads theme entries through the theme service, copies collisions, and adopts a browser default only when absent. */
 export async function restoreThemeEntries(
   store: ThemeStore,
   entries: readonly ThemeBackupEntry[],
@@ -161,6 +161,7 @@ export async function restoreThemeEntries(
     }
   }
   for (const entry of defaults) {
+    if (store.kind === 'http') continue;
     let id: string | null;
     try {
       id = defaultId(entry.bytes);

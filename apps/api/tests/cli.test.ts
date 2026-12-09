@@ -504,6 +504,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
       stderr: '',
     });
     expect((await listen(port)).port).toBe(port);
+    expect((await readdir(join(folder, 'fresh'))).sort()).toEqual(['.openstudio', 'charts']);
     expect((await readdir(join(folder, 'fresh/.openstudio'))).sort()).toEqual([
       '.gitignore',
       'library.json',

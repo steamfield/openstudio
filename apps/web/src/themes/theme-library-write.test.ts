@@ -5,16 +5,17 @@ import { encodeFontData, FontFileError, MAX_FONT_BYTES } from '@openstudio/core/
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError } from '@openstudio/library/errors';
-import { wrap } from 'idb';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { createMemoryThemeStore, openThemeStore, THEMES_DB } from '../store/open-theme-store';
+import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
   ThemeNotFoundError,
-} from '../store/theme-errors';
-import type { ThemeStore } from '../store/theme-types';
+} from '@openstudio/library/theme-errors';
+import type { ThemeStore } from '@openstudio/library/theme-types';
+import { wrap } from 'idb';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { failThemeWrites, seedRawThemes } from '../test/storage';
 import { onThemeChange, type ThemeEvent } from './theme-events';
 import {

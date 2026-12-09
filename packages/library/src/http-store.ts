@@ -5,22 +5,18 @@ import {
   AssistantRecordError,
   parseAssistantRecord,
 } from './assistant-record';
-import {
-  ChartNotFoundError,
-  StoreFolderChangedError,
-  StoreStoppedError,
-  StoreUnavailableError,
-} from './errors';
+import { ChartNotFoundError, StoreUnavailableError } from './errors';
+import { createServedRequest, type StoreToken } from './served-request';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
-import { errorFor } from './wire';
 
-/** One credential shared by requests and the events stream. */
-export interface StoreToken {
-  currentToken(): string;
-  refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
-}
+/** Preserves the chart store's credential type import path. */
+export type { StoreToken } from './served-request';
 
-/** Creates a token-authenticated store over the local server's chart resources. */
+/**
+ * Creates a token-authenticated store over the served chart resources.
+ * @throws TypeError when the base URL is invalid.
+ * Store methods reject with typed access, storage and format refusals from the server.
+ */
 export function createHttpStore(
   base: string,
   options: {
@@ -28,68 +24,8 @@ export function createHttpStore(
     token: StoreToken;
   },
 ): ChartStore & { kind: 'http'; folderProblems(): string[] } {
-  const origin = new URL(base).origin;
-  const root = `${base.replace(/\/$/, '')}/_studio/v1`;
-  const send = options.fetch;
+  const { request, readJson } = createServedRequest(base, options);
   let problems: string[] = [];
-
-  async function request(path: string, init: RequestInit = {}): Promise<Response> {
-    const run = async () => {
-      const headers = new Headers(init.headers);
-      const rejected = options.token.currentToken();
-      headers.set('X-OpenStudio-Token', rejected);
-      if (init.method && init.method !== 'GET') headers.set('Origin', origin);
-      try {
-        return { response: await send(`${root}${path}`, { ...init, headers }), rejected };
-      } catch (cause) {
-        throw new StoreStoppedError(
-          'OpenStudio on this computer stopped. Start it again to save.',
-          { cause },
-        );
-      }
-    };
-    let attempt = await run();
-    if (attempt.response.status === 403) {
-      let refreshed: string | null;
-      try {
-        refreshed = await options.token.refreshToken(attempt.rejected, init.signal ?? undefined);
-      } catch (cause) {
-        if (cause instanceof StoreFolderChangedError) throw cause;
-        throw new StoreUnavailableError(
-          'OpenStudio could not reconnect. Reload the page and try again.',
-          { cause },
-        );
-      }
-      if (!refreshed)
-        throw new StoreUnavailableError(
-          'OpenStudio could not reconnect. Reload the page and try again.',
-        );
-      attempt = await run();
-    }
-    const { response } = attempt;
-    if (!response.ok) {
-      if (response.status === 403)
-        throw new StoreStoppedError(
-          'OpenStudio could not reconnect. Start it again, then reload the page.',
-        );
-      const body = await readJson<unknown>(response);
-      throw errorFor(response.status, body);
-    }
-    return response;
-  }
-
-  async function readJson<T>(response: Response): Promise<T> {
-    let body: string | null = null;
-    try {
-      body = await response.text();
-      return JSON.parse(body);
-    } catch (cause) {
-      throw new StoreUnavailableError(
-        'OpenStudio could not read the response. Try again, or reload the page.',
-        { cause: { status: response.status, body, cause } },
-      );
-    }
-  }
 
   const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
   async function getAssistant(id: string): Promise<AssistantRecord | null> {

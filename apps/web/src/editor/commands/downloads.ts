@@ -5,8 +5,8 @@ import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-documen
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { IMAGE_FORMAT_LABELS, imageFileName } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { downloadBlob } from '../../shared/download';
-import type { ThemeStore } from '../../store/theme-types';
 import {
   effectiveImageOptions,
   selectIsTable,

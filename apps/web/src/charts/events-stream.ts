@@ -1,8 +1,8 @@
-/** One folder events connection per origin, handed between tabs by a Web Lock. */
+/** One served-store events connection per origin, handed between tabs by a Web Lock. */
 import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { readChartEvents } from '@openstudio/library/events';
 import type { StoreToken } from '@openstudio/library/http-store';
-import type { StoreLocation } from '@openstudio/library/location';
+import { type StoreLocation, served } from '@openstudio/library/location';
 import {
   announceChartOpen,
   announceLibraryChange,
@@ -16,9 +16,9 @@ interface EventsStreamOptions {
   fetch: typeof globalThis.fetch;
 }
 
-/** Starts the folder stream; the returned cleanup cancels a held or waiting lock and retries. */
+/** Starts the served-store stream; the returned cleanup cancels a held or waiting lock and retries. */
 export function startEventsStream(options: EventsStreamOptions): () => void {
-  if (options.location.kind !== 'folder') return () => {};
+  if (!served(options.location)) return () => {};
   const locks = globalThis.navigator?.locks;
   if (!locks) return () => {};
   const controller = new AbortController();
@@ -58,7 +58,7 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
             delivered = true;
             warned = false;
             if (event.type === 'open') announceChartOpen(event.id, event.tab);
-            else announceLibraryChange(event.id, event.revision, event.change);
+            else announceLibraryChange(event.id, event.revision, event.change, event.editor);
           });
         } finally {
           if (delivered || Date.now() - connectedAt >= 20_000) {

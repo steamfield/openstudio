@@ -1,3 +1,5 @@
+/** Accepts editor presence reports for the request member. */
+
 import { createRoute, z } from '@hono/zod-openapi';
 import { errorResponse } from '../errors';
 import type { Presence } from '../presence';
@@ -32,10 +34,11 @@ const reportPresence = createRoute({
   },
 });
 
+/** Builds the presence endpoint using the authenticated request member. */
 export function presenceRoutes(presence: Presence) {
   return createRouter().openapi(reportPresence, (c) => {
     const { tab, chart, visible } = c.req.valid('json');
-    presence.report(tab, chart, visible);
+    presence.report(c.get('member')?.id ?? null, tab, chart, visible);
     return c.body(null, 204);
   });
 }

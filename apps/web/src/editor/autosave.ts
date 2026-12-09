@@ -39,12 +39,14 @@ import type { ChartAccess, EditorAction, EditorState } from './state/state';
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
 
+/** Reports a save outcome without discarding the reason a store stopped. */
 function reportSave(
   dispatch: Dispatch<EditorAction>,
   saved: SaveResult,
   session: ChartSession,
 ): void {
-  if (saved.status === 'stopped') dispatch({ type: 'saveStopped' });
+  if (saved.status === 'stopped')
+    dispatch({ type: 'saveStopped', signedOut: saved.signedOut === true });
   else if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
   else if (saved.status === 'conflict')
     dispatch({ type: 'saveConflicted', current: saved.current, location: session.location });
@@ -97,6 +99,7 @@ interface SaveAttempt {
   project: StudioProject;
   assistant: AssistantRecord | null;
   completion: Promise<boolean>;
+  overwrite: boolean;
 }
 
 interface OutsideReload {
@@ -238,11 +241,12 @@ function useChartSave(
   const write = useCallback(
     async (overwrite = false) => {
       if (!session || latestState.current.access !== 'owner') return false;
+      const replacesConflict = overwrite || stoppedOverwrite.current;
       const project = latestState.current.history.present;
       const assistant = latestState.current.assistant;
       const previous = writing.current;
       if (
-        !overwrite &&
+        previous?.overwrite === replacesConflict &&
         previous?.session === session &&
         previous.project === project &&
         previous.assistant === assistant
@@ -250,33 +254,33 @@ function useChartSave(
         return previous.completion;
 
       if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
-      const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
-        (saved) => {
-          const latest = writing.current?.completion === completion;
-          // An attach that landed during the write moved it onto the attached project, which
-          // saves the same text: that is the project now saved.
-          const written = (latest && writing.current?.project) || project;
-          if (latest) {
-            writing.current = null;
-            stoppedOverwrite.current = saved.status === 'stopped' && overwrite;
+      const completion = (
+        replacesConflict ? session.overwrite(project) : session.save(project)
+      ).then((saved) => {
+        const latest = writing.current?.completion === completion;
+        // An attach that landed during the write moved it onto the attached project, which
+        // saves the same text: that is the project now saved.
+        const written = (latest && writing.current?.project) || project;
+        if (latest) {
+          writing.current = null;
+          stoppedOverwrite.current = saved.status === 'stopped' && replacesConflict;
+        }
+        if (currentSession.current === session) {
+          if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
+          if (saved.status !== 'saved') reportSave(dispatch, saved, session);
+          else if (latest) {
+            savedProject.current = written;
+            savedAssistant.current = assistant;
+            if (
+              latestState.current.history.present === written &&
+              latestState.current.assistant === assistant
+            )
+              reportSave(dispatch, saved, session);
           }
-          if (currentSession.current === session) {
-            if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
-            if (saved.status !== 'saved') reportSave(dispatch, saved, session);
-            else if (latest) {
-              savedProject.current = written;
-              savedAssistant.current = assistant;
-              if (
-                latestState.current.history.present === written &&
-                latestState.current.assistant === assistant
-              )
-                reportSave(dispatch, saved, session);
-            }
-          }
-          return saved.status === 'saved';
-        },
-      );
-      writing.current = { session, project, assistant, completion };
+        }
+        return saved.status === 'saved';
+      });
+      writing.current = { session, project, assistant, completion, overwrite: replacesConflict };
       return completion;
     },
     [session, latestState, dispatch],
@@ -295,7 +299,7 @@ function useChartSave(
     if (!session) return;
     return session.followChanges({
       hasUnsavedEdits,
-      async reload(outsideProject, change) {
+      async reload(outsideProject, change, editor) {
         // The file holds a bundled map without its boundaries; attach them before it replaces
         // the open project, so the outside change stays one undo step that draws.
         const project = await attachOpened(outsideProject);
@@ -305,7 +309,7 @@ function useChartSave(
         pendingReload.current = attempt;
         // A local update guarantees a commit even when the reducer rejects the action unchanged.
         setReloadAttempt(attempt);
-        dispatch({ type: 'outsideChartChanged', project, base, change });
+        dispatch({ type: 'outsideChartChanged', project, base, change, editor });
         return attempt.completion.promise;
       },
     });

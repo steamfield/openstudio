@@ -1,0 +1,157 @@
+/** Covers unreadable and removed provider credentials through the real server. */
+import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { accountsServer } from '../../../test/local-server';
+import { enableAssistant, json, OPENROUTER_KEY } from '../../../test/organization-assistant';
+import { renderStudio } from '../../../test/studio';
+import { memberDate } from '../../member-times';
+import { openRouterModels } from './catalog-fixture';
+
+test('an unreadable key warns without requesting a catalog, and replacing it loads models', async () => {
+  const server = await accountsServer({ provider: true });
+  await enableAssistant(server);
+  await server.restart({ env: { OPENSTUDIO_SECRET: 'b'.repeat(64) } });
+  const send = globalThis.fetch;
+  const catalogs: string[] = [];
+  globalThis.fetch = (input, init) => {
+    if (String(input).includes('/admin/assistant/catalog/')) catalogs.push(String(input));
+    return send(input, init);
+  };
+  const studio = await renderStudio({ hash: '#/admin/assistant' });
+  await expect
+    .element(studio.getByText("The OpenRouter key can't be decrypted", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      studio.getByText(
+        "OPENSTUDIO_SECRET changed after the key was saved, so this server can't read it. Members can't use OpenRouter models until you enter the key again with Replace key.",
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
+  await expect
+    .poll(() => row.element().textContent)
+    .toBe(`OpenRouterCan't be decrypted ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+  expect((await server.provider.requests()).map(({ path }) => path)).toEqual([
+    '/openrouter.ai/api/v1/key',
+  ]);
+  expect(catalogs).toEqual([]);
+  await server.provider.queue('/openrouter.ai/api/v1/key', { status: 200, json: { data: {} } });
+  await server.provider.queue('/openrouter.ai/api/v1/models', {
+    status: 200,
+    json: openRouterModels(300),
+  });
+  await row.getByRole('button', { name: 'Replace key' }).click();
+  await studio.getByLabelText('OpenRouter key', { exact: true }).fill(OPENROUTER_KEY);
+  await studio.getByRole('button', { name: 'Save key', exact: true }).click();
+  await expect
+    .poll(() => row.element().textContent)
+    .toBe(`OpenRouterSaved ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+  await expect.element(studio.getByText('2 of 301 allowed', { exact: true })).toBeVisible();
+  expect(catalogs).toEqual([`${location.origin}/_studio/v1/admin/assistant/catalog/openrouter`]);
+});
+
+test('removing a key retains the whole allowed list and its stored prices', async () => {
+  const server = await accountsServer({ provider: true });
+  await enableAssistant(server);
+  await server.provider.queue('/openrouter.ai/api/v1/models', {
+    status: 200,
+    json: openRouterModels(300),
+  });
+  const admin = server.as(server.accounts.admin.email);
+
+  const studio = await renderStudio({ hash: '#/admin/assistant' });
+  await expect.element(studio.getByText('2 of 301 allowed', { exact: true })).toBeVisible();
+  const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
+  await row.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect.poll(() => row.element().textContent).toBe('OpenRouterNo keyAdd key');
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('table', { name: 'Models', exact: true })
+        .getByRole('row')
+        .elements()
+        .slice(1)
+        .map((row) =>
+          page
+            .elementLocator(row)
+            .getByRole('cell')
+            .elements()
+            .map((cell) => cell.textContent),
+        ),
+    )
+    .toEqual([
+      [
+        '',
+        'DeepSeek V4.1 Flashdeepseek/deepseek-v4.1-flash-1017',
+        'OpenRouter',
+        '$0.20',
+        '$0.80',
+        '128K',
+      ],
+      ['', 'Kimi K3.1 Promoonshotai/kimi-k3.1-pro', 'OpenRouter', '$3.00', '$15.00', '256K'],
+    ]);
+  expect(await admin.request('/admin/assistant')).toEqual({
+    status: 200,
+    body: {
+      enabled: true,
+      sendRows: true,
+      ownKeys: true,
+      defaultModel: { provider: 'openrouter', id: 'deepseek/deepseek-v4.1-flash-1017' },
+      defaultWeeklyLimitUsd: null,
+      keys: [],
+      limits: [],
+      models: [
+        {
+          provider: 'openrouter',
+          id: 'deepseek/deepseek-v4.1-flash-1017',
+          label: 'DeepSeek V4.1 Flash',
+          pricing: { input: 0.2, output: 0.8 },
+          contextLength: 128000,
+        },
+        {
+          provider: 'openrouter',
+          id: 'moonshotai/kimi-k3.1-pro',
+          label: 'Kimi K3.1 Pro',
+          pricing: { input: 3, output: 15 },
+          contextLength: 256000,
+        },
+      ],
+    },
+  });
+});
+
+test('removing a key already removed in another tab shows Resource not found', async () => {
+  const server = await accountsServer({ provider: true });
+  await enableAssistant(server);
+  await server.provider.queue('/openrouter.ai/api/v1/models', {
+    status: 200,
+    json: openRouterModels(3),
+  });
+  const studio = await renderStudio({ hash: '#/admin/assistant' });
+  await expect.element(studio.getByText('2 of 4 allowed', { exact: true })).toBeVisible();
+  expect(
+    await server
+      .as(server.accounts.admin.email)
+      .request('/admin/assistant/keys/openrouter', json('DELETE', undefined)),
+  ).toEqual({ status: 204, body: null });
+  await studio
+    .getByRole('listitem', { name: 'OpenRouter', exact: true })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect
+    .poll(() => studio.getByRole('alert').element().textContent)
+    .toBe('Resource not found.');
+});
+
+test('a member is refused without rendering Provider keys', async () => {
+  await accountsServer({ provider: true, as: 'member' });
+  const studio = await renderStudio({ hash: '#/admin/assistant' });
+  await expect
+    .poll(() => studio.getByRole('alert').element().textContent)
+    .toBe('Your role does not allow this.');
+  await expect
+    .element(studio.getByRole('heading', { name: 'Provider keys' }))
+    .not.toBeInTheDocument();
+});

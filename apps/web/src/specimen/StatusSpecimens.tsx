@@ -13,6 +13,7 @@ import {
   ColorChips,
   Dropzone,
   GridList,
+  Meter,
   MultiSelect,
   Notice,
   PalettePicker,
@@ -79,6 +80,15 @@ export function StatusSpecimens() {
         >
           The chart engine stopped after your last change. Your data is unchanged.
         </Notice>
+      </SpecimenSection>
+
+      <SpecimenSection title="Meter">
+        {[0, 37, 100].map((value) => (
+          <div key={value} className="grid gap-2">
+            <p>{value}% used</p>
+            <Meter label={`${value}% used`} value={value} />
+          </div>
+        ))}
       </SpecimenSection>
 
       <SpecimenSection title="Badge">

@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -21,7 +22,7 @@ import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
 import { Window } from 'happy-dom';
 import { loadEnv } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { docsAreas, site } from '../src/config';
+import { DOCS_HOME, docsAreas, site } from '../src/config';
 import { blogIslandProblems, hasFigures } from '../src/demo/blog-islands';
 import { demoEntries, demoEntry } from '../src/demo/registry';
 import {
@@ -368,38 +369,43 @@ describe('docs from the repository', () => {
 });
 
 describe('docs layout', () => {
-  const links = (heading: Element | null | undefined) =>
-    [...(heading?.closest('section')?.querySelectorAll('li > a') ?? [])].map((a) =>
-      a.getAttribute('href'),
-    );
-
-  it('opens the docs home with the Use and Run tracks and their first pages, then Reference', () => {
+  it('opens the docs home on the first walkthrough, then the three areas in order', () => {
     const home = page('dist', 'docs/index.html');
     const headings = [...home.querySelectorAll('main h2')];
-    expect(headings.map((h2) => h2.textContent?.trim())).toEqual([
-      'Use OpenStudio',
-      'Run OpenStudio',
-      'Reference',
+    expect(headings.map((h2) => [h2.id, h2.textContent?.trim()])).toEqual([
+      ['area-use', 'Use OpenStudio'],
+      ['area-run', 'Run OpenStudio'],
+      ['area-reference', 'Reference'],
     ]);
-    const [use, run, reference] = headings;
-    expect(use?.nextElementSibling?.tagName).toBe('P');
-    expect(run?.nextElementSibling?.tagName).toBe('P');
-    expect(links(use)).toEqual([
-      '/docs/get-started/what-openstudio-is/',
-      '/docs/get-started/make-your-first-chart/',
-      '/docs/get-started/where-your-charts-are-saved/',
-    ]);
-    expect(links(run)).toEqual([
-      '/docs/choose-how-to-run/compare/',
-      '/docs/self-hosting/static-build/',
-      '/docs/self-hosting/docker/',
-    ]);
-    expect(links(reference)).toEqual([
-      '/docs/chart-types/list/',
-      '/docs/operations/list/',
-      '/docs/project-format/studio-json/',
-    ]);
-    expect(home.querySelectorAll('main img, main svg')).toHaveLength(0);
+    expect(
+      [...home.querySelectorAll('nav[aria-label="Documentation areas"] a')].map((a) =>
+        a.getAttribute('href'),
+      ),
+    ).toEqual(['#area-use', '#area-run', '#area-reference']);
+    const featured = home.querySelector('#area-use')?.closest('section')?.querySelector('h3 a');
+    expect(featured?.getAttribute('href')).toBe(DOCS_HOME);
+    expect(home.querySelector('main a.btn-primary')?.getAttribute('href')).toBe(DOCS_HOME);
+    expect(home.querySelectorAll('main .btn-primary')).toHaveLength(1);
+  });
+
+  it('links every docs page from the docs home', () => {
+    const home = page('dist', 'docs/index.html');
+    const linked = new Set(
+      [...home.querySelectorAll('main a[href]')].map((a) => a.getAttribute('href')),
+    );
+    const docs = htmlFiles('dist').filter(
+      (file) =>
+        file.startsWith('docs/') && file.endsWith('/index.html') && file !== 'docs/index.html',
+    );
+    const missing = docs
+      .map((file) => `/${file.replace(/index\.html$/, '')}`)
+      .filter((href) => !linked.has(href));
+    expect(docs).toHaveLength(DOC_PAGES.length);
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps the docs home, with its inline chart stills, under 500 KB', () => {
+    expect(statSync(join('dist', 'docs/index.html')).size).toBeLessThan(500 * 1024);
   });
 
   it('lists only sections that have pages in the sidebar and the area switcher', () => {
@@ -599,6 +605,10 @@ describe('the whole site', () => {
     });
     expect(docsPages.length).toBeGreaterThan(0);
     expect(mismatches).toEqual([]);
+  });
+
+  it('hydrates no island on the docs home', () => {
+    expect(hydratedIslands('docs/index.html')).toEqual([]);
   });
 
   it('reads the islands a page names from its Walkthrough tags, whatever the quotes or line breaks', () => {

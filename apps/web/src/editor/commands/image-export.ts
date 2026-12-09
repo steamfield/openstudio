@@ -13,9 +13,9 @@ import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
+import type { ThemeStore } from '@openstudio/library/theme-types';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
-import type { ThemeStore } from '../../store/theme-types';
 import { registerFonts } from '../../themes/fonts';
 import { type ThemeAssetFont, themeAssets } from '../../themes/theme-library';
 

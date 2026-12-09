@@ -1,14 +1,16 @@
+/** Coordinates the theme import choices and storage refusals. */
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
-import { useRef, useState } from 'react';
-import { FileTrigger } from 'react-aria-components';
-import { useChartStore } from '../app/StoreProvider';
+import { served } from '@openstudio/library/location';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
-} from '../store/theme-errors';
+} from '@openstudio/library/theme-errors';
+import { useRef, useState } from 'react';
+import { FileTrigger } from 'react-aria-components';
+import { useChartStore } from '../app/StoreProvider';
 import {
   chartsByTheme,
   importTheme,
@@ -17,8 +19,11 @@ import {
   readThemeFile,
   type ThemeImportPlan,
 } from '../themes/theme-library';
+import { themeWords } from '../themes/theme-words';
 import { Button, Dialog, Dropzone, Notice } from '../ui';
+import { themeFailure } from './theme-failure';
 
+/** Controls the theme import dialog and reports imported themes. */
 export interface ImportThemeDialogProps {
   isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
@@ -26,6 +31,7 @@ export interface ImportThemeDialogProps {
   onImported(theme: StudioTheme): void;
 }
 
+/** Reads a theme file and offers a safe collision choice. */
 export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportThemeDialogProps) {
   const { themes, store, location } = useChartStore();
   const [fileName, setFileName] = useState('');
@@ -78,7 +84,7 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
       if (request !== selection.current) return;
       if (cause instanceof ThemeFormatError)
         setError({ title: 'This file cannot be imported', message: cause.message });
-      else if (cause instanceof StoreUnavailableError) setError(storeFailure());
+      else if (cause instanceof StoreUnavailableError) setError(storeFailure(cause));
       else {
         console.error('The theme file could not be read.', cause);
         setError({
@@ -90,13 +96,15 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
       if (request === selection.current) setBusy(false);
     }
   }
-  function storeFailure() {
+  function storeFailure(cause: unknown) {
     return {
       title: 'Could not import the theme',
       message:
-        location.kind === 'folder'
-          ? 'OpenStudio could not complete the request. Try again, or reload the page.'
-          : 'Chart storage is not working. Reload the page and try again.',
+        location.kind === 'server'
+          ? themeFailure(cause, location)
+          : served(location)
+            ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+            : 'Chart storage is not working. Reload the page and try again.',
     };
   }
   async function save(choice: 'add' | 'replace' | 'copy') {
@@ -117,11 +125,14 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
           const fresh = await planThemeImport(themes, plan.theme);
           if (request !== selection.current) return;
           setPlan(fresh);
-          setError({ title: 'The theme could not be imported', message: cause.message });
+          setError({
+            title: 'The theme could not be imported',
+            message: location.kind === 'server' ? themeFailure(cause, location) : cause.message,
+          });
         } catch (replanCause) {
           if (request !== selection.current) return;
           setPlan(null);
-          if (replanCause instanceof StoreUnavailableError) setError(storeFailure());
+          if (replanCause instanceof StoreUnavailableError) setError(storeFailure(replanCause));
           else {
             console.error('Could not refresh the theme import.', replanCause);
             setError({
@@ -130,19 +141,21 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
             });
           }
         }
-      } else if (cause instanceof StoreUnavailableError) setError(storeFailure());
+      } else if (cause instanceof StoreUnavailableError) setError(storeFailure(cause));
       else if (cause instanceof StoreFullError)
         setError({
           title: 'The theme could not be imported',
-          message:
-            'The theme was not saved. This browser is out of space; delete charts or themes.',
+          message: themeWords(location).full,
         });
       else if (
         cause instanceof ThemeFormatError ||
         cause instanceof ThemeAssetMissingError ||
         cause instanceof ThemeNotAllowedError
       )
-        setError({ title: 'The theme could not be imported', message: cause.message });
+        setError({
+          title: 'The theme could not be imported',
+          message: cause.message,
+        });
       else {
         console.error('The theme could not be imported.', cause);
         setError({
@@ -216,10 +229,10 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
           {error.message}
         </Notice>
       )}
-      {plan?.kind === 'same' && <p>“{plan.theme.name}” is already in this browser.</p>}
+      {plan?.kind === 'same' && <p>{themeWords(location).identical(plan.theme.name)}</p>}
       {plan?.kind === 'collision' && (
         <>
-          <p>“{plan.theme.name}” is already in this browser with different settings.</p>
+          <p>{themeWords(location).collision(plan.theme.name)}</p>
           {plan.canReplace && count !== null && (
             <p>
               Replace changes it for the {count}{' '}

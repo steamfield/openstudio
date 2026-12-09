@@ -88,34 +88,12 @@ test('Dropzone reports the chosen file and replaces it with the dropped file', a
 });
 
 test('CodeBlock confirms Copy and puts the exact multiline code on the clipboard', async () => {
-  const { studio, block } = await renderSpecimen('CodeBlock');
-  const browser = cdp();
-  const {
-    targetInfo: { browserContextId },
-  } = await browser.send('Target.getTargetInfo');
-  await browser.send('Browser.grantPermissions', {
-    browserContextId,
-    origin: location.origin,
-    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
-  });
-  onTestFinished(async () => {
-    await browser.send('Browser.resetPermissions', { browserContextId });
-  });
-
-  const notes = studio.getByRole('textbox', { name: 'Notes', exact: true });
-  await notes.click();
-  await navigator.clipboard.writeText(crypto.randomUUID());
-  await navigator.clipboard.writeText('');
+  const { block } = await renderSpecimen('CodeBlock');
 
   await block.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect.element(block.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-
-  await notes.click();
-  await studio.userEvent.keyboard('{ControlOrMeta>}v{/ControlOrMeta}');
-  await expect
-    .element(notes)
-    .toHaveValue(
-      '<div data-openstudio="https://example.org/unemployment-rate/"></div>\n' +
-        '<script async src="https://example.org/unemployment-rate/embed.js"></script>',
-    );
+  expect(await navigator.clipboard.readText()).toBe(
+    '<div data-openstudio="https://example.org/unemployment-rate/"></div>\n' +
+      '<script async src="https://example.org/unemployment-rate/embed.js"></script>',
+  );
 });

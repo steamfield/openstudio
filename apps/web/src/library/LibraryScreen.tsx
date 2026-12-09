@@ -8,13 +8,14 @@ import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadBlob } from '../shared/download';
 import { Button, Notice, TextField } from '../ui';
 import { AboutLink } from './AboutLink';
+import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
-import { countLine, visibleCharts } from './library-list';
+import { countLine, namesPeople, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
@@ -35,6 +36,7 @@ export function LibraryScreen() {
           <Button variant="primary" href="#/new">
             New chart
           </Button>
+          {storeLocation.kind === 'server' && <AccountMenu />}
         </div>
       </LibraryTopBar>
       <main className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-4 py-8 wrap-anywhere sm:px-8">
@@ -118,6 +120,7 @@ function noticeActions(actions: LibraryActions) {
 function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryActions }) {
   const [search, setSearch] = useState('');
   const visible = visibleCharts(charts, search);
+  const attributed = namesPeople(charts);
   return (
     <>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -139,6 +142,7 @@ function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryA
             <ChartRow
               key={meta.id}
               meta={meta}
+              attributed={attributed}
               onOpen={() => openLibraryChart(meta.id)}
               onDuplicate={() => void actions.duplicate(meta.id)}
               onRename={() => actions.showRename(meta)}
@@ -146,7 +150,12 @@ function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryA
               onDelete={() => void actions.remove(meta)}
             />
           ) : (
-            <DamagedRow key={meta.id} meta={meta} onDownload={() => void actions.download(meta)} />
+            <DamagedRow
+              key={meta.id}
+              meta={meta}
+              attributed={attributed}
+              onDownload={() => void actions.download(meta)}
+            />
           ),
         )}
       </ul>

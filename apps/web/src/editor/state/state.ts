@@ -26,6 +26,7 @@ import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
+import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
@@ -113,8 +114,10 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
-  /** Whether the local server has stopped answering store requests. */
+  /** Whether the served store has stopped accepting requests. */
   storeStopped: boolean;
+  /** Whether the stopped save needs a new accounts session. */
+  signedOut: boolean;
   /** The active save failure, retained while a retry is pending. */
   saveFailureKind: SaveFailureKind | null;
   /** The time of the first edit not yet saved, or null when everything is saved. */
@@ -210,6 +213,7 @@ export function initialEditorState(): EditorState {
     autosaveArmed: false,
     saveStatus: 'idle',
     storeStopped: false,
+    signedOut: false,
     saveFailureKind: null,
     unsavedSince: null,
     access: 'owner',
@@ -257,6 +261,7 @@ export type EditorAction =
       project: StudioProject;
       base: StudioProject;
       change?: AgentChange;
+      editor?: ChartPerson;
     }
   | { type: 'boundariesAttached'; loaded: LoadedGeography }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
@@ -317,7 +322,7 @@ export type EditorAction =
   | { type: 'storeResumed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveStopped' }
+  | { type: 'saveStopped'; signedOut: boolean }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
   | { type: 'saveConflicted'; current: ChartMeta; location: StoreLocation }
   | { type: 'chartLockLost' }
@@ -369,6 +374,7 @@ function openedProject(
     assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
+    signedOut: false,
     saveStatus: 'saved',
     saveFailureKind: null,
     unsavedSince: null,
@@ -398,7 +404,7 @@ function openedProject(
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null, assistant = null }) =>
     openedProject(state, project, unavailableReason, assistant),
-  outsideChartChanged: (state, { project, base, change }) => {
+  outsideChartChanged: (state, { project, base, change, editor }) => {
     if (state.history.present !== base || state.unsavedSince !== null) return state;
     // An outside change replaces only the chart file; the chart's assistant record stays intact.
     return {
@@ -407,7 +413,7 @@ const documentReducers = {
         state.access === 'viewer'
           ? { past: [], present: project, future: [] }
           : {
-              ...recordOperation(state.history, project, outsideEditLabel(change)),
+              ...recordOperation(state.history, project, outsideEditLabel(change, editor)),
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
@@ -514,7 +520,10 @@ const inspectorReducers = {
 
 const reducers: ActionReducers = {
   storeStopped: (state) => (state.storeStopped ? state : { ...state, storeStopped: true }),
-  storeResumed: (state) => (state.storeStopped ? { ...state, storeStopped: false } : state),
+  storeResumed: (state) =>
+    state.storeStopped || state.signedOut
+      ? { ...state, storeStopped: false, signedOut: false }
+      : state,
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,

@@ -4,10 +4,13 @@ import { parseProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '../src/assistant-record';
 import { deriveMeta } from '../src/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '../src/errors';
-import type { ChartStore } from '../src/types';
+import type { ChartMeta, ChartStore } from '../src/types';
 import { chartFixture } from './chart-fixtures';
 
-/** Runs the observable chart storage contract against each adapter. */
+/**
+ * Runs the observable chart storage contract against each adapter, comparing optional attribution
+ * exactly alongside derived metadata. Callers without attribution retain the same expectations.
+ */
 export function describeChartStore(
   api: {
     describe: (name: string, run: () => void) => unknown;
@@ -26,6 +29,7 @@ export function describeChartStore(
   },
   make: (env: { now: () => number }) => Promise<ChartStore> | ChartStore,
   variant: 'caller-meta' | 'derived-meta',
+  options?: { attribution?: Pick<ChartMeta, 'createdBy' | 'updatedBy'> },
 ): void {
   const { describe, it, expect } = api;
   // The suite owns the clock: derived-meta stores take updatedAt from it, so the derived-meta
@@ -300,6 +304,7 @@ export function describeChartStore(
         const stored = (await store.get(meta.id))!;
         expect(meta).toEqual({
           ...deriveMeta(record.meta.id, stored.body, null, clock.time),
+          ...options?.attribution,
           revision: 1,
         });
         expect(stored).toEqual({ meta, body: stored.body });
@@ -319,6 +324,7 @@ export function describeChartStore(
         const stored = (await store.get(first.id))!;
         expect(second).toEqual({
           ...deriveMeta(first.id, stored.body, first, clock.time),
+          ...options?.attribution,
           revision: first.revision + 1,
         });
         expect(stored).toEqual({ meta: second, body: stored.body });
@@ -333,6 +339,7 @@ export function describeChartStore(
         expect(parseProject(stored.body)).toEqual(parseProject(record.body));
         expect(stored.meta).toEqual({
           ...deriveMeta(meta.id, stored.body, null, clock.time),
+          ...options?.attribution,
           revision: 1,
         });
       });

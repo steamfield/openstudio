@@ -1,6 +1,6 @@
 /** SDK-free request body builder for Gemini generateContent endpoints. */
 
-import type { NativeMessage, ProviderId, TurnRequest } from '../model-client';
+import type { NativeMessage, ProviderId, ToolResult, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 function geminiFunctionDeclarations(
@@ -36,4 +36,24 @@ export function geminiUserMessage(provider: ProviderId, text: string): NativeMes
 /** Builds a Gemini model message holding one text part. */
 export function geminiAssistantMessage(provider: ProviderId, text: string): NativeMessage {
   return { provider, message: { role: 'model', parts: [{ text }] } };
+}
+
+/** Builds the native message answering a turn’s tool calls in order. */
+export function geminiToolResults(
+  provider: ProviderId,
+  results: readonly ToolResult[],
+): NativeMessage {
+  return {
+    provider: provider,
+    message: {
+      role: 'user',
+      parts: results.map(({ id, name, content, isError }) => ({
+        functionResponse: {
+          id,
+          name,
+          response: isError ? { error: content } : { result: content },
+        },
+      })),
+    },
+  };
 }
