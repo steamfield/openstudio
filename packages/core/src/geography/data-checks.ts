@@ -9,6 +9,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../document';
 import {
   coordinateColumns,
+  coordinatesMissing,
   coordinatesOutOfRange,
   coordinatesSwapped,
   noCoordinates,
@@ -41,6 +42,7 @@ export type MapDataIssueCode =
   | 'value-is-text'
   | 'no-value-column'
   | 'no-coordinates'
+  | 'coordinates-missing'
   | 'coordinates-out-of-range'
   | 'coordinates-swapped'
   | 'partly-matched'
@@ -143,6 +145,7 @@ const CHECKS: readonly Check[] = [
   valueIsText,
   noValueColumn,
   noCoordinates,
+  coordinatesMissing,
   coordinatesOutOfRange,
   coordinatesSwapped,
   partlyMatched,
