@@ -19,6 +19,11 @@ import { OperationInputError } from './types';
 export interface SetSymbolsInput {
   /** Place symbols by the latitude and longitude columns, or at the centers of matched regions. */
   place?: 'coordinates' | 'regions';
+  /**
+   * The column whose places the regions match, with `place: 'regions'`. Without it the move picks
+   * the column itself, and asks for one when no column's places match half the rows.
+   */
+  placeColumn?: string;
   /** The number column that holds each row's latitude; places symbols by coordinates. */
   latitude?: string;
   /** The number column that holds each row's longitude; places symbols by coordinates. */
@@ -133,14 +138,18 @@ function readSymbolColor(input: unknown): NonNullable<SetSymbolsInput['color']> 
  * the valid values and the value received.
  */
 export function readSymbolsInput(input: unknown): SetSymbolsInput {
+  if (isPlainObject(input) && input.placeColumn !== undefined && input.place !== 'regions')
+    throw new OperationInputError('“placeColumn” goes with “place”: "regions".');
   if (!isPlainObject(input) || !SYMBOL_FIELDS.some((field) => input[field] !== undefined))
     throw new OperationInputError(
       `Set at least one of ${SYMBOL_FIELDS.map((field) => `“${field}”`).join(', ')}.`,
     );
+  const placeColumn = readOptional(input, 'placeColumn', readString);
   const read: SetSymbolsInput = {
     place: readOptional(input, 'place', (value, path) =>
       readOneOf(value, path, ['coordinates', 'regions']),
     ),
+    placeColumn,
     latitude: readOptional(input, 'latitude', readString),
     longitude: readOptional(input, 'longitude', readString),
     sizeField: readOptional(input, 'sizeField', (value, path) =>

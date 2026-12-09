@@ -70,10 +70,7 @@ describe('map.setSymbols inputs', () => {
     [{ radius: [20, 3] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
     [{ radius: [12, 12] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
     [{ radius: [0, 61] }, 'The smallest radius must be below the largest. Both are 1 to 60 px.'],
-    [
-      { radius: [4, '20'] },
-      '“radius” must be [min, max]: two numbers in px; received [4,"20"].',
-    ],
+    [{ radius: [4, '20'] }, '“radius” must be [min, max]: two numbers in px; received [4,"20"].'],
     [{ opacity: '50%' }, '“opacity” must be a number from 0.05 to 1; received "50%".'],
     [
       { color: { fill: '#2f6fdf' } },

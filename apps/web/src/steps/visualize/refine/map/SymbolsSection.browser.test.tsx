@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
-import { symbolMapProject } from './fixtures/symbol-map-project';
+import { cityTable, symbolMapFrom, symbolMapProject } from './fixtures/symbol-map-project';
 
 /** The editor opened on Refine over the cities symbol map after `steps`, with Symbols in view. */
 async function openSymbols(...steps: Parameters<typeof symbolMapProject>) {
@@ -289,4 +289,28 @@ test('Coloring by a column of 12 values or fewer gives no warning', async () => 
       .getByText(/Colors repeat/)
       .elements(),
   ).toEqual([]);
+});
+
+test('Region centers on a table whose places match under half the rows asks for the place column, and moves on the one chosen', async () => {
+  const studio = await renderStudio({ project: await symbolMapFrom(cityTable({ noState: true })) });
+  await expect.element(symbolsHead(studio)).toBeVisible();
+  // The press is refused until a column is chosen, so the radio stays on Coordinates.
+  await studio
+    .getByRole('radiogroup', { name: 'Place symbols at', exact: true })
+    .getByText('Region centers', { exact: true })
+    .click();
+
+  await expect
+    .element(symbolsBody(studio).getByText(/^No column’s places match half the rows/))
+    .toHaveTextContent(
+      'No column’s places match half the rows. Choose the column that holds each row’s place.',
+    );
+  await expectHead(studio, 'SymbolsBy coordinates');
+  expect(await optionsOf(studio, 'Place column')).toEqual(['City', 'Region']);
+  await choose(studio, 'Place column', 'City');
+
+  await expectUndo(studio, 'Place symbols on regions');
+  await expectHead(studio, 'SymbolsAt region centers');
+  await expect.element(selectNamed(studio, 'Place column')).not.toBeInTheDocument();
+  expect((await savedPoints(studio))?.feature).toEqual({ field: 'Region id', type: 'nominal' });
 });

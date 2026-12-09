@@ -38,6 +38,11 @@ export const mapSymbolsToolSpecs: ToolSpecs = {
       anyOf: SYMBOL_FIELDS.map((field) => ({ properties: { [field]: {} }, required: [field] })),
       properties: {
         place: { type: 'string', enum: ['coordinates', 'regions'] },
+        placeColumn: {
+          type: 'string',
+          description:
+            'With place: regions, the column whose places the regions match. Without it the column is picked, and the call is refused when no column’s places match half the rows.',
+        },
         latitude: { type: 'string', description: 'The number column holding each row’s latitude.' },
         longitude: {
           type: 'string',

@@ -512,6 +512,37 @@ describe('map.setSymbols', () => {
       });
     });
 
+    it('asks for the place column when no column’s places match half the rows, and moves on the one named', () => {
+      const cities = symbolMapOf(pastedTable(CITY_VISITS));
+      expect(run(cities, 'map.setSymbols', { place: 'regions' })).toEqual({
+        ok: false,
+        reason: 'refused',
+        message:
+          'No column’s places match half the rows. Choose the column that holds each row’s place.',
+      });
+      const toRegions = applied(
+        run(cities, 'map.setSymbols', { place: 'regions', placeColumn: 'City' }),
+      );
+      expect(toRegions.label).toBe('Place symbols on regions');
+      expect(toRegions.project.geography?.match).toEqual({ columns: ['City'] });
+      expect(pointsOf(toRegions.project).feature).toEqual({
+        field: REGION_KEY_FIELD,
+        type: 'nominal',
+      });
+    });
+
+    it('refuses a place column the table lacks, or one sent without moving to regions', () => {
+      const cities = symbolMapOf(pastedTable(CITY_VISITS));
+      expect(
+        run(cities, 'map.setSymbols', { place: 'regions', placeColumn: 'Town' }),
+      ).toMatchObject({ ok: false, reason: 'refused', message: expect.stringContaining('Town') });
+      expect(run(cities, 'map.setSymbols', { placeColumn: 'City' })).toEqual({
+        ok: false,
+        reason: 'input',
+        message: '“placeColumn” goes with “place”: "regions".',
+      });
+    });
+
     it('refuses coordinates for a table with no latitude and longitude', () => {
       const regions = symbolMapOf(pastedTable(STATE_VISITS));
       expect(run(regions, 'map.setSymbols', { place: 'coordinates' })).toEqual({
