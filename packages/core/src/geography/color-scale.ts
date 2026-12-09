@@ -8,10 +8,14 @@
  * an explicit range over the scheme, so a palette change must write the range again.
  *
  * Equal ranges are written as a `threshold` scale over breaks core computes from the rows the map
- * draws (`equal-ranges.ts`), so the map draws exactly the classes asked for.
+ * colors (`equal-ranges.ts`), so the map draws exactly the classes asked for. Where a row the map
+ * does not color holds a value, the other scales get their ends or breaks from core too
+ * (`scale-rows.ts`), so that row cannot stretch them.
  */
 import { type GeoMapSpec, resolveSchemeName, resolveTheme } from '@opendata-ai/openchart-core';
-import { areEqualRangeBreaks, equalRangeBreaks, measureValues } from './equal-ranges';
+import { colorMeasureValues } from './colored-rows';
+import { areEqualCountBreaks, areEqualRangeBreaks } from './equal-ranges';
+import { rowScaleSettings } from './scale-rows';
 
 /**
  * How a map's numeric measure maps to color. Continuous is a linear gradient; stepped equal is a
@@ -46,9 +50,10 @@ const CONTINUOUS_TYPES: readonly unknown[] = ['linear', 'log', 'sqrt', 'pow'];
 
 /**
  * The model behind `map`'s color scale, or undefined when the measure is text (no numeric scale).
- * It reads what OpenChart draws: threshold breaks that cut the map's current values into equal
- * ranges read as equal ranges, and any other breaks as custom; a scale with no type, or a type the
- * engine ignores on a map, is classed by OpenChart in rounded equal ranges, like `quantize`.
+ * It reads what OpenChart draws: threshold breaks that cut the values the map colors into equal
+ * ranges read as equal ranges, into equal counts as equal counts, and any other breaks as custom;
+ * a scale with no type, or a type the engine ignores on a map, is classed by OpenChart in rounded
+ * equal ranges, like `quantize`.
  */
 export function readColorScale(map: GeoMapSpec): ColorScaleModel | undefined {
   const color = map.encoding.color;
@@ -57,8 +62,11 @@ export function readColorScale(map: GeoMapSpec): ColorScaleModel | undefined {
   if (CONTINUOUS_TYPES.includes(scale.type)) return { mode: 'continuous', ...midpointOf(scale) };
   if (scale.type === 'threshold') {
     const breaks = numbersOf(scale.domain);
-    if (areEqualRangeBreaks(measureValues(map), breaks))
-      return { mode: 'stepped', method: 'equal', classes: breaks.length + 1 };
+    const values = colorMeasureValues(map);
+    const classes = breaks.length + 1;
+    if (areEqualRangeBreaks(values, breaks)) return { mode: 'stepped', method: 'equal', classes };
+    if (areEqualCountBreaks(values, breaks))
+      return { mode: 'stepped', method: 'quantile', classes };
     return { mode: 'stepped', method: 'custom', breaks };
   }
   return {
@@ -126,27 +134,15 @@ function unmodeledSettings(scale: ColorScale | undefined): ColorScale {
 }
 
 function scaleFor(map: GeoMapSpec, kept: ColorScale, model: ColorScaleModel): ColorScale {
-  const stops = () => paletteStops(map, kept.scheme);
+  const rows = rowScaleSettings(map, model);
   if (model.mode === 'continuous')
-    return { ...kept, type: 'linear', ...domainMidOf(model.midpoint) };
-  if (model.method === 'custom')
-    return {
-      ...kept,
-      type: 'threshold',
-      domain: model.breaks,
-      range: classColors(stops(), model.breaks.length + 1),
-    };
-  const breaks =
-    model.method === 'equal' ? equalRangeBreaks(measureValues(map), model.classes) : [];
-  // Values with no spread have no ranges to cut; OpenChart's quantize draws them in one class.
-  const type = model.method === 'quantile' ? 'quantile' : breaks.length ? 'threshold' : 'quantize';
-  return {
-    ...kept,
-    type,
-    range: classColors(stops(), model.classes),
-    // OpenChart refuses a midpoint beside threshold breaks; map.setColorScale refuses one there.
-    ...(type === 'threshold' ? { domain: breaks } : domainMidOf(model.midpoint)),
-  };
+    return { ...kept, type: 'linear', ...rows, ...domainMidOf(model.midpoint) };
+  const classes = model.method === 'custom' ? model.breaks.length + 1 : model.classes;
+  const range = classColors(paletteStops(map, kept.scheme), classes);
+  // OpenChart refuses a midpoint beside threshold breaks; map.setColorScale refuses one there.
+  const midpoint =
+    model.method !== 'custom' && rows.type !== 'threshold' ? model.midpoint : undefined;
+  return { ...kept, ...rows, range, ...domainMidOf(midpoint) };
 }
 
 function domainMidOf(midpoint: number | undefined): { domainMid?: number } {
@@ -155,8 +151,8 @@ function domainMidOf(midpoint: number | undefined): { domainMid?: number } {
 
 /**
  * `map` with `encoding.color.scale` written from `model`, keeping the palette and any scale
- * setting the model does not own. Equal ranges are cut from `map.data`, the rows the map draws.
- * Never mutates `map`. Assumes a numeric measure and a model `map.setColorScale` has already
+ * setting the model does not own. Breaks and ends are cut from the rows the map colors
+ * (`colorMeasureValues`), never from rows with no region. Never mutates `map`. Assumes a numeric measure and a model `map.setColorScale` has already
  * checked.
  */
 export function writeColorScale(map: GeoMapSpec, model: ColorScaleModel): GeoMapSpec {

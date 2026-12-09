@@ -10,7 +10,11 @@ import {
   writeColorScale,
 } from './color-scale';
 
-/** The attached choropleth the model is written onto, colored by `Rate` in the named palette. */
+/**
+ * The attached choropleth the model is written onto, colored by `Rate` in the named palette. Its
+ * four states run 2.9 to 5.4; Washington DC (5.5) and Puerto Rico (6.1) match no state and take no
+ * part in the scale, so core writes its ends and breaks from the four.
+ */
 function rateMap(scheme: string): GeoMapSpec {
   const map = mapOf(choroplethProject({ scale: { scheme } }).spec);
   if (!map) throw new Error('Expected a map.');
@@ -62,15 +66,15 @@ describe('writeColorScale', () => {
   it('writes a continuous scale as a linear scale in the same palette, with no classes', () => {
     const map = writeColorScale(rateMap('blue'), { mode: 'continuous' });
 
-    expect(scaleOf(map)).toEqual({ type: 'linear', scheme: 'blue' });
+    expect(scaleOf(map)).toEqual({ type: 'linear', scheme: 'blue', domain: [2.9, 5.4] });
   });
 
-  it('writes equal steps as threshold breaks cutting the values 2.9 to 6.1 into equal ranges', () => {
+  it('writes equal steps as threshold breaks cutting the values 2.9 to 5.4 into equal ranges', () => {
     const { rest, range } = splitRange(
       writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'equal', classes: 5 }),
     );
 
-    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.54, 4.18, 4.82, 5.46] });
+    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.4, 3.9, 4.4, 4.9] });
     expect(range).toHaveLength(5);
     expect(range?.every((color) => typeof color === 'string')).toBe(true);
   });
@@ -84,12 +88,16 @@ describe('writeColorScale', () => {
     ).toEqual({ type: 'quantize', scheme: 'blue' });
   });
 
-  it('writes quantile steps as a quantile scale with one color per class', () => {
+  it('writes quantile steps as threshold breaks at equal counts of the colored values, one color per class', () => {
     const { rest, range } = splitRange(
       writeColorScale(rateMap('green'), { mode: 'stepped', method: 'quantile', classes: 7 }),
     );
 
-    expect(rest).toEqual({ type: 'quantile', scheme: 'green' });
+    expect(rest).toEqual({
+      type: 'threshold',
+      scheme: 'green',
+      domain: [3.15714285714, 3.41428571429, 3.7, 4, 4.37142857143, 4.88571428571],
+    });
     expect(range).toHaveLength(7);
   });
 
@@ -104,7 +112,7 @@ describe('writeColorScale', () => {
   it('writes a midpoint as domainMid', () => {
     expect(
       scaleOf(writeColorScale(rateMap('redBlue'), { mode: 'continuous', midpoint: 4 })),
-    ).toEqual({ type: 'linear', scheme: 'redBlue', domainMid: 4 });
+    ).toEqual({ type: 'linear', scheme: 'redBlue', domain: [2.9, 5.4], domainMid: 4 });
     expect(
       splitRange(
         writeColorScale(rateMap('redBlue'), {
@@ -149,10 +157,11 @@ describe('writeColorScale', () => {
     expect(scaleOf(writeColorScale(stepped, { mode: 'continuous' }))).toEqual({
       type: 'linear',
       scheme: 'redBlue',
+      domain: [2.9, 5.4],
     });
     expect(
       splitRange(writeColorScale(stepped, { mode: 'stepped', method: 'equal', classes: 3 })).rest,
-    ).toEqual({ type: 'threshold', scheme: 'redBlue', domain: [3.96666666667, 5.03333333333] });
+    ).toEqual({ type: 'threshold', scheme: 'redBlue', domain: [3.73333333333, 4.56666666667] });
   });
 
   it('changes only the color scale and never the map it is given', () => {
@@ -253,11 +262,11 @@ describe('equal ranges', () => {
     const map = writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'equal', classes: 4 });
     expect(readColorScale(map)).toEqual({ mode: 'stepped', method: 'equal', classes: 4 });
 
-    const changed = { ...map, data: [...map.data, { State: 'Ohio', Rate: 9 }] };
+    const changed = { ...map, data: [...map.data, { State: 'Ohio', Rate: 9, 'Region id': '39' }] };
     expect(readColorScale(changed)).toEqual({
       mode: 'stepped',
       method: 'custom',
-      breaks: [3.7, 4.5, 5.3],
+      breaks: [3.525, 4.15, 4.775],
     });
   });
 
@@ -265,15 +274,16 @@ describe('equal ranges', () => {
     const scale = (domain: number[]) =>
       writeColorScale(rateMap('blue'), { mode: 'stepped', method: 'custom', breaks: domain });
 
-    expect(readColorScale(scale([3.700003, 4.5, 5.3]))).toEqual({
+    // The colored values span 2.5, so a millionth of it is 0.0000025.
+    expect(readColorScale(scale([3.525002, 4.15, 4.775]))).toEqual({
       mode: 'stepped',
       method: 'equal',
       classes: 4,
     });
-    expect(readColorScale(scale([3.700004, 4.5, 5.3]))).toEqual({
+    expect(readColorScale(scale([3.525003, 4.15, 4.775]))).toEqual({
       mode: 'stepped',
       method: 'custom',
-      breaks: [3.700004, 4.5, 5.3],
+      breaks: [3.525003, 4.15, 4.775],
     });
   });
 });

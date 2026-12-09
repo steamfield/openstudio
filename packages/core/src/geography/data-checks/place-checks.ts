@@ -7,7 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
 import { matchRegions } from '../match';
 import type { FeatureIndex, MatchReport } from '../types';
-import { counted, cut } from '../wording';
+import { counted, cut, groupedCount } from '../wording';
 import { isMost } from './value-checks';
 
 const HEADER_PLACES_NEEDED = 3;
@@ -99,7 +99,7 @@ export const otherGeography: Check = (context) => {
     .filter(({ matched }) => matched > chosen && matched >= chosen * 2)
     .sort((a, b) => b.matched - a.matched)[0];
   if (!better) return undefined;
-  const counts = `${better.matched} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${chosen} ${matchVerb(chosen)} ${geography.name}`;
+  const counts = `${groupedCount(better.matched)} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${groupedCount(chosen)} ${matchVerb(chosen)} ${geography.name}`;
   return {
     code: 'other-geography',
     severity: 'warns',
@@ -118,7 +118,7 @@ export const placesInHeaders: Check = ({ geography, columns }) => {
   return {
     code: 'places-in-headers',
     severity: 'blocks',
-    message: `${placeHeaders.length} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
+    message: `${groupedCount(placeHeaders.length)} column headers are places, like ${first} and ${second}. Stack those columns to give each place a row.`,
     columns: placeHeaders,
     fixes: [{ kind: 'go-to-data', column: placeHeaders[0] }],
   };
@@ -202,7 +202,7 @@ function countyAdvice(ambiguous: MatchReport['ambiguous']): string {
   const place = cut(widest.place, QUOTED_LENGTH);
   if (widest.states > 1)
     return `Counties like “${place}” are in ${widest.states} states. Add a state column, or use 5-digit county codes (FIPS).`;
-  return `“${place}” matches ${widest.candidates.length} counties in one state. Use 5-digit county codes (FIPS).`;
+  return `“${place}” matches ${groupedCount(widest.candidates.length)} counties in one state. Use 5-digit county codes (FIPS).`;
 }
 
 /** `county-needs-state`: a two-part set matched on one column whose names repeat across states. */
@@ -232,7 +232,7 @@ export const partlyMatched: Check = (context) => {
   return {
     code: 'partly-matched',
     severity: 'warns',
-    message: `${report.matched.length} of ${counted(report.matched.length + missed, 'place')} matched.`,
+    message: `${groupedCount(report.matched.length)} of ${counted(report.matched.length + missed, 'place')} matched.`,
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
   };

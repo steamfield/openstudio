@@ -5,7 +5,7 @@
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext } from '../data-checks';
-import { counted } from '../wording';
+import { counted, groupedCount } from '../wording';
 import { isMost, numberIn } from './value-checks';
 
 const LATITUDE_NAME = /^(lat|latitude)$/i;
@@ -36,14 +36,16 @@ function coordinatePairs({ input, coordinates }: CheckContext) {
 /** The listed row numbers, the first few and a count of the rest: "3", "3 and 7", "1, 2 and 9 more". */
 function rowList(rows: number[]): string {
   const rest = rows.length - LISTED_ROWS;
-  if (rest > 0) return `${rows.slice(0, LISTED_ROWS).join(', ')} and ${rest} more`;
+  if (rest > 0) return `${rows.slice(0, LISTED_ROWS).join(', ')} and ${groupedCount(rest)} more`;
   const last = rows.at(-1);
   return rows.length > 1 ? `${rows.slice(0, -1).join(', ')} and ${last}` : String(last);
 }
 
 /** "1 row has" or "N rows have", with the noun for the row list after it. */
 function rowsHave(rows: readonly number[]): [count: string, noun: string] {
-  return rows.length === 1 ? ['1 row has', 'row'] : [`${rows.length} rows have`, 'rows'];
+  return rows.length === 1
+    ? ['1 row has', 'row']
+    : [`${groupedCount(rows.length)} rows have`, 'rows'];
 }
 
 /** Why a table makes no symbol map; `symbolMapBehavior.fits` and `no-coordinates` both say it. */
@@ -143,7 +145,7 @@ export const coordinatesSwapped: Check = (context) => {
   );
   if (!isMost(swapped.length, pairs.length)) return undefined;
   const { latitude, longitude } = coordinates;
-  const past = `${swapped.length} of ${counted(pairs.length, 'row')} ${swapped.length === 1 ? 'has' : 'have'}`;
+  const past = `${groupedCount(swapped.length)} of ${counted(pairs.length, 'row')} ${swapped.length === 1 ? 'has' : 'have'}`;
   return {
     code: 'coordinates-swapped',
     severity: 'blocks',

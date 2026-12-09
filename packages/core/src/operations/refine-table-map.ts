@@ -11,6 +11,7 @@ import { fieldChannel, visibleFields } from '../composition';
 import { carryColorScale, recolorColorScale } from '../geography/color-scale';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { type StudioProject, updateSpec } from '../project';
+import { paletteName } from '../refine/palettes';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOptional, readString } from './define';
 import { notAMap } from './map-input';
@@ -165,7 +166,9 @@ export const refineTableMapOperations = [
     callInput: callInput<{ scheme?: string | undefined }>(),
     parse: readMapPalette,
     label: (scheme) =>
-      scheme === undefined ? 'Use the automatic map palette' : `Set the map palette to ${scheme}`,
+      scheme === undefined
+        ? 'Use the automatic map palette'
+        : `Set the map palette to ${paletteName(scheme)}`,
     edit: inPalette,
   }),
   mapOperation({

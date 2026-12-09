@@ -58,6 +58,14 @@ function splitRange(scale: ReturnType<typeof scaleOf>) {
   return { rest, range };
 }
 
+/** `project`'s map with `scale` as its color scale, everything else as it was. */
+function withScale(project: StudioProject, scale: Record<string, unknown>): GeoMapSpec {
+  const map = mapOf(project.spec) as GeoMapSpec;
+  const color = map.encoding.color;
+  if (!color) throw new Error('Expected a color channel.');
+  return { ...map, encoding: { ...map.encoding, color: { ...color, scale } } };
+}
+
 function rejectedAs(result: OperationResult, reason: 'refused' | 'input') {
   expect(result).toMatchObject({ ok: false, reason });
 }
@@ -111,7 +119,10 @@ describe('map.setGeography', () => {
       { Company: 'Initech', Country: 'Atlantis', Rate: 1.5, 'Region id': null },
       { Company: 'Umbrella', Country: 'Japan', Rate: 2.2, 'Region id': '392' },
     ]);
-    expect(mapOf(result.project.spec)?.encoding).toEqual(mapOf(before.spec)?.encoding);
+    // The scale keeps its kind and palette; its ends follow the countries the map now colors.
+    expect(mapOf(result.project.spec)?.encoding).toEqual(
+      withScale(before, { type: 'quantize', scheme: 'green', domain: [2.2, 4.2] }).encoding,
+    );
     expect(result.project.geography).toEqual(geography);
     // The US projection belongs to the old set and does not survive the move.
     expect(mapOf(result.project.spec)?.geo.projection).toBe('equalEarth');
@@ -193,8 +204,9 @@ describe('map.setMatchColumns', () => {
           source: { kind: 'bundled', id: 'us-states' },
           match: { columns: ['Rate'] },
         },
+        // With no state matched no row is colored, so the scale has no ends of its own.
         spec: {
-          ...before.spec,
+          ...withScale(before, {}),
           data: STATE_ROWS.map((row) => ({ ...row, 'Region id': null })),
         },
       },
@@ -258,8 +270,9 @@ describe('map.assignRegion', () => {
           source: { kind: 'bundled', id: 'us-states' },
           match: { columns: ['State'], assign: { 'Washington DC': '11' } },
         },
+        // Washington DC's 5.5 now takes part in the scale; Puerto Rico's 6.1 still does not.
         spec: {
-          ...before.spec,
+          ...withScale(before, { domain: [2.9, 5.5] }),
           data: STATE_ROWS.map((row, position) => ({
             ...row,
             'Region id': ['01', '06', '13', '48', '11', null][position],
@@ -470,13 +483,15 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
     return { ...map, encoding: { ...map.encoding, color } };
   }
 
+  // Washington DC and Puerto Rico match no state, so their Households (50 and 60) and Rates (5.5
+  // and 6.1) take no part: the scales below run over Households 10 to 40 and Rate 2.9 to 5.4.
   it('keeps a continuous scale and its palette', () => {
     const before = scaled({ mode: 'continuous' });
     expect(measured(before, 'Households').spec).toEqual(
       withColor(before, {
         field: 'Households',
         type: 'quantitative',
-        scale: { scheme: 'blue', type: 'linear' },
+        scale: { scheme: 'blue', type: 'linear', domain: [10, 40] },
       }),
     );
   });
@@ -488,7 +503,7 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
       withColor(before, {
         field: 'Households',
         type: 'quantitative',
-        scale: { scheme: 'blue', type: 'threshold', domain: [22.5, 35, 47.5], range },
+        scale: { scheme: 'blue', type: 'threshold', domain: [17.5, 25, 32.5], range },
       }),
     );
   });
@@ -503,7 +518,7 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
       withColor(before, {
         field: 'Households',
         type: 'quantitative',
-        scale: { scheme: 'redBlue', type: 'quantile', range },
+        scale: { scheme: 'redBlue', type: 'threshold', domain: [20, 30], range },
       }),
     );
   });
@@ -515,7 +530,7 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
       withColor(before, {
         field: 'Households',
         type: 'quantitative',
-        scale: { scheme: 'blue', type: 'quantile', range },
+        scale: { scheme: 'blue', type: 'threshold', domain: [17.5, 25, 32.5], range },
       }),
     );
   });
@@ -526,7 +541,11 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
     expect(text.spec).toEqual(withColor(before, { field: 'Trend', type: 'nominal' }));
 
     expect(measured(text, 'Rate').spec).toEqual(
-      withColor(before, { field: 'Rate', type: 'quantitative', scale: { type: 'linear' } }),
+      withColor(before, {
+        field: 'Rate',
+        type: 'quantitative',
+        scale: { type: 'linear', domain: [2.9, 5.4] },
+      }),
     );
   });
 
@@ -554,7 +573,12 @@ describe('map.setColorScale', () => {
 
     expect(result.label).toBe('Color the map in 5 steps with equal counts');
     const { rest, range } = splitRange(scaleOf(result.project));
-    expect(rest).toEqual({ type: 'quantile', scheme: 'blue' });
+    // Cut by core from the four states' rates, since two rows with no state hold rates too.
+    expect(rest).toEqual({
+      type: 'threshold',
+      scheme: 'blue',
+      domain: [3.26, 3.64, 4.06, 4.68],
+    });
     expect(range).toHaveLength(5);
     expect(result.project.spec.data).toEqual(before.spec.data);
   });
@@ -568,8 +592,8 @@ describe('map.setColorScale', () => {
 
     expect(result.label).toBe('Color the map in 4 steps with equal ranges');
     const { rest, range } = splitRange(scaleOf(result.project));
-    // Rate runs from 2.9 to 6.1 over the rows the map draws, so each range is 0.8 wide.
-    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.7, 4.5, 5.3] });
+    // Rate runs from 2.9 to 5.4 over the states the map colors, so each range is 0.625 wide.
+    expect(rest).toEqual({ type: 'threshold', scheme: 'blue', domain: [3.525, 4.15, 4.775] });
     expect(range).toHaveLength(4);
   });
 
@@ -608,7 +632,7 @@ describe('map.setColorScale', () => {
     expect(splitRange(scaleOf(equal.project)).rest).toEqual({
       type: 'threshold',
       scheme: 'blue',
-      domain: [3.96666666667, 5.03333333333],
+      domain: [3.73333333333, 4.56666666667],
     });
     expect(readColorScale(mapOf(equal.project.spec) as GeoMapSpec)).toEqual({
       mode: 'stepped',
@@ -626,7 +650,7 @@ describe('map.setColorScale', () => {
 
     const result = applied(stepped.project, 'map.setColorScale', { mode: 'continuous' });
 
-    expect(scaleOf(result.project)).toEqual({ type: 'linear', scheme: 'blue' });
+    expect(scaleOf(result.project)).toEqual({ type: 'linear', scheme: 'blue', domain: [2.9, 5.4] });
     expect(readColorScale(mapOf(result.project.spec) as GeoMapSpec)).toEqual({
       mode: 'continuous',
     });
@@ -636,10 +660,19 @@ describe('map.setColorScale', () => {
     const before = choroplethProject({ scale: { scheme: 'redBlue' } });
 
     const centered = applied(before, 'map.setColorScale', { mode: 'continuous', midpoint: 4 });
-    expect(scaleOf(centered.project)).toEqual({ type: 'linear', scheme: 'redBlue', domainMid: 4 });
+    expect(scaleOf(centered.project)).toEqual({
+      type: 'linear',
+      scheme: 'redBlue',
+      domain: [2.9, 5.4],
+      domainMid: 4,
+    });
 
     const cleared = applied(centered.project, 'map.setColorScale', { mode: 'continuous' });
-    expect(scaleOf(cleared.project)).toEqual({ type: 'linear', scheme: 'redBlue' });
+    expect(scaleOf(cleared.project)).toEqual({
+      type: 'linear',
+      scheme: 'redBlue',
+      domain: [2.9, 5.4],
+    });
   });
 
   it('refuses a measure that is text with the sentence that asks for a numeric one', () => {

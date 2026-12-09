@@ -9,7 +9,7 @@ import { matchRegions } from '../geography/match';
 import { isSymbolMap, regionKeyMatch } from '../geography/predicates';
 import { regionsLeftOutOnPurpose } from '../geography/projection-gaps';
 import { type GeographyRef, REGION_KEY_FIELD } from '../geography/types';
-import { cut } from '../geography/wording';
+import { cut, groupedCount } from '../geography/wording';
 
 /** A compile warning as OpenChart reports it. */
 export interface MapWarning {
@@ -58,7 +58,7 @@ const PLACE_TEXT_LIMIT = 40;
 function firstFew(places: readonly string[]): string {
   const shown = places.slice(0, NAMED_PLACES).map((place) => cut(place, PLACE_TEXT_LIMIT));
   const rest = places.length - shown.length;
-  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
+  return rest > 0 ? `${shown.join(', ')} and ${groupedCount(rest)} more` : shown.join(', ');
 }
 
 /**
@@ -75,7 +75,9 @@ function unplacedSymbols(map: GeoMapSpec, geography: GeographyRef | undefined): 
     .filter((place) => place.trim() !== '');
   if (places.length === 0) return [];
   const [count, verb] =
-    places.length === 1 ? ['1 place matches', 'is'] : [`${places.length} places match`, 'are'];
+    places.length === 1
+      ? ['1 place matches', 'is']
+      : [`${groupedCount(places.length)} places match`, 'are'];
   return [
     {
       code: 'UNMATCHED_SYMBOL_PLACES',

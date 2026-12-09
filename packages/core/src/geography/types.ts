@@ -98,10 +98,11 @@ export interface FeatureIndex {
    */
   lookup(place: string, parent?: string): readonly string[];
   /**
-   * Every feature with its name and aliases as `lookup` compares them, in topology order. With
-   * `parent`, only the features `lookup` would accept under that parent.
+   * Every feature with its name and aliases as `lookup` compares them, in topology order: `name`
+   * is its own name (`''` when it has none) and `names` that name with every alias. With `parent`,
+   * only the features `lookup` would accept under that parent.
    */
-  named(parent?: string): readonly { id: string; names: readonly string[] }[];
+  named(parent?: string): readonly { id: string; name: string; names: readonly string[] }[];
   /** The codes `lookup` finds feature `id` by, as written ("53", "WA"); empty for an unknown id. */
   codes(id: string): readonly string[];
 }
@@ -111,10 +112,11 @@ export interface MatchReport {
   regions: number;
   matched: { place: string; featureId: string; rows: number }[];
   /**
-   * Places no region matched. `near` lists up to two regions whose name is a likely typo or
-   * variant of the place, closest first; it is left out when there are none.
+   * Places no region matched. Only `withNearMatches` adds `near`: up to two regions whose name is
+   * a likely typo or variant of the place, best first, left out when there are none. `taken` lists
+   * those of them another row already matched, left out when there are none.
    */
-  unmatched: { place: string; rows: number; near?: string[] }[];
+  unmatched: { place: string; rows: number; near?: string[]; taken?: string[] }[];
   ambiguous: { place: string; candidates: string[] }[];
   duplicates: { featureId: string; name: string; rows: number }[];
   ignored: string[];

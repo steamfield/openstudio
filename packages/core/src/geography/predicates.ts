@@ -22,8 +22,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** True when the map's points stand at the centers of the regions their rows matched. */
-function pointsOnRegions(map: GeoMapSpec): boolean {
+export function pointsOnRegions(map: GeoMapSpec): boolean {
   return map.points?.feature?.field === REGION_KEY_FIELD;
+}
+
+/** True when a prepared row's place matched a region, so it has a `Region id` to draw at. */
+export function hasRegion(row: DataRow): boolean {
+  return typeof row[REGION_KEY_FIELD] === 'string';
 }
 
 /**
@@ -71,10 +76,20 @@ function sameRow(a: DataRow, b: DataRow | undefined): boolean {
   );
 }
 
+/** True when `pointRows` and `rows` hold the same rows in the same order, `Region id` aside. */
+function sameRows(pointRows: readonly DataRow[], rows: readonly DataRow[]): boolean {
+  return (
+    pointRows.length === rows.length &&
+    pointRows.every((row, position) => sameRow(row, rows[position]))
+  );
+}
+
 /**
  * True when a symbol map's points draw the map's own rows, so preparing writes the same rows to
  * both and saving writes them once: every point row equals the map row at its position,
- * `Region id` aside. An empty points layer beside map rows is the saved form of shared rows only
+ * `Region id` aside, or every map row that matched a region (prepare leaves the others off points
+ * on regions, which have nowhere to stand them and must not size or color the rest).
+ * An empty points layer beside map rows is the saved form of shared rows only
  * when the project names a `geography`: only OpenStudio's map builds write one, and it survives
  * saving and parsing, while the spec cannot carry a marker OpenChart would accept and `chartType`
  * is derived from the spec on every read. A hand-written map whose points layer is empty on
@@ -87,10 +102,8 @@ export function pointsShareMapRows(spec: SupportedSpec, geography?: GeographyRef
   const pointRows = map.points.data;
   if (pointRows === data) return true;
   if (pointRows.length === 0) return data.length === 0 || geography !== undefined;
-  return (
-    pointRows.length === data.length &&
-    pointRows.every((row, position) => sameRow(row, data[position]))
-  );
+  // Matched rows alone also while an edit has just moved the points off regions, before prepare.
+  return sameRows(pointRows, data) || sameRows(pointRows, data.filter(hasRegion));
 }
 
 /**

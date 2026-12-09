@@ -19,7 +19,7 @@ import {
   type GeographyRef,
   type LoadedGeography,
 } from '../geography/types';
-import { cut } from '../geography/wording';
+import { cut, groupedCount } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
@@ -193,7 +193,7 @@ function regionName(project: StudioProject, featureId: string): string {
 
 function placesLabel(places: string[], ignored: boolean): string {
   const [only] = places;
-  const named = places.length === 1 ? `“${only}”` : `${places.length} places`;
+  const named = places.length === 1 ? `“${only}”` : `${groupedCount(places.length)} places`;
   return ignored ? `Leave ${named} off the map` : `Put ${named} back on the map`;
 }
 

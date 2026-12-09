@@ -1,27 +1,16 @@
 /**
- * Equal-range class breaks for a map's color measure, computed in core so a map split into N
- * equal ranges draws exactly N classes. OpenChart's `quantize` rounds its breaks to nice numbers
- * and can draw fewer classes than asked (4 asked over 1.8 to 5.4 draws 3), so an equal-range
- * scale is written as a `threshold` scale over these breaks instead. Pure.
+ * Class breaks core computes for a map's color measure: equal ranges, and equal counts when some
+ * row the map does not color holds a value (see `scale-rows.ts`). OpenChart's `quantize` rounds its
+ * breaks to nice numbers and can draw fewer classes than asked (4 asked over 1.8 to 5.4 draws 3),
+ * so an equal-range scale is written as a `threshold` scale over these breaks instead. Pure.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 
 /** A break within this share of the values' span of the computed one counts as the same break. */
 const BREAK_TOLERANCE = 1e-6;
 
 /** `value` without floating point noise, so 3.2400000000000002 reads 3.24. */
-function tidy(value: number): number {
+export function tidyNumber(value: number): number {
   return Number(value.toPrecision(12));
-}
-
-/** The finite values of `map`'s color measure over the rows the map draws (`map.data`). */
-export function measureValues(map: GeoMapSpec): number[] {
-  const field = map.encoding.color?.field;
-  if (field === undefined || !Array.isArray(map.data)) return [];
-  return map.data.flatMap((row) => {
-    const value = row[field];
-    return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
-  });
 }
 
 /**
@@ -35,20 +24,48 @@ export function equalRangeBreaks(values: readonly number[], classes: number): nu
   const span = Math.max(...values) - lowest;
   if (!(span > 0)) return [];
   return Array.from({ length: classes - 1 }, (_, index) =>
-    tidy(lowest + (span * (index + 1)) / classes),
+    tidyNumber(lowest + (span * (index + 1)) / classes),
   );
 }
 
 /**
- * Whether `breaks` are the equal-range breaks of `values` for their class count, each within a
- * millionth of the values' span. False once the values change, so a map whose rows changed after
- * its ranges were set reads as the custom breaks it now draws.
+ * The `classes - 1` breaks that put the same number of `values` in each class, ascending, as
+ * OpenChart's `quantile` scale cuts them (d3's quantiles, linear between ranks). Empty when there
+ * are fewer than two values or they are all the same.
  */
-export function areEqualRangeBreaks(values: readonly number[], breaks: readonly number[]): boolean {
-  const expected = equalRangeBreaks(values, breaks.length + 1);
+export function equalCountBreaks(values: readonly number[], classes: number): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const first = sorted[0];
+  const last = sorted.at(-1);
+  if (first === undefined || last === undefined || !(last > first)) return [];
+  return Array.from({ length: classes - 1 }, (_, index) => {
+    const rank = ((sorted.length - 1) * (index + 1)) / classes;
+    const below = Math.floor(rank);
+    const lower = sorted[below] as number;
+    const upper = sorted[Math.min(below + 1, sorted.length - 1)] as number;
+    return tidyNumber(lower + (upper - lower) * (rank - below));
+  });
+}
+
+/** True when `breaks` equal `expected` one for one, each within a millionth of the values' span. */
+function sameBreaks(values: readonly number[], breaks: readonly number[], expected: number[]) {
   if (expected.length === 0 || expected.length !== breaks.length) return false;
   const span = Math.max(...values) - Math.min(...values);
   return breaks.every(
     (value, index) => Math.abs(value - (expected[index] as number)) <= span * BREAK_TOLERANCE,
   );
+}
+
+/**
+ * Whether `breaks` are the equal-range breaks of `values` for their class count. False once the
+ * values change, so a map whose rows changed after its ranges were set reads as the custom breaks
+ * it now draws.
+ */
+export function areEqualRangeBreaks(values: readonly number[], breaks: readonly number[]): boolean {
+  return sameBreaks(values, breaks, equalRangeBreaks(values, breaks.length + 1));
+}
+
+/** Whether `breaks` are the equal-count breaks of `values` for their class count. */
+export function areEqualCountBreaks(values: readonly number[], breaks: readonly number[]): boolean {
+  return sameBreaks(values, breaks, equalCountBreaks(values, breaks.length + 1));
 }
