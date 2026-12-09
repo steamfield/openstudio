@@ -180,6 +180,11 @@ test.describe('phone landing demos', () => {
 
     const data = page.getByRole('region', { name: landingCopy.headings.data });
     await scrollChartTo(data, 0);
+    // The server's tabs are attached before this client:visible island hydrates.
+    await expect(data.locator('astro-island[component-export="DataDemo"]')).not.toHaveAttribute(
+      'ssr',
+      '',
+    );
     await data.getByRole('tab', { name: 'Search public data' }).click();
     await expect(data.getByRole('tab', { name: 'Search public data' })).toHaveAttribute(
       'aria-selected',
