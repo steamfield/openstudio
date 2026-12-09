@@ -61,13 +61,21 @@ export function sizeColumn(columns: readonly SymbolColumn[], taken: readonly str
 
 /**
  * The column the map's rows are keyed on. OpenChart refuses a map whose rows have no key, though
- * a symbol map colors no regions, so the rows' own key serves (the table's or chart's, or the
- * map's current one); without one, the column that places the points.
+ * a symbol map colors no regions, so the rows' own identity serves (the table's or chart's key,
+ * the map's current one, or an identity column); symbols on regions with none key on `Region id`.
+ * A column that places the points is never the key: two places can share a latitude.
+ * @throws {Error} When symbols placed by coordinates have rows with no identity, which
+ * `chartType.choose` and `map.setSymbols` rule out by giving the rows one first.
  */
-function rowKey(spec: SupportedSpec, placedBy: string): EncodingChannel {
-  const keys = [rowKeyOf(spec), mapOf(spec)?.encoding.key?.field];
+function rowKey(spec: SupportedSpec, onRegions: boolean): EncodingChannel {
+  const identity = Object.keys(spec.fields ?? {}).find(
+    (field) => spec.fields?.[field]?.role === 'identity',
+  );
+  const keys = [rowKeyOf(spec), mapOf(spec)?.encoding.key?.field, identity];
   const own = keys.find((field) => field !== undefined && field !== REGION_KEY_FIELD);
-  return { field: own ?? placedBy, type: 'nominal' };
+  if (own === undefined && !onRegions)
+    throw new Error('Symbols placed by coordinates need rows with an identity to key them on.');
+  return { field: own ?? REGION_KEY_FIELD, type: 'nominal' };
 }
 
 /** Headers that name places, whole and in any case; a column under one can label symbols. */
@@ -116,6 +124,7 @@ function nameKey(
  * `points` placed by `coordinates`, or on matched regions when it is undefined, with the map's
  * row key to suit, taken from `keyedLike` (the map itself, or the chart a build replaces): the
  * channels that place points are set and the other placement's are removed.
+ * @throws {Error} When placing by coordinates rows that have no identity (see `rowKey`).
  */
 export function placedSymbols(
   spec: GeoMapSpec,
@@ -130,7 +139,7 @@ export function placedSymbols(
         latitude: { field: coordinates.latitude, type: 'quantitative' as const },
       }
     : { feature: { field: REGION_KEY_FIELD, type: 'nominal' as const } };
-  const key = rowKey(keyedLike, coordinates?.latitude ?? REGION_KEY_FIELD);
+  const key = rowKey(keyedLike, coordinates === undefined);
   return { encoding: { ...spec.encoding, key }, points: { ...rest, ...placement } };
 }
 

@@ -22,6 +22,7 @@ import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
 import { noSuchColumn, notASymbolMap, notLoaded } from './map-input';
 import { readSymbolsInput, type SetSymbolsInput } from './map-symbols-input';
+import { withRowIdentity } from './row-identity';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const NO_PLACE_COLUMN =
@@ -129,7 +130,11 @@ function placed(
   }
   const coordinates = numericCoordinates(symbolColumns(map));
   if (!coordinates) throw new OperationRefusedError(coordinatesRefusal(symbolColumns(map)));
-  return { ...project, spec: { ...map, ...placedSymbols(map, points, coordinates) } };
+  // Off regions the rows lose `Region id` as their key, so they need an identity of their own.
+  const keyed = withRowIdentity(project, context);
+  const symbols = requireSymbols(keyed);
+  const spec = { ...symbols.map, ...placedSymbols(symbols.map, symbols.points, coordinates) };
+  return { ...keyed, spec };
 }
 
 /**

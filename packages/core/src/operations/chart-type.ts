@@ -101,7 +101,9 @@ function choose(
     : { ...request, geography: undefined };
   if (asked.assignment === undefined && alreadyChosen(project, asked)) return project;
   if (isMap)
-    return buildMap(project, context, asked.geography, (named) => build(named, def, context));
+    return buildMap(project, request.type, context, asked.geography, (named) =>
+      build(named, def, context),
+    );
   return build(withoutMatchedRegions(project), def, context, asked.assignment);
 }
 

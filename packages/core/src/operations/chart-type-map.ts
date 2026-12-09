@@ -19,6 +19,7 @@ import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { columnInputSpec } from './columns';
 import { notLoaded } from './map-input';
+import { withRowIdentity } from './row-identity';
 import { type OperationContext, OperationRefusedError } from './types';
 
 /** The gallery types drawn on a geography, which `chartType.choose` builds from a loaded set. */
@@ -91,15 +92,17 @@ function onKeptRegions(previous: StudioProject, built: StudioProject): StudioPro
 }
 
 /**
- * The map type that `buildType` builds, on the named geography or the one the project already
- * names, with the match recorded on the project (see `matchFor`) and the rows keyed to regions
- * when it places anything on them. `choose` never gets here for a map type on the geography it
- * already names, so the author's match is never reset.
+ * The map type `type` that `buildType` builds, on the named geography or the one the project
+ * already names, with the match recorded on the project (see `matchFor`) and the rows keyed to
+ * regions when it places anything on them. A symbol map's rows get an identity when they have
+ * none. `choose` never gets here for a map type on the geography it already names, so the
+ * author's match is never reset.
  * @throws {OperationRefusedError} When no geography is named, the operation context has not
  * loaded it, the table has no rows, or the columns cannot make a map.
  */
 export function buildMap(
   project: StudioProject,
+  type: ChartTypeId,
   context: OperationContext,
   geography: BundledGeographyId | undefined,
   buildType: (named: StudioProject) => StudioProject,
@@ -109,7 +112,9 @@ export function buildMap(
   const loaded = context.geography?.(id);
   if (!loaded) throw new OperationRefusedError(notLoaded(id));
   const source = { kind: 'bundled', id } as const;
-  const named = { ...withoutMatchedRegions(project), geography: { source } };
+  const unmatched = { ...withoutMatchedRegions(project), geography: { source } };
+  // A symbol map keys its rows on their identity, never on a column that places them.
+  const named = type === 'symbolMap' ? withRowIdentity(unmatched, context) : unmatched;
   // A table's columns are read from its rows, so with none `fits` would wrongly say it lacks columns.
   if (columnInputSpec(named).data.length === 0) throw new OperationRefusedError(NO_ROWS);
   const built = onKeptRegions(project, buildType(named));

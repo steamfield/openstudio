@@ -1,0 +1,35 @@
+/**
+ * The regions of a bundled set that its own projection leaves out on purpose: albersUsa draws
+ * the 50 states and DC and nothing else, so the US territories in the US sets never project.
+ * Kept in core beside the set names, since core cannot import the catalog in
+ * `packages/geography`, and the render report must tell these apart from regions that fail to
+ * project for some other reason. Pure.
+ */
+import { featureIndex } from './feature-index';
+import type { BundledGeographyId, GeographyRef, LoadedGeography } from './types';
+
+/** State FIPS codes of the territories albersUsa leaves out: AS, GU, MP, PR and VI. */
+const US_TERRITORY_CODES = ['60', '66', '69', '72', '78'] as const;
+
+/**
+ * For each bundled set whose projection leaves regions out, the code each such region's id
+ * starts with: a territory's state code, which its counties' 5-digit codes start with too.
+ */
+const LEFT_OUT_BY_PROJECTION: Partial<Record<BundledGeographyId, readonly string[]>> = {
+  'us-states': US_TERRITORY_CODES,
+  'us-counties': US_TERRITORY_CODES,
+};
+
+/**
+ * The regions in `geo` that the set `geography` names leaves out of its projection on purpose,
+ * with their ids and names; empty for an uploaded set or a set whose projection draws every region.
+ */
+export function regionsLeftOutOnPurpose(
+  geography: GeographyRef | undefined,
+  geo: LoadedGeography['geo'],
+): readonly { id: string; name: string }[] {
+  const source = geography?.source;
+  const codes = source?.kind === 'bundled' ? LEFT_OUT_BY_PROJECTION[source.id] : undefined;
+  if (!codes) return [];
+  return featureIndex(geo).features.filter(({ id }) => codes.some((code) => id.startsWith(code)));
+}
