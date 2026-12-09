@@ -252,13 +252,13 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
     { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
     { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
-    { section: 'readers', operations: ['map.setZoom'] },
+    { section: 'readers', operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'] },
   ],
   symbolMap: [
     { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
     { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
     { section: 'symbols', operations: ['map.setSymbols'] },
-    { section: 'readers', operations: ['map.setZoom'] },
+    { section: 'readers', operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'] },
   ],
 };
 

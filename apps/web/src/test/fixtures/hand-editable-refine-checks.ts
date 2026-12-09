@@ -47,6 +47,16 @@ export const refineChecks: Partial<Record<OperationName, Check[]>> = {
   'map.setGeography': [{ role: 'text', name: 'Source: US Census Bureau cartographic boundaries, via us-atlas', value: '' }],
   'map.setMatchColumns': [{ role: 'button', name: 'State Places', value: 'State' }],
   'map.assignRegion': [{ role: 'text', name: 'All 3 places matched.', value: '' }],
+  'map.setSymbols': [
+    {
+      role: 'radio',
+      name: 'Region centers',
+      scope: { role: 'radiogroup', name: 'Place symbols at' },
+      value: true,
+    },
+  ],
+  'map.setTooltip': [{ role: 'button', name: 'State, Rate Tooltip', value: 'State, Rate' }],
+  'map.setKeys': [{ role: 'switch', name: 'Legend', value: false }],
   'map.ignorePlace': [{ role: 'button', name: 'Left off the map (1)', value: '' }],
   'axis.setTitle': [{ role: 'textbox', name: 'Y axis title', value: 'Revenue ($)' }],
   'axis.setShown': [
