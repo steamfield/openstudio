@@ -4,13 +4,13 @@
  * left off the map do not ship; rows whose place only matched nothing do. `Region id` never
  * ships in the CSV. Each case is a table pasted and made a map the way the editor does it.
  */
-import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { describe, expect, it } from 'vitest';
 import { US_COUNTIES } from '../../test/fixtures/map-geographies';
 import {
   applied,
   CHOOSE_SYMBOLS_ON_STATES,
   CITY_VISITS,
+  csvText,
   pastedTable,
   run,
   STATE_VISITS,
@@ -19,7 +19,7 @@ import {
 import { embedDocument } from '../embed-document';
 import { publishedSentence, shippedData } from '../shipped-data';
 
-const csvOf = (project: Parameters<typeof shippedData>[0]) => exportCSV(shippedData(project).rows);
+const csvOf = (project: Parameters<typeof shippedData>[0]) => csvText(shippedData(project).rows);
 
 describe('a choropleth', () => {
   const pasted = pastedTable([

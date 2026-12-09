@@ -58,6 +58,11 @@ export function pastedTable(data: DataRow[]): StudioProject {
   return newChartFromText(csvFormat(data));
 }
 
+/** `rows` written as CSV, as the published data download writes them. */
+export function csvText(rows: DataRow[]): string {
+  return csvFormat(rows);
+}
+
 /** The symbol map `chartType.choose` makes of `table` on the US states. */
 export function symbolMapOf(table: StudioProject): StudioProject {
   return applied(run(table, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES)).project;
