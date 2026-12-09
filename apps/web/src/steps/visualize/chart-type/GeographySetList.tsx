@@ -5,6 +5,7 @@
  * coordinates the count is how many rows fall inside the set.
  */
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX } from 'react';
 import { ListBox, ListBoxItem } from 'react-aria-components';
 import { classes, Icon, Working } from '../../../ui';
@@ -44,11 +45,12 @@ const ROW_CLASSES =
   'data-hovered:bg-panel data-hovered:text-ink data-selected:bg-panel data-selected:text-ink ' +
   'data-focus-visible:focus-ring-inset';
 
-/** A set's count as its row shows it: "3 of 5 match", or "All 30 rows inside". */
+/** A set's count as its row shows it, digits grouped: "3,231 of 3,231 match", or "All 30 rows inside". */
 function countLine(counted: number, rows: number, counting: 'matched' | 'inside'): string {
-  if (counting === 'matched') return counted === 0 ? 'None match' : `${counted} of ${rows} match`;
+  const [part, whole] = [groupedCount(counted), groupedCount(rows)];
+  if (counting === 'matched') return counted === 0 ? 'None match' : `${part} of ${whole} match`;
   if (counted === 0) return 'No rows inside';
-  return counted === rows ? `All ${rows} rows inside` : `${counted} of ${rows} rows inside`;
+  return counted === rows ? `All ${whole} rows inside` : `${part} of ${whole} rows inside`;
 }
 
 /** The bundled sets as a single-choice list named "Geographies", narrowed by the search text. */
