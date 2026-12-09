@@ -207,6 +207,73 @@ describe('map operation labels', () => {
     ]);
   });
 
+  it('names a moved midpoint as centering, and a new scale with its midpoint', () => {
+    const diverging = choroplethProject({ scale: { scheme: 'redBlue' } });
+    const continuous = applied(diverging, 'map.setColorScale', { mode: 'continuous' }).project;
+    const quantile = applied(diverging, 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 5,
+    }).project;
+    const centered = applied(continuous, 'map.setColorScale', {
+      mode: 'continuous',
+      midpoint: 4,
+    }).project;
+    expect([
+      applied(continuous, 'map.setColorScale', { mode: 'continuous', midpoint: 4 }).label,
+      applied(centered, 'map.setColorScale', { mode: 'continuous', midpoint: 4.5 }).label,
+      applied(centered, 'map.setColorScale', { mode: 'continuous' }).label,
+      applied(quantile, 'map.setColorScale', {
+        mode: 'stepped',
+        method: 'quantile',
+        classes: 5,
+        midpoint: 1250,
+      }).label,
+      applied(quantile, 'map.setColorScale', { mode: 'continuous', midpoint: 4 }).label,
+      applied(quantile, 'map.setColorScale', {
+        mode: 'stepped',
+        method: 'quantile',
+        classes: 4,
+        midpoint: 4,
+      }).label,
+    ]).toEqual([
+      'Center the map colors on 4',
+      'Center the map colors on 4.5',
+      'Stop centering the map colors',
+      'Center the map colors on 1,250',
+      'Color the map on a continuous scale centered on 4',
+      'Color the map in 4 steps with equal counts centered on 4',
+    ]);
+  });
+
+  it('names edited custom breaks, listing four and counting the rest', () => {
+    const custom = applied(project, 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'custom',
+      breaks: [3, 4, 5],
+    }).project;
+    expect(
+      [
+        [3, 4.5, 5],
+        [3, 4],
+        [2500, 3000, 3500, 4000, 4500, 5000],
+      ].map(
+        (breaks) =>
+          applied(custom, 'map.setColorScale', { mode: 'stepped', method: 'custom', breaks }).label,
+      ),
+    ).toEqual([
+      'Set the map breaks to 3, 4.5 and 5',
+      'Set the map breaks to 3 and 4',
+      'Set the map breaks to 2,500, 3,000, 3,500, 4,000 and 2 more',
+    ]);
+  });
+
+  it('names a palette by the name the palette menu shows', () => {
+    expect(applied(project, 'map.setPalette', { scheme: 'redBlue' }).label).toBe(
+      'Set the map palette to Red to blue',
+    );
+  });
+
   it('names places put back on the map, one by name and several by count', () => {
     const ignored = applied(project, 'map.ignorePlace', {
       places: ['Texas', 'Georgia'],
@@ -257,7 +324,7 @@ describe('map operations found while building', () => {
       refused("The blue palette has no midpoint, and this map's is 4. Clear the midpoint first."),
     );
     expect(applied(centered.project, 'map.setPalette', { scheme: 'brownTeal' }).label).toBe(
-      'Set the map palette to brownTeal',
+      'Set the map palette to Brown to teal',
     );
   });
 

@@ -4,73 +4,24 @@ import { US_COUNTIES } from '../../test/fixtures/map-geographies';
 import { editDistance } from './edit-distance';
 import { featureIndex } from './feature-index';
 import { matchRegions } from './match';
+import { withNearMatches } from './near-matches';
+import type { FeatureIndex, GeographyMatch } from './types';
 
-const STATE_NAMES = [
-  'Alabama',
-  'Alaska',
-  'Arizona',
-  'Arkansas',
-  'California',
-  'Colorado',
-  'Connecticut',
-  'Delaware',
-  'District of Columbia',
-  'Florida',
-  'Georgia',
-  'Hawaii',
-  'Idaho',
-  'Illinois',
-  'Indiana',
-  'Iowa',
-  'Kansas',
-  'Kentucky',
-  'Louisiana',
-  'Maine',
-  'Maryland',
-  'Massachusetts',
-  'Michigan',
-  'Minnesota',
-  'Mississippi',
-  'Missouri',
-  'Montana',
-  'Nebraska',
-  'Nevada',
-  'New Hampshire',
-  'New Jersey',
-  'New Mexico',
-  'New York',
-  'North Carolina',
-  'North Dakota',
-  'Ohio',
-  'Oklahoma',
-  'Oregon',
-  'Pennsylvania',
-  'Rhode Island',
-  'South Carolina',
-  'South Dakota',
-  'Tennessee',
-  'Texas',
-  'Utah',
-  'Vermont',
-  'Virginia',
-  'Washington',
-  'West Virginia',
-  'Wisconsin',
-  'Wyoming',
-];
+/** A region as its bundled names table writes it. */
+type Row = [id: string, name: string, aliases?: string[]];
 
-/** The 50 states and DC as a topology with the enriched names the matcher reads; ids are 1 up. */
-function statesGeo(): GeoMapSpec['geo'] {
-  return {
+/** A topology over `rows` with the enriched names the matcher reads; every shape is one square. */
+function setOf(objectKey: string, rows: Row[]): FeatureIndex {
+  const geo: GeoMapSpec['geo'] = {
     features: {
       type: 'Topology',
       objects: {
-        states: {
+        [objectKey]: {
           type: 'GeometryCollection',
-          geometries: STATE_NAMES.map((name, i) => ({
+          geometries: rows.map(([id, name, aliases = []]) => ({
             type: 'Polygon',
-            id: String(i + 1),
-            properties: { name, codes: [String(i + 1)], aliases: [] },
+            id,
+            properties: { name, codes: [id], aliases },
             arcs: [[0]],
           })),
         },
@@ -84,87 +35,249 @@ function statesGeo(): GeoMapSpec['geo'] {
         ],
       ],
     },
-    objectKey: 'states',
+    objectKey,
     idField: 'id',
   };
+  return featureIndex(geo);
 }
 
-const states = featureIndex(statesGeo());
-const idOf = (name: string) => String(STATE_NAMES.indexOf(name) + 1);
+/** The 50 states and DC, with the short aliases `names/us.ts` gives them. */
+const STATES: Row[] = [
+  ['01', 'Alabama', ['Ala.']],
+  ['02', 'Alaska'],
+  ['04', 'Arizona', ['Ariz.']],
+  ['05', 'Arkansas', ['Ark.']],
+  ['06', 'California', ['Calif.']],
+  ['08', 'Colorado', ['Colo.']],
+  ['09', 'Connecticut', ['Conn.']],
+  ['10', 'Delaware', ['Del.']],
+  ['11', 'District of Columbia', ['D.C.', 'Washington DC']],
+  ['12', 'Florida', ['Fla.']],
+  ['13', 'Georgia', ['Ga.']],
+  ['15', 'Hawaii'],
+  ['16', 'Idaho'],
+  ['17', 'Illinois', ['Ill.']],
+  ['18', 'Indiana', ['Ind.']],
+  ['19', 'Iowa'],
+  ['20', 'Kansas', ['Kan.']],
+  ['21', 'Kentucky', ['Ky.']],
+  ['22', 'Louisiana', ['La.']],
+  ['23', 'Maine'],
+  ['24', 'Maryland', ['Md.']],
+  ['25', 'Massachusetts', ['Mass.']],
+  ['26', 'Michigan', ['Mich.']],
+  ['27', 'Minnesota', ['Minn.']],
+  ['28', 'Mississippi', ['Miss.']],
+  ['29', 'Missouri', ['Mo.']],
+  ['30', 'Montana', ['Mont.']],
+  ['31', 'Nebraska', ['Neb.']],
+  ['32', 'Nevada', ['Nev.']],
+  ['33', 'New Hampshire', ['N.H.']],
+  ['34', 'New Jersey', ['N.J.']],
+  ['35', 'New Mexico', ['N.M.']],
+  ['36', 'New York', ['N.Y.']],
+  ['37', 'North Carolina', ['N.C.']],
+  ['38', 'North Dakota', ['N.D.']],
+  ['39', 'Ohio'],
+  ['40', 'Oklahoma', ['Okla.']],
+  ['41', 'Oregon', ['Ore.']],
+  ['42', 'Pennsylvania', ['Pa.']],
+  ['44', 'Rhode Island', ['R.I.']],
+  ['45', 'South Carolina', ['S.C.']],
+  ['46', 'South Dakota', ['S.D.']],
+  ['47', 'Tennessee', ['Tenn.']],
+  ['48', 'Texas', ['Tex.']],
+  ['49', 'Utah'],
+  ['50', 'Vermont', ['Vt.']],
+  ['51', 'Virginia', ['Va.']],
+  ['53', 'Washington', ['Wash.']],
+  ['54', 'West Virginia', ['W.Va.']],
+  ['55', 'Wisconsin', ['Wis.']],
+  ['56', 'Wyoming', ['Wyo.']],
+];
 
-/** The unmatched list of a one-column report over `places`, each place on its own row. */
-function unmatchedOf(places: string[]) {
-  const rows: DataRow[] = places.map((State) => ({ State }));
-  return matchRegions(rows, { columns: ['State'] }, states).report.unmatched;
+/** The countries the world examples could be confused with, as `names/world.ts` names them. */
+const WORLD: Row[] = [
+  ['036', 'Australia'],
+  ['040', 'Austria'],
+  ['170', 'Colombia'],
+  ['270', 'Gambia', ['The Gambia']],
+  ['352', 'Iceland'],
+  ['356', 'India'],
+  ['372', 'Ireland', ['Republic of Ireland']],
+  ['516', 'Namibia'],
+  ['616', 'Poland'],
+  ['642', 'Romania'],
+  ['706', 'Somalia'],
+  ['894', 'Zambia'],
+];
+
+/** The European countries among them, as `names/europe.ts` keeps them. */
+const EUROPE: Row[] = [
+  ['040', 'Austria'],
+  ['352', 'Iceland'],
+  ['372', 'Ireland', ['Republic of Ireland']],
+  ['616', 'Poland'],
+  ['642', 'Romania'],
+];
+
+/** Counties named Columbia, as `names/us-counties.ts` writes them: a name with no suffix. */
+const COUNTIES: Row[] = [
+  ['41009', 'Columbia'],
+  ['55021', 'Columbia'],
+];
+
+const states = setOf('states', STATES);
+const world = setOf('countries', WORLD);
+const europe = setOf('countries', EUROPE);
+const counties = setOf('counties', COUNTIES);
+/** Each set with the other bundled sets beside it, as the editor passes them. */
+const OTHERS = new Map([
+  [states, [world, europe, counties]],
+  [world, [states, europe, counties]],
+  [europe, [states, world, counties]],
+]);
+
+const SHOWN = new Map([...STATES, ...WORLD].map(([id, name]) => [id, name] as const));
+
+/** Each place's near matches by region name, one place per row of a one-column table. */
+function nearOf(places: string[], index: FeatureIndex) {
+  const rows: DataRow[] = places.map((Place) => ({ Place }));
+  const match: GeographyMatch = { columns: ['Place'] };
+  const report = matchRegions(rows, match, index).report;
+  return withNearMatches(report, match, index, OTHERS.get(index)).unmatched.map(
+    ({ place, near = [], taken }) => ({
+      place,
+      near: near.map((id) => SHOWN.get(id)),
+      ...(taken ? { taken: taken.map((id) => SHOWN.get(id)) } : {}),
+    }),
+  );
 }
 
-describe('near matches in the match report', () => {
-  it('offers the region a typo, a swap or a cut word with a period most likely meant', () => {
-    expect(unmatchedOf(['Pennsylvnia', 'Pennsylvaina', 'N. Carolina', 'Wyomin'])).toEqual([
-      { place: 'Pennsylvnia', rows: 1, near: [idOf('Pennsylvania')] },
-      { place: 'Pennsylvaina', rows: 1, near: [idOf('Pennsylvania')] },
-      { place: 'N. Carolina', rows: 1, near: [idOf('North Carolina')] },
-      { place: 'Wyomin', rows: 1, near: [idOf('Wyoming')] },
+describe('near matches', () => {
+  it.each([
+    { set: 'world', index: world, place: 'Nambia', near: ['Namibia'] },
+    { set: 'world', index: world, place: 'Austrlia', near: ['Australia', 'Austria'] },
+    { set: 'world', index: world, place: 'Irland', near: ['Ireland'] },
+    { set: 'world', index: world, place: 'Indiana', near: [] },
+    { set: 'world', index: world, place: 'Columbia', near: [] },
+    { set: 'US states', index: states, place: 'All', near: [] },
+    { set: 'Europe', index: europe, place: 'Somalia', near: [] },
+    { set: 'Europe', index: europe, place: 'Australia', near: [] },
+    { set: 'US states', index: states, place: 'Pennsylvnia', near: ['Pennsylvania'] },
+    { set: 'US states', index: states, place: 'Pennsylvaina', near: ['Pennsylvania'] },
+    { set: 'US states', index: states, place: 'N. Carolina', near: ['North Carolina'] },
+    {
+      set: 'US states',
+      index: states,
+      place: 'W. Virginia',
+      near: ['West Virginia', 'Virginia'],
+    },
+    { set: 'US states', index: states, place: 'Narnia', near: [] },
+    { set: 'US states', index: states, place: 'United States', near: [] },
+  ])('offers $near for “$place” on $set', ({ index, place, near }) => {
+    expect(nearOf([place], index)).toEqual([{ place, near }]);
+  });
+
+  it('allows one edit under 8 letters and two from 8, at most a third of the place', () => {
+    expect(
+      nearOf(['Idaoh', 'Main', 'Idhoa', 'Ohioooo', 'Io', 'Massachusets', 'Masachusets'], states),
+    ).toEqual([
+      { place: 'Idaoh', near: ['Idaho'] },
+      { place: 'Main', near: ['Maine'] },
+      { place: 'Idhoa', near: [] },
+      { place: 'Ohioooo', near: [] },
+      { place: 'Io', near: [] },
+      { place: 'Massachusets', near: ['Massachusetts'] },
+      { place: 'Masachusets', near: ['Massachusetts'] },
     ]);
   });
 
-  it('offers nothing for a place too far from every region or too short to tell', () => {
-    expect(unmatchedOf(['Narnia', 'United States', 'Io', 'Wa', 'Ohioooo', ''])).toEqual([
-      { place: 'Narnia', rows: 1 },
-      { place: 'United States', rows: 1 },
-      { place: 'Io', rows: 1 },
-      { place: 'Wa', rows: 1 },
-      { place: 'Ohioooo', rows: 1 },
-      { place: '', rows: 1 },
+  it('ranks by distance, then shared start, then an added letter before a removed one, then name', () => {
+    // Pairs of names one edit from each place, each pair split by one rule alone.
+    const ranking = setOf('regions', [
+      ['1', 'Lyons'],
+      ['2', 'Lona'],
+      ['3', 'Niger'],
+      ['4', 'Nigeria'],
+      ['5', 'Iran'],
+      ['6', 'Iraq'],
+      ['7', 'Uri'],
+    ]);
+    const names = new Map([...ranking.features].map(({ id, name }) => [id, name]));
+    const match: GeographyMatch = { columns: ['Place'] };
+    const rows = ['Lyona', 'Nigera', 'Irab', 'Ur'].map((Place) => ({ Place }));
+    const { unmatched } = withNearMatches(
+      matchRegions(rows, match, ranking).report,
+      match,
+      ranking,
+    );
+    expect(
+      unmatched.map(({ place, near = [] }) => [place, near.map((id) => names.get(id))]),
+    ).toEqual([
+      // Lyons shares "lyon" though a letter changed; Lona shares "l", though a removed letter and its
+      // name would rank it first.
+      ['Lyona', ['Lyons', 'Lona']],
+      // Both share "niger"; a letter added ranks before one removed, though Niger sorts first.
+      ['Nigera', ['Nigeria', 'Niger']],
+      ['Irab', ['Iran', 'Iraq']],
+      // Two letters allow no edit at all: a third of 2 rounds down to none.
+      ['Ur', []],
     ]);
   });
 
-  it('keeps a near match within a third of the place: one edit for a five-letter name', () => {
-    expect(unmatchedOf(['Idaoh', 'Iwoa', 'Utha', 'Main'])).toEqual([
-      { place: 'Idaoh', rows: 1, near: [idOf('Idaho')] },
-      { place: 'Iwoa', rows: 1, near: [idOf('Iowa')] },
-      { place: 'Utha', rows: 1, near: [idOf('Utah')] },
-      { place: 'Main', rows: 1, near: [idOf('Maine')] },
-    ]);
-    expect(unmatchedOf(['Idhoa'])).toEqual([{ place: 'Idhoa', rows: 1 }]);
-  });
-
-  it('lists two candidates closest first, and skips a region another row matched', () => {
-    // "W. Virginia" cuts West short (one edit) and is two edits from Virginia.
-    expect(unmatchedOf(['W. Virginia'])).toEqual([
-      { place: 'W. Virginia', rows: 1, near: [idOf('West Virginia'), idOf('Virginia')] },
-    ]);
-    expect(unmatchedOf(['W. Virginia', 'West Virginia'])).toEqual([
-      { place: 'W. Virginia', rows: 1, near: [idOf('Virginia')] },
+  it('offers a region whose first letter differs only when the first two letters are swapped', () => {
+    expect(nearOf(['Hoio', 'Zennsylvania', 'Kansa'], states)).toEqual([
+      { place: 'Hoio', near: ['Ohio'] },
+      { place: 'Zennsylvania', near: [] },
+      { place: 'Kansa', near: ['Kansas'] },
     ]);
   });
 
-  it('still offers a region another row matched when it is the only candidate', () => {
-    expect(unmatchedOf(['Pennsylvania', 'Pennsylvnia'])).toEqual([
-      { place: 'Pennsylvnia', rows: 1, near: [idOf('Pennsylvania')] },
-    ]);
+  it('keeps a region another row matched, flagged as taken', () => {
+    expect(nearOf(['Pennsylvania', 'Pennsylvnia', 'W. Virginia', 'West Virginia'], states)).toEqual(
+      [
+        { place: 'Pennsylvnia', near: ['Pennsylvania'], taken: ['Pennsylvania'] },
+        { place: 'W. Virginia', near: ['West Virginia', 'Virginia'], taken: ['West Virginia'] },
+      ],
+    );
   });
 
-  it('looks for a county only under its own state', () => {
+  it('looks for a county only under its own state, and not without one', () => {
     const rows: DataRow[] = [
       { County: 'Washingtn County', State: 'Oregon' },
       { County: 'Washingtn County', State: 'Narnia' },
+      { County: 'Washingtn County', State: '' },
     ];
-    const { report } = matchRegions(
-      rows,
-      { columns: ['County', 'State'] },
-      featureIndex(US_COUNTIES.geo),
-    );
-    expect(report.unmatched).toEqual([
+    const match: GeographyMatch = { columns: ['County', 'State'] };
+    const index = featureIndex(US_COUNTIES.geo);
+    const { report } = matchRegions(rows, match, index);
+    expect(withNearMatches(report, match, index).unmatched).toEqual([
       { place: 'Washingtn County, Oregon', rows: 1, near: ['41067'] },
       { place: 'Washingtn County, Narnia', rows: 1 },
+      { place: 'Washingtn County', rows: 1 },
     ]);
   });
 
-  it('builds the report for 3,000 unmatched places within a frame or two', () => {
+  it('leaves the match report itself without near matches', () => {
+    const rows: DataRow[] = [{ Place: 'Pennsylvnia' }, { Place: 'Texas' }];
+    expect(matchRegions(rows, { columns: ['Place'] }, states).report).toEqual({
+      regions: 51,
+      matched: [{ place: 'Texas', featureId: '48', rows: 1 }],
+      unmatched: [{ place: 'Pennsylvnia', rows: 1 }],
+      ambiguous: [],
+      duplicates: [],
+      ignored: [],
+    });
+  });
+
+  it('builds near matches for 3,000 unmatched places within a frame or two', () => {
     const places = Array.from({ length: 3000 }, (_, i) => `Pennsylvnia ${i}`);
+    const rows: DataRow[] = places.map((Place) => ({ Place }));
+    const match: GeographyMatch = { columns: ['Place'] };
     const start = performance.now();
-    const unmatched = unmatchedOf(places);
+    const { report } = matchRegions(rows, match, states);
+    const unmatched = withNearMatches(report, match, states).unmatched;
     const elapsed = performance.now() - start;
     expect(unmatched).toHaveLength(3000);
     expect(elapsed).toBeLessThan(250);

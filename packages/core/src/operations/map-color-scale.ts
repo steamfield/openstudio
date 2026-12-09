@@ -3,8 +3,8 @@
  * colors its regions by a column of numbers.
  */
 import { DIVERGING_PALETTES } from '@opendata-ai/openchart-core';
-import { type ColorScaleModel, writeColorScale } from '../geography/color-scale';
-import { orList } from '../geography/wording';
+import { type ColorScaleModel, readColorScale, writeColorScale } from '../geography/color-scale';
+import { andList, groupedValue, orList } from '../geography/wording';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
@@ -51,11 +51,56 @@ function setColorScale(project: StudioProject, model: ColorScaleModel): StudioPr
   return { ...project, spec: writeColorScale(map, model) };
 }
 
-function colorScaleLabel(model: ColorScaleModel): string {
-  if (model.mode === 'continuous') return 'Color the map on a continuous scale';
-  if (model.method === 'custom') return `Color the map in ${model.breaks.length + 1} custom steps`;
+/** The most breaks a label lists before it counts the rest. */
+const LISTED_BREAKS = 4;
+
+/** "3, 4 and 5", or "1, 2, 3, 4 and 2 more" past four breaks. */
+function breakList(breaks: readonly number[]): string {
+  const listed = breaks.slice(0, LISTED_BREAKS).map(groupedValue);
+  const rest = breaks.length - listed.length;
+  return rest > 0 ? `${listed.join(', ')} and ${rest} more` : andList(listed);
+}
+
+function midpointOf(model: ColorScaleModel): number | undefined {
+  return model.mode === 'stepped' && model.method === 'custom' ? undefined : model.midpoint;
+}
+
+/** True when `after` is `before` with only its midpoint changed. */
+function onlyMidpointChanged(before: ColorScaleModel | undefined, after: ColorScaleModel) {
+  if (!before || midpointOf(before) === midpointOf(after)) return false;
+  if (before.mode === 'continuous' || after.mode === 'continuous')
+    return before.mode === after.mode;
+  if (before.method === 'custom' || after.method === 'custom') return false;
+  return before.method === after.method && before.classes === after.classes;
+}
+
+/** The scale as a sentence names it, with its midpoint: "on a continuous scale centered on 4". */
+function scaleWords(model: ColorScaleModel): string {
+  const midpoint = midpointOf(model);
+  const centered = midpoint === undefined ? '' : ` centered on ${groupedValue(midpoint)}`;
+  if (model.mode === 'continuous') return `on a continuous scale${centered}`;
+  if (model.method === 'custom') return `in ${model.breaks.length + 1} custom steps`;
   const classing = model.method === 'quantile' ? 'equal counts' : 'equal ranges';
-  return `Color the map in ${model.classes} steps with ${classing}`;
+  return `in ${model.classes} steps with ${classing}${centered}`;
+}
+
+/**
+ * The undo label for `model` written over the map's scale `before`: a moved midpoint or edited
+ * custom breaks are named as such, anything else as the scale it now is.
+ */
+function colorScaleLabel(model: ColorScaleModel, before: StudioProject): string {
+  const map = mapOf(before.spec);
+  const previous = map?.encoding.color?.type === 'quantitative' ? readColorScale(map) : undefined;
+  if (onlyMidpointChanged(previous, model)) {
+    const midpoint = midpointOf(model);
+    return midpoint === undefined
+      ? 'Stop centering the map colors'
+      : `Center the map colors on ${groupedValue(midpoint)}`;
+  }
+  const customBefore = previous?.mode === 'stepped' && previous.method === 'custom';
+  if (customBefore && model.mode === 'stepped' && model.method === 'custom')
+    return `Set the map breaks to ${breakList(model.breaks)}`;
+  return `Color the map ${scaleWords(model)}`;
 }
 
 /** `map.setColorScale`, listed in `mapOperations`. */

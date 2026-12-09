@@ -158,7 +158,7 @@ const cases: RefineCase[] = [
   },
   {
     name: 'map.setPalette',
-    label: 'Set the map palette to green',
+    label: 'Set the map palette to Greens',
     start: map,
     input: { scheme: 'green' },
     invalid: ['scheme', 7],

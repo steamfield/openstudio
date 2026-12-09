@@ -415,14 +415,18 @@ describe('suggested place column beside a numeric measure', () => {
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
   });
 
-  it('matches counties on the County column, never on the rate', () => {
+  it('matches counties on the County and State columns, never on the rate', () => {
     const csv = [
       'County,State,Rate',
       'Washington County,Oregon,1',
       'Multnomah County,Oregon,2',
       'Washington County,Georgia,3',
     ].join('\n');
-    expect(chosenColumns(csv, 'us-counties')).toEqual({ place: ['County'], value: 'Rate' });
+    // The two Washington Counties match only under their state, so the pair beats County alone.
+    expect(chosenColumns(csv, 'us-counties')).toEqual({
+      place: ['County', 'State'],
+      value: 'Rate',
+    });
   });
 
   it('matches on the only numeric column when it is the only column that matches', () => {
