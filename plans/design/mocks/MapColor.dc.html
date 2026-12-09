@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="RFC 08 maps, Refine’s Color section for a choropleth: value, palette, Continuous or Stepped, classes and break method with editable custom breaks, a diverging palette with a midpoint, the histogram of values with the breaks marked, and its checks: breaks out of order, a midpoint outside the data, and a text value column with category colors. The map beside each shows the effect.">
+<meta name="description" content="RFC 08 maps, Refine’s Color section for a choropleth: value, palette, Continuous or Steps, how the steps split (equal ranges, equal counts or custom) and how many, with editable custom breaks under the histogram, a diverging palette with a midpoint, the histogram of values with the breaks marked, and its checks: breaks out of order, a midpoint outside the data, and a text value column with category colors. The map beside each shows the effect.">
 <title>Refine, the map’s Color section</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -119,7 +119,7 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Steps</button></div>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
@@ -146,8 +146,8 @@ body{margin:0}
 </div>
     </div>
   </section>
-  <section aria-label="Stepped, 5 classes by quantile: the breaks on the histogram" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
-    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Stepped, 5 classes by quantile: the breaks on the histogram</h2>
+  <section aria-label="Steps, 5 with equal counts (quantile): the breaks on the histogram" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Steps, 5 with equal counts (quantile): the breaks on the histogram</h2>
     <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
 <div class="os-shell" style="height: 900px">
 
@@ -233,7 +233,7 @@ body{margin:0}
           <button class="os-section-head" type="button" aria-expanded="true">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
             <span>Color</span>
-            <span class="os-section-meta">5 quantile steps</span>
+            <span class="os-section-meta">5 steps, equal counts</span>
           </button>
           <div class="os-section-body">
             <div class="os-field">
@@ -246,20 +246,20 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Steps</button></div>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Split by</span>
+              <div class="os-segmented" role="group" aria-label="Split by"><button class="os-segment" type="button" aria-pressed="false">Equal ranges</button><button class="os-segment" type="button" aria-pressed="true">Equal counts</button><button class="os-segment" type="button" aria-pressed="false">Custom</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Classes</span>
-              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5" aria-label="Classes"></label>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Method</span>
-              <div class="os-segmented" role="group" aria-label="Break method"><button class="os-segment" type="button" aria-pressed="false">Equal</button><button class="os-segment" type="button" aria-pressed="true">Quantile</button><button class="os-segment" type="button" aria-pressed="false">Custom</button></div>
+              <span class="os-field-label">Steps</span>
+              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5" aria-label="Number of steps"></label>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
               <div style="padding: var(--space-1) 0 0"><svg viewBox="0 0 296 78" role="img" aria-label="Histogram of the 51 values, 1.8 to 5.4" style="width: 100%; height: auto; display: block"><rect x="4.5" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="42.9" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="62.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="81.3" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="100.5" y="4.0" width="18.2" height="44.0" style="fill: var(--line-control)"></rect><rect x="119.7" y="26.0" width="18.2" height="22.0" style="fill: var(--line-control)"></rect><rect x="138.9" y="21.6" width="18.2" height="26.4" style="fill: var(--line-control)"></rect><rect x="158.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="177.3" y="12.8" width="18.2" height="35.2" style="fill: var(--line-control)"></rect><rect x="196.5" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="215.7" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="234.9" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="254.1" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="273.3" y="34.8" width="18.2" height="13.2" style="fill: var(--line-control)"></rect><line x1="0" y1="48.5" x2="296" y2="48.5" style="stroke: var(--line-strong)"></line><line x1="100.0" y1="2" x2="100.0" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="100.0" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">3.0</text><line x1="130.7" y1="2" x2="130.7" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="130.7" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">3.4</text><line x1="176.8" y1="2" x2="176.8" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="176.8" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">4.0</text><line x1="199.8" y1="2" x2="199.8" y2="65" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="199.8" y="76" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">4.3</text></svg></div>
-              <p class="os-field-help">Places per step: 7, 12, 11, 8, 13. Ties keep a step from being even.</p>
+              <p class="os-field-help">Places per step: 7, 12, 11, 8, 13. Ties keep the counts from being equal.</p>
             </div>
           </div>
         </section>
@@ -281,8 +281,8 @@ body{margin:0}
 </div>
     </div>
   </section>
-  <section aria-label="Stepped, custom breaks at 3, 4 and 5" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
-    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Stepped, custom breaks at 3, 4 and 5</h2>
+  <section aria-label="Steps, custom breaks at 3, 4 and 5, typed under the histogram" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Steps, custom breaks at 3, 4 and 5, typed under the histogram</h2>
     <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
 <div class="os-shell" style="height: 900px">
 
@@ -381,24 +381,24 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Steps</button></div>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Split by</span>
+              <div class="os-segmented" role="group" aria-label="Split by"><button class="os-segment" type="button" aria-pressed="false">Equal ranges</button><button class="os-segment" type="button" aria-pressed="false">Equal counts</button><button class="os-segment" type="button" aria-pressed="true">Custom</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Classes</span>
-              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4" aria-label="Classes"></label>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Method</span>
-              <div class="os-segmented" role="group" aria-label="Break method"><button class="os-segment" type="button" aria-pressed="false">Equal</button><button class="os-segment" type="button" aria-pressed="false">Quantile</button><button class="os-segment" type="button" aria-pressed="true">Custom</button></div>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Breaks at</span>
-              <div style="display: flex; gap: var(--space-1)"><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="3.0" aria-label="Break 1"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4.0" aria-label="Break 2"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5.0" aria-label="Break 3"></label></div>
+              <span class="os-field-label">Steps</span>
+              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4" aria-label="Number of steps"></label>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
               <div style="padding: var(--space-1) 0 0"><svg viewBox="0 0 296 78" role="img" aria-label="Histogram of the 51 values, 1.8 to 5.4" style="width: 100%; height: auto; display: block"><rect x="4.5" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="42.9" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="62.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="81.3" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="100.5" y="4.0" width="18.2" height="44.0" style="fill: var(--line-control)"></rect><rect x="119.7" y="26.0" width="18.2" height="22.0" style="fill: var(--line-control)"></rect><rect x="138.9" y="21.6" width="18.2" height="26.4" style="fill: var(--line-control)"></rect><rect x="158.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="177.3" y="12.8" width="18.2" height="35.2" style="fill: var(--line-control)"></rect><rect x="196.5" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="215.7" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="234.9" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="254.1" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="273.3" y="34.8" width="18.2" height="13.2" style="fill: var(--line-control)"></rect><line x1="0" y1="48.5" x2="296" y2="48.5" style="stroke: var(--line-strong)"></line><line x1="100.0" y1="2" x2="100.0" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="100.0" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">3.0</text><line x1="176.8" y1="2" x2="176.8" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="176.8" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">4.0</text><line x1="253.6" y1="2" x2="253.6" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="253.6" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">5.0</text></svg></div>
               <p class="os-field-help">Under 3.0: 7 places. 5.0 and up: 4 places.</p>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Breaks at</span>
+              <div style="display: flex; flex-wrap: wrap; gap: var(--space-1)"><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="3.0" aria-label="Break 1"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4.0" aria-label="Break 2"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5.0" aria-label="Break 3"></label></div>
             </div>
           </div>
         </section>
@@ -520,28 +520,28 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="false">Continuous</button><button class="os-segment" type="button" aria-pressed="true">Steps</button></div>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Split by</span>
+              <div class="os-segmented" role="group" aria-label="Split by"><button class="os-segment" type="button" aria-pressed="false">Equal ranges</button><button class="os-segment" type="button" aria-pressed="false">Equal counts</button><button class="os-segment" type="button" aria-pressed="true">Custom</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Classes</span>
-              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4" aria-label="Classes"></label>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Method</span>
-              <div class="os-segmented" role="group" aria-label="Break method"><button class="os-segment" type="button" aria-pressed="false">Equal</button><button class="os-segment" type="button" aria-pressed="false">Quantile</button><button class="os-segment" type="button" aria-pressed="true">Custom</button></div>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Breaks at</span>
-              <div style="display: flex; gap: var(--space-1)"><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="3.0" aria-label="Break 1"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5.0" aria-label="Break 2"></label><label class="os-number" aria-invalid="true" style="width: 60px"><input type="text" inputmode="decimal" value="4.0" aria-describedby="brk-err" aria-label="Break 3"></label></div>
-            </div>
-            <div class="os-notice os-notice-warning" role="alert" id="brk-err">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Breaks not applied</p>
-              <p>Each break has to be above the one before it, and 4.0 is below 5.0. The map keeps 3.0, 4.0 and 5.0 until this is fixed.</p>
+              <span class="os-field-label">Steps</span>
+              <label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="4" aria-label="Number of steps"></label>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
               <div style="padding: var(--space-1) 0 0"><svg viewBox="0 0 296 78" role="img" aria-label="Histogram of the 51 values, 1.8 to 5.4" style="width: 100%; height: auto; display: block"><rect x="4.5" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="42.9" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="62.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="81.3" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="100.5" y="4.0" width="18.2" height="44.0" style="fill: var(--line-control)"></rect><rect x="119.7" y="26.0" width="18.2" height="22.0" style="fill: var(--line-control)"></rect><rect x="138.9" y="21.6" width="18.2" height="26.4" style="fill: var(--line-control)"></rect><rect x="158.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="177.3" y="12.8" width="18.2" height="35.2" style="fill: var(--line-control)"></rect><rect x="196.5" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="215.7" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="234.9" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="254.1" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="273.3" y="34.8" width="18.2" height="13.2" style="fill: var(--line-control)"></rect><line x1="0" y1="48.5" x2="296" y2="48.5" style="stroke: var(--line-strong)"></line><line x1="100.0" y1="2" x2="100.0" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="100.0" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">3.0</text><line x1="176.8" y1="2" x2="176.8" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="176.8" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">4.0</text><line x1="253.6" y1="2" x2="253.6" y2="52" stroke-width="1.5" style="stroke: var(--ink)"></line><text x="253.6" y="63" text-anchor="middle" style="fill: var(--ink-2); font: 500 11px var(--font-mono)">5.0</text></svg></div>
-              <p class="os-field-help">Showing the breaks in use: 3.0, 4.0 and 5.0.</p>
+              
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Breaks at</span>
+              <div style="display: flex; flex-wrap: wrap; gap: var(--space-1)"><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="3.0" aria-label="Break 1"></label><label class="os-number" style="width: 60px"><input type="text" inputmode="decimal" value="5.0" aria-label="Break 2"></label><label class="os-number" aria-invalid="true" style="width: 60px"><input type="text" inputmode="decimal" value="4.0" aria-describedby="brk-err" aria-label="Break 3"></label></div>
+            </div>
+            <div class="os-notice os-notice-warning" role="alert" id="brk-err">
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Breaks not applied</p>
+              <p>Each break must be above the one before it, and 4.0 is not above 5.0. Put the breaks in ascending order. The map keeps 3.0, 4.0 and 5.0 until then.</p>
             </div>
           </div>
         </section>
@@ -665,12 +665,12 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Steps</button></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Midpoint</span>
               <label class="os-number" style="width: 88px"><input type="text" inputmode="decimal" value="4.0" aria-label="Midpoint"><span class="os-number-unit">%</span></label>
-              <p class="os-field-help">Values above it take the orange side of the palette.</p>
+              <p class="os-field-help">Values above it take the orange side of the palette, values below it the blue.</p>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
@@ -797,22 +797,22 @@ body{margin:0}
             </div>
             <div class="os-field">
               <span class="os-field-label">Scale</span>
-              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Stepped</button></div>
+              <div class="os-segmented" role="group" aria-label="Scale"><button class="os-segment" type="button" aria-pressed="true">Continuous</button><button class="os-segment" type="button" aria-pressed="false">Steps</button></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Midpoint</span>
               <label class="os-number" style="width: 88px"><input type="text" inputmode="decimal" value="8.0" aria-label="Midpoint"><span class="os-number-unit">%</span></label>
-              <p class="os-field-help">Values above it take the orange side of the palette.</p>
+              <p class="os-field-help">Values above it take the orange side of the palette, values below it the blue.</p>
             </div>
             <div class="os-notice" role="status">
               <p class="os-notice-title">8.0 is above every value.</p>
-              <p>The values run from 1.8 to 5.4, so the map uses only the blue side of the palette.</p>
+              <p>The values run from 1.8 to 5.4, so the map uses only the blue side. Use the median or a midpoint in that range.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Use the median, 3.6</button></div>
             </div>
             <div class="os-field os-field-stack">
               <span class="os-field-label">Values</span>
               <div style="padding: var(--space-1) 0 0"><svg viewBox="0 0 296 78" role="img" aria-label="Histogram of the 51 values, 1.8 to 5.4" style="width: 100%; height: auto; display: block"><rect x="4.5" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="42.9" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="62.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="81.3" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="100.5" y="4.0" width="18.2" height="44.0" style="fill: var(--line-control)"></rect><rect x="119.7" y="26.0" width="18.2" height="22.0" style="fill: var(--line-control)"></rect><rect x="138.9" y="21.6" width="18.2" height="26.4" style="fill: var(--line-control)"></rect><rect x="158.1" y="39.2" width="18.2" height="8.8" style="fill: var(--line-control)"></rect><rect x="177.3" y="12.8" width="18.2" height="35.2" style="fill: var(--line-control)"></rect><rect x="196.5" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="215.7" y="30.4" width="18.2" height="17.6" style="fill: var(--line-control)"></rect><rect x="234.9" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="254.1" y="43.6" width="18.2" height="4.4" style="fill: var(--line-control)"></rect><rect x="273.3" y="34.8" width="18.2" height="13.2" style="fill: var(--line-control)"></rect><line x1="0" y1="48.5" x2="296" y2="48.5" style="stroke: var(--line-strong)"></line><text x="2" y="63" style="fill: var(--muted); font: 400 11px var(--font-mono)">1.8</text><text x="294" y="63" text-anchor="end" style="fill: var(--muted); font: 400 11px var(--font-mono)">5.4</text></svg></div>
-              <p class="os-field-help">51 places, 1.8 to 5.4. The midpoint is off this range.</p>
+              <p class="os-field-help">51 places, 1.8 to 5.4.</p>
             </div>
           </div>
         </section>

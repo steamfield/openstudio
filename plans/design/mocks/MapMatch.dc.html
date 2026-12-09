@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="RFC 08 maps, Refine for a choropleth: the Geography section (the set with Change, the match columns) and the Match section in each state: all matched and quiet, partly matched with a region picker and Ignore per place and a duplicate with Sum and Average, a long county report collapsed by group, county names without a state, several rows per place, and a value column read as text.">
+<meta name="description" content="RFC 08 maps, Refine for a choropleth: the Geography section (the set with Change, the match columns) and the Match section in each state: all matched and quiet, partly matched with a region picker and Leave off per place, Leave all N off the map after the list, and a duplicate with Sum and Average, a long county report collapsed by group, county names without a state, several rows per place, and a value column read as text.">
 <title>Refine, the map’s Geography and Match sections</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -94,13 +94,13 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Set</span>
+              <span class="os-field-label">Map of</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US states</span><button class="os-btn" type="button">Change</button></div>
               <p class="os-field-help">Source: US Census Bureau</p>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Match by</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Match by"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
           </div>
         </section>
@@ -216,13 +216,13 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Set</span>
+              <span class="os-field-label">Map of</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US states</span><button class="os-btn" type="button">Change</button></div>
               <p class="os-field-help">Source: US Census Bureau</p>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Match by</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Match by"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
           </div>
         </section>
@@ -236,18 +236,18 @@ body{margin:0}
           <div class="os-section-body">
             <div class="os-notice" role="status">
               <p class="os-notice-title">48 of 50 places matched.</p>
-              <p>Choose a region for each place left, or ignore it.</p>
+              <p>The rest are gray on the map. Choose a region for each, or leave it off the map.</p>
             </div>
-            <p class="os-field-help" style="margin-top: var(--space-1)">Places that are not matched stay uncolored. Sum and Average add a step to the Data recipe.</p>
             <h3 style="margin: var(--space-2) 0 0; display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); color: var(--ink)">Several rows<span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-weight: 500">1</span></h3>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">2 rows for Texas</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none"></span></div><div style="display: flex; gap: var(--space-2)"><button class="os-btn" type="button">Sum</button><button class="os-btn" type="button">Average</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">2 rows for Texas</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">4.1 and 4.1</span></div><div style="display: flex; gap: var(--space-2)"><button class="os-btn" type="button">Sum</button><button class="os-btn" type="button">Average</button></div><p class="os-field-help">The map shows the last row until you choose. Either adds a step in Data that you can remove.</p></div>
             <h3 style="margin: var(--space-2) 0 0; display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); color: var(--ink)">Not matched<span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-weight: 500">2</span></h3>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">United States</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><label class="os-input-wrap" style="flex: 1 1 auto; min-width: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for United States" placeholder="Choose a region" style="border-color: var(--line-control)"></label><button class="os-btn os-btn-ghost" type="button" aria-label="Ignore United States">Ignore</button></div></div>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Washington DC</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><label class="os-input-wrap" style="flex: 1 1 auto; min-width: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" role="combobox" aria-expanded="true" aria-label="Region for Washington DC" placeholder="Choose a region" value="Washington" style="border-color: var(--line-strong)"></label><button class="os-btn os-btn-ghost" type="button" aria-label="Ignore Washington DC">Ignore</button>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">United States</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><span style="position: relative; flex: 1 1 auto; min-width: 0"><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for United States" placeholder="Choose a region" style="padding-right: 28px; border-color: var(--line-control)"><span style="position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span><button class="os-btn" type="button" aria-label="Leave United States off the map">Leave off</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Washington DC</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><span style="position: relative; flex: 1 1 auto; min-width: 0"><input class="os-input" type="text" role="combobox" aria-expanded="true" aria-label="Region for Washington DC" placeholder="Choose a region" value="Washington" style="padding-right: 28px; border-color: var(--line-strong)"><span style="position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span><button class="os-btn" type="button" aria-label="Leave Washington DC off the map">Leave off</button>
                 <div class="os-popover" style="position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px">
                   <div role="listbox" aria-label="Regions" style="display: flex; flex-direction: column; padding: 4px 0"><div role="option" aria-selected="false" style="display: flex; justify-content: space-between; gap: var(--space-2); padding: 5px 10px; background: var(--panel); color: var(--ink)"><span>District of Columbia</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">US state</span></div><div role="option" aria-selected="false" style="display: flex; justify-content: space-between; gap: var(--space-2); padding: 5px 10px"><span>Washington</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">US state</span></div></div>
                   <p role="status" style="margin: 0; padding: 6px 10px; border-top: 1px solid var(--line); color: var(--muted); font: 500 11px/14px var(--font-sans)">2 regions match “Washington”</p>
                 </div></div></div>
+            <div style="display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line)"><button class="os-btn" type="button" style="justify-self: start">Leave all 2 off the map</button><p class="os-field-help">Each one can be put back from Left off the map.</p></div>
           </div>
         </section>
 
@@ -360,18 +360,18 @@ body{margin:0}
           <div class="os-section-body">
             <div class="os-notice" role="status">
               <p class="os-notice-title">3,087 of 3,142 places matched.</p>
-              <p>Choose a region for each place left, or ignore it.</p>
+              <p>The rest are gray on the map. Choose a region for each, or leave it off the map.</p>
             </div>
             <h3 style="margin: var(--space-2) 0 0; display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); color: var(--ink)">Matches two regions<span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-weight: 500">6</span></h3>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Baltimore County, Maryland</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">Matches 2 regions</span></div><div style="display: flex; flex-wrap: wrap; gap: var(--space-2)"><button class="os-btn" type="button">Baltimore County, 24005</button><button class="os-btn" type="button">Baltimore city, 24510</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Baltimore County, Maryland</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="display: grid; gap: var(--space-1)"><button class="os-btn" type="button" style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 10px"><span>Use Baltimore County</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-family: var(--font-mono)">24005</span></button><button class="os-btn" type="button" style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 10px"><span>Use Baltimore city</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-family: var(--font-mono)">24510</span></button></div></div>
             <button class="os-btn-text" type="button" style="justify-self: start">Show 5 more</button>
             <h3 style="margin: var(--space-2) 0 0; display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); color: var(--ink)">Not matched<span style="color: var(--muted); font: 500 11px/14px var(--font-sans); font-weight: 500">49</span></h3>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Find a place" aria-label="Find a place that is not matched"></label>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Chugach Census Area, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><label class="os-input-wrap" style="flex: 1 1 auto; min-width: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Chugach Census Area, Alaska" placeholder="Choose a region" style="border-color: var(--line-control)"></label><button class="os-btn os-btn-ghost" type="button" aria-label="Ignore Chugach Census Area, Alaska">Ignore</button></div></div>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Copper River Census Area, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><label class="os-input-wrap" style="flex: 1 1 auto; min-width: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Copper River Census Area, Alaska" placeholder="Choose a region" style="border-color: var(--line-control)"></label><button class="os-btn os-btn-ghost" type="button" aria-label="Ignore Copper River Census Area, Alaska">Ignore</button></div></div>
-            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Wrangell City, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><label class="os-input-wrap" style="flex: 1 1 auto; min-width: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Wrangell City, Alaska" placeholder="Choose a region" style="border-color: var(--line-control)"></label><button class="os-btn os-btn-ghost" type="button" aria-label="Ignore Wrangell City, Alaska">Ignore</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Chugach Census Area, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><span style="position: relative; flex: 1 1 auto; min-width: 0"><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Chugach Census Area, Alaska" placeholder="Choose a region" style="padding-right: 28px; border-color: var(--line-control)"><span style="position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span><button class="os-btn" type="button" aria-label="Leave Chugach Census Area, Alaska off the map">Leave off</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Copper River Census Area, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><span style="position: relative; flex: 1 1 auto; min-width: 0"><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Copper River Census Area, Alaska" placeholder="Choose a region" style="padding-right: 28px; border-color: var(--line-control)"><span style="position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span><button class="os-btn" type="button" aria-label="Leave Copper River Census Area, Alaska off the map">Leave off</button></div></div>
+            <div style="display: grid; gap: 6px; padding: var(--space-2) 0; border-top: 1px solid var(--line)"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2)"><span style="color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Wrangell City, Alaska</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans); flex: none">1 row</span></div><div style="position: relative; display: flex; gap: var(--space-2)"><span style="position: relative; flex: 1 1 auto; min-width: 0"><input class="os-input" type="text" role="combobox" aria-expanded="false" aria-label="Region for Wrangell City, Alaska" placeholder="Choose a region" style="padding-right: 28px; border-color: var(--line-control)"><span style="position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span><button class="os-btn" type="button" aria-label="Leave Wrangell City, Alaska off the map">Leave off</button></div></div>
             <button class="os-btn-text" type="button" style="justify-self: start">Show 46 more</button>
-            <p class="os-field-help" style="margin-top: var(--space-1)">Places that are not matched stay uncolored. Sum and Average add a step to the Data recipe.</p>
+            <div style="display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line)"><button class="os-btn" type="button" style="justify-self: start">Leave all 49 off the map</button><p class="os-field-help">Each one can be put back from Left off the map.</p></div>
           </div>
         </section>
 
@@ -477,7 +477,7 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Set</span>
+              <span class="os-field-label">Map of</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US counties</span><button class="os-btn" type="button">Change</button></div>
               <p class="os-field-help">Source: US Census Bureau</p>
             </div>
@@ -500,8 +500,8 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>County names repeat across states.</p>
-              <p>Add a state column or use FIPS codes. Your table has a State column.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Counties like “Washington” are in 30 states.</p>
+              <p>Add a state column, or use 5-digit county codes (FIPS).</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Match by County and State</button></div>
             </div>
           </div>
@@ -607,13 +607,13 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Set</span>
+              <span class="os-field-label">Map of</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US states</span><button class="os-btn" type="button">Change</button></div>
               <p class="os-field-help">Source: US Census Bureau</p>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Match by</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Match by"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
           </div>
         </section>
@@ -627,11 +627,10 @@ body{margin:0}
           <div class="os-section-body">
             <div class="os-notice" role="status">
               <p class="os-notice-title">Each place has several rows, one for each Year.</p>
-              <p>Keep one year or combine them.</p>
+              <p>The map shows each place’s last row. Keep one year or combine them; each choice adds a step in Data that you can remove.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Keep only 2024</button><button class="os-btn" type="button">Sum</button><button class="os-btn" type="button">Average</button></div>
             </div>
             <p style="margin: 0; display: flex; align-items: center; gap: var(--space-1); color: var(--ink-2)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>51 of 51 places matched.</p>
-            <p class="os-field-help">Each choice adds a step to the Data recipe, where you can remove it.</p>
           </div>
         </section>
 
@@ -735,13 +734,13 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Set</span>
+              <span class="os-field-label">Map of</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><span style="flex: 1 1 auto; color: var(--ink)">US states</span><button class="os-btn" type="button">Change</button></div>
               <p class="os-field-help">Source: US Census Bureau</p>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Match by</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Match by"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
           </div>
         </section>
@@ -754,8 +753,8 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Rate is read as text.</p>
-              <p>Read it as a number to color by it. 51 cells end in “(p)”, a footnote mark.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Rate is read as text, with cells like “5.4 (p)”.</p>
+              <p>Read it as a number to color by it.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Open Rate in Data</button></div>
             </div>
             <p style="margin: 0; display: flex; align-items: center; gap: var(--space-1); color: var(--ink-2)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>All 51 places matched.</p>
