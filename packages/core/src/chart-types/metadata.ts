@@ -359,7 +359,7 @@ export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = 
   { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
-  { name: 'Tables and maps', types: ['table'] },
+  { name: 'Tables and maps', types: ['table', 'choropleth'] },
 ];
 
 /** Returns a gallery type's metadata, or undefined for map and custom charts. */
