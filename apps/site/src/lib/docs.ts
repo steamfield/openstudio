@@ -119,18 +119,6 @@ export function pageLinks(
   return { prev: items[index - 1], next: items[index + 1] };
 }
 
-/** One of the docs home's two tracks: who it is for and where to start. */
-export type HomeTrack = { id: AreaId; label: string; audience: string; first: NavItem[] };
-
-/** The docs home: the Use and Run tracks, then every Reference page as one list. */
-export type DocsHome = { tracks: HomeTrack[]; reference: NavItem[] };
-
-/** How many pages a track shows on the docs home. */
-const TRACK_PAGE_COUNT = 3;
-
-/** The areas the docs home shows as tracks; Reference follows them as one list. */
-const HOME_TRACKS: readonly AreaId[] = ['use', 'run'];
-
 /** The one sentence each area opens with on the docs home and in llms.txt: who it is for. */
 export const AREA_AUDIENCE: Readonly<Record<AreaId, string>> = {
   use: 'For people who make charts and tables in the editor.',
@@ -138,21 +126,6 @@ export const AREA_AUDIENCE: Readonly<Record<AreaId, string>> = {
   reference:
     'For anyone who needs the exact details: every chart type, every operation and the saved project format.',
 };
-
-/**
- * What the docs home lists. A track or list with no pages is left out, like any
- * empty section elsewhere in the docs.
- */
-export function docsHome(pages: readonly DocPage[]): DocsHome {
-  const itemsOf = (area: AreaId) => docsNav(pages, area).flatMap((section) => section.items);
-  const tracks = docsAreas.flatMap((area): HomeTrack[] => {
-    const first = itemsOf(area.id).slice(0, TRACK_PAGE_COUNT);
-    return HOME_TRACKS.includes(area.id) && first.length > 0
-      ? [{ id: area.id, label: area.label, audience: AREA_AUDIENCE[area.id], first }]
-      : [];
-  });
-  return { tracks, reference: itemsOf('reference') };
-}
 
 /** The "On this page" outline: h2 and h3 headings only. */
 export function outline(

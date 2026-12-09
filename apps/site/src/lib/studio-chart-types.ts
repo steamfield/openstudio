@@ -5,7 +5,9 @@
  * Markdown export both render this list, so they follow the gallery.
  */
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
-import type { GalleryTypeId, RoleDef } from '@openstudio/core/chart-types/types';
+import type { GalleryGroup, GalleryTypeId, RoleDef } from '@openstudio/core/chart-types/types';
+
+export type { GalleryGroup };
 
 /**
  * What each type draws, in a line. Core has no prose for this, so the site
@@ -48,7 +50,7 @@ export interface ChartTypeRow {
 
 /** One gallery group and its types, in gallery order. */
 export interface ChartTypeGroup {
-  name: string;
+  name: GalleryGroup;
   types: ChartTypeRow[];
 }
 
@@ -65,6 +67,14 @@ export function chartTypeGroups(): ChartTypeGroup[] {
       return { name: meta.name, id, draws: DRAWS[id], columns: columnsCell(meta.roles) };
     }),
   }));
+}
+
+/**
+ * The anchor id of a gallery group's heading on the chart types page, such as
+ * "group-lines-and-areas". The page and the docs home's links both use it.
+ */
+export function groupAnchor(name: string): string {
+  return `group-${name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`;
 }
 
 /** The sentence that opens the list: how many types and groups the gallery has. */

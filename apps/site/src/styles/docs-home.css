@@ -1,0 +1,351 @@
+/*
+ * Styles for the docs home (/docs/): a section front for the documentation.
+ * The title and one sentence, then the lead figure (the chart the first
+ * walkthrough makes, beside the five steps that made it), a row of the three
+ * areas, and each area under the site's ticked rule on the 12-column grid. Use
+ * is ruled lists with descriptions, Run a link index, Reference a grid of chart
+ * type specimens and two lists. Structure comes from rules and type, never
+ * panels; color stays in the charts.
+ */
+@reference "./global.css";
+
+@layer components {
+  .docs-home {
+    @apply page-container w-full pt-10 pb-8 lg:pt-14;
+  }
+
+  /* ---- Title and intro ---- */
+  .docs-home-mast {
+    @apply grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-8;
+  }
+
+  .docs-home-title {
+    @apply text-ink font-display text-headline sm:text-title m-0 min-w-0 leading-[1.04] font-medium tracking-[-0.02em] text-balance lg:col-span-7;
+    overflow-wrap: break-word;
+  }
+
+  .docs-home-intro {
+    @apply grid gap-4 lg:col-span-4 lg:col-start-9;
+  }
+
+  .docs-home-intro p {
+    @apply text-ink-2 text-lead m-0 max-w-[34rem] leading-normal;
+  }
+
+  .docs-home-actions {
+    @apply flex flex-wrap gap-2.5;
+  }
+
+  /* ---- Lead figure: the chart, then the steps that made it ---- */
+  .docs-home-lead {
+    @apply mt-10;
+  }
+
+  /* The chart comes first in the markup, so a narrow screen shows the chart
+     before the steps; from 1280px, where both fit, the chart takes eight columns
+     and the steps the last four, under the intro. */
+  .docs-home-lead-body {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-8 pt-5 xl:grid-cols-12;
+  }
+
+  .docs-home-lead-chart {
+    @apply m-0 min-w-0 xl:col-span-8;
+  }
+
+  .docs-home-lead-chart svg {
+    @apply block h-auto! w-full;
+  }
+
+  /* Each width shows the still drawn for it, so the labels keep their size. */
+  .docs-home-lead-tablet,
+  .docs-home-lead-wide {
+    @apply hidden;
+  }
+
+  .docs-home-lead-phone {
+    @apply sm:hidden;
+  }
+
+  .docs-home-lead-tablet {
+    @apply sm:block lg:hidden;
+  }
+
+  .docs-home-lead-wide {
+    @apply lg:block;
+  }
+
+  .docs-home-lead-chart .figure-caption a {
+    @apply text-accent underline;
+  }
+
+  .docs-home-steps {
+    @apply border-line min-w-0 self-start border-t xl:col-span-4 xl:border-t-0;
+  }
+
+  .docs-home-steps-name {
+    @apply text-ink text-ui m-0 pt-3.5 pb-1 font-semibold xl:pt-0;
+  }
+
+  .docs-home-steps ol {
+    @apply m-0 list-none p-0;
+    counter-reset: step;
+  }
+
+  .docs-home-steps li {
+    @apply border-line grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-1 gap-y-0.5 border-t pt-3 pb-3.5 first:border-t-0;
+    counter-increment: step;
+  }
+
+  .docs-home-steps li::before {
+    @apply text-muted text-caption row-span-2 pt-0.5 font-mono;
+    content: counter(step);
+  }
+
+  .docs-home-steps li span {
+    @apply text-ink-2 text-ui leading-snug;
+  }
+
+  .docs-home-steps li a {
+    @apply text-accent text-caption justify-self-start underline hover:decoration-2;
+  }
+
+  /* ---- The three areas ---- */
+  .docs-home-areas {
+    @apply border-line border-t-line-strong mt-12 grid border-t border-b md:grid-cols-3;
+  }
+
+  .docs-home-areas a {
+    @apply border-line grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5 border-t py-3.5 no-underline first:border-t-0 md:border-t-0 md:pr-5;
+  }
+
+  .docs-home-areas a + a {
+    @apply md:border-l md:pl-5;
+  }
+
+  .docs-home-area-name {
+    @apply text-ink text-ui font-semibold underline-offset-4;
+  }
+
+  .docs-home-areas a:hover .docs-home-area-name {
+    @apply underline;
+  }
+
+  .docs-home-area-count {
+    @apply text-muted text-caption;
+  }
+
+  .docs-home-area-audience {
+    @apply text-ink-2 col-span-2 text-sm leading-snug;
+  }
+
+  /* ---- An area ---- */
+  .docs-home-section {
+    @apply pt-16 lg:pt-24;
+  }
+
+  .docs-home-head {
+    @apply grid gap-3 py-8 lg:grid-cols-12 lg:items-end lg:gap-8 lg:py-10;
+  }
+
+  /* The heading is the target of the area row and of links from other pages. */
+  .docs-home-head h2 {
+    @apply text-ink font-display text-page-title sm:text-section m-0 scroll-mt-6 leading-[1.12] font-medium tracking-[-0.015em] lg:col-span-7;
+  }
+
+  .docs-home-head p {
+    @apply text-ink-2 m-0 max-w-[34rem] text-base lg:col-span-4 lg:col-start-9;
+  }
+
+  .docs-home-section h3 {
+    @apply text-ink text-lead m-0 font-sans leading-snug font-semibold;
+  }
+
+  /* A ruled list: each page's name over its description, in full. */
+  .docs-home-rows {
+    @apply m-0 list-none p-0;
+  }
+
+  .docs-home-rows li {
+    @apply border-line grid gap-1 border-t pt-3.5 pb-4;
+  }
+
+  .docs-home-rows a {
+    @apply text-ink decoration-line-control justify-self-start font-semibold underline decoration-1 hover:decoration-current;
+  }
+
+  .docs-home-rows span {
+    @apply text-ink-2 text-sm leading-normal;
+  }
+
+  /* ---- Use ---- */
+  .docs-home-start {
+    @apply grid gap-8 lg:grid-cols-12;
+  }
+
+  .docs-home-first {
+    @apply grid content-start gap-3 lg:col-span-5;
+  }
+
+  .docs-home-section .docs-home-first h3 {
+    @apply font-display text-heading sm:text-page-title leading-[1.1] font-medium tracking-[-0.01em];
+  }
+
+  .docs-home-first a {
+    @apply decoration-line-control underline decoration-1 underline-offset-[5px] hover:decoration-current;
+  }
+
+  .docs-home-first p {
+    @apply text-ink-2 m-0 max-w-[30rem];
+  }
+
+  .docs-home-start-rest {
+    @apply lg:col-span-6 lg:col-start-7;
+  }
+
+  .docs-home-start-rest h3 {
+    @apply pb-3;
+  }
+
+  .docs-home-start-rest .docs-home-rows {
+    @apply grid gap-x-8 sm:grid-cols-2;
+    grid-auto-rows: min-content;
+  }
+
+  /* The other sections flow down three columns, so a long section and a few
+     short ones balance. */
+  .docs-home-more {
+    @apply mt-12 gap-x-8 md:columns-2 lg:columns-3;
+  }
+
+  .docs-home-more > section {
+    @apply break-inside-avoid pb-10;
+  }
+
+  .docs-home-more h3 {
+    @apply pb-3;
+  }
+
+  /* ---- Run: an index ---- */
+  .docs-home-index-row {
+    @apply grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 lg:grid-cols-5;
+  }
+
+  .docs-home-index {
+    @apply border-line-strong min-w-0 border-t pt-3.5;
+  }
+
+  .docs-home-index ul {
+    @apply m-0 mt-3 list-none p-0;
+  }
+
+  .docs-home-index li {
+    @apply text-ui py-0.5 leading-snug;
+  }
+
+  .docs-home-index a,
+  .docs-home-cell h4 a {
+    @apply text-ink decoration-line-control underline decoration-1 hover:decoration-current;
+  }
+
+  .docs-home-note {
+    @apply text-ink-2 m-0 mt-3.5 text-sm leading-normal;
+  }
+
+  .docs-home-note a {
+    @apply text-accent underline;
+  }
+
+  .docs-home-note code {
+    @apply bg-panel border-line rounded-xs border px-[5px] py-px text-[0.875em];
+  }
+
+  /* ---- Reference: chart types, then the other sections ---- */
+  .docs-home-types-head {
+    @apply grid gap-2 pb-8;
+  }
+
+  .docs-home-types-head p {
+    @apply text-ink-2 m-0 max-w-[40rem];
+  }
+
+  .docs-home-types-head a {
+    @apply text-accent underline;
+  }
+
+  .docs-home-cells {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-14 min-[700px]:grid-cols-[repeat(2,minmax(0,1fr))] min-[1100px]:grid-cols-[repeat(3,minmax(0,1fr))];
+  }
+
+  .docs-home-cell {
+    @apply min-w-0;
+  }
+
+  /* Four ticks, as the cell is four of the page's twelve columns. */
+  .docs-home-cell-rule {
+    background-size: calc((100% - 1px) / 4) 100%;
+  }
+
+  /* Every cell keeps the same 3:2 tile, whatever its chart draws: a chart fills
+     it, and a table, taller than 3:2, fits its height. */
+  .docs-home-cell-chart {
+    @apply my-4 aspect-[3/2] overflow-hidden;
+  }
+
+  .docs-home-cell-chart > div {
+    @apply h-full;
+  }
+
+  .docs-home-cell-chart svg {
+    @apply block h-full! w-full!;
+  }
+
+  .docs-home-cell h4 {
+    @apply text-ink text-lead m-0 leading-snug font-semibold;
+  }
+
+  .docs-home-types {
+    @apply text-muted text-ui m-0 mt-1 leading-relaxed;
+  }
+
+  .docs-home-reference-rest {
+    @apply mt-14 grid gap-8 md:grid-cols-2 min-[1100px]:grid-cols-3;
+  }
+
+  .docs-home-reference-rest h3 {
+    @apply pb-3;
+  }
+
+  /* ---- Stills: each chart is drawn in both themes and the page's theme shows one.
+     The head script's `.dark` or `.light` decides, and without either the system
+     preference does, as in global.css. ---- */
+  [data-docs-home-still="dark"] {
+    @apply hidden;
+  }
+
+  .dark [data-docs-home-still="light"] {
+    @apply hidden;
+  }
+
+  .dark [data-docs-home-still="dark"] {
+    @apply block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) [data-docs-home-still="light"] {
+      @apply hidden;
+    }
+
+    :root:not(.light) [data-docs-home-still="dark"] {
+      @apply block;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .docs-home-rows a,
+  .docs-home-first a,
+  .docs-home-index a,
+  .docs-home-cell h4 a {
+    transition: text-decoration-color 150ms ease-out;
+  }
+}

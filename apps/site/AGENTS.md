@@ -31,6 +31,7 @@ src/content.config.ts  collections: site docs, the repository's docs/*.md that d
 src/content/blog/      posts; the file name is the slug; a lead image lives in public/blog/
 src/lib/               docs navigation and Markdown exports, Markdown plugins, blog, search areas, analytics, consent
 src/components/        landing sections, docs chrome, blog parts, the search dialog
+src/components/docs/home/  the docs home's words (home-copy), area and step data (home-data) and build-time charts (home-charts); its page is src/pages/docs/index.astro
 src/layouts/           BaseLayout (head, CSP-hashed inline scripts, analytics), DocsLayout, BlogLayout
 src/pages/             landing, docs and their .md exports, blog, llms files, social cards, robots, 404
 src/scripts/           browser code: theme, copy buttons, outline spy; inline/ holds the scripts that run before paint
