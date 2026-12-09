@@ -97,7 +97,7 @@ describe('the geography picker on a county table', () => {
     await openPickerFor(studio, COUNTY_STATE_TABLE);
     await expectList(
       studio,
-      ['None match', '10 of 10 match', '10 of 10 match', 'None match'],
+      ['None match', '8 of 8 match', '10 of 10 match', 'None match'],
       'US counties',
     );
     const dialog = picker(studio);
@@ -133,7 +133,7 @@ describe('the geography picker on a county table', () => {
     await expect.element(dialog).toBeVisible();
     await expectList(
       studio,
-      ['None match', '10 of 10 match', '10 of 10 match', 'None match'],
+      ['None match', '8 of 8 match', '10 of 10 match', 'None match'],
       'US counties',
     );
     await expect.element(dialog.getByRole('button', { name: 'County County' })).toBeVisible();

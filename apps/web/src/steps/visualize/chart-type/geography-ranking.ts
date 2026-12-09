@@ -1,11 +1,16 @@
 /**
  * The geography picker's logic, without React: load the bundled sets' name tables, rank the sets
- * by how many of the table's rows they match on the place columns core suggests for each, and
+ * by how many of the table's places they match on the place columns core suggests for each, and
  * decide which data checks the picker shows and whether one of them stops the choice. Sets are
  * ranked from their name tables (`loadNamesIndex`), never by loading boundaries.
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
-import { matchRegions, suggestMatchColumns } from '@openstudio/core/geography/match';
+import {
+  matchRegions,
+  type PlaceCount,
+  placeCount,
+  suggestMatchColumns,
+} from '@openstudio/core/geography/match';
 import type {
   BundledGeographyId,
   FeatureIndex,
@@ -28,11 +33,11 @@ export interface SetFit {
    * wins), which the picker reads places from and the map build also reads.
    */
   columns: string[];
-  /** Rows that name exactly one region through `columns`. */
-  matched: number;
+  /** Distinct places read through `columns`, and those that name exactly one region. */
+  count: PlaceCount;
 }
 
-/** Each set's fit, and the set that matches the most rows. */
+/** Each set's fit, and the set that matches the most places. */
 export interface Ranking {
   fits: Partial<Record<BundledGeographyId, SetFit>>;
   best: BundledGeographyId | undefined;
@@ -79,10 +84,13 @@ export async function loadPickerSets(): Promise<PickerSet[]> {
   });
 }
 
-/** How many of `rows` name exactly one region of `index` under `match`; none without columns. */
-export function matchedRows(rows: Rows, match: GeographyMatch, index: FeatureIndex): number {
-  if (match.columns.length === 0) return 0;
-  return matchRegions(rows, match, index).keys.filter((key) => key !== null).length;
+/**
+ * How many distinct places `rows` hold under `match` and how many name exactly one region of
+ * `index`, counted as Match counts them; none without columns.
+ */
+export function matchedPlaces(rows: Rows, match: GeographyMatch, index: FeatureIndex): PlaceCount {
+  if (match.columns.length === 0) return { matched: 0, places: 0 };
+  return placeCount(matchRegions(rows, match, index).report);
 }
 
 /**
@@ -91,17 +99,17 @@ export function matchedRows(rows: Rows, match: GeographyMatch, index: FeatureInd
  */
 function fitOf(rows: Rows, columns: readonly string[], set: PickerSet): SetFit {
   const suggested = suggestMatchColumns(rows, columns, set.index);
-  return { columns: suggested, matched: matchedRows(rows, { columns: suggested }, set.index) };
+  return { columns: suggested, count: matchedPlaces(rows, { columns: suggested }, set.index) };
 }
 
 /**
- * True when `a` ranks above `b`: it matches more rows, or as many from a column further left in
+ * True when `a` ranks above `b`: it matches more places, or as many from a column further left in
  * `columns`.
  */
 function outranks(a: SetFit, b: SetFit, columns: readonly string[]): boolean {
-  if (a.matched !== b.matched) return a.matched > b.matched;
+  if (a.count.matched !== b.count.matched) return a.count.matched > b.count.matched;
   const position = (fit: SetFit) => columns.indexOf(fit.columns[0] ?? '');
-  return a.matched > 0 && position(a) < position(b);
+  return a.count.matched > 0 && position(a) < position(b);
 }
 
 /**
@@ -116,7 +124,7 @@ export function rankSets(
   const fits = Object.fromEntries(sets.map((set) => [set.id, fitOf(rows, columns, set)]));
   const matching = sets.flatMap((set) => {
     const fit = fits[set.id];
-    return fit && fit.matched > 0 ? [{ id: set.id, fit }] : [];
+    return fit && fit.count.matched > 0 ? [{ id: set.id, fit }] : [];
   });
   const top = matching.reduce<(typeof matching)[number] | undefined>(
     (best, entry) => (best && !outranks(entry.fit, best.fit, columns) ? best : entry),

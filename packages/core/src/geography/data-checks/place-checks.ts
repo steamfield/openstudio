@@ -5,7 +5,7 @@
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
-import { matchRegions } from '../match';
+import { matchRegions, placeCount } from '../match';
 import { suggestMatchColumns } from '../match-columns';
 import type { FeatureIndex, MatchReport } from '../types';
 import { counted, cut, groupedCount } from '../wording';
@@ -263,13 +263,12 @@ export const countyNeedsState: Check = (context) => {
 export const partlyMatched: Check = (context) => {
   const { geography, placedByRegions, input } = context;
   if (!geography || !placedByRegions || !input.match) return undefined;
-  const { report } = matchedPlaces(context, geography.index);
-  const missed = report.unmatched.length + report.ambiguous.length;
-  if (missed === 0) return undefined;
+  const { matched, places } = placeCount(matchedPlaces(context, geography.index).report);
+  if (matched === places) return undefined;
   return {
     code: 'partly-matched',
     severity: 'warns',
-    message: `${groupedCount(report.matched.length)} of ${counted(report.matched.length + missed, 'place')} matched.`,
+    message: `${groupedCount(matched)} of ${counted(places, 'place')} matched.`,
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
   };

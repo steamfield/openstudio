@@ -6,6 +6,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { MapDataIssue, MapDataIssueCode } from '@openstudio/core/geography/data-checks';
+import { placeCount } from '@openstudio/core/geography/match';
 import { type MatchReport, REGION_KEY_FIELD } from '@openstudio/core/geography/types';
 import { andList, groupedCount } from '@openstudio/core/geography/wording';
 
@@ -77,11 +78,6 @@ export function duplicateValues(
   );
 }
 
-/** Places the report counts: matched, not matched and matching two regions; not those left off. */
-function placesCounted(report: MatchReport): number {
-  return report.matched.length + report.unmatched.length + report.ambiguous.length;
-}
-
 /** The view of `report` and `issues` for the Match section. */
 export function matchView(report: MatchReport | undefined, issues: MapDataIssue[]): MatchView {
   const notes = issues.filter(({ code }) => MATCH_CODES.has(code));
@@ -109,5 +105,6 @@ function allMatchedLine(matched: number): string {
 function metaOf(report: MatchReport | undefined, hidden: boolean): string {
   if (report === undefined) return '';
   if (hidden) return 'Not matched';
-  return `${groupedCount(report.matched.length)} of ${groupedCount(placesCounted(report))}`;
+  const { matched, places } = placeCount(report);
+  return `${groupedCount(matched)} of ${groupedCount(places)}`;
 }
