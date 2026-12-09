@@ -14,18 +14,18 @@ const groups: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
-  { name: 'Tables and maps', types: ['table'] },
+  { name: 'Tables and maps', types: ['table', 'choropleth'] },
 ];
 
 describe('gallery registry', () => {
-  it('lists 20 unique types, the 19 with tiles in the seven ordered groups exactly once each', () => {
+  it('lists 20 unique types, each with a tile in the seven ordered groups exactly once', () => {
     const ids = CHART_TYPES.map((def) => def.id);
-    expect(ids).toEqual([...groups.flatMap((group) => group.types), 'choropleth']);
+    expect(ids).toEqual(groups.flatMap((group) => group.types));
     expect(new Set(ids).size).toBe(20);
     expect(GALLERY_GROUPS).toEqual(groups);
   });
 
-  it('has Choropleth map in Tables and maps with no roles, its map Refine sections and no tile', () => {
+  it('has Choropleth map in Tables and maps with no roles, its map Refine sections and a tile', () => {
     const def = chartTypeDef('choropleth');
     expect(def).toMatchObject({
       id: 'choropleth',
@@ -37,7 +37,10 @@ describe('gallery registry', () => {
       smallMultiples: false,
       refine: expectedRefine.choropleth,
     });
-    expect(GALLERY_GROUPS.flatMap((group) => group.types)).not.toContain('choropleth');
+    expect(GALLERY_GROUPS.find((group) => group.name === 'Tables and maps')?.types).toEqual([
+      'table',
+      'choropleth',
+    ]);
   });
 
   it('has no gallery definition for map or custom charts', () => {
