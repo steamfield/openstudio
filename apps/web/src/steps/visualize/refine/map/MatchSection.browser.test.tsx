@@ -34,6 +34,7 @@ const TEXT_RATES =
   'Rate is read as text, with cells like “312*”. Read it as a number to color by it.';
 const WORLD_NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
+const NOT_LOADED_LINE = 'The match report appears once the boundaries load.';
 
 /** Refine's inspector, where the Geography and Match sections are. */
 function inspector(studio: Studio) {
@@ -488,17 +489,24 @@ test('Counties matched by name alone show the sentence with a fix that matches b
 
 // The tests below fail the world boundaries' module, which stays failed for the rest of the file,
 // so they run last. No earlier test loads that set.
-test('A map whose set will not load shows the sentence and Try again in place of a report', async () => {
+test('A map whose set will not load says the report waits for it, leaving the sentence and Try again to the canvas', async () => {
   vi.doMock('world-atlas/countries-50m.json', () => {
     throw new Error('Failed to fetch dynamically imported module.');
   });
   onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
   const studio = await renderStudio({ project: savedWorldMap() });
   const refine = inspector(studio);
-  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).toBeVisible();
+  const canvas = studio.getByRole('main', { name: 'Canvas', exact: true });
+  await expect.element(canvas.getByText(WORLD_NOT_LOADED, { exact: true })).toBeVisible();
+  await expect.element(canvas.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await expect
+    .element(refine.getByRole('heading', { name: /^Match/ }))
+    .toHaveTextContent('MatchNot loaded');
+  await expect.element(refine.getByText(NOT_LOADED_LINE, { exact: true })).toBeVisible();
+  await expect.element(refine.getByText(WORLD_NOT_LOADED, { exact: true })).not.toBeInTheDocument();
   await expect
     .element(refine.getByRole('button', { name: 'Try again', exact: true }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
   await expect.element(refine.getByText(/places matched/)).not.toBeInTheDocument();
   await expect
     .element(refine.getByRole('heading', { name: /^Not matched/ }))

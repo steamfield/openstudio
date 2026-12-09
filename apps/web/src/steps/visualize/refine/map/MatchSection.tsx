@@ -6,9 +6,8 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { type JSX, useMemo } from 'react';
-import { boundaryNotice, requestBoundaryRetry } from '../../../../charts/geography';
 import { useEditor } from '../../../../editor/EditorProvider';
-import { Button, Icon, Notice, Section } from '../../../../ui';
+import { Icon, Notice, Section } from '../../../../ui';
 import { IssueNote } from './match/IssueNote';
 import { type FixAction, type FixContext, fixAction } from './match/issue-fixes';
 import { duplicateValues, type MatchView, matchView } from './match/match-view';
@@ -43,19 +42,11 @@ function fixContextOf(project: StudioProject, geography: MapData['geography']): 
   };
 }
 
-/** The set's load sentence in place of the report, with Try again when the connection stopped it. */
-function LoadNotice({ data, project }: { data: MapData; project: StudioProject }) {
-  const source = project.geography?.source;
-  if (source?.kind !== 'bundled') return null;
-  const retry = data.status === 'failed';
-  return (
-    <Notice
-      tone="warning"
-      title={boundaryNotice(source.id)}
-      actions={retry && <Button onPress={requestBoundaryRetry}>Try again</Button>}
-    />
-  );
-}
+/**
+ * The quiet line in place of the report while the set would not load. The canvas states why,
+ * with Try again, so the section repeats neither.
+ */
+const NOT_LOADED_LINE = 'The match report appears once the boundaries load.';
 
 /** The report's summary line: the partly matched note, or the one line that says all matched. */
 function Summary({ view }: { view: MatchView }) {
@@ -124,7 +115,8 @@ function MatchReportBody({
 /**
  * How many places matched, then the unmatched, ambiguous and duplicate places with their fixes
  * (`map.assignRegion`, `map.ignorePlace`, the summary step), and the places left off the map.
- * While the set loads the heading says so; a set that would not load shows its sentence instead.
+ * While the set loads the heading says so; while it would not load, one quiet line says the report
+ * waits for it, and the canvas keeps the reason and Try again.
  */
 export function MatchSection({ project }: MatchSectionProps): JSX.Element {
   const data = useMapData(project);
@@ -132,7 +124,7 @@ export function MatchSection({ project }: MatchSectionProps): JSX.Element {
   if (data.status !== 'ready')
     return (
       <Section title="Match" meta={LOAD_META[data.status]}>
-        {data.status !== 'loading' && <LoadNotice data={data} project={project} />}
+        {data.status !== 'loading' && <p className="type-caption text-muted">{NOT_LOADED_LINE}</p>}
       </Section>
     );
   return (

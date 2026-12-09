@@ -11,11 +11,10 @@ test('rows select by keyboard and click, and their action cell opens a menu', as
   const clarity = list.getByRole('row', { name: 'Clarity' });
   const wire = list.getByRole('row', { name: 'Wire' });
   await expect.element(clarity).toHaveAttribute('aria-selected', 'true');
-  for (
-    let index = 0;
-    index < 100 && document.activeElement !== (await clarity.findElement());
-    index++
-  )
+  // Resolved once: tabbing passes the specimen's Combobox, which opens on focus and hides the
+  // rest of the page from role queries until focus moves on.
+  const clarityRow = await clarity.findElement();
+  for (let index = 0; index < 100 && document.activeElement !== clarityRow; index++)
     await studio.userEvent.keyboard('{Tab}');
   await expect.element(clarity).toHaveFocus();
   await studio.userEvent.keyboard('{ArrowDown}');
