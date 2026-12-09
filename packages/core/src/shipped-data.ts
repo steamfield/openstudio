@@ -147,16 +147,16 @@ function chartSourceColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
 
 /**
  * The columns a symbol map's points read from the map's own rows: where they stand, their size,
- * color, shape, labels and tooltip. A layer with rows of its own reads none of the map's; points on
+ * color, shape, labels, tooltip and the key that names each point. A layer with rows of its own reads none of the map's; points on
  * regions stand on `Region id`, which prepare writes.
  */
 function sharedPointColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
   const points = mapOf(spec)?.points;
   if (!points || !pointsShareMapRows(spec)) return [];
-  const { longitude, latitude, size, color, shape, text, tooltip } = points;
+  const { longitude, latitude, size, color, shape, text, tooltip, key } = points;
   return [
-    ...[longitude, latitude, size, color, shape, text].flatMap((channel) =>
-      channelColumns(channel, drawnOnly),
+    ...[longitude, latitude, size, color, shape, text, drawnOnly ? undefined : key].flatMap(
+      (channel) => channelColumns(channel, drawnOnly),
     ),
     ...tooltipColumns(tooltip, drawnOnly),
   ];

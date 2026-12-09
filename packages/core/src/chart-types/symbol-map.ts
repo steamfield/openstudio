@@ -70,6 +70,28 @@ function rowKey(spec: SupportedSpec, placedBy: string): EncodingChannel {
 }
 
 /**
+ * The channel that names each point, which OpenChart uses as the point's accessible label: the
+ * first of `candidates` that is a text column holding a different value in every row, or none
+ * (the label is then the row's position, which names nothing). A repeated name cannot tell two
+ * points apart, so it is not used.
+ */
+function nameKey(
+  rows: readonly Record<string, unknown>[],
+  candidates: readonly SymbolColumn[],
+): EncodingChannel | undefined {
+  const unique = ({ field, numeric }: SymbolColumn) => {
+    const names = rows.map((row) => row[field]);
+    return (
+      !numeric &&
+      names.every((name) => typeof name === 'string' && name.trim() !== '') &&
+      new Set(names).size === names.length
+    );
+  };
+  const field = candidates.find(unique)?.field;
+  return field === undefined ? undefined : { field, type: 'nominal' };
+}
+
+/**
  * `points` placed by `coordinates`, or on matched regions when it is undefined, with the map's
  * row key to suit, taken from `keyedLike` (the map itself, or the chart a build replaces): the
  * channels that place points are set and the other placement's are removed.
@@ -119,8 +141,12 @@ function symbolMapSpec(spec: SupportedSpec, geography: LoadedGeography): GeoMapS
     geo: { ...geography.geo },
     encoding: {},
   };
+  // Place columns name the symbols on regions first; for coordinates they are numbers and skipped.
+  const names = [...columns.filter(({ field }) => taken.includes(field)), ...columns];
+  const key = nameKey(spec.data, names);
   const points: GeoMapPointsLayer = {
     data: spec.data,
+    ...(key ? { key } : {}),
     ...(size ? { size: { field: size, type: 'quantitative' } } : {}),
     opacity: SYMBOL_OPACITY,
   };

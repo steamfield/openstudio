@@ -255,6 +255,48 @@ it('strips map geometry and point rows from settings', () => {
   });
 });
 
+it('names a bundled map’s set where its boundaries would be, for the placeholder and an attached copy', () => {
+  const base = fixture('visits');
+  const mapWith = (features: unknown) =>
+    prepareProject(
+      {
+        ...base,
+        chartType: 'map',
+        geography: { source: { kind: 'bundled', id: 'us-states' } },
+        spec: {
+          type: 'map',
+          data: base.source,
+          geo: { features: features as never, projection: 'albersUsa' },
+          encoding: { key: { field: 'Month', type: 'nominal' } },
+        },
+      },
+      [],
+    );
+  const placeholder = {
+    type: 'Topology',
+    objects: { unattached: { type: 'GeometryCollection', geometries: [] } },
+  };
+  const attached = {
+    type: 'FeatureCollection',
+    features: ['a', 'b', 'c'].map((id) => ({
+      type: 'Feature',
+      id,
+      properties: {},
+      geometry: null,
+    })),
+  };
+  const geoOf = (project: ReturnType<typeof mapWith>) =>
+    (buildAssistantContext(project, { sendRows: false }).settings as { geo: unknown }).geo;
+  expect(geoOf(mapWith(placeholder))).toEqual({
+    projection: 'albersUsa',
+    features: 'bundled: us-states',
+  });
+  expect(geoOf(mapWith(attached))).toEqual({
+    projection: 'albersUsa',
+    features: 'bundled: us-states',
+  });
+});
+
 it('builds an empty table with no columns and no rows block', () => {
   const base = fixture('visits');
   const project = prepareProject(
