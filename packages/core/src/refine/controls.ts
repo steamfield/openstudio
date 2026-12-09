@@ -30,6 +30,9 @@ export const SECTION_ORDER: readonly RefineSection[] = [
   'points',
   'sorting',
   'legend',
+  'geography',
+  'match',
+  'color',
 ];
 /** Refusal sentence subjects for every Refine operation. @throws Never. */
 export const SETTING_NAMES: Readonly<Record<string, string>> = {
@@ -65,6 +68,13 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   'lines.setPoints': 'Point symbols',
   'labels.setHighlightedOnly': 'Labels on highlighted only',
   'colors.setHighlightColor': 'Highlight color',
+  'map.setGeography': 'Map geography',
+  'map.setMatchColumns': 'Place columns',
+  'map.assignRegion': 'Matching a place to a region',
+  'map.ignorePlace': 'Leaving places off the map',
+  'map.setMeasure': 'Map measure',
+  'map.setPalette': 'Map palette',
+  'map.setColorScale': 'Color scale',
 };
 /** Every listed operation's read-back control. @throws Never. */
 export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {

@@ -54,8 +54,12 @@ for (const { id } of CHART_TYPE_METADATA) {
   const project = refineProject(id);
   const chart = chartOf(project.spec);
   if (!chart) {
-    test(`${id}: declares no Refine settings and keeps its geography`, () => {
-      expect(refineOf(project.spec)).toEqual([]);
+    test(`${id}: declares its map Refine sections and keeps its geography`, () => {
+      expect(refineOf(project.spec)).toEqual([
+        { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+        { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+        { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
+      ]);
       expect(project.geography).toEqual({
         source: { kind: 'bundled', id: 'us-states' },
         match: { columns: ['state'] },

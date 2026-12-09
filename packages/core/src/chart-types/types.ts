@@ -92,7 +92,10 @@ export type RefineSection =
   | 'slices'
   | 'points'
   | 'sorting'
-  | 'legend';
+  | 'legend'
+  | 'geography'
+  | 'match'
+  | 'color';
 
 /**
  * What a build may need beyond the spec and the assigned columns. Only map types read it; every

@@ -3,7 +3,7 @@
  * `map.setColorScale`), the columns a map can match places on, and the refusal sentences the map
  * operations in several modules share. Each reader throws `OperationInputError` naming the field.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapPointShape, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { CHART_TYPE_LABELS, deriveChartType } from '../chart-type';
 import { visibleFields } from '../composition';
 import type { ColorScaleModel } from '../geography/color-scale';
@@ -29,6 +29,26 @@ export interface ColorScaleCall {
   classes?: number;
   breaks?: number[];
   midpoint?: number;
+}
+
+/**
+ * What a control sends to `map.setSymbols`. Every field is optional and one call is one undo
+ * step, labelled by the first field present in this order: place, sizeField, radius, color,
+ * opacity, shape.
+ */
+export interface SetSymbolsInput {
+  /** Place symbols by the latitude and longitude columns, or at the centers of matched regions. */
+  place?: 'coordinates' | 'regions';
+  /** The symbol shape for every point. */
+  shape?: GeoMapPointShape;
+  /** The numeric column that sizes symbols, or null for one size. */
+  sizeField?: string | null;
+  /** The smallest and largest radius in px, each 1 to 60, min below max. */
+  radius?: [min: number, max: number];
+  /** One fill for every symbol, or a column that colors them with an optional palette. */
+  color?: { fill: string } | { field: string; palette?: string };
+  /** Fill opacity, 0.05 to 1. */
+  opacity?: number;
 }
 
 /**

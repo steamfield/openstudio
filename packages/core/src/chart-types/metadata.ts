@@ -83,6 +83,15 @@ const areas = {
   operations: ['mark.setStack'],
 } as const;
 const sorting = { section: 'sorting', operations: SORTING } as const;
+const geography = {
+  section: 'geography',
+  operations: ['map.setGeography', 'map.setMatchColumns'],
+} as const;
+const match = { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] } as const;
+const mapColor = {
+  section: 'color',
+  operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
+} as const;
 const legend = { section: 'legend', operations: LEGEND } as const;
 
 const labels: RoleDef = {
@@ -320,7 +329,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [],
     channels: {},
     smallMultiples: false,
-    refine: [],
+    refine: [geography, match, mapColor],
   },
 ];
 

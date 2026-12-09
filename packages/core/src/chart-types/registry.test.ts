@@ -25,7 +25,7 @@ describe('gallery registry', () => {
     expect(GALLERY_GROUPS).toEqual(groups);
   });
 
-  it('has Choropleth map in Tables and maps with no roles, no Refine sections and no tile', () => {
+  it('has Choropleth map in Tables and maps with no roles, its map Refine sections and no tile', () => {
     const def = chartTypeDef('choropleth');
     expect(def).toMatchObject({
       id: 'choropleth',
@@ -231,8 +231,11 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'legend', operations: legend },
   ],
   table: [],
-  // A map draws no axes or series, so like `map` it lists no chart Refine sections.
-  choropleth: [],
+  choropleth: [
+    { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+    { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+    { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
+  ],
 };
 
 for (const group of groups) {

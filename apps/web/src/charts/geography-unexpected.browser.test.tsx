@@ -1,7 +1,7 @@
 /**
  * A set whose load fails for a reason that is not the connection (its atlas arrives but cannot be
- * read): the map opens without boundaries and the canvas shows the editor's fixed sentence, and a
- * press or an assistant call that needs the set gets that sentence, each logged once.
+ * read): the map opens without boundaries and the canvas says the map could not be drawn, and a
+ * press or an assistant call that needs the set gets the editor's fixed sentence, each logged once.
  */
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { geographyLoadMessage } from '@openstudio/core/errors';
@@ -19,6 +19,7 @@ import { commandDeps } from '../test/command-deps';
 import { renderStudio } from '../test/studio';
 
 const CONNECTION = geographyLoadMessage('World countries');
+const NOT_DRAWN = 'The map could not be drawn. Reload the page and try again.';
 const CHOOSE_WORLD: OperationCall = {
   name: 'chartType.choose',
   input: { type: 'choropleth', geography: 'world-countries' },
@@ -90,12 +91,12 @@ function boundaryMessages(spy: { mock: { calls: unknown[][] } }): string[] {
     .filter((message) => message.includes('boundaries'));
 }
 
-test('A map whose set fails unexpectedly opens with the fixed sentence and Try again, and logs once', async () => {
+test('A map whose set fails unexpectedly opens saying it could not be drawn, with Try again, and logs once', async () => {
   const error = vi.spyOn(console, 'error');
   const warn = vi.spyOn(console, 'warn');
   const studio = await renderStudio({ project: worldMap() });
 
-  await expect.element(studio.getByText(UNEXPECTED_FAILURE_MESSAGE, { exact: true })).toBeVisible();
+  await expect.element(studio.getByText(NOT_DRAWN, { exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Try again', exact: true }))
     .toBeVisible();

@@ -50,6 +50,16 @@ test.each([
   ['src/routes/x.ts', 'export const h = async (c) => c.req.json();', 'c.req.valid()'],
   ['src/routes/x.ts', 'export const h = async (c) => c.req.text();', 'c.req.valid()'],
   ['src/routes/charts.ts', 'export const h = async (c) => c.req.json();', 'c.req.valid()'],
+  [
+    'src/mcp/x.ts',
+    'import { loadGeography } from "@openstudio/geography/load";',
+    'src/geography.ts',
+  ],
+  [
+    'src/app.ts',
+    'export const load = () => import("@openstudio/geography/load");',
+    'src/geography.ts',
+  ],
 ])('%s: %s is rejected', (path, source, pointer) => {
   const messages = pluginMessages(path, source);
   expect(messages).toHaveLength(1);
@@ -72,6 +82,8 @@ test.each([
   ['src/routes/charts.ts', 'export const h = async (c) => c.req.text();'],
   ['scripts/x.ts', 'console.log("outside src");'],
   ['src/config.test.ts', 'import { expect } from "bun:test";'],
+  ['src/geography.ts', 'import { loadGeography } from "@openstudio/geography/load";'],
+  ['tests/mcp/x.ts', 'import { loadGeography } from "@openstudio/geography/load";'],
 ])('%s: %s is allowed', (path, source) => {
   expect(pluginMessages(path, source)).toEqual([]);
 });
