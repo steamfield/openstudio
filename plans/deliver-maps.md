@@ -336,6 +336,24 @@ Column operations and the match (phase 1 review, finding 2): `renameColumn` (`pa
 - Out of scope: any interface, any operation.
 - Done when: `bun run test -- packages/core/src/geography/data-checks.test.ts` and `bun run typecheck` pass.
 
+### Binding for every lane from phase 3 on
+
+Added 2026-12-08 on the user's instruction ("make sure that the UX of some of these controls is intuitive and well designed. Use the ce:design skill ... Also, use the ce:handling-errors skill"). Each lane's brief carries these, each builder reads the two skill files and confirms it in its "Read:" line, and each phase review checks them.
+
+Errors (`ce:handling-errors`, with AGENTS.md's typed-refusal invariant taking precedence):
+- A failure a user, a saved file, an uploaded file or an MCP caller can cause is a typed refusal with a defined message, never a bare `Error` or a crash; an unexpected state shows the fixed sentence and logs once, at the boundary that handles it.
+- A message names the failing thing with its real value (the column, the place text, the row numbers, the file name with its size and the limit), says why, and says what to do next. Interface copy stays near 100 characters and uses the author's words: no "feature", "topology", "object key", "unattached" or "context" in a sentence an author reads. A message an MCP caller reads lists the valid values when the set is fixed.
+- A load that can fail in transit (a geography chunk, a file read) is retryable from where the failure shows, and a failed attempt is never cached.
+- No empty catch, no catch-all that hides a programming error, no `undefined` or `false` standing in for a reason.
+- Every new typed refusal is added to each refusal list AGENTS.md names, with a test through the surface that shows it.
+
+Controls (`ce:design`, with `DESIGN.md` taking precedence and the boards as the layout):
+- A map control that does what an existing editor control does reuses that component and behaves like it.
+- The control type fits the value: segmented for two to four exclusive choices, number fields with units for exact values, a searchable combobox for a long list of regions, a slider only beside its number field.
+- The current state is readable without opening anything, the likely choice is the default, and the consequence shows on the map or in a count, not only in help text.
+- A disabled control says why, next to it. A bulk or replacing action says what it removes and that Undo restores it.
+- Every problem state is a sentence plus the fix as the nearest button, takes no room when it is not showing, and each UI lane's builder renders its screens and looks at them beside the board before reporting, saying what it compared.
+
 ### Phase 3: the server and symbol maps in the domain
 
 Demo: `bun test apps/api/tests/mcp/map.test.ts` makes a choropleth through the MCP `write` tool and gets a picture back; a core test builds a symbol map from `City, Lat, Lon, Visits`.
