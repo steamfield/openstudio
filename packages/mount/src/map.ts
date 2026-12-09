@@ -1,6 +1,7 @@
 /** Map mounting and observation pins. */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { createGeoMap } from '@opendata-ai/openchart-vanilla';
+import { withSizeKeyClear } from '@openstudio/core/geography/size-key';
 import { withNamedSymbols } from '@openstudio/core/geography/symbol-labels';
 import { REGION_KEY_FIELD } from '@openstudio/core/geography/types';
 import { mapOf } from '@openstudio/core/spec-kind';
@@ -29,9 +30,12 @@ function withSafeEntrance(map: GeoMapSpec): GeoMapSpec {
   return drawsInViews(map) ? { ...map, animation: false } : map;
 }
 
-/** `map` as the mount draws it: symbols no column labels named, and a safe entrance. */
+/**
+ * `map` as the mount draws it: symbols no column labels named, the size key clear of the map,
+ * and a safe entrance.
+ */
 function drawnMap(map: GeoMapSpec): GeoMapSpec {
-  return withSafeEntrance(withNamedSymbols(map));
+  return withSafeEntrance(withSizeKeyClear(withNamedSymbols(map)));
 }
 
 /**
