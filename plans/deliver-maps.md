@@ -194,6 +194,7 @@ Demo: import the end-to-end project file in the editor (`bun run dev`) and the m
 Depends on: phase 1
 
 Scaffold: ad2b408d
+Tag: deliver-maps-phase-2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -513,6 +514,8 @@ Depends on: phase 5
 | c | S | docs/authoring.md, docs/agents.md, docs/architecture.md, NOTICE, AGENTS.md | plans/technical/08-maps.md | | sonnet | pending | | |
 
 ## Log
+
+- 2026-12-08: phase 2 gate green on 17739843, all ten steps of the AGENTS.md gate (Vitest 692 files, 10,337 tests; site e2e on a free port). Tagged `deliver-maps-phase-2`. The review fixes land on top as `phase 2: review fixes`.
 
 - 2026-12-08: phase 2 review (opus) on the phase's whole diff: 16 findings, all accepted, in fix lane `deliver/maps-2-review-fixes`. One blocks main: an assistant edit or awaited press on a map whose boundaries failed to load was refused, though an unattached project must take operations; only calls that need the set wait for it. Others: an attach stopped an assistant reply in flight and could cause a second autosave write; two catch-alls reported bugs as connection problems; Try again did nothing when the set was loaded but the attach failed; pending presses were keyed per editor, not per chart; the loader and names tables were pulled into the editor's entry chunk; attach overwrote an author's own `geo` settings (rule now: the catalog supplies only geometry-bound keys and fills other settings only when the project has none; a set change replaces the old set's defaults). Decision recorded: `choropleth` stays in the editor assistant's type list (shared schema with MCP); phase 4 adds its tile before this ships, and the candidates path awaits the load. Checked and sound: every library write strips boundaries and `Region id`; a late load cannot attach to another chart; `boundariesAttached` changes nothing but attachment.
 
