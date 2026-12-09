@@ -515,6 +515,8 @@ Depends on: phase 5
 
 ## Log
 
+- 2026-12-08: phase 2 review fixes merged (8dce93ec), all 14 code items applied; 6,934 core, geography, assistant and web-node tests and 1,298 filtered web tests pass. New in core: `geographyNeededBy(project, call)` (which calls must wait for a set), `attachHistory`, `isAttachedCopy`, `moveToGeography` (a set change takes the catalog's settings). The loader is behind a dynamic import; the built entry chunk holds none of it. Phase 4 controls call `runOperationWithBoundaries` and need no catch.
+
 - 2026-12-08: phase 2 gate green on 17739843, all ten steps of the AGENTS.md gate (Vitest 692 files, 10,337 tests; site e2e on a free port). Tagged `deliver-maps-phase-2`. The review fixes land on top as `phase 2: review fixes`.
 
 - 2026-12-08: phase 2 review (opus) on the phase's whole diff: 16 findings, all accepted, in fix lane `deliver/maps-2-review-fixes`. One blocks main: an assistant edit or awaited press on a map whose boundaries failed to load was refused, though an unattached project must take operations; only calls that need the set wait for it. Others: an attach stopped an assistant reply in flight and could cause a second autosave write; two catch-alls reported bugs as connection problems; Try again did nothing when the set was loaded but the attach failed; pending presses were keyed per editor, not per chart; the loader and names tables were pulled into the editor's entry chunk; attach overwrote an author's own `geo` settings (rule now: the catalog supplies only geometry-bound keys and fills other settings only when the project has none; a set change replaces the old set's defaults). Decision recorded: `choropleth` stays in the editor assistant's type list (shared schema with MCP); phase 4 adds its tile before this ships, and the candidates path awaits the load. Checked and sound: every library write strips boundaries and `Region id`; a late load cannot attach to another chart; `boundariesAttached` changes nothing but attachment.
@@ -546,6 +548,10 @@ Depends on: phase 5
 - Plan critique (opus devil's-advocate, 2026-12-08), eight findings, all checked against the code and applied: (1) an empty topology fails `validateSpec`, so the unattached marker is a one-triangle placeholder that validates (probed on 9.14.0); (2) `deriveChartType` sees only the spec, so the type rule keys on `Region id`, and maps declare no Columns roles; (3) the choropleth type needed lane b's keys and broke files outside its lane, so it moved to phase 2 with those files in its Owns, and the tiles wait for the picker; (4) `Region id` is kept out of the column profile and published columns and reaches embeds through `regionKeys`; (5) unattached is a valid state with a sentence per surface; (6) the file store's direct write is phase 3 lane a's; (7) phase 1 lane b, phase 2 lane a and phase 3 lane a are `review: lane`; (8) a downloaded project has no geometry, and the RFC says which exports do.
 
 ## Follow-ups
+
+- Phase 5 Playwright (boundary: a held or aborted geography chunk): an attach landing during a reply does not stop it; an attach landing during an in-flight save ends Saved with one write; closing a chart forgets its waiting presses.
+- Phase 4 lane b: an unexpected attach or load failure shows "This change could not be applied. Reload the page and try again." on the canvas, which is wrong when nothing was changed (the chart was only opened). Give that state its own sentence ("The map could not be drawn. Reload the page and try again.") from one constant.
+- An in-editor import of a bundled map does not start its load until the next operation or open; check in the phase 4 demo that an imported map draws without a further press, and fix in lane a if not.
 
 - `packages/geography/src/catalog.ts` takes each set's display name from `BUNDLED_GEOGRAPHY_NAMES` in core once lanes 2/b and 2/c have both merged (one source for the names in undo labels and the picker).
 
