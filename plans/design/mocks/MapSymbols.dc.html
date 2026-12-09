@@ -162,24 +162,24 @@ body{margin:0}
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Every row is inside</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">All 30 rows inside</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Every row is inside</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
-              </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Every row is inside</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>All 30 rows inside</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">No row is inside</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">All 30 rows inside</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
+              </div>
+              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">No rows inside</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Use US states</button></div>
   </div>
       </div>
     </div>
@@ -461,33 +461,32 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a map for the symbols</h2></div>
     <div class="os-dialog-body">
-
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>A symbol map needs latitude and longitude columns, or a column of places.</p>
-              <p>No column is named Lat or Lon, and City matches none of these maps. If Y and X hold the coordinates, choose them.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>A symbol map needs columns named Latitude and Longitude (or Lat and Lon), or a column of places.</p>
+              <p>City matches none of these maps. If Y and X hold the coordinates, choose them.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><div style="display: grid; grid-template-columns: auto 160px; align-items: center; gap: var(--space-2) var(--space-2)"><span class="os-field-label">Latitude</span><button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Latitude"><span>Choose a column</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><span class="os-field-label">Longitude</span><button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Longitude"><span>Choose a column</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button></div></div>
             </div>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
+              </div>
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names, postal codes and FIPS</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
-              </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><span style="margin-right: auto; align-self: center; color: var(--muted); font: 500 11px/14px var(--font-sans)">Choose the coordinate columns first.</span><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Use US states</button></div>
   </div>
       </div>
     </div>
@@ -593,15 +592,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -611,7 +610,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -735,7 +733,7 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
@@ -757,7 +755,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -883,15 +880,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -901,7 +898,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -1029,15 +1025,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -1047,7 +1043,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -1164,7 +1159,7 @@ body{margin:0}
             </div>
             <div class="os-notice" role="status">
               <p class="os-notice-title">4 rows have coordinates off the map: rows 3, 4, 6, 7.</p>
-              <p>Their longitudes run past 180, like −876.3 for Chicago. The other 26 rows are drawn.</p>
+              <p>Lat must be within ±90 and Lon within ±180; Chicago’s Lon reads −876.3. The other 26 rows are drawn.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Show the rows in Data</button></div>
             </div>
             <div class="os-field">
@@ -1174,15 +1169,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -1192,7 +1187,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -1310,8 +1304,8 @@ body{margin:0}
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Longitude"><span>Lon</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Latitude and longitude look swapped.</p>
-              <p>Lat is past 90 in 17 of 30 rows, and Lon would fit as a latitude in all 30. Swapping puts every row on the map.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Lat and Lon look swapped: Lat is past ±90 in 17 of 30 rows.</p>
+              <p>Swapping puts every row on the map.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Swap Latitude and Longitude</button></div>
             </div>
             <div class="os-field">
@@ -1321,15 +1315,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -1339,7 +1333,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -1455,8 +1448,8 @@ body{margin:0}
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Longitude"><span>Lon</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Population is read as text. Read it as a number to size by it.</p>
-              <p>30 cells end in “(e)”, an estimate mark. The symbols keep one size until then.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Population is read as text, with cells like “8,258,035 (e)”. Read it as a number to size by it.</p>
+              <p>The symbols keep one size until then.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Open Population in Data</button></div>
             </div>
             <div class="os-field">
@@ -1466,15 +1459,15 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Radius</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)"><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="3" aria-label="Smallest radius"><span class="os-number-unit">px</span></label><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">to</span><label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="20" aria-label="Largest radius"><span class="os-number-unit">px</span></label></div>
-              <p class="os-field-help">Area grows with the value.</p>
+              <p class="os-field-help">Smallest and largest. Twice the value draws twice the area.</p>
             </div>
             <div class="os-field">
               <span class="os-field-label">Color</span>
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -1484,7 +1477,6 @@ body{margin:0}
               <span class="os-field-label">Opacity</span>
               <div class="os-slider-row" style="width: 100%"><input class="os-slider" type="range" min="0" max="100" value="85" aria-label="Opacity" style="--os-fill: 85%"><label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="85" aria-label="Opacity value"><span class="os-number-unit">%</span></label></div>
             </div>
-            <p class="os-field-help">Large symbols draw under small ones, so none is hidden.</p>
           </div>
         </section>
 
@@ -1608,8 +1600,8 @@ body{margin:0}
               <div class="os-segmented" role="group" aria-label="Symbol color"><button class="os-segment" type="button" aria-pressed="true">One color</button><button class="os-segment" type="button" aria-pressed="false">By column</button></div>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Fill</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Fill, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Fill hex"></div>
+              <span class="os-field-label">Symbol color</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Symbol color, #3867d6" style="--os-color: #3867d6"></button><input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Symbol color hex"></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Shape</span>
@@ -1735,9 +1727,9 @@ body{margin:0}
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Tooltip"><span>City and 2 more</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Size key</span></label>
-            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Color key</span></label>
-            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Reader zoom</span></label>
-            <p class="os-field-help">The size key shows three values from the data’s range.</p>
+            <label class="os-choice" style="color: var(--muted)"><input class="os-switch" type="checkbox" role="switch" disabled aria-describedby="ck-why"><span>Color key</span></label>
+            <p class="os-field-help" id="ck-why" style="margin-top: calc(-1 * var(--space-1))">Color symbols by a column to show a color key.</p>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Let readers zoom</span></label>
           </div>
         </section>
       </div>

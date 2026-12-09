@@ -290,8 +290,8 @@ body{margin:0}
 </div>
     </div>
   </section>
-  <section aria-label="2. The picker (chosen): Choropleth map asks for a geography in a dialog" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
-    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">2. The picker (chosen): Choropleth map asks for a geography in a dialog</h2>
+  <section aria-label="2. The picker (chosen): US states preselected by its match count; Use US states applies it" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">2. The picker (chosen): US states preselected by its match count; Use US states applies it</h2>
     <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
 <div class="os-shell" style="height: 900px">
 
@@ -430,24 +430,24 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your <b style="font-weight: 600; color: var(--ink)">State</b> column is matched to the places in the set you choose.</p>
+            <p>Counts are places matched from your <b style="font-weight: 600; color: var(--ink)">State</b> column.</p>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">1 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names, postal codes and FIPS</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
-              </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>51 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
+              </div>
+              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -455,7 +455,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Use US states</button></div>
   </div>
       </div>
     </div>
@@ -566,20 +566,20 @@ body{margin:0}
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">1 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names, postal codes and FIPS</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
-              </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>51 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
+              </div>
+              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -587,7 +587,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
             </div>
-            <div style="display: flex; justify-content: flex-end; padding: var(--space-2); border-top: 1px solid var(--line)"><button class="os-btn" type="button">Cancel</button></div>
+            <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2); border-top: 1px solid var(--line)"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Use US states</button></div>
           </div>
         </section>
       </div>
@@ -742,24 +742,24 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your <b style="font-weight: 600; color: var(--ink)">State</b> column is matched to the places in the set you choose.</p>
+            <p>Counts are places matched from your <b style="font-weight: 600; color: var(--ink)">State</b> column.</p>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">1 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
                 <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span role="status" style="display: inline-flex; align-items: center; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span aria-hidden="true" style="display: inline-flex; gap: 3px; margin-right: 6px"><span style="width: 4px; height: 4px; background: currentColor"></span><span style="width: 4px; height: 4px; background: currentColor"></span><span style="width: 4px; height: 4px; background: currentColor"></span></span>Loading</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -767,7 +767,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Loading US states</button></div>
   </div>
       </div>
     </div>
@@ -912,29 +912,29 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your <b style="font-weight: 600; color: var(--ink)">State</b> column is matched to the places in the set you choose.</p>
+            <p>Counts are places matched from your <b style="font-weight: 600; color: var(--ink)">State</b> column.</p>
             <div class="os-notice os-notice-danger" role="alert">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>US states did not load</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>The US states boundaries could not be loaded.</p>
               <p>Check the connection and try again. The chart has not changed.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Try again</button></div>
             </div>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">1 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names, postal codes and FIPS</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
-              </div>
-              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+              <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>51 of 51 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
+              </div>
+              <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -942,7 +942,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Use US states</button></div>
   </div>
       </div>
     </div>
@@ -1082,29 +1082,28 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your place column is matched to the places in the set you choose.</p>
             <div class="os-notice os-notice-warning" role="status">
               <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>No column matches US states.</p>
-              <p>Neither Year nor Rate holds state names or codes. Choose the column with your places, or another geography below.</p>
+              <p>No column holds state names or codes. Choose the column with your places, or another set below.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><span class="os-field-label" style="margin-right: var(--space-1)">Places are in</span><button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places are in" style="width: 180px"><span>Choose a column</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button></div>
             </div>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
               <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>Chosen</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -1112,7 +1111,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><span style="margin-right: auto; align-self: center; color: var(--muted); font: 500 11px/14px var(--font-sans)">Choose the place column first.</span><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Use US states</button></div>
   </div>
       </div>
     </div>
@@ -1257,29 +1256,29 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your <b style="font-weight: 600; color: var(--ink)">Country</b> column is matched to the places in the set you choose.</p>
+            <p>Counts are places matched from your <b style="font-weight: 600; color: var(--ink)">Country</b> column.</p>
             <div class="os-notice os-notice-warning" role="status">
               <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Country looks like World countries, not US states.</p>
-              <p>It matches 10 of 10 world countries and no states.</p>
+              <p>It matches 10 of 10 rows in World countries and none in US states.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Use World countries</button></div>
             </div>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">10 of 10 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
               <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>Chosen</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)">None match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)">4 of 10 match</span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -1287,7 +1286,7 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><span style="margin-right: auto; align-self: center; color: var(--muted); font: 500 11px/14px var(--font-sans)">No place matches US states.</span><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Use US states</button></div>
   </div>
       </div>
     </div>
@@ -1433,29 +1432,28 @@ body{margin:0}
   <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Choose" style="width: 480px; flex: none">
     <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Choose">Choose a geography for the map</h2></div>
     <div class="os-dialog-body">
-            <p>Your place column is matched to the places in the set you choose.</p>
             <div class="os-notice os-notice-warning" role="status">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Your places are in the column headers.</p>
-              <p>A map needs one row for each place. Stacking the 9 place columns gives one Place column and one Rate column.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>9 column headers are places, such as Nevada and District of Columbia.</p>
+              <p>A map needs one row per place: stack those columns.</p>
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Stack the place columns in Data</button></div>
             </div>
             <label class="os-input-wrap"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search geographies" aria-label="Search geographies" aria-controls="geo-list"></label>
             <div id="geo-list" role="listbox" aria-label="Geographies" style="display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">World countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
               <div role="option" aria-selected="true" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; background: var(--panel); color: var(--ink)">
-                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>Chosen</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 600; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US states</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">State names, postal codes or Census codes. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">FIPS, or county and state</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: US Census Bureau</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">US counties</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Census codes, or county and state names. Source: US Census Bureau</span>
               </div>
               <div role="option" aria-selected="false" tabindex="-1" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
-                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Names and ISO codes</span>
-                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Source: Natural Earth</span>
+                <span style="font-weight: 400; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Europe countries</span><span style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--muted)"></span>
+                <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">Country names or codes. Source: Natural Earth</span>
               </div>
             </div>
             <button type="button" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); width: 100%; min-height: 44px; padding: 6px var(--space-3); border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer">
@@ -1463,13 +1461,13 @@ body{margin:0}
               <span style="grid-column: 1 / -1; color: var(--muted); font: 500 11px/14px var(--font-sans)">GeoJSON or TopoJSON, up to 10 MB</span>
             </button>
     </div>
-    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button></div>
+    <div class="os-dialog-foot"><span style="margin-right: auto; align-self: center; color: var(--muted); font: 500 11px/14px var(--font-sans)">Stack the place columns first.</span><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Use US states</button></div>
   </div>
       </div>
     </div>
   </section>
-  <section aria-label="5. US states picked: the map drawn, Region and Value, every place matched" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
-    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">5. US states picked: the map drawn, Region and Value, every place matched</h2>
+  <section aria-label="5. US states picked: the map drawn, Places and Value, every place matched" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">5. US states picked: the map drawn, Places and Value, every place matched</h2>
     <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
 <div class="os-shell" style="height: 900px">
 
@@ -1537,8 +1535,8 @@ body{margin:0}
       <div class="os-inspector">
         <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
             <div class="os-field">
-              <span class="os-field-label">Region</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Region"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <div class="os-field">
               <span class="os-field-label">Value</span>
@@ -1652,8 +1650,8 @@ body{margin:0}
       <div class="os-paper">
         <div style="min-height: 440px; display: flex; flex-direction: column; justify-content: center; gap: var(--space-3); padding: var(--space-6)">
             <div class="os-notice os-notice-danger" role="alert">
-              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>The map’s boundaries could not be loaded.</p>
-              <p>US states did not load. Your data and settings are kept, and you can keep editing.</p>
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>The US states boundaries could not be loaded.</p>
+              <p>Check the connection and try again. Your data and settings are kept, and you can keep editing.</p>
             </div>
           <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)"><button class="os-btn" type="button">Try again</button></div>
         </div>
@@ -1672,8 +1670,8 @@ body{margin:0}
       <div class="os-inspector">
         <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
             <div class="os-field">
-              <span class="os-field-label">Region</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Region"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <span class="os-field-label">Places</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Places"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <div class="os-field">
               <span class="os-field-label">Value</span>
