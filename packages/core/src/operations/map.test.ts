@@ -324,23 +324,75 @@ describe('map.assignRegion', () => {
     expect(result.project.spec.data).toEqual(before.spec.data);
   });
 
-  it('refuses a region the geography does not have, naming the set', () => {
+  it('takes a region by the name or code only it answers to, and labels the step with its name', () => {
+    for (const written of ['California', 'CA', 'calif.']) {
+      const result = applied(choroplethProject(), 'map.assignRegion', {
+        place: 'Washington DC',
+        featureId: written,
+      });
+      expect(result.label).toBe('Match “Washington DC” to California');
+      expect(result.project.geography?.match).toEqual({
+        columns: ['State'],
+        assign: { 'Washington DC': '06' },
+      });
+      expect(regionKeys(result.project)).toEqual(['01', '06', '13', '48', '06', null]);
+    }
+  });
+
+  it('takes a county by its name and state, and refuses a bare name two counties share, listing both with their ids', () => {
+    const rows: DataRow[] = [{ County: 'Washingtn', State: 'Oregon', Rate: 3.1 }];
+    const project = choroplethProject({
+      set: US_COUNTIES,
+      rows,
+      match: { columns: ['County', 'State'] },
+    });
+
+    const result = applied(project, 'map.assignRegion', {
+      place: 'Washingtn, Oregon',
+      featureId: 'Washington County, OR',
+    });
+    expect(result.project.geography?.match?.assign).toEqual({ 'Washingtn, Oregon': '41067' });
+
+    expect(
+      run(project, 'map.assignRegion', {
+        place: 'Washingtn, Oregon',
+        featureId: 'Washington County',
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message:
+        '2 regions answer to “Washington County”: Washington County (13303) or Washington County (41067). Use one of their ids.',
+    });
+  });
+
+  it('refuses a region the geography does not have, naming the set and the region it likely meant, else its first', () => {
     expect(
       run(choroplethProject(), 'map.assignRegion', { place: 'Washington DC', featureId: '99' }),
     ).toEqual({
       ok: false,
       reason: 'refused',
-      message: `US states has no region “99”. Use an id from the match report's candidates.`,
+      message:
+        'US states has no region “99”. Use a region id or name from this geography, for example "Alabama" or "01".',
     });
     expect(
       run(choroplethProject({ set: WORLD_COUNTRIES }), 'map.assignRegion', {
         place: 'Narnia',
-        featureId: '11',
+        featureId: 'Narnia',
       }),
     ).toEqual({
       ok: false,
       reason: 'refused',
-      message: `World countries has no region “11”. Use an id from the match report's candidates.`,
+      message:
+        'World countries has no region “Narnia”. Use a region id or name from this geography, for example "Brazil" or "076".',
+    });
+    expect(
+      run(choroplethProject(), 'map.assignRegion', { place: 'Washington DC', featureId: 'Texs' }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message:
+        'US states has no region “Texs”. Use a region id or name from this geography, for example "Texas" or "48".',
     });
   });
 

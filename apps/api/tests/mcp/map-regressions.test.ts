@@ -601,7 +601,7 @@ test('list_chart_types lists Choropleth map and Symbol map under Tables and maps
   );
 });
 
-test('the match line counts places left off the map and names the first five unmatched, then how many more', async () => {
+test('the match line counts places left off the map and names every unmatched place under 20', async () => {
   const { store } = await folderStore();
   const client = await clientWithLoader(store, loadGeography);
   const csv = [
@@ -629,7 +629,56 @@ test('the match line counts places left off the map and names the first five unm
     await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
   );
   expect(report.split('\n\n').at(-1)).toBe(
-    'Matched 8 of 14 places; 6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea” and 1 more); 0 matching more than one region; 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+    'Matched 8 of 14 places; 6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea”, “Shangri-La”); 0 matching more than one region; 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+  );
+});
+
+test('the match line names the regions an unmatched place likely meant, with their ids', async () => {
+  const csv = 'State,Rate\nTexs,12.5\nPensylvania,9.1\nAtlantis,3\nOhio,7.3';
+  expect(await matchLineFor(csv, 'us-states')).toBe(
+    'Matched 1 of 4 places; 3 not matched (“Texs” (maybe Texas (48)), “Pensylvania” (maybe Pennsylvania (42)), “Atlantis”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+  );
+});
+
+test('map.assignRegion takes a region by name or code, and refuses an unknown or shared name with the ids to use', async () => {
+  const client = await clientWithLoader(createMemoryStore(), loadGeography);
+  const csv = 'State,Rate\nPensylvania,9.1\nOhio,7.3';
+  await client.callTool({
+    name: 'create_chart',
+    arguments: { csv, type: 'choropleth', geography: 'us-states', image: false },
+  });
+  const assign = async (featureId: string) =>
+    outcome(
+      await client.callTool({
+        name: 'change_chart',
+        arguments: {
+          id: 'chart-1',
+          image: false,
+          operations: [{ name: 'map.assignRegion', input: { place: 'Pensylvania', featureId } }],
+        },
+      }),
+    );
+
+  expect(await assign('Pennsylvana')).toEqual({
+    isError: true,
+    text: 'Call 1 (map.assignRegion): US states has no region “Pennsylvana”. Use a region id or name from this geography, for example "Pennsylvania" or "42".',
+  });
+  const named = await assign('PA');
+  expect(named.text.split('\n\n').slice(0, 1)).toEqual(['Match “Pensylvania” to Pennsylvania']);
+  expect(named.text.split('\n\n').at(-1)).toBe(
+    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region.',
+  );
+});
+
+test('the match line names the first 20 unmatched places, then counts the rest', async () => {
+  const places = Array.from({ length: 23 }, (_, n) => `Nowhere ${n + 1}`);
+  const csv = ['State,Rate', 'Ohio,1', ...places.map((place) => `${place},2`)].join('\n');
+  const named = places
+    .slice(0, 20)
+    .map((place) => `“${place}”`)
+    .join(', ');
+  expect(await matchLineFor(csv, 'us-states')).toBe(
+    `Matched 1 of 24 places; 23 not matched (${named} and 3 more); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.`,
   );
 });
 

@@ -127,13 +127,13 @@ Rows are matched when the chart is prepared, so a data change or a new summary r
 Every write and `check_chart` ends a map's report with one line about how the places matched. It counts distinct places, not rows:
 
 ```text
-Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
 ```
 
 | Part | Meaning |
 | --- | --- |
 | `Matched N of M places` | Places that found exactly one region, out of the places in the rows. Places left off the map are not counted in M. |
-| `N not matched (...)` | Places no region answers to. The first five are named, then a count. |
+| `N not matched (...)` | Places no region answers to. The first 20 are named, each with the regions it likely meant as `name (id)` (“Texs” (maybe Texas (48))), then a count. |
 | `N matching more than one region (...)` | Places that fit several regions, each with its candidate ids. A bare “Fairfax” is one, a county and a city. They are keyed to no region until you assign one. |
 | `N left off the map` | Places an earlier `map.ignorePlace` removed. Shown only when there are some. |
 | `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
@@ -145,7 +145,7 @@ The measured report above it repeats the same problems in [OpenChart](https://op
 
 Each fix is an operation sent through `change_chart`, and a batch lands as one undo step:
 
-- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id (the FIPS code for a state or county, the ISO numeric code for a country; Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
+- `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id or a name or code only that region has (`"Texas"`, `"TX"`, `"Washington County, OR"`). A name several regions share is refused with each candidate's id. The ids are the FIPS code for a state or county and the ISO numeric code for a country (Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
 - `map.ignorePlace` with `places` and `ignored: true` leaves them off the map. `ignored: false` puts them back.
 - `data.setSummary` gives a region one row when several share it. Group by the place column, as in "Save derived data". Two different spellings of one place (“Texas” and “Texs” assigned to it) are two groups, so fix the spelling first or ignore one.
 - `map.setGeography` moves the map to another set and clears the assignments and left-off places, because they named the old set's regions.
@@ -187,7 +187,7 @@ Name a column of regions with `placeColumn`, or put the symbols back with `{"pla
 
 ### Not offered to agents
 
-Agents cannot upload boundaries. `map.uploadGeography` and `map.setRegionNames`, which store an uploaded GeoJSON or TopoJSON file in the chart, are not in `list_operations`, and a call to one is refused: “map.uploadGeography” is not an operation agents can use. list_operations lists them. A map an author made from an uploaded file can still be read and changed with every other map operation. If none of the four sets fits, ask the author to upload the file in the editor (Chart type, Choropleth map, then Upload boundaries). No tool lists a set's regions, so take a region's id from the match line's candidates or from the codes in the table above. A wrong id is refused: `US states has no region “99”. Use an id from the match report's candidates.`
+Agents cannot upload boundaries. `map.uploadGeography` and `map.setRegionNames`, which store an uploaded GeoJSON or TopoJSON file in the chart, are not in `list_operations`, and a call to one is refused: “map.uploadGeography” is not an operation agents can use. list_operations lists them. A map an author made from an uploaded file can still be read and changed with every other map operation. If none of the four sets fits, ask the author to upload the file in the editor (Chart type, Choropleth map, then Upload boundaries). No tool lists a set's regions, so take a region from the match line's near matches and candidates, or name it. A region the set does not have is refused with an example: `US states has no region “Pennsylvana”. Use a region id or name from this geography, for example "Pennsylvania" or "42".`
 
 ### Worked example
 
@@ -208,10 +208,10 @@ Map: 51 regions
 Map warning: 1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.
 Map warning: 2 data row(s) have no map key.
 ...
-Matched 2 of 4 places; 2 not matched (“Texs”, “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
 ```
 
-Texas is id 48. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
+The line names Texas, id 48, as the likely meaning of “Texs”. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
 
 ```json
 {"id":"chart-1","image":false,"operations":[

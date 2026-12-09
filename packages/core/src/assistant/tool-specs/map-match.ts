@@ -35,7 +35,7 @@ export const mapMatchToolSpecs: ToolSpecs = {
     },
   },
   'map.assignRegion': {
-    description: `Match one place, written exactly as the match report shows it, to a region by its feature id; this wins over automatic matching. ${MATCHED_MAPS}`,
+    description: `Match one place, written exactly as the match report shows it, to a region: featureId takes the region's id, or a name or code only that region has (a name several regions share is refused with their ids). This wins over automatic matching. ${MATCHED_MAPS}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -45,7 +45,7 @@ export const mapMatchToolSpecs: ToolSpecs = {
     examples: {
       accepted: [
         { place: 'Washington DC', featureId: '11' },
-        { place: 'Cote dIvoire', featureId: '384' },
+        { place: 'Pensylvania', featureId: 'Pennsylvania' },
       ],
       rejected: [{ place: 'Washington DC' }, { place: 'Washington DC', featureId: 11 }],
     },
