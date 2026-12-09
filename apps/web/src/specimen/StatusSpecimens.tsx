@@ -5,6 +5,7 @@ import { chartTypeDef, GALLERY_GROUPS } from '@openstudio/core/chart-types/regis
 import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import { useState } from 'react';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
+import { ScaleHistogram } from '../steps/visualize/refine/map/ScaleHistogram';
 import {
   Badge,
   Button,
@@ -50,7 +51,8 @@ const stacked = (
 );
 
 /**
- * Notice, Badge, Tooltip, Tile, TileGrid, Dropzone and CodeBlock in their states.
+ * Notice, Badge, Tooltip, Tile, TileGrid, Dropzone, CodeBlock and the scale histogram in their
+ * states.
  * @throws {Error} When a gallery group lists a type missing from the registry.
  */
 export function StatusSpecimens() {
@@ -164,6 +166,7 @@ export function StatusSpecimens() {
           <Skeleton className="h-4 w-4/5" />
         </div>
       </SpecimenSection>
+      <ScaleHistogramSpecimen />
     </>
   );
 }
@@ -258,6 +261,37 @@ function GridListSpecimen() {
       />
       <Echo name="Theme" value={selected} />
       <Echo name="Edit theme" value={action} />
+    </SpecimenSection>
+  );
+}
+
+/** Twelve bins of a map's values counted 2 to 7 places each. */
+const HISTOGRAM_BINS = [2, 4, 5, 7, 6, 5, 4, 4, 3, 3, 2, 5].map((count, index) => ({
+  lower: 1.8 + index * 0.3,
+  upper: 2.1 + index * 0.3,
+  count,
+}));
+
+/** The scale histogram stepped at three breaks, centered on a midpoint, and with no values. */
+function ScaleHistogramSpecimen() {
+  return (
+    <SpecimenSection title="Scale histogram">
+      <ScaleHistogram
+        bins={HISTOGRAM_BINS}
+        breaks={[3, 4, 5]}
+        sentences={['Places per step: 17, 13, 14, 6.', 'Under 3: 17 places. 5 and up: 6 places.']}
+      />
+      <ScaleHistogram
+        bins={HISTOGRAM_BINS}
+        breaks={[]}
+        midpoint={4}
+        sentences={['The dashed line is the midpoint: 30 places below 4, 20 at or above.']}
+      />
+      <ScaleHistogram
+        bins={[]}
+        breaks={[]}
+        sentences={['No place has a Rate value, so the map has nothing to color.']}
+      />
     </SpecimenSection>
   );
 }

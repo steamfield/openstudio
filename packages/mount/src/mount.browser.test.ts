@@ -571,3 +571,35 @@ test('map selection ignores the focus option and leaves the drawing and focus al
     });
   }
 });
+
+/** `#rrggbb` as the `rgb(r, g, b)` a computed style reports. */
+function rgb(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+test("a map drawn in views never ends its entrance on a color other than each region's own", async () => {
+  // A named topology object makes OpenChart draw the map in views, as every choropleth here is.
+  const { container, mounted } = mount({
+    ...map,
+    geo: { ...map.geo, objectKey: 'countries' },
+    animation: { enter: { trigger: 'mount' } },
+  });
+  await mounted.whenDrawn();
+  const regions = [
+    ...container.querySelectorAll<SVGPathElement>('path.oc-map-feature:not([data-nodata])'),
+  ];
+  expect(regions.length).toBeGreaterThan(20);
+  // Hold every entrance on its last frame, which it keeps until OpenChart ends the entrance.
+  for (const animation of container.querySelector('svg')?.getAnimations({ subtree: true }) ?? []) {
+    animation.pause();
+    animation.currentTime = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+  }
+  const wrong = regions
+    .map((region) => ({
+      drawn: getComputedStyle(region).fill,
+      own: rgb(region.getAttribute('fill') ?? ''),
+    }))
+    .filter(({ drawn, own }) => drawn !== own);
+  expect(wrong).toEqual([]);
+});

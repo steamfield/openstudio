@@ -45,10 +45,10 @@ export interface ReorderListProps<T> {
   children: (item: T) => ReactNode;
 }
 
-/** The chosen row keeps the `panel` fill and accent rule a focused option row takes. */
+/** The chosen row keeps the `panel` fill a focused option row takes, at weight 600. */
 const ROW_CLASSES =
   'option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome ' +
-  'data-selected:border-l-accent data-selected:bg-panel ' +
+  'data-selected:bg-panel data-selected:type-body-strong data-selected:text-ink ' +
   'data-dragging:bg-panel data-focus-visible:focus-ring-inset';
 
 const HANDLE_CLASSES =

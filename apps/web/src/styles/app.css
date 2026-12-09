@@ -153,10 +153,10 @@
   @apply rounded-xs border border-line-strong bg-canvas shadow-overlay;
 }
 
-/* A row in a menu or listbox: `control` height, and the panel fill and accent leading rule while focused. */
+/* A row in a menu or listbox: `control` height, and the panel fill while focused. A chosen row adds weight 600 and a check, never a leading rule. */
 @utility option-row {
-  @apply type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent pr-3 pl-2.5 outline-none;
-  @apply data-focused:border-accent data-focused:bg-panel;
+  @apply type-body flex min-h-control cursor-pointer items-center gap-2 px-3 outline-none;
+  @apply data-focused:bg-panel;
 }
 
 /* The chrome's only state transition: color, fill and edge, at `duration-fast`. */

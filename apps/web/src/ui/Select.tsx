@@ -13,8 +13,8 @@ import { Icon, type IconName } from './Icon';
 
 /**
  * Select: React Aria's Select, a trigger with a `line-control` edge and a caret
- * that opens a listbox in a popover. The chosen option takes a `panel` fill, a
- * 2px `accent` leading rule and a check. Inside a {@link Field} it takes the
+ * that opens a listbox in a popover. The chosen option takes a `panel` fill,
+ * weight 600 and a check. Inside a {@link Field} it takes the
  * Field's help and error.
  */
 
@@ -73,15 +73,15 @@ const LIST_CLASSES = 'grid py-1 outline-none';
 
 /**
  * Options are `control` height, so 44px on coarse pointers. The focused and the
- * chosen option take the `panel` fill and the accent leading rule. A disabled
- * option never looks chosen, even when it is the current value, so the chosen
- * text color applies only while the option is enabled.
+ * chosen option take the `panel` fill; the chosen one is also weight 600 with a
+ * check. A disabled option never looks chosen, even when it is the current
+ * value, so the chosen styles apply only while the option is enabled.
  */
 const OPTION_CLASSES =
   'option-row text-ink-2 data-focused:text-ink ' +
-  'not-data-disabled:data-selected:border-accent not-data-disabled:data-selected:bg-panel ' +
+  'not-data-disabled:data-selected:bg-panel not-data-disabled:data-selected:type-body-strong ' +
   'not-data-disabled:data-selected:text-ink ' +
-  'data-disabled:cursor-not-allowed data-disabled:border-transparent data-disabled:bg-transparent ' +
+  'data-disabled:cursor-not-allowed data-disabled:bg-transparent ' +
   'data-disabled:text-muted';
 
 const OPTION_ICON_CLASSES = 'flex text-muted';

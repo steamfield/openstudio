@@ -127,7 +127,7 @@ describe('chartType.choose with a map type', () => {
       geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
       encoding: {
         key: { field: REGION_KEY_FIELD, type: 'nominal' },
-        color: { field: 'Rate', type: 'quantitative' },
+        color: { field: 'Rate', type: 'quantitative', scale: { type: 'linear' } },
       },
       ...PASTED_SETTINGS,
     });
@@ -153,6 +153,7 @@ describe('chartType.choose with a map type', () => {
     expect(mapWithoutFeatures(project).encoding.color).toEqual({
       field: 'Rate',
       type: 'quantitative',
+      scale: { type: 'linear' },
     });
     expect(mapWithoutFeatures(project).data).toEqual(keyedRows(table, ['48', '39', '06']));
   });
@@ -173,6 +174,7 @@ describe('chartType.choose with a map type', () => {
     expect(mapWithoutFeatures(project).encoding.color).toEqual({
       field: 'Score',
       type: 'quantitative',
+      scale: { type: 'linear' },
     });
   });
 
@@ -187,6 +189,7 @@ describe('chartType.choose with a map type', () => {
     expect(mapWithoutFeatures(project).encoding.color).toEqual({
       field: 'Households',
       type: 'quantitative',
+      scale: { type: 'linear' },
     });
   });
 
@@ -233,7 +236,7 @@ describe('chartType.choose with a map type', () => {
       geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
       encoding: {
         key: { field: REGION_KEY_FIELD, type: 'nominal' },
-        color: { field: 'Rate', type: 'quantitative' },
+        color: { field: 'Rate', type: 'quantitative', scale: { type: 'linear' } },
         tooltip,
       },
       chrome,

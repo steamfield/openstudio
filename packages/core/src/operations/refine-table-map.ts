@@ -8,7 +8,7 @@ import {
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
 import { fieldChannel, visibleFields } from '../composition';
-import { readColorScale, writeColorScale } from '../geography/color-scale';
+import { carryColorScale, recolorColorScale } from '../geography/color-scale';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { type StudioProject, updateSpec } from '../project';
 import { mapOf } from '../spec-kind';
@@ -87,13 +87,13 @@ function refusePlaceMeasure(project: StudioProject, field: string): void {
 
 /**
  * `spec` in the palette `scheme`. A stepped scale's class colors come from the palette, so they
- * are drawn again from the new one and the scale keeps its steps. An authored range on any other
- * scale gives way to the palette.
+ * are drawn again from the new one and the scale keeps its classes and breaks. An authored range
+ * on any other scale gives way to the palette.
  * @throws {OperationRefusedError} When the measure is text, or the scale has a midpoint and the
  * new palette is not diverging, which OpenChart cannot draw.
  */
 function inPalette(spec: GeoMapSpec, scheme: string | undefined): GeoMapSpec {
-  const { range: _range, ...scale } = mapMeasure(spec).scale ?? {};
+  const scale = mapMeasure(spec).scale ?? {};
   const diverging = scheme !== undefined && Object.hasOwn(DIVERGING_PALETTES, scheme);
   if (scale.domainMid !== undefined && !diverging) {
     const palette = scheme === undefined ? 'The automatic palette' : `The ${scheme} palette`;
@@ -101,9 +101,7 @@ function inPalette(spec: GeoMapSpec, scheme: string | undefined): GeoMapSpec {
       `${palette} has no midpoint, and this map's is ${scale.domainMid}. Clear the midpoint first.`,
     );
   }
-  const recolored = withMapColor(spec, { ...mapMeasure(spec), scale: { ...scale, scheme } });
-  const model = readColorScale(spec);
-  return model?.mode === 'stepped' ? writeColorScale(recolored, model) : recolored;
+  return recolorColorScale(spec, scheme);
 }
 
 function mapMeasure(spec: GeoMapSpec): EncodingChannel {
@@ -148,7 +146,8 @@ export const refineTableMapOperations = [
     edit(spec, field, project) {
       requireMapField(spec, field);
       refusePlaceMeasure(project, field);
-      return withMapColor(spec, fieldChannel(spec, field, spec.encoding.color));
+      if (spec.encoding.color?.field === field) return spec;
+      return carryColorScale(spec, withMapColor(spec, fieldChannel(spec, field)));
     },
   }),
   mapOperation({

@@ -61,10 +61,18 @@ function mapSeed(): StudioProject {
  * Choropleth seeds as a saved file holds them, with placeholder boundaries the editor attaches on
  * open, so each accepted example has a visible before and after: a world map of states for
  * `map.setGeography`, states matched by their code for `map.setMatchColumns`, an unmatched
- * "Washington DC" for `map.assignRegion`, and a matched Puerto Rico for `map.ignorePlace`.
+ * "Washington DC" for `map.assignRegion`, a matched Puerto Rico for `map.ignorePlace`, and
+ * states on a diverging palette drawn continuous for `map.setColorScale`, so its steps and
+ * midpoint both change what the Color section shows.
  */
+/** The color scale a seed's map starts from, as a saved file holds it. */
+type ColorScaleSeed = NonNullable<NonNullable<GeoMapSpec['encoding']['color']>['scale']>;
+
 const CHOROPLETH_SEEDS: Partial<
-  Record<OperationName, { set: BundledGeographyId; column: string; rows: DataRow[] }>
+  Record<
+    OperationName,
+    { set: BundledGeographyId; column: string; rows: DataRow[]; scale?: ColorScaleSeed }
+  >
 > = {
   'map.setGeography': {
     set: 'world-countries',
@@ -99,6 +107,18 @@ const CHOROPLETH_SEEDS: Partial<
       { State: 'Puerto Rico', Rate: 6.1 },
     ],
   },
+  'map.setColorScale': {
+    set: 'us-states',
+    column: 'State',
+    rows: [
+      { State: 'Texas', Rate: 4.1 },
+      { State: 'Ohio', Rate: 4.6 },
+      { State: 'Utah', Rate: 2.9 },
+      { State: 'Iowa', Rate: 3.3 },
+      { State: 'Maine', Rate: 3.8 },
+    ],
+    scale: { scheme: 'redBlue' },
+  },
 };
 
 function choroplethSeed(operation: OperationName): StudioProject | undefined {
@@ -110,7 +130,11 @@ function choroplethSeed(operation: OperationName): StudioProject | undefined {
     geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
     encoding: {
       key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
+      color: {
+        field: 'Rate',
+        type: 'quantitative',
+        ...(seeded.scale && { scale: seeded.scale }),
+      },
     },
   };
   return {

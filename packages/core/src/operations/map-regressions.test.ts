@@ -154,8 +154,16 @@ describe('map operation refusals', () => {
     expect(scale({ mode: 'stepped', method: 'custom', breaks: [4] })).toEqual(
       badInput('“breaks” must list at least two numbers.'),
     );
+    expect(
+      scale({ mode: 'stepped', method: 'custom', breaks: [1, 2, 3, 4, 5, 6, 7, 8, 9] }),
+    ).toEqual(
+      badInput('“breaks” lists 9 numbers; a map draws at most 9 steps, so give at most 8 breaks.'),
+    );
+    expect(scale({ mode: 'stepped', method: 'custom', breaks: [1, 2, 3, 4, 5, 6, 7, 8] }).ok).toBe(
+      true,
+    );
     expect(scale({ mode: 'stepped', method: 'custom', breaks: [3, 4], midpoint: 3 })).toEqual(
-      badInput('“midpoint” applies only to continuous scales and equal and quantile steps.'),
+      badInput('“midpoint” applies only to continuous scales and equal-count steps.'),
     );
     expect(scale({ mode: 'continuous', classes: 5 })).toEqual(
       badInput('“classes” applies only to stepped scales.'),

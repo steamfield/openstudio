@@ -14,7 +14,7 @@ import { classes } from './classes';
 /**
  * Menu: React Aria's MenuTrigger, Popover and Menu. Items sit in sections split
  * by `line` rules; a section may have a small group title. The active item has
- * a `panel` fill and a 2px `accent` leading rule; a danger item's text is
+ * a `panel` fill; a danger item's text is
  * `danger`.
  */
 
@@ -63,7 +63,7 @@ const RULE_CLASSES = 'my-1 border-t border-line';
 
 /**
  * Items are `control` height, so 44px on coarse pointers. The focused item takes
- * the `panel` fill and the accent leading rule.
+ * the `panel` fill.
  */
 const ITEM_CLASSES = 'option-row';
 const ITEM_TEXT_CLASSES = 'text-ink-2 data-focused:text-ink';
