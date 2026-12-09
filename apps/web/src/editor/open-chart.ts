@@ -9,6 +9,7 @@ import { type ChartSession, createChartSession, openChart } from '../charts/char
 import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
+import { forgetWaitingPresses } from './commands/run-operation';
 import type { EditorAction, EditorState } from './state/state';
 
 /** Opens the library with a notice saved on its history entry. */
@@ -91,5 +92,7 @@ export function useOpenChart(
     void reload();
     return () => opening.current?.abort();
   }, [reload]);
+  // Presses waiting for map boundaries on this chart end when the chart closes.
+  useEffect(() => () => forgetWaitingPresses(chartId), [chartId]);
   return { session, reload };
 }

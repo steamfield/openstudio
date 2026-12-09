@@ -122,17 +122,64 @@ function withoutRegionKeys(rows: DataRow[]): DataRow[] {
   return rows.map(({ [REGION_KEY_FIELD]: _key, ...row }) => row);
 }
 
-/** A bundled map's `geo` as saved: placeholder boundaries and no detail layers. */
+/**
+ * The `geo` settings bound to a bundled set's geometry: the set always supplies them when it is
+ * attached, and the saved form never carries them. Every other setting belongs to the project.
+ */
+const GEOMETRY_SETTINGS: ReadonlySet<string> = new Set([
+  'features',
+  'objectKey',
+  'fitObjectKey',
+  'detailLayers',
+  'insets',
+]);
+
+/** True for a `geo` key that is bound to the boundary geometry rather than set by the author. */
+export function isGeometrySetting(key: string): boolean {
+  return GEOMETRY_SETTINGS.has(key);
+}
+
+/** A bundled map's `geo` as saved: placeholder boundaries and none of the other geometry-bound keys. */
 function savedGeo(geo: GeoMapSpec['geo']): GeoMapSpec['geo'] {
-  // Spreading `rest` keeps `features` in its place, so an attached and an unattached project
+  // Rebuilding in order keeps `features` in its place, so an attached and an unattached project
   // serialize to the same text.
-  const { detailLayers: _detailLayers, ...rest } = geo;
-  return { ...rest, features: UNATTACHED_TOPOLOGY };
+  const kept = Object.entries(geo).flatMap(([key, value]): [string, unknown][] => {
+    if (key === 'features') return [[key, UNATTACHED_TOPOLOGY]];
+    return isGeometrySetting(key) ? [] : [[key, value]];
+  });
+  return Object.fromEntries(kept) as Partial<GeoMapSpec['geo']> as GeoMapSpec['geo'];
+}
+
+/**
+ * True when `a` and `b` save to the same text: the same document, whatever boundaries either has
+ * attached. Compares by identity first, so the common case costs nothing.
+ */
+export function sameSavedForm(a: StudioProject, b: StudioProject): boolean {
+  return (
+    a === b ||
+    JSON.stringify(withoutBundledGeometry(a)) === JSON.stringify(withoutBundledGeometry(b))
+  );
+}
+
+/**
+ * True when `after` is `before` with its waiting boundaries attached and nothing else changed:
+ * what a finished load does to the open map, which is no edit.
+ */
+export function isAttachedCopy(before: StudioProject, after: StudioProject): boolean {
+  const waiting = needsGeography(before);
+  return (
+    waiting !== undefined &&
+    needsGeography(after) === undefined &&
+    after.geography?.source.kind === 'bundled' &&
+    after.geography.source.id === waiting &&
+    sameSavedForm(before, after)
+  );
 }
 
 /**
  * The project as it is saved: a bundled map's `geo.features` replaced by `UNATTACHED_TOPOLOGY`
- * and its `geo.detailLayers` removed, and a map whose keys come from matching (bundled or
+ * and its other geometry-bound `geo` keys (`objectKey`, `fitObjectKey`, `detailLayers`, `insets`)
+ * removed, and a map whose keys come from matching (bundled or
  * embedded) written without `Region id` in `spec.data`, so its saved text does not depend on
  * whether the boundaries were attached. Any other project is returned as it is. Never mutates
  * `project`.

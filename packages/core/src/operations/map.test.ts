@@ -1,14 +1,14 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { attachGeography } from '../geography/attach';
-import { readColorScale } from '../geography/color-scale';
 import {
   choroplethProject,
   LOADED_SETS,
   STATE_ROWS,
   US_COUNTIES,
   WORLD_COUNTRIES,
-} from '../geography/fixtures/map-geographies';
+} from '../../test/fixtures/map-geographies';
+import { moveToGeography } from '../geography/attach';
+import { readColorScale } from '../geography/color-scale';
 import { needsGeography } from '../geography/reference';
 import type { GeographyLookup, GeographyRef } from '../geography/types';
 import { newProject, parseProject, type StudioProject, serializeProject } from '../project';
@@ -101,7 +101,7 @@ describe('map.setGeography', () => {
     expect(result).toEqual({
       ok: true,
       label: 'Change the map to World countries',
-      project: attachGeography({ ...before, geography }, WORLD_COUNTRIES),
+      project: moveToGeography({ ...before, geography }, WORLD_COUNTRIES),
     });
     if (!result.ok) return;
     expect(regionKeys(result.project)).toEqual(['250', '276', null, '392']);
@@ -113,6 +113,8 @@ describe('map.setGeography', () => {
     ]);
     expect(mapOf(result.project.spec)?.encoding).toEqual(mapOf(before.spec)?.encoding);
     expect(result.project.geography).toEqual(geography);
+    // The US projection belongs to the old set and does not survive the move.
+    expect(mapOf(result.project.spec)?.geo.projection).toBe('equalEarth');
   });
 
   it('gives keys to rows that matched nothing under the old set when the new set fits them', () => {

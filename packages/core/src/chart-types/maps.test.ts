@@ -7,6 +7,7 @@
 import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-core';
 import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
+import { US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
 import { deriveChartType } from '../chart-type';
 import { CompositionError } from '../composition';
 import {
@@ -22,7 +23,6 @@ import type { OperationName, OperationResult } from '../operations/types';
 import { newProject, type StudioProject } from '../project';
 import { chartOf, mapOf } from '../spec-kind';
 import { profileColumns } from './assign';
-import { US_STATES, WORLD_COUNTRIES } from './fixtures/map-geographies';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 import { suggestChartTypes } from './suggest';
 import type { GalleryTypeId } from './types';
@@ -122,7 +122,7 @@ describe('chartType.choose with a map type', () => {
         Rate: { type: 'number' },
         _rowId: { type: 'text', role: 'identity' },
       },
-      geo: { objectKey: 'states', projection: 'albersUsa' },
+      geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
       encoding: {
         key: { field: REGION_KEY_FIELD, type: 'nominal' },
         color: { field: 'Rate', type: 'quantitative' },
@@ -228,7 +228,7 @@ describe('chartType.choose with a map type', () => {
     expect(mapWithoutFeatures(project)).toEqual({
       type: 'map',
       data: KEYED_STATE_RATES,
-      geo: { objectKey: 'states', projection: 'albersUsa' },
+      geo: { objectKey: 'states', idField: 'id', projection: 'albersUsa' },
       encoding: {
         key: { field: REGION_KEY_FIELD, type: 'nominal' },
         color: { field: 'Rate', type: 'quantitative' },
@@ -363,13 +363,13 @@ describe('chartType.choose with a map type', () => {
 
   it('changes the geography when choropleth is chosen again with another one', () => {
     const places = pastedTable([
-      { Place: 'Georgia', Rate: 3.5 },
+      { Place: 'CA', Rate: 3.5 },
       { Place: 'Texas', Rate: 4.2 },
       { Place: 'Ohio', Rate: 4.6 },
     ]);
     const { project: states } = applied(run(places, 'chartType.choose', CHOOSE_US_STATES));
     expect(mapWithoutFeatures(states).data.map((row) => row[REGION_KEY_FIELD])).toEqual([
-      '13',
+      '06',
       '48',
       '39',
     ]);
@@ -384,12 +384,13 @@ describe('chartType.choose with a map type', () => {
     });
     expect(mapWithoutFeatures(world.project).geo).toEqual({
       objectKey: 'countries',
+      idField: 'id',
       projection: 'equalEarth',
       features: undefined,
     });
     expect(mapOf(world.project.spec)?.geo.features).toEqual(WORLD_COUNTRIES.geo.features);
     expect(mapWithoutFeatures(world.project).data.map((row) => row[REGION_KEY_FIELD])).toEqual([
-      '268',
+      '124',
       null,
       null,
     ]);

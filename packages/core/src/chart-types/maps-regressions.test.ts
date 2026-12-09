@@ -7,6 +7,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
+import { US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
 import { deriveChartType } from '../chart-type';
 import { type LoadedGeography, REGION_KEY_FIELD } from '../geography/types';
 import { newChartFromText } from '../new-chart';
@@ -22,7 +23,6 @@ import {
 } from '../project';
 import { mapOf, tableOf } from '../spec-kind';
 import { profileColumns } from './assign';
-import { US_STATES, WORLD_COUNTRIES } from './fixtures/map-geographies';
 import { suggestChartTypes } from './suggest';
 
 const LOADED: Record<string, LoadedGeography> = {

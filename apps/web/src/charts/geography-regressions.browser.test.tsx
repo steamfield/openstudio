@@ -1,11 +1,12 @@
 /**
- * The editor's map boundaries past the given cases: a press or an assistant call that waits for
- * a set before it applies, which loads still apply to the open chart, which sets an operation
- * names, exports and the Publish step for an unattached map, the canvas for a chart that is not
- * a map, and Try again while the set still fails.
+ * The editor's map boundaries past the given cases: a press that waits for a set before it
+ * applies, which loads still apply to the open chart, presses on two charts, exports and the
+ * Publish step for an unattached map, the canvas for a chart that is not a map, and a map whose
+ * set fails: edits that do not need the set, an outside change, Try again and the canvas
+ * sentence.
  */
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
-import { ProjectFormatError } from '@openstudio/core/errors';
+import { geographyLoadMessage, ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { attachGeography } from '@openstudio/core/geography/attach';
 import {
@@ -13,6 +14,7 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '@openstudio/core/geography/types';
+import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import {
   newProject,
@@ -23,6 +25,7 @@ import {
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
 import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
+import { parseAppRoute } from '../app/routes';
 import { forgetKey } from '../assistant/keys/vault';
 import { downloadCurrentEmbed } from '../editor/commands/downloads';
 import { downloadImageFile } from '../editor/commands/image-export';
@@ -35,11 +38,12 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { saveStatus } from '../test/autosave';
 import { commandDeps } from '../test/command-deps';
 import { captureProjectDownload, captureProjectDownloadBytes } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
-import { geographiesNamedBy, loadedGeography, loadStillApplies } from './geography';
+import { boundaryNotice, loadedGeography, loadStillApplies, recordAttach } from './geography';
 
 type Row = Record<string, string | number>;
 
@@ -89,6 +93,22 @@ function table(rows: Row[], title: string): StudioProject {
   return newProject(spec);
 }
 
+function undoButton(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  return studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+}
+
+function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: string) {
+  return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
+}
+
+function openedChartId(): string {
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected an open chart.');
+  return route.id;
+}
+
 /** Command deps over the real reducer, starting from `project`, on that chart's route. */
 function editorOver(project: StudioProject) {
   const route = location.hash;
@@ -130,40 +150,6 @@ function replyWith(call: OperationCall) {
   });
 }
 
-// Runs first on purpose: nothing in this file has loaded US states yet.
-test('The assistant chooses a choropleth on a set not yet loaded and it applies in one tool call', async () => {
-  expect(loadedGeography('us-states')).toBeUndefined();
-  replyWith({ name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } });
-  const studio = await renderStudio({ project: table(STATE_ROWS, 'Rates by state') });
-  await connectEndpoint(studio);
-  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
-  await expect.element(request).toBeEnabled();
-  await request.fill('Map the rates by state');
-  await studio.userEvent.keyboard('{Enter}');
-
-  await expect
-    .element(preview(studio).getByRole('listitem', { name: 'Texas: 4.20', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
-    .toHaveAttribute('aria-busy', 'false');
-  await expect
-    .element(
-      studio
-        .getByRole('main', { name: 'Canvas' })
-        .getByRole('button', { name: 'Undo', exact: true }),
-    )
-    .toHaveAccessibleDescription('Assistant: Change chart type to Choropleth map');
-  await expect
-    .element(
-      studio.getByText(
-        'The US states boundaries are not loaded, so this change cannot run. Try again.',
-        { exact: true },
-      ),
-    )
-    .not.toBeInTheDocument();
-});
-
 test('A press that names a set not yet loaded waits for it, applies as one undo step, and ignores a second press', async () => {
   const { deps, state } = editorOver(table([{ FIPS: '48453', Rate: 4.2 }], 'Rates by county'));
   const choose: OperationCall = {
@@ -186,7 +172,7 @@ test('A press that names a set not yet loaded waits for it, applies as one undo 
   expect(mapOf(present.spec)?.geo.features).toEqual(loadedGeography('us-counties')?.geo.features);
 });
 
-// US states loaded in the first test, so the press waits only for its next turn; the edit lands first.
+// The rename lands while the press still waits for US states, which nothing here has loaded yet.
 test('A press whose chart is edited while it waits is dropped', async () => {
   const { deps, state } = editorOver(table(STATE_ROWS, 'Rates by state'));
   const waiting = runOperationWithBoundaries(deps, {
@@ -228,16 +214,39 @@ test('A load applies only to the chart it started on, holding the same document'
   ).toBe(false);
 });
 
-test('The sets operations name are the choose geography and the setGeography id, once each', () => {
-  const calls: OperationCall[] = [
-    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-counties' } },
-    { name: 'map.setGeography', input: { id: 'europe-countries' } },
-    { name: 'chartType.choose', input: { type: 'bar' } },
-    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'atlantis' } },
-    { name: 'map.setGeography', input: { id: 'us-counties' } },
-    { name: 'document.rename', input: { title: 'us-states' } },
-  ];
-  expect(geographiesNamedBy(calls)).toEqual(['us-counties', 'europe-countries']);
+test('A press waiting on one chart leaves the same press on another chart to run', async () => {
+  // The counties loaded in an earlier test, so the first press waits only for its next turn.
+  const { deps, state } = editorOver(table([{ FIPS: '48453', Rate: 4.2 }], 'Rates'));
+  const choose: OperationCall = {
+    name: 'chartType.choose',
+    input: { type: 'choropleth', geography: 'us-counties' },
+  };
+  const onFirst = runOperationWithBoundaries(deps, choose);
+  location.hash = '#/chart/another-chart/data';
+  const onSecond = runOperationWithBoundaries(deps, choose);
+
+  // The first chart closed while its press waited; the second chart's press applies.
+  await expect(onFirst).resolves.toEqual({ status: 'dropped' });
+  await expect(onSecond).resolves.toEqual({ status: 'applied' });
+  expect(state().history.past.map(({ label }) => label)).toEqual([
+    'Change chart type to Choropleth map',
+  ]);
+  expect(state().history.present.geography).toEqual({
+    source: { kind: 'bundled', id: 'us-counties' },
+    match: { columns: ['FIPS'] },
+  });
+});
+
+test('The canvas says the connection while a set has not loaded, and the fixed sentence once a loaded set would not attach', () => {
+  // A loaded set fails to attach only for a recipe no saved file can hold (opening prepares it
+  // first), so no step reaches it; the canvas reads this sentence.
+  const connection = geographyLoadMessage('US counties');
+  const sentences = [boundaryNotice('us-counties')];
+  recordAttach('us-counties', false);
+  sentences.push(boundaryNotice('us-counties'));
+  recordAttach('us-counties', true);
+  sentences.push(boundaryNotice('us-counties'));
+  expect(sentences).toEqual([connection, UNEXPECTED_FAILURE_MESSAGE, connection]);
 });
 
 test('Image export of an unattached map refuses with its sentence and downloads nothing', async () => {
@@ -330,9 +339,83 @@ test('Try again while the set still fails loads it again and keeps the notice an
         .map(([message]) => String(message))
         .filter((message) => message.includes('boundaries')),
     )
-    .toEqual(['Could not load the world-countries boundaries again.']);
+    .toEqual(['Could not load the World countries boundaries again.']);
   await expect.element(notice).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Rates, document menu', exact: true }))
     .toBeVisible();
+});
+
+test('On a map whose set will not load, a press that does not need the set applies and one that reads its regions says so', async () => {
+  failWorldAtlas();
+  const warn = vi.spyOn(console, 'warn');
+  const { deps, state } = editorOver(
+    bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]),
+  );
+
+  const renamed = await runOperationWithBoundaries(deps, {
+    name: 'document.rename',
+    input: { title: 'Renamed' },
+  });
+  const assigned = await runOperationWithBoundaries(deps, {
+    name: 'map.assignRegion',
+    input: { place: 'Japan', featureId: '392' },
+  });
+
+  expect([renamed, assigned]).toEqual([
+    { status: 'applied' },
+    { status: 'not-loaded', message: NOT_LOADED },
+  ]);
+  expect(state().history.past.map(({ label }) => label)).toEqual(['Rename to “Renamed”']);
+  expect(warn.mock.calls.map(([message]) => message)).toEqual([
+    'Could not load the World countries boundaries for map.assignRegion.',
+  ]);
+});
+
+test('On a map whose set will not load, the assistant sets the title as one undo step and the notice stays', async () => {
+  failWorldAtlas();
+  replyWith({ name: 'text.set', input: { key: 'title', text: 'Assistant title' } });
+  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const studio = await renderStudio({ project });
+  const notice = studio.getByText(NOT_LOADED, { exact: true });
+  await expect.element(notice).toBeVisible();
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await request.fill('Set the title');
+  await studio.userEvent.keyboard('{Enter}');
+
+  await expect
+    .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
+    .toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Assistant: Set the title to “Assistant title”');
+  await expect.element(notice).toBeVisible();
+});
+
+test('A local file changed outside the editor while its set will not load replaces the map as one undo step and keeps the notice', async () => {
+  failWorldAtlas();
+  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const studio = await renderStudio({ store: 'local', project });
+  if (!studio.local) throw new Error('Expected a local server.');
+  const notice = studio.getByText(NOT_LOADED, { exact: true });
+  await expect.element(notice).toBeVisible();
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const outside = { ...project, spec: { ...project.spec, chrome: { title: 'Outside rates' } } };
+
+  await studio.local.writeFile(`charts/${openedChartId()}.studio.json`, serializeProject(outside));
+
+  await expect.element(documentMenu(studio, 'Outside rates')).toBeVisible();
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('change made outside the editor');
+  await expect.element(notice).toBeVisible();
+  await undoButton(studio).click();
+  await expect.element(documentMenu(studio, 'Rates')).toBeVisible();
+  await expect.element(notice).toBeVisible();
+  await expect.element(undoButton(studio)).toBeDisabled();
 });

@@ -311,9 +311,9 @@ describe('opening a saved map and getting its boundaries back', () => {
 });
 
 describe('attachGeography', () => {
-  it('takes the boundaries and settings from the loaded set but keeps the map own zoom and focus', () => {
+  it('takes the boundaries from the loaded set but keeps every setting the map has, zoom and focus included', () => {
     const project = unattachedProject();
-    const stale = {
+    const authored = {
       ...project,
       spec: {
         ...(project.spec as GeoMapSpec),
@@ -321,10 +321,14 @@ describe('attachGeography', () => {
       },
     } as StudioProject;
 
-    const attached = attachGeography(stale, LOADED);
+    const attached = attachGeography(authored, LOADED);
 
     expect((attached.spec as GeoMapSpec).geo).toEqual({
-      ...LOADED.geo,
+      features: TOPOLOGY,
+      detailLayers: LOADED.geo.detailLayers,
+      projection: 'equalEarth',
+      rewind: false,
+      idField: 'id',
       zoom: { maxZoom: 6 },
       focus: '06',
     });

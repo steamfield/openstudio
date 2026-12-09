@@ -36,6 +36,7 @@ import {
   type Transcript,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
+import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import { openDataImportCall } from '@openstudio/core/opendata/import-call';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
@@ -1056,6 +1057,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const replyRecordVersion = recordVersion;
     const interrupted = (): boolean => {
       const current = deps.commands.getState();
+      // A finished boundary load swaps in an attached copy of the same document: no interruption.
+      if (isAttachedCopy(lastProducedProject, current.history.present))
+        lastProducedProject = current.history.present;
       if (current.access === 'viewer' || current.history.present !== lastProducedProject)
         controller.abort();
       return controller.signal.aborted;

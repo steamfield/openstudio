@@ -5,7 +5,7 @@
  * Every match change prepares the rows again, so the `Region id` keys always follow the settings.
  */
 import { DIVERGING_PALETTES, type GeoMapSpec } from '@opendata-ai/openchart-core';
-import { attachGeography } from '../geography/attach';
+import { moveToGeography } from '../geography/attach';
 import { type ColorScaleModel, writeColorScale } from '../geography/color-scale';
 import { featureIndex } from '../geography/feature-index';
 import { suggestMatchColumns } from '../geography/match';
@@ -114,7 +114,7 @@ function setGeography(
   if (!loaded) throw new OperationRefusedError(notLoaded(id));
   const columns = matchColumnsFor(project, map, loaded);
   const geography: GeographyRef = { source: { kind: 'bundled', id }, match: { columns } };
-  return attachGeography({ ...project, geography }, loaded);
+  return moveToGeography({ ...project, geography }, loaded);
 }
 
 function setMatchColumns(
