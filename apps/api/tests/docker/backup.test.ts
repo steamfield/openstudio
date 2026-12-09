@@ -134,6 +134,8 @@ test('container exec backs up as caller uid and a second mount restores Ada and 
       title: 'Original',
       updatedAt: expect.any(Number),
       createdAt: expect.any(Number),
+      createdBy: { id: expect.any(String), name: 'Ada' },
+      updatedBy: { id: expect.any(String), name: 'Ada' },
       revision: 1,
       bytes: expect.any(Number),
       thumbnail: expect.any(String),
