@@ -3,7 +3,8 @@ import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
 import { importDelimited } from '@openstudio/core/document';
-import { ProjectFormatError } from '@openstudio/core/errors';
+import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
+import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import {
   readBoolean,
@@ -12,6 +13,7 @@ import {
   readOptional,
   readString,
 } from '@openstudio/core/operations/define';
+import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import {
   type OperationCall,
   type OperationContext,
@@ -36,7 +38,8 @@ type AppliedBatch =
   | { ok: true; project: StudioProject; changes: AppliedChange[] }
   | {
       ok: false;
-      failure: Extract<OperationResult, { ok: false }>;
+      /** The call's refusal, or the set it needed failing to load before it ran. */
+      failure: Extract<OperationResult, { ok: false }> | GeographyLoadError;
       call: { index: number; name: string };
     };
 
@@ -44,14 +47,51 @@ type SavedBatch =
   | (Extract<AppliedBatch, { ok: true }> & { revision: number })
   | Extract<AppliedBatch, { ok: false }>;
 
-function applyCalls(
+/**
+ * `project` ready for `call`: the set the call needs loaded and, when the project is a map waiting
+ * for that same set, attached in memory, since the match operations read the regions from the map
+ * itself. `saveChart` strips them again, so nothing attached is ever written.
+ * @throws {GeographyLoadError} When the set fails to load.
+ * @throws {ProjectFormatError} When the project's recipe no longer prepares on attach.
+ */
+async function withNeededSet(
+  project: StudioProject,
+  call: OperationCall,
+  context: ToolContext,
+): Promise<StudioProject> {
+  const needed = geographyNeededBy(project, call);
+  if (needed === undefined) return project;
+  await context.boundaries.ensure(needed);
+  return needsGeography(withoutBundledGeometry(project)) === needed
+    ? context.boundaries.attachedCopy(project)
+    : project;
+}
+
+/**
+ * The calls applied in order to `project`, each one after the boundary set it needs has loaded;
+ * stops at the first refusal or failed load, naming that call. Nothing is saved here, so either
+ * leaves the chart as it was.
+ * @throws {ProjectFormatError} When the project's recipe no longer prepares on attach.
+ */
+async function applyCalls(
   project: StudioProject,
   calls: readonly OperationCall[],
-  context: OperationContext,
-): AppliedBatch {
+  context: ToolContext,
+): Promise<AppliedBatch> {
+  const operationContext: OperationContext = {
+    now: () => context.now(),
+    newId: () => context.newId(),
+    geography: context.boundaries.lookup,
+  };
   const changes: AppliedChange[] = [];
   for (const [index, call] of calls.entries()) {
-    const applied = applyOperation(project, call, context);
+    try {
+      project = await withNeededSet(project, call, context);
+    } catch (error) {
+      if (!(error instanceof GeographyLoadError)) throw error;
+      return { ok: false, failure: error, call: { index, name: call.name } };
+    }
+    const applied = applyOperation(project, call, operationContext);
     if (!applied.ok) return { ok: false, failure: applied, call: { index, name: call.name } };
     project = applied.project;
     const ref = callRef(call, project);
@@ -72,10 +112,6 @@ export async function applyAndSave(
   calls: readonly OperationCall[],
   options: { revision?: number } = {},
 ): Promise<SavedBatch> {
-  const operationContext: OperationContext = {
-    now: () => context.now(),
-    newId: () => context.newId(),
-  };
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
     if (options.revision !== undefined && options.revision !== current.revision)
@@ -83,7 +119,7 @@ export async function applyAndSave(
         `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
         current.record.meta,
       );
-    const applied = applyCalls(current.project, calls, operationContext);
+    const applied = await applyCalls(current.project, calls, context);
     if (!applied.ok) return applied;
     try {
       const saved = await saveChart(context, id, applied.project, {
