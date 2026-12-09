@@ -41,6 +41,8 @@ function pointProject(points = POINT_ROWS): StudioProject {
         key: { field: 'pointId', type: 'nominal' },
         longitude: { field: 'lon', type: 'quantitative' },
         latitude: { field: 'lat', type: 'quantitative' },
+        // A time channel looks points up by key across frames, so the key is a row identity.
+        time: { field: 'Visits', type: 'quantitative' },
       },
     },
   };
@@ -56,8 +58,16 @@ it('withholds every identity source and hidden column for both tables', () => {
       spec: { ...project.spec, fields: { preparedId: { role: 'identity' } } },
     }),
   ).toEqual({
-    rows: new Set(['identity', 'preparedId', 'Month', 'sourceId', 'private']),
-    points: new Set(['identity', 'preparedId', 'Month', 'sourceId', 'private', 'pointId']),
+    rows: new Set(['identity', 'preparedId', 'Month', 'sourceId', 'Region id', 'private']),
+    points: new Set([
+      'identity',
+      'preparedId',
+      'Month',
+      'sourceId',
+      'Region id',
+      'private',
+      'pointId',
+    ]),
   });
   expect(project).toEqual(before);
   expect(
