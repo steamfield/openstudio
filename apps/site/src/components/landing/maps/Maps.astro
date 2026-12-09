@@ -1,0 +1,51 @@
+---
+/**
+ * The `maps` section: its ticked rule, heading and lede, then the state unemployment choropleth
+ * (the MapsDemo island) with two facts about the editor's maps beside it from 1024px and under it
+ * below, a button to the editor and a link to the maps guide.
+ *
+ * The map is made at build time the way the island makes it (maps-project.ts), drawn as static
+ * SVG at a phone's width and the wide column's, so readers without JavaScript see the same map.
+ * The island hydrates as the section nears the viewport and only then loads the boundaries.
+ * The chart carries its own linked Source line, so the figure has no caption repeating it.
+ */
+import { site } from '../../../config';
+import { staticSvg } from '../../../lib/studio-demo';
+import { loadBoundaries } from '../../../lib/studio-map';
+import PublishedFigure from '../../shared/PublishedFigure.astro';
+import SectionHead from '../../shared/SectionHead.astro';
+import { mapStill } from './map-still';
+import { MAP_SIZES } from './map-sizes';
+import { MAPS_DOCS_URL, mapsCopy } from './maps-copy';
+import { choroplethProject, MAP_GEOGRAPHY } from './maps-project';
+import { MapsDemo } from './MapsDemo';
+import '../../shared/chart-fonts';
+
+const project = choroplethProject(await loadBoundaries(MAP_GEOGRAPHY));
+const stills = (['narrow', 'wide'] as const).map((id) => ({
+  id,
+  svg: mapStill(staticSvg(project, { ...MAP_SIZES[id], idPrefix: `maps-${id}` })),
+}));
+---
+
+<section id="maps" class="landing-section" aria-labelledby="maps-title">
+  <div class="landing-container">
+    <SectionHead id="maps">{mapsCopy.lede}</SectionHead>
+    <div class="maps-body">
+      <PublishedFigure class="figure-hairline maps-figure" bodyMotion="scale-in-media">
+        <MapsDemo client:visible={{ rootMargin: '600px' }}>
+          {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
+        </MapsDemo>
+      </PublishedFigure>
+      <div class="maps-aside" data-reveal>
+        <ul class="maps-facts">
+          {mapsCopy.facts.map((fact) => <li data-motion-part>{fact}</li>)}
+        </ul>
+        <p class="maps-actions" data-motion-part>
+          <a class="btn" href={site.editorUrl}>{mapsCopy.editorLink}</a>
+          <a class="maps-docs" href={MAPS_DOCS_URL}>{mapsCopy.docsLink}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>

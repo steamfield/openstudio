@@ -73,6 +73,7 @@
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/geography": "workspace:*",
         "@openstudio/mount": "workspace:*",
         "@steamfield/ui": "~0.7.0",
         "@tailwindcss/typography": "^0.5.20",
