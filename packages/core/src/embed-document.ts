@@ -13,7 +13,13 @@ import {
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
-import { isUnattached, pointKeyOnlyLabels, pointsShareMapRows } from './geography/predicates';
+import {
+  hasRegion,
+  isUnattached,
+  pointKeyOnlyLabels,
+  pointsOnRegions,
+  pointsShareMapRows,
+} from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
@@ -133,8 +139,11 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
     if (spec.encoding.key?.field && !columns.has(spec.encoding.key.field)) delete spec.encoding.key;
     if (spec.points && pointsShareMapRows(project.spec, project.geography)) {
       // A symbol map ships its rows once, on the points: OpenChart draws a map with no rows of
-      // its own as plain boundaries, with no key to join (the row id key never ships).
-      spec.points = shippedPoints(spec.points, spec.data, spec, (column) => columns.has(column));
+      // its own as plain boundaries, with no key to join (the row id key never ships). Points on
+      // regions carry only the rows that matched one, as the editor draws them.
+      // An embed refuses a map whose boundaries are not attached, so every row's key is known.
+      const drawn = pointsOnRegions(spec) ? spec.data.filter(hasRegion) : spec.data;
+      spec.points = shippedPoints(spec.points, drawn, spec, (column) => columns.has(column));
       delete spec.encoding.key;
       spec.data = [];
     } else if (spec.points) {

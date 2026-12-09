@@ -1,7 +1,7 @@
 /**
  * The rows a map draws once it is prepared: `Region id` written onto the rows of a map that
- * matches places, and a symbol map's points given the same rows when they share them. Pure;
- * `prepare-spec.ts` calls these for the map kind.
+ * matches places, its color scale following the rows it colors, and a symbol map's points given
+ * the same rows when they share them. Pure; `prepare-spec.ts` calls these for the map kind.
  */
 import type { DataRow, GeoMapPointsLayer, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
@@ -9,13 +9,18 @@ import { writtenColumns } from '../last-good-rows';
 import type { StudioProjectV2 } from '../project-format/types';
 import type { RecipeStep } from '../recipe/types';
 import { mapOf, type SupportedSpec } from '../spec-kind';
+import { readColorScale } from './color-scale';
 import {
+  hasRegion,
+  isUnattached,
   namesEveryRow,
   pointKeyOnlyLabels,
+  pointsOnRegions,
   pointsShareMapRows,
   regionKeyMatch,
 } from './predicates';
 import { withRegionKeys } from './prepare';
+import { roundedRangeSettings, rowScaleSettings } from './scale-rows';
 import { type GeographyRef, REGION_KEY_FIELD } from './types';
 
 /**
@@ -47,20 +52,50 @@ function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
 /**
  * `points` drawing `rows`, without a key that only labels points once its column no longer names
  * every row (a cell edit repeated a name, or the column was hidden or deleted). Labels then fall
- * back to the point's position, and the column is free to change.
+ * back to the point's position, and the column is free to change. Points on regions draw only the
+ * rows that matched one: the others have nowhere to stand, and OpenChart would still size and
+ * color the rest by their values. While the boundaries are not attached no row has a region yet,
+ * and the points keep every row, as the map's colors do (`coloredRows`).
  */
 function pointsOnRows(map: GeoMapSpec, points: GeoMapPointsLayer, rows: DataRow[]) {
+  const placed = pointsOnRegions(map) && !isUnattached(map.geo.features);
+  const drawn = placed ? rows.filter(hasRegion) : rows;
   const label = points.key?.field;
-  if (label === undefined || !pointKeyOnlyLabels(map) || namesEveryRow(rows, label))
-    return { ...points, data: rows };
+  if (label === undefined || !pointKeyOnlyLabels(map) || namesEveryRow(drawn, label))
+    return { ...points, data: drawn };
   const { key: _key, ...unlabelled } = points;
-  return { ...unlabelled, data: rows };
+  return { ...unlabelled, data: drawn };
 }
 
 /**
- * `spec` drawing `rows`, keyed to their regions when the map matches places. A symbol map's
- * points get the same rows, since OpenChart reads a points layer only from its own `data`; keying
- * them here, once, means the two can never differ.
+ * `map` with the row-dependent parts of its color scale worked out again for its new rows, in the
+ * model `previous` (the map before these rows) had: equal ranges stay equal ranges, and a scale
+ * whose ends or breaks core wrote because a row with no region held a value is written again or
+ * handed back to OpenChart. Custom breaks, a text measure, a map not keyed on regions and a map
+ * whose boundaries are not attached (no row has a region yet) come back unchanged.
+ */
+function colorScaleOnRows(previous: GeoMapSpec | null, map: GeoMapSpec): GeoMapSpec {
+  const color = map.encoding.color;
+  const keyed = map.encoding.key?.field === REGION_KEY_FIELD;
+  if (!previous || !color || !keyed || isUnattached(map.geo.features)) return map;
+  const model = readColorScale(previous);
+  if (!model || (model.mode === 'stepped' && model.method === 'custom')) return map;
+  // Equal ranges OpenChart rounds itself (an older map's quantize) keep their type.
+  const roundedByEngine =
+    model.mode === 'stepped' && model.method === 'equal' && color.scale?.type !== 'threshold';
+  const settings = roundedByEngine
+    ? roundedRangeSettings(map, model.midpoint)
+    : rowScaleSettings(map, model);
+  const { domain: _domain, ...kept } = color.scale ?? {};
+  const scale = { ...kept, ...settings };
+  if (JSON.stringify(scale) === JSON.stringify(color.scale ?? {})) return map;
+  return { ...map, encoding: { ...map.encoding, color: { ...color, scale } } };
+}
+
+/**
+ * `spec` drawing `rows`, keyed to their regions when the map matches places, with its color scale
+ * following the rows it colors. A symbol map's points get the same rows, since OpenChart reads a
+ * points layer only from its own `data`; keying them here, once, means the two can never differ.
  */
 export function withMapRows(
   project: StudioProjectV2,
@@ -69,10 +104,11 @@ export function withMapRows(
 ): SupportedSpec {
   const keyed = regionKeyedRows(project, rows);
   const map = mapOf(spec);
+  if (!map) return { ...spec, data: keyed };
+  const drawn = colorScaleOnRows(mapOf(project.spec), { ...map, data: keyed });
   // Whether the points drew the map's rows is read from the spec as it was, before these rows.
-  if (!map?.points || !pointsShareMapRows(project.spec, project.geography))
-    return { ...spec, data: keyed };
-  return { ...map, data: keyed, points: pointsOnRows(map, map.points, keyed) };
+  if (!map.points || !pointsShareMapRows(project.spec, project.geography)) return drawn;
+  return { ...drawn, points: pointsOnRows(map, map.points, keyed) };
 }
 
 /** A symbol map's point channels when its points draw the prepared rows, which must hold them. */

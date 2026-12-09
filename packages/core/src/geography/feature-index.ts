@@ -1,11 +1,15 @@
 /**
  * Builds the lookup the matcher reads from a map's boundaries. Pure. A place is found by its name,
- * a code or an alias, compared after the normalizing rules below, so those rules live only here.
+ * a code or an alias, compared after the folding rules in `name-key.ts`.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { isPlainObject } from '../project-format/fields';
+import { codeKey, nameKey } from './name-key';
+import { keyedParentMatches, type NamedRecord, namedLookup, parentKeys } from './named-regions';
 import { isUnattached } from './predicates';
 import type { FeatureIndex } from './types';
+
+export { nameKey } from './name-key';
 
 type Geo = GeoMapSpec['geo'];
 type Properties = Record<string, unknown>;
@@ -21,34 +25,9 @@ interface FeatureRecord {
 }
 
 const DEFAULT_ID_FIELD = 'id';
-const COMBINING_MARKS = /\p{M}/gu;
-const NOT_LETTER_DIGIT_OR_SPACE = /[^\p{L}\p{N}\s]/gu;
-const RUNS_OF_SPACE = /\s+/gu;
-const ALL_DIGITS = /^\d+$/;
-const LEADING_ZEROS = /^0+(?=\d)/;
 
 /** Indexes built so far, per features object and then per object key and id field. */
 const memo = new WeakMap<object, Map<string, FeatureIndex>>();
-
-/**
- * A name as the index compares it: no diacritics or punctuation, lowercase, single spaces,
- * trimmed.
- */
-export function nameKey(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(COMBINING_MARKS, '')
-    .toLowerCase()
-    .replace(NOT_LETTER_DIGIT_OR_SPACE, '')
-    .replace(RUNS_OF_SPACE, ' ')
-    .trim();
-}
-
-/** A code as compared: lowercase, and an all-digit code as its number, so "06" equals "6". */
-function codeKey(text: string): string {
-  const code = text.trim().toLowerCase();
-  return ALL_DIGITS.test(code) ? code.replace(LEADING_ZEROS, '') : code;
-}
 
 function textOf(value: unknown): string | undefined {
   if (typeof value === 'string') return value;
@@ -136,23 +115,6 @@ function parentMatches(terms: readonly string[], parent: string): boolean {
   return keyedParentMatches(terms.map(parentKeys), parentKeys(parent));
 }
 
-/** A parent term as both comparisons read it, worked out once per feature. */
-interface ParentKeys {
-  name: string;
-  code: string;
-}
-
-function parentKeys(term: string): ParentKeys {
-  return { name: nameKey(term), code: codeKey(term) };
-}
-
-/** {@link parentMatches} over terms already keyed. */
-function keyedParentMatches(terms: readonly ParentKeys[], { name, code }: ParentKeys): boolean {
-  return terms.some(
-    (term) => (name !== '' && term.name === name) || (code !== '' && term.code === code),
-  );
-}
-
 /**
  * The name an author reads for a feature: its display name where its plain name could be two
  * regions ("Baltimore County", "Baltimore city"), else its name, else its id.
@@ -161,38 +123,14 @@ function shownName(id: string, properties: Properties): string {
   return textOf(properties.displayName) ?? textOf(properties.name) ?? id;
 }
 
-/** One feature's compared names and the terms its parent answers to. */
-interface NamedRecord {
-  id: string;
-  names: string[];
-  parents: ParentKeys[];
-}
-
-/**
- * `FeatureIndex.named`, keeping each parent's list once built: a report asks for the same state
- * for every county row in it.
- */
-function namedLookup(records: readonly NamedRecord[]): FeatureIndex['named'] {
-  const lists = new Map<string, { id: string; names: readonly string[] }[]>();
-  return (parent) => {
-    const wanted = parent === undefined ? undefined : parentKeys(parent);
-    const key = wanted === undefined ? '' : `${wanted.name}\u0000${wanted.code}`;
-    const built = lists.get(key);
-    if (built) return built;
-    const list = records
-      .filter(({ parents }) => wanted === undefined || keyedParentMatches(parents, wanted))
-      .map(({ id, names }) => ({ id, names }));
-    lists.set(key, list);
-    return list;
-  };
-}
-
 /** A feature's compared names, its codes as written, and its parent terms keyed. */
 function namedRecord(record: FeatureRecord, idField: string): NamedRecord & { codes: string[] } {
   const { name, aliases } = record.properties;
-  const texts = [textOf(name), ...textsOf(aliases)].map((text) => nameKey(text ?? ''));
+  const own = nameKey(textOf(name) ?? '');
+  const texts = [own, ...textsOf(aliases).map(nameKey)];
   return {
     id: record.id,
+    name: own,
     names: [...new Set(texts.filter((key) => key !== ''))],
     codes: [...new Set(codesOf(record, idField))],
     parents: parentTermsOf(record.properties).map(parentKeys),

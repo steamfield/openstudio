@@ -1,11 +1,14 @@
 /**
- * Matches the places in a map's rows to feature ids, and suggests which columns hold places. Pure.
- * A place is the cell text as written; with two match columns it is the first cell, then a comma
- * and the second (the parent, such as a county's state) when that is not empty.
+ * Matches the places in a map's rows to feature ids. Pure, apart from a memo of results already
+ * worked out. A place is the cell text as written; with two match columns it is the first cell,
+ * then a comma and the second (the parent, such as a county's state) when that is not empty.
+ * Which columns hold places is suggested by `match-columns.ts`, re-exported here.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { nearMatches } from './near-matches';
+import { cellText } from './place-cell';
 import type { FeatureIndex, GeographyMatch, MatchReport } from './types';
+
+export { suggestMatchColumns } from './match-columns';
 
 /** One row's place: the text the report and `assign` use, and the parts the index looks up. */
 interface Place {
@@ -21,17 +24,14 @@ type Outcome =
   | { kind: 'ambiguous'; candidates: readonly string[] }
   | { kind: 'ignored' };
 
-const PARENT_SEPARATOR = ', ';
-
-/**
- * A cell's place text. An object or array cell, such as a nested value from a JSON import, names no
- * place and is the empty place: `String()` throws on one whose `toString` is not a function.
- */
-function cellText(value: unknown): string {
-  if (value === null || value === undefined || typeof value === 'object') return '';
-  const text = String(value);
-  return text.trim() === '' ? '' : text;
+/** What `matchRegions` returns: each row's feature id or null, and the report. */
+interface Matched {
+  keys: (string | null)[];
+  report: MatchReport;
 }
+
+/** Between a place's name and its parent in the place's label ("Washington County, Oregon"). */
+export const PARENT_SEPARATOR = ', ';
 
 function placeOf(row: DataRow, columns: readonly string[]): Place {
   const [nameColumn, parentColumn] = columns;
@@ -107,34 +107,12 @@ function duplicatesOf(
     .map(([featureId, rows]) => ({ featureId, name: names.get(featureId) ?? featureId, rows }));
 }
 
-/**
- * The unmatched places, each with the regions it most likely meant (`near`) when there are any.
- * A region another row already matched is offered only as the one candidate.
- */
-function withNearMatches(
-  unmatched: Tally['unmatched'],
-  parts: ReadonlyMap<string, Place>,
-  keys: readonly (string | null)[],
-  index: FeatureIndex,
-): MatchReport['unmatched'] {
-  const taken = new Set(keys.filter((key): key is string => key !== null));
-  return [...unmatched.values()].map((entry) => {
-    const place = parts.get(entry.place);
-    const near = place === undefined ? [] : nearMatches(place, index, taken);
-    return near.length === 0 ? entry : { ...entry, near };
-  });
-}
-
-/**
- * Each row's feature id, or null when its place is unmatched, ambiguous or ignored, parallel to
- * `rows`, with the report of what matched. Never guesses and never refuses: a match column the
- * rows lack makes every place the empty place `""`, unmatched.
- */
-export function matchRegions(
+/** Matches every row and builds the report, with no memo. */
+function matchEveryRow(
   rows: readonly DataRow[],
   match: GeographyMatch,
   index: FeatureIndex,
-): { keys: (string | null)[]; report: MatchReport } {
+): Matched {
   const featureIds = new Set(index.features.map(({ id }) => id));
   const tally: Tally = {
     matched: new Map(),
@@ -142,18 +120,16 @@ export function matchRegions(
     ambiguous: new Map(),
     ignored: new Set(),
   };
-  const parts = new Map<string, Place>();
   const keys = rows.map((row) => {
     const place = placeOf(row, match.columns);
     const outcome = outcomeOf(place, match, index, featureIds);
     tallyPlace(tally, place.label, outcome);
-    if (outcome.kind === 'unmatched' && !parts.has(place.label)) parts.set(place.label, place);
     return outcome.kind === 'matched' ? outcome.featureId : null;
   });
   const report: MatchReport = {
     regions: index.features.length,
     matched: [...tally.matched.values()],
-    unmatched: withNearMatches(tally.unmatched, parts, keys, index),
+    unmatched: [...tally.unmatched.values()],
     ambiguous: [...tally.ambiguous.values()],
     duplicates: duplicatesOf(keys, index),
     ignored: [...tally.ignored],
@@ -161,151 +137,42 @@ export function matchRegions(
   return { keys, report };
 }
 
-/** How one column fits a set, read from its cells. */
-interface ColumnFit {
-  column: string;
-  /** Rows whose cell finds exactly one feature. */
-  matches: number;
-  /** Distinct features those rows find: a column of one repeated year finds one. */
-  regions: number;
-  /** Every cell is text or empty. */
-  text: boolean;
-  /** Every cell with a value is a number, and at least one has a value. */
-  numeric: boolean;
-  /** The header names a code (FIPS, GEOID, ISO), so whole numbers in it can be region codes. */
-  codeHeader: boolean;
-  /** The distinct numbers form one run of consecutive integers, as ranks, ages or row counts do. */
-  consecutive: boolean;
+/**
+ * Results already worked out, per rows array, then per index, then per match settings. The editor
+ * matches the same prepared rows from several places for one change (the data checks, the match
+ * report, the warnings), and each call after the first finds the result here.
+ */
+const matchedBefore = new WeakMap<
+  readonly DataRow[],
+  WeakMap<FeatureIndex, Map<string, Matched>>
+>();
+
+/** `match` as one string, so two equal settings objects find the same result. */
+function settingsKey({ columns, assign, ignore }: GeographyMatch): string {
+  return JSON.stringify([columns, assign ?? null, ignore ?? null]);
 }
 
 /**
- * Header words that say a column holds codes: the generic ones, then the bundled sets' own code
- * names (US Census FIPS, GEOID and ANSI codes and their state and county forms; ISO 3166 and UN
- * M49 numeric country codes).
+ * Each row's feature id, or null when its place is unmatched, ambiguous or ignored, parallel to
+ * `rows`, with the report of what matched. Never guesses and never refuses: a match column the
+ * rows lack makes every place the empty place `""`, unmatched. The report holds no near matches;
+ * `withNearMatches` adds them for the view that shows them. A second call with the same rows
+ * array, the same index and equal settings returns the same result object, so callers must treat
+ * it as read-only.
  */
-const CODE_HEADER_WORDS: ReadonlySet<string> = new Set([
-  'code',
-  'codes',
-  'id',
-  'ids',
-  'fips',
-  'geoid',
-  'ansi',
-  'statefp',
-  'countyfp',
-  'iso',
-  'm49',
-  'ccn3',
-]);
-
-/** The share of rows a number column with no code header must match to be read as codes. */
-const CODE_COLUMN_SHARE = 0.9;
-
-/** True when one of `header`'s words, split at spaces, punctuation and case changes, names a code. */
-function namesCode(header: string): boolean {
-  return header
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(/[^A-Za-z0-9]+/)
-    .some((word) => CODE_HEADER_WORDS.has(word.toLowerCase()));
-}
-
-/** True when the distinct numbers in `values` are whole and form one unbroken run. */
-function isConsecutiveRun(values: readonly unknown[]): boolean {
-  const numbers = [...new Set(values.filter((value) => typeof value === 'number'))];
-  if (numbers.length === 0 || !numbers.every(Number.isInteger)) return false;
-  return Math.max(...numbers) - Math.min(...numbers) + 1 === numbers.length;
-}
-
-function columnFit(rows: readonly DataRow[], column: string, index: FeatureIndex): ColumnFit {
-  const values = rows.map((row) => row[column]);
-  const found = values.flatMap((value) => {
-    const text = cellText(value);
-    const ids = text === '' ? [] : index.lookup(text);
-    return ids.length === 1 ? ids : [];
-  });
-  const text = values.every(
-    (value) => value === null || value === undefined || typeof value === 'string',
-  );
-  const filled = values.filter((value) => value !== null && value !== undefined && value !== '');
-  const numeric = filled.length > 0 && filled.every((value) => typeof value === 'number');
-  return {
-    column,
-    matches: found.length,
-    regions: new Set(found).size,
-    text,
-    numeric,
-    codeHeader: namesCode(column),
-    consecutive: isConsecutiveRun(filled),
-  };
-}
-
-/**
- * True when a number column may hold region codes at all: its header names a code, or the table
- * has no text column, its numbers are not a run like ranks or ages, and nearly every row matches.
- * Whole numbers such as ranks, ages and counts read as state codes, so without one of these they
- * are values, not places. A text column of zero-padded codes is text, and always may.
- */
-function mayHoldCodes(fit: ColumnFit, fits: readonly ColumnFit[], rows: number): boolean {
-  if (!fit.numeric || fit.codeHeader) return true;
-  const noText = !fits.some((candidate) => candidate.text);
-  return noText && !fit.consecutive && fit.matches >= rows * CODE_COLUMN_SHARE;
-}
-
-/** True when `fit` matches more than half of `rows`, so it could be suggested at all. */
-const qualifies = (fit: ColumnFit, rows: number) => fit.matches * 2 > rows;
-
-/** True when `a` is the better place column than `b` by matches alone, then distinct regions. */
-const outmatches = (a: ColumnFit, b: ColumnFit) =>
-  a.matches > b.matches || (a.matches === b.matches && a.regions > b.regions);
-
-/**
- * True when `fit` is a numeric column that is the map's measure beside another column that could
- * itself be suggested: text finding at least as many regions, or numeric codes that outmatch
- * `fit`, with `fit` the first numeric column besides it. Whole-number rates can read as state
- * codes and are still the values; a year repeated on every row finds one region and is no place.
- */
-function isMeasureBeside(fit: ColumnFit, fits: readonly ColumnFit[], rows: number): boolean {
-  const numeric = fits.filter((candidate) => candidate.numeric);
-  return fits.some(
-    (place) =>
-      place !== fit &&
-      qualifies(place, rows) &&
-      (place.text ? place.regions >= fit.regions : outmatches(place, fit)) &&
-      numeric.find((candidate) => candidate !== place) === fit,
-  );
-}
-
-/** How far apart two columns' matches can be, as a share of the rows, and still count as a tie. */
-const NEAR_TIE_SHARE = 0.05;
-
-/**
- * The columns to match on, best first: the column matching the most rows (then the most distinct
- * regions), or a text column within a near-tie of it on both; `[]` when no column matches more
- * than half the rows. A number column is a candidate only when `mayHoldCodes` allows it. A
- * numeric column that would be the map's measure beside another column that could be suggested
- * is left out, so State beats whole-number rates while a FIPS column written as numbers still
- * beats a name column that matches only a few rows.
- */
-export function suggestMatchColumns(
+export function matchRegions(
   rows: readonly DataRow[],
-  columns: readonly string[],
+  match: GeographyMatch,
   index: FeatureIndex,
-): string[] {
-  const fits = columns.map((column) => columnFit(rows, column, index));
-  const candidates = fits
-    .filter(
-      (fit) =>
-        qualifies(fit, rows.length) &&
-        mayHoldCodes(fit, fits, rows.length) &&
-        !isMeasureBeside(fit, fits, rows.length),
-    )
-    .sort((a, b) => (outmatches(a, b) ? -1 : outmatches(b, a) ? 1 : 0));
-  const [best] = candidates;
-  if (!best) return [];
-  const nearTie = Math.floor(rows.length * NEAR_TIE_SHARE);
-  const text = candidates.find(
-    (fit) =>
-      fit.text && best.matches - fit.matches <= nearTie && best.regions - fit.regions <= nearTie,
-  );
-  return [(text ?? best).column];
+): Matched {
+  const byIndex = matchedBefore.get(rows) ?? new WeakMap<FeatureIndex, Map<string, Matched>>();
+  matchedBefore.set(rows, byIndex);
+  const bySettings = byIndex.get(index) ?? new Map<string, Matched>();
+  byIndex.set(index, bySettings);
+  const settings = settingsKey(match);
+  const known = bySettings.get(settings);
+  if (known) return known;
+  const matched = matchEveryRow(rows, match, index);
+  bySettings.set(settings, matched);
+  return matched;
 }

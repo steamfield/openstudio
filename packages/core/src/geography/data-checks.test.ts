@@ -440,6 +440,27 @@ describe('mapDataChecks', () => {
       ]);
     });
 
+    it('partly-matched groups the digits of thousands of places', () => {
+      // A county table pasted onto states by mistake: 3,000 places and three of them states.
+      const counties = Array.from({ length: 2997 }, (_, position) => `County ${position + 1}`);
+      const issues = mapDataChecks({
+        rows: stateRows('California', 'Texas', 'Ohio', ...counties),
+        fields: stateFields,
+        kind: 'choropleth',
+        geography: usStates,
+        match: { columns: ['State'] },
+      });
+      expect(issues).toEqual([
+        {
+          code: 'partly-matched',
+          severity: 'warns',
+          message: '3 of 3,000 places matched.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+      ]);
+    });
+
     it('midpoint-outside-data warns for a midpoint above every value and offers the median', () => {
       const issues = mapDataChecks({
         rows: stateRows('California', 'Texas', 'Ohio', 'Utah', 'Oregon'),

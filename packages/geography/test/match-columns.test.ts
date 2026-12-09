@@ -9,7 +9,10 @@ import { suggestMatchColumns } from '@openstudio/core/geography/match';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { describe, expect, it } from 'vitest';
 import { loadGeography } from '../src/load';
-import { COUNTIES_BY_FIPS_AS_NUMBERS } from './fixtures/us-county-places';
+import {
+  COUNTIES_BY_FIPS_AS_NUMBERS,
+  COUNTIES_BY_NAME_AND_STATE,
+} from './fixtures/us-county-places';
 import { STATES_BY_NAME } from './fixtures/us-state-places';
 import { WORLD_BY_NAME } from './fixtures/world-places';
 
@@ -105,5 +108,61 @@ describe('number columns that are codes', () => {
       Rank: position + 1,
     }));
     expect(await suggested('us-states', rows)).toEqual(['Place']);
+  });
+});
+
+describe('county tables', () => {
+  /** County names with their state, for the rows that name one county; the values are made up. */
+  const COUNTIES = COUNTIES_BY_NAME_AND_STATE.map(([County, State, fips], position) => ({
+    FIPS: fips,
+    County,
+    State,
+    Value: 10 + position,
+  }));
+  const without = <K extends string>(rows: Record<string, unknown>[], ...dropped: K[]) =>
+    rows.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => !dropped.includes(key as K))),
+    );
+
+  it('pairs the county column with a state column of names, postal codes and FIPS', async () => {
+    expect(await suggested('us-counties', without(COUNTIES, 'FIPS'))).toEqual(['County', 'State']);
+  });
+
+  it('pairs the county column with a state column of full names', async () => {
+    const named = COUNTIES.filter(({ State }) => typeof State === 'string' && State.length > 2);
+    expect(await suggested('us-counties', without(named, 'FIPS'))).toEqual(['County', 'State']);
+  });
+
+  it('takes a FIPS column alone, which matches every row without a state', async () => {
+    expect(await suggested('us-counties', COUNTIES)).toEqual(['FIPS']);
+  });
+
+  it('takes the county column alone when the table has no state column', async () => {
+    expect(await suggested('us-counties', without(COUNTIES, 'FIPS', 'State'))).toEqual(['County']);
+  });
+
+  it('pairs the county column with the leftmost of two state columns that both match every row', async () => {
+    const rows = [
+      ['Jefferson County', 'Alabama', 'AL'],
+      ['Jefferson County', 'Texas', 'TX'],
+      ['Washington County', 'Oregon', 'OR'],
+      ['Washington County', 'Pennsylvania', 'PA'],
+      ['Cook County', 'Illinois', 'IL'],
+      ['Cook County', 'Georgia', 'GA'],
+      ['Richmond County', 'New York', 'NY'],
+      ['Richmond County', 'Georgia', 'GA'],
+    ].map(([County, State, Postal], position) => ({ County, State, Postal, Value: position }));
+    expect(await suggested('us-counties', rows)).toEqual(['County', 'State']);
+    const postalFirst = rows.map(({ County, State, Postal, Value }) => ({
+      County,
+      Postal,
+      State,
+      Value,
+    }));
+    expect(await suggested('us-counties', postalFirst)).toEqual(['County', 'Postal']);
+  });
+
+  it('pairs nothing on a set whose regions have no parent', async () => {
+    expect(await suggested('us-states', without(COUNTIES, 'FIPS', 'County'))).toEqual(['State']);
   });
 });

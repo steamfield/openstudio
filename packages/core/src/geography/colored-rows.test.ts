@@ -1,0 +1,165 @@
+/**
+ * Rows with no region (ignored, or matching nothing) take no part in a map's color scale or in
+ * symbols on regions, while the published data keeps every row the author pasted.
+ */
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { describe, expect, it } from 'vitest';
+import {
+  applied,
+  CHOOSE_SYMBOLS_ON_STATES,
+  CHOROPLETH,
+  pastedTable,
+  run,
+} from '../../test/fixtures/symbol-map-tables';
+import type { StudioProject } from '../project';
+import { formatReport } from '../render-report/format';
+import { renderReport } from '../render-report/report';
+import { shippedData } from '../shipped-data';
+import { mapOf } from '../spec-kind';
+import { colorMeasureValues } from './colored-rows';
+
+/** State populations with the national total under them, as a census table is often pasted. */
+const POPULATION = [
+  { State: 'Alabama', Population: 5108468 },
+  { State: 'California', Population: 38965193 },
+  { State: 'Georgia', Population: 11029227 },
+  { State: 'Ohio', Population: 11785935 },
+  { State: 'Texas', Population: 30503301 },
+  { State: 'United States', Population: 334914895 },
+];
+
+/** The five states' populations, the values the map colors, lowest first. */
+const STATE_POPULATIONS = [5108468, 11029227, 11785935, 30503301, 38965193];
+
+function choropleth(): StudioProject {
+  return applied(
+    run(pastedTable(POPULATION), 'chartType.choose', { type: CHOROPLETH, geography: 'us-states' }),
+  ).project;
+}
+
+function step(project: StudioProject, name: Parameters<typeof run>[1], input: unknown) {
+  return applied(run(project, name, input)).project;
+}
+
+function ignored(project: StudioProject, place: string, isIgnored = true) {
+  return step(project, 'map.ignorePlace', { places: [place], ignored: isIgnored });
+}
+
+function mapSpec(project: StudioProject): GeoMapSpec {
+  const map = mapOf(project.spec);
+  if (!map) throw new Error('Expected a map.');
+  return map;
+}
+
+function colorScale(project: StudioProject) {
+  return mapSpec(project).encoding.color?.scale;
+}
+
+/** The scale without its colors, which the class count alone decides. */
+function withoutRange(project: StudioProject) {
+  const { range: _range, ...rest } = colorScale(project) ?? {};
+  return rest;
+}
+
+/** The values and labels of the continuous legend OpenChart draws, at the editor's chart size. */
+function legendTicks(project: StudioProject) {
+  const layout = compileGeoMap(structuredClone(mapSpec(project)), { width: 768, height: 480 });
+  const legend = layout.continuousLegend;
+  if (!legend) throw new Error('Expected a continuous legend.');
+  return legend.ticks.map(({ value, label }) => [value, label]);
+}
+
+/** The legend over the five states: it ends at California's 39M, not the nation's 335M. */
+const STATE_TICKS = [
+  [5108468, '5.1M'],
+  [20000000, '20M'],
+  [30000000, '30M'],
+  [38965193, '39M'],
+];
+
+/** The populations as the published CSV carries them: the place keys travel in `regionKeys`. */
+const PUBLISHED_ROWS = POPULATION.map(({ Population }) => ({ Population }));
+
+describe('a total row the map does not color', () => {
+  it('leaves an ignored total out of the continuous scale and its legend', () => {
+    const map = ignored(choropleth(), 'United States');
+
+    expect(colorScale(map)).toEqual({ type: 'linear', domain: [5108468, 38965193] });
+    expect(legendTicks(map)).toEqual(STATE_TICKS);
+    expect(colorMeasureValues(mapSpec(map))).toEqual([
+      5108468, 38965193, 11029227, 11785935, 30503301,
+    ]);
+  });
+
+  it('leaves a total that matched nothing out as well, without the author ignoring it', () => {
+    const map = choropleth();
+
+    expect(colorScale(map)).toEqual({ type: 'linear', domain: [5108468, 38965193] });
+    expect(legendTicks(map)).toEqual(STATE_TICKS);
+  });
+
+  it('cuts equal ranges over the five states only', () => {
+    const map = step(ignored(choropleth(), 'United States'), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'equal',
+      classes: 4,
+    });
+
+    expect(withoutRange(map)).toEqual({
+      type: 'threshold',
+      domain: [13572649.25, 22036830.5, 30501011.75],
+    });
+  });
+
+  it('cuts equal counts over the five states only', () => {
+    const map = step(ignored(choropleth(), 'United States'), 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'quantile',
+      classes: 3,
+    });
+
+    expect(withoutRange(map)).toEqual({ type: 'threshold', domain: [11281463, 24264179] });
+  });
+
+  it('takes a state back into the scale when the author stops ignoring it', () => {
+    const withoutCalifornia = ignored(choropleth(), 'California');
+    expect(colorScale(withoutCalifornia)).toEqual({ type: 'linear', domain: [5108468, 30503301] });
+
+    const back = ignored(withoutCalifornia, 'California', false);
+
+    expect(colorScale(back)).toEqual({ type: 'linear', domain: [5108468, 38965193] });
+    expect(colorMeasureValues(mapSpec(back)).toSorted((a, b) => a - b)).toEqual(STATE_POPULATIONS);
+  });
+
+  it('reports the states-only legend to an agent checking the chart', () => {
+    const map = ignored(choropleth(), 'United States');
+    const report = formatReport(renderReport(map, [{ id: 'chart', width: 768, height: 480 }]));
+
+    expect(report.split('\n').filter((line) => line.startsWith('Legend:'))).toEqual([
+      'Legend: "Population", "5.1M", "20M", "30M", "39M", "No data"',
+    ]);
+  });
+
+  it('still publishes every row the author pasted, the total included', () => {
+    const map = ignored(choropleth(), 'United States');
+
+    expect(shippedData(map).rows).toEqual(PUBLISHED_ROWS);
+  });
+
+  it('stands no symbol for the total, and sizes the symbols by the states alone', () => {
+    const symbols = applied(
+      run(pastedTable(POPULATION), 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES),
+    ).project;
+
+    const points = mapSpec(symbols).points?.data ?? [];
+    expect(points.map((row) => row.State)).toEqual([
+      'Alabama',
+      'California',
+      'Georgia',
+      'Ohio',
+      'Texas',
+    ]);
+    expect(shippedData(symbols).rows).toEqual(PUBLISHED_ROWS);
+  });
+});
