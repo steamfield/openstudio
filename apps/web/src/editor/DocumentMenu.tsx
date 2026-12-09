@@ -7,8 +7,7 @@ import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
 
-const ACTION_ROWS =
-  'grid [&>button]:justify-start [&>button]:border-l-2 [&>button]:data-focused:border-l-accent [&>button]:data-focused:bg-panel';
+const ACTION_ROWS = 'grid [&>button]:justify-start [&>button]:data-focused:bg-panel';
 
 function useDocumentName(title: string, rename: (name: string) => void) {
   const [isOpen, setOpen] = useState(false);

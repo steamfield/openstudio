@@ -6,6 +6,14 @@ import { markOf } from './chart-type';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
+import {
+  checkRegionKeyIsFree,
+  refilledPoints,
+  sharedPointChannels,
+  withMapRows,
+} from './geography/map-rows';
+import { regionKeyMatch } from './geography/predicates';
+import { REGION_KEY_FIELD } from './geography/types';
 import { hiddenColumns, lastGoodRows, withoutColumns, writtenColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
 import { brokenSteps, stepColumns } from './recipe/broken';
@@ -15,7 +23,7 @@ import { runRecipe } from './recipe/run';
 import { proposedRecipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
-import type { SupportedSpec } from './spec-kind';
+import { mapOf, type SupportedSpec } from './spec-kind';
 
 interface PreparedSummary {
   step: SummarizeStep;
@@ -74,7 +82,7 @@ function withPreparedRows(
     else delete spec.encoding.key;
     return spec;
   }
-  if (spec.type !== 'table') return spec;
+  if (spec.type !== 'table') return withMapRows(project, spec, data);
   const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
   for (const key of written)
     if (available.has(key) && !columns.some((column) => column.key === key))
@@ -112,6 +120,7 @@ function checkVisualization(
   if (!('transform' in spec) || !spec.transform?.length) {
     const referenced = new Set<string>();
     referencedFields(spec.encoding, referenced);
+    referencedFields(sharedPointChannels(spec, project.geography), referenced);
     const missing = [...referenced].filter(
       (field) => !available.has(field) && field !== summary?.groupKey,
     );
@@ -150,9 +159,11 @@ function checkHiddenDeriveReads(project: StudioProjectV2, recipe: readonly Recip
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   checkHiddenDeriveReads(project, recipe);
   checkStepOrder(recipe);
+  // A matched map refuses the column even while keyed elsewhere, since it may be keyed on it next.
+  if (mapOf(project.spec) && project.geography?.match) checkRegionKeyIsFree(project, recipe);
   const { final } = proposedRecipeShape(project, recipe);
   if (brokenSteps(project.source, recipe).length)
-    return { ...project.spec, data: lastGoodRows(project, recipe) };
+    return withMapRows(project, project.spec, lastGoodRows(project, recipe));
 
   const step = summaryOf(recipe);
   const summary = step && {
@@ -168,7 +179,11 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     fields: preparedFields(project, recipe, summary, final),
     identity: preparedIdentity(project, summary, final),
   };
-  const available = new Set([...final.columns].filter((column) => !hidden.has(column)));
+  // A matched map's key column is written after the recipe, so the visualization may read it.
+  const available = new Set([
+    ...[...final.columns].filter((column) => !hidden.has(column)),
+    ...(regionKeyMatch(project) ? [REGION_KEY_FIELD] : []),
+  ]);
   const spec = withPreparedRows(
     project,
     data,
@@ -186,7 +201,10 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function checkedPreparedSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
-  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
+  const prepared = prepareSpec(project, recipe);
+  // A symbol map saved with its rows once gets its points' copy back with the rows.
+  const points = refilledPoints(project, prepared);
+  const spec = { ...project.spec, data: prepared.data, ...(points ? { points } : {}) };
   const checked = validateSpec(spec);
   if (!checked.valid)
     throw new ProjectFormatError(checked.errors.map((error) => error.message).join('\n'));

@@ -202,7 +202,11 @@ describe('note refusals', () => {
     );
   });
   it('rejects an unsupported phone choice while naming the three choices', () => {
-    refuse(peak, { phone: 'off' }, '“changes.phone” must be one of show, notes, hide.');
+    refuse(
+      peak,
+      { phone: 'off' },
+      '“changes.phone” must be one of show, notes, hide; received "off".',
+    );
   });
   it.each([
     ['label', 'X', '“changes.label” applies to ranges and lines.'],

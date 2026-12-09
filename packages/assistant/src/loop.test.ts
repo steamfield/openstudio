@@ -344,7 +344,8 @@ describe('assistant reply loop', () => {
       [call('b', 'text_set', invalid), done(2, 'toolCalls')],
       [call('c', 'text_set', invalid), done(3, 'toolCalls')],
     ]);
-    const message = '“key” must be one of title, subtitle, source, byline, footer.';
+    const message =
+      '“key” must be one of title, subtitle, source, byline, footer; received "headline".';
     const toolMessage = (id: string): NativeMessage => ({
       provider: 'openai',
       message: {
@@ -591,7 +592,8 @@ describe('assistant reply loop', () => {
       [done(3)],
     ]);
     const before = structuredClone(s.options.project());
-    const message = '“key” must be one of title, subtitle, source, byline, footer.';
+    const message =
+      '“key” must be one of title, subtitle, source, byline, footer; received "invalid".';
     const refusal: NativeMessage = {
       provider: 'openai',
       message: {
@@ -753,7 +755,8 @@ describe('assistant reply loop', () => {
       ending: {
         kind: 'failed',
         operation: 'text_set',
-        message: '“key” must be one of title, subtitle, source, byline, footer.',
+        message:
+          '“key” must be one of title, subtitle, source, byline, footer; received "headline".',
       },
       messages: history,
       changes: [],
@@ -771,8 +774,8 @@ describe('assistant reply loop', () => {
       [done(2)],
     ]);
     const apply = s.options.apply;
-    s.options.apply = (operation) => {
-      const outcome = apply(operation);
+    s.options.apply = async (operation) => {
+      const outcome = await apply(operation);
       return outcome.ok ? { ...outcome, notice: 'Fields were refreshed.' } : outcome;
     };
     const label = 'Set the title to “Annual revenue”';
@@ -1283,8 +1286,8 @@ describe('assistant reply loop', () => {
       [done(2)],
     ]);
     const apply = s.options.apply;
-    s.options.apply = (operation) => {
-      const outcome = apply(operation);
+    s.options.apply = async (operation) => {
+      const outcome = await apply(operation);
       return outcome.ok ? { ...outcome, ref: 'series:Amazon' } : outcome;
     };
     const result = await runReply(s.options);

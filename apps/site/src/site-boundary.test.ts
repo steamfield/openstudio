@@ -2,7 +2,8 @@
  * The site reaches the editor's packages through one seam: `src/lib/studio-*.ts`
  * (the landing demos and the build-time exports) and the generated operation
  * reference under `src/pages/docs/reference/`, and only `@openstudio/core` and
- * `@openstudio/mount` through it. Nothing in the site imports the editor app, the
+ * `@openstudio/mount` through it, plus `@openstudio/geography` from `src/lib/studio-*.ts`
+ * alone and only with `import()`. Nothing in the site imports the editor app, the
  * library (it writes the reader's own charts) or the assistant. The site's runtime
  * dependencies are pinned too, since its pages share an origin with the editor.
  * OpenChart is a direct dependency because `staticSvg` draws the server render with
@@ -30,9 +31,29 @@ function mayImportStudio(file: string): boolean {
   return /^src\/lib\/studio-[\w-]+\.ts$/.test(file) || file.startsWith('src/pages/docs/reference/');
 }
 
+/** The bundled boundaries: only the seam's map loader reads them, and only on demand. */
+const GEOGRAPHY = /^@openstudio\/geography(?:\/|$)/;
+
+/**
+ * Why an import of `@openstudio/geography` in `file` crosses the seam, or null when it doesn't.
+ * Only `src/lib/studio-*.ts` may import it, and only with `import()`, so neither its loader nor a
+ * boundary file is in any page's first requests.
+ */
+function geographyCrossing(file: string, specifier: string, statement: string): string | null {
+  if (!/^src\/lib\/studio-[\w-]+\.ts$/.test(file))
+    return `${file}: imports ${specifier} outside src/lib/studio-*.ts`;
+  if (!/^import\s*\(/.test(statement))
+    return `${file}: imports ${specifier} statically; load it with import()`;
+  return null;
+}
+
 /** Each import in `text` that crosses the seam, as `file: why`. */
 function crossings(file: string, text: string): string[] {
-  return [...text.matchAll(SPECIFIER)].flatMap(([, specifier = '']) => {
+  return [...text.matchAll(SPECIFIER)].flatMap(([statement, specifier = '']) => {
+    if (GEOGRAPHY.test(specifier)) {
+      const why = geographyCrossing(file, specifier, statement);
+      return why ? [why] : [];
+    }
     if (specifier.startsWith('@openstudio/')) {
       if (!/^@openstudio\/(?:core|mount)(?:\/|$)/.test(specifier))
         return [`${file}: imports ${specifier}, which the site never uses`];
@@ -115,7 +136,10 @@ function isMetadata(file: string): boolean {
  * Metadata entries that run the real operations, so they reach `@openstudio/mount` through the
  * seam's `studio-demo.ts` re-export; a mount import anywhere else on their path still fails.
  */
-const RUNS_OPERATIONS = ['src/test/docs-demo-project.ts'];
+const RUNS_OPERATIONS = [
+  'src/test/docs-demo-project.ts',
+  'src/docs-demos/make-the-chart/maps/maps-project.ts',
+];
 
 /** Runtime imports only: erased type imports cannot introduce a renderer dependency. */
 function runtimeImports(file: string, text: string): string[] {
@@ -211,6 +235,23 @@ describe('site boundary', () => {
     ).toEqual([
       'src/lib/studio-demo.ts: imports @openstudio/web, which the site never uses',
       'src/lib/studio-demo.ts: imports @openstudio/library, which the site never uses',
+    ]);
+  });
+
+  it('allows the geography package only in the seam and only through import()', () => {
+    const dynamic = "const { loadGeography } = await import('@openstudio/geography/load');";
+    const fromStatic = "import { loadGeography } from '@openstudio/geography/load';";
+    const bare = "import '@openstudio/geography/load';";
+    expect(crossings('src/lib/studio-map.ts', dynamic)).toEqual([]);
+    expect(crossings('src/lib/studio-map.ts', `${fromStatic}\n${bare}`)).toEqual([
+      'src/lib/studio-map.ts: imports @openstudio/geography/load statically; load it with import()',
+      'src/lib/studio-map.ts: imports @openstudio/geography/load statically; load it with import()',
+    ]);
+    expect(crossings('src/components/landing/maps/MapsDemo.tsx', dynamic)).toEqual([
+      'src/components/landing/maps/MapsDemo.tsx: imports @openstudio/geography/load outside src/lib/studio-*.ts',
+    ]);
+    expect(crossings('src/pages/docs/reference/operations.astro', dynamic)).toEqual([
+      'src/pages/docs/reference/operations.astro: imports @openstudio/geography/load outside src/lib/studio-*.ts',
     ]);
   });
 
@@ -347,6 +388,8 @@ describe('site boundary', () => {
       '@opendata-ai/openchart-core',
       '@opendata-ai/openchart-vanilla',
       '@openstudio/core',
+      // The bundled boundaries the maps section draws, loaded on demand by src/lib/studio-map.ts.
+      '@openstudio/geography',
       '@openstudio/mount',
       '@steamfield/ui',
       '@tailwindcss/typography',

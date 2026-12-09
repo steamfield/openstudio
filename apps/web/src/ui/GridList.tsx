@@ -119,7 +119,7 @@ export function GridList<T extends { id: string; name: string }>({
                 />
               )}
               textValue={item.name}
-              className="option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:border-l-accent data-selected:bg-panel data-focus-visible:focus-ring-inset"
+              className="option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:bg-panel data-selected:type-body-strong data-selected:text-ink data-focus-visible:focus-ring-inset"
             >
               <span id={`${labelId}-${item.id}`} className="min-w-0 flex-1">
                 {renderRow(item)}

@@ -31,6 +31,7 @@
     "@openstudio/assistant": "workspace:*",
     "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
+    "@openstudio/geography": "workspace:*",
     "@cf-wasm/resvg": "catalog:",
     "fontkit": "catalog:",
     "bidi-js": "catalog:",

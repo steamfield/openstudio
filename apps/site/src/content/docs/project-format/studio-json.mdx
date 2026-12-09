@@ -1,12 +1,12 @@
 ---
 title: Project format
-description: What a .studio.json file holds at version 2, how version 1 files are upgraded, and what happens to a file from a newer OpenStudio.
+description: What a .studio.json file holds at versions 2 and 3, how version 1 files are upgraded, and what happens to a file from a newer OpenStudio.
 section: project-format
 order: 1
 sidebarLabel: The .studio.json file
 ---
 
-A `.studio.json` file is one chart as JSON: the data as imported, the steps that prepare it, and the chart's settings. Download project in the editor writes one, Back up all puts one per readable chart in a zip, and local mode keeps each chart as `charts/<id>.studio.json` in its folder. Every current build writes version 2. The reader is `parseEnvelope` in `packages/core/src/project-format/parse.ts`, and the field types are in `types.ts` beside it.
+A `.studio.json` file is one chart as JSON: the data as imported, the steps that prepare it, and the chart's settings. Download project in the editor writes one, Back up all puts one per readable chart in a zip, and local mode keeps each chart as `charts/<id>.studio.json` in its folder. Every current build writes version 2, or version 3 for a map (see [Maps](#maps)). The reader is `parseEnvelope` in `packages/core/src/project-format/parse.ts`, and the field types are in `types.ts` beside it.
 
 ## A minimal file
 
@@ -35,9 +35,9 @@ A `.studio.json` file is one chart as JSON: the data as imported, the steps that
 | Field | Required | What it holds |
 | --- | --- | --- |
 | `format` | Yes | Always `"openchart-studio"` |
-| `version` | Yes | `2` |
+| `version` | Yes | `2`, or `3` for a project with a `geography` |
 | `writtenBy` | Yes | The version of the OpenStudio build that last saved the file |
-| `chartType` | Written, not read | The gallery id from [Chart types](/docs/chart-types/list/), or `map` or `custom`. Reading a file works it out again from `spec` |
+| `chartType` | Written, not read | The gallery id from [Chart types](/docs/chart-types/list/), such as `choropleth` or `symbolMap`, or `map` or `custom`. Reading a file works it out again from `spec` |
 | `spec` | Yes | The chart, table or map: an [OpenChart](https://openchart.steamfield.io) spec over the prepared rows |
 | `source` | Yes | The rows as imported, before the recipe, as a list of objects. At most 20,000 |
 | `recipe` | Yes | The steps from `source` to the rows in `spec`, in order |
@@ -49,12 +49,39 @@ A `.studio.json` file is one chart as JSON: the data as imported, the steps that
 | `sourceReading` | No | `headerRow` and `transposed`, both true or false. Absent means the first row is the header and nothing is swapped |
 | `theme` | No | The theme the chart follows, as `ref` (`id` and `name`), and `darkMode`. The theme's values themselves are in `spec.theme` |
 | `dataOrigin` | No | Where the rows came from when the assistant fetched them from OpenData: `kind` (`"opendata"`), `title`, `datasets`, `sql`, `params`, `retrievedAt` and `url`. It never holds a key |
-| `geography`, `linkedSource`, `tables` | No | Reserved for later versions. Each must be an object, and it's kept as written |
+| `geography` | No | A map's boundaries and how its rows match them. See [Maps](#maps) |
+| `linkedSource`, `tables` | No | Reserved for later versions. Each must be an object, and it's kept as written |
 | `story` | No | Reserved. Must be a list of objects, kept as written |
 
-Any other top-level field is kept and written back unchanged, so a file from a later 2.x build survives a round trip through an older one. A saved file can be at most 20 MB.
+Any other top-level field is kept and written back unchanged, so a file from a later 2.x build survives a round trip through an older one. A saved file can be at most 20 MB, measured without indentation.
+
+Local mode writes each chart file indented by two spaces so you can read and edit it by hand, with a map's `spec.geo.features` kept on one line. A project that would pass 20 MB only because of the indentation is written without it.
 
 Reading a file of any version gives every annotation an id it can keep. One with a missing, empty or repeated id gets `annotation-<n>`, where n is its position counting from 1, or the next unused number above that.
+
+## Maps
+
+A map made as in [Make a map](/docs/make-the-chart/maps/) has a `geography` field:
+
+```json
+"geography": {
+  "source": { "kind": "bundled", "id": "us-states" },
+  "match": { "columns": ["State"], "assign": { "Pennsylvnia": "42" }, "ignore": ["United States"] }
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `source` | Where the boundaries come from. `{ "kind": "bundled", "id": ... }` names a set that ships with OpenStudio: `world-countries`, `us-states`, `us-counties` or `europe-countries`. `{ "kind": "embedded", "name": ... }` is a set you uploaded, and `name` is optional |
+| `match.columns` | One or two place columns: the column rows are matched by, or a county column and its state column |
+| `match.assign` | Optional. Places matched by hand, each mapped to a region's id |
+| `match.ignore` | Optional. Places left off the map |
+
+A project with a `geography` is saved as version 3. Its fields are the version 2 fields; the number changed because a saved map's shape is one that builds from before maps can't read, so they refuse it as a newer file rather than drawing it wrong. Every other project is still saved as version 2. A version 2 file with a `geography` still opens.
+
+A bundled map saves only the set's id: its `spec.geo.features` holds a small placeholder, and the editor loads the set's boundaries again when the file opens. An uploaded set's boundaries are saved whole in `spec.geo.features`. The rows in `spec` never carry the region ids that matching gives them; the editor works those out again from `match`.
+
+A `geography` with any other key is refused with `The project's "geography" field has an unknown key` and the key. A bundled id this build doesn't ship is refused with `This map uses the geography “<id>”, which this version does not have. Update OpenStudio to open it.`
 
 ## Recipe steps
 
@@ -81,8 +108,8 @@ The upgrade never changes the original file. If a check fails, the file is refus
 
 ## Files from a newer version
 
-A file whose `version` is a whole number above 2 is refused with `Saved by OpenStudio <writtenBy>. Update this install to open it.` Without a `writtenBy` the message is `Saved by a newer OpenStudio. Update this install to open it.` Any other `version`, such as `"2"` written as text, is refused with `This Studio project version is not supported:` and the value.
+A file whose `version` is a whole number above 3 is refused with `Saved by OpenStudio <writtenBy>. Update this install to open it.` Without a `writtenBy` the message is `Saved by a newer OpenStudio. Update this install to open it.` Any other `version`, such as `"2"` written as text, is refused with `This Studio project version is not supported:` and the value.
 
 ## A spec without the envelope
 
-A file that isn't an envelope (its `format` isn't `"openchart-studio"`) is read as a bare chart spec and opened as a new version 2 project, with the spec's own rows as `source` and an empty recipe. That path takes files up to 5 MB.
+A file that isn't an envelope (its `format` isn't `"openchart-studio"`) is read as a bare chart spec and opened as a new project, with the spec's own rows as `source` and an empty recipe. That path takes files up to 5 MB.

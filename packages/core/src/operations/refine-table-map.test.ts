@@ -135,7 +135,18 @@ const cases: RefineCase[] = [
     start: map,
     input: { field: 'Rate' },
     invalid: ['field', 7],
-    expected: () => withColor({ field: 'Rate', type: 'quantitative' }),
+    // The sample's scale has no type, which OpenChart classes in five equal ranges, so the new
+    // measure keeps five equal ranges, cut from its own values.
+    expected: () =>
+      withColor({
+        field: 'Rate',
+        type: 'quantitative',
+        scale: {
+          type: 'threshold',
+          domain: [21.2028, 40.9006, 60.5984, 80.2962],
+          range: ['#deebf7', '#bcd7ec', '#85bcdc', '#408dc3', '#08519c'],
+        },
+      }),
   },
   {
     name: 'map.setFormat',
@@ -147,16 +158,17 @@ const cases: RefineCase[] = [
   },
   {
     name: 'map.setPalette',
-    label: 'Set the map palette to green',
+    label: 'Set the map palette to Greens',
     start: map,
     input: { scheme: 'green' },
     invalid: ['scheme', 7],
-    expected: () =>
-      withColor({ ...color, scale: { ...color.scale, scheme: 'green', range: undefined } }),
+    // The sample names no scale type, so OpenChart classes it; the palette change names only the
+    // scheme, which leaves the engine's classes as they were.
+    expected: () => withColor({ ...color, scale: { ...color.scale, scheme: 'green' } }),
   },
   {
     name: 'map.setZoom',
-    label: 'Allow map readers to zoom and pan',
+    label: 'Let readers zoom the map',
     start: map,
     input: { zoom: true },
     invalid: ['zoom', 'yes'],

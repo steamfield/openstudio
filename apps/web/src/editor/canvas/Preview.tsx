@@ -1,9 +1,25 @@
 /** React callbacks, selection and design review around the shared visualization mount. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { elementFromEdit } from '@openstudio/core/edit';
-import { chartOf } from '@openstudio/core/spec-kind';
+import { isUnattached } from '@openstudio/core/geography/predicates';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import { chartOf, mapOf } from '@openstudio/core/spec-kind';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+  forwardRef,
+  type JSX,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  boundaryNotice,
+  onBoundaryNoticeChanged,
+  requestBoundaryRetry,
+} from '../../charts/geography';
+import { Button, Notice } from '../../ui';
 import { designReview } from './design-review';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { useControlledSelection } from './useControlledSelection';
@@ -14,8 +30,37 @@ export { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 /** Imperative preview controls. @throws Never. */
 export type { PreviewHandle } from './preview-contract';
 
-/** Renders the visualization and exposes selection. @throws Never; rendering failures reach onError. */
+/** In place of a bundled map whose boundaries did not load: which set, and Try again. */
+function BoundariesNotice({ set }: { set: BundledGeographyId }): JSX.Element {
+  const title = useSyncExternalStore(onBoundaryNoticeChanged, () => boundaryNotice(set));
+  return (
+    <div className="p-6">
+      <Notice
+        tone="warning"
+        title={title}
+        actions={<Button onPress={requestBoundaryRetry}>Try again</Button>}
+      >
+        <p>Your data and settings are kept, and edits still save. The map draws once they load.</p>
+      </Notice>
+    </div>
+  );
+}
+
+/**
+ * Renders the visualization and exposes selection. A bundled map whose boundaries are not attached
+ * shows the boundaries notice for the set it waits for in its place, since the saved placeholder
+ * would draw a triangle.
+ * @throws Never; rendering failures reach onError.
+ */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(props, ref) {
+  const { waitingFor } = props;
+  if (waitingFor !== undefined && isUnattached(mapOf(props.spec)?.geo.features))
+    return <BoundariesNotice set={waitingFor} />;
+  return <MountedPreview {...props} ref={ref} />;
+});
+
+/** The mounted visualization behind {@link Preview}. */
+const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedPreview(props, ref) {
   const {
     spec,
     replay,

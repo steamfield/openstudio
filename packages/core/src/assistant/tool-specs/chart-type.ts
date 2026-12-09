@@ -1,5 +1,6 @@
 /** Describes gallery choices and automatic chart suggestions for the assistant. */
 import { CHART_TYPES } from '../../chart-types/registry';
+import { BUNDLED_GEOGRAPHY_IDS } from '../../geography/types';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const roleGuide = CHART_TYPES.map(
@@ -17,6 +18,20 @@ export const chartTypeToolSpecs: ToolSpecs = {
       additionalProperties: false,
       properties: {
         type: { type: 'string', enum: CHART_TYPES.map(({ id }) => id) },
+        geography: {
+          type: 'string',
+          enum: [...BUNDLED_GEOGRAPHY_IDS],
+          description:
+            'The boundary set a choropleth map matches its places to. Required for a choropleth map unless the chart already names one; ignored for every other type.',
+        },
+        coordinates: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { latitude: { type: 'string' }, longitude: { type: 'string' } },
+          required: ['latitude', 'longitude'],
+          description:
+            'The number columns a symbol map places each row by, for a table whose columns are not named Latitude and Longitude (or Lat and Lon). Ignored for every other type.',
+        },
         assignment: {
           type: 'object',
           additionalProperties: false,
@@ -38,7 +53,7 @@ export const chartTypeToolSpecs: ToolSpecs = {
         { type: 'bar' },
         { type: 'point', assignment: { x: ['Year'], y: ['Rate'], size: [] } },
       ],
-      rejected: [{ type: 1 }, {}],
+      rejected: [{ type: 1 }, {}, { type: 'symbolMap', coordinates: { latitude: 'Y' } }],
       parseAccepts: [{ type: 'map' }, { type: 'custom' }],
     },
   },

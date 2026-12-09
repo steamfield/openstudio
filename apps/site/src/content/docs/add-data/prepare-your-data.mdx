@@ -3,7 +3,7 @@ title: Prepare your data before importing
 description: Arrange one row per observation, trim what you do not need and clean or join tables before making a chart.
 section: add-data
 order: 7
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 Give OpenStudio a table with clear headings and one row for each thing you measured.
@@ -29,6 +29,8 @@ Before importing, rearrange it so each branch and month has its own row:
 | East | 2026-02 | 8600 |
 
 The editor can then use **Month** for dates, **Visits** for values and **Branch** to name each series, the set of measurements drawn as one line. Use a single heading row. Remove merged cells, blank spacer rows and totals that would be counted alongside the observations.
+
+For a map, the same rule means one row per place: a column that names the place, by name or code, and a column of values. Counties need a county column and a state column, or five-digit county codes. A symbol map can take latitude and longitude columns instead. [Make a map](/docs/make-the-chart/maps/#what-a-map-needs-from-your-table) has examples.
 
 ## Trim to what the chart needs
 

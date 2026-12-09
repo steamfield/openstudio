@@ -513,7 +513,7 @@ describe('candidates-mode reply loop', () => {
         id: 'r1',
         name: 'text_set',
         content:
-          'text_set failed: “key” must be one of title, subtitle, source, byline, footer.' +
+          'text_set failed: “key” must be one of title, subtitle, source, byline, footer; received "invalid".' +
           REFUSAL_WARNING,
         isError: true,
       },

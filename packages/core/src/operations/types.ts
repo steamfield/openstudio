@@ -1,3 +1,4 @@
+import type { GeographyLookup } from '../geography/types';
 import type { StudioProject } from '../project';
 
 /**
@@ -15,6 +16,8 @@ export interface OperationContext {
   now(): number;
   /** A new id, unique within the project. */
   newId(): string;
+  /** Bundled geographies that have already loaded, for operations that need a map's boundaries. */
+  geography?: GeographyLookup;
 }
 
 /**

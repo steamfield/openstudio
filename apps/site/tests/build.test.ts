@@ -139,6 +139,7 @@ const DOC_PAGES = [
   'docs/make-the-chart/axes-labels-sorting/index.html',
   'docs/make-the-chart/notes-and-text/index.html',
   'docs/make-the-chart/tables/index.html',
+  'docs/make-the-chart/maps/index.html',
   'docs/style/use-a-theme/index.html',
   'docs/style/make-your-house-theme/index.html',
   'docs/share/export-an-image/index.html',

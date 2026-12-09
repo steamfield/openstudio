@@ -1,7 +1,10 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, compileTable } from '@opendata-ai/openchart-engine';
+import { drawnMapDescription } from '../geography/drawn-description';
+import type { GeographyRef } from '../geography/types';
 import { overflowsPhone } from '../table/phone-fit';
 import { chromeReport, legendReport } from './chart';
+import { shownMapWarnings } from './map-warnings';
 import type { MeasureText, ReportSize, SizeReport } from './report';
 
 export function tableReport(table: TableSpec, size: ReportSize, measure?: MeasureText) {
@@ -32,7 +35,12 @@ export function tableReport(table: TableSpec, size: ReportSize, measure?: Measur
   return { report, altText: layout.a11y.summary };
 }
 
-export function mapReport(map: GeoMapSpec, size: ReportSize, measure?: MeasureText) {
+export function mapReport(
+  map: GeoMapSpec,
+  geography: GeographyRef | undefined,
+  size: ReportSize,
+  measure?: MeasureText,
+) {
   const spec = { ...structuredClone(map), width: size.width, height: size.height };
   const layout = compileGeoMap(spec, {
     width: size.width,
@@ -55,8 +63,8 @@ export function mapReport(map: GeoMapSpec, size: ReportSize, measure?: MeasureTe
     checks: [],
     map: {
       regions: layout.features.length,
-      warnings: layout.warnings.map(({ message }) => message),
+      warnings: shownMapWarnings(map, layout.warnings, geography),
     },
   };
-  return { report, altText: layout.a11y.altText };
+  return { report, altText: drawnMapDescription(map, layout.a11y.altText, layout.features.length) };
 }

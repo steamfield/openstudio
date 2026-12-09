@@ -6,15 +6,25 @@
 import {
   type ChromeText,
   type DarkMode,
+  type DataRow,
   type GeoMapPointsLayer,
   type GeoMapSpec,
   generateAltText,
 } from '@opendata-ai/openchart-core';
+import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
+import {
+  hasRegion,
+  isUnattached,
+  pointKeyOnlyLabels,
+  pointsOnRegions,
+  pointsShareMapRows,
+} from './geography/predicates';
+import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
-import { chartOf, type SupportedSpec } from './spec-kind';
+import { chartOf, mapOf, type SupportedSpec } from './spec-kind';
 import { darkModeOf } from './theme/dark-mode';
 
 /** What an embed page reads. */
@@ -54,22 +64,23 @@ function text(value: string | ChromeText | undefined): string {
   return typeof value === 'string' ? value : (value?.text ?? '');
 }
 
+/**
+ * `points` with only the columns its channels read, from `rows`: its own rows, or for a symbol
+ * map the shipped map rows with their `Region id`, so symbols on regions still find them. A key
+ * whose column `ships` leaves out is dropped when it only labels points (they are then labelled
+ * by position).
+ * @throws {EmbedRefusedError} When the point key does not ship and a label, time, callout or
+ * inset needs it.
+ */
 function shippedPoints(
   points: GeoMapPointsLayer,
+  rows: DataRow[],
   spec: GeoMapSpec,
-  published: StudioProject['published'],
+  ships: (column: string) => boolean,
 ): GeoMapPointsLayer {
   const key = points.key?.field;
-  const withheld =
-    key !== undefined && Array.isArray(published?.columns) && !published.columns.includes(key);
-  if (
-    withheld &&
-    (points.text ||
-      points.time ||
-      spec.callouts?.some(({ anchor }) => anchor.kind === 'point') ||
-      spec.geo.insets?.some(({ pointIds }) => pointIds?.length))
-  )
-    throw new EmbedRefusedError(key);
+  const withheld = key !== undefined && !ships(key);
+  if (withheld && !pointKeyOnlyLabels(spec)) throw new EmbedRefusedError(key);
   const channels = [
     points.longitude,
     points.latitude,
@@ -80,6 +91,8 @@ function shippedPoints(
     ...[points.tooltip ?? []].flat(),
     points.time,
     points.key,
+    points.feature,
+    typeof points.shape === 'object' ? points.shape : undefined,
   ];
   const columns = new Set(channels.flatMap((channel) => (channel?.field ? [channel.field] : [])));
   const next = structuredClone(points);
@@ -87,16 +100,33 @@ function shippedPoints(
     columns.delete(key);
     delete next.key;
   }
-  next.data = points.data.map((row) =>
+  next.data = rows.map((row) =>
     Object.fromEntries([...columns].map((field) => [field, row[field]])),
   );
   return next;
 }
 
+/**
+ * The columns the embed's rows carry: the shipped columns, plus `Region id` for a matched map so
+ * the embed can join its rows to regions, though the key is never published.
+ */
+function embedColumns({ columns, regionKeys }: ShippedData): Set<string> {
+  return new Set(regionKeys ? [...columns, REGION_KEY_FIELD] : columns);
+}
+
+/** The shipped rows, each with its `Region id` when the map is keyed on matched regions. */
+function embeddedRows({ rows, regionKeys }: ShippedData): DataRow[] {
+  if (!regionKeys) return rows;
+  return rows.map((row, position) => ({
+    ...row,
+    [REGION_KEY_FIELD]: regionKeys[position] ?? null,
+  }));
+}
+
 function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpec {
-  const columns = new Set(shipped.columns);
+  const columns = embedColumns(shipped);
   const spec = structuredClone(project.spec);
-  spec.data = shipped.rows;
+  spec.data = embeddedRows(shipped);
   if (spec.fields)
     spec.fields = Object.fromEntries(
       Object.entries(spec.fields).filter(([field]) => columns.has(field)),
@@ -107,18 +137,43 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
     if (spec.rowKey && !columns.has(spec.rowKey)) delete spec.rowKey;
   } else {
     if (spec.encoding.key?.field && !columns.has(spec.encoding.key.field)) delete spec.encoding.key;
-    if (spec.points) spec.points = shippedPoints(spec.points, spec, project.published);
+    if (spec.points && pointsShareMapRows(project.spec, project.geography)) {
+      // A symbol map ships its rows once, on the points: OpenChart draws a map with no rows of
+      // its own as plain boundaries, with no key to join (the row id key never ships). Points on
+      // regions carry only the rows that matched one, as the editor draws them.
+      // An embed refuses a map whose boundaries are not attached, so every row's key is known.
+      const drawn = pointsOnRegions(spec) ? spec.data.filter(hasRegion) : spec.data;
+      spec.points = shippedPoints(spec.points, drawn, spec, (column) => columns.has(column));
+      delete spec.encoding.key;
+      spec.data = [];
+    } else if (spec.points) {
+      // A layer with rows of its own ships them whole, unless an explicit list leaves its key out.
+      const listed = project.published?.columns;
+      const ships = (column: string) => !Array.isArray(listed) || listed.includes(column);
+      spec.points = shippedPoints(spec.points, spec.points.data, spec, ships);
+    }
   }
   return spec;
 }
 
 /**
+ * The refusal for exporting a map whose boundaries are not attached, which would draw the saved
+ * placeholder. Embeds and image export both refuse with it.
+ */
+export const UNATTACHED_EXPORT_REFUSAL =
+  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
+
+/**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a map whose boundaries are not attached.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
+  const map = mapOf(project.spec);
+  if (map && isUnattached(map.geo.features))
+    throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
   const shipped = shippedData(project);
-  const columns = new Set(shipped.columns);
+  const columns = embedColumns(shipped);
   if (Array.isArray(project.published?.columns)) {
     const missing = chartColumns(project.spec).find((field) => !columns.has(field));
     if (missing) throw new EmbedRefusedError(missing);

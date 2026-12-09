@@ -8,6 +8,7 @@ import {
   withRowsPerPage as paginate,
   type TableColumn,
 } from '@openstudio/core/operations/refine-table';
+import { shownMapWarnings } from '@openstudio/core/render-report/map-warnings';
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
@@ -23,7 +24,7 @@ export type JoinReport =
       rows: number;
       /** The geographic shapes the map compiled. */
       features: number;
-      /** The messages of the compile warnings whose code mentions KEYS or UNMATCHED. */
+      /** The join warnings worth showing, by core's one rule (`shownMapWarnings`). */
       warnings: string[];
     };
 
@@ -79,13 +80,19 @@ export function columnPriority(column: TableColumn, index: number): 1 | 2 | 3 {
   return column.priority ?? (index === 0 ? 1 : 2);
 }
 
-/** The join report for `spec`, compiled at 640 by 360 with warnings collected, not logged. */
+/**
+ * The join report for `spec`, compiled at 640 by 360 with warnings collected, not logged. The
+ * engine gets a copy, as every spec handed to OpenChart does.
+ */
 export function joinReport(spec: GeoMapSpec): JoinReport {
   try {
-    const layout = compileGeoMap(spec, { width: 640, height: 360, onWarn: () => {} });
-    const warnings = (layout.warnings ?? [])
-      .filter((warning) => /KEYS|UNMATCHED/.test(warning.code))
-      .map((warning) => warning.message);
+    const layout = compileGeoMap(structuredClone(spec), {
+      width: 640,
+      height: 360,
+      onWarn: () => {},
+    });
+    // Legacy maps name no geography; their warnings are the engine's alone.
+    const warnings = shownMapWarnings(spec, layout.warnings ?? [], undefined, { joinOnly: true });
     return { rows: spec.data.length, features: layout.features.length, warnings };
   } catch (error) {
     return { error: messageOf(error) };

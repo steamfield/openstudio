@@ -1,4 +1,7 @@
 /** Images are drawn by their own off-screen mount at the requested size. */
+
+import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import {
   type ImageOptions,
   imageFileName,
@@ -6,8 +9,9 @@ import {
   imageSpec,
   largestScale,
 } from '@openstudio/core/export-options';
+import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { mountVisualization } from '@openstudio/mount';
@@ -27,7 +31,20 @@ export function canEncodeWebp(): boolean {
 }
 
 /**
+ * Refuses an image of a bundled map whose boundaries are not attached, which would draw the saved
+ * placeholder. `imageSpec` leaves this to its callers, since the embed runtime also calls it.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for such a map.
+ */
+function refuseUnattached(spec: SupportedSpec): void {
+  if (isUnattached(mapOf(spec)?.geo.features))
+    throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
+}
+
+/**
  * Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds.
+ * Every image, measurement and embed fallback draws here, so none draws the saved placeholder.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a bundled map
+ * whose boundaries are not attached; nothing is mounted.
  * @throws {DOMException} On cancellation or the ten-second rendering deadline.
  * @throws {Error} When mounting, drawing or the supplied reader fails.
  */
@@ -40,6 +57,7 @@ export async function withImage<T>(
   read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
 ): Promise<T> {
   signal.throwIfAborted();
+  refuseUnattached(spec);
   const size = imageSize(options);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
@@ -162,6 +180,8 @@ export class ImageTooLargeError extends Error {
 
 /**
  * Downloads an image drawn at the requested size. The caller reports failures.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a bundled map
+ * whose boundaries are not attached; nothing is drawn or downloaded.
  * @throws {ImageTooLargeError} When the requested raster scale exceeds the canvas limit.
  * @throws {DOMException} On cancellation or timeout.
  * @throws {Error} When drawing, measuring or exporting fails.

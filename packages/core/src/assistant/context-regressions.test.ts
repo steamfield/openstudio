@@ -135,7 +135,7 @@ it('clones map settings and summarizes primary and detail geometry without chang
     !('type' in project.spec) ||
     project.spec.type !== 'map' ||
     !project.spec.chrome ||
-    !project.spec.points
+    !project.spec.points?.longitude
   )
     throw new Error('Expected map');
   project.spec.chrome.title = 'Changed later';
@@ -164,8 +164,18 @@ it('clones map settings and summarizes primary and detail geometry without chang
       { name: 'lon', type: 'number', inSource: false, inChart: true, points: true, min: 1, max: 1 },
       { name: 'lat', type: 'number', inSource: false, inChart: true, points: true, min: 2, max: 2 },
       { name: 'secret', type: 'text', inSource: false, inChart: false, hidden: true },
+      // The key only names each point for its label, so it is data, not an identity.
+      {
+        name: 'pointId',
+        type: 'text',
+        inSource: false,
+        inChart: true,
+        points: true,
+        values: ['p1'],
+        valueCount: 1,
+      },
     ],
-    pointRows: { rows: [{ lon: 1, lat: 2 }], total: 1, sample: false },
+    pointRows: { rows: [{ lon: 1, lat: 2, pointId: 'p1' }], total: 1, sample: false },
   });
 });
 
@@ -501,13 +511,24 @@ it.each([5000, 5001])('limits map point rows independently at %i rows', (total) 
         max: total,
       },
       { name: 'secret', type: 'text', inSource: false, inChart: false, hidden: true },
+      {
+        name: 'pointId',
+        type: 'number',
+        inSource: false,
+        inChart: true,
+        points: true,
+        min: 0,
+        max: total - 1,
+      },
     ],
   };
   expect(buildAssistantContext(project, { sendRows: false })).toEqual(expected);
   expect(buildAssistantContext(project, { sendRows: true })).toEqual({
     ...expected,
     pointRows: {
-      rows: points.slice(0, total > 5000 ? 200 : total).map(({ lon, lat }) => ({ lon, lat })),
+      rows: points
+        .slice(0, total > 5000 ? 200 : total)
+        .map(({ lon, lat, pointId }) => ({ lon, lat, pointId })),
       total,
       sample: total > 5000,
     },

@@ -8,9 +8,13 @@ import {
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
 import { fieldChannel, visibleFields } from '../composition';
-import { updateSpec } from '../project';
+import { carryColorScale, recolorColorScale } from '../geography/color-scale';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { type StudioProject, updateSpec } from '../project';
+import { paletteName } from '../refine/palettes';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOptional, readString } from './define';
+import { notAMap } from './map-input';
 import { tableRefineOperations } from './refine-table';
 import {
   type AnyOperationDef,
@@ -25,14 +29,14 @@ function mapOperation<const N extends OperationName, Input, Call>({
   ...definition
 }: Pick<OperationDef<Input, N, Call>, 'name' | 'parse' | 'label'> & {
   callInput: Call | undefined;
-  edit(spec: GeoMapSpec, input: Input): GeoMapSpec;
+  edit(spec: GeoMapSpec, input: Input, project: StudioProject): GeoMapSpec;
 }): OperationDef<Input, N, Call> {
   return defineOperation({
     ...definition,
     run(project, input) {
       const spec = mapOf(project.spec);
-      if (!spec) throw new OperationRefusedError('This setting applies to maps.');
-      const next = edit(spec, input);
+      if (!spec) throw new OperationRefusedError(notAMap(project));
+      const next = edit(spec, input, project);
       return next === spec ? project : updateSpec(project, next);
     },
   });
@@ -64,6 +68,41 @@ function requireMapField(spec: GeoMapSpec, field: string): void {
     throw new OperationRefusedError(
       `There is no “${field}” field in the map data. Choose a map field.`,
     );
+}
+
+/**
+ * Refuses a measure that holds places rather than values: a column the map matches places on, or
+ * the `Region id` column matching writes.
+ * @throws {OperationRefusedError} Naming the column and asking for a column of values.
+ */
+function refusePlaceMeasure(project: StudioProject, field: string): void {
+  if (field === REGION_KEY_FIELD)
+    throw new OperationRefusedError(
+      'Region id holds the matched regions. Choose a column of values to color by.',
+    );
+  if (project.geography?.match?.columns.includes(field))
+    throw new OperationRefusedError(
+      `The map matches places on ${field}. Choose a column of values to color by.`,
+    );
+}
+
+/**
+ * `spec` in the palette `scheme`. A stepped scale's class colors come from the palette, so they
+ * are drawn again from the new one and the scale keeps its classes and breaks. An authored range
+ * on any other scale gives way to the palette.
+ * @throws {OperationRefusedError} When the measure is text, or the scale has a midpoint and the
+ * new palette is not diverging, which OpenChart cannot draw.
+ */
+function inPalette(spec: GeoMapSpec, scheme: string | undefined): GeoMapSpec {
+  const scale = mapMeasure(spec).scale ?? {};
+  const diverging = scheme !== undefined && Object.hasOwn(DIVERGING_PALETTES, scheme);
+  if (scale.domainMid !== undefined && !diverging) {
+    const palette = scheme === undefined ? 'The automatic palette' : `The ${scheme} palette`;
+    throw new OperationRefusedError(
+      `${palette} has no midpoint, and this map's is ${scale.domainMid}. Clear the midpoint first.`,
+    );
+  }
+  return recolorColorScale(spec, scheme);
 }
 
 function mapMeasure(spec: GeoMapSpec): EncodingChannel {
@@ -105,9 +144,11 @@ export const refineTableMapOperations = [
     callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => `Set the map measure to ${field}`,
-    edit(spec, field) {
+    edit(spec, field, project) {
       requireMapField(spec, field);
-      return withMapColor(spec, fieldChannel(spec, field, spec.encoding.color));
+      refusePlaceMeasure(project, field);
+      if (spec.encoding.color?.field === field) return spec;
+      return carryColorScale(spec, withMapColor(spec, fieldChannel(spec, field)));
     },
   }),
   mapOperation({
@@ -125,17 +166,16 @@ export const refineTableMapOperations = [
     callInput: callInput<{ scheme?: string | undefined }>(),
     parse: readMapPalette,
     label: (scheme) =>
-      scheme === undefined ? 'Use the automatic map palette' : `Set the map palette to ${scheme}`,
-    edit(spec, scheme) {
-      const color = mapMeasure(spec);
-      return withMapColor(spec, { ...color, scale: { ...color.scale, scheme, range: undefined } });
-    },
+      scheme === undefined
+        ? 'Use the automatic map palette'
+        : `Set the map palette to ${paletteName(scheme)}`,
+    edit: inPalette,
   }),
   mapOperation({
     name: 'map.setZoom',
     callInput: callInput<{ zoom: boolean }>(),
     parse: (input) => readBoolean(input, 'zoom'),
-    label: (zoom) => `${zoom ? 'Allow' : 'Disable'} map readers to zoom and pan`,
+    label: (zoom) => (zoom ? 'Let readers zoom the map' : 'Stop readers zooming the map'),
     edit: (spec, zoom) => ({ ...spec, geo: { ...spec.geo, zoom } }),
   }),
 ] as const satisfies readonly AnyOperationDef[];

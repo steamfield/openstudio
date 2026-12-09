@@ -13,6 +13,7 @@ import FirstChart from './get-started/FirstChart';
 import AxesLabelsSorting from './make-the-chart/axes-labels-sorting/AxesLabelsSorting';
 import ChooseAChartType from './make-the-chart/choose-a-chart-type/ChooseAChartType';
 import HighlightAndColor from './make-the-chart/highlight-and-color/HighlightAndColor';
+import MakeAMap from './make-the-chart/maps/MakeAMap';
 import NotesAndText from './make-the-chart/notes-and-text/NotesAndText';
 import Tables from './make-the-chart/tables/Tables';
 import EmbedOnYourSite from './share/embed-on-your-site/EmbedOnYourSite';
@@ -30,6 +31,7 @@ const ISLANDS = {
   AxesLabelsSorting,
   NotesAndText,
   Tables,
+  MakeAMap,
   AskTheAssistant,
   EmbedOnYourSite,
   ExportAnImage,

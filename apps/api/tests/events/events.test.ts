@@ -646,8 +646,11 @@ test('a missing charts directory reports once per outage and once per recovery',
       return reports.length >= (outage + 1) * 2;
     });
     const marker = `after-${outage}`;
-    await fs.writeFile(join(charts, marker), '');
-    await until('write after recovery', () => {
+    // A watcher started a moment ago can miss a write made right then (the OS starts
+    // delivering events asynchronously; the watcher's own rescan covers that gap), so
+    // keep writing until the named event arrives.
+    await until('write after recovery', async () => {
+      await fs.writeFile(join(charts, marker), '');
       jest.advanceTimersByTime(50);
       return changes.includes(marker);
     });

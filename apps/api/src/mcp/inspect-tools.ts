@@ -11,18 +11,27 @@ import {
 } from '@openstudio/core/export-options';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
-import { formatReport } from '@openstudio/core/render-report/format';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { readLiveChart, resolveChartId } from './chart-target';
+import { renderRefusal } from './map-weight';
 import { measuredReport, pngResult } from './render';
-import { agentInput, operationFailure, textResult } from './results';
+import { agentInput, operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
+  const project = await attachedChart(context, id);
+  return textResult(...reportParts(project, measuredReport(project, context.render)));
+}
+
+/**
+ * The live chart `id`, with a bundled map's boundaries attached to a copy for drawing or reporting.
+ * @throws {GeographyLoadError} When the map's set fails to load.
+ */
+async function attachedChart(context: ToolContext, id: string) {
   const { project } = await readLiveChart(context, id);
-  return textResult(formatReport(measuredReport(project, context.render)));
+  return context.boundaries.attachedCopy(project);
 }
 
 export async function computeChartRows(
@@ -79,8 +88,11 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
       isError: true,
     };
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
-  const { project } = await readLiveChart(context, id);
+  const project = await attachedChart(context, id);
   const { size, format, dark = false } = renderInput.parse(input);
+  const tooHeavy = renderRefusal(project);
+  if (tooHeavy)
+    return operationFailure({ ok: false, reason: 'refused', message: tooHeavy }, context.logger);
   const chartSize = reportSizes(project)[0];
   const preset = typeof size === 'string' ? SIZE_PRESETS.find(({ id }) => id === size) : undefined;
   const dimensions =

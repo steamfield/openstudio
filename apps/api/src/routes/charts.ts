@@ -2,7 +2,8 @@
 
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { ProjectFormatError } from '@openstudio/core/errors';
-import { parseProject } from '@openstudio/core/project';
+import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
+import { parseProject, type StudioProject, savedFormatVersion } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -14,6 +15,33 @@ import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
+
+/**
+ * The project text a PUT stores: the client's text byte for byte, unless it carries a bundled
+ * map's boundaries or matched keys, or a map at a version before 3. Then only the stripped `spec`
+ * and the `version` are replaced; every other field the client sent, `writtenBy` included, is
+ * written as sent.
+ * @throws {ProjectFormatError} When `text` is not a valid Studio project.
+ */
+function savedBody(text: string): string {
+  let project: StudioProject;
+  try {
+    project = parseProject(text);
+  } catch (cause) {
+    if (cause instanceof SyntaxError)
+      throw new ProjectFormatError('This is not a valid Studio project.', { cause });
+    throw cause;
+  }
+  const sent = JSON.parse(text) as Record<string, unknown>;
+  // A map written by an earlier build at version 2 is stored at the version its shape needs.
+  const version = sent.version === 2 ? savedFormatVersion(project) : sent.version;
+  if (withoutBundledGeometry(project) === project && sent.version === version) return text;
+  // Strip the spec as the client wrote it, not as parsing normalized it.
+  const { spec } = withoutBundledGeometry({ ...project, spec: sent.spec as StudioProject['spec'] });
+  return JSON.stringify(spec) === JSON.stringify(sent.spec) && sent.version === version
+    ? text
+    : JSON.stringify({ ...sent, version, spec });
+}
 const params = z.object({ id: z.string() });
 const timestamp = z.string().min(1).transform(Number).pipe(z.number().finite());
 const failure = {
@@ -171,19 +199,6 @@ const purge = createRoute({
   },
 });
 
-/** Validates portable project text before a chart write.
- * @throws {ProjectFormatError} When the body is not a valid project.
- */
-function validateBody(body: string): void {
-  try {
-    parseProject(body);
-  } catch (cause) {
-    if (cause instanceof SyntaxError)
-      throw new ProjectFormatError('This is not a valid Studio project.', { cause });
-    throw cause;
-  }
-}
-
 function chartId(id: string): string {
   if (!isChartId(id)) throw new ChartNotFoundError(id);
   return id;
@@ -278,8 +293,7 @@ export function chartRoutes(
       const s =
         options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
       const id = chartId(c.req.valid('param').id);
-      const body = await c.req.text();
-      validateBody(body);
+      const body = savedBody(await c.req.text());
       const headers = c.req.valid('header');
       const match = headers['if-match'];
       const none = headers['if-none-match'];

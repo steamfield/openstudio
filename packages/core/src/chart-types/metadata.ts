@@ -83,6 +83,20 @@ const areas = {
   operations: ['mark.setStack'],
 } as const;
 const sorting = { section: 'sorting', operations: SORTING } as const;
+const geography = {
+  section: 'geography',
+  operations: ['map.setGeography', 'map.setMatchColumns'],
+} as const;
+const match = { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] } as const;
+const mapColor = {
+  section: 'color',
+  operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
+} as const;
+const symbols = { section: 'symbols', operations: ['map.setSymbols'] } as const;
+const readers = {
+  section: 'readers',
+  operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'],
+} as const;
 const legend = { section: 'legend', operations: LEGEND } as const;
 
 const labels: RoleDef = {
@@ -312,6 +326,27 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     smallMultiples: false,
     refine: [],
   },
+  {
+    id: 'choropleth',
+    name: 'Choropleth map',
+    plural: 'Choropleth maps',
+    group: 'Tables and maps',
+    roles: [],
+    channels: {},
+    smallMultiples: false,
+    refine: [geography, match, mapColor, readers],
+  },
+  {
+    id: 'symbolMap',
+    name: 'Symbol map',
+    plural: 'Symbol maps',
+    group: 'Tables and maps',
+    roles: [],
+    channels: {},
+    smallMultiples: false,
+    // Match applies only while symbols stand on regions; the interface hides it otherwise.
+    refine: [geography, match, symbols, readers],
+  },
 ];
 
 /** The seven gallery groups in display order, with each tile listed once. */
@@ -325,7 +360,7 @@ export const GALLERY_GROUPS: { name: GalleryGroup; types: GalleryTypeId[] }[] = 
   { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
-  { name: 'Tables and maps', types: ['table'] },
+  { name: 'Tables and maps', types: ['table', 'choropleth', 'symbolMap'] },
 ];
 
 /** Returns a gallery type's metadata, or undefined for map and custom charts. */

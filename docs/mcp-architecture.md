@@ -63,7 +63,7 @@ Presence tells the server which chart each editor tab has open. Each tab in a fo
 
 ## Boundaries
 
-`apps/api/src/mcp/` holds no runtime access: no `node:` imports and no `Bun.*`. The store, clock, id source, origin, presence and the render functions arrive through `McpDeps`, which `createApp` fills in, so the tools run unchanged against the memory store in tests and the file store in local mode. `apps/api/biome-plugins/boundaries.grit` enforces this at lint time.
+`apps/api/src/mcp/` holds no runtime access: no `node:` imports and no `Bun.*`. The store, clock, id source, origin, presence, the render functions and the bundled boundary sets (`boundaries`) arrive through `McpDeps`, which `createApp` fills in, so the tools run unchanged against the memory store in tests and the file store in local mode. `apps/api/biome-plugins/boundaries.grit` enforces this at lint time.
 
 The report and its formatting are pure functions in `packages/core`, with no knowledge of MCP, so a future HTTP API or the in-app assistant can use the same report. The rendering itself stays in `apps/api`, because it needs the font bytes and the WASM rasterizer.
 

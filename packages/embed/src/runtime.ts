@@ -152,7 +152,11 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     heights = postHeights(container, view);
     const chart = readEmbedDocument(root.getElementById('openstudio-chart')?.textContent ?? '');
     const params = readParams(view, root, chart);
-    stage.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:100%;';
+    // OpenChart styles a map's host `height:100%`, which on this absolute stage is the fallback
+    // image's height. A map would then be drawn to that fixed height instead of by its width, and
+    // at 320 px a choropleth's title and legend leave too little room and the draw fails.
+    stage.style.cssText =
+      'position:absolute;left:0;top:0;visibility:hidden;width:100%;height:auto;';
     container.append(stage);
     mounted = mountVisualization(stage, chart.spec, {
       interaction: 'read',

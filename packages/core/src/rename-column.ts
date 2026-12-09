@@ -5,13 +5,15 @@
  */
 
 import type { DataRow, TableSpec } from '@opendata-ai/openchart-core';
+import { pointsShareMapRows } from './geography/predicates';
+import type { GeographyRef } from './geography/types';
 import { prepareProject, type StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
 import type { ColumnMeta, PublishedDataPolicy } from './project-format/types';
 import { kindOf } from './recipe/kinds';
 import { type Rename, renamedName } from './recipe/kinds/types';
 import type { RecipeStep } from './recipe/types';
-import type { SupportedSpec } from './spec-kind';
+import { mapOf, type SupportedSpec } from './spec-kind';
 
 /** Spec keys whose text value names a data column, wherever they sit in the spec. */
 const FIELD_REFERENCE_KEYS: ReadonlySet<string> = new Set([
@@ -60,6 +62,10 @@ function renamedSpec(spec: SupportedSpec, rename: Rename): SupportedSpec {
     data: spec.data.map((row) => withRenamedKey(row, rename)),
   };
   if (spec.fields) next.fields = withRenamedKey(spec.fields, rename);
+  const map = mapOf(next);
+  // Points that draw the map's rows take the renamed rows too, so they still equal the map's.
+  if (map?.points && pointsShareMapRows(spec))
+    return { ...map, points: { ...map.points, data: map.data } };
   if (!('type' in next) || next.type !== 'table') return next;
   const table = next as TableSpec;
   return {
@@ -110,10 +116,17 @@ function renamedPolicy(policy: PublishedDataPolicy, rename: Rename): PublishedDa
   return { ...policy, columns, ...(getTheData && { getTheData }) };
 }
 
+/** The map's match settings with the renamed column among its place columns. */
+function renamedGeography(geography: GeographyRef, rename: Rename): GeographyRef {
+  if (!geography.match) return geography;
+  const columns = geography.match.columns.map((column) => renamedName(column, rename));
+  return { ...geography, match: { ...geography.match, columns } };
+}
+
 /**
  * The project with column `from` called `to` in every place that names it: the source rows,
  * `sourceFields`, `sourceColumns`, `sourceKey`, `columns` (keeping `importedAs`), every recipe
- * step, the chart's encodings and table columns, and the published policy. The chart is
+ * step, the chart's encodings and table columns, a map's place columns, and the published policy. The chart is
  * prepared again from the renamed recipe. Checking that `to` is a valid, free heading is the
  * caller's job.
  * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
@@ -121,7 +134,7 @@ function renamedPolicy(policy: PublishedDataPolicy, rename: Rename): PublishedDa
 export function renameColumn(project: StudioProject, from: string, to: string): StudioProject {
   if (from === to) return project;
   const rename: Rename = { from, to };
-  const { sourceFields, sourceColumns, sourceKey, published } = project;
+  const { sourceFields, sourceColumns, sourceKey, published, geography } = project;
   const next: StudioProject = {
     ...project,
     source: project.source.map((row: DataRow) => withRenamedKey(row, rename)),
@@ -131,6 +144,7 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     ...(sourceColumns && { sourceColumns: renamedTableColumns(sourceColumns, rename) }),
     ...(sourceKey !== undefined && { sourceKey: renamedName(sourceKey, rename) }),
     ...(published && { published: renamedPolicy(published, rename) }),
+    ...(geography && { geography: renamedGeography(geography, rename) }),
   };
   const recipe = renamedRecipe(project.recipe, rename, project.source);
   return prepareProject({ ...next, recipe }, recipe);

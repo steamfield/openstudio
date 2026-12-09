@@ -49,7 +49,7 @@ export function SelectList<T>({
           id={key}
           aria-label={getTextValue(item)}
           textValue={getTextValue(item)}
-          className="group option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:border-l-accent data-selected:bg-panel data-focus-visible:focus-ring-inset"
+          className="group option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:bg-panel data-selected:type-body-strong data-selected:text-ink data-focus-visible:focus-ring-inset"
         >
           {children(item)}
         </GridListItem>

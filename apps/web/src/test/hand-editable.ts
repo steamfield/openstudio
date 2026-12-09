@@ -1,6 +1,6 @@
 /** Runs assistant calls through the real editor and verifies their editable destination. */
 import { TOOL_SPECS } from '@openstudio/core/assistant/tool-specs/index';
-import { assistantTools } from '@openstudio/core/assistant/tools';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -22,6 +22,8 @@ const SECTION_TITLES: Partial<Record<ChangeSection, string>> = {
   table: 'Table columns & reading',
   'table-columns': 'Columns',
   map: 'Map data & appearance',
+  geography: 'Geography',
+  match: 'Match',
   theme: 'Theme',
   appearance: 'Appearance',
   output: 'Output',
@@ -156,7 +158,7 @@ export function describeHandEditable(checks: Partial<Record<OperationName, Check
     vi.restoreAllMocks();
   });
   test.each(
-    assistantTools().filter(({ operation }) => Object.hasOwn(checks, operation)),
+    editorAssistantTools().filter(({ operation }) => Object.hasOwn(checks, operation)),
   )('$operation', async ({ operation }) => {
     const expected = checks[operation];
     if (!expected) throw new Error(`No control specified for ${operation}.`);

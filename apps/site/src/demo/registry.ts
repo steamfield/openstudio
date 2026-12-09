@@ -39,6 +39,12 @@ export const demoEntries: readonly DemoEntry[] = [
     island: 'TablesDemo',
   },
   {
+    id: 'landing/maps',
+    kind: 'landing',
+    meta: () => import('../components/landing/maps/maps-copy').then((module) => module.mapsMeta),
+    island: 'MapsDemo',
+  },
+  {
     id: 'landing/publish',
     kind: 'landing',
     meta: () => import('../landing/publish').then((module) => module.publishMeta),
@@ -124,6 +130,12 @@ export const demoEntries: readonly DemoEntry[] = [
     kind: 'walkthrough',
     island: 'Tables',
     meta: async () => (await import('../docs-demos/make-the-chart/tables/tables-script')).meta,
+  },
+  {
+    id: 'docs/make-the-chart/maps',
+    kind: 'walkthrough',
+    island: 'MakeAMap',
+    meta: async () => (await import('../docs-demos/make-the-chart/maps/maps-script')).meta,
   },
   {
     id: 'docs/make-the-chart/highlight-and-color',

@@ -1,0 +1,177 @@
+{
+ "data": {
+  "type": "FeatureCollection",
+  "features": [
+   {
+    "type": "Feature",
+    "properties": {
+     "name": "Riverside",
+     "ward_id": "W01"
+    },
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -87.72,
+        41.84
+       ],
+       [
+        -87.68,
+        41.84
+       ],
+       [
+        -87.68,
+        41.92
+       ],
+       [
+        -87.72,
+        41.92
+       ],
+       [
+        -87.72,
+        41.84
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "properties": {
+     "name": "Northgate",
+     "ward_id": "W02"
+    },
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -87.68,
+        41.84
+       ],
+       [
+        -87.64,
+        41.84
+       ],
+       [
+        -87.64,
+        41.92
+       ],
+       [
+        -87.68,
+        41.92
+       ],
+       [
+        -87.68,
+        41.84
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "properties": {
+     "name": "Old Town",
+     "ward_id": "W03"
+    },
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -87.64,
+        41.84
+       ],
+       [
+        -87.6,
+        41.84
+       ],
+       [
+        -87.6,
+        41.92
+       ],
+       [
+        -87.64,
+        41.92
+       ],
+       [
+        -87.64,
+        41.84
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "properties": {
+     "name": "Eastfield",
+     "ward_id": "W04"
+    },
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -87.6,
+        41.84
+       ],
+       [
+        -87.56,
+        41.84
+       ],
+       [
+        -87.56,
+        41.92
+       ],
+       [
+        -87.6,
+        41.92
+       ],
+       [
+        -87.6,
+        41.84
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "properties": {
+     "name": "Harbor",
+     "ward_id": "W05"
+    },
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -87.56,
+        41.84
+       ],
+       [
+        -87.52,
+        41.84
+       ],
+       [
+        -87.52,
+        41.92
+       ],
+       [
+        -87.56,
+        41.92
+       ],
+       [
+        -87.56,
+        41.84
+       ]
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

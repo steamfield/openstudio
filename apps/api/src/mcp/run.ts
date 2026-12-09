@@ -4,6 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { MeasureText } from '@openstudio/core/render-report/report';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import type { ServerGeography } from '../geography';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { thrownFailure } from './results';
@@ -35,6 +36,8 @@ export interface ToolContext {
   openChart(): string | null;
   requestOpen(id: string): boolean;
   render: RenderDeps | null;
+  /** This server's bundled boundary sets, loaded before a call that needs one and for pictures. */
+  boundaries: ServerGeography;
   call: { chartId?: string; revisionBefore?: number; revisionAfter?: number };
   toolRan?: boolean;
   era?: 'modern' | 'legacy';

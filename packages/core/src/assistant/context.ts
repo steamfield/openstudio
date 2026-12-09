@@ -5,6 +5,7 @@ import { type ChartRef, formatRef } from '../chart-ref';
 import { readAssignment } from '../chart-types/assign';
 import type { RoleId } from '../chart-types/types';
 import { type FieldType, fieldType } from '../document';
+import { pointsShareMapRows } from '../geography/predicates';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
@@ -101,7 +102,12 @@ function featureCount(features: unknown, objectKey?: string): number {
   return typeof features.type === 'string' ? 1 : 0;
 }
 
-function settingsWithoutRows(spec: SupportedSpec): unknown {
+/**
+ * The spec's settings without its rows. A map on a bundled boundary set shows the set's name where
+ * the boundaries would be, never a count of them: the file holds a placeholder and an attached
+ * copy holds the real geometry, and neither is the author's to read.
+ */
+function settingsWithoutRows(spec: SupportedSpec, geography: StudioProject['geography']): unknown {
   const { data: _rows, ...settings } = structuredClone(spec);
   if (!('type' in settings)) {
     if (settings.youDrawIt) delete settings.youDrawIt.comparisonLine;
@@ -110,17 +116,21 @@ function settingsWithoutRows(spec: SupportedSpec): unknown {
   if (settings.type !== 'map') return settings;
   const { points, geo, ...other } = settings;
   const { data: _points, ...pointSettings } = points ?? {};
+  const bundled =
+    geography?.source.kind === 'bundled' ? `bundled: ${geography.source.id}` : undefined;
+  const shownFeatures = (features: unknown, objectKey?: string) =>
+    bundled ?? { featureCount: featureCount(features, objectKey) };
   return {
     ...other,
     geo: {
       ...geo,
-      features: { featureCount: featureCount(geo.features, geo.objectKey) },
+      features: shownFeatures(geo.features, geo.objectKey),
       ...(geo.detailLayers === undefined
         ? {}
         : {
             detailLayers: geo.detailLayers.map((layer) => ({
               ...layer,
-              features: { featureCount: featureCount(layer.features, layer.objectKey) },
+              features: shownFeatures(layer.features, layer.objectKey),
             })),
           }),
     },
@@ -242,6 +252,7 @@ function summarizeRecipe(recipe: readonly RecipeStep[]): RecipeSummary[] {
 
 /**
  * Builds settings and column summaries, including prepared and map point rows only when allowed.
+ * A symbol map whose points are its own rows lists each column and sends each row once, as rows.
  * @throws {Error} Never for a valid project.
  */
 export function buildAssistantContext(
@@ -252,16 +263,15 @@ export function buildAssistantContext(
   // Summaries keep hidden names and types, but omit identities even when hidden.
   const identities = identityColumns(project);
   const rows = allowedRows(project.spec.data, withheld.rows, options.sendRows);
-  const pointRows = allowedRows(
-    mapOf(project.spec)?.points?.data ?? [],
-    withheld.points,
-    options.sendRows,
-  );
+  const ownPoints = !pointsShareMapRows(project.spec, project.geography);
+  const pointRows = ownPoints
+    ? allowedRows(mapOf(project.spec)?.points?.data ?? [], withheld.points, options.sendRows)
+    : undefined;
   return {
-    settings: settingsWithoutRows(project.spec),
+    settings: settingsWithoutRows(project.spec, project.geography),
     columns: [
       ...summarizeColumns(project, identities.rows),
-      ...pointColumns(project, identities.points),
+      ...(ownPoints ? pointColumns(project, identities.points) : []),
     ],
     recipe: summarizeRecipe(project.recipe),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),

@@ -20,6 +20,7 @@ import { assistantFailure } from './assistant-proxy/errors';
 import { type Attribution, createAttribution } from './attribution/attribution';
 import type { Backups } from './backup';
 import { AppError, envelope, toAppError } from './errors';
+import { createServerGeography, type ServerGeography } from './geography';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, logUnhandledError, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
@@ -75,7 +76,12 @@ export interface AppOptions {
   maxBodyBytes?: number;
   /** Which editor tab has which chart open; one per server. */
   presence?: Presence;
-  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen' | 'attribution'>;
+  mcp?: Omit<
+    McpDeps,
+    'store' | 'logger' | 'token' | 'openChart' | 'requestOpen' | 'attribution' | 'boundaries'
+  >;
+  /** The MCP tools' bundled boundary sets; one per server, loading with `loadGeography` unless given. */
+  geography?: ServerGeography;
   /** Public mode: the one host to answer besides loopback, and the origin for every generated URL. */
   site?: Site;
 }
@@ -234,7 +240,7 @@ function mountResourceRoutes(
     attribution?: Attribution;
   },
 ): void {
-  const { presence, logger, tokenRequired } = dependencies;
+  const { presence, logger } = dependencies;
   app.route('/', healthRoutes(options.version));
   app.route(
     '/_studio/v1',
@@ -272,20 +278,36 @@ function mountResourceRoutes(
         app.route('/_studio/v1', backupRoutes(options.operations.backups));
     }
   }
-  if (options.mcp)
-    app.route(
-      '/mcp',
-      mcpRoutes({
-        ...options.mcp,
-        origin: options.site?.origin ?? options.mcp.origin,
-        openChart: presence.openChart,
-        requestOpen: presence.requestOpen,
-        store: options.store,
-        attribution: dependencies.attribution,
-        logger,
-        token: options.mode !== 'accounts' && tokenRequired ? options.token : null,
-      }),
-    );
+  mountMcpRoutes(app, options, dependencies);
+}
+
+/** Mounts the MCP endpoint when the server has one, with this server's boundary sets. */
+function mountMcpRoutes(
+  app: App,
+  options: AppOptions,
+  dependencies: {
+    presence: Presence;
+    logger: Logger;
+    tokenRequired: boolean;
+    attribution?: Attribution;
+  },
+): void {
+  if (!options.mcp) return;
+  const { presence, logger, tokenRequired } = dependencies;
+  app.route(
+    '/mcp',
+    mcpRoutes({
+      ...options.mcp,
+      origin: options.site?.origin ?? options.mcp.origin,
+      openChart: presence.openChart,
+      requestOpen: presence.requestOpen,
+      store: options.store,
+      attribution: dependencies.attribution,
+      logger,
+      token: options.mode !== 'accounts' && tokenRequired ? options.token : null,
+      boundaries: options.geography ?? createServerGeography(),
+    }),
+  );
 }
 
 /** Connects chart, presence and access-change notifications to event streams. */

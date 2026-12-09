@@ -7,6 +7,7 @@ import type {
   ElementRef,
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { TableColumnSelection } from '../state/state';
@@ -59,4 +60,9 @@ export interface PreviewProps {
   selectedColumn?: TableColumnSelection | null;
   /** Receives the column a header press selects, or null when the reader clears it with Escape. */
   onColumnSelect?: (selection: TableColumnSelection | null) => void;
+  /**
+   * The bundled set the project waits for while its map's boundaries are not attached
+   * (`needsGeography`). The preview shows a notice naming it, with Try again, in the map's place.
+   */
+  waitingFor?: BundledGeographyId;
 }

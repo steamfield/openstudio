@@ -133,7 +133,7 @@ it.each([
     'Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',
   ],
   [
-    JSON.stringify({ format: 'openchart-studio', version: 3 }),
+    JSON.stringify({ format: 'openchart-studio', version: 4 }),
     'Saved by a newer OpenStudio. Update this install to open it.',
   ],
 ])('invalid raw project %j is 422 before any store access and leaves the old record intact', async (invalid, expectedMessage) => {

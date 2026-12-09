@@ -1,24 +1,69 @@
-/** Operations for choosing a gallery type or the first buildable suggestion. */
+/**
+ * Operations for choosing a gallery type or the first buildable suggestion. Choosing a map type
+ * also names its geography and matches the rows to its regions; choosing any other type takes a
+ * map's matched regions out again.
+ */
 import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-type';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
-import type { ColumnAssignment, RoleId } from '../chart-types/types';
+import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
+import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
+import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '../geography/types';
 import type { StudioProject } from '../project';
+import { buildMap, bundledIdOf, MAP_TYPE_IDS, withoutMatchedRegions } from './chart-type-map';
 import { buildColumnAssignment, columnInputSpec } from './columns';
 import {
   callInput,
   defineOperation,
+  type FieldPath,
   readColumnNames,
   readObject,
   readOneOf,
   readOptional,
+  readString,
 } from './define';
+import { checkedCoordinates } from './map-coordinates';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const ROLE_IDS: readonly RoleId[] = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'];
 const TYPE_IDS: readonly ChartTypeId[] = [...CHART_TYPES.map((def) => def.id), 'map', 'custom'];
+
+/** What `chartType.choose` was asked for. */
+interface ChooseRequest {
+  type: ChartTypeId;
+  assignment?: ColumnAssignment;
+  /** The bundled set a map type is drawn on; ignored for any other type. */
+  geography?: BundledGeographyId;
+  /**
+   * The latitude and longitude columns a symbol map is placed by, for a table whose columns are
+   * not named for them or name two pairs; ignored for any other type.
+   */
+  coordinates?: Coordinates;
+}
+
+function readCoordinates(input: unknown): Coordinates {
+  return {
+    latitude: readString(input, ['coordinates', 'latitude']),
+    longitude: readString(input, ['coordinates', 'longitude']),
+  };
+}
+
+/**
+ * The symbol map type built on `coordinates`, checked against the table: it fits whatever names
+ * the columns have, and its build places the symbols by them.
+ * @throws {OperationRefusedError} When a column is missing, read as text, or given for both.
+ */
+function placedOn(def: ChartTypeDef, project: StudioProject, coordinates: Coordinates) {
+  const chosen = checkedCoordinates(symbolColumns(columnInputSpec(project)), coordinates);
+  return {
+    ...def,
+    fits: () => undefined,
+    build: (spec, assignment, built) =>
+      def.build(spec, assignment, { ...built, coordinates: chosen }),
+  } satisfies ChartTypeDef;
+}
 
 function readColumnAssignment(input: unknown): ColumnAssignment {
   const assigned = readObject(input, 'assignment');
@@ -30,15 +75,20 @@ function readColumnAssignment(input: unknown): ColumnAssignment {
   return assignment;
 }
 
-function choose(
+function readGeographyId(input: unknown, field: FieldPath): BundledGeographyId {
+  return readOneOf(input, field, BUNDLED_GEOGRAPHY_IDS);
+}
+
+/**
+ * `def` built from the project's columns, assigned automatically unless `assignment` is given.
+ * @throws {OperationRefusedError} When the columns do not fit the type or cannot build it.
+ */
+function build(
   project: StudioProject,
-  type: ChartTypeId,
+  def: ChartTypeDef,
   context: OperationContext,
   assignment?: ColumnAssignment,
 ): StudioProject {
-  const def = chartTypeDef(type);
-  if (!def) throw new OperationRefusedError('Choose a chart type from the gallery.');
-  if (assignment === undefined && deriveChartType(project.spec) === type) return project;
   const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
   const reason = def.fits(profile);
@@ -54,6 +104,46 @@ function choose(
   }
 }
 
+/** True when the project already is the requested type, on the requested geography if any. */
+function alreadyChosen(project: StudioProject, { type, geography }: ChooseRequest): boolean {
+  if (deriveChartType(project.spec) !== type) return false;
+  return geography === undefined || geography === bundledIdOf(project);
+}
+
+/**
+ * The project as the requested type, or the same project when nothing would change.
+ * A map type has no Columns roles, so its `assignment` is ignored, as `geography` is for any
+ * other type.
+ * @throws {OperationRefusedError} When the type is not in the gallery or cannot be built, or a
+ * map's geography is not named or not loaded.
+ * @throws {Error} When a build fails unexpectedly.
+ */
+function choose(
+  project: StudioProject,
+  request: ChooseRequest,
+  context: OperationContext,
+): StudioProject {
+  const def = chartTypeDef(request.type);
+  if (!def) throw new OperationRefusedError('Choose a chart type from the gallery.');
+  const isMap = MAP_TYPE_IDS.includes(request.type);
+  const asked = isMap
+    ? { ...request, assignment: undefined }
+    : { ...request, geography: undefined, coordinates: undefined };
+  const rebuilds = asked.assignment !== undefined || asked.coordinates !== undefined;
+  if (!rebuilds && alreadyChosen(project, asked)) return project;
+  if (isMap)
+    return buildMap(project, request.type, context, asked.geography, (named) =>
+      build(
+        named,
+        request.type === 'symbolMap' && asked.coordinates
+          ? placedOn(def, named, asked.coordinates)
+          : def,
+        context,
+      ),
+    );
+  return build(withoutMatchedRegions(project), def, context, asked.assignment);
+}
+
 function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
   const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
@@ -66,7 +156,7 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
       readAssignment(project.spec, project.recipe),
     );
     try {
-      return choose(project, type, context, assignment);
+      return choose(project, { type, assignment }, context);
     } catch (cause) {
       if (!(cause instanceof OperationRefusedError)) throw cause;
     }
@@ -76,21 +166,24 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
 
 /**
  * The chart type operations in registry order.
- * @throws {OperationInputError} When an input has an unknown type or invalid assignment.
- * @throws {OperationRefusedError} When the requested type cannot be built.
+ * @throws {OperationInputError} When an input has an unknown type, geography or invalid assignment.
+ * @throws {OperationRefusedError} When the requested type cannot be built, or a map names no
+ * geography, or names one the context has not loaded.
  * @throws {Error} When a build fails unexpectedly.
  */
 export const chartTypeOperations = [
   defineOperation({
     name: 'chartType.choose',
-    callInput: callInput<{ type: ChartTypeId; assignment?: ColumnAssignment }>(),
-    parse: (input) => ({
+    callInput: callInput<ChooseRequest>(),
+    parse: (input): ChooseRequest => ({
       type: readOneOf(input, 'type', TYPE_IDS),
       assignment: readOptional(input, 'assignment', readColumnAssignment),
+      geography: readOptional(input, 'geography', readGeographyId),
+      coordinates: readOptional(input, 'coordinates', readCoordinates),
     }),
     label: ({ type }) =>
       `Change chart type to ${chartTypeDef(type)?.name ?? CHART_TYPE_LABELS[type]}`,
-    run: (project, { type, assignment }, context) => choose(project, type, context, assignment),
+    run: (project, request, context) => choose(project, request, context),
   }),
   defineOperation({
     name: 'chartType.applyFirstSuggestion',

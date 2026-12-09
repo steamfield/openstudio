@@ -17,6 +17,7 @@ import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fiel
 import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
 import { isRecipeStep } from './recipe-step';
+import { LATEST_FORMAT_VERSION } from './saved-text';
 import type { StudioProjectV2 } from './types';
 import { validateProjectSpec } from './validate-spec';
 import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
@@ -141,16 +142,18 @@ function readEnvelope(value: unknown): StudioProjectV2 {
 
   const { version, writtenBy } = value;
   if (version === 1) return migrateV1(value);
-  if (version === 2) {
+  // Version 3 is version 2's shape with a map's saved form (`savedFormatVersion`); a version 2
+  // file with a `geography`, written while maps were being built, reads the same way.
+  if (version === 2 || version === 3) {
     checkV2Fields(value);
     return {
       ...value,
       format: 'openchart-studio',
-      version,
+      version: 2,
       chartType: deriveChartType(value.spec),
     };
   }
-  if (typeof version === 'number' && Number.isInteger(version) && version > 2)
+  if (typeof version === 'number' && Number.isInteger(version) && version > LATEST_FORMAT_VERSION)
     throw new NewerProjectError(typeof writtenBy === 'string' ? writtenBy : undefined);
   throw new ProjectFormatError(
     `This Studio project version is not supported: ${describeVersion(version)}.`,
@@ -158,12 +161,12 @@ function readEnvelope(value: unknown): StudioProjectV2 {
 }
 
 /**
- * The version 2 project `value` holds: a version 2 envelope with its chart type derived (unknown
+ * The in-memory (version 2) project `value` holds: a version 2 or 3 envelope with its chart type derived (unknown
  * top-level keys and reserved fields kept verbatim), a version 1 envelope
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
  * its breakpoint overrides comes back with a usable id.
- * @throws NewerProjectError when `version` is above 2 or a newer writer saved unsupported recipe kinds or fields.
+ * @throws NewerProjectError when `version` is above 3 or a newer writer saved unsupported recipe kinds or fields.
  * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
  * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
  */

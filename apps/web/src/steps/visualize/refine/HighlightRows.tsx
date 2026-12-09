@@ -39,7 +39,7 @@ export function HighlightRows({
             <div
               key={name}
               aria-current={marked === name ? 'true' : undefined}
-              className={`flex items-center justify-between gap-2 border-l-2 px-2 ${checked || marked === name ? 'border-accent bg-panel' : 'border-transparent'}`}
+              className={`flex items-center justify-between gap-2 px-2 ${checked || marked === name ? 'bg-panel' : ''}`}
             >
               <Checkbox
                 label={`Highlight ${name}`}

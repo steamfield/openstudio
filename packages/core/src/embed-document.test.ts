@@ -7,7 +7,16 @@ import {
 import { expect, it } from 'vitest';
 import { filteredPublication, ratesTable } from '../test/fixtures/phase-3-projects';
 import { EmbedRefusedError, embedDocument } from './embed-document';
-import { newProject, prepareProject } from './project';
+import { ProjectFormatError } from './errors';
+import { attachGeography } from './geography/attach';
+import { type LoadedGeography, REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from './geography/types';
+import {
+  newProject,
+  parseProject,
+  prepareProject,
+  type StudioProject,
+  serializeProject,
+} from './project';
 import { readEmbedDocument } from './read-embed-document';
 
 const input = { runtime: 'runtime-hash', width: 640 };
@@ -86,10 +95,28 @@ it('refuses an explicit policy that omits a drawn column and names that column',
   ).toEqual(projected);
 });
 
+const countriesTopology = {
+  type: 'Topology',
+  objects: {
+    countries: {
+      type: 'GeometryCollection',
+      geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+    },
+  },
+  arcs: [
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 0],
+    ],
+  ],
+} as const;
+
 const pointMap: GeoMapSpec = {
   type: 'map',
   geo: {
-    features: { type: 'Topology', objects: {}, arcs: [] },
+    features: structuredClone(countriesTopology),
     objectKey: 'countries',
     idField: 'id',
   },
@@ -348,4 +375,93 @@ it('turns Get the data off when prepared rows no longer contain any offered colu
   expect(embedDocument(prepared, input)).toEqual(
     embedDocument({ ...prepared, published: policy }, input),
   );
+});
+
+/** Two states as an enriched topology, the shape `loadGeography` hands to `attachGeography`. */
+const twoStates: LoadedGeography = {
+  id: 'us-states',
+  name: 'US states',
+  keyParts: 1,
+  geo: {
+    features: {
+      type: 'Topology',
+      objects: {
+        states: {
+          type: 'GeometryCollection',
+          geometries: [
+            { id: '06', name: 'California', codes: ['06', 'CA'] },
+            { id: '48', name: 'Texas', codes: ['48', 'TX'] },
+          ].map(({ id, name, codes }, index) => ({
+            type: 'Polygon',
+            id,
+            properties: { name, codes, aliases: [] },
+            arcs: [[index]],
+          })),
+        },
+      },
+      arcs: [
+        [
+          [0, 30],
+          [1, 30],
+          [1, 31],
+          [0, 30],
+        ],
+        [
+          [2, 30],
+          [3, 30],
+          [3, 31],
+          [2, 30],
+        ],
+      ],
+    },
+    objectKey: 'states',
+    projection: 'mercator',
+  },
+};
+
+/** A State, Rate choropleth on bundled US states, as a saved file reads before its boundaries load. */
+function unattachedStatesMap(): StudioProject {
+  const project = newProject({
+    type: 'map',
+    data: [
+      { State: 'California', Rate: 5.4 },
+      { State: 'Texas', Rate: 4.2 },
+    ],
+    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
+    encoding: {
+      key: { field: REGION_KEY_FIELD, type: 'nominal' },
+      color: { field: 'Rate', type: 'quantitative' },
+    },
+  } satisfies GeoMapSpec);
+  const named: StudioProject = {
+    ...project,
+    sourceKey: undefined,
+    geography: { source: { kind: 'bundled', id: 'us-states' }, match: { columns: ['State'] } },
+  };
+  return parseProject(serializeProject(prepareProject(named, named.recipe)));
+}
+
+it('refuses to embed a map whose boundaries are not attached', () => {
+  const project = unattachedStatesMap();
+
+  expect(() => embedDocument(project, input)).toThrow(ProjectFormatError);
+  expect(() => embedDocument(project, input)).toThrow(
+    new ProjectFormatError(
+      "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.",
+    ),
+  );
+});
+
+it('embeds the real boundaries and matched rows once the map is attached', () => {
+  const result = embedDocument(attachGeography(unattachedStatesMap(), twoStates), input);
+  const { geo, data } = result.spec as GeoMapSpec;
+  const features = geo.features as { objects: Record<string, { geometries: unknown[] }> };
+
+  expect(geo.features).toEqual(twoStates.geo.features);
+  expect(Object.keys(features.objects)).toEqual(['states']);
+  expect(features.objects.states?.geometries).toHaveLength(2);
+  expect(data).toEqual([
+    { State: 'California', Rate: 5.4, [REGION_KEY_FIELD]: '06' },
+    { State: 'Texas', Rate: 4.2, [REGION_KEY_FIELD]: '48' },
+  ]);
 });

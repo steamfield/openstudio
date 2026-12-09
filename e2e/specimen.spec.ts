@@ -31,7 +31,7 @@ test('Tile grid: the built specimen fits the layout boundary on desktop and phon
     ['Parts of a whole', ['Pie', 'Donut', 'Election donut']],
     ['Distribution', ['Histogram']],
     ['Correlation', ['Scatter']],
-    ['Tables and maps', ['Table']],
+    ['Tables and maps', ['Table', 'Choropleth map', 'Symbol map']],
   ] as const;
   await expect(block).toBeVisible();
   await expect(block.getByRole('grid')).toHaveCount(groups.length);

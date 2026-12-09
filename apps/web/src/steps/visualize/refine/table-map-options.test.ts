@@ -119,12 +119,61 @@ describe('map join report', () => {
     expect('warnings' in report && report.warnings[0]).toBe('30 data row(s) have no map key.');
   });
 
+  it('drops the row-join warnings of a symbol map, which keys its rows only because the engine needs a key', () => {
+    const { color: _color, ...uncolored } = map.encoding;
+    const data = [...map.data, { id: 'ZZZ', gdp: 1 }];
+    const symbols = {
+      ...map,
+      data,
+      encoding: uncolored,
+      points: {
+        data: [{ lon: 2, lat: 48 }],
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+      },
+    } as GeoMapSpec;
+    const choropleth = joinReport({ ...map, data });
+    expect('warnings' in choropleth && choropleth.warnings).toHaveLength(2);
+    const report = joinReport(symbols);
+    expect('warnings' in report && report.warnings).toEqual([]);
+  });
+
+  it('leaves the spec it reports on unchanged', () => {
+    const spec = structuredClone(map);
+    spec.data.push({ id: 'ZZZ', gdp: 1 });
+    const before = structuredClone(spec);
+    joinReport(spec);
+    expect(spec).toEqual(before);
+  });
+
   it('reports why a map did not compile', () => {
     const broken = {
       ...map,
-      geo: { ...map.geo, features: { type: 'Topology', objects: {}, arcs: [] } },
+      geo: {
+        ...map.geo,
+        features: {
+          type: 'Topology',
+          objects: {
+            countries: {
+              type: 'GeometryCollection',
+              geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+            },
+          },
+          arcs: [
+            [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [0, 0],
+            ],
+          ],
+        },
+        objectKey: 'missing',
+      },
     };
     const report = joinReport(broken as GeoMapSpec);
-    expect('error' in report && report.error).toMatch(/geo\.features\.objects is empty/);
+    expect('error' in report && report.error).toBe(
+      'Geographic object "missing" is missing from the topology.',
+    );
   });
 });

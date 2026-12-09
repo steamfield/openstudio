@@ -11,6 +11,8 @@ import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { encodingRows } from '../composition';
+import { keyedOnRegions, regionKeyMatch } from '../geography/predicates';
+import { REGION_KEY_FIELD } from '../geography/types';
 import { DEFAULT_READING, dataColumns, rereadSource } from '../import/reading';
 import type { ImportedData } from '../import/types';
 import { prepareSpec } from '../prepare-spec';
@@ -20,6 +22,7 @@ import { isPercentFormat } from '../reading/numbers';
 import { brokenSteps } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
 import { chartColumns } from '../shipped-data';
+import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readObject } from './define';
 import {
   type AnyOperationDef,
@@ -167,8 +170,20 @@ function preparedTable(project: StudioProject): StudioProject {
 }
 
 /**
+ * The columns the chart reads from the source: its encoded fields and a map's match columns, but
+ * not a matched map's `Region id`, which preparing writes again from the match.
+ */
+function chartReads(project: StudioProject): string[] {
+  const written = keyedOnRegions(project.spec) ? [REGION_KEY_FIELD] : [];
+  return [...chartColumns(project.spec), ...(regionKeyMatch(project)?.columns ?? [])].filter(
+    (column) => !written.includes(column),
+  );
+}
+
+/**
  * The project prepared again for its new headings: as it is when the chart still finds every
  * column it reads, else with the chart's fields picked again for its type from the new columns.
+ * A map is never picked again, since its build needs the loaded boundaries.
  * @throws {OperationRefusedError} "year is used by the chart. Choose another field first." when
  * the chart is a map or custom chart, whose fields cannot be picked again.
  * @throws {CompositionError} When the new columns cannot make the chart's type.
@@ -179,10 +194,10 @@ function preparedAgain(
 ): StudioProject | NoticedProject {
   const table = preparedTable(project);
   const available = new Set(table.spec.data.flatMap(Object.keys));
-  const lost = chartColumns(previous.spec).find((column) => !available.has(column));
+  const lost = chartReads(previous).find((column) => !available.has(column));
   if (lost === undefined) return prepareProject(project, project.recipe);
   const def = chartTypeDef(previous.chartType);
-  if (!def)
+  if (!def || mapOf(previous.spec))
     throw new OperationRefusedError(`${lost} is used by the chart. Choose another field first.`);
   const spec = def.build(
     table.spec,

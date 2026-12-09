@@ -90,7 +90,24 @@ test('a chart that cannot compile is still saved and returns its failure report'
   if (!pattern || !('type' in pattern.spec) || pattern.spec.type !== 'map')
     throw new Error('Missing map');
   const spec = structuredClone(pattern.spec);
-  spec.geo.features = { type: 'Topology', objects: {}, arcs: [] };
+  spec.geo.features = {
+    type: 'Topology',
+    objects: {
+      countries: {
+        type: 'GeometryCollection',
+        geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+      },
+    },
+    arcs: [
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  };
+  spec.geo.objectKey = 'missing';
   const project = newProject(spec);
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {

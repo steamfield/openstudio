@@ -2,6 +2,7 @@
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import { IMAGE_FORMAT_LABELS, imageFileName } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -83,20 +84,25 @@ async function reportExport(
       deps.dispatch({ type: 'exportStopped' });
       return;
     }
-    if (error instanceof EmbedRefusedError || error instanceof TestEmbedBlockedError) {
+    if (
+      error instanceof EmbedRefusedError ||
+      error instanceof TestEmbedBlockedError ||
+      (kind === 'embed' && error instanceof ProjectFormatError)
+    ) {
       deps.dispatch({ type: 'exportStopped' });
       return error.message;
     }
-    if (!(error instanceof ImageTooLargeError))
+    // A refusal's sentence is shown as it is; anything else is a bug, logged once.
+    const refused = error instanceof ImageTooLargeError || error instanceof ProjectFormatError;
+    if (!refused)
       console.error(kind === 'embed' ? 'Embed export failed.' : 'Export failed.', error);
     deps.dispatch({
       type: 'exportFailed',
-      message:
-        error instanceof ImageTooLargeError
-          ? error.message
-          : kind === 'embed'
-            ? 'The embed could not be made. Reload the page and try again.'
-            : 'The image could not be made. Try again.',
+      message: refused
+        ? error.message
+        : kind === 'embed'
+          ? 'The embed could not be made. Reload the page and try again.'
+          : 'The image could not be made. Try again.',
     });
   }
 }

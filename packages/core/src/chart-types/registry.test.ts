@@ -14,17 +14,47 @@ const groups: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
-  { name: 'Tables and maps', types: ['table'] },
+  { name: 'Tables and maps', types: ['table', 'choropleth', 'symbolMap'] },
 ];
 
 describe('gallery registry', () => {
-  it('lists 19 unique types in the seven ordered groups, exactly once each', () => {
+  it('lists 21 unique types, each with a tile in the seven ordered groups exactly once', () => {
     const ids = CHART_TYPES.map((def) => def.id);
-    expect(ids).toHaveLength(19);
-    expect(new Set(ids).size).toBe(19);
-    expect(GALLERY_GROUPS).toEqual(groups);
     expect(ids).toEqual(groups.flatMap((group) => group.types));
-    expect(GALLERY_GROUPS.flatMap((group) => group.types)).toEqual(ids);
+    expect(new Set(ids).size).toBe(21);
+    expect(GALLERY_GROUPS).toEqual(groups);
+  });
+
+  it('has Choropleth map in Tables and maps with no roles, its map Refine sections and a tile', () => {
+    const def = chartTypeDef('choropleth');
+    expect(def).toMatchObject({
+      id: 'choropleth',
+      name: 'Choropleth map',
+      plural: 'Choropleth maps',
+      group: 'Tables and maps',
+      roles: [],
+      channels: {},
+      smallMultiples: false,
+      refine: expectedRefine.choropleth,
+    });
+    expect(GALLERY_GROUPS.find((group) => group.name === 'Tables and maps')?.types).toEqual([
+      'table',
+      'choropleth',
+      'symbolMap',
+    ]);
+  });
+
+  it('has Symbol map in Tables and maps with no roles, its map Refine sections and a tile', () => {
+    expect(chartTypeDef('symbolMap')).toMatchObject({
+      id: 'symbolMap',
+      name: 'Symbol map',
+      plural: 'Symbol maps',
+      group: 'Tables and maps',
+      roles: [],
+      channels: {},
+      smallMultiples: false,
+      refine: expectedRefine.symbolMap,
+    });
   });
 
   it('has no gallery definition for map or custom charts', () => {
@@ -218,6 +248,18 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'legend', operations: legend },
   ],
   table: [],
+  choropleth: [
+    { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+    { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+    { section: 'color', operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'] },
+    { section: 'readers', operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'] },
+  ],
+  symbolMap: [
+    { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+    { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+    { section: 'symbols', operations: ['map.setSymbols'] },
+    { section: 'readers', operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'] },
+  ],
 };
 
 for (const group of groups) {

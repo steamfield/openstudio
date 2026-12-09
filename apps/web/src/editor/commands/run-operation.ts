@@ -10,7 +10,18 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { attachIfLoaded, loadedGeography } from '../../charts/geography';
 import type { CommandDeps } from './commands';
+
+export {
+  type BoundaryRun,
+  type BoundaryRunOptions,
+  type DropReason,
+  forgetWaitingPresses,
+  loadBoundariesFor,
+  loadBoundariesForAssistant,
+  runOperationWithBoundaries,
+} from './boundary-press';
 
 /**
  * The editor's one writer: applies an operation to the present project and
@@ -35,8 +46,35 @@ const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edi
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
 
-/** The browser's clock and id source that every editor operation runs with. */
-export const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
+/** The browser's clock, id source and loaded map boundaries that every editor operation runs with. */
+export const OPERATION_CONTEXT = {
+  now: Date.now,
+  newId: () => crypto.randomUUID(),
+  geography: loadedGeography,
+};
+
+/**
+ * Runs `apply` on `project` and returns a changed map's project with its boundaries attached when
+ * its set has loaded, so the attach lands in the same undo step. A set the calls need that has not
+ * loaded is the operation's own refusal; `runOperationWithBoundaries` and `loadBoundariesFor`
+ * load it first. The assistant's candidates apply through it too.
+ * @throws Never.
+ */
+export function applyWithBoundaries(
+  project: StudioProject,
+  apply: () => OperationResult,
+): OperationResult {
+  const applied = apply();
+  if (!applied.ok || applied.project === project) return applied;
+  try {
+    const attached = attachIfLoaded(applied.project);
+    return attached === applied.project ? applied : { ...applied, project: attached };
+  } catch (cause) {
+    // Unattached is a valid state the author can keep editing; the canvas says so.
+    console.error('Could not attach the map boundaries after an edit.', cause);
+    return applied;
+  }
+}
 
 /** The open edit group id shared by every call in one assistant reply. */
 function assistantGroup(replyId: string): string {
@@ -96,7 +134,9 @@ export function applyOperationResult(
   const project = history.present;
   const labelBefore =
     group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
-  const applied = applyOperation(project, call, OPERATION_CONTEXT, labelBefore);
+  const applied = applyWithBoundaries(project, () =>
+    applyOperation(project, call, OPERATION_CONTEXT, labelBefore),
+  );
   logUnexpected(call.name, applied);
   commit(deps, applied, project, group);
   return applied;
@@ -119,7 +159,9 @@ export function applyAssistantCall(
   if (refusal) return { ok: false, message: refusal.message };
   const history = deps.getState().history;
   const project = history.present;
-  const applied = applyOperation(project, call, OPERATION_CONTEXT);
+  const applied = applyWithBoundaries(project, () =>
+    applyOperation(project, call, OPERATION_CONTEXT),
+  );
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
   const baseGroup = assistantGroup(reply.id);
@@ -185,11 +227,26 @@ export function runOperations(
   report: OperationReport,
   label?: string,
 ): boolean {
-  const refusal = viewerRefusal(deps);
-  const project = deps.getState().history.present;
-  const applied = refusal ?? applyOperations(project, calls, OPERATION_CONTEXT, label);
-  logUnexpected(calls.map(({ name }) => name).join(', '), applied);
-  commit(deps, applied, project);
+  const applied = applyBatchResult(deps, calls, label);
   if (!applied.ok) report(applied.message);
   return applied.ok;
+}
+
+/**
+ * Applies `calls` as one undo step labeled `label` or the first call's label, and returns the
+ * result without showing anything; a refused batch changes nothing. A bug is logged here, once.
+ */
+export function applyBatchResult(
+  deps: CommandDeps,
+  calls: readonly OperationCall[],
+  label?: string,
+): OperationResult {
+  const refusal = viewerRefusal(deps);
+  const project = deps.getState().history.present;
+  const applied =
+    refusal ??
+    applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
+  logUnexpected(calls.map(({ name }) => name).join(', '), applied);
+  commit(deps, applied, project);
+  return applied;
 }

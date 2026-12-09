@@ -34,10 +34,17 @@ const DRAWS: Readonly<Record<GalleryTypeId, string>> = {
   histogram: 'Counts of values in bins',
   point: 'A point per row at its x and y values',
   table: 'The rows as a table',
+  choropleth: 'Regions of a map shaded by a value',
+  symbolMap: 'A symbol per row, at its coordinates or its region’s center, sized by a value',
 };
 
-/** The Columns cell of a type with no column pickers. */
-const NO_PICKERS = 'None. The table settings choose which columns show and how';
+/** The Columns cell of each type with no column pickers: where its columns are chosen instead. */
+const NO_PICKERS: Readonly<Partial<Record<GalleryTypeId, string>>> = {
+  table: 'None. The table settings choose which columns show and how',
+  choropleth: 'None. Refine chooses the place column and the value to color by',
+  symbolMap:
+    'None. Refine chooses the coordinate or place columns and what sizes and colors the symbols',
+};
 
 /** One gallery type as the reference lists it. */
 export interface ChartTypeRow {
@@ -64,7 +71,7 @@ export function chartTypeGroups(): ChartTypeGroup[] {
     types: types.map((id) => {
       const meta = CHART_TYPE_METADATA.find((entry) => entry.id === id);
       if (!meta) throw new Error(`Gallery type "${id}" has no entry in CHART_TYPE_METADATA.`);
-      return { name: meta.name, id, draws: DRAWS[id], columns: columnsCell(meta.roles) };
+      return { name: meta.name, id, draws: DRAWS[id], columns: columnsCell(id, meta.roles) };
     }),
   }));
 }
@@ -98,9 +105,17 @@ export function chartTypeListMarkdown(): string {
   return [chartTypeCountSentence(groups), ...sections].join('\n\n');
 }
 
-/** A type's pickers in words: each role's label, the column types it takes, and whether it's optional or takes several. */
-function columnsCell(roles: readonly RoleDef[]): string {
-  if (roles.length === 0) return NO_PICKERS;
+/**
+ * A type's pickers in words: each role's label, the column types it takes, and whether it's optional or takes several.
+ * @throws When the type has no pickers and no line in {@link NO_PICKERS}.
+ */
+function columnsCell(id: GalleryTypeId, roles: readonly RoleDef[]): string {
+  if (roles.length === 0) {
+    const instead = NO_PICKERS[id];
+    if (!instead)
+      throw new Error(`Gallery type "${id}" has no column pickers and no line in NO_PICKERS.`);
+    return instead;
+  }
   return roles
     .map((role) => {
       const notes = [

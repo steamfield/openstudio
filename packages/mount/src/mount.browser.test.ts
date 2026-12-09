@@ -5,6 +5,7 @@ import { referencePatterns } from '@openstudio/core/samples/patterns';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { regionMarks } from '../test/map-marks';
 import { type MountOptions, mountVisualization } from './index';
 
 const bars: ChartSpec = {
@@ -570,4 +571,77 @@ test('map selection ignores the focus option and leaves the drawing and focus al
       active: 'Reader control',
     });
   }
+});
+
+/** `#rrggbb` as the `rgb(r, g, b)` a computed style reports. */
+function rgb(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * The regions of the map in `container` whose color at the end of the entrance is not their own:
+ * every entrance is held on its last frame, which it keeps until OpenChart ends the entrance.
+ */
+function wrongEndColors(container: HTMLElement) {
+  const regions = regionMarks(container, { withData: true });
+  expect(regions.length).toBeGreaterThan(20);
+  for (const animation of container.querySelector('svg')?.getAnimations({ subtree: true }) ?? []) {
+    animation.pause();
+    animation.currentTime = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+  }
+  return regions
+    .map((region) => ({
+      drawn: getComputedStyle(region).fill,
+      own: rgb(region.getAttribute('fill') ?? ''),
+    }))
+    .filter(({ drawn, own }) => drawn !== own);
+}
+
+/**
+ * `wrongEndColors` at the first animation frame an entrance plays on the map's regions before
+ * `drawn` settles, else once it settles. OpenChart's entrance runs before the draw settles and
+ * leaves no trace after it, so a map that fades to black and back is caught only while it plays.
+ */
+async function wrongColorsWhileDrawing(container: HTMLElement, drawn: Promise<void>) {
+  let settled = false;
+  const settle = () => {
+    settled = true;
+  };
+  void drawn.then(settle, settle);
+  while (!settled) {
+    const svg = container.querySelector('svg');
+    if (svg && regionMarks(svg).length && svg.getAnimations({ subtree: true }).length)
+      return wrongEndColors(container);
+    await new Promise((frame) => requestAnimationFrame(frame));
+  }
+  return wrongEndColors(container);
+}
+
+const ENTRANCE = { enter: { trigger: 'mount' } } as const;
+// A named topology object makes OpenChart draw the map in views, as every choropleth here is.
+const inViews = { ...map, geo: { ...map.geo, objectKey: 'countries' }, animation: ENTRANCE };
+
+test("a map drawn in views never ends its entrance on a color other than each region's own", async () => {
+  const { container, mounted } = mount(inViews);
+  expect(await wrongColorsWhileDrawing(container, mounted.whenDrawn())).toEqual([]);
+});
+
+test("a map not drawn in views keeps its entrance and ends it on each region's own color", async () => {
+  const { container, mounted } = mount({ ...map, animation: ENTRANCE });
+  // The entrance runs while the first draw settles, so it is caught playing, not after whenDrawn.
+  const playing = () => container.querySelector('svg')?.getAnimations({ subtree: true }) ?? [];
+  await expect.poll(() => playing().length).toBeGreaterThan(0);
+  expect(container.querySelector('svg')?.classList.contains('oc-animate')).toBe(true);
+  expect(wrongEndColors(container)).toEqual([]);
+  await mounted.whenDrawn();
+});
+
+test("a map updated from one not drawn in views to one drawn in views ends on each region's own color", async () => {
+  const { container, mounted } = mount({ ...map, animation: ENTRANCE });
+  await mounted.whenDrawn();
+  mounted.update(inViews);
+  // OpenChart 9.14 plays no entrance on update, so this holds without the views guard too; it
+  // fails if an update ever replays the entrance that ends black.
+  expect(await wrongColorsWhileDrawing(container, mounted.whenDrawn())).toEqual([]);
 });

@@ -25,7 +25,7 @@ import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
-import { assistantTools } from '@openstudio/core/assistant/tools';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import {
   addDivider,
   addReplyChange,
@@ -38,6 +38,7 @@ import {
   type Transcript,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
+import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import { openDataImportCall } from '@openstudio/core/opendata/import-call';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
@@ -48,6 +49,7 @@ import {
   applyAssistantCall,
   applyOperationResult,
   applyWithNotice,
+  loadBoundariesForAssistant,
   runOperations,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
@@ -1258,6 +1260,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const replyRecordVersion = recordVersion;
     const interrupted = (): boolean => {
       const current = deps.commands.getState();
+      // A finished boundary load swaps in an attached copy of the same document: no interruption.
+      if (isAttachedCopy(lastProducedProject, current.history.present))
+        lastProducedProject = current.history.present;
       if (current.access === 'viewer' || current.history.present !== lastProducedProject)
         controller.abort();
       return controller.signal.aborted;
@@ -1281,13 +1286,18 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       system: SYSTEM_PROMPT,
       messages: nativeMessages,
       request: userMessageText,
-      tools: assistantTools(),
+      tools: editorAssistantTools(),
       project() {
         interrupted();
         return deps.commands.getState().history.present;
       },
-      apply(call) {
+      async apply(call) {
         if (interrupted()) return { ok: false, message: 'Stopped.' };
+        const unloaded = await loadBoundariesForAssistant(deps.commands, call);
+        if (unloaded) return unloaded;
+        if (interrupted()) return { ok: false, message: 'Stopped.' };
+        // Apply and record in one synchronous step: anything that checks for an interruption
+        // while the edit renders must already see this reply's project as its own.
         const outcome = applyAssistantCall(deps.commands, call, reply);
         lastProducedProject = deps.commands.getState().history.present;
         return outcome;
@@ -1487,7 +1497,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       messages: [],
       request: buildTurnMessage(requestProject, withRows && organization?.rows !== false, trimmed)
         .text,
-      tools: assistantTools(),
+      tools: editorAssistantTools(),
       project: builder.project,
       apply: builder.apply,
       sendRows: withRows && organization?.rows !== false,

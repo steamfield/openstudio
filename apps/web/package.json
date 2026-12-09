@@ -12,6 +12,7 @@
     "@openstudio/assistant": "workspace:*",
     "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
+    "@openstudio/geography": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
     "@opendata-ai/openchart-engine": "catalog:",

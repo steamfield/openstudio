@@ -53,7 +53,26 @@ for (const { id } of CHART_TYPE_METADATA) {
   if (id === 'table') continue;
   const project = refineProject(id);
   const chart = chartOf(project.spec);
-  if (!chart) throw new Error('Expected gallery chart');
+  if (!chart) {
+    test(`${id}: declares its map Refine sections and keeps its geography`, () => {
+      expect(refineOf(project.spec)).toEqual([
+        { section: 'geography', operations: ['map.setGeography', 'map.setMatchColumns'] },
+        { section: 'match', operations: ['map.assignRegion', 'map.ignorePlace'] },
+        id === 'symbolMap'
+          ? { section: 'symbols', operations: ['map.setSymbols'] }
+          : {
+              section: 'color',
+              operations: ['map.setMeasure', 'map.setPalette', 'map.setColorScale'],
+            },
+        { section: 'readers', operations: ['map.setTooltip', 'map.setKeys', 'map.setZoom'] },
+      ]);
+      expect(project.geography).toEqual({
+        source: { kind: 'bundled', id: 'us-states' },
+        match: { columns: ['state'] },
+      });
+    });
+    continue;
+  }
   for (const section of refineOf(chart))
     for (const name of section.operations) {
       test(`${id}: ${name} is registered with a read-back control`, () => {

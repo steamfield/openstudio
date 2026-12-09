@@ -1,10 +1,11 @@
 /** Contracts for gallery metadata, column assignments and chart shapes. */
 
 import type { FieldType } from '../document';
+import type { LoadedGeography } from '../geography/types';
 import type { OperationName } from '../operations/types';
 import type { SupportedSpec } from '../spec-kind';
 
-/** The 19 named chart types in the gallery. */
+/** The 21 named chart types; every one but `choropleth` and `symbolMap` has a gallery tile. */
 export type GalleryTypeId =
   | 'bar'
   | 'stacked-bar'
@@ -24,7 +25,9 @@ export type GalleryTypeId =
   | 'election-donut'
   | 'histogram'
   | 'point'
-  | 'table';
+  | 'table'
+  | 'choropleth'
+  | 'symbolMap';
 
 /** A named section of the gallery. */
 export type GalleryGroup =
@@ -90,17 +93,40 @@ export type RefineSection =
   | 'slices'
   | 'points'
   | 'sorting'
-  | 'legend';
+  | 'legend'
+  | 'geography'
+  | 'match'
+  | 'color'
+  | 'symbols'
+  | 'readers';
+
+/**
+ * What a build may need beyond the spec and the assigned columns. Only map types read it; every
+ * other type ignores it, and callers that build no map leave it out.
+ */
+export interface BuildContext {
+  /**
+   * The boundaries a map type is built on, already loaded. Its `id` is the chosen bundled set,
+   * and undefined for an uploaded one.
+   */
+  geography?: LoadedGeography;
+  /**
+   * The latitude and longitude columns a symbol map is placed by, when the author chose them;
+   * without them the build finds them by name.
+   */
+  coordinates?: { latitude: string; longitude: string };
+}
 
 /** The behavior each chart family's module implements. */
 export interface ChartTypeBehavior {
   /** The reason a profile cannot make this type, or undefined when it fits. */
   fits(profile: ColumnProfile): string | undefined;
   /**
-   * Builds this type using the spec's data and settings and the assigned columns.
+   * Builds this type using the spec's data and settings, the assigned columns and, for a map
+   * type, the loaded geography in `context`.
    * @throws {CompositionError} When the assignment cannot build this type.
    */
-  build(spec: SupportedSpec, assignment: ColumnAssignment): SupportedSpec;
+  build(spec: SupportedSpec, assignment: ColumnAssignment, context?: BuildContext): SupportedSpec;
 }
 
 /** A gallery type's static metadata, readable by family modules; none of this is saved. */

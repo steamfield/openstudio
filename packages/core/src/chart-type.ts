@@ -27,6 +27,8 @@ export const CHART_TYPE_LABELS: Readonly<Record<ChartTypeId, string>> = {
   range: 'Range chart',
   histogram: 'Histogram',
   table: 'Table',
+  choropleth: 'Choropleth map',
+  symbolMap: 'Symbol map',
   map: 'Map',
   custom: 'Custom chart',
 };

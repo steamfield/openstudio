@@ -163,7 +163,7 @@ describe('theme.setDarkMode', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'input',
-      message: '“mode” must be one of off, force, auto.',
+      message: '“mode” must be one of off, force, auto; received "dim".',
     });
     expect(!result.ok && result.cause).toBeInstanceOf(OperationInputError);
   });

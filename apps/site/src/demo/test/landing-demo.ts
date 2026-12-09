@@ -6,8 +6,9 @@
  * and acts on it as a reader would.
  */
 import { expect, onTestFinished, vi } from 'vitest';
-import { cdp, type Locator, page, userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { loadMotionTools } from '../../scripts/motion/register';
+import { interceptRequests } from '../../test/intercept';
 import {
   compileScript,
   type DemoOffset,
@@ -312,35 +313,21 @@ export async function walkScript(
  * @throws {Error} A browser protocol command fails.
  */
 export async function holdRendererChunk() {
-  const session = cdp();
   let request: string | null = null;
   let url = '';
-  const paused = (event: { requestId: string; request: { url: string } }) => {
-    request = event.requestId;
-    url = event.request.url;
-  };
   const release = async () => {
     if (request === null) return;
     await session.send('Fetch.continueRequest', { requestId: request });
     request = null;
   };
-  session.on('Fetch.requestPaused', paused);
-  onTestFinished(async () => {
-    try {
-      await release();
-    } finally {
-      session.off('Fetch.requestPaused', paused);
-      await session.send('Fetch.disable');
-      await session.send('Network.setCacheDisabled', { cacheDisabled: false });
-    }
-  });
-  // Test files share one browser, so a file that ran earlier may have cached the chunk; a cached
-  // response never reaches the interception.
-  await session.send('Network.enable');
-  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
-  await session.send('Fetch.enable', {
-    patterns: [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
-  });
+  const session = await interceptRequests(
+    [{ urlPattern: '*/packages/mount/src/table.ts*', requestStage: 'Response' }],
+    (event) => {
+      request = event.requestId;
+      url = event.request.url;
+    },
+    release,
+  );
   return {
     held: () => request !== null,
     release,

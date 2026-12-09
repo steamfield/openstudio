@@ -276,7 +276,24 @@ test.each([
     throw new Error('Missing map');
   const invalid = newProject(structuredClone(pattern.spec));
   if (!('type' in invalid.spec) || invalid.spec.type !== 'map') throw new Error('Expected map');
-  invalid.spec.geo.features = { type: 'Topology', objects: {}, arcs: [] };
+  invalid.spec.geo.features = {
+    type: 'Topology',
+    objects: {
+      countries: {
+        type: 'GeometryCollection',
+        geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+      },
+    },
+    arcs: [
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  };
+  invalid.spec.geo.objectKey = 'missing';
   const fixture = await mcpClient({ era: 'modern', render });
   try {
     await saveChart(fixture.context, 'chart-1', invalid, { expectedRevision: null });

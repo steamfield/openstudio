@@ -27,6 +27,7 @@ const USE_PAGES: Record<string, string> = {
   'make-the-chart/axes-labels-sorting': 'Axes, labels and sorting',
   'make-the-chart/notes-and-text': 'Add notes and text',
   'make-the-chart/tables': 'Make a table',
+  'make-the-chart/maps': 'Make a map',
   'style/use-a-theme': 'Use a theme',
   'style/make-your-house-theme': 'Make your house theme',
   'share/export-an-image': 'Export an image',

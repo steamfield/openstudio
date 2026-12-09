@@ -1,5 +1,5 @@
-// API boundaries: Runtime access stays in the entry and server modules, every route goes through
-// createRoute, and logs go through pino.
+// API boundaries: Runtime access stays in the entry and server modules, map boundaries load only in
+// src/geography.ts, every route goes through createRoute, and logs go through pino.
 language js
 
 or {
@@ -19,6 +19,11 @@ or {
         $src <: r"[\"']node:[^\"']+[\"']",
         $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:(?:main|server|token|assets|guards|log-files|backup|backup-format|backup-command|system)\.ts|file-store/.*|theme-store/.*|accounts/.*)",
         register_diagnostic(span=$src, message="Node imports belong in src/server.ts, src/main.ts or the local filesystem and guard modules.")
+      },
+      and {
+        $src <: r"[\"']@openstudio/geography(?:/[^\"']*)?[\"']",
+        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/geography\.ts",
+        register_diagnostic(span=$src, message="Import @openstudio/geography only in src/geography.ts, which loads map boundaries and attaches them for the rest of the server.")
       },
       and {
         $src <: r"[\"']zod(?:/[^\"']*)?[\"']",

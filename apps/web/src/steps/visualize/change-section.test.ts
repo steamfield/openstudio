@@ -1,6 +1,12 @@
 /** Pins whole inspector destinations for every exposed assistant tool. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
+import {
+  pastedTable,
+  STATE_VISITS,
+  symbolMapOf,
+} from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { describe, expect, it } from 'vitest';
 import { changeSection } from './change-section';
 
@@ -96,6 +102,14 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'map.setFormat': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.setPalette': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'map.setZoom': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setGeography': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setMatchColumns': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.assignRegion': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.ignorePlace': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setColorScale': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setSymbols': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setTooltip': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+  'map.setKeys': { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
   'tableColumn.setAlign': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'tableColumn.setWidth': { route: { name: 'visualize', tab: 'refine' }, section: 'table-column' },
   'table.setSort': { route: { name: 'visualize', tab: 'refine' }, section: 'table' },
@@ -130,6 +144,71 @@ describe('assistant operation destinations', () => {
       { route: { name: 'visualize', tab: 'layout' }, section: 'theme' },
       { route: { name: 'visualize', tab: 'layout' }, section: 'output' },
       { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
+    ]);
+  });
+  it('lands each map operation on a choropleth on the Refine section that holds its control', () => {
+    const operations = [
+      'map.setGeography',
+      'map.setMatchColumns',
+      'map.assignRegion',
+      'map.ignorePlace',
+      'map.setMeasure',
+      'map.setPalette',
+      'map.setColorScale',
+      'map.setTooltip',
+      'map.setKeys',
+      'map.setZoom',
+    ] as const;
+    const refine = { name: 'visualize', tab: 'refine' } as const;
+    expect(operations.map((name) => changeSection(name, choroplethProject().spec))).toEqual([
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'color' },
+      { route: refine, section: 'color' },
+      { route: refine, section: 'color' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+    ]);
+  });
+  it('lands each map operation on a symbol map placed on regions on the section that holds its control', () => {
+    const operations = [
+      'map.setGeography',
+      'map.setMatchColumns',
+      'map.assignRegion',
+      'map.ignorePlace',
+      'map.setSymbols',
+      'map.setTooltip',
+      'map.setKeys',
+      'map.setZoom',
+    ] as const;
+    const spec = symbolMapOf(pastedTable(STATE_VISITS)).spec;
+    const refine = { name: 'visualize', tab: 'refine' } as const;
+    expect(operations.map((name) => changeSection(name, spec))).toEqual([
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'geography' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'match' },
+      { route: refine, section: 'symbols' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+      { route: refine, section: 'readers' },
+    ]);
+  });
+  it('keeps a legacy map, keyed on its own ids, on its one map section', () => {
+    const legacy = referencePatterns.find(({ id }) => id === 'map')?.spec;
+    if (!legacy || !('type' in legacy) || legacy.type !== 'map')
+      throw new Error('Missing the map sample.');
+    expect(
+      (['map.setMeasure', 'map.setPalette', 'map.ignorePlace'] as const).map((name) =>
+        changeSection(name, legacy),
+      ),
+    ).toEqual([
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
+      { route: { name: 'visualize', tab: 'refine' }, section: 'map' },
     ]);
   });
   it('unknown and inherited area names do not navigate', () => {

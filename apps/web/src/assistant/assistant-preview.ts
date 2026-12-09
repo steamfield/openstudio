@@ -22,7 +22,7 @@ import {
   ROW_LIMITS,
   renderContext,
 } from '@openstudio/core/assistant/context';
-import { assistantTools } from '@openstudio/core/assistant/tools';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { StudioProject } from '@openstudio/core/project';
 import { optionalChartRef } from '../shared/optional-chart-ref';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
@@ -76,7 +76,7 @@ function wireBody(
   nativeMessages: readonly NativeMessage[],
   text: string,
 ): Record<string, unknown> {
-  const tools = assistantTools();
+  const tools = editorAssistantTools();
   const adapter = PROVIDERS[provider].adapter;
   if (adapter === 'anthropic-messages') {
     const messages = [...nativeMessages, anthropicUserMessage(text)];

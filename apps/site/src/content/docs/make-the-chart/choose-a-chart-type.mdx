@@ -3,7 +3,7 @@ title: Choose a chart type
 description: Pick a chart that fits your story and choose which columns it draws.
 section: make-the-chart
 order: 1
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -29,11 +29,13 @@ Scroll past the suggestions to browse the full gallery. A grayed-out type descri
 | Parts of a whole | Pie, Donut, Election donut |
 | Distribution | Histogram |
 | Correlation | Scatter |
-| Tables and maps | [Table](/docs/make-the-chart/tables/) |
+| Tables and maps | [Table](/docs/make-the-chart/tables/), [Choropleth map, Symbol map](/docs/make-the-chart/maps/) |
 
 ## Choose your columns
 
 Use the column pickers at the top to choose what each column controls. A bar chart uses **Labels** for the names beside the bars and **Values** for their lengths. A scatter chart uses **X** and **Y** for position, **Size** for point size, and **Group by** to split rows into series, sets of values drawn in the same color.
+
+A table or map has no column pickers. A table's columns are set in its **Refine** settings, and choosing a map opens a geography picker, then **Refine** sets its place and value columns. See [Make a map](/docs/make-the-chart/maps/).
 
 Where **Values** lets you choose several columns, each becomes a series. For example, choose both Trips and Members to compare those counts. On types that offer **Small multiples**, turn it on to draw a separate panel for each value in **Panels by**.
 

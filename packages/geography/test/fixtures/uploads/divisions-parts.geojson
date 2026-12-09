@@ -1,0 +1,175 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "NAME": "Pacific",
+    "PART": 1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.72,
+       41.84
+      ],
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.72,
+       41.92
+      ],
+      [
+       -87.72,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "NAME": "Mountain",
+    "PART": 2
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.68,
+       41.84
+      ],
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.68,
+       41.92
+      ],
+      [
+       -87.68,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "NAME": "Pacific",
+    "PART": 3
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.64,
+       41.84
+      ],
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.64,
+       41.92
+      ],
+      [
+       -87.64,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "NAME": "New England",
+    "PART": 4
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.6,
+       41.84
+      ],
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.6,
+       41.92
+      ],
+      [
+       -87.6,
+       41.84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "NAME": "Pacific",
+    "PART": 5
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -87.56,
+       41.84
+      ],
+      [
+       -87.52,
+       41.84
+      ],
+      [
+       -87.52,
+       41.92
+      ],
+      [
+       -87.56,
+       41.92
+      ],
+      [
+       -87.56,
+       41.84
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

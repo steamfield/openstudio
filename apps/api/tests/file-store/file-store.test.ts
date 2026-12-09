@@ -183,7 +183,7 @@ test('damaged, newer and linked files list exact reasons; linked targets are nev
   const folder = await temp();
   const store = await open(folder);
   const broken = '{';
-  const newer = JSON.stringify({ ...parseProject(chartFixture().body), version: 3 });
+  const newer = JSON.stringify({ ...parseProject(chartFixture().body), version: 4 });
   await fs.writeFile(chartPath(folder, 'broken'), broken);
   await fs.writeFile(chartPath(folder, 'newer'), newer);
   const target = join(folder, 'private.json');
@@ -331,7 +331,7 @@ test('a read-only destination leaves the previous bytes, metadata and temporary 
   expect(await fs.readdir(join(folder, '.openstudio/tmp'))).toEqual([]);
 });
 
-test('refuses pretty text over 20 MB while its compact input fits, and writes nothing', async () => {
+test('writes compact text when the indented text would pass 20 MB, and reads it back', async () => {
   const folder = await temp();
   const store = await open(folder);
   const project = parseProject(chartFixture().body);
@@ -339,6 +339,18 @@ test('refuses pretty text over 20 MB while its compact input fits, and writes no
   const body = JSON.stringify(project);
   expect(new TextEncoder().encode(body).length).toBeLessThan(MAX_PROJECT_BYTES);
   expect(new TextEncoder().encode(pretty(body)).length).toBeGreaterThan(MAX_PROJECT_BYTES);
+  const meta = await store.put(chartFixture('large', {}, body));
+  expect(await fs.readFile(join(folder, 'charts', 'large.studio.json'), 'utf8')).toBe(body);
+  expect(await store.get('large')).toEqual({ meta, body });
+});
+
+test('refuses a project over 20 MB measured compact, and writes nothing', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  const project = parseProject(chartFixture().body);
+  project.story = Array.from({ length: 20000 }, () => ({ text: 'x'.repeat(1030) }));
+  const body = JSON.stringify(project);
+  expect(new TextEncoder().encode(body).length).toBeGreaterThan(MAX_PROJECT_BYTES);
   await expect(store.put(chartFixture('large', {}, body))).rejects.toEqual(
     new ImportRefusedError('Choose a Studio project smaller than 20 MB.'),
   );

@@ -11,6 +11,8 @@ import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
 import { DEFAULT_IMAGE_OPTIONS, type ImageOptions } from '@openstudio/core/export-options';
+import { attachHistory } from '@openstudio/core/geography/attach';
+import type { LoadedGeography } from '@openstudio/core/geography/types';
 import {
   closeGroup,
   type NamedHistory,
@@ -28,6 +30,7 @@ import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+
 import type { AgentChange } from '../../charts/library-events';
 import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
@@ -260,6 +263,7 @@ export type EditorAction =
       change?: AgentChange;
       editor?: ChartPerson;
     }
+  | { type: 'boundariesAttached'; loaded: LoadedGeography }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'findDataRequested'; request: FindDataRequest }
   | { type: 'assistantRequested'; text: string; checks: string[] }
@@ -425,6 +429,16 @@ const documentReducers = {
       tableColumn: selectionAfterHistory(state.tableColumn, project.spec),
       selectedPart: partAfterHistory(state.selectedPart, project.spec),
     };
+  },
+  // A set finished loading: every project in the history waiting for it gets its boundaries.
+  // Attached and unattached save the same text, so this is no edit: no undo step, nothing to
+  // save, and the selection, dialogs and tools stay. Viewer tabs attach too, for display. A
+  // project whose recipe no longer prepares stays unattached; the dispatching listener logs why.
+  boundariesAttached: (state, { loaded }) => {
+    const { history } = attachHistory(state.history, (id) =>
+      id === loaded.id ? loaded : undefined,
+    );
+    return history === state.history ? state : { ...state, history };
   },
   assistantRecordChanged: (state, { record }) => {
     if (state.access === 'viewer' || state.assistant === record) return state;
