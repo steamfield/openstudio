@@ -4,10 +4,12 @@
  * dialog, a notice never recommends a set the list counts as matching nothing, and the symbol
  * picker counts a row with no coordinates as inside no set.
  */
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { mapOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { readDocument, type Studio } from '../../../test/visualize-step';
 import { cityTable } from '../refine/map/fixtures/symbol-map-project';
 
 const CHOROPLETH_PICKER = 'Choose a geography for the map';
@@ -125,6 +127,45 @@ test('Cities that happen to name counties still get the symbol map offered as an
     .toBeEnabled();
   await dialog(studio).getByRole('button', { name: 'Make a symbol map', exact: true }).click();
   await expect.element(dialog(studio)).toHaveAccessibleName(SYMBOL_PICKER);
+});
+
+test('The symbol picker says swapped coordinates look swapped and swaps them in the dialog', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const everyRow = Array.from({ length: 30 }, (_, row) => row);
+  await openPicker(studio, cityTable({ noState: true, swapped: everyRow }), 'Symbol map');
+  await expect
+    .poll(() => notices(studio))
+    .toEqual([
+      'Lat and Lon look swapped: 17 of 30 rows have a Lat beyond ±90. Swap them to place the symbols.Swap latitude and longitude',
+    ]);
+  await expect
+    .element(dialog(studio).getByText('Swap the coordinates first.', { exact: true }))
+    .toBeVisible();
+
+  await dialog(studio)
+    .getByRole('button', { name: 'Swap latitude and longitude', exact: true })
+    .click();
+  await expect.poll(() => notices(studio)).toEqual([]);
+  await expect
+    .element(
+      dialog(studio).getByText(
+        'Your Lon and Lat columns place each row. Choose the map to draw them on.',
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => rowTexts(studio))
+    .toEqual([
+      'World countriesAll 30 rows insideCountry names or codes. Source: Natural Earth',
+      'US statesAll 30 rows insideState names, postal codes or Census codes. Source: US Census Bureau',
+      'US countiesAll 30 rows insideCensus codes, or county and state names. Source: US Census Bureau',
+      'Europe countriesNo rows insideCountry names or codes. Source: Natural Earth',
+    ]);
+  await dialog(studio).getByRole('button', { name: 'Use US states', exact: true }).click();
+  await expect.element(dialog(studio)).not.toBeInTheDocument();
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Change chart type to Symbol map');
+  const points = (mapOf(await readDocument(studio)) as GeoMapSpec).points;
+  expect([points?.latitude?.field, points?.longitude?.field]).toEqual(['Lon', 'Lat']);
 });
 
 test('The symbol picker counts rows with no latitude as inside no set and says how many', async () => {
